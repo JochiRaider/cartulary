@@ -76,7 +76,7 @@ func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontr
 			prepared.err = rollbackcontract.ErrTargetNotFound
 		default:
 			prepared.link = &linkTarget{mutation: mutation}
-			prepared.descriptor = linkDescriptor(target, mutation.After, changeSet)
+			prepared.descriptor = linkDescriptor(target, mutation, changeSet)
 		}
 	case valuecodec.TargetRecordTag:
 		mutation, err := valuecodec.DecodeRecordTagMutation(target.TargetID, target.OperationKind, target.BeforeValue, target.AfterValue)
@@ -107,10 +107,17 @@ func reversible(operation string) bool {
 }
 
 // linkDescriptor names the link's endpoints, which are part of its identity
-// and so the same on both sides of the entry. An attached-evidence link in a
-// change set also names the change set's row targets.
-func linkDescriptor(target rollbackcontract.NonRowTarget, link valuecodec.RecordLinkMutationValue, changeSet []rollbackcontract.SiblingTarget) rollbackcontract.TargetDescriptor {
+// and so the same on both sides of the entry. The inverse of a patch or a
+// delete restores the entry's before value, which is a live link, so it
+// leaves a live reference to both endpoints; the inverse of a create leaves a
+// tombstone and none. An attached-evidence link in a change set also names
+// the change set's row targets.
+func linkDescriptor(target rollbackcontract.NonRowTarget, mutation valuecodec.RecordLinkMutation, changeSet []rollbackcontract.SiblingTarget) rollbackcontract.TargetDescriptor {
+	link := mutation.After
 	descriptor := rollbackcontract.TargetDescriptor{AffectedRecordIDs: canonicalIDs(link.SrcRecordID, link.DstRecordID)}
+	if mutation.Before != nil && mutation.Before.DeletedAt == nil {
+		descriptor.LiveReferenceRecordIDs = canonicalIDs(mutation.Before.SrcRecordID, mutation.Before.DstRecordID)
+	}
 	if link.LinkType == vocabulary.LinkTypeAttachedEvidence && target.ChangeSetID != uuid.Nil {
 		for _, sibling := range changeSet {
 			if sibling.SequenceNo != target.SequenceNo && sibling.DispatchClass == rollbackcontract.DispatchRow {

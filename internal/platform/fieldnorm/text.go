@@ -61,6 +61,54 @@ func NormalizeLine(raw string) (string, bool) {
 	return normalized, true
 }
 
+// LineContractMaxScalars returns the length bound, in Unicode scalar values
+// after normalization, of a single-line string contract that
+// NormalizeContractLine serves, and whether it serves the contract.
+func LineContractMaxScalars(contractID string) (int, bool) {
+	switch contractID {
+	case "display_name_line_v1": // REQ-01-489
+		return 256, true
+	case "single_line_title_v1": // REQ-01-490
+		return 512, true
+	case "entity_identifier_text_v1": // REQ-01-495a
+		return 256, true
+	case "email_address_v1": // REQ-01-497
+		return 320, true
+	default:
+		return 0, false
+	}
+}
+
+// NormalizeContractLine normalizes text under the named single-line string
+// contract: the NormalizeLine rules, the contract's length bound, and for
+// email_address_v1 no interior whitespace and exactly one "@" between
+// non-empty parts. It reports false for text the contract rejects, for text
+// that normalizes to empty, and for a contract it does not serve. What empty
+// input means, a clear or an invalid value, is the binding's to decide
+// (REQ-01-488), so a caller settles that before calling. Comparison forms,
+// such as the folded email or an identifier's claim key, are not this
+// function's.
+func NormalizeContractLine(contractID string, raw string) (string, bool) {
+	limit, served := LineContractMaxScalars(contractID)
+	if !served {
+		return "", false
+	}
+	normalized, ok := NormalizeLine(raw)
+	if !ok || utf8.RuneCountInString(normalized) > limit {
+		return "", false
+	}
+	if contractID == "email_address_v1" {
+		if strings.IndexFunc(normalized, unicode.IsSpace) >= 0 {
+			return "", false
+		}
+		local, domain, found := strings.Cut(normalized, "@")
+		if !found || local == "" || domain == "" || strings.Contains(domain, "@") {
+			return "", false
+		}
+	}
+	return normalized, true
+}
+
 // NormalizeTagOperand rejects controls before trimming (REQ-01-494).
 // Replayed comparison keys can be longer than the source label.
 func NormalizeTagOperand(raw string) (string, bool) {

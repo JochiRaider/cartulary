@@ -11,7 +11,7 @@ func validateHostSnapshotSource(record, source map[string]any) error {
 	if err := deleterestore.ValidateHostSnapshotSource(record, source); err != nil {
 		return err
 	}
-	return validateEntitySnapshotSemantics(record, source, "host_state",
+	return validateEntitySnapshotSemantics(record, source, "host",
 		[]string{"hostname", "aad_device_id", "fqdn"},
 		[]string{"location", "os_platform", "business_owner", "criticality", "containment_status"})
 }
@@ -20,7 +20,7 @@ func validateIdentitySnapshotSource(record, source map[string]any) error {
 	if err := deleterestore.ValidateIdentitySnapshotSource(record, source); err != nil {
 		return err
 	}
-	return validateEntitySnapshotSemantics(record, source, "identity_state",
+	return validateEntitySnapshotSemantics(record, source, "identity",
 		[]string{"upn", "email", "sam_account_name", "aad_object_id", "sid"},
 		[]string{"privilege_level", "mfa_state", "reset_status"})
 }
@@ -28,17 +28,20 @@ func validateIdentitySnapshotSource(record, source map[string]any) error {
 // These checks concern the retained row and its own historical envelope. They
 // neither resolve historical actors against a fabricated catalog nor consult
 // current active entities to reinterpret a previous merge or identifier value.
-func validateEntitySnapshotSemantics(record, source map[string]any, stateField string, identifiers, annotations []string) error {
-	if _, ok := entityPortableText(source["display_name"], false); !ok {
+// A retained text member is held to the rule of a stored row: it is the text
+// its field's string contract stores, or null where the column admits none.
+func validateEntitySnapshotSemantics(record, source map[string]any, recordType string, identifiers, annotations []string) error {
+	stateField := recordType + "_state"
+	if _, ok := entityFieldText(recordType, "display_name", source["display_name"]); !ok {
 		return fmt.Errorf("invalid entity snapshot display name")
 	}
 	for _, name := range identifiers {
-		if _, ok := entityNullableText(source[name], false); !ok {
+		if _, ok := entityNullableFieldText(recordType, name, source[name]); !ok {
 			return fmt.Errorf("invalid entity snapshot identifier %q", name)
 		}
 	}
 	for _, name := range annotations {
-		if _, ok := entityNullableText(source[name], true); !ok {
+		if _, ok := entityNullableFieldText(recordType, name, source[name]); !ok {
 			return fmt.Errorf("invalid entity snapshot annotation %q", name)
 		}
 	}

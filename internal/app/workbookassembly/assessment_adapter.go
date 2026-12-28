@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	assessmentadmission "github.com/JochiRaider/cartulary/internal/modules/assessments/admission"
 	incidentadmission "github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
@@ -31,7 +32,7 @@ func newAssessmentCreateProvider(owner *assessments.Facade) (workbook.CreateProv
 		func(ctx context.Context, command workbook.CreateCommand, input assessments.CreateInput) (workbook.MutationOutcome, error) {
 			if command.ViewSchemaID != assessments.AssessmentsViewSchemaID {
 				return workbook.RejectedMutation(
-					workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id"),
+					workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId),
 				), nil
 			}
 			result, err := owner.Create(ctx, assessments.CreateCommand{

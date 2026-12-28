@@ -1,10 +1,12 @@
 package tasksdecisions
 
+import "github.com/JochiRaider/cartulary/internal/gen/mutationreason"
+
 // AdmissionFailure is Tasks/Decisions' closed, transport-neutral mutation
 // admission failure. Workbook owns the translation to public HTTP errors.
 type AdmissionFailure struct {
 	field              string
-	reasonCode         string
+	reasonCode         mutationreason.Reason
 	collectionFieldKey string
 	requestedCount     int
 	maxCount           int
@@ -22,9 +24,9 @@ func (failure *AdmissionFailure) Field() string {
 	return failure.field
 }
 
-func (failure *AdmissionFailure) ReasonCode() string {
+func (failure *AdmissionFailure) ReasonCode() mutationreason.Reason {
 	if failure == nil {
-		return ""
+		return mutationreason.Reason{}
 	}
 	return failure.reasonCode
 }
@@ -43,11 +45,11 @@ func (failure *AdmissionFailure) CountLimit() (requestedCount int, maxCount int,
 	return failure.requestedCount, failure.maxCount, true
 }
 
-func invalidAdmission(field string, reasonCode string) *AdmissionFailure {
+func invalidAdmission(field string, reasonCode mutationreason.Reason) *AdmissionFailure {
 	return &AdmissionFailure{field: field, reasonCode: reasonCode}
 }
 
-func invalidCollectionAdmission(field string, reasonCode string, collectionFieldKey string) *AdmissionFailure {
+func invalidCollectionAdmission(field string, reasonCode mutationreason.Reason, collectionFieldKey string) *AdmissionFailure {
 	return &AdmissionFailure{
 		field: field, reasonCode: reasonCode, collectionFieldKey: collectionFieldKey,
 	}
@@ -55,7 +57,7 @@ func invalidCollectionAdmission(field string, reasonCode string, collectionField
 
 func invalidCountAdmission(
 	field string,
-	reasonCode string,
+	reasonCode mutationreason.Reason,
 	requestedCount int,
 	maxCount int,
 	collectionFieldKey string,

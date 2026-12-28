@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/enterpriseauth"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -504,7 +505,7 @@ func decodeEnterpriseBindingCreateRequest(raw map[string]json.RawMessage) (enter
 		switch key {
 		case "base_user_version", "client_txn_id", "provider_key", "provider_subject", "reason":
 		default:
-			return enterpriseBindingCreateRequest{}, invalidMutationPayload(key, "unknown_field")
+			return enterpriseBindingCreateRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 	if apiErr := requireInt64(raw, "base_user_version", &request.BaseUserVersion); apiErr != nil {
@@ -533,7 +534,7 @@ func decodeEnterpriseBindingRotateRequest(raw map[string]json.RawMessage) (enter
 		switch key {
 		case "base_user_version", "client_txn_id", "new_provider_subject", "reason":
 		default:
-			return enterpriseBindingRotateRequest{}, invalidMutationPayload(key, "unknown_field")
+			return enterpriseBindingRotateRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 	if apiErr := requireInt64(raw, "base_user_version", &request.BaseUserVersion); apiErr != nil {
@@ -559,7 +560,7 @@ func decodeEnterpriseBindingRetireRequest(raw map[string]json.RawMessage) (enter
 		switch key {
 		case "base_user_version", "client_txn_id", "reason":
 		default:
-			return enterpriseBindingRetireRequest{}, invalidMutationPayload(key, "unknown_field")
+			return enterpriseBindingRetireRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 	if apiErr := requireInt64(raw, "base_user_version", &request.BaseUserVersion); apiErr != nil {

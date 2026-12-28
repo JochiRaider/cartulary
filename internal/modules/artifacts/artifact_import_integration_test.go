@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/gen/importtargetregistry"
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
@@ -173,7 +174,7 @@ func TestArtifactImportCreateFacadeContract(t *testing.T) {
 			ChangeSetID: uuid.New(), SequenceNo: 1, Now: now.Add(45 * time.Minute),
 		})
 		var validation *artifacts.ValidationError
-		if !errors.As(err, &validation) || validation.Field != "handoff.incoming_owner_user_id" || validation.ReasonCode != "invalid_value" {
+		if !errors.As(err, &validation) || validation.Field != "handoff.incoming_owner_user_id" || validation.ReasonCode != mutationreason.InvalidValue {
 			_ = tx.Rollback(ctx)
 			t.Fatalf("inactive-user import error = %#v, %v", validation, err)
 		}

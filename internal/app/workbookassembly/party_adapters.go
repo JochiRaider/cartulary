@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	incidentadmission "github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
 	"github.com/JochiRaider/cartulary/internal/modules/workbook"
@@ -51,7 +52,7 @@ func newPartyCreateProvider(owner *parties.MutationFacade) (workbook.CreateProvi
 		func(ctx context.Context, command workbook.CreateCommand, admission parties.CreateAdmission) (workbook.MutationOutcome, error) {
 			if command.ViewSchemaID != parties.ViewSchemaID {
 				return workbook.RejectedMutation(
-					workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id"),
+					workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId),
 				), nil
 			}
 			result, err := owner.Create(ctx, parties.CreateCommand{
@@ -110,7 +111,7 @@ func newPartyConflictProvider(owner *parties.MutationFacade) (workbook.ConflictP
 	return workbook.NewConflictProvider(
 		func(token string, claims workbook.ConflictClaims) (parties.ConflictTokenAdmission, *workbook.MutationFailure) {
 			if claims.RouteKey != workbookConflictResolveOperation || claims.ViewSchemaID != parties.ViewSchemaID {
-				return parties.ConflictTokenAdmission{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
+				return parties.ConflictTokenAdmission{}, workbook.InvalidPayloadFailure("conflict_token", mutationreason.InvalidValue)
 			}
 			ownerClaims := parties.ConflictClaims{
 				RecordID: claims.RecordID, ViewSchemaID: claims.ViewSchemaID,

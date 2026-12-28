@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	platformhttpapi "github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -20,24 +21,24 @@ func decodeDeleteRestoreRequest(raw map[string]json.RawMessage) (revisions.Delet
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return revisions.DeleteRestoreRequest{}, invalidMutationPayload(key, "unknown_field")
+			return revisions.DeleteRestoreRequest{}, platformhttpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var request revisions.DeleteRestoreRequest
 	if value, ok := raw["base_row_version"]; !ok {
-		return revisions.DeleteRestoreRequest{}, invalidMutationPayload("base_row_version", "missing_required_field")
+		return revisions.DeleteRestoreRequest{}, platformhttpapi.InvalidMutationPayload("base_row_version", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.BaseRowVersion); err != nil || request.BaseRowVersion < 1 {
-		return revisions.DeleteRestoreRequest{}, invalidMutationPayload("base_row_version", "invalid_base_row_version")
+		return revisions.DeleteRestoreRequest{}, platformhttpapi.InvalidMutationPayload("base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
-		return revisions.DeleteRestoreRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return revisions.DeleteRestoreRequest{}, platformhttpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return revisions.DeleteRestoreRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return revisions.DeleteRestoreRequest{}, platformhttpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	reason, ok := normalizeOptionalReason(raw, "reason")
 	if !ok {
-		return revisions.DeleteRestoreRequest{}, invalidMutationPayload("reason", "invalid_value")
+		return revisions.DeleteRestoreRequest{}, platformhttpapi.InvalidMutationPayload("reason", mutationreason.InvalidValue)
 	}
 	request.Reason = reason
 	return request, nil
@@ -63,22 +64,6 @@ func normalizeOptionalReason(raw map[string]json.RawMessage, field string) (*str
 		return nil, true
 	}
 	return &normalized, true
-}
-
-func invalidMutationPayload(field string, reasonCode string) *platformhttpapi.APIError {
-	details := map[string]any{}
-	if field != "" {
-		details["field"] = field
-	}
-	if reasonCode != "" {
-		details["reason_code"] = reasonCode
-	}
-	return &platformhttpapi.APIError{
-		Status:  http.StatusBadRequest,
-		Code:    "invalid_mutation_payload",
-		Message: "invalid mutation payload",
-		Details: details,
-	}
 }
 
 func forbiddenError(requiredRole string) *platformhttpapi.APIError {

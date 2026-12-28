@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
@@ -101,7 +102,7 @@ func newEntityCreateProvider(viewSchemaID string, create entityCreateFunc) (work
 		func(ctx context.Context, command workbook.CreateCommand, request hostidentity.CreateRequest) (workbook.MutationOutcome, error) {
 			if command.ViewSchemaID != viewSchemaID {
 				return workbook.RejectedMutation(
-					workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id"),
+					workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId),
 				), nil
 			}
 			result, err := create(
@@ -195,7 +196,7 @@ func newEntityConflictProvider(
 		func(token string, claims workbook.ConflictClaims) (entityConflictToken, *workbook.MutationFailure) {
 			if claims.RouteKey != workbookConflictResolveOperation ||
 				claims.ViewSchemaID != viewSchemaID {
-				return entityConflictToken{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
+				return entityConflictToken{}, workbook.InvalidPayloadFailure("conflict_token", mutationreason.InvalidValue)
 			}
 			ownerClaims := hostidentity.WorkbookConflictClaims{
 				RecordID: claims.RecordID, ViewSchemaID: claims.ViewSchemaID,
@@ -276,7 +277,7 @@ func newEntityClipboardProvider(viewSchemaID string, paste entityClipboardPasteF
 		func(ctx context.Context, command workbook.ClipboardCommand, admitted entityClipboardValue) (workbook.MutationOutcome, error) {
 			if command.ViewSchemaID != viewSchemaID || admitted.request.ViewSchemaID != viewSchemaID {
 				return workbook.RejectedMutation(
-					workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id"),
+					workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId),
 				), nil
 			}
 			result, err := paste(
@@ -303,7 +304,7 @@ func newEntityClipboardProvider(viewSchemaID string, paste entityClipboardPasteF
 
 func entityMutationFailure(err error, clientTxnID string) (*workbook.MutationFailure, bool) {
 	if errors.Is(err, tabularingest.ErrInvalidClipboard) {
-		return workbook.InvalidPayloadFailure("clipboard_text", "invalid_value"), true
+		return workbook.InvalidPayloadFailure("clipboard_text", mutationreason.InvalidValue), true
 	}
 	if err == nil {
 		return nil, false
@@ -321,13 +322,13 @@ func entityMutationFailure(err error, clientTxnID string) (*workbook.MutationFai
 		return workbook.TargetNotFoundFailure(), true
 	}
 	if errors.Is(err, hostidentity.ErrInvalidCreateRequest) {
-		return workbook.InvalidPayloadFailure("payload", "at_least_one_value_required"), true
+		return workbook.InvalidPayloadFailure("payload", mutationreason.MinimumCreateSignalMissing), true
 	}
 	if errors.Is(err, hostidentity.ErrNoEffectivePatchChange) {
 		return workbook.NoEffectiveChangeFailure("changes"), true
 	}
 	if errors.Is(err, hostidentity.ErrInvalidAliasReference) {
-		return workbook.InvalidPayloadFailure("action_payload", "invalid_value"), true
+		return workbook.InvalidPayloadFailure("action_payload", mutationreason.InvalidValue), true
 	}
 	var admissionFailure *mutationadmission.Failure
 	if errors.As(err, &admissionFailure) {
@@ -379,7 +380,7 @@ func entityAdmissionFailure(failure *mutationadmission.Failure) *workbook.Mutati
 	collectionField, hasCollectionField := failure.CollectionField()
 	requestedCount, hasRequestedCount := failure.RequestedCount()
 	maximumCount, hasMaximumCount := failure.MaximumCount()
-	reason := string(failure.ReasonCode())
+	reason := failure.ReasonCode()
 	if hasRequestedCount || hasMaximumCount {
 		return workbook.InvalidPayloadLimitFailure(
 			field,

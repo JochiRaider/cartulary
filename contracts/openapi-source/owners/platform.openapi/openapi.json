@@ -247,10 +247,27 @@
         "required": true,
         "schema": {
           "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*\\.v[1-9][0-9]*$",
-          "maxLength": 128
+          "enum": [
+            "cartulary.view.assessments.v1",
+            "cartulary.view.comm_log.v1",
+            "cartulary.view.decisions.v1",
+            "cartulary.view.evidence.v1",
+            "cartulary.view.findings.v1",
+            "cartulary.view.forensic_keywords.v1",
+            "cartulary.view.handoff.v1",
+            "cartulary.view.hosts.v1",
+            "cartulary.view.identities.v1",
+            "cartulary.view.indicators.v1",
+            "cartulary.view.investigative_queries.v1",
+            "cartulary.view.lesson.v1",
+            "cartulary.view.notes.v1",
+            "cartulary.view.parties.v1",
+            "cartulary.view.status_review.v1",
+            "cartulary.view.task_requests.v1",
+            "cartulary.view.timeline.v2"
+          ]
         },
-        "x-cartulary-not-found-code": "incident_not_found"
+        "x-cartulary-not-found-code": "view_schema_not_found"
       }
     },
     "responses": {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
 )
 
@@ -28,7 +29,7 @@ type ConflictClaims struct {
 // Workbook alone selects the public status, code, message, and detail shape.
 type AdmissionError struct {
 	Field          string
-	ReasonCode     string
+	ReasonCode     mutationreason.Reason
 	requestedCount int
 	maxCount       int
 	hasLimit       bool
@@ -92,11 +93,11 @@ type ConflictResolveAdmission struct {
 // ClientTransactionID returns the admitted client transaction ID.
 func (a ConflictResolveAdmission) ClientTransactionID() string { return a.clientTxnID }
 
-func invalidMutationPayload(field string, reasonCode string) *AdmissionError {
+func invalidMutationPayload(field string, reasonCode mutationreason.Reason) *AdmissionError {
 	return &AdmissionError{Field: field, ReasonCode: reasonCode}
 }
 
-func invalidMutationLimit(field string, reasonCode string, requestedCount int, maxCount int) *AdmissionError {
+func invalidMutationLimit(field string, reasonCode mutationreason.Reason, requestedCount int, maxCount int) *AdmissionError {
 	return &AdmissionError{
 		Field: field, ReasonCode: reasonCode,
 		requestedCount: requestedCount, maxCount: maxCount, hasLimit: true,

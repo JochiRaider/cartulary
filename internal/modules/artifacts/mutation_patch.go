@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/sourcecatalog"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -21,7 +22,7 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 
 func (f *MutationFacade) patch(ctx context.Context, command PatchCommand, operationID OperationID) (MutationResult, error) {
 	if !command.Admission.valid() {
-		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: "invalid_value"}
+		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: mutationreason.InvalidValue}
 	}
 	request := command.Admission.requestValue()
 	requestHash := command.Admission.requestHash()
@@ -131,7 +132,7 @@ func (f *MutationFacade) patch(ctx context.Context, command PatchCommand, operat
 		return MutationResult{}, err
 	}
 	if !changed {
-		return MutationResult{}, &ValidationError{Field: "changes", ReasonCode: "no_effective_change"}
+		return MutationResult{}, &ValidationError{Field: "changes", ReasonCode: mutationreason.NoEffectiveChange}
 	}
 	rowVersion, err := f.recordEnvelopes.AdvanceVersionTx(ctx, tx, command.RecordID, command.ActorUserID, command.Now.UTC())
 	if err != nil {
@@ -232,14 +233,14 @@ func (f *MutationFacade) applyPatchTx(ctx context.Context, tx pgx.Tx, incidentID
 			policy, ok := lookupArtifactSourceField(change.FieldKey)
 			if !ok || policy.ViewSchemaID != request.ViewSchemaID ||
 				policy.Kind != sourcecatalog.FieldKindDirect || (!policy.View.Writable && !policy.View.CreateWritable) {
-				return false, nil, &ValidationError{Field: change.FieldKey, ReasonCode: "unsupported_field_key"}
+				return false, nil, &ValidationError{Field: change.FieldKey, ReasonCode: mutationreason.UnsupportedFieldKey}
 			}
 			if err := validateDirectPatchChange(change.FieldKey, *change.Value); err != nil {
 				return false, nil, err
 			}
 			applied, err := f.source.rows.applyDirectChangeTx(ctx, tx, recordID, change.FieldKey, *change.Value, now)
 			if err != nil && strings.Contains(err.Error(), "unsupported field key") {
-				return false, nil, &ValidationError{Field: change.FieldKey, ReasonCode: "unsupported_field_key"}
+				return false, nil, &ValidationError{Field: change.FieldKey, ReasonCode: mutationreason.UnsupportedFieldKey}
 			}
 			if err != nil {
 				return false, nil, err

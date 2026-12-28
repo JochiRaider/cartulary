@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -13,7 +14,7 @@ import (
 func AdmitCreate(viewSchemaID string, raw map[string]json.RawMessage) (CreateAdmission, *AdmissionError) {
 	schema, ok := viewschema.Lookup(viewSchemaID)
 	if !ok || !schema.CreateCapable || !isArtifactBackedView(viewSchemaID) {
-		return CreateAdmission{}, newAdmissionError("view_schema_id", admissionUnknownViewSchema)
+		return CreateAdmission{}, newAdmissionError("view_schema_id", mutationreason.UnknownViewSchema)
 	}
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	if isCoordinationView(viewSchemaID) {
@@ -26,7 +27,7 @@ func AdmitCreate(viewSchemaID string, raw map[string]json.RawMessage) (CreateAdm
 	}
 	for key := range raw {
 		if _, admitted := allowed[key]; !admitted {
-			return CreateAdmission{}, newAdmissionError(key, admissionUnknownField)
+			return CreateAdmission{}, newAdmissionError(key, mutationreason.UnknownField)
 		}
 	}
 	request := createRequest{
@@ -35,16 +36,16 @@ func AdmitCreate(viewSchemaID string, raw map[string]json.RawMessage) (CreateAdm
 		Collections:  map[string]collectionActionPayload{},
 	}
 	if value, present := raw["client_txn_id"]; !present {
-		return CreateAdmission{}, newAdmissionError("client_txn_id", admissionMissingRequiredField)
+		return CreateAdmission{}, newAdmissionError("client_txn_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ClientTxnID) != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return CreateAdmission{}, newAdmissionError("client_txn_id", admissionMissingRequiredField)
+		return CreateAdmission{}, newAdmissionError("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	if value, present := raw[coordinationSourceInput]; present {
 		request.CoordinationSourcePresent = true
 		if string(value) != "null" {
 			source, ok := artifactUUIDActionField(raw, coordinationSourceInput)
 			if !ok {
-				return CreateAdmission{}, newAdmissionError(coordinationSourceInput, admissionInvalidValue)
+				return CreateAdmission{}, newAdmissionError(coordinationSourceInput, mutationreason.InvalidValue)
 			}
 			request.CoordinationSourceRecordID = &source
 		}
@@ -74,9 +75,9 @@ func AdmitCreate(viewSchemaID string, raw map[string]json.RawMessage) (CreateAdm
 	if err := validateCreateParams(createParams{ViewSchemaID: viewSchemaID, Values: request.Values}); err != nil {
 		var validation *ValidationError
 		if errors.As(err, &validation) {
-			return CreateAdmission{}, newAdmissionError(validation.Field, knownAdmissionReason(validation.ReasonCode))
+			return CreateAdmission{}, newAdmissionError(validation.Field, validation.ReasonCode)
 		}
-		return CreateAdmission{}, newAdmissionError("payload", admissionInvalidValue)
+		return CreateAdmission{}, newAdmissionError("payload", mutationreason.InvalidValue)
 	}
 	hash := createAdmissionHash(request)
 	return CreateAdmission{request: cloneCreateRequest(request), hash: hash, admitted: true}, nil

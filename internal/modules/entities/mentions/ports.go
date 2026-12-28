@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/projectionports"
@@ -223,10 +224,6 @@ func decodeStoredResponse(data []byte) (map[string]any, error) {
 	return payload, nil
 }
 
-func invalidMutationPayload(field string, reasonCode mutationadmission.ReasonCode) *mutationadmission.Failure {
-	return mutationadmission.New(field, reasonCode)
-}
-
 func derefString(value *string) any {
 	if value == nil {
 		return nil
@@ -262,4 +259,8 @@ func formatTimestampPointer(value *time.Time) any {
 		return nil
 	}
 	return value.UTC().Format(time.RFC3339Nano)
+}
+
+func invalidMutationPayload(field string, reasonCode mutationreason.Reason) *mutationadmission.Failure {
+	return mutationadmission.New(field, reasonCode)
 }

@@ -346,7 +346,7 @@ func entityCreateRequestFromRowPlan(viewSchemaID string, clientTxnID string, row
 			// Cell text follows the scalar rule of an interactive create
 			// (REQ-03-150).
 			normalized, reason := admitEntityScalarText(descriptor.owner, &cell.RawValue)
-			if reason != "" {
+			if !reason.IsZero() {
 				return CreateRequest{}, invalidEntityClipboardCell(cell.FieldKey)
 			}
 			if normalized != nil {

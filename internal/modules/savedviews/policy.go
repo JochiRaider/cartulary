@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/viewquery"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
@@ -46,14 +47,14 @@ type mutationPolicyError struct {
 	Field          string
 	FieldKey       string
 	FilterIndex    *int
-	ReasonCode     string
+	ReasonCode     mutationreason.Reason
 	RequestedCount *int
 	MaxCount       *int
 }
 
 func validateViewSchemaID(viewSchemaID string) *mutationPolicyError {
 	if _, ok := viewschema.Lookup(viewSchemaID); !ok {
-		return &mutationPolicyError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
+		return &mutationPolicyError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
 	}
 	return nil
 }
@@ -61,10 +62,10 @@ func validateViewSchemaID(viewSchemaID string) *mutationPolicyError {
 func normalizeOrdinaryScope(value string) (scope, *mutationPolicyError) {
 	parsed, ok := parseScope(value)
 	if !ok {
-		return "", &mutationPolicyError{Field: "scope", ReasonCode: "invalid_scope"}
+		return "", &mutationPolicyError{Field: "scope", ReasonCode: mutationreason.InvalidScope}
 	}
 	if !isOrdinaryCreateScope(parsed) {
-		return "", &mutationPolicyError{Field: "scope", ReasonCode: "system_scope_forbidden"}
+		return "", &mutationPolicyError{Field: "scope", ReasonCode: mutationreason.SystemScopeForbidden}
 	}
 	return parsed, nil
 }
@@ -72,7 +73,7 @@ func normalizeOrdinaryScope(value string) (scope, *mutationPolicyError) {
 func normalizeMutationDisplayName(value string) (string, *mutationPolicyError) {
 	normalized, ok := normalizeDisplayName(value)
 	if !ok {
-		return "", &mutationPolicyError{Field: "display_name", ReasonCode: "invalid_value"}
+		return "", &mutationPolicyError{Field: "display_name", ReasonCode: mutationreason.InvalidValue}
 	}
 	return normalized, nil
 }
@@ -86,7 +87,7 @@ func normalizeMutationQuery(raw json.RawMessage, viewSchemaID string) ([]byte, *
 		Field:          validationErr.Field,
 		FieldKey:       validationErr.FieldKey,
 		FilterIndex:    validationErr.FilterIndex,
-		ReasonCode:     validationErr.ReasonCode,
+		ReasonCode:     forwardedReason(validationErr.ReasonCode),
 		RequestedCount: validationErr.RequestedCount,
 		MaxCount:       validationErr.MaxCount,
 	}
@@ -97,7 +98,16 @@ func normalizeMutationLayout(raw json.RawMessage, viewSchemaID string) ([]byte, 
 	if layoutErr == nil {
 		return normalized, nil
 	}
-	return nil, &mutationPolicyError{Field: layoutErr.Field, ReasonCode: layoutErr.ReasonCode}
+	return nil, &mutationPolicyError{Field: layoutErr.Field, ReasonCode: forwardedReason(layoutErr.ReasonCode)}
+}
+
+// forwardedReason admits a reason that the view-query or the layout validator
+// reports under its own vocabulary. The error registry lists each such token
+// for a saved-view mutation. A token it lacks is a defect, and the zero Reason
+// then makes the answer the internal error.
+func forwardedReason(token string) mutationreason.Reason {
+	reason, _ := mutationreason.Lookup(token)
+	return reason
 }
 
 func applyPatch(current savedViewRecord, request patchRequest, updatedAt time.Time) (savedViewRecord, bool, error) {

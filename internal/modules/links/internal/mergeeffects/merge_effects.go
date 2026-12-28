@@ -27,13 +27,12 @@ type RepointLinksCommand struct {
 	Now              time.Time
 }
 
-// RepointLinksResult is what a link repointing did: its history entries, its
-// counts, and the types of the loser's links by source record.
+// RepointLinksResult is what a link repointing did: its history entries and
+// its counts.
 type RepointLinksResult struct {
-	Mutations                 []mutationvalue.Value
-	RepointedCount            int
-	DedupedCount              int
-	LinkTypesBySourceRecordID map[uuid.UUID][]string
+	Mutations      []mutationvalue.Value
+	RepointedCount int
+	DedupedCount   int
 }
 
 // RepointTagsCommand moves the tags of a merged loser record to its
@@ -68,10 +67,7 @@ func RepointLinksTx(ctx context.Context, tx pgx.Tx, command RepointLinksCommand)
 	if err != nil {
 		return RepointLinksResult{}, fmt.Errorf("load merged links: %w", err)
 	}
-	result := RepointLinksResult{
-		Mutations:                 make([]mutationvalue.Value, 0),
-		LinkTypesBySourceRecordID: make(map[uuid.UUID][]string),
-	}
+	result := RepointLinksResult{Mutations: make([]mutationvalue.Value, 0)}
 	for _, link := range links {
 		// The table admits rows that history cannot hold, such as a manual
 		// link with a confidence. Such a row stops the merge before anything
@@ -86,10 +82,6 @@ func RepointLinksTx(ctx context.Context, tx pgx.Tx, command RepointLinksCommand)
 		}
 		if nextDst == command.LoserRecordID {
 			nextDst = command.SurvivorRecordID
-		}
-		addMergeLinkInvalidation(&result, link.SrcRecordID, link.LinkType.String())
-		if nextSrc != link.SrcRecordID {
-			addMergeLinkInvalidation(&result, nextSrc, link.LinkType.String())
 		}
 		// A link between the loser and the survivor would become a self-link,
 		// and a link the survivor already has would become a duplicate. Both
@@ -139,10 +131,6 @@ func RepointLinksTx(ctx context.Context, tx pgx.Tx, command RepointLinksCommand)
 		result.RepointedCount++
 	}
 	return result, nil
-}
-
-func addMergeLinkInvalidation(result *RepointLinksResult, sourceRecordID uuid.UUID, linkType string) {
-	result.LinkTypesBySourceRecordID[sourceRecordID] = append(result.LinkTypesBySourceRecordID[sourceRecordID], linkType)
 }
 
 // RepointTagsTx moves each of the loser's active tags to the survivor, or

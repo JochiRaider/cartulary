@@ -120,15 +120,31 @@ describe("TimelineEvidencePanel", () => {
       { target: { files: [file] } },
     );
     fireEvent.drop(region, { dataTransfer: { files: [file] } });
-    button.focus();
+    act(() => button.focus());
     fireEvent.paste(button, { clipboardData: { files: [file] } });
     expect(selected).toHaveBeenCalledTimes(3);
     for (const call of selected.mock.calls) expect(call[1]).toEqual([file]);
     act(() => owner.setAuthority({ ...taskAuthority, role: "viewer" }));
+    // The command became unavailable while it held keyboard focus. It stays
+    // focusable and says it is disabled, and nothing it offers acts.
+    const input = screen.getByTestId(
+      timelineEvidenceFileInputTestId("record-1"),
+    ) as HTMLInputElement;
+    const chooserOpened = vi.spyOn(input, "click");
+    expect(document.activeElement).toBe(button);
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(button);
+    expect(chooserOpened).not.toHaveBeenCalled();
+    expect(button.getAttribute("aria-disabled")).toBe("true");
     fireEvent.drop(region, { dataTransfer: { files: [file] } });
     fireEvent.paste(button, { clipboardData: { files: [file] } });
     expect(selected).toHaveBeenCalledTimes(3);
+    expect(input.disabled).toBe(true);
+    // Once focus departs, the command is no tab stop.
+    act(() => button.blur());
+    expect(document.activeElement).not.toBe(button);
     expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(
       screen.getByRole("region", { name: "Evidence information" }).textContent,
     ).toContain("Attached evidence count: 1");

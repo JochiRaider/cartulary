@@ -23460,25 +23460,6 @@
       "approval": null
     },
     {
-      "object_id": "index.public.artifacts-incident-id-record-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.artifacts_incident_id_record_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "artifacts",
-      "migration_version": 16,
-      "migration_file": "00016_artifacts.sql",
-      "dependency_object_ids": [
-        "table.public.artifacts"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "index.public.artifacts-incident-identity-key",
       "object_kind": "index",
       "qualified_name": "public.artifacts_incident_identity_key",
@@ -23770,25 +23751,6 @@
       "object_id": "index.public.assessments-deleted-by-user-id-fk-idx",
       "object_kind": "index",
       "qualified_name": "public.assessments_deleted_by_user_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "assessments",
-      "migration_version": 13,
-      "migration_file": "00013_assessments.sql",
-      "dependency_object_ids": [
-        "table.public.assessments"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.assessments-incident-id-record-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.assessments_incident_id_record_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "assessments",
       "migration_version": 13,
@@ -24394,25 +24356,6 @@
       "object_id": "index.public.decisions-incident-decided-idx",
       "object_kind": "index",
       "qualified_name": "public.decisions_incident_decided_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "tasksdecisions",
-      "migration_version": 15,
-      "migration_file": "00015_tasks_and_decisions.sql",
-      "dependency_object_ids": [
-        "table.public.decisions"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.decisions-incident-id-record-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.decisions_incident_id_record_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "tasksdecisions",
       "migration_version": 15,
@@ -25879,25 +25822,6 @@
       "approval": null
     },
     {
-      "object_id": "index.public.evidence-incident-record-unique-idx",
-      "object_kind": "index",
-      "qualified_name": "public.evidence_incident_record_unique_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "evidence",
-      "migration_version": 17,
-      "migration_file": "00017_evidence.sql",
-      "dependency_object_ids": [
-        "table.public.evidence"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "index.public.evidence-incident-sort-idx",
       "object_kind": "index",
       "qualified_name": "public.evidence_incident_sort_idx",
@@ -26851,25 +26775,6 @@
       "approval": null
     },
     {
-      "object_id": "index.public.hosts-incident-id-record-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.hosts_incident_id_record_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "entities",
-      "migration_version": 11,
-      "migration_file": "00011_entities.sql",
-      "dependency_object_ids": [
-        "table.public.hosts"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "index.public.hosts-incident-identity-key",
       "object_kind": "index",
       "qualified_name": "public.hosts_incident_identity_key",
@@ -27027,25 +26932,6 @@
       "object_id": "index.public.identities-incident-display-name-idx",
       "object_kind": "index",
       "qualified_name": "public.identities_incident_display_name_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "entities",
-      "migration_version": 11,
-      "migration_file": "00011_entities.sql",
-      "dependency_object_ids": [
-        "table.public.identities"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.identities-incident-id-record-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.identities_incident_id_record_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "entities",
       "migration_version": 11,
@@ -30323,25 +30209,6 @@
       "object_id": "index.public.parties-incident-display-name-idx",
       "object_kind": "index",
       "qualified_name": "public.parties_incident_display_name_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "parties",
-      "migration_version": 9,
-      "migration_file": "00009_parties.sql",
-      "dependency_object_ids": [
-        "table.public.parties"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.parties-incident-id-record-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.parties_incident_id_record_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "parties",
       "migration_version": 9,
@@ -34173,25 +34040,6 @@
       "approval": null
     },
     {
-      "object_id": "index.public.task-requests-incident-id-record-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.task_requests_incident_id_record_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "tasksdecisions",
-      "migration_version": 15,
-      "migration_file": "00015_tasks_and_decisions.sql",
-      "dependency_object_ids": [
-        "table.public.task-requests"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "index.public.task-requests-incident-identity-key",
       "object_kind": "index",
       "qualified_name": "public.task_requests_incident_identity_key",
@@ -34292,25 +34140,6 @@
       "object_id": "index.public.timeline-events-created-by-user-id-fk-idx",
       "object_kind": "index",
       "qualified_name": "public.timeline_events_created_by_user_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "timeline",
-      "migration_version": 10,
-      "migration_file": "00010_timeline.sql",
-      "dependency_object_ids": [
-        "table.public.timeline-events"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.timeline-events-incident-id-record-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.timeline_events_incident_id_record_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "timeline",
       "migration_version": 10,

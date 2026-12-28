@@ -35,7 +35,7 @@ func TestExplicitEntityMerge_Unit(t *testing.T) {
 		// to the current envelope, independently of subtype presence.
 		envelopetest.SeedRecordEnvelope(t, h.DB, incident.ID, actor.ID, left, "timeline_event")
 		envelopetest.SeedRecordEnvelope(t, h.DB, incident.ID, actor.ID, right, "timeline_event")
-		store := newEntityTestTimelineBundle(t, h.DB).EntityMergeStore
+		store := newEntityTestMergeStore(t, h.DB)
 		for _, id := range []uuid.UUID{left, right} {
 			got, err := store.GetMergeRouteIncident(t.Context(), id)
 			if err != nil || got != incident.ID {
@@ -118,7 +118,7 @@ UPDATE record_tags
 		assessmenttest.SeedAssessment(t, harness.DB, incident.ID, actor.ID, assessmenttest.HostAssessmentID, entitytest.DuplicateHostRecordID, "host", "confirmed")
 		beforeMention := entitytest.LookupMention(t, harness.DB, entitytest.HostMentionID)
 
-		result, err := newEntityTestTimelineBundle(t, harness.DB).EntityMergeStore.MergeEntity(context.Background(), actor, entitytest.CanonicalHostRecordID, merge.MergeRequest{
+		result, err := newEntityTestMergeStore(t, harness.DB).MergeEntity(context.Background(), actor, entitytest.CanonicalHostRecordID, merge.MergeRequest{
 			LoserRecordID:          entitytest.DuplicateHostRecordID,
 			SurvivorBaseRowVersion: 1,
 			LoserBaseRowVersion:    1,
@@ -220,7 +220,7 @@ UPDATE record_links
 		assessmenttest.SeedAssessment(t, harness.DB, incident.ID, actor.ID, assessmenttest.IdentityAssessmentID, entitytest.DuplicateIdentityRecordID, "identity", "confirmed")
 		beforeMention := entitytest.LookupMention(t, harness.DB, entitytest.IdentityMentionID)
 
-		result, err := newEntityTestTimelineBundle(t, harness.DB).EntityMergeStore.MergeEntity(context.Background(), actor, entitytest.CanonicalIdentityRecordID, merge.MergeRequest{
+		result, err := newEntityTestMergeStore(t, harness.DB).MergeEntity(context.Background(), actor, entitytest.CanonicalIdentityRecordID, merge.MergeRequest{
 			LoserRecordID:          entitytest.DuplicateIdentityRecordID,
 			SurvivorBaseRowVersion: 1,
 			LoserBaseRowVersion:    1,
@@ -290,7 +290,7 @@ SELECT identity_state, merged_into_record_id::text, row_version
 		entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, survivorID, "WS-023", "WS-023", "ws-023.current.example.test", "")
 		entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, loserID, "Legacy WS-023", "LEGACY-WS-023", "legacy-ws-023.example.test", "")
 
-		if _, err := newEntityTestTimelineBundle(t, harness.DB).EntityMergeStore.MergeEntity(context.Background(), actor, survivorID, merge.MergeRequest{
+		if _, err := newEntityTestMergeStore(t, harness.DB).MergeEntity(context.Background(), actor, survivorID, merge.MergeRequest{
 			LoserRecordID:          loserID,
 			SurvivorBaseRowVersion: 1,
 			LoserBaseRowVersion:    1,
@@ -338,7 +338,7 @@ SELECT identity_state, merged_into_record_id::text, row_version
 		entitytest.SeedIdentityRecord(t, harness.DB, incident.ID, actor.ID, survivorID, "Alex Survivor", "alex.survivor@example.test", "alex.survivor@example.test", "ALEXSURV")
 		entitytest.SeedIdentityRecord(t, harness.DB, incident.ID, actor.ID, loserID, "Alex Analyst Legacy", "alex.legacy@example.test", "alex.legacy@example.test", "ALEXLEGACY")
 
-		if _, err := newEntityTestTimelineBundle(t, harness.DB).EntityMergeStore.MergeEntity(context.Background(), actor, survivorID, merge.MergeRequest{
+		if _, err := newEntityTestMergeStore(t, harness.DB).MergeEntity(context.Background(), actor, survivorID, merge.MergeRequest{
 			LoserRecordID:          loserID,
 			SurvivorBaseRowVersion: 1,
 			LoserBaseRowVersion:    1,
@@ -432,7 +432,7 @@ INSERT INTO entity_preserved_identifiers (
 			if seeded != 4 {
 				t.Fatalf("ordering fixture has %d values, want 4", seeded)
 			}
-			if _, err := newEntityTestTimelineBundle(t, harness.DB).EntityMergeStore.MergeEntity(context.Background(), actor, survivorID, merge.MergeRequest{
+			if _, err := newEntityTestMergeStore(t, harness.DB).MergeEntity(context.Background(), actor, survivorID, merge.MergeRequest{
 				LoserRecordID: loserID, SurvivorBaseRowVersion: 1, LoserBaseRowVersion: 1, ClientTxnID: "txn-unicode-order",
 			}, []byte("txn-unicode-order"), "req-unicode-order", mergeAt); err != nil {
 				t.Fatal(err)

@@ -101,7 +101,31 @@ func requireEntitySnapshotSemantics(t *testing.T, contribution revisions.RecordP
 		base[field] = nil
 	}
 	for _, field := range annotations {
-		base[field] = ""
+		base[field] = nil
+	}
+	// A retained text member is what admission stores under the contract of
+	// its field: 256 scalars for a display name or an identifier, 320 in
+	// email form for an email, 512 for the other fields.
+	text := func(field string, scalars int) string {
+		if field == "email" {
+			return strings.Repeat("é", scalars-len("@b.test")) + "@b.test"
+		}
+		return strings.Repeat("é", scalars)
+	}
+	bound := func(field string) int {
+		switch {
+		case field == "email":
+			return 320
+		case slices.Contains(annotations, field):
+			return 512
+		default:
+			return 256
+		}
+	}
+	textMembers := append(append([]string{"display_name"}, identifiers...), annotations...)
+	populated := maps.Clone(base)
+	for _, field := range textMembers {
+		populated[field] = text(field, bound(field))
 	}
 	validate := contribution.ValidateSnapshotSource
 	if validate == nil {
@@ -121,10 +145,27 @@ func requireEntitySnapshotSemantics(t *testing.T, contribution revisions.RecordP
 			if err := validate(record, value); err != nil {
 				t.Fatalf("valid %s/%s rejected: %v", state, origin, err)
 			}
+			full := maps.Clone(populated)
+			full[stateKey], full["entity_origin"], full["merged_into_record_id"] = state, origin, value["merged_into_record_id"]
+			if err := validate(record, full); err != nil {
+				t.Fatalf("%s/%s with every text member at its bound rejected: %v", state, origin, err)
+			}
 			after, err := json.Marshal(value)
 			if err != nil || string(after) != string(before) {
 				t.Fatal("retained source changed")
 			}
+		}
+	}
+	// Merge lineage is bound to whole change sets, and each name the owner
+	// declares for it is a member the source cannot do without.
+	if !slices.Equal(contribution.ChangeSetBoundMembers, []string{"merged_into_record_id"}) {
+		t.Fatalf("%s change-set-bound members = %v, want the merge pointer", contribution.RecordType, contribution.ChangeSetBoundMembers)
+	}
+	for _, member := range contribution.ChangeSetBoundMembers {
+		value := maps.Clone(base)
+		delete(value, member)
+		if err := validate(record, value); err == nil {
+			t.Fatalf("source without the change-set-bound member %q accepted", member)
 		}
 	}
 	cases := []struct {
@@ -165,6 +206,40 @@ func requireEntitySnapshotSemantics(t *testing.T, contribution revisions.RecordP
 			name   string
 			mutate func(map[string]any)
 		}{"NUL " + field, func(v map[string]any) { v[field] = "bad\x00" }})
+	}
+	for _, field := range annotations {
+		cases = append(cases, struct {
+			name   string
+			mutate func(map[string]any)
+		}{"empty " + field, func(v map[string]any) { v[field] = "" }})
+	}
+	for _, field := range textMembers {
+		cases = append(cases,
+			struct {
+				name   string
+				mutate func(map[string]any)
+			}{"over the bound " + field, func(v map[string]any) { v[field] = text(field, bound(field)+1) }},
+			struct {
+				name   string
+				mutate func(map[string]any)
+			}{"padded " + field, func(v map[string]any) { v[field] = " " + text(field, 12) }},
+			struct {
+				name   string
+				mutate func(map[string]any)
+			}{"decomposed " + field, func(v map[string]any) { v[field] = "e\u0301" + text(field, 12) }},
+		)
+	}
+	for _, field := range identifiers {
+		cases = append(cases, struct {
+			name   string
+			mutate func(map[string]any)
+		}{"format character in " + field, func(v map[string]any) { v[field] = "ws\u200d" + text(field, 12) }})
+	}
+	if contribution.RecordType == "identity" {
+		cases = append(cases, struct {
+			name   string
+			mutate func(map[string]any)
+		}{"email that is no email", func(v map[string]any) { v["email"] = "alex.analyst" }})
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {

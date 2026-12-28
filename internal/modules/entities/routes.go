@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/candidates"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/merge"
@@ -121,7 +122,7 @@ func (s *service) handleMerge(w http.ResponseWriter, r *http.Request) {
 	}
 	request, failure := merge.DecodeMergeRequest(members)
 	if failure != nil {
-		if mutationAdmissionFailureField(failure, "loser_record_id", mutationadmission.ReasonInvalidValue) {
+		if mutationAdmissionFailureField(failure, "loser_record_id", mutationreason.InvalidValue) {
 			writeAPIError(w, r, httpapi.NotFound("incident_not_found"))
 			return
 		}
@@ -224,7 +225,7 @@ func (s *service) handleMentionAction(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, mentionIllegalTransitionError(transitionErr))
 		return
 	case errors.As(err, &targetErr):
-		writeAPIError(w, r, invalidMutationPayload("resolved_record_id", "invalid_value"))
+		writeAPIError(w, r, httpapi.InvalidMutationPayload("resolved_record_id", mutationreason.InvalidValue))
 		return
 	case errors.Is(err, mentions.ErrRecordDeletedUseRestore):
 		writeAPIError(w, r, recordDeletedUseRestoreError())
@@ -282,7 +283,7 @@ func admittedPath(r *http.Request, name string) (httpauth.Principal, uuid.UUID, 
 func mutationAdmissionFailureField(
 	failure *mutationadmission.Failure,
 	field string,
-	reasonCode mutationadmission.ReasonCode,
+	reasonCode mutationreason.Reason,
 ) bool {
 	if failure == nil || failure.ReasonCode() != reasonCode {
 		return false

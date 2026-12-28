@@ -9,12 +9,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
 func (f *mutationFacade) Create(ctx context.Context, command CreateCommand) (MutationResult, error) {
 	if !command.Admission.valid() || command.ActorUserID == uuid.Nil || command.IncidentID == uuid.Nil {
-		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: "invalid_value"}
+		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: mutationreason.InvalidValue}
 	}
 	request := command.Admission.requestValue()
 	requestHash := command.Admission.requestHash()

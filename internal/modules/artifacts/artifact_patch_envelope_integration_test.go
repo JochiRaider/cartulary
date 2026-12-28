@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
@@ -145,7 +146,7 @@ AND m.before_value=r.before_json AND m.after_value=r.after_json`, result.ChangeS
 		}
 		_, err = clear("note.body", "clear-note-no-effect", 3, nil)
 		var invalid *artifacts.ValidationError
-		if !errors.As(err, &invalid) || invalid.Field != "changes" || invalid.ReasonCode != "no_effective_change" {
+		if !errors.As(err, &invalid) || invalid.Field != "changes" || invalid.ReasonCode != mutationreason.NoEffectiveChange {
 			t.Fatalf("already-null patch error=%v", err)
 		}
 		requireCount(t, harness, `SELECT count(*) FROM records r JOIN artifacts a USING(record_id) WHERE r.record_id=$1 AND r.row_version=3 AND a.title IS NULL AND a.body IS NULL`, created.RecordID, 1)

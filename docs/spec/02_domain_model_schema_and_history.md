@@ -637,7 +637,7 @@ Verified by: AC-022, AC-028, AC-186..AC-187, AC-279, AC-559, AC-561
 **REQ-02-061**
 A unique exact match on one of these keys MUST reuse the existing active entity or party row. For hosts and identities, the search domain for each exact-match class is the union of that class's canonical field plus every active preserved identifier of the same class classified as `exact_match_reuse` on that record. Comparison and normalization for this search MUST use the same deterministic substrate already used for create-or-upsert and deduplication. For parties, exact-match reuse remains limited to the canonical fields named in REQ-02-060.
 
-Reuse of a host or identity MUST NOT change its display name unless the request supplies a non-empty display name. A display name derived from another identifier applies only to a record the request creates.
+Reuse of a host or identity MUST NOT change its display name unless the request supplies a non-empty display name. A display name derived from another identifier applies only to a record the request creates. A derived display name MUST satisfy `display_name_line_v1`. A request whose derived display name does not MUST be rejected as an invalid value of the record's display-name field.
 
 Party matching MUST resolve every supplied non-null exact-match claim before
 precedence is applied. In a valid serving state, the REQ-02-271 claim key has
@@ -2939,7 +2939,7 @@ Profiles: base, snapshot_reporting
 Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-02-207**
-Whole-row restore driven by a `record_revisions` snapshot MUST restore only authoritative row-backed fields for the selected `record_id` and revision number. It MUST NOT, by itself, recreate or delete non-row mutation targets such as `record_links`, `record_tags`, `entity_mentions`, `indicator_observations`, or evidence associations.
+Whole-row restore driven by a `record_revisions` snapshot MUST restore only authoritative row-backed fields for the selected `record_id` and revision number. It MUST NOT, by itself, recreate or delete non-row mutation targets such as `record_links`, `record_tags`, `entity_mentions`, `indicator_observations`, or evidence associations. Soft-delete state is not a row-backed field; Core 01 REQ-01-098 states what a whole-row restore does with a revision retained while the record was soft-deleted.
 Profiles: base, snapshot_reporting
 Verified by: AC-215..AC-218, AC-412, AC-474
 
@@ -3309,6 +3309,16 @@ fabricating source timestamps at import. Retained Party v1 snapshots are not
 reinterpreted as v2. Incompatible Party state MUST be rejected before migration
 or source mutation; rollback requires a matching application/data backup or
 fresh initialization.
+
+For Host and Identity snapshots, each of the nine text members of `source`
+that Core 01 REQ-01-666 names for the record type MUST be the value that
+requirement admits for the same member of a bundle row: `null` only where the
+member is nullable, never empty text, and text that the string contract of its
+field stores unchanged. Snapshot admission and pure retained-source validation
+MUST apply this rule whatever the retained state, without trimming, composing
+or clearing a retained value. Host and Identity rollback MUST apply it to
+every text member of the retained source it restores; a member that fails it
+MUST reject the inverse with `target_not_reversible` and no partial mutation.
 
 The `snapshot_schema_id` MUST match the envelope record type and the exact
 source-owner validator admitted at application startup. Unknown, missing,
@@ -3720,6 +3730,8 @@ Verified by: AC-023, AC-186, AC-209, AC-412
 
 **REQ-02-220**
 Live mention resolutions and live links MUST NOT continue to point at a merged-away record after the merge `change_set` commits.
+
+The condition holds for rollback as well. A live mention resolution or live link that an inverse writes MUST NOT name a Host or Identity that is in state `merged` once every inverse of that rollback is applied. The server MUST reject a rollback that would leave one, with `rollback_precondition_failed` and `reason_code=target_not_reversible`, and no partial mutation, and `GET /api/v1/records/{record_id}/history` MUST NOT offer the action that would. The rollback of a merge's whole `change_set` writes such references to the losing entity and is legal, because it returns that entity from state `merged` in the same transaction.
 Profiles: base
 Verified by: AC-023, AC-186, AC-209, AC-412
 

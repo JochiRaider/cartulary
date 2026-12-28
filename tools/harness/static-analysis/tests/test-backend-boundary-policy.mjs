@@ -670,13 +670,10 @@ export function registerBoundariesTests() {
   });
   test('backend policy: Projection storage and support scopes', () => {
     const manifest = repositoryPolicy();
-  const projectionRules = manifest.sqlTableAccess.filter((rule) =>
-    rule.id.endsWith("-projection-storage-access"),
-  );
-  const timelineProjectionRule = projectionRules.find(
+  const timelineProjectionRule = manifest.sqlTableAccess.find(
     (rule) => rule.table === "timeline_grid_projection",
   );
-  const assessmentProjectionRule = projectionRules.find(
+  const assessmentProjectionRule = manifest.sqlTableAccess.find(
     (rule) => rule.table === "assessment_grid_projection",
   );
   const projectionFixtures = [
@@ -709,6 +706,36 @@ export function registerBoundariesTests() {
         content: "package asserttest\nconst sql = `SELECT COUNT(*) FROM timeline_grid_projection`",
       },
       wantCode: null,
+    },
+    {
+      label: "Timeline test-support projection read after a file rename",
+      scope: "test_fixture",
+      rule: timelineProjectionRule,
+      file: {
+        relative: "internal/modules/timeline/testsupport/asserttest/renamed.go",
+        content: "package asserttest\nconst sql = `SELECT COUNT(*) FROM timeline_grid_projection`",
+      },
+      wantCode: null,
+    },
+    {
+      label: "Timeline test-support projection read from a child package",
+      scope: "test_fixture",
+      rule: timelineProjectionRule,
+      file: {
+        relative: "internal/modules/timeline/testsupport/asserttest/child/assertions.go",
+        content: "package child\nconst sql = `SELECT COUNT(*) FROM timeline_grid_projection`",
+      },
+      wantCode: "sql_table_read_access",
+    },
+    {
+      label: "Timeline test-support projection write",
+      scope: "test_fixture",
+      rule: timelineProjectionRule,
+      file: {
+        relative: "internal/modules/timeline/testsupport/asserttest/assertions.go",
+        content: "package asserttest\nconst sql = `DELETE FROM timeline_grid_projection`",
+      },
+      wantCode: "sql_table_write_access",
     },
     {
       label: "Projections test-support assessment projection write",
@@ -790,13 +817,31 @@ export function registerBoundariesTests() {
       wantCode: null,
     },
     {
-      label: "consumer Jobs read",
+      label: "non-owner Jobs read",
       file: {
         relative: "internal/modules/jobapi/fixture.go",
         content: "package jobapi\nconst sql = `SELECT status FROM jobs`",
       },
       rule: jobsStorageRule,
+      wantCode: "sql_table_read_access",
+    },
+    {
+      label: "extension store Jobs read",
+      file: {
+        relative: "internal/platform/extensionstore/fixture.go",
+        content: "package extensionstore\nconst sql = `SELECT status FROM jobs`",
+      },
+      rule: jobsStorageRule,
       wantCode: null,
+    },
+    {
+      label: "Jobs child package write",
+      file: {
+        relative: "internal/platform/jobs/jobcontract/fixture.go",
+        content: "package jobcontract\nconst sql = `UPDATE jobs SET status = 'running'`",
+      },
+      rule: jobsStorageRule,
+      wantCode: "sql_table_write_access",
     },
     {
       label: "non-owner Jobs write",

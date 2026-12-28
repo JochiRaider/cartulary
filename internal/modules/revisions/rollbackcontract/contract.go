@@ -79,6 +79,15 @@ type TargetDescriptor struct {
 	RequiresWholeChangeSet     bool
 	SingleEntryCompanions      []TargetReference
 	RequiresWholeChangeSetWith []TargetReference
+	// LiveReferenceRecordIDs names the records that hold an end of a live
+	// reference of the owner's kind once the target's inverse is applied:
+	// both endpoints of a link it leaves live, or the record a resolution it
+	// restores names. An inverse that leaves nothing live names none. The
+	// names come from the retained value the inverse writes, so they do not
+	// depend on current state. A rollback is refused when one of these
+	// records would admit no live reference once every inverse is applied
+	// (ReferenceClosureProvider).
+	LiveReferenceRecordIDs []uuid.UUID
 }
 
 // ApplyInversesRequest asks a non-row owner to reverse the mutations of
@@ -133,6 +142,28 @@ type RowSourceProvider interface {
 	// than one request fails, the error reported is the first failure in that
 	// order within the phase (read, check or write) that fails first.
 	RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []RestoreRequest) error
+}
+
+// ReferenceClosureRecord is one record that a rollback's inverses leave a live
+// reference to.
+type ReferenceClosureRecord struct {
+	RecordID uuid.UUID
+	// RetainedValue is the retained value the same rollback restores the
+	// record's row from, or nil when the rollback leaves the row as it is.
+	RetainedValue map[string]any
+}
+
+// ReferenceClosureProvider is implemented only by row owners whose records
+// can be in a state that admits no live reference from another record, as a
+// merged Host or Identity is. Each referencing owner names the records its
+// inverses leave live references to (TargetDescriptor.LiveReferenceRecordIDs),
+// and Revisions refuses a rollback that would leave one of them closed.
+type ReferenceClosureProvider interface {
+	// ClosedToLiveReferencesTx returns which of the records, all of the
+	// provider's record type, admit no live reference: a record with a
+	// retained value as the restore of that value leaves it, and any other
+	// as it is stored. A record without a source row is not returned.
+	ClosedToLiveReferencesTx(ctx context.Context, tx pgx.Tx, records []ReferenceClosureRecord) ([]uuid.UUID, error)
 }
 
 // RestoreColumns turns the parameters of one restore statement per record

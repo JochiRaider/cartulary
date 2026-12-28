@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 )
 
@@ -28,7 +29,7 @@ func (f *MutationFacade) CreateContextualNote(
 		return MutationResult{}, fmt.Errorf("artifacts: mutation facade is not configured")
 	}
 	if !command.Admission.valid() {
-		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: "invalid_value"}
+		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: mutationreason.InvalidValue}
 	}
 	request := command.Admission.requestValue()
 	admission := CreateAdmission{request: request, admitted: true}

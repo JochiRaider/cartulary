@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	conflictresolution "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
@@ -23,7 +24,7 @@ type ConflictCommand struct {
 
 func (f *mutationFacade) ResolveConflict(ctx context.Context, command ConflictCommand) (MutationResult, error) {
 	if !command.Admission.valid() || command.ActorUserID == uuid.Nil {
-		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: "invalid_value"}
+		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: mutationreason.InvalidValue}
 	}
 	request := command.Admission.requestValue()
 	conflictContext := command.Admission.contextValue()

@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
@@ -454,7 +455,7 @@ func (s *service) slide(ctx context.Context, principal *httpauth.Principal) erro
 func requireJSON(r *http.Request) *platformhttpapi.APIError {
 	mediaType, _, err := mime.ParseMediaType(strings.TrimSpace(r.Header.Get("Content-Type")))
 	if err != nil || !strings.EqualFold(mediaType, "application/json") {
-		return invalidMutationPayload("", "invalid_content_type")
+		return platformhttpapi.InvalidMutationPayload("", mutationreason.InvalidContentType)
 	}
 	return nil
 }
@@ -467,7 +468,7 @@ func mutationError(err error, clientTxnID string) *platformhttpapi.APIError {
 	var transition *indicators.IllegalTransitionError
 	switch {
 	case errors.Is(err, indicators.ErrInvalidCreateRequest), errors.Is(err, indicators.ErrSourceTextUnavailable):
-		return invalidMutationPayload("", "invalid_value")
+		return platformhttpapi.InvalidMutationPayload("", mutationreason.InvalidValue)
 	case errors.Is(err, indicators.ErrIndicatorSourceNotFound):
 		return indicatorSourceNotFoundError()
 	case errors.Is(err, indicators.ErrResolvedIndicatorNotFound):

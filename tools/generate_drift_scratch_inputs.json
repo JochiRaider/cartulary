@@ -95,6 +95,7 @@
     "internal/gen/contractviewschemas",
     "internal/gen/contractws",
     "internal/gen/importtargetregistry",
+    "internal/gen/mutationreason",
     "internal/gen/networkflowmapping",
     "internal/gen/networkflowroutes",
     "internal/gen/networkflowtz",

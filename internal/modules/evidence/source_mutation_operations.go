@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	evidenceblob "github.com/JochiRaider/cartulary/internal/modules/evidence/internal/blob"
 	evidencepolicy "github.com/JochiRaider/cartulary/internal/modules/evidence/internal/policy"
 )
@@ -43,7 +44,7 @@ type lifecyclePatchChange struct {
 
 type ValidationError struct {
 	Field      string
-	ReasonCode string
+	ReasonCode mutationreason.Reason
 }
 
 func (e *ValidationError) Error() string {
@@ -206,7 +207,7 @@ func (s *sourceMutationService) applyDirectChangeTx(ctx context.Context, tx pgx.
 	case "evidence.upload_state":
 		column = "upload_state"
 	default:
-		return false, &ValidationError{Field: fieldKey, ReasonCode: "unsupported_field_key"}
+		return false, &ValidationError{Field: fieldKey, ReasonCode: mutationreason.UnsupportedFieldKey}
 	}
 
 	dbValue := directDBValue(value)

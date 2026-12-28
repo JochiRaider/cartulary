@@ -121,6 +121,9 @@ func (c rollbackCoordinator) execute(ctx context.Context, command RollbackComman
 			return RollbackReceipt{}, err
 		}
 	}
+	if err := c.requireLiveReferencesOpenTx(ctx, tx, plan, projectionRecords); err != nil {
+		return RollbackReceipt{}, err
+	}
 	currentProjectionRecords, err := c.store.projectionScopeTx(ctx, tx, record.IncidentID, plan.Affected)
 	if err != nil {
 		return RollbackReceipt{}, err

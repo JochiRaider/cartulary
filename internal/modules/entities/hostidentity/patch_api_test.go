@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 )
 
@@ -94,7 +95,11 @@ func TestPatchRequestDecodeSortsAndHashesEntityChanges(t *testing.T) {
 				slices.Sort(tc.fields)
 				changes := make([]map[string]any, 0, len(tc.fields))
 				for _, fieldKey := range tc.fields {
-					change := map[string]any{"field_key": fieldKey, "value": "sentinel-" + fieldKey}
+					value := "sentinel-" + fieldKey
+					if fieldKey == "identity.email" {
+						value += "@example.test"
+					}
+					change := map[string]any{"field_key": fieldKey, "value": value}
 					if strings.HasSuffix(fieldKey, ".aliases") {
 						change = map[string]any{
 							"field_key": fieldKey,
@@ -152,7 +157,7 @@ func TestPatchRequestDecodeSortsAndHashesEntityChanges(t *testing.T) {
 	if failure != nil || cleared.FieldKey != "host.location" || cleared.Value != nil {
 		t.Fatalf("blank clearable patch value must clear: change=%#v failure=%#v", cleared, failure)
 	}
-	if _, failure := decodeEntityPatchChange(entitycontract.HostsViewSchemaID, []byte(`{"field_key":"host.display_name","value":""}`)); failure == nil || string(failure.ReasonCode()) != "invalid_value" {
+	if _, failure := decodeEntityPatchChange(entitycontract.HostsViewSchemaID, []byte(`{"field_key":"host.display_name","value":""}`)); failure == nil || failure.ReasonCode() != mutationreason.InvalidValue {
 		t.Fatalf("blank required patch value must stay invalid: %#v", failure)
 	}
 }
@@ -190,7 +195,7 @@ func TestPatchRequestDecodeRejectsUnsupportedEntityChanges(t *testing.T) {
 				}
 				_, failure := DecodePatchRequest(testMembers(string(data)))
 				failureField, _ := failure.Field()
-				if failure == nil || failureField != "field_key" || string(failure.ReasonCode()) != "unsupported_field_key" {
+				if failure == nil || failureField != "field_key" || failure.ReasonCode() != mutationreason.UnsupportedFieldKey {
 					t.Fatalf("nonpatchable field must reject before value interpretation, got %#v", failure)
 				}
 			})
@@ -244,7 +249,7 @@ func TestPatchRequestDecodeRejectsUnsupportedEntityChanges(t *testing.T) {
 				body       string
 				field      string
 				reasonCode string
-			}{name: "invalid " + rejected.fieldKey + " " + strconv.Quote(rejected.value), body: string(data), field: rejected.fieldKey, reasonCode: "invalid_value"})
+			}{name: "invalid " + rejected.fieldKey + " " + strconv.Quote(truncatedForLog(rejected.value)), body: string(data), field: rejected.fieldKey, reasonCode: "invalid_value"})
 		}
 	}
 
@@ -255,7 +260,7 @@ func TestPatchRequestDecodeRejectsUnsupportedEntityChanges(t *testing.T) {
 				t.Fatalf("expected admission failure")
 			}
 			failureField, _ := failure.Field()
-			if failureField != tc.field || string(failure.ReasonCode()) != tc.reasonCode {
+			if failureField != tc.field || failure.ReasonCode().String() != tc.reasonCode {
 				t.Fatalf("unexpected failure: %#v", failure)
 			}
 		})

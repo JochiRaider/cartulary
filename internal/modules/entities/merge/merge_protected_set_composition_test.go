@@ -12,14 +12,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/app/entitymergeassembly"
+	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
-	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
 	entitymerge "github.com/JochiRaider/cartulary/internal/modules/entities/merge"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/admissiontest"
-	"github.com/JochiRaider/cartulary/internal/modules/timeline/mentioneffects"
 	workbookstartuppostgres "github.com/JochiRaider/cartulary/internal/modules/workbook/startup/postgres"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -46,11 +46,7 @@ func TestMergeProtectedRecordIDsIncludesAssessmentSubjects(t *testing.T) {
 
 	composition := revisionsupport.MustComposition(t)
 	appender := composition.Runtime.Appender()
-	assessmentEffects, err := assessments.NewMergeEffects(composedMergeAssessmentProjection{}, appender)
-	if err != nil {
-		t.Fatalf("construct assessment merge effects: %v", err)
-	}
-	entityAssessmentEffects, err := entitymergeassembly.NewAssessmentEffects(assessmentEffects)
+	entityAssessmentEffects, err := entitymergeassembly.NewAssessmentEffects(assessments.NewMergeEffects())
 	if err != nil {
 		t.Fatalf("adapt assessment merge effects: %v", err)
 	}
@@ -130,65 +126,58 @@ func TestMergeProtectedRecordIDsIncludesAssessmentSubjects(t *testing.T) {
 			if mutation.TargetKind != "assessment" || mutation.TargetID != wantID.String() || mutation.OperationKind != "patch" {
 				t.Fatalf("assessment mutation %d = %#v, want a patch of assessment %s", index, mutation, wantID)
 			}
-			if mutation.BeforeSnapshot == nil || mutation.AfterSnapshot == nil {
-				t.Fatalf("assessment mutation %d snapshots = %v, %v; want both", index, mutation.BeforeSnapshot, mutation.AfterSnapshot)
-			}
-			if mutation.BeforeSnapshot == mutation.AfterSnapshot {
-				t.Fatalf("assessment mutation %d snapshots alias", index)
-			}
 		}
 	})
-	mergeCapability, err := hostidentity.NewMergeCapability(composition.Runtime.ConflictFieldResolver())
+	// The merge takes its record bookkeeping from the Revisions command
+	// service, as the server composes it.
+	projections, err := projectionassembly.Build(db)
 	if err != nil {
-		t.Fatalf("NewMergeCapability: %v", err)
+		t.Fatalf("compose Projections: %v", err)
 	}
+	commands, err := composition.Runtime.NewCommandService(db, db, composedMergeAttribution{},
+		projections.RevisionRows(), projections.RevisionLiveRecords(), time.Now, composition.RecordChanges)
+	if err != nil {
+		t.Fatalf("compose Revisions command service: %v", err)
+	}
+	recordEffects := commands.OperationEffects()
 	dependencies := entitymerge.StoreDependencies{
 		Postgres:       db,
 		Revisions:      appender,
-		HostIdentity:   mergeCapability,
+		RecordEffects:  recordEffects,
+		ConflictFields: composition.Runtime.ConflictFieldResolver(),
 		Assessments:    entityAssessmentEffects,
 		Mentions:       composedMentionStore{},
 		Links:          composedMergeLinkEffects{},
-		Timeline:       composedMergeTimelineEffects{},
-		Projections:    composedMergeWorkbookProjection{},
 		Collaboration:  composition.RecordChanges,
-		ReferenceScope: entitymergeassembly.NewReferenceScope(),
 	}
 
 	extraID := uuid.New()
 	seedComposedMergeHost(t, db, incident.ID, actor.ID, extraID, "Unchanged peer", "unchanged-peer")
-	foreignIncident := createComposedMergeIncident(t, db, actor, "-FOREIGN")
-	foreignID := uuid.New()
-	seedComposedMergeHost(t, db, foreignIncident.ID, actor.ID, foreignID, "Foreign peer", "foreign-peer")
+	// Revisions validates each scope member's identity, incident and owner
+	// (its projection scope test); the merge adds the re-read under its locks.
 	scopeFailure := errors.New("reference owner unavailable")
-	for _, mode := range []string{"changed set", "owner error", "zero identity", "missing identity", "foreign incident"} {
+	for _, mode := range []string{"changed set", "owner error"} {
 		t.Run(mode, func(t *testing.T) {
 			calls := 0
 			configured := dependencies
-			configured.ReferenceScope = composedReferenceScopeFunc(func(_ context.Context, _ pgx.Tx, id uuid.UUID, changed []uuid.UUID) ([]uuid.UUID, error) {
+			configured.RecordEffects = composedRecordEffects{RecordEffectsPort: recordEffects, scope: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, changed []uuid.UUID) ([]uuid.UUID, error) {
 				calls++
 				want := []uuid.UUID{survivorID, loserID, assessmentID, deletedAssessmentID}
 				slices.SortFunc(want, byText)
-				slices.SortFunc(changed, byText)
-				if id != incident.ID || !slices.Equal(changed, want) {
+				sorted := slices.Clone(changed)
+				slices.SortFunc(sorted, byText)
+				if id != incident.ID || !slices.Equal(sorted, want) {
 					t.Fatalf("dependency scope incident=%s records=%v want=%v", id, changed, want)
 				}
-				switch mode {
-				case "changed set":
-					if calls == 1 {
-						return nil, nil
-					}
-					return []uuid.UUID{extraID}, nil
-				case "owner error":
+				if mode == "owner error" {
 					return nil, scopeFailure
-				case "zero identity":
-					return []uuid.UUID{uuid.Nil}, nil
-				case "missing identity":
-					return []uuid.UUID{uuid.New()}, nil
-				default:
-					return []uuid.UUID{foreignID}, nil
 				}
-			})
+				scope, err := recordEffects.ScopeTx(ctx, tx, id, changed)
+				if err != nil || calls == 1 {
+					return scope, err
+				}
+				return append(scope, extraID), nil
+			}}
 			candidate, err := entitymerge.NewStore(configured)
 			if err != nil {
 				t.Fatal(err)
@@ -269,10 +258,7 @@ type composedMergeLinkEffects struct{}
 type composedMentionStore struct{}
 
 func (composedMentionStore) RepointMergedMentionsTx(context.Context, pgx.Tx, mentions.RepointMergedMentionsCommand) (mentions.RepointMergedMentionsResult, error) {
-	return mentions.RepointMergedMentionsResult{
-		Mutations:             []mentions.MergeMutation{},
-		TimelineInvalidations: map[uuid.UUID][]string{},
-	}, nil
+	return mentions.RepointMergedMentionsResult{Mutations: []mentions.MergeMutation{}}, nil
 }
 
 func (composedMergeLinkEffects) RepointLinksTx(
@@ -280,10 +266,7 @@ func (composedMergeLinkEffects) RepointLinksTx(
 	pgx.Tx,
 	entitymerge.RepointLinksCommand,
 ) (entitymerge.RepointLinksResult, error) {
-	return entitymerge.RepointLinksResult{
-		Mutations:                 []entitymerge.LinkEffectMutation{},
-		LinkTypesBySourceRecordID: map[uuid.UUID][]string{},
-	}, nil
+	return entitymerge.RepointLinksResult{Mutations: []entitymerge.LinkEffectMutation{}}, nil
 }
 
 func (composedMergeLinkEffects) RepointTagsTx(
@@ -292,44 +275,6 @@ func (composedMergeLinkEffects) RepointTagsTx(
 	entitymerge.RepointTagsCommand,
 ) (entitymerge.RepointTagsResult, error) {
 	return entitymerge.RepointTagsResult{Mutations: []entitymerge.LinkEffectMutation{}}, nil
-}
-
-type composedMergeAssessmentProjection struct{}
-
-func (composedMergeAssessmentProjection) RefreshAssessmentProjectionTx(context.Context, pgx.Tx, uuid.UUID) error {
-	return nil
-}
-
-type composedMergeWorkbookProjection struct{}
-
-func (composedMergeWorkbookProjection) RefreshHostTx(context.Context, pgx.Tx, uuid.UUID) error {
-	return nil
-}
-
-func (composedMergeWorkbookProjection) RefreshIdentityTx(context.Context, pgx.Tx, uuid.UUID) error {
-	return nil
-}
-
-func (composedMergeWorkbookProjection) DeleteHostTx(context.Context, pgx.Tx, uuid.UUID) error {
-	return nil
-}
-
-func (composedMergeWorkbookProjection) DeleteIdentityTx(context.Context, pgx.Tx, uuid.UUID) error {
-	return nil
-}
-
-type composedMergeTimelineEffects struct{}
-
-func (composedMergeTimelineEffects) LoadTimelineInvalidationsTx(context.Context, pgx.Tx, map[uuid.UUID][]string) ([]mentioneffects.TimelineInvalidation, error) {
-	return nil, nil
-}
-
-func (composedMergeTimelineEffects) LoadRelationshipInvalidationsTx(context.Context, pgx.Tx, map[uuid.UUID][]string) ([]mentioneffects.TimelineInvalidation, error) {
-	return nil, nil
-}
-
-func (composedMergeTimelineEffects) RefreshTimelineProjectionRowsTx(context.Context, pgx.Tx, []uuid.UUID) error {
-	return nil
 }
 
 func seedComposedMergeUser(t testing.TB, db dbport.DB) authn.UserRecord {
@@ -413,8 +358,24 @@ VALUES ($1, $2, $3, $4, $4)
 	}
 }
 
-type composedReferenceScopeFunc func(context.Context, pgx.Tx, uuid.UUID, []uuid.UUID) ([]uuid.UUID, error)
+// composedRecordEffects is Revisions' record bookkeeping with the scope read
+// replaced, to stand in for a relationship owner whose answer changes or fails.
+type composedRecordEffects struct {
+	entitymerge.RecordEffectsPort
+	scope func(context.Context, pgx.Tx, uuid.UUID, []uuid.UUID) ([]uuid.UUID, error)
+}
 
-func (f composedReferenceScopeFunc) DependentsTx(ctx context.Context, tx pgx.Tx, incident uuid.UUID, changed []uuid.UUID) ([]uuid.UUID, error) {
-	return f(ctx, tx, incident, changed)
+func (effects composedRecordEffects) ScopeTx(ctx context.Context, tx pgx.Tx, incident uuid.UUID, changed []uuid.UUID) ([]uuid.UUID, error) {
+	return effects.scope(ctx, tx, incident, changed)
+}
+
+// composedMergeAttribution answers for imported history, which these tests never restore.
+type composedMergeAttribution struct{}
+
+func (composedMergeAttribution) ResolvePortableSourceActors(context.Context, incidentportability.Queryer, uuid.UUID, string, string, []string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
+func (composedMergeAttribution) ResolveImportedHistoryActorsTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, []string) (map[string]string, error) {
+	return nil, nil
 }

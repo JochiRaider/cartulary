@@ -3,6 +3,7 @@ package evidence
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"slices"
 	"strings"
 )
@@ -15,24 +16,24 @@ func AdmitPatchJSON(raw map[string]json.RawMessage) (PatchAdmission, *AdmissionF
 	}
 	for key := range raw {
 		if _, admitted := allowed[key]; !admitted {
-			return PatchAdmission{}, newAdmissionFailure(key, admissionUnknownField)
+			return PatchAdmission{}, newAdmissionFailure(key, mutationreason.UnknownField)
 		}
 	}
 	var request patchRequest
 	if value, present := raw["view_schema_id"]; !present {
-		return PatchAdmission{}, newAdmissionFailure("view_schema_id", admissionMissingRequiredField)
+		return PatchAdmission{}, newAdmissionFailure("view_schema_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ViewSchemaID) != nil || request.ViewSchemaID != ViewSchemaID {
-		return PatchAdmission{}, newAdmissionFailure("view_schema_id", admissionInvalidViewSchemaID)
+		return PatchAdmission{}, newAdmissionFailure("view_schema_id", mutationreason.InvalidViewSchemaId)
 	}
 	if value, present := raw["base_row_version"]; !present {
-		return PatchAdmission{}, newAdmissionFailure("base_row_version", admissionMissingRequiredField)
+		return PatchAdmission{}, newAdmissionFailure("base_row_version", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.BaseRowVersion) != nil || request.BaseRowVersion < 1 {
-		return PatchAdmission{}, newAdmissionFailure("base_row_version", admissionInvalidBaseRowVersion)
+		return PatchAdmission{}, newAdmissionFailure("base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	if value, present := raw["client_txn_id"]; !present {
-		return PatchAdmission{}, newAdmissionFailure("client_txn_id", admissionMissingRequiredField)
+		return PatchAdmission{}, newAdmissionFailure("client_txn_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ClientTxnID) != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return PatchAdmission{}, newAdmissionFailure("client_txn_id", admissionMissingRequiredField)
+		return PatchAdmission{}, newAdmissionFailure("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	rawChanges, failure := decodeEvidenceRawChanges(raw["changes"])
 	if failure != nil {
@@ -45,7 +46,7 @@ func AdmitPatchJSON(raw map[string]json.RawMessage) (PatchAdmission, *AdmissionF
 			return PatchAdmission{}, changeFailure
 		}
 		if _, duplicate := seen[change.FieldKey]; duplicate {
-			return PatchAdmission{}, newAdmissionFailure("changes", admissionDuplicateFieldKey)
+			return PatchAdmission{}, newAdmissionFailure("changes", mutationreason.DuplicateFieldKey)
 		}
 		seen[change.FieldKey] = struct{}{}
 		request.Changes = append(request.Changes, change)

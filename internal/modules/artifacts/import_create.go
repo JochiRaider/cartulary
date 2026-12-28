@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/sourcecatalog"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
@@ -122,7 +123,7 @@ func (a *artifactImportCreateAdapter) createImportRowTx(
 				return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("validate artifact import user: %w", err)
 			}
 			if !active {
-				return ownerfacade.ImportOwnerCreateResponse{}, &ValidationError{Field: fieldKey, ReasonCode: "invalid_value"}
+				return ownerfacade.ImportOwnerCreateResponse{}, &ValidationError{Field: fieldKey, ReasonCode: mutationreason.InvalidValue}
 			}
 		}
 	}

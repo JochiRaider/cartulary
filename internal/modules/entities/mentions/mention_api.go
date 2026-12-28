@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
@@ -51,48 +52,48 @@ func DecodeMentionActionRequest(raw map[string]json.RawMessage) (MentionActionRe
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return MentionActionRequest{}, invalidMutationPayload(key, "unknown_field")
+			return MentionActionRequest{}, invalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var request MentionActionRequest
 	if value, ok := raw["base_mention_row_version"]; !ok {
-		return MentionActionRequest{}, invalidMutationPayload("base_mention_row_version", "missing_required_field")
+		return MentionActionRequest{}, invalidMutationPayload("base_mention_row_version", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.BaseMentionRowVersion); err != nil || request.BaseMentionRowVersion < 1 {
-		return MentionActionRequest{}, invalidMutationPayload("base_mention_row_version", "invalid_base_row_version")
+		return MentionActionRequest{}, invalidMutationPayload("base_mention_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
-		return MentionActionRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return MentionActionRequest{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return MentionActionRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return MentionActionRequest{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	if value, ok := raw["action"]; !ok {
-		return MentionActionRequest{}, invalidMutationPayload("action", "missing_required_field")
+		return MentionActionRequest{}, invalidMutationPayload("action", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.Action); err != nil {
-		return MentionActionRequest{}, invalidMutationPayload("action", "invalid_value")
+		return MentionActionRequest{}, invalidMutationPayload("action", mutationreason.InvalidValue)
 	}
 
 	switch request.Action {
 	case "resolve_item":
 		value, ok := raw["resolved_record_id"]
 		if !ok || string(value) == "null" {
-			return MentionActionRequest{}, invalidMutationPayload("resolved_record_id", "missing_required_field")
+			return MentionActionRequest{}, invalidMutationPayload("resolved_record_id", mutationreason.MissingRequiredField)
 		}
 		var rawID string
 		if err := json.Unmarshal(value, &rawID); err != nil {
-			return MentionActionRequest{}, invalidMutationPayload("resolved_record_id", "invalid_value")
+			return MentionActionRequest{}, invalidMutationPayload("resolved_record_id", mutationreason.InvalidValue)
 		}
 		recordID, err := uuid.Parse(rawID)
 		if err != nil {
-			return MentionActionRequest{}, invalidMutationPayload("resolved_record_id", "invalid_value")
+			return MentionActionRequest{}, invalidMutationPayload("resolved_record_id", mutationreason.InvalidValue)
 		}
 		request.ResolvedRecordID = &recordID
 	case "dismiss_item", "revert_to_unresolved":
 		if _, ok := raw["resolved_record_id"]; ok {
-			return MentionActionRequest{}, invalidMutationPayload("resolved_record_id", "field_forbidden")
+			return MentionActionRequest{}, invalidMutationPayload("resolved_record_id", mutationreason.ForbiddenField)
 		}
 	default:
-		return MentionActionRequest{}, invalidMutationPayload("action", "invalid_value")
+		return MentionActionRequest{}, invalidMutationPayload("action", mutationreason.InvalidValue)
 	}
 
 	if value, ok := raw["reason"]; ok {
@@ -101,11 +102,11 @@ func DecodeMentionActionRequest(raw map[string]json.RawMessage) (MentionActionRe
 		} else {
 			var rawReason string
 			if err := json.Unmarshal(value, &rawReason); err != nil {
-				return MentionActionRequest{}, invalidMutationPayload("reason", "invalid_value")
+				return MentionActionRequest{}, invalidMutationPayload("reason", mutationreason.InvalidValue)
 			}
 			reason, ok := fieldnorm.NormalizeReasonNote(rawReason)
 			if !ok {
-				return MentionActionRequest{}, invalidMutationPayload("reason", "invalid_value")
+				return MentionActionRequest{}, invalidMutationPayload("reason", mutationreason.InvalidValue)
 			}
 			if reason != "" {
 				request.Reason = &reason

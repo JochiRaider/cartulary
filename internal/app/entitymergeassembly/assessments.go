@@ -10,7 +10,6 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	entitymerge "github.com/JochiRaider/cartulary/internal/modules/entities/merge"
-	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
 type assessmentEffectsAdapter struct {
@@ -71,21 +70,7 @@ func (a assessmentEffectsAdapter) RepointTx(
 		RepointedCount: repointedCount,
 	}
 	for _, mutation := range mutations {
-		result.Mutations = append(result.Mutations, entitymerge.AssessmentMutation{
-			TargetKind:     mutation.TargetKind,
-			TargetID:       mutation.TargetID,
-			OperationKind:  mutation.OperationKind,
-			BeforeSnapshot: cloneSnapshot(mutation.BeforeSnapshot),
-			AfterSnapshot:  cloneSnapshot(mutation.AfterSnapshot),
-		})
+		result.Mutations = append(result.Mutations, entitymerge.AssessmentMutation(mutation))
 	}
 	return result, nil
-}
-
-func cloneSnapshot(snapshot *revisions.RecordSnapshot) *revisions.RecordSnapshot {
-	if snapshot == nil {
-		return nil
-	}
-	cloned := *snapshot
-	return &cloned
 }

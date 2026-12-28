@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -207,9 +208,9 @@ func TestEvidenceRouteVisibilityFailuresAreInternal_Unit(t *testing.T) {
 		name, method, path, body string
 		want                     *httpapi.APIError
 	}{
-		{"attachBlobToEvidenceRecord", http.MethodPost, "/api/v1/evidence-records/" + targetID.String() + "/attach-blob", `{"unexpected":true}`, invalidMutationPayload("unexpected", "unknown_field")},
+		{"attachBlobToEvidenceRecord", http.MethodPost, "/api/v1/evidence-records/" + targetID.String() + "/attach-blob", `{"unexpected":true}`, httpapi.InvalidMutationPayload("unexpected", mutationreason.UnknownField)},
 		{"uploadObjectBlobContent", http.MethodPut, "/api/v1/object-uploads/" + uploadToken, "x", objectUploadNotFoundOrRevoked()},
-		{"verifyObjectBlob", http.MethodPost, "/api/v1/object-blobs/" + targetID.String() + "/verify", `{"client_txn_id":"txn-visibility","unexpected":true}`, invalidMutationPayload("unexpected", "unknown_field")},
+		{"verifyObjectBlob", http.MethodPost, "/api/v1/object-blobs/" + targetID.String() + "/verify", `{"client_txn_id":"txn-visibility","unexpected":true}`, httpapi.InvalidMutationPayload("unexpected", mutationreason.UnknownField)},
 	}
 	for _, route := range admitted {
 		t.Run(route.name+"/membership removed after the admission read", func(t *testing.T) {

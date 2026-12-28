@@ -3,9 +3,12 @@ package hostidentity
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
@@ -23,41 +26,41 @@ func DecodePatchRequest(raw map[string]json.RawMessage) (PatchRequest, *mutation
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return PatchRequest{}, invalidMutationPayload(key, "unknown_field")
+			return PatchRequest{}, invalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var request PatchRequest
 	if value, ok := raw["view_schema_id"]; !ok {
-		return PatchRequest{}, invalidMutationPayload("view_schema_id", "missing_required_field")
+		return PatchRequest{}, invalidMutationPayload("view_schema_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ViewSchemaID); err != nil || !isEntityPatchSurface(request.ViewSchemaID) {
-		return PatchRequest{}, invalidMutationPayload("view_schema_id", "invalid_view_schema_id")
+		return PatchRequest{}, invalidMutationPayload("view_schema_id", mutationreason.InvalidViewSchemaId)
 	}
 	if value, ok := raw["base_row_version"]; !ok {
-		return PatchRequest{}, invalidMutationPayload("base_row_version", "missing_required_field")
+		return PatchRequest{}, invalidMutationPayload("base_row_version", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.BaseRowVersion); err != nil || request.BaseRowVersion < 1 {
-		return PatchRequest{}, invalidMutationPayload("base_row_version", "invalid_base_row_version")
+		return PatchRequest{}, invalidMutationPayload("base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
-		return PatchRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return PatchRequest{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return PatchRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return PatchRequest{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	value, ok := raw["changes"]
 	if !ok {
-		return PatchRequest{}, invalidMutationPayload("changes", "missing_required_field")
+		return PatchRequest{}, invalidMutationPayload("changes", mutationreason.MissingRequiredField)
 	}
 	var rawChanges []json.RawMessage
 	if err := json.Unmarshal(value, &rawChanges); err != nil {
-		return PatchRequest{}, invalidMutationPayload("changes", "invalid_value")
+		return PatchRequest{}, invalidMutationPayload("changes", mutationreason.InvalidValue)
 	}
 	if len(rawChanges) == 0 {
-		return PatchRequest{}, invalidMutationPayload("changes", "empty_changes")
+		return PatchRequest{}, invalidMutationPayload("changes", mutationreason.EmptyChanges)
 	}
 	if len(rawChanges) > maxPatchChanges {
 		return PatchRequest{}, mutationadmission.NewLimit(
 			"changes",
-			mutationadmission.ReasonChangeCountExceeded,
+			mutationreason.ChangeCountExceeded,
 			len(rawChanges),
 			maxPatchChanges,
 			"",
@@ -70,7 +73,7 @@ func DecodePatchRequest(raw map[string]json.RawMessage) (PatchRequest, *mutation
 			return PatchRequest{}, apiErr
 		}
 		if _, ok := seen[change.FieldKey]; ok {
-			return PatchRequest{}, invalidMutationPayload("changes", "duplicate_field_key")
+			return PatchRequest{}, invalidMutationPayload("changes", mutationreason.DuplicateFieldKey)
 		}
 		seen[change.FieldKey] = struct{}{}
 		request.Changes = append(request.Changes, change)
@@ -106,35 +109,35 @@ func PatchRequestHash(request PatchRequest) []byte {
 func decodeEntityPatchChange(viewSchemaID string, raw json.RawMessage) (PatchChange, *mutationadmission.Failure) {
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &object); err != nil {
-		return PatchChange{}, invalidMutationPayload("changes", "invalid_change")
+		return PatchChange{}, invalidMutationPayload("changes", mutationreason.InvalidChange)
 	}
 	allowed := map[string]struct{}{"field_key": {}, "value": {}, "action_payload": {}}
 	for key := range object {
 		if _, ok := allowed[key]; !ok {
-			return PatchChange{}, invalidMutationPayload("changes", "unknown_field")
+			return PatchChange{}, invalidMutationPayload("changes", mutationreason.UnknownField)
 		}
 	}
 	fieldValue, ok := object["field_key"]
 	if !ok {
-		return PatchChange{}, invalidMutationPayload("changes", "missing_field_key")
+		return PatchChange{}, invalidMutationPayload("changes", mutationreason.MissingFieldKey)
 	}
 	var fieldKey string
 	if err := json.Unmarshal(fieldValue, &fieldKey); err != nil {
-		return PatchChange{}, invalidMutationPayload("field_key", "invalid_value")
+		return PatchChange{}, invalidMutationPayload("field_key", mutationreason.InvalidValue)
 	}
 	descriptor, ok := entityFields.lookup(viewSchemaID, fieldKey)
 	if !ok || !descriptor.owner.Writable || descriptor.patch == entityFieldPatchNone {
-		return PatchChange{}, invalidMutationPayload("field_key", "unsupported_field_key")
+		return PatchChange{}, invalidMutationPayload("field_key", mutationreason.UnsupportedFieldKey)
 	}
 	field := descriptor.owner
 	value, hasValue := object["value"]
 	_, hasActionPayload := object["action_payload"]
 	if hasValue == hasActionPayload {
-		return PatchChange{}, invalidMutationPayload("changes", "invalid_change")
+		return PatchChange{}, invalidMutationPayload("changes", mutationreason.InvalidChange)
 	}
 	if hasActionPayload {
 		if descriptor.patch != entityFieldPatchCollection {
-			return PatchChange{}, invalidMutationPayload(fieldKey, "invalid_value")
+			return PatchChange{}, invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 		}
 		var actions []CollectionAction
 		var ok bool
@@ -144,12 +147,12 @@ func decodeEntityPatchChange(viewSchemaID string, raw json.RawMessage) (PatchCha
 			actions, ok = decodeAliasPatchActionPayload(viewSchemaID, fieldKey, object["action_payload"])
 		}
 		if !ok {
-			return PatchChange{}, invalidMutationPayload(fieldKey, "invalid_value")
+			return PatchChange{}, invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 		}
 		return PatchChange{FieldKey: fieldKey, CollectionActions: actions}, nil
 	}
 	if !hasValue || descriptor.patch == entityFieldPatchCollection {
-		return PatchChange{}, invalidMutationPayload("value", "missing_required_field")
+		return PatchChange{}, invalidMutationPayload("value", mutationreason.MissingRequiredField)
 	}
 	decoded, apiErr := decodeEntityScalarValue(fieldKey, field, value)
 	if apiErr != nil {
@@ -232,37 +235,70 @@ func decodeEntityScalarValue(fieldKey string, field viewschema.Field, value json
 	if string(value) != "null" {
 		var text string
 		if err := json.Unmarshal(value, &text); err != nil {
-			return nil, invalidMutationPayload(fieldKey, "invalid_value")
+			return nil, invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 		}
 		raw = &text
 	}
 	normalized, reason := admitEntityScalarText(field, raw)
-	if reason != "" {
+	if !reason.IsZero() {
 		return nil, invalidMutationPayload(fieldKey, reason)
 	}
 	return normalized, nil
 }
 
 // admitEntityScalarText is the one entity scalar rule (REQ-01-310) shared by
-// JSON values and clipboard cells; raw is nil for explicit JSON null. Null, or
-// text that normalizes to empty, clears a clearable field and returns nil; a
-// required field rejects it. Other text normalizes under the shared
-// single-line rules.
-func admitEntityScalarText(field viewschema.Field, raw *string) (*string, mutationadmission.ReasonCode) {
+// JSON values, clipboard cells and imported values; raw is nil for explicit
+// JSON null. Null, or text that normalizes to empty, clears a clearable field
+// and returns nil; a required field rejects it. Other text is admitted under
+// the string contract the field declares.
+func admitEntityScalarText(field viewschema.Field, raw *string) (*string, mutationreason.Reason) {
 	switch {
 	case raw != nil && !normalizesToEmpty(*raw):
-		normalized, ok := fieldnorm.NormalizeLine(*raw)
+		normalized, ok := entitycontract.NormalizeFieldText(field, *raw)
 		if !ok {
-			return nil, "invalid_value"
+			return nil, mutationreason.InvalidValue
 		}
-		return &normalized, ""
+		return &normalized, mutationreason.Reason{}
 	case field.Clearable:
-		return nil, ""
+		return nil, mutationreason.Reason{}
 	case raw == nil:
-		return nil, "field_not_nullable"
+		return nil, mutationreason.FieldNotNullable
 	default:
-		return nil, "invalid_value"
+		return nil, mutationreason.InvalidValue
 	}
+}
+
+// admitHostCreateDisplayName and admitIdentityCreateDisplayName hold the
+// display name a created record takes to the display-name field's contract.
+// A supplied name has passed it already. A name derived from an identifier
+// passes unless the identifier's own contract admits more text than a display
+// name may hold.
+func admitHostCreateDisplayName(displayName string) error {
+	return admitCreateDisplayName(entitycontract.HostsViewSchemaID, "host.display_name", displayName)
+}
+
+func admitIdentityCreateDisplayName(displayName string) error {
+	return admitCreateDisplayName(entitycontract.IdentitiesViewSchemaID, "identity.display_name", displayName)
+}
+
+func admitCreateDisplayName(viewSchemaID string, fieldKey string, displayName string) error {
+	descriptor, ok := entityFields.lookup(viewSchemaID, fieldKey)
+	if !ok {
+		return fmt.Errorf("display name field %s/%s is not registered", viewSchemaID, fieldKey)
+	}
+	if normalized, valid := entitycontract.NormalizeFieldText(descriptor.owner, displayName); !valid || normalized != displayName {
+		return invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
+	}
+	return nil
+}
+
+// admissionFailureField reports the field an admission failure in err names.
+func admissionFailureField(err error) (string, bool) {
+	var failure *mutationadmission.Failure
+	if !errors.As(err, &failure) {
+		return "", false
+	}
+	return failure.Field()
 }
 
 // normalizesToEmpty reports whether the shared trim rule, which removes

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
 	"github.com/JochiRaider/cartulary/internal/modules/tabularingest"
@@ -34,42 +35,42 @@ func DecodeClipboardPasteRequest(raw map[string]json.RawMessage, pathViewSchemaI
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return ClipboardPasteRequest{}, invalidClipboardPastePayload(key, "unknown_field")
+			return ClipboardPasteRequest{}, invalidClipboardPastePayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var request ClipboardPasteRequest
 	if value, ok := raw["view_schema_id"]; !ok {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", "missing_required_field")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ViewSchemaID); err != nil || request.ViewSchemaID != pathViewSchemaID {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", "invalid_view_schema_id")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", mutationreason.InvalidViewSchemaId)
 	}
 	if _, ok := viewschema.Lookup(request.ViewSchemaID); !ok {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", "unknown_view_schema")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", mutationreason.UnknownViewSchema)
 	}
 	if request.ViewSchemaID != entitycontract.HostsViewSchemaID && request.ViewSchemaID != entitycontract.IdentitiesViewSchemaID {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", "unsupported_view_schema")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", mutationreason.UnsupportedViewSchema)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("client_txn_id", "missing_required_field")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("client_txn_id", "missing_required_field")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	if value, ok := raw["clipboard_text"]; !ok {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("clipboard_text", "missing_required_field")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("clipboard_text", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClipboardText); err != nil || request.ClipboardText == "" || len(request.ClipboardText) > tabularingest.MaxClipboardBytes {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("clipboard_text", "invalid_value")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("clipboard_text", mutationreason.InvalidValue)
 	}
 	request.Format = "auto"
 	request.HeaderMode = "auto"
 	if value, ok := raw["header_mode"]; ok {
 		if err := json.Unmarshal(value, &request.HeaderMode); err != nil || (request.HeaderMode != "auto" && request.HeaderMode != "none") {
-			return ClipboardPasteRequest{}, invalidClipboardPastePayload("header_mode", "invalid_value")
+			return ClipboardPasteRequest{}, invalidClipboardPastePayload("header_mode", mutationreason.InvalidValue)
 		}
 	}
 	if value, ok := raw["format"]; ok {
 		if err := json.Unmarshal(value, &request.Format); err != nil {
-			return ClipboardPasteRequest{}, invalidClipboardPastePayload("format", "invalid_value")
+			return ClipboardPasteRequest{}, invalidClipboardPastePayload("format", mutationreason.InvalidValue)
 		}
 	}
 	switch request.Format {
@@ -78,40 +79,40 @@ func DecodeClipboardPasteRequest(raw map[string]json.RawMessage, pathViewSchemaI
 			request.Format = "auto"
 		}
 	default:
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("format", "invalid_value")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("format", mutationreason.InvalidValue)
 	}
 	if value, ok := raw["start_field_key"]; !ok {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("start_field_key", "missing_required_field")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("start_field_key", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.StartFieldKey); err != nil || request.StartFieldKey == "" {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("start_field_key", "invalid_value")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("start_field_key", mutationreason.InvalidValue)
 	}
 	if field, ok := viewschema.LookupField(request.ViewSchemaID, request.StartFieldKey); !ok || !field.Writable {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("start_field_key", "unsupported_field_key")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("start_field_key", mutationreason.UnsupportedFieldKey)
 	}
 	if value, ok := raw["columns"]; !ok {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("columns", "missing_required_field")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("columns", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.Columns); err != nil || len(request.Columns) == 0 || len(request.Columns) > tabularingest.MaxClipboardCols {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("columns", "invalid_value")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("columns", mutationreason.InvalidValue)
 	}
 	for _, fieldKey := range request.Columns {
 		if _, ok := viewschema.LookupField(request.ViewSchemaID, fieldKey); !ok {
-			return ClipboardPasteRequest{}, invalidClipboardPastePayload("columns", "unsupported_field_key")
+			return ClipboardPasteRequest{}, invalidClipboardPastePayload("columns", mutationreason.UnsupportedFieldKey)
 		}
 	}
 	if value, ok := raw["targets"]; !ok {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("targets", "missing_required_field")
+		return ClipboardPasteRequest{}, invalidClipboardPastePayload("targets", mutationreason.MissingRequiredField)
 	} else {
 		var targets []map[string]json.RawMessage
 		if err := json.Unmarshal(value, &targets); err != nil || len(targets) == 0 || len(targets) > tabularingest.MaxClipboardRows {
-			return ClipboardPasteRequest{}, invalidClipboardPastePayload("targets", "invalid_value")
+			return ClipboardPasteRequest{}, invalidClipboardPastePayload("targets", mutationreason.InvalidValue)
 		}
 		for _, target := range targets {
 			if !clipboardPasteObjectHasOnlyFields(target, "kind") {
-				return ClipboardPasteRequest{}, invalidClipboardPastePayload("targets", "invalid_value")
+				return ClipboardPasteRequest{}, invalidClipboardPastePayload("targets", mutationreason.InvalidValue)
 			}
 			var kind string
 			if err := json.Unmarshal(target["kind"], &kind); err != nil || kind != "create" {
-				return ClipboardPasteRequest{}, invalidClipboardPastePayload("targets", "invalid_value")
+				return ClipboardPasteRequest{}, invalidClipboardPastePayload("targets", mutationreason.InvalidValue)
 			}
 		}
 		request.CreateOnlyRows = len(targets)
@@ -140,10 +141,6 @@ func (request ClipboardPasteRequest) mappingRequest() tabularingest.MappingReque
 	}
 }
 
-func invalidClipboardPastePayload(field string, reasonCode mutationadmission.ReasonCode) *mutationadmission.Failure {
-	return mutationadmission.New(field, reasonCode)
-}
-
 func clipboardPasteObjectHasOnlyFields(object map[string]json.RawMessage, fields ...string) bool {
 	allowed := make(map[string]struct{}, len(fields))
 	for _, field := range fields {
@@ -158,4 +155,8 @@ func clipboardPasteObjectHasOnlyFields(object map[string]json.RawMessage, fields
 		}
 	}
 	return true
+}
+
+func invalidClipboardPastePayload(field string, reasonCode mutationreason.Reason) *mutationadmission.Failure {
+	return mutationadmission.New(field, reasonCode)
 }

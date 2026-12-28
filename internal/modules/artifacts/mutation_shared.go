@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	artifactprojection "github.com/JochiRaider/cartulary/internal/modules/artifacts/workbookprojection"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
@@ -168,7 +169,7 @@ SELECT EXISTS (
 		return fmt.Errorf("validate user: %w", err)
 	}
 	if !exists {
-		return &ValidationError{Field: field, ReasonCode: "invalid_value"}
+		return &ValidationError{Field: field, ReasonCode: mutationreason.InvalidValue}
 	}
 	return nil
 }

@@ -1037,7 +1037,9 @@
         "internal/modules/entities/hostidentity/patch_api.go",
         "internal/modules/entities/hostidentity/patch_store.go",
         "internal/modules/entities/hostidentity/publication.go",
+        "internal/modules/entities/hostidentity/rollbackprovider/host.go",
         "internal/modules/entities/hostidentity/scalar_conflict.go",
+        "internal/modules/entities/incident_bundle_portable_model.go",
         "internal/modules/entities/mentions/mention_lifecycle.go",
         "internal/modules/entities/merge/collaboration_intents.go",
         "internal/modules/entities/testsupport/performancefixture/production.go"
@@ -1855,6 +1857,7 @@
       "production_only": true,
       "allowed_prefixes": [],
       "allowed_imports": [
+        "github.com/JochiRaider/cartulary/internal/gen/mutationreason",
         "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/envelopefacts",
         "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/linkfacts",
         "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy",
@@ -2316,15 +2319,17 @@
         "internal/platform/maintenancequery/*.go"
       ],
       "read_allowed_paths": [
-        "internal/**",
+        "internal/modules/reporting/*.go",
+        "internal/platform/extensionstore/*.go",
+        "internal/platform/jobs/*.go",
         "internal/platform/maintenancequery/*.go"
       ],
       "write_allowed_paths": [
-        "internal/platform/jobs/**",
+        "internal/platform/jobs/*.go",
         "internal/platform/maintenancequery/*.go"
       ],
       "lock_allowed_paths": [
-        "internal/platform/jobs/**",
+        "internal/platform/jobs/*.go",
         "internal/platform/maintenancequery/*.go"
       ]
     },
@@ -2406,7 +2411,7 @@
         "internal/platform/maintenancequery/*.go"
       ],
       "test_read_allowed_paths": [
-        "internal/modules/timeline/testsupport/asserttest/assertions.go"
+        "internal/modules/timeline/testsupport/asserttest/*.go"
       ],
       "test_write_allowed_paths": [],
       "lock_allowed_paths": [
@@ -2533,7 +2538,7 @@
       ],
       "test_read_allowed_paths": [],
       "test_write_allowed_paths": [
-        "internal/modules/projections/testsupport/capability.go"
+        "internal/modules/projections/testsupport/*.go"
       ],
       "lock_allowed_paths": [
         "internal/modules/projections/internal/storage/*.go",

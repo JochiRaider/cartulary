@@ -15,35 +15,61 @@ import (
 // from its state before the rollback to its current state, and publishes the
 // change, in the given order. Each phase reads or writes every record at once.
 func (a rollbackTransactionalApplier) insertRollbackRecordRevisionsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID, changeSetID uuid.UUID, beforeSnapshots map[uuid.UUID]rollbackAffectedRecordSnapshot, rowVersions map[uuid.UUID]int64) ([]rollbackRecordChange, error) {
-	changes := make([]rollbackRecordChange, 0, len(recordIDs))
 	if len(recordIDs) == 0 {
-		return changes, nil
+		return []rollbackRecordChange{}, nil
 	}
-	conflictFields := make([]conflicts.FieldDescriptorSet, len(recordIDs))
+	after, err := a.captureAffectedRecordsAfterTx(ctx, tx, recordIDs, beforeSnapshots)
+	if err != nil {
+		return nil, err
+	}
+	return a.appendAffectedRecordRevisionsTx(ctx, tx, recordIDs, changeSetID, beforeSnapshots, rowVersions, after)
+}
+
+// affectedRecordsAfter holds the affected records' state once an operation
+// has written every source and refreshed every read model.
+type affectedRecordsAfter struct {
+	conflictFields []conflicts.FieldDescriptorSet
+	snapshots      map[uuid.UUID]RecordSnapshot
+	served         map[uuid.UUID]map[string]any
+}
+
+// captureAffectedRecordsAfterTx reads each affected record's retained
+// snapshot and served row after the operation's writes.
+func (a rollbackTransactionalApplier) captureAffectedRecordsAfterTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID, beforeSnapshots map[uuid.UUID]rollbackAffectedRecordSnapshot) (affectedRecordsAfter, error) {
+	after := affectedRecordsAfter{conflictFields: make([]conflicts.FieldDescriptorSet, len(recordIDs))}
 	requests := make([]servedRowRequest, len(recordIDs))
 	for index, recordID := range recordIDs {
 		viewSchemaID := beforeSnapshots[recordID].viewSchemaID
 		fields, err := a.conflictFieldSet(viewSchemaID)
 		if err != nil {
-			return nil, err
+			return affectedRecordsAfter{}, err
 		}
-		conflictFields[index] = fields
+		after.conflictFields[index] = fields
 		requests[index] = servedRowRequest{recordID: recordID, viewSchemaID: viewSchemaID}
 	}
-	afterSnapshots, err := a.publication.captureRecordSnapshotsTx(ctx, tx, recordIDs)
-	if err != nil {
-		return nil, err
+	var err error
+	if after.snapshots, err = a.publication.captureRecordSnapshotsTx(ctx, tx, recordIDs); err != nil {
+		return affectedRecordsAfter{}, err
 	}
-	afterServed, err := a.loadServedRowsByViewTx(ctx, tx, requests)
-	if err != nil {
-		return nil, err
+	if after.served, err = a.loadServedRowsByViewTx(ctx, tx, requests); err != nil {
+		return affectedRecordsAfter{}, err
 	}
+	return after, nil
+}
+
+// appendAffectedRecordRevisionsTx appends each affected record's revision,
+// from its captured state before the operation to its captured state after
+// it, and publishes the change. recordIDs is the order after was read in. The
+// change set must already hold its mutation entries: a record publishes at
+// the ordinal of its first one.
+func (a rollbackTransactionalApplier) appendAffectedRecordRevisionsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID, changeSetID uuid.UUID, beforeSnapshots map[uuid.UUID]rollbackAffectedRecordSnapshot, rowVersions map[uuid.UUID]int64, captured affectedRecordsAfter) ([]rollbackRecordChange, error) {
+	changes := make([]rollbackRecordChange, 0, len(recordIDs))
 	revisions := make([]LiveRevisionInput, 0, len(recordIDs))
 	publications := make([]recordPublicationRequest, 0, len(recordIDs))
 	for index, recordID := range recordIDs {
 		before := beforeSnapshots[recordID]
-		after := afterSnapshots[recordID]
-		served := afterServed[recordID]
+		after := captured.snapshots[recordID]
+		served := captured.served[recordID]
 		changedFieldKeys := publicCellDeltaKeys(before.served, served)
 		revisions = append(revisions, LiveRevisionInput{
 			ChangeSetID:    changeSetID,
@@ -51,7 +77,7 @@ func (a rollbackTransactionalApplier) insertRollbackRecordRevisionsTx(ctx contex
 			RowVersion:     rowVersions[recordID],
 			BeforeSnapshot: &before.captured,
 			AfterSnapshot:  &after,
-			ConflictFacts:  WritableValueFacts(conflictFields[index], before.served, served),
+			ConflictFacts:  WritableValueFacts(captured.conflictFields[index], before.served, served),
 		})
 		publications = append(publications, recordPublicationRequest{
 			recordID: recordID, rowVersion: rowVersions[recordID], viewSchemaID: before.viewSchemaID,

@@ -730,7 +730,6 @@ func newWorkbookTimelineComposition(
 		EvidenceAttachments: evidenceOwner.TimelineAttachmentContribution(),
 		TimelineProjection:  projections.TimelinePorts().Writer,
 		EntityProjection:    projections.EntityMutationRows(),
-		AssessmentRows:      projections.AssessmentPorts().Rows,
 	})
 	if err != nil {
 		t.Fatalf("compose Timeline bundle: %v", err)

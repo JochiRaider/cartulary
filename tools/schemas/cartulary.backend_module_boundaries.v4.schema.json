@@ -260,6 +260,14 @@
       },
       "uniqueItems": true
     },
+    "exactPackageGrantArray": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[^*\\s]+/\\*\\.go$"
+      },
+      "uniqueItems": true
+    },
     "exactFileSet": {
       "type": "object",
       "additionalProperties": false,
@@ -596,6 +604,14 @@
         "read_allowed_paths",
         "write_allowed_paths"
       ],
+      "dependentRequired": {
+        "test_read_allowed_paths": [
+          "test_write_allowed_paths"
+        ],
+        "test_write_allowed_paths": [
+          "test_read_allowed_paths"
+        ]
+      },
       "properties": {
         "id": {
           "type": "string",
@@ -611,19 +627,19 @@
           "$ref": "#/$defs/nonemptyStringArray"
         },
         "read_allowed_paths": {
-          "$ref": "#/$defs/stringArray"
+          "$ref": "#/$defs/exactPackageGrantArray"
         },
         "write_allowed_paths": {
-          "$ref": "#/$defs/stringArray"
+          "$ref": "#/$defs/exactPackageGrantArray"
         },
         "test_read_allowed_paths": {
-          "$ref": "#/$defs/stringArray"
+          "$ref": "#/$defs/exactPackageGrantArray"
         },
         "test_write_allowed_paths": {
-          "$ref": "#/$defs/stringArray"
+          "$ref": "#/$defs/exactPackageGrantArray"
         },
         "lock_allowed_paths": {
-          "$ref": "#/$defs/stringArray"
+          "$ref": "#/$defs/exactPackageGrantArray"
         },
         "read_allowed_statements": {
           "type": "array",

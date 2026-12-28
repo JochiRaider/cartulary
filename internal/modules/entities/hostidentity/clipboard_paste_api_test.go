@@ -86,7 +86,7 @@ func TestClipboardPasteRequestDecodePlanAndHash(t *testing.T) {
 	// (REQ-01-327a).
 	for _, cellCase := range []struct{ view, display, aliases, clearable, fixed, party string }{
 		{entitycontract.HostsViewSchemaID, "host.display_name", "host.aliases", "host.location", "host.hostname", "host.subject_party_ids"},
-		{entitycontract.IdentitiesViewSchemaID, "identity.display_name", "identity.aliases", "identity.privilege_level", "identity.email", "identity.observer_party_ids"},
+		{entitycontract.IdentitiesViewSchemaID, "identity.display_name", "identity.aliases", "identity.privilege_level", "identity.upn", "identity.observer_party_ids"},
 	} {
 		cellPlan, err := BuildClipboardPastePlan(ClipboardPasteRequest{
 			ViewSchemaID: cellCase.view,
@@ -183,6 +183,33 @@ func TestClipboardPasteRequestDecodePlanAndHash(t *testing.T) {
 				t.Fatalf("control text in %s must reject the clipboard: %v", clearCase.clearable[index], err)
 			}
 		}
+		// A cell follows its field's string contract: text at the bound is
+		// kept whole, and text the contract rejects refuses the clipboard.
+		for _, fieldKey := range clearCase.textFields() {
+			atBound := entityTextOfLength(fieldKey, entityTextContracts[fieldKey].maxScalars)
+			cells := append([]string{atBound}, invalidEntityTexts(fieldKey)...)
+			boundPlan, err := BuildClipboardPastePlan(ClipboardPasteRequest{
+				ViewSchemaID:   clearCase.viewSchemaID,
+				ClientTxnID:    "txn-contract-cells",
+				ClipboardText:  strings.Join(cells, "\n"),
+				Format:         "tsv",
+				StartFieldKey:  fieldKey,
+				Columns:        []string{fieldKey},
+				CreateOnlyRows: len(cells),
+			})
+			if err != nil || len(boundPlan.Rows) != len(cells) {
+				t.Fatalf("%s contract paste plan: rows=%d error=%v", fieldKey, len(boundPlan.Rows), err)
+			}
+			kept, err := entityCreateRequestFromRowPlan(clearCase.viewSchemaID, boundPlan.ClientTxnID, boundPlan.Rows[0])
+			if err != nil || kept.Values[fieldKey] != atBound {
+				t.Fatalf("a %s cell at its bound must be kept whole: %v", fieldKey, err)
+			}
+			for index, rowPlan := range boundPlan.Rows[1:] {
+				if _, err := entityCreateRequestFromRowPlan(clearCase.viewSchemaID, boundPlan.ClientTxnID, rowPlan); !errors.Is(err, tabularingest.ErrInvalidClipboard) {
+					t.Fatalf("a %s cell holding %q must reject the clipboard: %v", fieldKey, truncatedForLog(cells[index+1]), err)
+				}
+			}
+		}
 		for _, fieldKey := range append([]string{clearCase.display}, clearCase.notClearable...) {
 			// The filled clearable cell keeps the row non-empty, so only the
 			// empty not-clearable cell can reject it.
@@ -255,7 +282,7 @@ func TestClipboardPasteRequestDecodeRejectsWorkbookInvalidPayloads(t *testing.T)
 				t.Fatalf("expected admission failure")
 			}
 			failureField, _ := failure.Field()
-			if failureField != tc.field || string(failure.ReasonCode()) != tc.reasonCode {
+			if failureField != tc.field || failure.ReasonCode().String() != tc.reasonCode {
 				t.Fatalf("unexpected failure: %#v", failure)
 			}
 		})

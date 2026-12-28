@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	incidentadmission "github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
@@ -71,7 +72,7 @@ func newArtifactCreateProvider(viewSchemaID string, owner *artifacts.MutationFac
 		func(ctx context.Context, command workbook.CreateCommand, admission artifacts.CreateAdmission) (workbook.MutationOutcome, error) {
 			if command.ViewSchemaID != viewSchemaID || admission.ViewSchemaID() != viewSchemaID {
 				return workbook.RejectedMutation(
-					workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id"),
+					workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId),
 				), nil
 			}
 			result, err := owner.Create(ctx, artifacts.CreateCommand{
@@ -135,7 +136,7 @@ func newArtifactConflictProvider(owner *artifacts.MutationFacade) (workbook.Conf
 	return workbook.NewConflictProvider(
 		func(token string, claims workbook.ConflictClaims) (artifacts.ConflictTokenAdmission, *workbook.MutationFailure) {
 			if claims.RouteKey != workbookConflictResolveOperation || !artifactViewSchemaID(claims.ViewSchemaID) {
-				return artifacts.ConflictTokenAdmission{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
+				return artifacts.ConflictTokenAdmission{}, workbook.InvalidPayloadFailure("conflict_token", mutationreason.InvalidValue)
 			}
 			ownerContext := artifacts.ConflictAdmissionContext{
 				Version: claims.Version, RecordID: claims.RecordID, ViewSchemaID: claims.ViewSchemaID,
@@ -182,7 +183,7 @@ func artifactAdmissionFailure(admissionErr *artifacts.AdmissionError) *workbook.
 		return nil
 	}
 	field, _ := admissionErr.Field()
-	reason := string(admissionErr.ReasonCode())
+	reason := admissionErr.ReasonCode()
 	collectionField, hasCollectionField := admissionErr.CollectionField()
 	requested, hasRequested := admissionErr.RequestedCount()
 	maximum, hasMaximum := admissionErr.MaximumCount()
@@ -223,14 +224,14 @@ func artifactMutationFailure(err error, clientTxnID string) (*workbook.MutationF
 	}
 	var validation *artifacts.ValidationError
 	if errors.As(err, &validation) {
-		if validation.ReasonCode == "no_effective_change" {
+		if validation.ReasonCode == mutationreason.NoEffectiveChange {
 			return workbook.NoEffectiveChangeFailure(validation.Field), true
 		}
 		return workbook.InvalidPayloadFailure(validation.Field, validation.ReasonCode), true
 	}
 	var collection *links.CollectionValidationError
 	if errors.As(err, &collection) {
-		return workbook.InvalidPayloadFailure(collection.Field, "invalid_value"), true
+		return workbook.InvalidPayloadFailure(collection.Field, mutationreason.InvalidValue), true
 	}
 	var rowConflict *artifacts.RowVersionConflictError
 	if errors.As(err, &rowConflict) {

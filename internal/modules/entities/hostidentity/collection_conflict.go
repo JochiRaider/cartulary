@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -61,7 +62,7 @@ func previewEntityCollectionTx(ctx context.Context, tx pgx.Tx, partyLinks *links
 		case "add_alias":
 			text, ok := fieldnorm.NormalizeEntityAliasText(action.NormalizedText)
 			if !ok {
-				return nil, invalidMutationPayload(change.FieldKey, "invalid_value")
+				return nil, invalidMutationPayload(change.FieldKey, mutationreason.InvalidValue)
 			}
 			names := make([]string, 0, len(items))
 			for _, item := range items {
@@ -95,11 +96,11 @@ func previewEntityCollectionTx(ctx context.Context, tx pgx.Tx, partyLinks *links
 		case "remove_alias", "remove_party_ref":
 			index := slices.IndexFunc(items, func(item map[string]any) bool { return item["item_ref"] == action.ItemRef })
 			if index < 0 {
-				return nil, invalidMutationPayload(change.FieldKey, "invalid_value")
+				return nil, invalidMutationPayload(change.FieldKey, mutationreason.InvalidValue)
 			}
 			items = slices.Delete(items, index, index+1)
 		default:
-			return nil, invalidMutationPayload(change.FieldKey, "invalid_value")
+			return nil, invalidMutationPayload(change.FieldKey, mutationreason.InvalidValue)
 		}
 	}
 	return collectionValue(false, items), nil

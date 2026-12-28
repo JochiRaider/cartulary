@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/sourcecatalog"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
@@ -268,5 +269,5 @@ func riskRefPayloadFromWorkbook(payload collectionActionPayload) riskRefActionPa
 // collectionValidationError reports a collection payload that Artifacts
 // itself refuses: an unknown field or an action it cannot parse.
 func collectionValidationError(fieldKey string) *ValidationError {
-	return &ValidationError{Field: fieldKey, ReasonCode: "invalid_value"}
+	return &ValidationError{Field: fieldKey, ReasonCode: mutationreason.InvalidValue}
 }

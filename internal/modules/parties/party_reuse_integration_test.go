@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -56,7 +57,7 @@ func TestPartyEqualityNoOpPatchChangesNothing_Integration(t *testing.T) {
 		FieldKey: "party.primary_email", Value: fieldValuePointer(textChange("vendor@example.test")),
 	})
 	var noEffect *parties.ValidationError
-	if !errors.As(err, &noEffect) || noEffect.ReasonCode != "no_effective_change" {
+	if !errors.As(err, &noEffect) || noEffect.ReasonCode != mutationreason.NoEffectiveChange {
 		t.Fatalf("email equality no-op error = %v, want no_effective_change", err)
 	}
 	var storedEmail string

@@ -63,6 +63,7 @@
       "output_order": 3,
       "generated_outputs": [
         "internal/gen/contracterrors/artifacts_gen.go",
+        "internal/gen/mutationreason/reasons_gen.go",
         "packages/protocol-ts/src/generated/error-registry.ts"
       ],
       "typescript_projections": [

@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,9 +21,7 @@ var ErrSourceRecordNotFound = errors.New("timeline mention effects: source recor
 type RecordPort interface {
 	sourcelocking.EnvelopeReader
 	LoadEnvelopeTx(context.Context, pgx.Tx, uuid.UUID, bool) (sourcerepository.Envelope, error)
-	LoadEnvelopesTx(context.Context, pgx.Tx, []uuid.UUID, bool) (map[uuid.UUID]sourcerepository.Envelope, error)
 	AdvanceVersionTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, time.Time) (int64, error)
-	LoadRowVersionTx(context.Context, pgx.Tx, uuid.UUID) (int64, error)
 }
 
 // CollectionPort is the Timeline projection source's collection-fact reader.
@@ -34,32 +30,19 @@ type CollectionPort interface {
 }
 
 type Provider struct {
-	records          RecordPort
-	collections      CollectionPort
-	projections      workbookprojection.Writer
-	source           *sourcelocking.Repository
-	projectionSource *workbookprojection.Source
+	records     RecordPort
+	collections CollectionPort
+	projections workbookprojection.Writer
+	source      *sourcelocking.Repository
 }
 
 func NewProvider(records RecordPort, collections CollectionPort, projections workbookprojection.Writer) *Provider {
 	return &Provider{
-		records:          records,
-		collections:      collections,
-		projections:      projections,
-		source:           sourcelocking.New(records),
-		projectionSource: workbookprojection.NewSource(readEnvelopes{records}, collections),
+		records:     records,
+		collections: collections,
+		projections: projections,
+		source:      sourcelocking.New(records),
 	}
-}
-
-// The mutation coordinator retains locks; its projection read receives only the
-// unlocked envelope operations over the same borrowed transaction.
-type readEnvelopes struct{ records RecordPort }
-
-func (reader readEnvelopes) LoadEnvelopeTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) (sourcerepository.Envelope, error) {
-	return reader.records.LoadEnvelopeTx(ctx, tx, id, false)
-}
-func (reader readEnvelopes) LoadEnvelopesTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]sourcerepository.Envelope, error) {
-	return reader.records.LoadEnvelopesTx(ctx, tx, ids, false)
 }
 
 type ActionState struct {
@@ -139,77 +122,6 @@ UPDATE timeline_events
 		BeforeRow:       state.BeforeRow,
 		AfterRow:        afterRow,
 	}, nil
-}
-
-func (p *Provider) LoadTimelineInvalidationsTx(ctx context.Context, tx pgx.Tx, fieldKeysByRecord map[uuid.UUID][]string) ([]TimelineInvalidation, error) {
-	if len(fieldKeysByRecord) == 0 {
-		return []TimelineInvalidation{}, nil
-	}
-	recordIDs := make([]uuid.UUID, 0, len(fieldKeysByRecord))
-	for recordID := range fieldKeysByRecord {
-		recordIDs = append(recordIDs, recordID)
-	}
-	slices.SortFunc(recordIDs, func(left uuid.UUID, right uuid.UUID) int {
-		return strings.Compare(left.String(), right.String())
-	})
-	result := make([]TimelineInvalidation, 0, len(recordIDs))
-	for _, recordID := range recordIDs {
-		rowVersion, err := p.records.LoadRowVersionTx(ctx, tx, recordID)
-		if err != nil {
-			return nil, fmt.Errorf("load record invalidation row_version: %w", err)
-		}
-		fieldKeys := append([]string(nil), fieldKeysByRecord[recordID]...)
-		slices.Sort(fieldKeys)
-		fieldKeys = slices.Compact(fieldKeys)
-		result = append(result, TimelineInvalidation{
-			RecordID:         recordID,
-			RowVersion:       rowVersion,
-			ChangedFieldKeys: fieldKeys,
-		})
-	}
-	return result, nil
-}
-
-func (p *Provider) LoadRelationshipInvalidationsTx(ctx context.Context, tx pgx.Tx, linkTypesByRecord map[uuid.UUID][]string) ([]TimelineInvalidation, error) {
-	fieldKeysByRecord := make(map[uuid.UUID][]string, len(linkTypesByRecord))
-	for recordID, linkTypes := range linkTypesByRecord {
-		for _, linkType := range linkTypes {
-			switch linkType {
-			case "observed_on_host":
-				fieldKeysByRecord[recordID] = append(fieldKeysByRecord[recordID], "timeline.host_refs")
-			case "observed_as_identity":
-				fieldKeysByRecord[recordID] = append(fieldKeysByRecord[recordID], "timeline.identity_refs")
-			}
-		}
-	}
-	return p.LoadTimelineInvalidationsTx(ctx, tx, fieldKeysByRecord)
-}
-
-func (p *Provider) RefreshTimelineProjectionRowsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
-	if p == nil || p.projectionSource == nil || p.projections == nil {
-		return errors.New("timeline mention effect dependencies are required")
-	}
-	recordIDs = append([]uuid.UUID(nil), recordIDs...)
-	slices.SortFunc(recordIDs, func(left uuid.UUID, right uuid.UUID) int {
-		return strings.Compare(left.String(), right.String())
-	})
-	recordIDs = slices.Compact(recordIDs)
-	for _, recordID := range recordIDs {
-		mutation, err := p.projectionSource.BuildProjectionMutationTx(ctx, tx, recordID)
-		if err != nil {
-			return fmt.Errorf("build exact timeline projection mutation for %s: %w", recordID, err)
-		}
-		if err := p.projections.ApplyTimelineMutationTx(ctx, tx, mutation); err != nil {
-			return fmt.Errorf("apply exact timeline projection mutation for %s: %w", recordID, err)
-		}
-	}
-	return nil
-}
-
-type TimelineInvalidation struct {
-	RecordID         uuid.UUID
-	RowVersion       int64
-	ChangedFieldKeys []string
 }
 
 func (p *Provider) loadRecordAndRowTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (sourcerepository.Snapshot, map[string]any, error) {

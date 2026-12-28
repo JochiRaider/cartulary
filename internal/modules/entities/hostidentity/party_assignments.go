@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
@@ -37,17 +38,17 @@ func applyPartyAssignmentActionsTx(ctx context.Context, tx pgx.Tx, partyLinks *l
 		switch action.Op {
 		case "add_party_ref":
 			if action.PartyID == uuid.Nil {
-				return nil, invalidMutationPayload(field, "invalid_value")
+				return nil, invalidMutationPayload(field, mutationreason.InvalidValue)
 			}
 			ordered = append(ordered, links.AddReference(action.PartyID))
 		case "remove_party_ref":
 			id, err := links.ParsePartyRefItemRef(action.ItemRef)
 			if err != nil || id == uuid.Nil {
-				return nil, invalidMutationPayload(field, "invalid_value")
+				return nil, invalidMutationPayload(field, mutationreason.InvalidValue)
 			}
 			ordered = append(ordered, links.RemoveReference(id))
 		default:
-			return nil, invalidMutationPayload(field, "invalid_value")
+			return nil, invalidMutationPayload(field, mutationreason.InvalidValue)
 		}
 	}
 	prepared, err := partyLinks.PrepareReferenceCollectionTx(ctx, tx, links.ReferenceCollection{
@@ -71,7 +72,7 @@ func applyPartyAssignmentActionsTx(ctx context.Context, tx pgx.Tx, partyLinks *l
 func partyAssignmentMutationError(field string, err error) error {
 	var invalid *links.CollectionValidationError
 	if errors.As(err, &invalid) {
-		return invalidMutationPayload(field, "invalid_value")
+		return invalidMutationPayload(field, mutationreason.InvalidValue)
 	}
 	return err
 }
@@ -86,7 +87,7 @@ func applyPartyAssignmentAddsTx(ctx context.Context, tx pgx.Tx, partyLinks *link
 	for _, key := range keys {
 		for _, action := range adds[key] {
 			if action.Op != "add_party_ref" {
-				return nil, invalidMutationPayload(key, "invalid_value")
+				return nil, invalidMutationPayload(key, mutationreason.InvalidValue)
 			}
 		}
 		applied, err := applyPartyAssignmentActionsTx(ctx, tx, partyLinks, incidentID, recordID, key, adds[key], actorID, now)

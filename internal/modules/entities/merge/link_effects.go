@@ -27,10 +27,9 @@ type RepointLinksCommand struct {
 }
 
 type RepointLinksResult struct {
-	Mutations                 []LinkEffectMutation
-	RepointedCount            int
-	DedupedCount              int
-	LinkTypesBySourceRecordID map[uuid.UUID][]string
+	Mutations      []LinkEffectMutation
+	RepointedCount int
+	DedupedCount   int
 }
 
 type RepointTagsCommand struct {

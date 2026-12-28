@@ -1,6 +1,9 @@
 package artifacts
 
-import "github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/sourcecatalog"
+import (
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
+	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/sourcecatalog"
+)
 
 func lookupArtifactSourceSurface(viewSchemaID string) (sourcecatalog.Surface, bool) {
 	catalog, err := sourcecatalog.Load()
@@ -39,10 +42,10 @@ func validateArtifactDirectValue(policy sourcecatalog.Field, value fieldValue) e
 		if policy.View.Clearable {
 			return nil
 		}
-		return &ValidationError{Field: policy.FieldKey, ReasonCode: "field_not_nullable"}
+		return &ValidationError{Field: policy.FieldKey, ReasonCode: mutationreason.FieldNotNullable}
 	}
 	if count != 1 {
-		return &ValidationError{Field: policy.FieldKey, ReasonCode: "invalid_value"}
+		return &ValidationError{Field: policy.FieldKey, ReasonCode: mutationreason.InvalidValue}
 	}
 	validKind := false
 	switch {
@@ -58,7 +61,7 @@ func validateArtifactDirectValue(policy sourcecatalog.Field, value fieldValue) e
 		validKind = value.Text != nil
 	}
 	if !validKind {
-		return &ValidationError{Field: policy.FieldKey, ReasonCode: "invalid_value"}
+		return &ValidationError{Field: policy.FieldKey, ReasonCode: mutationreason.InvalidValue}
 	}
 	return nil
 }

@@ -294,6 +294,9 @@ func classify(kind, pointer string, before, after any) Classification {
 	if strings.HasSuffix(pointer, "/required") {
 		return Breaking
 	}
+	if kind == "add" && isParameterSchemaConstraint(pointer) {
+		return Breaking
+	}
 	if isSetValuedPointer(pointer) {
 		beforeValues := scalarSet(before)
 		afterValues := scalarSet(after)
@@ -307,9 +310,6 @@ func classify(kind, pointer string, before, after any) Classification {
 	if kind == "remove" {
 		return Breaking
 	}
-	if kind == "add" && isParameterSchemaConstraint(pointer) {
-		return Breaking
-	}
 	if kind == "add" {
 		return Additive
 	}
@@ -317,9 +317,10 @@ func classify(kind, pointer string, before, after any) Classification {
 }
 
 // parameterSchemaConstraints are the schema keywords whose addition narrows
-// the values a request parameter admits.
+// the values a request parameter admits. A parameter that gains an enum admits
+// only the listed values; a later change to the list compares as a set.
 var parameterSchemaConstraints = map[string]struct{}{
-	"format": {}, "maxLength": {}, "minLength": {}, "pattern": {},
+	"enum": {}, "format": {}, "maxLength": {}, "minLength": {}, "pattern": {},
 }
 
 // isParameterSchemaConstraint reports whether pointer adds a narrowing

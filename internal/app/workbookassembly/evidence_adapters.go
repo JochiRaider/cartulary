@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	incidentadmission "github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
@@ -66,7 +67,7 @@ func newEvidenceCreateProvider(owner evidence.MutationContribution) (workbook.Cr
 		func(ctx context.Context, command workbook.CreateCommand, admission evidence.CreateAdmission) (workbook.MutationOutcome, error) {
 			if command.ViewSchemaID != evidence.ViewSchemaID || admission.ViewSchemaID() != evidence.ViewSchemaID {
 				return workbook.RejectedMutation(
-					workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id"),
+					workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId),
 				), nil
 			}
 			result, err := owner.Create(ctx, evidence.CreateCommand{
@@ -133,7 +134,7 @@ func newEvidenceConflictProvider(owner evidence.MutationContribution) (workbook.
 	return workbook.NewConflictProvider(
 		func(token string, claims workbook.ConflictClaims) (evidence.ConflictTokenAdmission, *workbook.MutationFailure) {
 			if claims.RouteKey != workbookConflictResolveOperation || claims.ViewSchemaID != evidence.ViewSchemaID {
-				return evidence.ConflictTokenAdmission{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
+				return evidence.ConflictTokenAdmission{}, workbook.InvalidPayloadFailure("conflict_token", mutationreason.InvalidValue)
 			}
 			ownerContext := evidence.ConflictAdmissionContext{
 				Version: claims.Version, RecordID: claims.RecordID, ViewSchemaID: claims.ViewSchemaID,
@@ -183,7 +184,7 @@ func evidenceAdmissionFailure(admissionFailure *evidence.AdmissionFailure) *work
 		return nil
 	}
 	field, _ := admissionFailure.Field()
-	reason := string(admissionFailure.ReasonCode())
+	reason := admissionFailure.ReasonCode()
 	collectionField, hasCollectionField := admissionFailure.CollectionField()
 	requested, hasRequested := admissionFailure.RequestedCount()
 	maximum, hasMaximum := admissionFailure.MaximumCount()

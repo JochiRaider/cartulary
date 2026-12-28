@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/app/assessmentassembly"
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -331,7 +332,7 @@ func requireAssessmentMembershipValidation(t testing.TB, err error) {
 	}
 	var assessmentValidation *assessments.CreateValidationError
 	if errors.As(err, &assessmentValidation) {
-		if assessmentValidation.Field != "assessment.assessor" || assessmentValidation.ReasonCode != "invalid_value" {
+		if assessmentValidation.Field != "assessment.assessor" || assessmentValidation.ReasonCode != mutationreason.InvalidValue {
 			t.Fatalf("assessment validation = %#v", assessmentValidation)
 		}
 		return

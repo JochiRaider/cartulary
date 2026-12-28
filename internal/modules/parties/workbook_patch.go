@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	partysource "github.com/JochiRaider/cartulary/internal/modules/parties/internal/source"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -118,7 +119,7 @@ func (f *MutationFacade) patchTx(ctx context.Context, command PatchCommand, idem
 		return MutationResult{}, err
 	}
 	if len(changedFields) == 0 {
-		return MutationResult{}, &ValidationError{Field: "changes", ReasonCode: "no_effective_change"}
+		return MutationResult{}, &ValidationError{Field: "changes", ReasonCode: mutationreason.NoEffectiveChange}
 	}
 	rowVersion, err := f.recordStore.AdvanceVersionTx(ctx, tx, command.RecordID, command.ActorUserID, command.Now.UTC())
 	if err != nil {

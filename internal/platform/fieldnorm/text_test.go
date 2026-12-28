@@ -32,6 +32,51 @@ func TestNormalizeAliasTextV1(t *testing.T) {
 // REQ-01-489..REQ-01-493: the shared single-line rules reject only C0/C1
 // controls; Unicode format characters such as ZWNJ and ZWJ remain source data.
 func TestNormalizeLineRejectsOnlyC0C1Controls(t *testing.T) {
+	t.Run("a contract adds its length bound to the single-line rules", func(t *testing.T) {
+		for _, tc := range []struct {
+			contractID string
+			limit      int
+			atLimit    func(int) string
+		}{
+			{"display_name_line_v1", 256, func(n int) string { return strings.Repeat("é", n) }},
+			{"single_line_title_v1", 512, func(n int) string { return strings.Repeat("é", n) }},
+			{"entity_identifier_text_v1", 256, func(n int) string { return strings.Repeat("é", n) }},
+			{"email_address_v1", 320, func(n int) string { return strings.Repeat("é", n-len("@b.test")) + "@b.test" }},
+		} {
+			kept := tc.atLimit(tc.limit)
+			if utf8.RuneCountInString(kept) != tc.limit {
+				t.Fatalf("%s sample has %d scalars, want %d", tc.contractID, utf8.RuneCountInString(kept), tc.limit)
+			}
+			if normalized, ok := NormalizeContractLine(tc.contractID, "\u2003"+kept+" "); !ok || normalized != kept {
+				t.Fatalf("%s must keep %d scalars whole after trimming: ok=%v scalars=%d", tc.contractID, tc.limit, ok, utf8.RuneCountInString(normalized))
+			}
+			if _, ok := NormalizeContractLine(tc.contractID, "é"+kept); ok {
+				t.Fatalf("%s accepted %d scalars", tc.contractID, tc.limit+1)
+			}
+			if _, ok := NormalizeContractLine(tc.contractID, "bad\u0085"+kept[:4]); ok {
+				t.Fatalf("%s accepted a C1 control", tc.contractID)
+			}
+			if _, ok := NormalizeContractLine(tc.contractID, " \u2003 "); ok {
+				t.Fatalf("%s returned normalized-empty text as valid", tc.contractID)
+			}
+		}
+		for _, raw := range []string{"plain", "two@at@example.test", "@example.test", "local@", "a b@example.test", "a@exa\u2003mple.test"} {
+			if _, ok := NormalizeContractLine("email_address_v1", raw); ok {
+				t.Fatalf("email_address_v1 accepted %q", raw)
+			}
+		}
+		if normalized, ok := NormalizeContractLine("email_address_v1", " Alex.Analyst@Example.Test "); !ok || normalized != "Alex.Analyst@Example.Test" {
+			t.Fatalf("email_address_v1 must trim and keep case: %q ok=%v", normalized, ok)
+		}
+		if normalized, ok := NormalizeContractLine("entity_identifier_text_v1", "ws\u200d01"); !ok || normalized != "ws\u200d01" {
+			t.Fatalf("the text contract leaves a format character to the identifier class rule: %q ok=%v", normalized, ok)
+		}
+		for _, contractID := range []string{"", "multiline_body_v1", "alias_text_v1", "locator_text_v1"} {
+			if _, ok := NormalizeContractLine(contractID, "text"); ok {
+				t.Fatalf("contract %q is not served and must not normalize", contractID)
+			}
+		}
+	})
 	for _, tc := range []struct {
 		name, raw, want string
 		ok              bool

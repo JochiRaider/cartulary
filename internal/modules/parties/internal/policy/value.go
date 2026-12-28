@@ -6,13 +6,14 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/gen/partypolicy"
 	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
 type Error struct {
-	ReasonCode string
+	ReasonCode mutationreason.Reason
 }
 
 func (e *Error) Error() string { return "parties: field admission failed" }
@@ -158,23 +159,20 @@ func ClaimFields() []ClaimField {
 func Admit(fieldKey string, raw *string) (Value, *Error) {
 	field, ok := partypolicy.LookupField(fieldKey)
 	if !ok {
-		return Value{}, &Error{ReasonCode: "unsupported_field_key"}
+		return Value{}, &Error{ReasonCode: mutationreason.UnsupportedFieldKey}
 	}
 	if raw == nil {
 		if field.Clearable {
 			return nullValue(fieldKey), nil
 		}
-		return Value{}, &Error{ReasonCode: "field_not_nullable"}
+		return Value{}, &Error{ReasonCode: mutationreason.FieldNotNullable}
 	}
 
-	stored, reason := normalize(field, *raw)
-	if reason != "" {
-		if reason == "normalized_empty" && field.Clearable {
-			return nullValue(fieldKey), nil
-		}
-		if reason == "normalized_empty" && field.Required {
-			reason = "field_required"
-		}
+	stored, empty, reason := normalize(field, *raw)
+	if empty && field.Clearable {
+		return nullValue(fieldKey), nil
+	}
+	if !reason.IsZero() {
 		return Value{}, &Error{ReasonCode: reason}
 	}
 
@@ -219,16 +217,20 @@ func IsStoredExact(fieldKey string, raw *string) bool {
 	return exact
 }
 
-func normalize(field partypolicy.Field, raw string) (string, string) {
+// normalize returns the stored form of raw and the zero Reason, or the reason
+// raw is inadmissible. empty reports text that the field's string contract
+// admits and that is empty after normalization. It carries the reason
+// invalid_value, and Admit clears a clearable field with it instead.
+func normalize(field partypolicy.Field, raw string) (stored string, empty bool, reason mutationreason.Reason) {
 	if len(field.EnumValues) > 0 {
 		if slices.Contains(field.EnumValues, raw) {
-			return raw, ""
+			return raw, false, mutationreason.Reason{}
 		}
-		return "", "invalid_enum_value"
+		return "", false, mutationreason.InvalidValue
 	}
 
 	if !utf8.ValidString(raw) {
-		return "", "invalid_utf8"
+		return "", false, mutationreason.InvalidValue
 	}
 	// The shared string-contract rules (REQ-01-489..REQ-01-498) apply first.
 	// A multiline body rejects every C0/C1 control except LF and TAB before
@@ -246,32 +248,32 @@ func normalize(field partypolicy.Field, raw string) (string, string) {
 		admitted = true
 	}
 	if !admitted {
-		return "", "control_character_not_allowed"
+		return "", false, mutationreason.InvalidValue
 	}
 	if normalized == "" {
-		return "", "normalized_empty"
+		return "", true, mutationreason.InvalidValue
 	}
 	if utf8.RuneCountInString(normalized) > field.MaxUnicodeScalars {
-		return "", "max_unicode_scalars_exceeded"
+		return "", false, mutationreason.InvalidValue
 	}
 
 	switch field.StringContractID {
 	case "email_address_v1":
 		for _, character := range normalized {
 			if unicode.IsSpace(character) {
-				return "", "invalid_email_address"
+				return "", false, mutationreason.InvalidEmail
 			}
 		}
 		parts := strings.Split(normalized, "@")
 		if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-			return "", "invalid_email_address"
+			return "", false, mutationreason.InvalidEmail
 		}
 	case "timezone_name_v1":
 		if _, ok := stringcontracts.LookupTimezoneName(normalized); !ok {
-			return "", "invalid_timezone_name"
+			return "", false, mutationreason.InvalidTimezoneName
 		}
 	}
-	return normalized, ""
+	return normalized, false, mutationreason.Reason{}
 }
 
 // foldASCIICase is the locale-independent case-insensitive representation:

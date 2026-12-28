@@ -25,7 +25,9 @@ import {
   expectAssessmentGridOrder,
   waitForAssessmentCreate,
 } from "./support/assessments/fixtures";
+import { csrfHeaders } from "./support/auth/browserSession";
 import { createIncident } from "./support/incidents/fixtures";
+import { apiBase } from "./support/runtime/configuration";
 import {
   uniqueIncidentKey,
   uniqueTxn,
@@ -537,6 +539,60 @@ test("assessment workflow keeps invalid timestamp drafts local", async ({
       rowCellTestId(createdDisproven.record_id, "assessment.subject_ref"),
     ),
   ).toHaveText("Workbook inspector Assessment Host B");
+
+  // Core 01 REQ-01-191: a merge commits each Assessment it repoints as a
+  // changed record. The session that appended this one is told of it and shows
+  // the surviving subject without a reload.
+  const mergeResponse = await page.request.post(
+    `${apiBase}/api/v1/records/${subjectA.record_id}/merge`,
+    {
+      headers: await csrfHeaders(page),
+      data: {
+        loser_record_id: subjectB.record_id,
+        survivor_base_row_version: subjectA.row_version,
+        loser_base_row_version: subjectB.row_version,
+        client_txn_id: uniqueTxn("e905-merge"),
+        reason: "Assessment workflow subject merge",
+      },
+    },
+  );
+  expect(mergeResponse.ok()).toBeTruthy();
+  await expect(
+    page.getByTestId(
+      rowCellTestId(createdDisproven.record_id, "assessment.subject_ref"),
+    ),
+  ).toHaveText("Workbook inspector Assessment Host A");
+  // The inspector holds the newer of the queried row and the row this session
+  // kept from its own append, so a follow-on starts from the surviving subject.
+  await scrollGridCellIntoView({
+    cellKey: "assessment.assessment_state",
+    page,
+    recordId: createdDisproven.record_id,
+    surface: assessmentsViewSchemaId,
+  });
+  await page
+    .getByTestId(
+      rowCellTestId(createdDisproven.record_id, "assessment.assessment_state"),
+    )
+    .click();
+  await expect(
+    page.getByTestId(
+      gridRowTestId(assessmentsViewSchemaId, createdDisproven.record_id),
+    ),
+  ).toHaveAttribute("data-inspector-active", "true");
+  await page
+    .getByTestId(
+      workbookInspectorFeatureActionTestId(
+        assessmentsViewSchemaId,
+        "create_related.assessment",
+      ),
+    )
+    .click();
+  await expect(
+    page
+      .getByTestId(assessmentCreateControlTestId("subject"))
+      .locator(`input[type="radio"][value="${subjectA.record_id}"]`),
+  ).toBeChecked();
 });
 
 test("starts an assessment from a selected host, seeded with that host, and keeps the host selected", async ({

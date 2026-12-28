@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -20,7 +21,7 @@ type ConflictTokenAdmission struct {
 // only under the admission it returns.
 func AdmitConflictToken(token string, claims ConflictClaims) (ConflictTokenAdmission, *AdmissionFailure) {
 	if claims.RecordID == uuid.Nil || !isMutationView(claims.ViewSchemaID) || claims.CurrentRowVersion < 1 {
-		return ConflictTokenAdmission{}, invalidAdmission("conflict_token", "invalid_value")
+		return ConflictTokenAdmission{}, invalidAdmission("conflict_token", mutationreason.InvalidValue)
 	}
 	return ConflictTokenAdmission{token: token, claims: claims}, nil
 }
@@ -32,43 +33,43 @@ func AdmitConflictResolveJSON(raw map[string]json.RawMessage, admitted ConflictT
 	}
 	for key := range raw {
 		if _, admitted := allowed[key]; !admitted {
-			return ConflictResolveRequest{}, invalidAdmission(key, "unknown_field")
+			return ConflictResolveRequest{}, invalidAdmission(key, mutationreason.UnknownField)
 		}
 	}
 	request := ConflictResolveRequest{ConflictToken: token}
 	if value, present := raw["conflict_token"]; !present {
-		return ConflictResolveRequest{}, invalidAdmission("conflict_token", "missing_required_field")
+		return ConflictResolveRequest{}, invalidAdmission("conflict_token", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ConflictToken) != nil || request.ConflictToken != token {
-		return ConflictResolveRequest{}, invalidAdmission("conflict_token", "invalid_value")
+		return ConflictResolveRequest{}, invalidAdmission("conflict_token", mutationreason.InvalidValue)
 	}
 	if value, present := raw["resolution_kind"]; !present {
-		return ConflictResolveRequest{}, invalidAdmission("resolution_kind", "missing_required_field")
+		return ConflictResolveRequest{}, invalidAdmission("resolution_kind", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ResolutionKind) != nil {
-		return ConflictResolveRequest{}, invalidAdmission("resolution_kind", "invalid_value")
+		return ConflictResolveRequest{}, invalidAdmission("resolution_kind", mutationreason.InvalidValue)
 	}
 	switch request.ResolutionKind {
 	case "keep_saved", "use_unsaved", "merged_value":
 	default:
-		return ConflictResolveRequest{}, invalidAdmission("resolution_kind", "invalid_value")
+		return ConflictResolveRequest{}, invalidAdmission("resolution_kind", mutationreason.InvalidValue)
 	}
 	if value, present := raw["client_txn_id"]; !present {
-		return ConflictResolveRequest{}, invalidAdmission("client_txn_id", "missing_required_field")
+		return ConflictResolveRequest{}, invalidAdmission("client_txn_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ClientTxnID) != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return ConflictResolveRequest{}, invalidAdmission("client_txn_id", "missing_required_field")
+		return ConflictResolveRequest{}, invalidAdmission("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	resolved, present := raw["resolved_value"]
 	if request.ResolutionKind == "keep_saved" {
 		if present {
-			return ConflictResolveRequest{}, invalidAdmission("resolved_value", "forbidden_field")
+			return ConflictResolveRequest{}, invalidAdmission("resolved_value", mutationreason.ForbiddenField)
 		}
 		return request, nil
 	}
 	if !present {
-		return ConflictResolveRequest{}, invalidAdmission("resolved_value", "missing_required_field")
+		return ConflictResolveRequest{}, invalidAdmission("resolved_value", mutationreason.MissingRequiredField)
 	}
 	field, ok := viewschema.LookupField(claims.ViewSchemaID, claims.FieldKey)
 	if !ok || !field.Writable {
-		return ConflictResolveRequest{}, invalidAdmission("field_key", "unsupported_field_key")
+		return ConflictResolveRequest{}, invalidAdmission("field_key", mutationreason.UnsupportedFieldKey)
 	}
 	change := PatchChange{FieldKey: claims.FieldKey}
 	if field.ConflictResolutionClass == "collection_review" {

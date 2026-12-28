@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/google/uuid"
-
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
+	"github.com/google/uuid"
 )
 
 func decodeStoredResponse(data []byte) (map[string]any, error) {
@@ -15,10 +15,6 @@ func decodeStoredResponse(data []byte) (map[string]any, error) {
 		return nil, err
 	}
 	return payload, nil
-}
-
-func invalidMutationPayload(field string, reasonCode mutationadmission.ReasonCode) *mutationadmission.Failure {
-	return mutationadmission.New(field, reasonCode)
 }
 
 func entityVersionID(prefix string, recordID uuid.UUID, rowVersion int64) string {
@@ -35,4 +31,8 @@ func derefString(value *string) any {
 func stringPointer(value string) *string {
 	cloned := value
 	return &cloned
+}
+
+func invalidMutationPayload(field string, reasonCode mutationreason.Reason) *mutationadmission.Failure {
+	return mutationadmission.New(field, reasonCode)
 }

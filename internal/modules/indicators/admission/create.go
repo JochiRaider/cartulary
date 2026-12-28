@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
@@ -16,7 +17,7 @@ import (
 func DecodeCreateRequest(raw map[string]json.RawMessage) (indicators.CreateCommand, *indicators.IndicatorCreateValidationError) {
 	schema, ok := viewschema.Lookup(indicators.ViewSchemaID)
 	if !ok {
-		return indicators.CreateCommand{}, invalidMutationPayload("view_schema_id", "unknown_view_schema")
+		return indicators.CreateCommand{}, invalidMutationPayload("view_schema_id", mutationreason.UnknownViewSchema)
 	}
 
 	allowed := map[string]struct{}{"client_txn_id": {}}
@@ -27,15 +28,15 @@ func DecodeCreateRequest(raw map[string]json.RawMessage) (indicators.CreateComma
 	}
 	for key := range raw {
 		if _, allowedKey := allowed[key]; !allowedKey {
-			return indicators.CreateCommand{}, invalidMutationPayload(key, "unknown_field")
+			return indicators.CreateCommand{}, invalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var command indicators.CreateCommand
 	if value, present := raw["client_txn_id"]; !present {
-		return indicators.CreateCommand{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return indicators.CreateCommand{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &command.ClientTxnID); err != nil || strings.TrimSpace(command.ClientTxnID) == "" {
-		return indicators.CreateCommand{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return indicators.CreateCommand{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 
 	values := make(map[string]string)
@@ -45,23 +46,23 @@ func DecodeCreateRequest(raw map[string]json.RawMessage) (indicators.CreateComma
 			continue
 		}
 		if !field.Writable && !field.CreateWritable {
-			return indicators.CreateCommand{}, invalidMutationPayload(fieldKey, "readonly_field")
+			return indicators.CreateCommand{}, invalidMutationPayload(fieldKey, mutationreason.UnsupportedFieldKey)
 		}
 		if string(value) == "null" {
 			if field.Clearable {
 				continue
 			}
-			return indicators.CreateCommand{}, invalidMutationPayload(fieldKey, "field_not_nullable")
+			return indicators.CreateCommand{}, invalidMutationPayload(fieldKey, mutationreason.FieldNotNullable)
 		}
 
 		var rawValue string
 		if err := json.Unmarshal(value, &rawValue); err != nil {
-			return indicators.CreateCommand{}, invalidMutationPayload(fieldKey, "invalid_value")
+			return indicators.CreateCommand{}, invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 		}
 		switch fieldKey {
 		case "indicator.indicator_type", "indicator.value_kind":
 			if strings.TrimSpace(rawValue) == "" {
-				return indicators.CreateCommand{}, invalidMutationPayload(fieldKey, "invalid_value")
+				return indicators.CreateCommand{}, invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 			}
 			values[fieldKey] = rawValue
 			continue
@@ -73,13 +74,13 @@ func DecodeCreateRequest(raw map[string]json.RawMessage) (indicators.CreateComma
 		}
 		normalized, ok := fieldnorm.NormalizeLine(rawValue)
 		if !ok {
-			return indicators.CreateCommand{}, invalidMutationPayload(fieldKey, "invalid_value")
+			return indicators.CreateCommand{}, invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 		}
 		values[fieldKey] = normalized
 	}
 
 	if len(schema.MinimumCreateFieldSets) > 0 && !minimumCreateFieldsSatisfied(schema.MinimumCreateFieldSets, values) {
-		return indicators.CreateCommand{}, invalidMutationPayload("payload", "at_least_one_value_required")
+		return indicators.CreateCommand{}, invalidMutationPayload("payload", mutationreason.MinimumCreateSignalMissing)
 	}
 	command = createCommandFromValues(command.ClientTxnID, values)
 	if err := indicators.ValidateCreateCommand(command); err != nil {
@@ -87,7 +88,7 @@ func DecodeCreateRequest(raw map[string]json.RawMessage) (indicators.CreateComma
 		if errors.As(err, &validation) {
 			return indicators.CreateCommand{}, invalidMutationPayload(validation.Field, validation.ReasonCode)
 		}
-		return indicators.CreateCommand{}, invalidMutationPayload("payload", "invalid_value")
+		return indicators.CreateCommand{}, invalidMutationPayload("payload", mutationreason.InvalidValue)
 	}
 	return command, nil
 }
@@ -130,6 +131,6 @@ func optionalValue(values map[string]string, key string) *string {
 	return &value
 }
 
-func invalidMutationPayload(field string, reasonCode string) *indicators.IndicatorCreateValidationError {
+func invalidMutationPayload(field string, reasonCode mutationreason.Reason) *indicators.IndicatorCreateValidationError {
 	return &indicators.IndicatorCreateValidationError{Field: field, ReasonCode: reasonCode}
 }

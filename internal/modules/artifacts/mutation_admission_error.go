@@ -1,33 +1,11 @@
 package artifacts
 
-type AdmissionReasonCode string
-
-const (
-	admissionRequestNotObject              AdmissionReasonCode = "request_not_object"
-	admissionUnknownViewSchema             AdmissionReasonCode = "unknown_view_schema"
-	admissionUnsupportedViewSchema         AdmissionReasonCode = "unsupported_view_schema"
-	admissionInvalidViewSchemaID           AdmissionReasonCode = "invalid_view_schema_id"
-	admissionUnknownField                  AdmissionReasonCode = "unknown_field"
-	admissionMissingRequiredField          AdmissionReasonCode = "missing_required_field"
-	admissionInvalidValue                  AdmissionReasonCode = "invalid_value"
-	admissionMissingMinimumCreateSignal    AdmissionReasonCode = "minimum_create_signal_missing"
-	admissionInvalidBaseRowVersion         AdmissionReasonCode = "invalid_base_row_version"
-	admissionEmptyChanges                  AdmissionReasonCode = "empty_changes"
-	admissionChangeCountExceeded           AdmissionReasonCode = "change_count_exceeded"
-	admissionDuplicateFieldKey             AdmissionReasonCode = "duplicate_field_key"
-	admissionInvalidChange                 AdmissionReasonCode = "invalid_change"
-	admissionMissingFieldKey               AdmissionReasonCode = "missing_field_key"
-	admissionUnsupportedFieldKey           AdmissionReasonCode = "unsupported_field_key"
-	admissionFieldNotNullable              AdmissionReasonCode = "field_not_nullable"
-	admissionForbiddenField                AdmissionReasonCode = "forbidden_field"
-	admissionEmptyCollectionActions        AdmissionReasonCode = "empty_collection_actions"
-	admissionCollectionActionCountExceeded AdmissionReasonCode = "collection_action_count_exceeded"
-)
+import "github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 
 // AdmissionError is an immutable owner error. Workbook maps these facts to its
 // public MutationFailure and transport response.
 type AdmissionError struct {
-	reason          AdmissionReasonCode
+	reason          mutationreason.Reason
 	field           string
 	collectionField string
 	requestedCount  int
@@ -37,9 +15,9 @@ type AdmissionError struct {
 
 func (err *AdmissionError) Error() string { return "artifacts: invalid mutation admission" }
 
-func (err *AdmissionError) ReasonCode() AdmissionReasonCode {
+func (err *AdmissionError) ReasonCode() mutationreason.Reason {
 	if err == nil {
-		return ""
+		return mutationreason.Reason{}
 	}
 	return err.reason
 }
@@ -72,11 +50,11 @@ func (err *AdmissionError) MaximumCount() (int, bool) {
 	return err.maximumCount, true
 }
 
-func newAdmissionError(field string, reason AdmissionReasonCode) *AdmissionError {
+func newAdmissionError(field string, reason mutationreason.Reason) *AdmissionError {
 	return &AdmissionError{field: field, reason: reason}
 }
 
-func newAdmissionLimitError(field string, collectionField string, reason AdmissionReasonCode, requested int, maximum int) *AdmissionError {
+func newAdmissionLimitError(field string, collectionField string, reason mutationreason.Reason, requested int, maximum int) *AdmissionError {
 	return &AdmissionError{
 		field:           field,
 		collectionField: collectionField,
@@ -84,33 +62,5 @@ func newAdmissionLimitError(field string, collectionField string, reason Admissi
 		requestedCount:  requested,
 		maximumCount:    maximum,
 		hasLimit:        true,
-	}
-}
-
-func knownAdmissionReason(reason string) AdmissionReasonCode {
-	candidate := AdmissionReasonCode(reason)
-	switch candidate {
-	case admissionRequestNotObject,
-		admissionUnknownViewSchema,
-		admissionUnsupportedViewSchema,
-		admissionInvalidViewSchemaID,
-		admissionUnknownField,
-		admissionMissingRequiredField,
-		admissionInvalidValue,
-		admissionMissingMinimumCreateSignal,
-		admissionInvalidBaseRowVersion,
-		admissionEmptyChanges,
-		admissionChangeCountExceeded,
-		admissionDuplicateFieldKey,
-		admissionInvalidChange,
-		admissionMissingFieldKey,
-		admissionUnsupportedFieldKey,
-		admissionFieldNotNullable,
-		admissionForbiddenField,
-		admissionEmptyCollectionActions,
-		admissionCollectionActionCountExceeded:
-		return candidate
-	default:
-		return admissionInvalidValue
 	}
 }

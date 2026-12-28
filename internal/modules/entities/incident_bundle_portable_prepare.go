@@ -119,25 +119,25 @@ func preparePortableHost(raw map[string]any, importContext sourceport.ImportCont
 	if row.IncidentID, ok = entityCanonicalUUID(raw["incident_id"]); !ok || row.IncidentID != importContext.IncidentID {
 		return fail(entityEnvelopeTypeScope)
 	}
-	if row.DisplayName, ok = entityPortableText(raw["display_name"], false); !ok {
+	if row.DisplayName, ok = entityFieldText("host", "display_name", raw["display_name"]); !ok {
 		return fail(entitySourceIdentity)
 	}
-	if row.Hostname, ok = entityNullableText(raw["hostname"], false); !ok {
-		return fail(entitySourceIdentity)
+	for member, destination := range map[string]**string{
+		"hostname": &row.Hostname, "aad_device_id": &row.AADDeviceID, "fqdn": &row.FQDN,
+		"location": &row.Location, "os_platform": &row.OSPlatform, "business_owner": &row.BusinessOwner,
+		"criticality": &row.Criticality, "containment_status": &row.ContainmentStatus,
+	} {
+		if *destination, ok = entityNullableFieldText("host", member, raw[member]); !ok {
+			return fail(entitySourceIdentity)
+		}
 	}
-	if row.AADDeviceID, ok = entityNullableText(raw["aad_device_id"], false); !ok {
-		return fail(entitySourceIdentity)
-	}
-	if row.FQDN, ok = entityNullableText(raw["fqdn"], false); !ok {
-		return fail(entitySourceIdentity)
-	}
-	if row.EntityOrigin, ok = entityPortableText(raw["entity_origin"], false); !ok || !entityOriginAllowed(row.EntityOrigin) {
+	if row.EntityOrigin, ok = entityPortableText(raw["entity_origin"]); !ok || !entityOriginAllowed(row.EntityOrigin) {
 		return fail(entitySourceIdentity)
 	}
 	if row.SeedMentionID, ok = entityNullableUUID(raw["seed_entity_mention_id"]); !ok {
 		return fail(entitySourceIdentity)
 	}
-	if row.State, ok = entityPortableText(raw["host_state"], false); !ok || !entityStateAllowed(row.State) {
+	if row.State, ok = entityPortableText(raw["host_state"]); !ok || !entityStateAllowed(row.State) {
 		return fail(entityResolutionMerge)
 	}
 	if row.MergedIntoRecordID, ok = entityNullableUUID(raw["merged_into_record_id"]); !ok ||
@@ -161,21 +161,6 @@ func preparePortableHost(raw map[string]any, importContext sourceport.ImportCont
 		return fail(entityEnvelopeTypeScope)
 	}
 	row.RuntimeCreatedByID, row.RuntimeUpdatedByID = importContext.ActorUserID, importContext.ActorUserID
-	if row.Location, ok = entityNullableText(raw["location"], true); !ok {
-		return fail(entitySourceIdentity)
-	}
-	if row.OSPlatform, ok = entityNullableText(raw["os_platform"], true); !ok {
-		return fail(entitySourceIdentity)
-	}
-	if row.BusinessOwner, ok = entityNullableText(raw["business_owner"], true); !ok {
-		return fail(entitySourceIdentity)
-	}
-	if row.Criticality, ok = entityNullableText(raw["criticality"], true); !ok {
-		return fail(entitySourceIdentity)
-	}
-	if row.ContainmentStatus, ok = entityNullableText(raw["containment_status"], true); !ok {
-		return fail(entitySourceIdentity)
-	}
 	return row, nil
 }
 
@@ -196,26 +181,25 @@ func preparePortableIdentity(raw map[string]any, importContext sourceport.Import
 	if row.IncidentID, ok = entityCanonicalUUID(raw["incident_id"]); !ok || row.IncidentID != importContext.IncidentID {
 		return fail(entityEnvelopeTypeScope)
 	}
-	if row.DisplayName, ok = entityPortableText(raw["display_name"], false); !ok {
+	if row.DisplayName, ok = entityFieldText("identity", "display_name", raw["display_name"]); !ok {
 		return fail(entitySourceIdentity)
 	}
-	for source, destination := range map[string]**string{
+	for member, destination := range map[string]**string{
 		"upn": &row.UPN, "email": &row.Email, "sam_account_name": &row.SAMAccountName,
 		"aad_object_id": &row.AADObjectID, "sid": &row.SID, "privilege_level": &row.PrivilegeLevel,
 		"mfa_state": &row.MFAState, "reset_status": &row.ResetStatus,
 	} {
-		allowEmpty := source == "privilege_level" || source == "mfa_state" || source == "reset_status"
-		if *destination, ok = entityNullableText(raw[source], allowEmpty); !ok {
+		if *destination, ok = entityNullableFieldText("identity", member, raw[member]); !ok {
 			return fail(entitySourceIdentity)
 		}
 	}
-	if row.EntityOrigin, ok = entityPortableText(raw["entity_origin"], false); !ok || !entityOriginAllowed(row.EntityOrigin) {
+	if row.EntityOrigin, ok = entityPortableText(raw["entity_origin"]); !ok || !entityOriginAllowed(row.EntityOrigin) {
 		return fail(entitySourceIdentity)
 	}
 	if row.SeedMentionID, ok = entityNullableUUID(raw["seed_entity_mention_id"]); !ok {
 		return fail(entitySourceIdentity)
 	}
-	if row.State, ok = entityPortableText(raw["identity_state"], false); !ok || !entityStateAllowed(row.State) {
+	if row.State, ok = entityPortableText(raw["identity_state"]); !ok || !entityStateAllowed(row.State) {
 		return fail(entityResolutionMerge)
 	}
 	if row.MergedIntoRecordID, ok = entityNullableUUID(raw["merged_into_record_id"]); !ok ||
@@ -264,7 +248,7 @@ func preparePortableMention(raw map[string]any, importContext sourceport.ImportC
 		"origin_locator": &row.OriginLocator, "raw_text": &row.RawText, "normalized_text": &row.NormalizedText,
 		"resolution_status": &row.ResolutionStatus,
 	} {
-		if *destination, ok = entityPortableText(raw[source], false); !ok {
+		if *destination, ok = entityPortableText(raw[source]); !ok {
 			return fail(entityMentionsObserved)
 		}
 	}
@@ -298,7 +282,7 @@ func preparePortableMention(raw map[string]any, importContext sourceport.ImportC
 	if row.ResolvedAt, ok = entityNullableTimestamp(raw["resolved_at"]); !ok {
 		return fail(entityResolutionMerge)
 	}
-	if row.ResolutionMethod, ok = entityNullableText(raw["resolution_method"], false); !ok {
+	if row.ResolutionMethod, ok = entityNullableText(raw["resolution_method"]); !ok {
 		return fail(entityResolutionMerge)
 	}
 	if !mentionResolutionTupleValid(row) {
@@ -331,7 +315,7 @@ func preparePortablePreserved(raw map[string]any, importContext sourceport.Impor
 		"entity_type": &row.EntityType, "identifier_type": &row.IdentifierType, "raw_value": &row.RawValue,
 		"normalized_value": &row.NormalizedValue, "classification": &row.Classification,
 	} {
-		if *destination, ok = entityPortableText(raw[source], false); !ok {
+		if *destination, ok = entityPortableText(raw[source]); !ok {
 			return fail(entityClassified)
 		}
 	}
@@ -375,16 +359,16 @@ func preparePortableAlias(raw map[string]any, importContext sourceport.ImportCon
 	if row.RecordID, ok = entityCanonicalUUID(raw["record_id"]); !ok {
 		return fail(entitySameIncident)
 	}
-	if row.EntityType, ok = entityPortableText(raw["entity_type"], false); !ok {
+	if row.EntityType, ok = entityPortableText(raw["entity_type"]); !ok {
 		return fail(entityClassified)
 	}
-	if row.RawText, ok = entityPortableText(raw["raw_text"], false); !ok {
+	if row.RawText, ok = entityPortableText(raw["raw_text"]); !ok {
 		return fail(entityNormalized)
 	}
-	if row.NormalizedText, ok = entityPortableText(raw["normalized_text"], false); !ok {
+	if row.NormalizedText, ok = entityPortableText(raw["normalized_text"]); !ok {
 		return fail(entityNormalized)
 	}
-	if row.Classification, ok = entityPortableText(raw["classification"], false); !ok ||
+	if row.Classification, ok = entityPortableText(raw["classification"]); !ok ||
 		!entityTypeAllowed(row.EntityType) || row.Classification != "suggestion_only" {
 		return fail(entityClassified)
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents"
 	platformhttpapi "github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
@@ -40,17 +41,31 @@ func admitIncidentLifecycleJSON(
 
 func admitMembershipCreateJSON(raw map[string]json.RawMessage) (incidents.MembershipCreateAdmission, *platformhttpapi.APIError) {
 	admission, admissionErr := incidents.AdmitMembershipCreateJSON(raw)
-	return admission, mapAdmissionError(admissionErr, invalidMutationPayload)
+	return admission, membershipAdmissionError(admissionErr)
 }
 
 func admitMembershipPatchJSON(raw map[string]json.RawMessage) (incidents.MembershipPatchAdmission, *platformhttpapi.APIError) {
 	admission, admissionErr := incidents.AdmitMembershipPatchJSON(raw)
-	return admission, mapAdmissionError(admissionErr, invalidMutationPayload)
+	return admission, membershipAdmissionError(admissionErr)
 }
 
 func admitMembershipDeleteJSON(raw map[string]json.RawMessage) (incidents.MembershipDeleteAdmission, *platformhttpapi.APIError) {
 	admission, admissionErr := incidents.AdmitMembershipDeleteJSON(raw)
-	return admission, mapAdmissionError(admissionErr, invalidMutationPayload)
+	return admission, membershipAdmissionError(admissionErr)
+}
+
+// membershipAdmissionError answers a membership admission failure. Incident
+// admission reports one token vocabulary for four error codes, so the reason
+// arrives as a token. The error registry lists each membership token. A token
+// it lacks is a defect, and the zero Reason then makes the answer the internal
+// error.
+func membershipAdmissionError(admissionErr *incidents.AdmissionError) *platformhttpapi.APIError {
+	if admissionErr == nil {
+		return nil
+	}
+	field, _ := admissionErr.Field()
+	reason, _ := mutationreason.Lookup(admissionErr.ReasonCode())
+	return platformhttpapi.InvalidMutationPayload(field, reason)
 }
 
 func mapAdmissionError(
@@ -89,20 +104,6 @@ func invalidIncidentPatch(field string, reasonCode string) *platformhttpapi.APIE
 	return &platformhttpapi.APIError{
 		Status: http.StatusBadRequest, Code: "invalid_incident_patch",
 		Message: "invalid incident patch request", Details: details,
-	}
-}
-
-func invalidMutationPayload(field string, reasonCode string) *platformhttpapi.APIError {
-	details := map[string]any{}
-	if field != "" {
-		details["field"] = field
-	}
-	if reasonCode != "" {
-		details["reason_code"] = reasonCode
-	}
-	return &platformhttpapi.APIError{
-		Status: http.StatusBadRequest, Code: "invalid_mutation_payload",
-		Message: "invalid mutation payload", Details: details,
 	}
 }
 

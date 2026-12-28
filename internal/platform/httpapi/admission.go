@@ -66,24 +66,37 @@ func securityRequirementOf(operation ContractOperation) SecurityRequirement {
 }
 
 // admittedPathParameter is a projected path parameter with its compiled
-// pattern.
+// pattern or the set of its listed values.
 type admittedPathParameter struct {
 	PathParameter
 	pattern *regexp.Regexp
+	listed  map[string]struct{}
 }
 
 func compilePathParameters(operation ContractOperation) ([]admittedPathParameter, error) {
 	parameters := make([]admittedPathParameter, 0, len(operation.PathParameters))
 	for _, parameter := range operation.PathParameters {
 		admitted := admittedPathParameter{PathParameter: parameter}
+		// Exactly one of the three declarations is the parameter's format.
 		switch {
-		case parameter.Format == "uuid" && parameter.Pattern == "":
-		case parameter.Format == "" && parameter.Pattern != "":
+		case parameter.Format == "uuid" && parameter.Pattern == "" && len(parameter.Enum) == 0:
+		case parameter.Format == "" && parameter.Pattern != "" && len(parameter.Enum) == 0:
 			pattern, err := regexp.Compile(parameter.Pattern)
 			if err != nil {
 				return nil, fmt.Errorf("public operation %q path parameter %q pattern: %w", operation.OperationID, parameter.Name, err)
 			}
 			admitted.pattern = pattern
+		case parameter.Format == "" && parameter.Pattern == "" && len(parameter.Enum) != 0 && parameter.MinLength == 0 && parameter.MaxLength == 0:
+			admitted.listed = make(map[string]struct{}, len(parameter.Enum))
+			for _, value := range parameter.Enum {
+				if value == "" {
+					return nil, fmt.Errorf("public operation %q path parameter %q lists an empty value", operation.OperationID, parameter.Name)
+				}
+				if _, repeated := admitted.listed[value]; repeated {
+					return nil, fmt.Errorf("public operation %q path parameter %q lists %q twice", operation.OperationID, parameter.Name, value)
+				}
+				admitted.listed[value] = struct{}{}
+			}
 		default:
 			return nil, fmt.Errorf("public operation %q path parameter %q declares no supported format", operation.OperationID, parameter.Name)
 		}
@@ -96,9 +109,15 @@ func compilePathParameters(operation ContractOperation) ([]admittedPathParameter
 }
 
 // admit returns the parameter's typed value: a uuid.UUID for format uuid, the
-// decoded string for a pattern. A value outside the declared format is not
-// admitted.
+// decoded string for a pattern or a closed list. A value outside the declared
+// format is not admitted.
 func (parameter admittedPathParameter) admit(raw string) (any, bool) {
+	if parameter.listed != nil {
+		if _, listed := parameter.listed[raw]; !listed {
+			return nil, false
+		}
+		return raw, true
+	}
 	if raw == "" || !utf8.ValidString(raw) {
 		return nil, false
 	}

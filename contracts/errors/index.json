@@ -2069,131 +2069,263 @@
       "reason_codes": [
         {
           "code": "request_not_object",
-          "summary": "The request body is not a JSON object."
+          "summary": "The request body is not exactly one duplicate-free JSON object (REQ-01-715)."
+        },
+        {
+          "code": "invalid_content_type",
+          "summary": "The request's Content-Type is not application/json."
         },
         {
           "code": "missing_required_field",
-          "summary": "A required mutation field is absent."
+          "summary": "A required member is absent."
         },
         {
           "code": "field_not_nullable",
-          "summary": "The request supplies null for a non-nullable mutation field."
+          "summary": "A member that does not admit null is null."
         },
         {
           "code": "unknown_field",
-          "summary": "The request includes a member not declared by the addressed mutation contract."
-        },
-        {
-          "code": "server_managed_field",
-          "summary": "The request attempted to set server-managed mutation state."
-        },
-        {
-          "code": "invalid_value",
-          "summary": "A mutation field value has the wrong shape or scalar type."
-        },
-        {
-          "code": "minimum_create_signal_missing",
-          "summary": "An Evidence create has no qualifying normalized field and no successfully finalized same-flow blob."
-        },
-        {
-          "code": "invalid_scope",
-          "summary": "A saved-view scope value is outside the exact private, shared, or system vocabulary."
-        },
-        {
-          "code": "system_scope_forbidden",
-          "summary": "The ordinary saved-view create route cannot create system-scoped saved views."
-        },
-        {
-          "code": "unknown_view_schema",
-          "summary": "The request references a view_schema_id outside the registered view-schema vocabulary."
+          "summary": "The request holds a member that its contract does not declare."
         },
         {
           "code": "forbidden_field",
-          "summary": "The request includes record_id or row_version inside saved-view persisted state."
+          "summary": "The request holds a member that its contract declares and that this form of the request does not admit."
         },
         {
-          "code": "invalid_layout_schema",
-          "summary": "The saved-view layout_json layout_schema_id is outside the supported layout vocabulary."
+          "code": "server_managed_field",
+          "summary": "The request sets state that the server manages."
         },
         {
-          "code": "invalid_column_order",
-          "summary": "The saved-view layout_json column_order is not a full view-schema field permutation."
+          "code": "invalid_value",
+          "summary": "A member's value has the wrong JSON type, lies outside its closed vocabulary, fails its bound value contract or is not admissible under the rule its owner states for the member, such as a reference to an ineligible record, and no other row names the failure."
         },
         {
-          "code": "invalid_field_order",
-          "summary": "The saved-view layout_json arrays are not in canonical sorted order."
+          "code": "duplicate_value",
+          "summary": "A collection member holds one value twice."
         },
         {
-          "code": "unknown_field_key",
-          "summary": "The saved-view layout_json references a field key outside the bound view schema."
-        },
-        {
-          "code": "invalid_width_px",
-          "summary": "The saved-view layout_json column width is outside the supported pixel-width range."
-        },
-        {
-          "code": "invalid_sort_entry",
-          "summary": "The saved-view query_json sort entry is malformed."
-        },
-        {
-          "code": "sort_count_exceeded",
-          "summary": "The saved-view query_json sort array exceeds the public sort limit."
-        },
-        {
-          "code": "duplicate_sort_field",
-          "summary": "The saved-view query_json sort array repeats a field key."
-        },
-        {
-          "code": "sort_field_not_allowed",
-          "summary": "The saved-view query_json sort field is not sortable through the bound view schema."
-        },
-        {
-          "code": "invalid_filter_operand",
-          "summary": "The saved-view query_json filter operand is malformed for the requested operator."
-        },
-        {
-          "code": "filter_count_exceeded",
-          "summary": "The saved-view query_json filters array exceeds the public filter limit."
-        },
-        {
-          "code": "duplicate_filter_field",
-          "summary": "The saved-view query_json filters array repeats a singleton filter field."
-        },
-        {
-          "code": "unknown_filter_field",
-          "summary": "The saved-view query_json filter field is outside the bound view schema."
-        },
-        {
-          "code": "operator_not_allowed",
-          "summary": "The saved-view query_json filter operator is not allowed for the addressed field."
-        },
-        {
-          "code": "empty_full_text_after_tokenization",
-          "summary": "The saved-view full-text filter contains no searchable tokens after normalization."
-        },
-        {
-          "code": "empty_values_after_normalization",
-          "summary": "The saved-view multi-value filter contains no values after normalization."
-        },
-        {
-          "code": "invalid_group_by",
-          "summary": "The saved-view query_json group_by member is malformed."
-        },
-        {
-          "code": "group_by_not_allowed",
-          "summary": "The saved-view query_json group_by field is not groupable through the bound view schema."
-        },
-        {
-          "code": "unsupported_field_key",
-          "summary": "The request targets a field key not writable through the addressed mutation contract."
-        },
-        {
-          "code": "duplicate_field_key",
-          "summary": "The request contains duplicate normalized field keys."
+          "code": "exactly_one_target_selector",
+          "summary": "A membership create names both user_id and email, or neither."
         },
         {
           "code": "invalid_client_txn_id",
-          "summary": "The incident mutation transaction ID is blank, contains controls, or exceeds 128 UTF-8 bytes."
+          "summary": "client_txn_id is blank, holds a control character or exceeds 128 UTF-8 bytes."
+        },
+        {
+          "code": "invalid_base_row_version",
+          "summary": "base_row_version, or base_mention_row_version of a mention action, is not an integer of at least 1."
+        },
+        {
+          "code": "invalid_base_user_version",
+          "summary": "base_user_version is not an integer of at least 1."
+        },
+        {
+          "code": "invalid_base_membership_version",
+          "summary": "base_membership_version is not an integer in the membership version range."
+        },
+        {
+          "code": "invalid_base_preferences_version",
+          "summary": "base_preferences_version is not an integer of at least 1."
+        },
+        {
+          "code": "empty_changes",
+          "summary": "changes[] is empty."
+        },
+        {
+          "code": "change_count_exceeded",
+          "summary": "changes[] holds more entries than the route admits."
+        },
+        {
+          "code": "invalid_change",
+          "summary": "A changes[] entry is not an object of the declared shape."
+        },
+        {
+          "code": "missing_field_key",
+          "summary": "A changes[] entry has no field_key."
+        },
+        {
+          "code": "duplicate_field_key",
+          "summary": "Two entries of one request name the same normalized field key."
+        },
+        {
+          "code": "unsupported_field_key",
+          "summary": "The request targets a field key that the addressed mutation contract does not declare or does not make writable (REQ-01-310)."
+        },
+        {
+          "code": "no_effective_change",
+          "summary": "A structurally valid record patch produces no effective source or collection mutation."
+        },
+        {
+          "code": "empty_collection_actions",
+          "summary": "The actions[] of a collection action payload is empty."
+        },
+        {
+          "code": "collection_action_count_exceeded",
+          "summary": "The actions[] of a collection action payload holds more entries than the field admits."
+        },
+        {
+          "code": "duplicate_target",
+          "summary": "targets[] names one record twice."
+        },
+        {
+          "code": "invalid_view_schema_id",
+          "summary": "The view_schema_id member of the body is not a string, or differs from the view_schema_id of the request path."
+        },
+        {
+          "code": "unknown_view_schema",
+          "summary": "The view_schema_id is outside the registered view-schema vocabulary."
+        },
+        {
+          "code": "unsupported_view_schema",
+          "summary": "The view_schema_id is registered, and its view does not offer the requested command or does not serve the addressed record."
+        },
+        {
+          "code": "minimum_create_signal_missing",
+          "summary": "A create does not satisfy the minimum create signal of the addressed view. For Evidence that is a create with no qualifying user-supplied field and no successfully finalized same-flow blob."
+        },
+        {
+          "code": "reserved_server_managed_ref",
+          "summary": "evidence.storage_ref uses the reserved server-managed form."
+        },
+        {
+          "code": "invalid_auth_kind",
+          "summary": "auth_kind is not local."
+        },
+        {
+          "code": "invalid_display_name",
+          "summary": "A user's display_name fails display_name_line_v1."
+        },
+        {
+          "code": "invalid_email",
+          "summary": "An email member fails email_address_v1."
+        },
+        {
+          "code": "invalid_password",
+          "summary": "A supplied local password is not admissible."
+        },
+        {
+          "code": "invalid_role",
+          "summary": "role is outside the membership role vocabulary."
+        },
+        {
+          "code": "invalid_user_id",
+          "summary": "user_id is not a UUID string."
+        },
+        {
+          "code": "invalid_timezone_name",
+          "summary": "A Party timezone_name fails timezone_name_v1."
+        },
+        {
+          "code": "invalid_scope",
+          "summary": "A saved-view scope is outside private, shared and system."
+        },
+        {
+          "code": "system_scope_forbidden",
+          "summary": "The ordinary saved-view create route received scope='system'."
+        },
+        {
+          "code": "invalid_layout_schema",
+          "summary": "A saved view's layout_json.layout_schema_id is outside the supported layout vocabulary."
+        },
+        {
+          "code": "invalid_column_order",
+          "summary": "A saved view's layout_json.column_order is not a permutation of the bound view's fields."
+        },
+        {
+          "code": "invalid_field_order",
+          "summary": "An array of a saved view's layout_json is not in canonical order."
+        },
+        {
+          "code": "unknown_field_key",
+          "summary": "A saved view's layout_json names a field key outside the bound view schema."
+        },
+        {
+          "code": "invalid_width_px",
+          "summary": "A column width of a saved view's layout_json is outside the supported range."
+        },
+        {
+          "code": "invalid_sort_entry",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "sort_count_exceeded",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "duplicate_sort_field",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "sort_field_not_allowed",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "invalid_filter_operand",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "filter_count_exceeded",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "duplicate_filter_field",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "unknown_filter_field",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "operator_not_allowed",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "empty_full_text_after_tokenization",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "empty_values_after_normalization",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "invalid_group_by",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "group_by_not_allowed",
+          "summary": "A saved view's query_json fails as the invalid_view_query row of this token states."
+        },
+        {
+          "code": "invalid_sheet_ref",
+          "summary": "A submitted sheet_ref is not an object of the declared shape."
+        },
+        {
+          "code": "unsupported_sheet_ref_kind",
+          "summary": "A submitted sheet_ref.kind is outside view_schema, saved_view and extension_workspace."
+        },
+        {
+          "code": "invalid_saved_view_id",
+          "summary": "A submitted saved-view sheet_ref holds a malformed identifier."
+        },
+        {
+          "code": "invalid_extension_profile_id",
+          "summary": "A submitted extension-workspace sheet_ref omits or malforms extension_profile_id."
+        },
+        {
+          "code": "invalid_extension_workspace_key",
+          "summary": "A submitted extension-workspace sheet_ref omits or malforms workspace_key."
+        },
+        {
+          "code": "extension_profile_not_claimed",
+          "summary": "A submitted extension-workspace sheet_ref names an extension profile that is not claimed."
+        },
+        {
+          "code": "extension_workspace_unavailable",
+          "summary": "A submitted extension-workspace sheet_ref names a workspace key that the claimed profile does not declare."
+        },
+        {
+          "code": "extension_workspace_not_visible",
+          "summary": "A submitted extension-workspace sheet_ref names a declared workspace that the caller is not authorized to open."
         }
       ]
     },

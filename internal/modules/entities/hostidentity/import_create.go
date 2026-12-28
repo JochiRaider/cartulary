@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 type ImportDependencies struct {
@@ -65,7 +66,10 @@ func NewImportCreateFacade(
 
 func (s *importOwner) createImportRowTx(ctx context.Context, tx pgx.Tx, command ownerfacade.ImportOwnerCreateCommand) (ownerfacade.ImportOwnerCreateResponse, error) {
 	request := command.Request
-	createRequest := entityCreateRequestFromImport(request.ClientTxnID, request.FieldValues)
+	createRequest, err := entityCreateRequestFromImport(request.TargetViewSchemaID, request.ClientTxnID, request.FieldValues)
+	if err != nil {
+		return ownerfacade.ImportOwnerCreateResponse{}, err
+	}
 	now := command.Now.UTC()
 	actor := authn.UserRecord{ID: request.ActorUserID}
 
@@ -73,7 +77,7 @@ func (s *importOwner) createImportRowTx(ctx context.Context, tx pgx.Tx, command 
 	case entitycontract.HostsViewSchemaID:
 		record, before, operation, _, snapshot, err := s.upsertHostTx(ctx, tx, actor, request.IncidentID, createRequest, now)
 		if err != nil {
-			return ownerfacade.ImportOwnerCreateResponse{}, err
+			return ownerfacade.ImportOwnerCreateResponse{}, importAdmissionError(request.TargetViewSchemaID, err)
 		}
 		if err := s.ports.projections.RefreshHostTx(ctx, tx, record.RecordID); err != nil {
 			return ownerfacade.ImportOwnerCreateResponse{}, err
@@ -85,7 +89,7 @@ func (s *importOwner) createImportRowTx(ctx context.Context, tx pgx.Tx, command 
 	case entitycontract.IdentitiesViewSchemaID:
 		record, before, operation, _, snapshot, err := s.upsertIdentityTx(ctx, tx, actor, request.IncidentID, createRequest, now)
 		if err != nil {
-			return ownerfacade.ImportOwnerCreateResponse{}, err
+			return ownerfacade.ImportOwnerCreateResponse{}, importAdmissionError(request.TargetViewSchemaID, err)
 		}
 		if err := s.ports.projections.RefreshIdentityTx(ctx, tx, record.RecordID); err != nil {
 			return ownerfacade.ImportOwnerCreateResponse{}, err
@@ -273,7 +277,10 @@ func (s *importOwner) finalizeIdentityImportRowTx(
 	}, nil
 }
 
-func entityCreateRequestFromImport(clientTxnID string, fields []ownerfacade.ImportFieldValue) CreateRequest {
+// entityCreateRequestFromImport admits each imported scalar under the rule of
+// an interactive create, so an imported value meets its field's string
+// contract or the row is refused.
+func entityCreateRequestFromImport(viewSchemaID string, clientTxnID string, fields []ownerfacade.ImportFieldValue) (CreateRequest, error) {
 	request := CreateRequest{
 		ClientTxnID: clientTxnID,
 		Values:      make(map[string]string, len(fields)),
@@ -292,8 +299,41 @@ func entityCreateRequestFromImport(clientTxnID string, fields []ownerfacade.Impo
 				NormalizedText: value,
 			})
 		default:
-			request.Values[field.FieldKey] = value
+			descriptor, known := entityFields.lookup(viewSchemaID, field.FieldKey)
+			if !known || descriptor.patch == entityFieldPatchCollection || !descriptor.participatesInCreate() {
+				// The upsert input reads no such key; the import facade
+				// decides which fields an import may write.
+				request.Values[field.FieldKey] = value
+				continue
+			}
+			normalized, reason := admitEntityScalarText(descriptor.owner, &value)
+			if !reason.IsZero() {
+				return CreateRequest{}, importTextError(descriptor.owner, fmt.Errorf("entity field admission failed: %s", reason))
+			}
+			if normalized != nil {
+				request.Values[field.FieldKey] = *normalized
+			}
 		}
 	}
-	return request
+	return request, nil
+}
+
+func importTextError(field viewschema.Field, cause error) error {
+	guard, _ := entitycontract.FieldTextContract(field)
+	return ownerfacade.NewImportOwnerCreateValidationError("invalid_text", field.FieldKey, guard, cause)
+}
+
+// importAdmissionError reports an admission failure the upsert raises, such
+// as a derived display name that breaks its contract, as a refusal of the
+// imported row.
+func importAdmissionError(viewSchemaID string, err error) error {
+	fieldKey, named := admissionFailureField(err)
+	if !named {
+		return err
+	}
+	descriptor, known := entityFields.lookup(viewSchemaID, fieldKey)
+	if !known {
+		return err
+	}
+	return importTextError(descriptor.owner, err)
 }

@@ -104,7 +104,10 @@ export function prepareBoundaryPolicy(raw) {
     sqlTableAccess: raw.sql_table_access.map((rule) => ({
       id: rule.id.trim(), table: rule.table.trim().toLowerCase(), scanPaths: paths(rule.scan_paths),
       readAllowedPaths: paths(rule.read_allowed_paths), writeAllowedPaths: paths(rule.write_allowed_paths),
-      testReadAllowedPaths: paths(rule.test_read_allowed_paths ?? []), testWriteAllowedPaths: paths(rule.test_write_allowed_paths ?? []),
+      // A rule binds test-support files only when it declares test grants,
+      // which the schema has it declare as a pair.
+      testGrants: rule.test_read_allowed_paths === undefined ? null
+        : { read: paths(rule.test_read_allowed_paths), write: paths(rule.test_write_allowed_paths) },
       readAllowedStatements: (rule.read_allowed_statements ?? []).map((entry) => {
         const statement = sqlStatements(entry.sql);
         if (statement.length !== 1 || statement[0].dynamic || !statement[0].accesses.some((access) => access.table === rule.table && access.operation === "read") || statement[0].accesses.some((access) => access.table === rule.table && access.operation !== "read")) {
@@ -138,14 +141,9 @@ export function prepareBoundaryPolicy(raw) {
       throw new Error(`forbidden_source_tokens.${rule.id}.exact_file_set_id references unknown set ${rule.exactFileSetID}`);
     }
   }
+  // The policy schema admits only exact-package read, write and lock grants
+  // (`<package>/*.go`), for every table rule.
   for (const rule of manifest.sqlTableAccess) {
-    if (rule.id.endsWith("-projection-storage-access") || rule.id.startsWith("reporting-external-") || ["records-current-envelope-access","timeline-source-owner-access"].includes(rule.id)) {
-      for (const grant of [...rule.readAllowedPaths, ...rule.writeAllowedPaths, ...(rule.lockAllowedPaths ?? [])]) {
-        if (!grant.endsWith("/*.go") || grant.slice(0, -5).includes("*")) {
-          throw new Error(`${rule.id}: production SQL grants require exact package capabilities`);
-        }
-      }
-    }
     const seen = new Set();
     for (const entry of rule.readAllowedStatements) {
       const candidate = `${entry.package}/capability.go`;
@@ -464,6 +462,13 @@ function checkSQLTableAllowlists(files, rules, sql) {
   return violations;
 }
 
+// The grants of one rule for one scope. Test grants never allow a lock.
+function scopeGrants(rule, accessScope) {
+  return accessScope === "test_fixture"
+    ? { read: rule.testGrants.read, write: rule.testGrants.write, lock: [] }
+    : { read: rule.readAllowedPaths, write: rule.writeAllowedPaths, lock: rule.lockAllowedPaths };
+}
+
 function checkSQLTableAccess(files, rules, sql, accessScope = "production", completeSourceSet = false) {
   const violations = [];
   const sourceFiles = files.filter((entry) => {
@@ -477,6 +482,7 @@ function checkSQLTableAccess(files, rules, sql, accessScope = "production", comp
       if (!pathMatchesAny(file.relative, rule.scanPaths)) {
         continue;
       }
+      const allowed = scopeGrants(rule, accessScope);
       const grants = accessScope === "production" ? (rule.readAllowedStatements ?? []).filter((entry) => entry.package === path.posix.dirname(file.relative)) : [];
       const statements = sql.statements(file);
       for (const statement of statements) {
@@ -486,9 +492,7 @@ function checkSQLTableAccess(files, rules, sql, accessScope = "production", comp
         const granted = !statement.dynamic && grants.some((entry) => entry.key === statement.key && entry.declaration === statement.declaration);
         for (const access of statement.accesses) {
           if (access.table !== rule.table || access.operation === "lock") continue;
-          const allowedPaths = access.operation === "read"
-            ? accessScope === "test_fixture" ? rule.testReadAllowedPaths : rule.readAllowedPaths
-            : accessScope === "test_fixture" ? rule.testWriteAllowedPaths : rule.writeAllowedPaths;
+          const allowedPaths = access.operation === "read" ? allowed.read : allowed.write;
           if (!pathMatchesAny(file.relative, allowedPaths) && !(access.operation === "read" && granted)) {
             violations.push(violation(access.operation === "read" ? "sql_table_read_access" : "sql_table_write_access", file, rule.table, { rule_id: rule.id, access_scope: accessScope }));
           }
@@ -499,11 +503,10 @@ function checkSQLTableAccess(files, rules, sql, accessScope = "production", comp
           violations.push(violation("sql_table_lock_access", file, rule.table, { rule_id: rule.id, access_scope: accessScope }));
         }
       }
-      const lockAllowedPaths = accessScope === "test_fixture" ? [] : rule.lockAllowedPaths;
       if (
-        lockAllowedPaths !== null &&
+        allowed.lock !== null &&
         sql.relations(file).some((access) => access.table === rule.table && access.operation === "lock") &&
-        !pathMatchesAny(file.relative, lockAllowedPaths)
+        !pathMatchesAny(file.relative, allowed.lock)
       ) {
         violations.push(
           violation("sql_table_lock_access", file, rule.table, {
@@ -514,14 +517,17 @@ function checkSQLTableAccess(files, rules, sql, accessScope = "production", comp
       }
     }
   }
-  if (accessScope === "production") {
-    if (completeSourceSet) for (const rule of rules) {
-      for (const grant of new Set([...rule.readAllowedPaths, ...rule.writeAllowedPaths, ...(rule.lockAllowedPaths ?? [])])) {
-        if (grant.endsWith("/*.go") && !sourceFiles.some(file=>matchesPattern(file.relative,grant))) {
-          violations.push(violation("sql_package_grant_stale", {relative:grant.slice(0,-5)}, rule.table, {rule_id:rule.id}));
-        }
+  // A grant is stale when no file of its scope lies in its package: a
+  // production file keeps no test grant alive, nor a support file a production one.
+  if (completeSourceSet) for (const rule of rules) {
+    const allowed = scopeGrants(rule, accessScope);
+    for (const grant of new Set([...allowed.read, ...allowed.write, ...(allowed.lock ?? [])])) {
+      if (grant.endsWith("/*.go") && !sourceFiles.some(file=>matchesPattern(file.relative,grant))) {
+        violations.push(violation("sql_package_grant_stale", {relative:grant.slice(0,-5)}, rule.table, {rule_id:rule.id, access_scope:accessScope}));
       }
     }
+  }
+  if (accessScope === "production") {
     for (const rule of rules) for (const entry of rule.readAllowedStatements ?? []) {
       const candidates = sourceFiles.filter(file => path.posix.dirname(file.relative) === entry.package);
       if ((completeSourceSet || candidates.length > 0) && !candidates.some(file => sql.statements(file).some(statement => !statement.dynamic && statement.key === entry.key && statement.declaration === entry.declaration))) {
@@ -848,9 +854,7 @@ export function evaluateBoundaryPolicy(manifest, {
     relations(file) { return this.statements(file).flatMap(statement=>statement.accesses); },
   };
   if (completeSourceSet || manifest.sqlForwardingCapabilities?.length || sqlAdditionalFiles.length) for (const file of sqlFiles) if (file.relative.endsWith(".go") && !file.relative.endsWith("_test.go")) sql.statements(file);
-  const projectionStorageRules = manifest.sqlTableAccess.filter((rule) =>
-    rule.id.endsWith("-projection-storage-access"),
-  );
+  const supportBindingRules = manifest.sqlTableAccess.filter((rule) => rule.testGrants !== null);
   const violations = [
     ...checkOwnerPortOnlyImports(files, manifest.ownerPortOnlyImports, importsByPath),
     ...checkRawNDJSONTargets(files, manifest.rawNDJSONTargets),
@@ -861,7 +865,7 @@ export function evaluateBoundaryPolicy(manifest, {
     ...checkForbiddenSourceMappings(files, manifest.forbiddenSourceMappings),
     ...checkSQLTableAllowlists(sqlFiles, manifest.sqlTableAllowlists, sql),
     ...checkSQLTableAccess(sqlFiles, manifest.sqlTableAccess, sql, "production", completeSourceSet),
-    ...checkSQLTableAccess(testSupportFiles, projectionStorageRules, sql, "test_fixture"),
+    ...checkSQLTableAccess(testSupportFiles, supportBindingRules, sql, "test_fixture", completeSourceSet),
     ...checkForbiddenGoCalls(files, manifest.forbiddenGoCalls),
     ...checkCommandRootShape(files, manifest.commandRootShape),
     ...checkForbiddenSourceTokens(files, manifest.forbiddenSourceTokens, exactFilesByID),

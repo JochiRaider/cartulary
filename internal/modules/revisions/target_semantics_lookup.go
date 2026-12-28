@@ -3,6 +3,7 @@ package revisions
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
@@ -180,6 +181,26 @@ func (catalog *TargetSemanticsCatalog) wholeRowRestoreLegal(recordType string) b
 	}
 	declared, contributed := catalog.wholeRowRestoreByRecordType[recordType]
 	return contributed && declared == WholeRowRestoreLegal
+}
+
+// changeSetBoundMembers returns, sorted, the members of recordType's snapshot
+// source that its owner binds to whole change sets. Most record types bind
+// none.
+func (catalog *TargetSemanticsCatalog) changeSetBoundMembers(recordType string) []string {
+	if catalog == nil {
+		return nil
+	}
+	return slices.Clone(catalog.changeSetBound.byRecordType[recordType])
+}
+
+// changeSetBoundRows returns every bound member as a pair recordTypes[i],
+// members[i], and the row target kinds that admit one of those record types.
+func (catalog *TargetSemanticsCatalog) changeSetBoundRows() (targetKinds []string, recordTypes []string, members []string) {
+	if catalog == nil {
+		return nil, nil, nil
+	}
+	bound := catalog.changeSetBound
+	return slices.Clone(bound.targetKinds), slices.Clone(bound.recordTypes), slices.Clone(bound.members)
 }
 
 func (catalog *TargetSemanticsCatalog) targetEntry(targetKind string) (compiledTargetSemantics, bool) {

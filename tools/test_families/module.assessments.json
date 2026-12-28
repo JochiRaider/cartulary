@@ -823,8 +823,6 @@
           "TestAssessmentCreateInputFromImportRetainsSharedStructuralRejection",
           "TestAssessmentFacadeConstructionRejectsNilAndTypedNilDependencies",
           "TestAssessmentImportFacadeConstructionRejectsNilAndTypedNilDependencies",
-          "TestAssessmentMergeAssemblyRejectsNilAndTypedNilDependencies",
-          "TestAssessmentMergeEffectsConstruction",
           "TestAssessmentProjectionConstructionRejectsNilAndTypedNilDependencies"
         ]
       },

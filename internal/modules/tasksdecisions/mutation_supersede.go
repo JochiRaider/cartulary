@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -21,7 +22,7 @@ import (
 func (f *MutationFacade) SupersedeDecision(ctx context.Context, command SupersedeCommand) (SupersedeMutationResult, error) {
 	request := command.Request
 	if request.ReplacementRecordID == nil {
-		return SupersedeMutationResult{}, &ValidationError{Field: "replacement_record_id", ReasonCode: "missing_required_field"}
+		return SupersedeMutationResult{}, &ValidationError{Field: "replacement_record_id", ReasonCode: mutationreason.MissingRequiredField}
 	}
 	idempotencyKey := IdempotencyKey{
 		RouteKey:    command.RouteKey,

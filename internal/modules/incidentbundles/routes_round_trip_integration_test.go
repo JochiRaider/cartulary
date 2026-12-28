@@ -231,6 +231,10 @@ func TestSupersededTimelineReplacementSurvivesImport_Integration(t *testing.T) {
 	if got := timelineCellValue(t, targetRow, "timeline.replacement_record_id"); got != replacementID {
 		t.Fatalf("target query did not surface imported replacement id: got %#v want %s", got, replacementID)
 	}
+
+	t.Run("an assessment that a merge repointed", func(t *testing.T) {
+		exerciseMergedAssessmentRoundTrip(t, sourceHarness, targetHarness, sourceAdmin, targetAdmin)
+	})
 }
 
 // TestIncidentBundleRejectionStagesAndBlobStaging_Integration proves one

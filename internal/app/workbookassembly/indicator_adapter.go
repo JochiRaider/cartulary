@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
 	indicatoradmission "github.com/JochiRaider/cartulary/internal/modules/indicators/admission"
@@ -31,7 +32,7 @@ func newIndicatorCreateProvider(owner *indicators.Application) (workbook.CreateP
 		func(ctx context.Context, command workbook.CreateCommand, request indicators.CreateCommand) (workbook.MutationOutcome, error) {
 			if command.ViewSchemaID != indicators.ViewSchemaID {
 				return workbook.RejectedMutation(
-					workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id"),
+					workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId),
 				), nil
 			}
 			result, err := owner.CreateIndicatorRow(
@@ -67,7 +68,7 @@ func indicatorCreateFailure(err error, clientTxnID string) (*workbook.MutationFa
 		return workbook.IncidentClosedFailure(), true
 	}
 	if errors.Is(err, indicators.ErrInvalidCreateRequest) {
-		return workbook.InvalidPayloadFailure("payload", "at_least_one_value_required"), true
+		return workbook.InvalidPayloadFailure("payload", mutationreason.MinimumCreateSignalMissing), true
 	}
 	var validation *indicators.IndicatorCreateValidationError
 	if errors.As(err, &validation) {

@@ -29,13 +29,12 @@ const (
 	entitySetBatch = 512
 )
 
-// entityClaimCandidate is one identifier claim derived while preparing. An
-// invalid normalization is reported only when the transaction finds the
-// owning record active.
+// entityClaimCandidate is one identifier claim derived while preparing.
+// Preparation admits an identifier only as text its class normalizer accepts,
+// whatever the state of its record, so every populated identifier has one.
 type entityClaimCandidate struct {
 	Identifier string
 	Normalized string
-	Valid      bool
 }
 
 func entityClaim(identifier string, raw *string) (entityClaimCandidate, bool) {
@@ -43,7 +42,10 @@ func entityClaim(identifier string, raw *string) (entityClaimCandidate, bool) {
 		return entityClaimCandidate{}, false
 	}
 	normalized, ok := fieldnorm.NormalizeIdentifier(identifier, *raw)
-	return entityClaimCandidate{Identifier: identifier, Normalized: normalized, Valid: ok}, true
+	if !ok {
+		return entityClaimCandidate{}, false
+	}
+	return entityClaimCandidate{Identifier: identifier, Normalized: normalized}, true
 }
 
 type stagedEntityHost struct {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -218,7 +219,7 @@ func exerciseArtifactCollectionActionOrder(t *testing.T, harness *storesupport.S
 				requireRefused(t, "note.tags", err)
 			case "no_effective_change":
 				var validation *artifacts.ValidationError
-				if !errors.As(err, &validation) || validation.ReasonCode != "no_effective_change" {
+				if !errors.As(err, &validation) || validation.ReasonCode != mutationreason.NoEffectiveChange {
 					t.Fatalf("duplicate-only tag actions error = %v, want no_effective_change", err)
 				}
 			}

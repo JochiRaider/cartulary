@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
-	"github.com/JochiRaider/cartulary/internal/modules/timeline/mentioneffects"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
@@ -47,18 +47,17 @@ type MergeSummary struct {
 }
 
 type MergeResult struct {
-	Payload               map[string]any
-	StatusCode            int
-	Replayed              bool
-	IncidentID            uuid.UUID
-	RecordType            string
-	SurvivorRecordID      uuid.UUID
-	SurvivorRowVersion    int64
-	LoserRecordID         uuid.UUID
-	LoserRowVersion       int64
-	ChangeSetID           uuid.UUID
-	MergeSummary          MergeSummary
-	TimelineInvalidations []mentioneffects.TimelineInvalidation
+	Payload            map[string]any
+	StatusCode         int
+	Replayed           bool
+	IncidentID         uuid.UUID
+	RecordType         string
+	SurvivorRecordID   uuid.UUID
+	SurvivorRowVersion int64
+	LoserRecordID      uuid.UUID
+	LoserRowVersion    int64
+	ChangeSetID        uuid.UUID
+	MergeSummary       MergeSummary
 }
 
 func DecodeMergeRequest(raw map[string]json.RawMessage) (MergeRequest, *mutationadmission.Failure) {
@@ -71,38 +70,38 @@ func DecodeMergeRequest(raw map[string]json.RawMessage) (MergeRequest, *mutation
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return MergeRequest{}, invalidMutationPayload(key, "unknown_field")
+			return MergeRequest{}, invalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var request MergeRequest
 	if value, ok := raw["loser_record_id"]; !ok {
-		return MergeRequest{}, invalidMutationPayload("loser_record_id", "missing_required_field")
+		return MergeRequest{}, invalidMutationPayload("loser_record_id", mutationreason.MissingRequiredField)
 	} else {
 		var rawID string
 		if err := json.Unmarshal(value, &rawID); err != nil {
-			return MergeRequest{}, invalidMutationPayload("loser_record_id", "invalid_value")
+			return MergeRequest{}, invalidMutationPayload("loser_record_id", mutationreason.InvalidValue)
 		}
 		recordID, err := uuid.Parse(rawID)
 		if err != nil {
-			return MergeRequest{}, invalidMutationPayload("loser_record_id", "invalid_value")
+			return MergeRequest{}, invalidMutationPayload("loser_record_id", mutationreason.InvalidValue)
 		}
 		request.LoserRecordID = recordID
 	}
 	if value, ok := raw["survivor_base_row_version"]; !ok {
-		return MergeRequest{}, invalidMutationPayload("survivor_base_row_version", "missing_required_field")
+		return MergeRequest{}, invalidMutationPayload("survivor_base_row_version", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.SurvivorBaseRowVersion); err != nil || request.SurvivorBaseRowVersion < 1 {
-		return MergeRequest{}, invalidMutationPayload("survivor_base_row_version", "invalid_base_row_version")
+		return MergeRequest{}, invalidMutationPayload("survivor_base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	if value, ok := raw["loser_base_row_version"]; !ok {
-		return MergeRequest{}, invalidMutationPayload("loser_base_row_version", "missing_required_field")
+		return MergeRequest{}, invalidMutationPayload("loser_base_row_version", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.LoserBaseRowVersion); err != nil || request.LoserBaseRowVersion < 1 {
-		return MergeRequest{}, invalidMutationPayload("loser_base_row_version", "invalid_base_row_version")
+		return MergeRequest{}, invalidMutationPayload("loser_base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
-		return MergeRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return MergeRequest{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return MergeRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return MergeRequest{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	if value, ok := raw["reason"]; ok {
 		if string(value) == "null" {
@@ -110,11 +109,11 @@ func DecodeMergeRequest(raw map[string]json.RawMessage) (MergeRequest, *mutation
 		} else {
 			var rawReason string
 			if err := json.Unmarshal(value, &rawReason); err != nil {
-				return MergeRequest{}, invalidMutationPayload("reason", "invalid_value")
+				return MergeRequest{}, invalidMutationPayload("reason", mutationreason.InvalidValue)
 			}
 			reason, ok := fieldnorm.NormalizeReasonNote(rawReason)
 			if !ok {
-				return MergeRequest{}, invalidMutationPayload("reason", "invalid_value")
+				return MergeRequest{}, invalidMutationPayload("reason", mutationreason.InvalidValue)
 			}
 			if reason != "" {
 				request.Reason = &reason

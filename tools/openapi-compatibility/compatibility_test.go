@@ -133,10 +133,11 @@ func TestMutationClassificationIsSecuritySensitive(t *testing.T) {
 
 // TestErrorCodeDeclarationsCompareAsSets covers REQ-01-702: declaring another
 // code is additive, and losing a declared code is breaking.
-// TestParameterSchemaNarrowingIsBreaking covers the S-1089 classifier rule:
-// adding pattern, format, minLength or maxLength to a component parameter's
-// schema narrows the values a request may carry, so it is breaking, while
-// declaring other parameter metadata stays additive. Inline parameter arrays
+// TestParameterSchemaNarrowingIsBreaking covers the classifier rule for a
+// component parameter's schema: adding pattern, format, minLength, maxLength
+// or enum narrows the values a request may carry, so it is breaking, as is
+// losing a listed enum value, while listing another value or declaring other
+// parameter metadata stays additive. Inline parameter arrays
 // are compared whole and are breaking whenever they change.
 func TestParameterSchemaNarrowingIsBreaking(t *testing.T) {
 	const parameter = "/components/parameters/ProviderKeyPathParameter"
@@ -150,6 +151,10 @@ func TestParameterSchemaNarrowingIsBreaking(t *testing.T) {
 		{"add minLength", "add", parameter + "/schema/minLength", nil, 1, Breaking},
 		{"add maxLength", "add", parameter + "/schema/maxLength", nil, 64, Breaking},
 		{"add nested item pattern", "add", parameter + "/schema/items/pattern", nil, "^[a-z]+$", Breaking},
+		{"add enum", "add", parameter + "/schema/enum", nil, []any{"alpha.v1", "beta.v2"}, Breaking},
+		{"list another enum value", "change", parameter + "/schema/enum", []any{"alpha.v1"}, []any{"alpha.v1", "beta.v2"}, Additive},
+		{"lose an enum value", "change", parameter + "/schema/enum", []any{"alpha.v1", "beta.v2"}, []any{"alpha.v1"}, Breaking},
+		{"add enum outside parameters", "add", "/components/schemas/Thing/properties/kind/enum", nil, []any{"a"}, Additive},
 		{"change pattern", "change", parameter + "/schema/pattern", "^[a-z]+$", "^[a-z0-9]+$", Breaking},
 		{"add not-found code", "add", parameter + "/x-cartulary-not-found-code", nil, "auth_provider_not_found", Additive},
 		{"add parameter component", "add", "/components/parameters/NewPathParameter", nil, map[string]any{"name": "x"}, Additive},

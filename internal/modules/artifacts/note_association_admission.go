@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/google/uuid"
 )
@@ -56,56 +57,56 @@ func associationItemID(ref string) (uuid.UUID, bool) {
 func AdmitNoteAssociations(raw map[string]json.RawMessage) (NoteAssociationAdmission, *AdmissionError) {
 	for key := range raw {
 		if key != "kind" && key != "base_row_version" && key != "client_txn_id" && key != "actions" {
-			return NoteAssociationAdmission{}, newAdmissionError(key, admissionUnknownField)
+			return NoteAssociationAdmission{}, newAdmissionError(key, mutationreason.UnknownField)
 		}
 	}
 	var a NoteAssociationAdmission
 	var kind string
 	if json.Unmarshal(raw["kind"], &kind) != nil {
-		return a, newAdmissionError("kind", admissionInvalidValue)
+		return a, newAdmissionError("kind", mutationreason.InvalidValue)
 	}
 	var valid bool
 	if a.kind, valid = ParseNoteAssociationKind(kind); !valid {
-		return a, newAdmissionError("kind", admissionInvalidValue)
+		return a, newAdmissionError("kind", mutationreason.InvalidValue)
 	}
 	if json.Unmarshal(raw["base_row_version"], &a.baseVersion) != nil || a.baseVersion < 1 {
-		return a, newAdmissionError("base_row_version", admissionInvalidBaseRowVersion)
+		return a, newAdmissionError("base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	if json.Unmarshal(raw["client_txn_id"], &a.clientTxnID) != nil || strings.TrimSpace(a.clientTxnID) == "" || len(a.clientTxnID) > 128 {
-		return a, newAdmissionError("client_txn_id", admissionInvalidValue)
+		return a, newAdmissionError("client_txn_id", mutationreason.InvalidValue)
 	}
 	var actions []json.RawMessage
 	if json.Unmarshal(raw["actions"], &actions) != nil || len(actions) < 1 || len(actions) > 64 {
-		return a, newAdmissionError("actions", admissionInvalidValue)
+		return a, newAdmissionError("actions", mutationreason.InvalidValue)
 	}
 	for _, item := range actions {
 		fields, err := strictjson.DecodeObject(strings.NewReader(string(item)))
 		if err != nil || len(fields) != 2 {
-			return NoteAssociationAdmission{}, newAdmissionError("actions", admissionInvalidValue)
+			return NoteAssociationAdmission{}, newAdmissionError("actions", mutationreason.InvalidValue)
 		}
 		var action noteAssociationAction
 		if json.Unmarshal(fields["op"], &action.Op) != nil {
-			return NoteAssociationAdmission{}, newAdmissionError("actions", admissionInvalidValue)
+			return NoteAssociationAdmission{}, newAdmissionError("actions", mutationreason.InvalidValue)
 		}
 		switch action.Op {
 		case "add":
 			id, ok := artifactUUIDActionField(fields, "counterpart_record_id")
 			if !ok || id == uuid.Nil {
-				return NoteAssociationAdmission{}, newAdmissionError("actions", admissionInvalidValue)
+				return NoteAssociationAdmission{}, newAdmissionError("actions", mutationreason.InvalidValue)
 			}
 			action.CounterpartID = id
 		case "remove":
 			var ref string
 			if json.Unmarshal(fields["item_ref"], &ref) != nil {
-				return NoteAssociationAdmission{}, newAdmissionError("actions", admissionInvalidValue)
+				return NoteAssociationAdmission{}, newAdmissionError("actions", mutationreason.InvalidValue)
 			}
 			id, ok := associationItemID(ref)
 			if !ok {
-				return NoteAssociationAdmission{}, newAdmissionError("actions", admissionInvalidValue)
+				return NoteAssociationAdmission{}, newAdmissionError("actions", mutationreason.InvalidValue)
 			}
 			action.LinkID = id
 		default:
-			return NoteAssociationAdmission{}, newAdmissionError("actions", admissionInvalidValue)
+			return NoteAssociationAdmission{}, newAdmissionError("actions", mutationreason.InvalidValue)
 		}
 		a.actions = append(a.actions, action)
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -133,10 +134,10 @@ func (service assessmentCreateService) admitReferencesTx(
 		return fmt.Errorf("admit assessment references: %w", err)
 	}
 	if !result.SubjectValid {
-		return &CreateValidationError{Field: "assessment.subject_ref", ReasonCode: "invalid_value"}
+		return &CreateValidationError{Field: "assessment.subject_ref", ReasonCode: mutationreason.InvalidValue}
 	}
 	if !result.SupportValid {
-		return &CreateValidationError{Field: "assessment.support_refs", ReasonCode: "invalid_value"}
+		return &CreateValidationError{Field: "assessment.support_refs", ReasonCode: mutationreason.InvalidValue}
 	}
 	return nil
 }
@@ -162,7 +163,7 @@ func (service assessmentCreateService) resolveAssessorTx(
 	if !valid {
 		return uuid.Nil, &CreateValidationError{
 			Field:      "assessment.assessor",
-			ReasonCode: "invalid_value",
+			ReasonCode: mutationreason.InvalidValue,
 		}
 	}
 	return assessorID, nil

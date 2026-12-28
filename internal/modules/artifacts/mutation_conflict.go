@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/collectionvalue"
@@ -29,7 +30,7 @@ func (f *MutationFacade) ResolveConflict(
 	command ConflictCommand,
 ) (MutationResult, error) {
 	if !command.Admission.valid() {
-		return MutationResult{}, &ValidationError{Field: "conflict_token", ReasonCode: "invalid_value"}
+		return MutationResult{}, &ValidationError{Field: "conflict_token", ReasonCode: mutationreason.InvalidValue}
 	}
 	request := command.Admission.requestValue()
 	context := command.Admission.contextValue()

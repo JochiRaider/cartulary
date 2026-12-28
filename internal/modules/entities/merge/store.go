@@ -11,10 +11,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
-	"github.com/JochiRaider/cartulary/internal/modules/entities/projectionports"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
-	"github.com/JochiRaider/cartulary/internal/modules/timeline/mentioneffects"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
@@ -27,31 +26,31 @@ type Store struct {
 	ports          entityStorePorts
 }
 
-type TimelineEffectsPort interface {
-	LoadTimelineInvalidationsTx(context.Context, pgx.Tx, map[uuid.UUID][]string) ([]mentioneffects.TimelineInvalidation, error)
-	LoadRelationshipInvalidationsTx(context.Context, pgx.Tx, map[uuid.UUID][]string) ([]mentioneffects.TimelineInvalidation, error)
-	RefreshTimelineProjectionRowsTx(context.Context, pgx.Tx, []uuid.UUID) error
+// RecordEffectsPort is the record bookkeeping Revisions shares between
+// delete, restore, rollback and the merge (revisions.OperationEffects): the
+// scope the merge locks, the commit of each assessment it repoints, and the
+// refresh and publication of every record whose read model the merge changes.
+type RecordEffectsPort interface {
+	ScopeTx(context.Context, pgx.Tx, uuid.UUID, []uuid.UUID) ([]uuid.UUID, error)
+	BeginTx(context.Context, pgx.Tx, revisions.OperationRecords) (*revisions.OperationRun, error)
 }
 
 type MentionEffectsPort interface {
 	RepointMergedMentionsTx(context.Context, pgx.Tx, mentions.RepointMergedMentionsCommand) (mentions.RepointMergedMentionsResult, error)
 }
 
-type ReferenceScopePort interface {
-	DependentsTx(context.Context, pgx.Tx, uuid.UUID, []uuid.UUID) ([]uuid.UUID, error)
-}
-
+// StoreDependencies are what the merge takes from outside its own package.
+// The Host/Identity source boundary is Entities' own, so the store builds it
+// from the conflict-field resolver and no assembly names it.
 type StoreDependencies struct {
 	Postgres       dbport.DB
 	Revisions      *revisions.Appender
-	HostIdentity   *hostidentity.MergeCapability
+	RecordEffects  RecordEffectsPort
+	ConflictFields conflicts.FieldResolver
 	Assessments    AssessmentEffectsPort
 	Mentions       MentionEffectsPort
 	Links          LinkEffectsPort
-	Timeline       TimelineEffectsPort
-	Projections    projectionports.MutationRows
 	Collaboration  collaboration.RecordChangedAppender
-	ReferenceScope ReferenceScopePort
 }
 
 func NewStore(dependencies StoreDependencies) (*Store, error) {
@@ -61,31 +60,32 @@ func NewStore(dependencies StoreDependencies) (*Store, error) {
 	}{
 		{name: "Postgres", value: dependencies.Postgres},
 		{name: "Revisions", value: dependencies.Revisions},
-		{name: "HostIdentity", value: dependencies.HostIdentity},
+		{name: "RecordEffects", value: dependencies.RecordEffects},
+		{name: "ConflictFields", value: dependencies.ConflictFields},
 		{name: "Assessments", value: dependencies.Assessments},
 		{name: "Mentions", value: dependencies.Mentions},
 		{name: "Links", value: dependencies.Links},
-		{name: "Timeline", value: dependencies.Timeline},
-		{name: "Projections", value: dependencies.Projections},
 		{name: "Collaboration", value: dependencies.Collaboration},
-		{name: "ReferenceScope", value: dependencies.ReferenceScope},
 	} {
 		if isNilStoreDependency(dependency.value) {
 			return nil, fmt.Errorf("compose Merge store: %s is required", dependency.name)
 		}
 	}
-	ports := newEntityStorePorts(dependencies.Postgres, dependencies.Revisions, dependencies.Projections)
+	hostIdentity, err := hostidentity.NewMergeCapability(dependencies.ConflictFields)
+	if err != nil {
+		return nil, fmt.Errorf("compose Merge store: %w", err)
+	}
+	ports := newEntityStorePorts(dependencies.Postgres, dependencies.Revisions)
+	ports.effects = dependencies.RecordEffects
 	ports.assessments = dependencies.Assessments
 	ports.mentions = entityMentionAdapter{store: dependencies.Mentions}
 	ports.links = dependencies.Links
-	ports.timeline = dependencies.Timeline
 	ports.collaboration = dependencies.Collaboration
-	ports.referenceScope = dependencies.ReferenceScope
 	return &Store{
 		pool:           dependencies.Postgres,
 		authStore:      authn.NewStore(dependencies.Postgres),
 		incidentAccess: admission.NewChecker(dependencies.Postgres),
-		hostIdentity:   dependencies.HostIdentity,
+		hostIdentity:   hostIdentity,
 		ports:          ports,
 	}, nil
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -39,7 +40,7 @@ func applyPreparedCollectionsTx(ctx context.Context, collections map[string]*lin
 func prepareCollectionTx(ctx context.Context, tx pgx.Tx, linkStore LinkCapability, viewSchemaID string, incidentID uuid.UUID, sourceRecordID uuid.UUID, fieldKey string, payload CollectionActionPayload) (*links.PreparedReferenceCollection, error) {
 	descriptor, ok := lookupCollectionDescriptor(fieldKey)
 	if !ok || descriptor.ViewSchemaID != viewSchemaID {
-		return nil, &ValidationError{Field: fieldKey, ReasonCode: "invalid_value"}
+		return nil, &ValidationError{Field: fieldKey, ReasonCode: mutationreason.InvalidValue}
 	}
 	actions, err := recordRefActions(descriptor, payload)
 	if err != nil {
@@ -128,17 +129,17 @@ func recordRefActions(descriptor collectionDescriptor, payload CollectionActionP
 		switch action.Op {
 		case "add_record_ref":
 			if action.LinkedRecordID == nil {
-				return nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
+				return nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: mutationreason.InvalidValue}
 			}
 			actions = append(actions, links.AddReference(*action.LinkedRecordID))
 		case "remove_record_ref":
 			recordID, err := links.ParseRecordRefItemRef(action.ItemRef)
 			if err != nil {
-				return nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
+				return nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: mutationreason.InvalidValue}
 			}
 			actions = append(actions, links.RemoveReference(recordID))
 		default:
-			return nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: "invalid_value"}
+			return nil, &ValidationError{Field: descriptor.FieldKey, ReasonCode: mutationreason.InvalidValue}
 		}
 	}
 	return actions, nil

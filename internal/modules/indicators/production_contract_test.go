@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
@@ -299,7 +300,7 @@ func TestCreateCommandProjectsIdentityValidation(t *testing.T) {
 		DisplayValue:  "example.test",
 	})
 	var validation *IndicatorCreateValidationError
-	if !errors.As(err, &validation) || validation.Field != "indicator.indicator_type" || validation.ReasonCode != "invalid_value" {
+	if !errors.As(err, &validation) || validation.Field != "indicator.indicator_type" || validation.ReasonCode != mutationreason.InvalidValue {
 		t.Fatalf("validation = %#v, want indicator.indicator_type/invalid_value", err)
 	}
 
@@ -309,7 +310,7 @@ func TestCreateCommandProjectsIdentityValidation(t *testing.T) {
 		DisplayValue:  strings.Repeat("a", 64),
 		HashAlgorithm: stringPointer("sha256"),
 	})
-	if !errors.As(err, &validation) || validation.Field != "indicator.hash_value" || validation.ReasonCode != "invalid_value" {
+	if !errors.As(err, &validation) || validation.Field != "indicator.hash_value" || validation.ReasonCode != mutationreason.InvalidValue {
 		t.Fatalf("hash validation = %#v, want indicator.hash_value/invalid_value", err)
 	}
 }

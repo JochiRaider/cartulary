@@ -155,6 +155,14 @@ func (e historyRollbackActionEvaluator) rollbackPlanExecutableTx(ctx context.Con
 		}
 		return false, err
 	}
+	// The route's own reference rule, so no entry is offered whose inverse
+	// would leave a live reference on a record that admits none.
+	if err := e.repository.ensurePlanLiveReferencesOpenTx(ctx, tx, plan); err != nil {
+		if rollbackEligibilityFailure(err) {
+			return false, nil
+		}
+		return false, err
+	}
 	return true, nil
 }
 

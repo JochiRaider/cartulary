@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -15,7 +16,7 @@ import (
 func AdmitCreateJSON(raw map[string]json.RawMessage) (CreateAdmission, *AdmissionFailure) {
 	schema, ok := viewschema.Lookup(ViewSchemaID)
 	if !ok || !schema.CreateCapable {
-		return CreateAdmission{}, newAdmissionFailure("view_schema_id", admissionUnknownViewSchema)
+		return CreateAdmission{}, newAdmissionFailure("view_schema_id", mutationreason.UnknownViewSchema)
 	}
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	for fieldKey, field := range schema.Fields() {
@@ -28,15 +29,15 @@ func AdmitCreateJSON(raw map[string]json.RawMessage) (CreateAdmission, *Admissio
 	}
 	for key := range raw {
 		if _, admitted := allowed[key]; !admitted {
-			return CreateAdmission{}, newAdmissionFailure(key, admissionUnknownField)
+			return CreateAdmission{}, newAdmissionFailure(key, mutationreason.UnknownField)
 		}
 	}
 
 	request := createRequest{ViewSchemaID: ViewSchemaID, Values: map[string]FieldValue{}}
 	if value, present := raw["client_txn_id"]; !present {
-		return CreateAdmission{}, newAdmissionFailure("client_txn_id", admissionMissingRequiredField)
+		return CreateAdmission{}, newAdmissionFailure("client_txn_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ClientTxnID) != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return CreateAdmission{}, newAdmissionFailure("client_txn_id", admissionMissingRequiredField)
+		return CreateAdmission{}, newAdmissionFailure("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	for fieldKey, field := range schema.Fields() {
 		value, present := raw[fieldKey]
@@ -51,15 +52,15 @@ func AdmitCreateJSON(raw map[string]json.RawMessage) (CreateAdmission, *Admissio
 	}
 	if rawBlobID, present := raw["evidence.initial_object_blob_id"]; present {
 		if string(rawBlobID) == "null" {
-			return CreateAdmission{}, newAdmissionFailure("evidence.initial_object_blob_id", admissionFieldNotNullable)
+			return CreateAdmission{}, newAdmissionFailure("evidence.initial_object_blob_id", mutationreason.FieldNotNullable)
 		}
 		var value string
 		if json.Unmarshal(rawBlobID, &value) != nil {
-			return CreateAdmission{}, newAdmissionFailure("evidence.initial_object_blob_id", admissionInvalidValue)
+			return CreateAdmission{}, newAdmissionFailure("evidence.initial_object_blob_id", mutationreason.InvalidValue)
 		}
 		blobID, parseErr := uuid.Parse(value)
 		if parseErr != nil || blobID.String() != value {
-			return CreateAdmission{}, newAdmissionFailure("evidence.initial_object_blob_id", admissionInvalidValue)
+			return CreateAdmission{}, newAdmissionFailure("evidence.initial_object_blob_id", mutationreason.InvalidValue)
 		}
 		request.InitialObjectBlobID = &blobID
 	}
@@ -68,13 +69,13 @@ func AdmitCreateJSON(raw map[string]json.RawMessage) (CreateAdmission, *Admissio
 		if string(rawAnchor) != "null" {
 			var value string
 			if json.Unmarshal(rawAnchor, &value) != nil {
-				return CreateAdmission{}, newAdmissionFailure(AnchorInputKey, admissionInvalidValue)
+				return CreateAdmission{}, newAdmissionFailure(AnchorInputKey, mutationreason.InvalidValue)
 			}
 			// One exact stable record identifier: no trimming, case folding
 			// or label resolution.
 			anchorID, parseErr := uuid.Parse(value)
 			if parseErr != nil || anchorID.String() != value {
-				return CreateAdmission{}, newAdmissionFailure(AnchorInputKey, admissionInvalidValue)
+				return CreateAdmission{}, newAdmissionFailure(AnchorInputKey, mutationreason.InvalidValue)
 			}
 			request.AnchorRecordID = &anchorID
 		}

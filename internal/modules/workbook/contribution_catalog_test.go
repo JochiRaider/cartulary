@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/projections/providercontract"
 	"github.com/JochiRaider/cartulary/internal/platform/querypage"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
@@ -722,7 +723,7 @@ func TestWorkbookContributionCatalogValidatesCreateAndPatchRequirements_Unit(t *
 			code      string
 			retryable bool
 		}{
-			{name: "invalid payload", failure: InvalidPayloadFailure("field", "invalid_value"), status: 400, code: "invalid_mutation_payload"},
+			{name: "invalid payload", failure: InvalidPayloadFailure("field", mutationreason.InvalidValue), status: 400, code: "invalid_mutation_payload"},
 			{name: "client transaction", failure: ClientTxnConflictFailure("txn"), status: 409, code: "client_txn_conflict"},
 			{name: "incident closed", failure: IncidentClosedFailure(), status: 409, code: "incident_closed"},
 			{name: "concealed target", failure: TargetNotFoundFailure(), status: 404, code: "incident_not_found"},
@@ -863,7 +864,7 @@ func TestWorkbookContributionCatalogValidatesCreateAndPatchRequirements_Unit(t *
 		if apiErr := decodeMutationAPIError(false, nil, nil); apiErr == nil || apiErr.Code != "internal_error" {
 			t.Fatalf("missing operation was not rejected: %#v", apiErr)
 		}
-		if apiErr := decodeMutationAPIError(true, InvalidPayloadFailure("field", "invalid_value"), nil); apiErr == nil || apiErr.Code != "internal_error" {
+		if apiErr := decodeMutationAPIError(true, InvalidPayloadFailure("field", mutationreason.InvalidValue), nil); apiErr == nil || apiErr.Code != "internal_error" {
 			t.Fatalf("operation plus failure was not rejected: %#v", apiErr)
 		}
 		if _, apiErr := resolveMutationOutcome(MutationOutcome{}, errors.New("secret provider failure")); apiErr == nil || apiErr.Message != "internal_error" {
@@ -949,7 +950,7 @@ type catalogDecoderState struct {
 
 func assertMutationDecoderStates(t *testing.T) {
 	t.Helper()
-	safeFailure := InvalidPayloadFailure("field", "invalid_value")
+	safeFailure := InvalidPayloadFailure("field", mutationreason.InvalidValue)
 	internalErr := errors.New("secret decoder detail")
 	tests := []struct {
 		name        string

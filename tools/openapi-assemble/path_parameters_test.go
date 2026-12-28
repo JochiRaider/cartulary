@@ -7,9 +7,9 @@ import (
 
 // TestAssemblyEnforcesPathParameterDeclarations covers Core 01 REQ-01-707 and
 // AC-617: every path placeholder resolves, directly or through a component, to
-// a parameter that declares its format (format uuid, or an anchored pattern
-// that compiles, with optional length bounds) and the not-found code a
-// malformed value receives. That code is registered, is not a pre-resolution
+// a parameter that declares its format (format uuid, an anchored pattern that
+// compiles, with optional length bounds, or a closed list of distinct values)
+// and the not-found code a malformed value receives. That code is registered, is not a pre-resolution
 // code, and is declared by the operation at its registered status; a non-404
 // not-found response also declares its fixed details. A component parameter is
 // checked against every operation that uses it.
@@ -46,6 +46,7 @@ func TestAssemblyEnforcesPathParameterDeclarations(t *testing.T) {
 		{"uuid format", document(withCode(uuidSchema), []string{notFound}, ""), ""},
 		{"pattern with length bounds", document(withCode(`"schema":{"type":"string","pattern":"^[a-z]+$","minLength":1,"maxLength":8}`), []string{notFound}, ""), ""},
 		{"schema reference", document(withCode(`"schema":{"$ref":"#/components/schemas/ThingKey"}`), []string{notFound}, ""), ""},
+		{"closed list", document(withCode(`"schema":{"type":"string","enum":["alpha.v1","beta.v2"]}`), []string{notFound}, ""), ""},
 		{"component parameter and component response", document(`{"$ref":"#/components/parameters/SharedThing"}`, []string{`"404":{"$ref":"#/components/responses/ThingNotFound"}`}, ""), ""},
 		{"non-404 not-found with details", document(inline(uuidSchema, `,"x-cartulary-not-found-code":"thing_rejected","x-cartulary-not-found-details":{"reason_code":"thing_not_visible"}`), []string{rejected}, ""), ""},
 		{"404 not-found with fixed details", document(inline(uuidSchema, `,"x-cartulary-not-found-code":"thing_not_found","x-cartulary-not-found-details":{"validation_code":"thing_not_found"}`), []string{notFound}, ""), ""},
@@ -59,13 +60,21 @@ func TestAssemblyEnforcesPathParameterDeclarations(t *testing.T) {
 		{"non-404 not-found without details", document(inline(uuidSchema, `,"x-cartulary-not-found-code":"thing_rejected"`), []string{rejected}, ""), "has status 409, so the parameter must declare x-cartulary-not-found-details"},
 		{"details not an object", document(inline(uuidSchema, `,"x-cartulary-not-found-code":"thing_not_found","x-cartulary-not-found-details":"x"`), []string{notFound}, ""), "x-cartulary-not-found-details must be a non-empty object"},
 		{"details with a non-string value", document(inline(uuidSchema, `,"x-cartulary-not-found-code":"thing_not_found","x-cartulary-not-found-details":{"count":1}`), []string{notFound}, ""), `x-cartulary-not-found-details member "count" must be a non-empty string`},
-		{"neither format nor pattern", document(withCode(`"schema":{"type":"string"}`), []string{notFound}, ""), "schema must declare exactly one of format and pattern"},
-		{"both format and pattern", document(withCode(`"schema":{"type":"string","format":"uuid","pattern":"^[a-z]+$"}`), []string{notFound}, ""), "schema must declare exactly one of format and pattern"},
+		{"no format, pattern or closed list", document(withCode(`"schema":{"type":"string"}`), []string{notFound}, ""), "schema must declare exactly one of format, pattern and enum"},
+		{"both format and pattern", document(withCode(`"schema":{"type":"string","format":"uuid","pattern":"^[a-z]+$"}`), []string{notFound}, ""), "schema must declare exactly one of format, pattern and enum"},
+		{"closed list with a format", document(withCode(`"schema":{"type":"string","format":"uuid","enum":["a"]}`), []string{notFound}, ""), "schema must declare exactly one of format, pattern and enum"},
+		{"closed list with a pattern", document(withCode(`"schema":{"type":"string","pattern":"^a$","enum":["a"]}`), []string{notFound}, ""), "schema must declare exactly one of format, pattern and enum"},
+		{"closed list with a length bound", document(withCode(`"schema":{"type":"string","enum":["a"],"maxLength":8}`), []string{notFound}, ""), "schema enum excludes minLength and maxLength"},
+		{"closed list that is not an array", document(withCode(`"schema":{"type":"string","enum":"a"}`), []string{notFound}, ""), "schema enum must list at least one value"},
+		{"empty closed list", document(withCode(`"schema":{"type":"string","enum":[]}`), []string{notFound}, ""), "schema enum must list at least one value"},
+		{"closed list with a non-string value", document(withCode(`"schema":{"type":"string","enum":["a",1]}`), []string{notFound}, ""), "schema enum values must be non-empty strings"},
+		{"closed list with an empty value", document(withCode(`"schema":{"type":"string","enum":[""]}`), []string{notFound}, ""), "schema enum values must be non-empty strings"},
+		{"closed list with a repeated value", document(withCode(`"schema":{"type":"string","enum":["a","b","a"]}`), []string{notFound}, ""), `schema enum repeats "a"`},
 		{"unsupported format", document(withCode(`"schema":{"type":"string","format":"date"}`), []string{notFound}, ""), `schema format "date" is not supported`},
 		{"unanchored pattern", document(withCode(`"schema":{"type":"string","pattern":"[a-z]+"}`), []string{notFound}, ""), "must be anchored with ^ and $"},
 		{"pattern that does not compile", document(withCode(`"schema":{"type":"string","pattern":"^(a$"}`), []string{notFound}, ""), "does not compile"},
 		{"non-string type", document(withCode(`"schema":{"type":"integer","format":"uuid"}`), []string{notFound}, ""), "schema type must be string"},
-		{"undeclared schema member", document(withCode(`"schema":{"type":"string","format":"uuid","enum":["a"]}`), []string{notFound}, ""), `schema member "enum" is not allowed`},
+		{"undeclared schema member", document(withCode(`"schema":{"type":"string","format":"uuid","const":"a"}`), []string{notFound}, ""), `schema member "const" is not allowed`},
 		{"inverted length bounds", document(withCode(`"schema":{"type":"string","pattern":"^[a-z]+$","minLength":9,"maxLength":8}`), []string{notFound}, ""), "schema minLength exceeds maxLength"},
 		{"fractional length bound", document(withCode(`"schema":{"type":"string","pattern":"^[a-z]+$","maxLength":1.5}`), []string{notFound}, ""), "schema maxLength must be a non-negative integer"},
 		{"zero maximum length", document(withCode(`"schema":{"type":"string","pattern":"^[a-z]+$","maxLength":0}`), []string{notFound}, ""), "schema maxLength must be positive"},

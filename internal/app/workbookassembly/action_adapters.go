@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
@@ -37,7 +38,7 @@ func newTimelineClipboardProvider(owner TimelineOperations) (workbook.ClipboardP
 		},
 		func(ctx context.Context, command workbook.ClipboardCommand, admitted timelineClipboardValue) (workbook.MutationOutcome, error) {
 			if command.ViewSchemaID != timeline.TimelineViewSchemaID || admitted.request.ViewSchemaID != timeline.TimelineViewSchemaID {
-				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id")), nil
+				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId)), nil
 			}
 			request := admitted.request
 			result, err := owner.ApplyClipboardPaste(ctx, timeline.ClipboardPasteCommand{
@@ -72,7 +73,7 @@ func newTimelineBulkProvider(owner TimelineOperations) (workbook.BulkProvider, e
 		},
 		func(ctx context.Context, command workbook.BulkCommand, request timelineadmission.BulkMutationRequest) (workbook.MutationOutcome, error) {
 			if command.ViewSchemaID != timeline.TimelineViewSchemaID || request.ViewSchemaID != timeline.TimelineViewSchemaID {
-				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id")), nil
+				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId)), nil
 			}
 			var result timeline.BatchMutationResult
 			var err error
@@ -96,7 +97,7 @@ func newTimelineBulkProvider(owner TimelineOperations) (workbook.BulkProvider, e
 					RequestHash: timelineadmission.BulkMutationRequestHash(request), RequestID: command.RequestID, Now: command.Now,
 				})
 			default:
-				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("kind", "invalid_value")), nil
+				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("kind", mutationreason.InvalidValue)), nil
 			}
 			if failure, refused := batchChangeSetLimitFailure(err); refused {
 				return workbook.RejectedMutation(failure), nil
@@ -281,7 +282,7 @@ func batchChangeSetLimitFailure(err error) (*workbook.MutationFailure, bool) {
 
 func timelineActionFailure(err error, clientTxnID string, invalidField string) (*workbook.MutationFailure, bool) {
 	if errors.Is(err, tabularingest.ErrInvalidClipboard) {
-		return workbook.InvalidPayloadFailure("clipboard_text", "invalid_value"), true
+		return workbook.InvalidPayloadFailure("clipboard_text", mutationreason.InvalidValue), true
 	}
 	if err == nil {
 		return nil, false
@@ -335,11 +336,11 @@ func timelineActionFailure(err error, clientTxnID string, invalidField string) (
 	}
 	var invalidCollection *timeline.InvalidCollectionActionError
 	if errors.As(err, &invalidCollection) {
-		return workbook.InvalidPayloadFailure(invalidCollection.FieldKey, "invalid_value"), true
+		return workbook.InvalidPayloadFailure(invalidCollection.FieldKey, mutationreason.InvalidValue), true
 	}
 	var collection *links.CollectionValidationError
 	if errors.As(err, &collection) {
-		return workbook.InvalidPayloadFailure(collection.Field, "invalid_value"), true
+		return workbook.InvalidPayloadFailure(collection.Field, mutationreason.InvalidValue), true
 	}
 	var mentionTransition *mentions.MentionTransitionError
 	if errors.As(err, &mentionTransition) {
@@ -354,7 +355,7 @@ func timelineActionFailure(err error, clientTxnID string, invalidField string) (
 	var mentionTarget *mentions.MentionTargetValidationError
 	if errors.As(err, &mentionTarget) || errors.Is(err, timeline.ErrResolvedRecordNotFound) || errors.Is(err, mentions.ErrEntityMentionNotFound) ||
 		errors.Is(err, mentions.ErrResolvedRecordNotFound) || errors.Is(err, mentions.ErrInvalidMentionResolution) {
-		return workbook.InvalidPayloadFailure(invalidField, "invalid_value"), true
+		return workbook.InvalidPayloadFailure(invalidField, mutationreason.InvalidValue), true
 	}
 	return nil, false
 }

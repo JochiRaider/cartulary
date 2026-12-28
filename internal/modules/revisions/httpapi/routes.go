@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/historycontract"
 	"mime"
 	"net/http"
@@ -203,8 +204,8 @@ func (s *service) handleRecordRollback(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, forbiddenError("reviewer|admin"))
 		return
 	}
-	if apiErr := requireJSONContentType(r, invalidRollbackRequest); apiErr != nil {
-		writeAPIError(w, r, apiErr)
+	if !hasJSONContentType(r) {
+		writeAPIError(w, r, invalidRollbackRequest("", "invalid_content_type"))
 		return
 	}
 	members, apiErr := platformhttpapi.AdmitJSONBody(r)
@@ -308,8 +309,8 @@ func (s *service) handleDeleteRestore(w http.ResponseWriter, r *http.Request, de
 		writeAPIError(w, r, forbiddenError("reviewer|admin"))
 		return
 	}
-	if apiErr := requireJSONContentType(r, invalidMutationPayload); apiErr != nil {
-		writeAPIError(w, r, apiErr)
+	if !hasJSONContentType(r) {
+		writeAPIError(w, r, platformhttpapi.InvalidMutationPayload("", mutationreason.InvalidContentType))
 		return
 	}
 	members, apiErr := platformhttpapi.AdmitJSONBody(r)
@@ -426,12 +427,9 @@ func roleIn(role string, allowed ...string) bool {
 	return false
 }
 
-func requireJSONContentType(r *http.Request, failure func(string, string) *platformhttpapi.APIError) *platformhttpapi.APIError {
+func hasJSONContentType(r *http.Request) bool {
 	mediaType, _, err := mime.ParseMediaType(strings.TrimSpace(r.Header.Get("Content-Type")))
-	if err != nil || !strings.EqualFold(mediaType, "application/json") {
-		return failure("", "invalid_content_type")
-	}
-	return nil
+	return err == nil && strings.EqualFold(mediaType, "application/json")
 }
 
 func (s *service) slideSessionIfNeeded(ctx context.Context, principal *httpauth.Principal) error {

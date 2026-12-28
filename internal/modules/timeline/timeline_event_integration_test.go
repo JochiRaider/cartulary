@@ -1942,7 +1942,6 @@ func timelineFacadeWithCollaboratorMutation(t testing.TB, harness *appsupport.Se
 		EvidenceAttachments: evidenceOwner.TimelineAttachmentContribution(),
 		TimelineProjection:  projections.TimelinePorts().Writer,
 		EntityProjection:    projections.EntityMutationRows(),
-		AssessmentRows:      projections.AssessmentPorts().Rows,
 	})
 	if err != nil {
 		t.Fatalf("compose Timeline failure collaborators: %v", err)

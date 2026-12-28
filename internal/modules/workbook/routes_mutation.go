@@ -3,6 +3,7 @@ package workbook
 import (
 	"net/http"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
@@ -29,7 +30,7 @@ func (s *service) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	provider, registered := s.contributions.CreateFor(viewSchemaID)
 	if !registered {
-		writeAPIError(w, r, invalidMutationPayload("view_schema_id", "unsupported_view_schema"))
+		writeAPIError(w, r, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.UnsupportedViewSchema))
 		return
 	}
 	members, apiErr := httpapi.AdmitJSONBody(r)
@@ -161,12 +162,12 @@ func (s *service) handleConflictResolve(w http.ResponseWriter, r *http.Request) 
 	}
 	claims, valid := s.conflictTokens.DecodeConflictToken(token)
 	if !valid || claims.RecordID != recordID {
-		writeAPIError(w, r, invalidMutationPayload("conflict_token", "invalid_value"))
+		writeAPIError(w, r, httpapi.InvalidMutationPayload("conflict_token", mutationreason.InvalidValue))
 		return
 	}
 	provider, registered := s.contributions.ConflictFor(target.RecordType)
 	if !registered {
-		writeAPIError(w, r, invalidMutationPayload("conflict_token", "invalid_value"))
+		writeAPIError(w, r, httpapi.InvalidMutationPayload("conflict_token", mutationreason.InvalidValue))
 		return
 	}
 	// REQ-03-075: the provider verifies the token's route and view binding

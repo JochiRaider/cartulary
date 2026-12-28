@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -29,7 +30,7 @@ type ConflictTokenAdmission struct {
 // only under the admission it returns.
 func AdmitConflictToken(token string, context ConflictAdmissionContext) (ConflictTokenAdmission, *AdmissionFailure) {
 	if !validConflictAdmissionContext(context) {
-		return ConflictTokenAdmission{}, newAdmissionFailure("conflict_token", admissionInvalidValue)
+		return ConflictTokenAdmission{}, newAdmissionFailure("conflict_token", mutationreason.InvalidValue)
 	}
 	return ConflictTokenAdmission{token: token, context: context}, nil
 }
@@ -43,42 +44,42 @@ func AdmitConflictResolveJSON(raw map[string]json.RawMessage, admitted ConflictT
 	}
 	for key := range raw {
 		if _, admitted := allowed[key]; !admitted {
-			return ConflictResolveAdmission{}, newAdmissionFailure(key, admissionUnknownField)
+			return ConflictResolveAdmission{}, newAdmissionFailure(key, mutationreason.UnknownField)
 		}
 	}
 	request := conflictResolveRequest{ConflictToken: token}
 	if value, present := raw["conflict_token"]; !present {
-		return ConflictResolveAdmission{}, newAdmissionFailure("conflict_token", admissionMissingRequiredField)
+		return ConflictResolveAdmission{}, newAdmissionFailure("conflict_token", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ConflictToken) != nil || request.ConflictToken != token {
-		return ConflictResolveAdmission{}, newAdmissionFailure("conflict_token", admissionInvalidValue)
+		return ConflictResolveAdmission{}, newAdmissionFailure("conflict_token", mutationreason.InvalidValue)
 	}
 	if value, present := raw["resolution_kind"]; !present {
-		return ConflictResolveAdmission{}, newAdmissionFailure("resolution_kind", admissionMissingRequiredField)
+		return ConflictResolveAdmission{}, newAdmissionFailure("resolution_kind", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ResolutionKind) != nil {
-		return ConflictResolveAdmission{}, newAdmissionFailure("resolution_kind", admissionInvalidValue)
+		return ConflictResolveAdmission{}, newAdmissionFailure("resolution_kind", mutationreason.InvalidValue)
 	}
 	switch request.ResolutionKind {
 	case "keep_saved", "use_unsaved", "merged_value":
 	default:
-		return ConflictResolveAdmission{}, newAdmissionFailure("resolution_kind", admissionInvalidValue)
+		return ConflictResolveAdmission{}, newAdmissionFailure("resolution_kind", mutationreason.InvalidValue)
 	}
 	if value, present := raw["client_txn_id"]; !present {
-		return ConflictResolveAdmission{}, newAdmissionFailure("client_txn_id", admissionMissingRequiredField)
+		return ConflictResolveAdmission{}, newAdmissionFailure("client_txn_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ClientTxnID) != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return ConflictResolveAdmission{}, newAdmissionFailure("client_txn_id", admissionMissingRequiredField)
+		return ConflictResolveAdmission{}, newAdmissionFailure("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	resolvedValue, present := raw["resolved_value"]
 	if request.ResolutionKind == "keep_saved" {
 		if present {
-			return ConflictResolveAdmission{}, newAdmissionFailure("resolved_value", admissionForbiddenField)
+			return ConflictResolveAdmission{}, newAdmissionFailure("resolved_value", mutationreason.ForbiddenField)
 		}
 	} else {
 		if !present {
-			return ConflictResolveAdmission{}, newAdmissionFailure("resolved_value", admissionMissingRequiredField)
+			return ConflictResolveAdmission{}, newAdmissionFailure("resolved_value", mutationreason.MissingRequiredField)
 		}
 		field, ok := viewschema.LookupField(context.ViewSchemaID, context.FieldKey)
 		if !ok || !field.Writable {
-			return ConflictResolveAdmission{}, newAdmissionFailure("field_key", admissionUnsupportedFieldKey)
+			return ConflictResolveAdmission{}, newAdmissionFailure("field_key", mutationreason.UnsupportedFieldKey)
 		}
 		value, canonical, valueFailure := decodeEvidenceValue(context.FieldKey, field, resolvedValue, true)
 		if valueFailure != nil {

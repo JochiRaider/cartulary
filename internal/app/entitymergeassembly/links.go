@@ -33,10 +33,9 @@ func (effects linkEffects) RepointLinksTx(
 		return entitymerge.RepointLinksResult{}, err
 	}
 	return entitymerge.RepointLinksResult{
-		Mutations:                 linkMutations(result.Mutations()),
-		RepointedCount:            result.RepointedCount,
-		DedupedCount:              result.DedupedCount,
-		LinkTypesBySourceRecordID: result.LinkTypesBySourceRecordID(),
+		Mutations:      linkMutations(result.Mutations()),
+		RepointedCount: result.RepointedCount,
+		DedupedCount:   result.DedupedCount,
 	}, nil
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
 )
 
@@ -29,7 +30,7 @@ func TestPartyMutationAdmissionPublicIdentity_Unit(t *testing.T) {
 	}
 	// The admitted base row version is bound by the fixed patch hash vector
 	// in mutation_hash_test.go; a non-positive one is refused here.
-	if _, apiErr := parties.AdmitPatchJSON(testMembers(`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":0,"client_txn_id":"txn-patch","changes":[{"field_key":"party.display_name","value":"Acme"}]}`)); apiErr == nil || apiErr.Field != "base_row_version" || apiErr.ReasonCode != "invalid_base_row_version" {
+	if _, apiErr := parties.AdmitPatchJSON(testMembers(`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":0,"client_txn_id":"txn-patch","changes":[{"field_key":"party.display_name","value":"Acme"}]}`)); apiErr == nil || apiErr.Field != "base_row_version" || apiErr.ReasonCode != mutationreason.InvalidBaseRowVersion {
 		t.Fatalf("non-positive base row version admission = %#v", apiErr)
 	}
 

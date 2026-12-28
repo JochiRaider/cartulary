@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/mutationpolicy"
@@ -18,7 +19,7 @@ import (
 func DecodeTimelineCreateRequest(raw map[string]json.RawMessage) (timeline.CreateRequest, *httpapi.APIError) {
 	schema, found := viewschema.Lookup(timeline.TimelineViewSchemaID)
 	if !found {
-		return timeline.CreateRequest{}, invalidMutationPayload("view_schema_id", "unknown_view_schema")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.UnknownViewSchema)
 	}
 
 	allowed := map[string]struct{}{"client_txn_id": {}}
@@ -29,47 +30,47 @@ func DecodeTimelineCreateRequest(raw map[string]json.RawMessage) (timeline.Creat
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return timeline.CreateRequest{}, invalidMutationPayload(key, "unknown_field")
+			return timeline.CreateRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var request timeline.CreateRequest
 	if value, ok := raw["client_txn_id"]; !ok {
-		return timeline.CreateRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return timeline.CreateRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 
 	var ok bool
 	if request.DateEnteredText, ok = normalizeNullableTimelineVisibleTextField(raw, "timeline.date_entered_text"); !ok {
-		return timeline.CreateRequest{}, invalidMutationPayload("timeline.date_entered_text", "invalid_value")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("timeline.date_entered_text", mutationreason.InvalidValue)
 	}
 	if request.AnalystText, ok = normalizeNullableTimelineVisibleTextField(raw, "timeline.analyst_text"); !ok {
-		return timeline.CreateRequest{}, invalidMutationPayload("timeline.analyst_text", "invalid_value")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("timeline.analyst_text", mutationreason.InvalidValue)
 	}
 	if request.MitreStageText, ok = normalizeNullableTimelineVisibleTextField(raw, "timeline.mitre_stage_text"); !ok {
-		return timeline.CreateRequest{}, invalidMutationPayload("timeline.mitre_stage_text", "invalid_value")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("timeline.mitre_stage_text", mutationreason.InvalidValue)
 	}
 	if request.DeviceObjectText, ok = normalizeNullableTimelineVisibleTextField(raw, "timeline.device_object_text"); !ok {
-		return timeline.CreateRequest{}, invalidMutationPayload("timeline.device_object_text", "invalid_value")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("timeline.device_object_text", mutationreason.InvalidValue)
 	}
 	if request.IPAddressText, ok = normalizeNullableTimelineVisibleTextField(raw, "timeline.ip_address_text"); !ok {
-		return timeline.CreateRequest{}, invalidMutationPayload("timeline.ip_address_text", "invalid_value")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("timeline.ip_address_text", mutationreason.InvalidValue)
 	}
 	if request.ActivityUTCText, ok = normalizeNullableTimelineVisibleTextField(raw, "timeline.activity_utc_text"); !ok {
-		return timeline.CreateRequest{}, invalidMutationPayload("timeline.activity_utc_text", "invalid_value")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("timeline.activity_utc_text", mutationreason.InvalidValue)
 	}
 	if request.ActivityLocalText, ok = normalizeNullableTimelineVisibleTextField(raw, "timeline.activity_local_text"); !ok {
-		return timeline.CreateRequest{}, invalidMutationPayload("timeline.activity_local_text", "invalid_value")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("timeline.activity_local_text", mutationreason.InvalidValue)
 	}
 	if request.RawActivityText, ok = normalizeNullableTimelineVisibleTextField(raw, "timeline.raw_activity_text"); !ok {
-		return timeline.CreateRequest{}, invalidMutationPayload("timeline.raw_activity_text", "invalid_value")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("timeline.raw_activity_text", mutationreason.InvalidValue)
 	}
 	if request.ActivitySynopsisText, ok = normalizeNullableTimelineVisibleTextField(raw, "timeline.activity_synopsis_text"); !ok {
-		return timeline.CreateRequest{}, invalidMutationPayload("timeline.activity_synopsis_text", "invalid_value")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("timeline.activity_synopsis_text", mutationreason.InvalidValue)
 	}
 	if request.DataSourceText, ok = normalizeNullableTimelineVisibleTextField(raw, "timeline.data_source_text"); !ok {
-		return timeline.CreateRequest{}, invalidMutationPayload("timeline.data_source_text", "invalid_value")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("timeline.data_source_text", mutationreason.InvalidValue)
 	}
 	var apiErr *httpapi.APIError
 	if request.HostRefs, apiErr = decodeCreateCollectionActionField(raw, "timeline.host_refs"); apiErr != nil {
@@ -85,7 +86,7 @@ func DecodeTimelineCreateRequest(raw map[string]json.RawMessage) (timeline.Creat
 		return timeline.CreateRequest{}, apiErr
 	}
 	if !schema.PermitsZeroFieldCreate && !timeline.CreateRequestHasUserValue(request) {
-		return timeline.CreateRequest{}, invalidMutationPayload("payload", "at_least_one_value_required")
+		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("payload", mutationreason.MinimumCreateSignalMissing)
 	}
 
 	return request, nil
@@ -100,40 +101,40 @@ func DecodeTimelinePatchRequest(raw map[string]json.RawMessage) (timeline.PatchR
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return timeline.PatchRequest{}, invalidMutationPayload(key, "unknown_field")
+			return timeline.PatchRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var request timeline.PatchRequest
 	if value, ok := raw["view_schema_id"]; !ok {
-		return timeline.PatchRequest{}, invalidMutationPayload("view_schema_id", "missing_required_field")
+		return timeline.PatchRequest{}, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ViewSchemaID); err != nil || request.ViewSchemaID != timeline.TimelineViewSchemaID {
-		return timeline.PatchRequest{}, invalidMutationPayload("view_schema_id", "invalid_view_schema_id")
+		return timeline.PatchRequest{}, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.InvalidViewSchemaId)
 	}
 	if value, ok := raw["base_row_version"]; !ok {
-		return timeline.PatchRequest{}, invalidMutationPayload("base_row_version", "missing_required_field")
+		return timeline.PatchRequest{}, httpapi.InvalidMutationPayload("base_row_version", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.BaseRowVersion); err != nil || request.BaseRowVersion < 1 {
-		return timeline.PatchRequest{}, invalidMutationPayload("base_row_version", "invalid_base_row_version")
+		return timeline.PatchRequest{}, httpapi.InvalidMutationPayload("base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
-		return timeline.PatchRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return timeline.PatchRequest{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return timeline.PatchRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return timeline.PatchRequest{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 
 	value, ok := raw["changes"]
 	if !ok {
-		return timeline.PatchRequest{}, invalidMutationPayload("changes", "missing_required_field")
+		return timeline.PatchRequest{}, httpapi.InvalidMutationPayload("changes", mutationreason.MissingRequiredField)
 	}
 	var rawChanges []json.RawMessage
 	if err := json.Unmarshal(value, &rawChanges); err != nil {
-		return timeline.PatchRequest{}, invalidMutationPayload("changes", "invalid_value")
+		return timeline.PatchRequest{}, httpapi.InvalidMutationPayload("changes", mutationreason.InvalidValue)
 	}
 	if len(rawChanges) == 0 {
-		return timeline.PatchRequest{}, invalidMutationPayload("changes", "empty_changes")
+		return timeline.PatchRequest{}, httpapi.InvalidMutationPayload("changes", mutationreason.EmptyChanges)
 	}
 	if len(rawChanges) > mutationpolicy.MaxPatchChanges {
-		return timeline.PatchRequest{}, invalidMutationPayloadWithDetails("changes", "change_count_exceeded", map[string]any{
+		return timeline.PatchRequest{}, httpapi.InvalidMutationPayloadWith("changes", mutationreason.ChangeCountExceeded, map[string]any{
 			"requested_count": len(rawChanges),
 			"max_count":       mutationpolicy.MaxPatchChanges,
 		})
@@ -147,7 +148,7 @@ func DecodeTimelinePatchRequest(raw map[string]json.RawMessage) (timeline.PatchR
 			return timeline.PatchRequest{}, apiErr
 		}
 		if _, ok := seen[change.FieldKey]; ok {
-			return timeline.PatchRequest{}, invalidMutationPayload("changes", "duplicate_field_key")
+			return timeline.PatchRequest{}, httpapi.InvalidMutationPayload("changes", mutationreason.DuplicateFieldKey)
 		}
 		seen[change.FieldKey] = struct{}{}
 		request.CanonicalChange = append(request.CanonicalChange, change)
@@ -168,46 +169,46 @@ func DecodeTimelineConflictResolveRequest(raw map[string]json.RawMessage, token 
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return timeline.ConflictResolveRequest{}, invalidMutationPayload(key, "unknown_field")
+			return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	request := timeline.ConflictResolveRequest{ConflictToken: token}
 	if value, ok := raw["conflict_token"]; !ok {
-		return timeline.ConflictResolveRequest{}, invalidMutationPayload("conflict_token", "missing_required_field")
+		return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload("conflict_token", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ConflictToken); err != nil || request.ConflictToken != token {
-		return timeline.ConflictResolveRequest{}, invalidMutationPayload("conflict_token", "invalid_value")
+		return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload("conflict_token", mutationreason.InvalidValue)
 	}
 	if value, ok := raw["resolution_kind"]; !ok {
-		return timeline.ConflictResolveRequest{}, invalidMutationPayload("resolution_kind", "missing_required_field")
+		return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload("resolution_kind", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ResolutionKind); err != nil {
-		return timeline.ConflictResolveRequest{}, invalidMutationPayload("resolution_kind", "invalid_value")
+		return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload("resolution_kind", mutationreason.InvalidValue)
 	}
 	switch request.ResolutionKind {
 	case "keep_saved", "use_unsaved", "merged_value":
 	default:
-		return timeline.ConflictResolveRequest{}, invalidMutationPayload("resolution_kind", "invalid_value")
+		return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload("resolution_kind", mutationreason.InvalidValue)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
-		return timeline.ConflictResolveRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return timeline.ConflictResolveRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 
 	resolvedValue, hasResolvedValue := raw["resolved_value"]
 	if request.ResolutionKind == "keep_saved" {
 		if hasResolvedValue {
-			return timeline.ConflictResolveRequest{}, invalidMutationPayload("resolved_value", "forbidden_field")
+			return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload("resolved_value", mutationreason.ForbiddenField)
 		}
 		return request, nil
 	}
 	if !hasResolvedValue {
-		return timeline.ConflictResolveRequest{}, invalidMutationPayload("resolved_value", "missing_required_field")
+		return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload("resolved_value", mutationreason.MissingRequiredField)
 	}
 
 	field, ok := viewschema.LookupField(timeline.TimelineViewSchemaID, claims.FieldKey)
 	if !ok || !field.Writable {
-		return timeline.ConflictResolveRequest{}, invalidMutationPayload("field_key", "unsupported_field_key")
+		return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload("field_key", mutationreason.UnsupportedFieldKey)
 	}
 	change := timeline.PatchChange{FieldKey: claims.FieldKey}
 	if field.ConflictResolutionClass == "collection_review" {
@@ -219,11 +220,11 @@ func DecodeTimelineConflictResolveRequest(raw map[string]json.RawMessage, token 
 		change.CanonicalAny = payload.CanonicalValue()
 	} else {
 		if !mutationpolicy.IsDirectWritableField(claims.FieldKey) {
-			return timeline.ConflictResolveRequest{}, invalidMutationPayload("field_key", "unsupported_field_key")
+			return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload("field_key", mutationreason.UnsupportedFieldKey)
 		}
 		textValue, ok := normalizeFieldTextValue(claims.FieldKey, resolvedValue)
 		if !ok {
-			return timeline.ConflictResolveRequest{}, invalidMutationPayload(claims.FieldKey, "invalid_value")
+			return timeline.ConflictResolveRequest{}, httpapi.InvalidMutationPayload(claims.FieldKey, mutationreason.InvalidValue)
 		}
 		change.TextValue = textValue
 		change.CanonicalAny = change.CanonicalValue()
@@ -241,25 +242,25 @@ func DecodeTimelineActionRequest(raw map[string]json.RawMessage) (timeline.Actio
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return timeline.ActionRequest{}, invalidMutationPayload(key, "unknown_field")
+			return timeline.ActionRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var request timeline.ActionRequest
 	if value, ok := raw["base_row_version"]; !ok {
-		return timeline.ActionRequest{}, invalidMutationPayload("base_row_version", "missing_required_field")
+		return timeline.ActionRequest{}, httpapi.InvalidMutationPayload("base_row_version", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.BaseRowVersion); err != nil || request.BaseRowVersion < 1 {
-		return timeline.ActionRequest{}, invalidMutationPayload("base_row_version", "invalid_base_row_version")
+		return timeline.ActionRequest{}, httpapi.InvalidMutationPayload("base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
-		return timeline.ActionRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return timeline.ActionRequest{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return timeline.ActionRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return timeline.ActionRequest{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 
 	var ok bool
 	if request.Reason, ok = normalizeOptionalReasonField(raw, "reason"); !ok {
-		return timeline.ActionRequest{}, invalidMutationPayload("reason", "invalid_value")
+		return timeline.ActionRequest{}, httpapi.InvalidMutationPayload("reason", mutationreason.InvalidValue)
 	}
 	return request, nil
 }
@@ -273,43 +274,43 @@ func DecodeTimelineSupersedeRequest(raw map[string]json.RawMessage) (timeline.Su
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return timeline.SupersedeRequest{}, invalidMutationPayload(key, "unknown_field")
+			return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var request timeline.SupersedeRequest
 	if value, ok := raw["base_row_version"]; !ok {
-		return timeline.SupersedeRequest{}, invalidMutationPayload("base_row_version", "missing_required_field")
+		return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("base_row_version", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.BaseRowVersion); err != nil || request.BaseRowVersion < 1 {
-		return timeline.SupersedeRequest{}, invalidMutationPayload("base_row_version", "invalid_base_row_version")
+		return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
-		return timeline.SupersedeRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return timeline.SupersedeRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 
 	value, ok := raw["reason"]
 	if !ok {
-		return timeline.SupersedeRequest{}, invalidMutationPayload("reason", "missing_required_field")
+		return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("reason", mutationreason.MissingRequiredField)
 	}
 	reason, ok := normalizeReasonValue(value)
 	if !ok || reason == "" {
-		return timeline.SupersedeRequest{}, invalidMutationPayload("reason", "invalid_value")
+		return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("reason", mutationreason.InvalidValue)
 	}
 	request.Reason = reason
 
 	if replacementValue, ok := raw["replacement_record_id"]; ok {
 		if string(replacementValue) == "null" {
-			return timeline.SupersedeRequest{}, invalidMutationPayload("replacement_record_id", "field_not_nullable")
+			return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("replacement_record_id", mutationreason.FieldNotNullable)
 		} else {
 			var rawID string
 			if err := json.Unmarshal(replacementValue, &rawID); err != nil {
-				return timeline.SupersedeRequest{}, invalidMutationPayload("replacement_record_id", "invalid_value")
+				return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("replacement_record_id", mutationreason.InvalidValue)
 			}
 			replacementID, err := uuid.Parse(rawID)
 			if err != nil {
-				return timeline.SupersedeRequest{}, invalidMutationPayload("replacement_record_id", "invalid_value")
+				return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("replacement_record_id", mutationreason.InvalidValue)
 			}
 			request.ReplacementRecordID = &replacementID
 		}
@@ -327,50 +328,50 @@ func DecodeTimelineTimeConversionProfilePutRequest(raw map[string]json.RawMessag
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return timeline.TimeConversionProfilePutRequest{}, invalidMutationPayload(key, "unknown_field")
+			return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 	var request timeline.TimeConversionProfilePutRequest
 	if value, ok := raw["base_profile_version"]; !ok {
-		return timeline.TimeConversionProfilePutRequest{}, invalidMutationPayload("base_profile_version", "missing_required_field")
+		return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("base_profile_version", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.BaseProfileVersion); err != nil || request.BaseProfileVersion < 1 {
-		return timeline.TimeConversionProfilePutRequest{}, invalidMutationPayload("base_profile_version", "invalid_value")
+		return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("base_profile_version", mutationreason.InvalidValue)
 	}
 	enabledValue, ok := raw["enabled"]
 	if !ok {
-		return timeline.TimeConversionProfilePutRequest{}, invalidMutationPayload("enabled", "missing_required_field")
+		return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("enabled", mutationreason.MissingRequiredField)
 	}
 	var enabled *bool
 	if err := json.Unmarshal(enabledValue, &enabled); err != nil || enabled == nil {
-		return timeline.TimeConversionProfilePutRequest{}, invalidMutationPayload("enabled", "invalid_value")
+		return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("enabled", mutationreason.InvalidValue)
 	}
 	request.Enabled = *enabled
 	offsetValue, ok := raw["local_offset_minutes"]
 	if !ok {
-		return timeline.TimeConversionProfilePutRequest{}, invalidMutationPayload("local_offset_minutes", "missing_required_field")
+		return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("local_offset_minutes", mutationreason.MissingRequiredField)
 	}
 	if string(offsetValue) != "null" {
 		var offset int
 		if err := json.Unmarshal(offsetValue, &offset); err != nil || offset < -840 || offset > 840 {
-			return timeline.TimeConversionProfilePutRequest{}, invalidMutationPayload("local_offset_minutes", "invalid_value")
+			return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("local_offset_minutes", mutationreason.InvalidValue)
 		}
 		request.LocalOffsetMinutes = &offset
 	}
 	if request.Enabled && request.LocalOffsetMinutes == nil {
-		return timeline.TimeConversionProfilePutRequest{}, invalidMutationPayload("local_offset_minutes", "missing_required_field")
+		return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("local_offset_minutes", mutationreason.MissingRequiredField)
 	}
 	labelValue, ok := raw["local_label"]
 	if !ok {
-		return timeline.TimeConversionProfilePutRequest{}, invalidMutationPayload("local_label", "missing_required_field")
+		return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("local_label", mutationreason.MissingRequiredField)
 	}
 	if string(labelValue) != "null" {
 		var rawLabel string
 		if err := json.Unmarshal(labelValue, &rawLabel); err != nil {
-			return timeline.TimeConversionProfilePutRequest{}, invalidMutationPayload("local_label", "invalid_value")
+			return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("local_label", mutationreason.InvalidValue)
 		}
 		label, valid := mutationpolicy.NormalizeProfileLabel(rawLabel)
 		if !valid {
-			return timeline.TimeConversionProfilePutRequest{}, invalidMutationPayload("local_label", "invalid_value")
+			return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("local_label", mutationreason.InvalidValue)
 		}
 		if label != "" {
 			request.LocalLabel = &label
@@ -382,7 +383,7 @@ func DecodeTimelineTimeConversionProfilePutRequest(raw map[string]json.RawMessag
 func decodePatchChange(raw json.RawMessage) (timeline.PatchChange, *httpapi.APIError) {
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &object); err != nil {
-		return timeline.PatchChange{}, invalidMutationPayload("changes", "invalid_change")
+		return timeline.PatchChange{}, httpapi.InvalidMutationPayload("changes", mutationreason.InvalidChange)
 	}
 
 	allowed := map[string]struct{}{
@@ -392,33 +393,33 @@ func decodePatchChange(raw json.RawMessage) (timeline.PatchChange, *httpapi.APIE
 	}
 	for key := range object {
 		if _, ok := allowed[key]; !ok {
-			return timeline.PatchChange{}, invalidMutationPayload("changes", "unknown_field")
+			return timeline.PatchChange{}, httpapi.InvalidMutationPayload("changes", mutationreason.UnknownField)
 		}
 	}
 
 	fieldValue, ok := object["field_key"]
 	if !ok {
-		return timeline.PatchChange{}, invalidMutationPayload("changes", "missing_field_key")
+		return timeline.PatchChange{}, httpapi.InvalidMutationPayload("changes", mutationreason.MissingFieldKey)
 	}
 	var fieldKey string
 	if err := json.Unmarshal(fieldValue, &fieldKey); err != nil {
-		return timeline.PatchChange{}, invalidMutationPayload("field_key", "invalid_value")
+		return timeline.PatchChange{}, httpapi.InvalidMutationPayload("field_key", mutationreason.InvalidValue)
 	}
 	field, ok := viewschema.LookupField(timeline.TimelineViewSchemaID, fieldKey)
 	if !ok || !field.Writable {
-		return timeline.PatchChange{}, invalidMutationPayload("field_key", "unsupported_field_key")
+		return timeline.PatchChange{}, httpapi.InvalidMutationPayload("field_key", mutationreason.UnsupportedFieldKey)
 	}
 
 	change := timeline.PatchChange{FieldKey: fieldKey}
 	value, hasValue := object["value"]
 	actionPayload, hasActionPayload := object["action_payload"]
 	if hasValue == hasActionPayload {
-		return timeline.PatchChange{}, invalidMutationPayload("changes", "invalid_change")
+		return timeline.PatchChange{}, httpapi.InvalidMutationPayload("changes", mutationreason.InvalidChange)
 	}
 
 	if field.ConflictResolutionClass == "collection_review" {
 		if !hasActionPayload {
-			return timeline.PatchChange{}, invalidMutationPayload("action_payload", "missing_required_field")
+			return timeline.PatchChange{}, httpapi.InvalidMutationPayload("action_payload", mutationreason.MissingRequiredField)
 		}
 		payload, apiErr := decodeCollectionActionPayload(fieldKey, actionPayload, fieldKey, "changes.action_payload.actions")
 		if apiErr != nil {
@@ -429,14 +430,14 @@ func decodePatchChange(raw json.RawMessage) (timeline.PatchChange, *httpapi.APIE
 	}
 
 	if !hasValue {
-		return timeline.PatchChange{}, invalidMutationPayload("value", "missing_required_field")
+		return timeline.PatchChange{}, httpapi.InvalidMutationPayload("value", mutationreason.MissingRequiredField)
 	}
 	if !mutationpolicy.IsDirectWritableField(fieldKey) {
-		return timeline.PatchChange{}, invalidMutationPayload("field_key", "unsupported_field_key")
+		return timeline.PatchChange{}, httpapi.InvalidMutationPayload("field_key", mutationreason.UnsupportedFieldKey)
 	}
 	textValue, ok := normalizeFieldTextValue(fieldKey, value)
 	if !ok {
-		return timeline.PatchChange{}, invalidMutationPayload(fieldKey, "invalid_value")
+		return timeline.PatchChange{}, httpapi.InvalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 	}
 	change.TextValue = textValue
 	return change, nil
@@ -462,7 +463,7 @@ func decodeCreateCollectionActionField(raw map[string]json.RawMessage, fieldKey 
 		switch action.Op {
 		case "add_record_ref", "add_tag", "add_token", "add_resolved_ref":
 		default:
-			return nil, invalidMutationPayload(fieldKey, "invalid_value")
+			return nil, httpapi.InvalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 		}
 	}
 	return payload, nil
@@ -471,35 +472,35 @@ func decodeCreateCollectionActionField(raw map[string]json.RawMessage, fieldKey 
 func decodeCollectionActionPayload(fieldKey string, raw json.RawMessage, invalidField string, actionsField string) (*timeline.CollectionActionPayload, *httpapi.APIError) {
 	policy, ok := timeline.LookupCollectionPolicy(fieldKey)
 	if !ok {
-		return nil, invalidMutationPayload(invalidField, "invalid_value")
+		return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 	}
 
 	var payloadObject map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &payloadObject); err != nil {
-		return nil, invalidMutationPayload(invalidField, "invalid_value")
+		return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 	}
 	if !objectHasOnlyFields(payloadObject, "kind", "actions") {
-		return nil, invalidMutationPayload(invalidField, "invalid_value")
+		return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 	}
 
 	var kind string
 	if err := json.Unmarshal(payloadObject["kind"], &kind); err != nil {
-		return nil, invalidMutationPayload(invalidField, "invalid_value")
+		return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 	}
 	var rawActions []json.RawMessage
 	if err := json.Unmarshal(payloadObject["actions"], &rawActions); err != nil {
-		return nil, invalidMutationPayload(invalidField, "invalid_value")
+		return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 	}
 	if kind != "collection_actions_v1" {
-		return nil, invalidMutationPayload(invalidField, "invalid_value")
+		return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 	}
 	if len(rawActions) == 0 {
-		return nil, invalidMutationPayloadWithDetails(actionsField, "empty_collection_actions", map[string]any{
+		return nil, httpapi.InvalidMutationPayloadWith(actionsField, mutationreason.EmptyCollectionActions, map[string]any{
 			"field_key": fieldKey,
 		})
 	}
 	if len(rawActions) > mutationpolicy.MaxCollectionActions {
-		return nil, invalidMutationPayloadWithDetails(actionsField, "collection_action_count_exceeded", map[string]any{
+		return nil, httpapi.InvalidMutationPayloadWith(actionsField, mutationreason.CollectionActionCountExceeded, map[string]any{
 			"field_key":       fieldKey,
 			"requested_count": len(rawActions),
 			"max_count":       mutationpolicy.MaxCollectionActions,
@@ -510,39 +511,39 @@ func decodeCollectionActionPayload(fieldKey string, raw json.RawMessage, invalid
 	for _, rawActionData := range rawActions {
 		var rawAction map[string]json.RawMessage
 		if err := json.Unmarshal(rawActionData, &rawAction); err != nil {
-			return nil, invalidMutationPayload(invalidField, "invalid_value")
+			return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 		}
 		opValue, ok := rawAction["op"]
 		if !ok {
-			return nil, invalidMutationPayload(invalidField, "invalid_value")
+			return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 		}
 
 		var op string
 		if err := json.Unmarshal(opValue, &op); err != nil {
-			return nil, invalidMutationPayload(invalidField, "invalid_value")
+			return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 		}
 		if !policy.AllowsOp(op) {
-			return nil, invalidMutationPayload(invalidField, "invalid_value")
+			return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 		}
 		switch op {
 		case "add_token":
 			if policy.Family != timeline.CollectionFamilyMentionOrigin {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			if !actionHasOnlyFields(rawAction, []string{"op", "raw_text"}, nil) {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			rawTextValue, ok := rawAction["raw_text"]
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			var rawText string
 			if err := json.Unmarshal(rawTextValue, &rawText); err != nil {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			_, normalized, ok := policy.NormalizeText(rawText)
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			actions = append(actions, timeline.CollectionAction{
 				Op:             op,
@@ -551,22 +552,22 @@ func decodeCollectionActionPayload(fieldKey string, raw json.RawMessage, invalid
 			})
 		case "add_tag":
 			if policy.Family != timeline.CollectionFamilyRecordTag {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			if !actionHasOnlyFields(rawAction, []string{"op", "tag_name"}, nil) {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			tagNameValue, ok := rawAction["tag_name"]
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			var tagName string
 			if err := json.Unmarshal(tagNameValue, &tagName); err != nil {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			label, normalized, ok := policy.NormalizeText(tagName)
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			actions = append(actions, timeline.CollectionAction{
 				Op:             op,
@@ -575,34 +576,34 @@ func decodeCollectionActionPayload(fieldKey string, raw json.RawMessage, invalid
 			})
 		case "add_resolved_ref":
 			if policy.Family != timeline.CollectionFamilyMentionOrigin {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			if !actionHasOnlyFields(rawAction, []string{"op", "raw_text", "resolved_record_id"}, nil) {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			rawTextValue, ok := rawAction["raw_text"]
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			resolvedRecordValue, ok := rawAction["resolved_record_id"]
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			var rawText string
 			if err := json.Unmarshal(rawTextValue, &rawText); err != nil {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			_, normalized, ok := policy.NormalizeText(rawText)
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			var resolvedRecordID string
 			if err := json.Unmarshal(resolvedRecordValue, &resolvedRecordID); err != nil {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			parsed, err := uuid.Parse(resolvedRecordID)
 			if err != nil {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			actions = append(actions, timeline.CollectionAction{
 				Op:             op,
@@ -612,101 +613,101 @@ func decodeCollectionActionPayload(fieldKey string, raw json.RawMessage, invalid
 			})
 		case "add_record_ref":
 			if !policy.IsAttachedEvidence() {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			if !actionHasOnlyFields(rawAction, []string{"op", "linked_record_id"}, nil) {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			linkedRecordValue, ok := rawAction["linked_record_id"]
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			var linkedRecordID string
 			if err := json.Unmarshal(linkedRecordValue, &linkedRecordID); err != nil {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			parsed, err := uuid.Parse(linkedRecordID)
 			if err != nil {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			actions = append(actions, timeline.CollectionAction{Op: op, LinkedRecordID: &parsed})
 		case "resolve_item":
 			if policy.Family != timeline.CollectionFamilyMentionOrigin {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			if !actionHasOnlyFields(rawAction, []string{"op", "item_ref", "resolved_record_id"}, nil) {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			itemRefValue, ok := rawAction["item_ref"]
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			var itemRef string
 			if err := json.Unmarshal(itemRefValue, &itemRef); err != nil || strings.TrimSpace(itemRef) == "" {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			action := timeline.CollectionAction{Op: op, ItemRef: itemRef}
 			resolvedRecordValue := rawAction["resolved_record_id"]
 			var resolvedRecordID string
 			if err := json.Unmarshal(resolvedRecordValue, &resolvedRecordID); err != nil {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			parsed, err := uuid.Parse(resolvedRecordID)
 			if err != nil {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			action.ResolvedRecord = &parsed
 			actions = append(actions, action)
 		case "dismiss_item", "revert_to_unresolved":
 			if policy.Family != timeline.CollectionFamilyMentionOrigin {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			if !actionHasOnlyFields(rawAction, []string{"op", "item_ref"}, nil) {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			itemRefValue, ok := rawAction["item_ref"]
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			var itemRef string
 			if err := json.Unmarshal(itemRefValue, &itemRef); err != nil || strings.TrimSpace(itemRef) == "" {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			actions = append(actions, timeline.CollectionAction{Op: op, ItemRef: itemRef})
 		case "remove_record_ref":
 			if !policy.IsAttachedEvidence() {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			if !actionHasOnlyFields(rawAction, []string{"op", "item_ref"}, nil) {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			itemRefValue, ok := rawAction["item_ref"]
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			var itemRef string
 			if err := json.Unmarshal(itemRefValue, &itemRef); err != nil || strings.TrimSpace(itemRef) == "" {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			actions = append(actions, timeline.CollectionAction{Op: op, ItemRef: itemRef})
 		case "remove_tag":
 			if policy.Family != timeline.CollectionFamilyRecordTag {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			if !actionHasOnlyFields(rawAction, []string{"op", "item_ref"}, nil) {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			itemRefValue, ok := rawAction["item_ref"]
 			if !ok {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			var itemRef string
 			if err := json.Unmarshal(itemRefValue, &itemRef); err != nil || strings.TrimSpace(itemRef) == "" {
-				return nil, invalidMutationPayload(invalidField, "invalid_value")
+				return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 			}
 			actions = append(actions, timeline.CollectionAction{Op: op, ItemRef: itemRef})
 		default:
-			return nil, invalidMutationPayload(invalidField, "invalid_value")
+			return nil, httpapi.InvalidMutationPayload(invalidField, mutationreason.InvalidValue)
 		}
 	}
 	return &timeline.CollectionActionPayload{Actions: actions}, nil

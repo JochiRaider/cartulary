@@ -90,7 +90,7 @@ func validateEntityCrossRowsBeforeApply(ctx context.Context, tx pgx.Tx, prepared
 				failures.add(entityEnvelopeTypeScope)
 			}
 			if present && envelope.deletedAt == nil && host.Row.State != "merged" {
-				claims.add(&failures, host.Row.RecordID, "host", host.Claims...)
+				claims.add(host.Row.RecordID, "host", host.Claims...)
 			}
 		}
 		if err := claims.flush(ctx, tx); err != nil {
@@ -116,7 +116,7 @@ func validateEntityCrossRowsBeforeApply(ctx context.Context, tx pgx.Tx, prepared
 				failures.add(entityEnvelopeTypeScope)
 			}
 			if present && envelope.deletedAt == nil && identity.Row.State != "merged" {
-				claims.add(&failures, identity.Row.RecordID, "identity", identity.Claims...)
+				claims.add(identity.Row.RecordID, "identity", identity.Claims...)
 			}
 		}
 		if err := claims.flush(ctx, tx); err != nil {
@@ -190,7 +190,7 @@ SELECT EXISTS (SELECT 1 FROM public.entities_bundle_validation_nodes WHERE kind=
 			if row.DeletedAt == nil {
 				associations.add("preserved", row.EntityType, row.RecordID, row.IdentifierType, row.NormalizedValue, row.Classification)
 				if flags[index][1] && row.Classification == "exact_match_reuse" {
-					claims.add(&failures, row.RecordID, row.EntityType, preserved.Claim)
+					claims.add(row.RecordID, row.EntityType, preserved.Claim)
 				}
 			}
 		}
@@ -243,20 +243,15 @@ SELECT EXISTS (SELECT 1 FROM public.entities_bundle_validation_nodes WHERE kind=
 	return nil
 }
 
-// entityClaimBatch collects normalized claims; a claim whose normalization
-// failed while preparing is reported once its owner is found active.
+// entityClaimBatch collects the normalized claims of active records.
 type entityClaimBatch struct {
 	records              []uuid.UUID
 	types, kinds, values []string
 }
 
-func (b *entityClaimBatch) add(failures *entityFailureAccumulator, recordID uuid.UUID, entityType string, claims ...entityClaimCandidate) {
+func (b *entityClaimBatch) add(recordID uuid.UUID, entityType string, claims ...entityClaimCandidate) {
 	for _, claim := range claims {
 		if claim.Identifier == "" {
-			continue
-		}
-		if !claim.Valid {
-			failures.add(entitySourceIdentity)
 			continue
 		}
 		b.records = append(b.records, recordID)

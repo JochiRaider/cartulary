@@ -4,14 +4,20 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
+	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
+	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -108,10 +114,10 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 			for _, rejected := range tc.rejectedValues() {
 				_, failure := DecodeCreateRequest(tc.viewSchemaID, testMembers(body(rejected.fieldKey, rejected.value)))
 				if failure == nil {
-					t.Fatalf("%s=%q must stay invalid on create", rejected.fieldKey, rejected.value)
+					t.Fatalf("%s=%q must stay invalid on create", rejected.fieldKey, truncatedForLog(rejected.value))
 				}
-				if field, _ := failure.Field(); field != rejected.fieldKey || string(failure.ReasonCode()) != "invalid_value" {
-					t.Fatalf("%s=%q create failure = %#v", rejected.fieldKey, rejected.value, failure)
+				if field, _ := failure.Field(); field != rejected.fieldKey || failure.ReasonCode() != mutationreason.InvalidValue {
+					t.Fatalf("%s=%q create failure = %#v", rejected.fieldKey, truncatedForLog(rejected.value), failure)
 				}
 			}
 		}
@@ -240,10 +246,42 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 			if field.Clearable {
 				clearable++
 			}
-			if value, failure := decodeEntityScalarValue(fieldKey, field, []byte(`" Lab 3 "`)); failure != nil || value == nil || *value != "Lab 3" {
+			sample, wantSample := `" Lab 3 "`, "Lab 3"
+			if fieldKey == "identity.email" {
+				sample, wantSample = `" Lab.3@Example.Test "`, "Lab.3@Example.Test"
+			}
+			if value, failure := decodeEntityScalarValue(fieldKey, field, []byte(sample)); failure != nil || value == nil || *value != wantSample {
 				t.Fatalf("%s text must normalize: value=%v failure=%#v", fieldKey, value, failure)
 			}
-			if _, failure := decodeEntityScalarValue(fieldKey, field, []byte(`3`)); failure == nil || string(failure.ReasonCode()) != "invalid_value" {
+			// Each field declares its string contract, and the contract's
+			// bound is the field's: text at the bound is kept whole and one
+			// scalar more is invalid.
+			want, declared := entityTextContracts[fieldKey]
+			if !declared || field.StringContractID == nil || *field.StringContractID != want.contractID {
+				t.Fatalf("%s declares string contract %v, want %q", fieldKey, field.StringContractID, want.contractID)
+			}
+			atBound := entityTextOfLength(fieldKey, want.maxScalars)
+			quoted, err := json.Marshal(" " + atBound + "\u2003")
+			if err != nil {
+				t.Fatalf("marshal %s bound text: %v", fieldKey, err)
+			}
+			if value, failure := decodeEntityScalarValue(fieldKey, field, quoted); failure != nil || value == nil || *value != atBound {
+				t.Fatalf("%s must keep %d scalars whole: failure=%#v", fieldKey, want.maxScalars, failure)
+			}
+			for _, invalid := range invalidEntityTexts(fieldKey) {
+				quoted, err := json.Marshal(invalid)
+				if err != nil {
+					t.Fatalf("marshal %s invalid text: %v", fieldKey, err)
+				}
+				_, failure := decodeEntityScalarValue(fieldKey, field, quoted)
+				if failure == nil {
+					t.Fatalf("%s accepted %d scalars %q", fieldKey, utf8.RuneCountInString(invalid), truncatedForLog(invalid))
+				}
+				if failureField, _ := failure.Field(); failureField != fieldKey || failure.ReasonCode() != mutationreason.InvalidValue {
+					t.Fatalf("%s refusal of %q = %#v", fieldKey, truncatedForLog(invalid), failure)
+				}
+			}
+			if _, failure := decodeEntityScalarValue(fieldKey, field, []byte(`3`)); failure == nil || failure.ReasonCode() != mutationreason.InvalidValue {
 				t.Fatalf("%s non-string value must stay invalid: %#v", fieldKey, failure)
 			}
 			for _, blank := range []string{`null`, `""`, `" \t "`} {
@@ -260,7 +298,7 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 					if blank == `null` {
 						want = "field_not_nullable"
 					}
-					if failureField, _ := failure.Field(); failureField != fieldKey || string(failure.ReasonCode()) != want {
+					if failureField, _ := failure.Field(); failureField != fieldKey || failure.ReasonCode().String() != want {
 						t.Fatalf("required %s on %s: %#v", fieldKey, blank, failure)
 					}
 				}
@@ -269,6 +307,204 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 		if scalars != entityCase.scalars || clearable != entityCase.clearable {
 			t.Fatalf("%s scalar fields = %d (%d clearable), want %d (%d)", entityCase.viewSchemaID, scalars, clearable, entityCase.scalars, entityCase.clearable)
 		}
+	}
+	if len(entityTextContracts) != 18 {
+		t.Fatalf("entity text contract expectations = %d, want the 18 scalar fields", len(entityTextContracts))
+	}
+
+	t.Run("an imported value meets its field's contract or the row is refused", testImportedEntityTextAdmission)
+	t.Run("a created record's display name meets the display name contract", testCreateDisplayNameAdmission)
+	t.Run("a source column holds only the text admission stores", testStoredEntityText)
+}
+
+// testStoredEntityText holds the rule for a writer that takes a stored row,
+// such as an Incident Bundle or a rollback: a column's text is what admission
+// would have stored, and nothing is repaired.
+func testStoredEntityText(t *testing.T) {
+	for fieldKey, want := range entityTextContracts {
+		recordType, column, _ := strings.Cut(fieldKey, ".")
+		atBound := entityTextOfLength(fieldKey, want.maxScalars)
+		if !entitycontract.StoredText(recordType, column, atBound) {
+			t.Fatalf("%s must hold %d scalars", fieldKey, want.maxScalars)
+		}
+		sample := entityTextOfLength(fieldKey, 12)
+		refused := append(invalidEntityTexts(fieldKey),
+			"", " "+sample, sample+"\n", "e\u0301"+sample, sample[:2]+"\u0007"+sample[2:])
+		for _, text := range refused {
+			if entitycontract.StoredText(recordType, column, text) {
+				t.Fatalf("%s holds %q, which admission would not store", fieldKey, truncatedForLog(text))
+			}
+		}
+		field, ok := viewschema.LookupField(map[string]string{"host": entitycontract.HostsViewSchemaID, "identity": entitycontract.IdentitiesViewSchemaID}[recordType], fieldKey)
+		if !ok {
+			t.Fatalf("%s is not a view field", fieldKey)
+		}
+		admitted, ok := entitycontract.NormalizeFieldText(field, " "+sample+"\u2003")
+		if !ok || admitted != sample || !entitycontract.StoredText(recordType, column, admitted) {
+			t.Fatalf("%s: admitted text %q is not storable", fieldKey, admitted)
+		}
+	}
+	for _, other := range [][2]string{{"host", "entity_origin"}, {"host", "aliases"}, {"host", "upn"}, {"identity", "hostname"}, {"party", "display_name"}, {"", "display_name"}} {
+		if entitycontract.StoredText(other[0], other[1], "text") {
+			t.Fatalf("%s.%s is not a text column of a Host or Identity", other[0], other[1])
+		}
+	}
+}
+
+// entityTextContract is the string contract a Host or Identity scalar field
+// declares and that contract's length bound in Unicode scalar values, written
+// here from Core 01 §18 and not read from the code under test.
+type entityTextContract struct {
+	contractID string
+	maxScalars int
+}
+
+var entityTextContracts = map[string]entityTextContract{
+	"host.display_name":         {"display_name_line_v1", 256},
+	"host.hostname":             {"entity_identifier_text_v1", 256},
+	"host.aad_device_id":        {"entity_identifier_text_v1", 256},
+	"host.fqdn":                 {"entity_identifier_text_v1", 256},
+	"host.location":             {"single_line_title_v1", 512},
+	"host.os_platform":          {"single_line_title_v1", 512},
+	"host.business_owner":       {"single_line_title_v1", 512},
+	"host.criticality":          {"single_line_title_v1", 512},
+	"host.containment_status":   {"single_line_title_v1", 512},
+	"identity.display_name":     {"display_name_line_v1", 256},
+	"identity.aad_object_id":    {"entity_identifier_text_v1", 256},
+	"identity.sid":              {"entity_identifier_text_v1", 256},
+	"identity.upn":              {"entity_identifier_text_v1", 256},
+	"identity.email":            {"email_address_v1", 320},
+	"identity.sam_account_name": {"entity_identifier_text_v1", 256},
+	"identity.privilege_level":  {"single_line_title_v1", 512},
+	"identity.mfa_state":        {"single_line_title_v1", 512},
+	"identity.reset_status":     {"single_line_title_v1", 512},
+}
+
+// entityIdentifierFields are the fields whose text must also form a claim key
+// (Core 02 REQ-02-270), which a Unicode format character prevents.
+var entityIdentifierFields = map[string]bool{
+	"host.hostname": true, "host.aad_device_id": true, "host.fqdn": true,
+	"identity.aad_object_id": true, "identity.sid": true, "identity.upn": true,
+	"identity.email": true, "identity.sam_account_name": true,
+}
+
+// entityTextOfLength returns valid text of exactly the given number of
+// two-byte scalars for the field, in email form for the email field.
+func entityTextOfLength(fieldKey string, scalars int) string {
+	if fieldKey == "identity.email" {
+		const domain = "@b.test"
+		return strings.Repeat("é", scalars-len(domain)) + domain
+	}
+	return strings.Repeat("é", scalars)
+}
+
+// invalidEntityTexts lists non-empty text the field's contract rejects: one
+// scalar over the bound, a format character in an identifier, and text that
+// is not an email address in the email field.
+func invalidEntityTexts(fieldKey string) []string {
+	invalid := []string{entityTextOfLength(fieldKey, entityTextContracts[fieldKey].maxScalars+1)}
+	if entityIdentifierFields[fieldKey] {
+		if fieldKey == "identity.email" {
+			invalid = append(invalid, "alex\u200d.analyst@example.test")
+		} else {
+			invalid = append(invalid, "ws\u200d01")
+		}
+	}
+	if fieldKey == "identity.email" {
+		invalid = append(invalid, "not an email", "alex.analyst", "alex@analyst@example.test", "alex analyst@example.test")
+	}
+	return invalid
+}
+
+func truncatedForLog(text string) string {
+	if utf8.RuneCountInString(text) <= 40 {
+		return text
+	}
+	return string([]rune(text)[:40]) + "..."
+}
+
+func testImportedEntityTextAdmission(t *testing.T) {
+	imported := func(fieldKey string, text string) []ownerfacade.ImportFieldValue {
+		return []ownerfacade.ImportFieldValue{{FieldKey: fieldKey, NormalizedValue: ownerfacade.NewTextImportScalar(text)}}
+	}
+	for _, viewSchemaID := range []string{entitycontract.HostsViewSchemaID, entitycontract.IdentitiesViewSchemaID} {
+		checked := 0
+		for _, descriptor := range entityFields.descriptors(viewSchemaID) {
+			if !descriptor.participatesInCreate() || descriptor.patch == entityFieldPatchCollection {
+				continue
+			}
+			checked++
+			fieldKey := descriptor.fieldKey
+			want := entityTextContracts[fieldKey]
+			atBound := entityTextOfLength(fieldKey, want.maxScalars)
+			request, err := entityCreateRequestFromImport(viewSchemaID, "txn-import", imported(fieldKey, atBound))
+			if err != nil || request.Values[fieldKey] != atBound {
+				t.Fatalf("imported %s must keep %d scalars whole: %v", fieldKey, want.maxScalars, err)
+			}
+			for _, invalid := range invalidEntityTexts(fieldKey) {
+				_, err := entityCreateRequestFromImport(viewSchemaID, "txn-import", imported(fieldKey, invalid))
+				var refusal *ownerfacade.ImportOwnerCreateError
+				if !errors.As(err, &refusal) {
+					t.Fatalf("imported %s accepted %q: %v", fieldKey, truncatedForLog(invalid), err)
+				}
+				if refusal.OwnerCode != ownerfacade.ImportOwnerCreateValidationFailed || refusal.ReasonCode != "invalid_text" ||
+					refusal.Field != fieldKey || refusal.Guard != want.contractID || refusal.Retryable {
+					t.Fatalf("imported %s refusal = %#v", fieldKey, refusal)
+				}
+				if _, safe := ownerfacade.ImportOwnerCreateErrorDetail(err); !safe {
+					t.Fatalf("imported %s refusal is not a row validation detail: %#v", fieldKey, refusal)
+				}
+			}
+		}
+		if checked != 9 {
+			t.Fatalf("%s imported scalar fields checked = %d, want 9", viewSchemaID, checked)
+		}
+	}
+	// An alias and a key the upsert does not read pass as before.
+	request, err := entityCreateRequestFromImport(entitycontract.HostsViewSchemaID, "txn-import", []ownerfacade.ImportFieldValue{
+		{FieldKey: "host.aliases", NormalizedValue: ownerfacade.NewTextImportScalar("gw")},
+		{FieldKey: "host.hostname", NormalizedValue: ownerfacade.NewTextImportScalar("gateway")},
+	})
+	if err != nil || request.Values["host.hostname"] != "gateway" || len(request.AliasAdds["host.aliases"]) != 1 {
+		t.Fatalf("imported Host with an alias: request=%#v error=%v", request, err)
+	}
+}
+
+func testCreateDisplayNameAdmission(t *testing.T) {
+	// An Identity created from an email alone takes the email as its display
+	// name. The email contract admits more text than a display name may hold,
+	// so such a create is refused on the display name.
+	longEmail := entityTextOfLength("identity.email", 257)
+	_, err := identityInputFromCreateRequest(CreateRequest{Values: map[string]string{"identity.email": longEmail}})
+	var failure *mutationadmission.Failure
+	if !errors.As(err, &failure) {
+		t.Fatalf("an email of 257 scalars became a display name: %v", err)
+	}
+	if field, _ := failure.Field(); field != "identity.display_name" || failure.ReasonCode() != mutationreason.InvalidValue {
+		t.Fatalf("derived display name refusal = %#v", failure)
+	}
+	if refusal := importAdmissionError(entitycontract.IdentitiesViewSchemaID, err); func() bool {
+		var owner *ownerfacade.ImportOwnerCreateError
+		return !errors.As(refusal, &owner) || owner.ReasonCode != "invalid_text" || owner.Field != "identity.display_name" || owner.Guard != "display_name_line_v1"
+	}() {
+		t.Fatalf("an import must refuse the row on the display name: %#v", refusal)
+	}
+	fits := entityTextOfLength("identity.email", 256)
+	input, err := identityInputFromCreateRequest(CreateRequest{Values: map[string]string{"identity.email": fits}})
+	if err != nil || input.createDisplayName() != fits {
+		t.Fatalf("an email of 256 scalars must name the Identity it creates: %v", err)
+	}
+	// With a supplied display name the long email is only an identifier.
+	input, err = identityInputFromCreateRequest(CreateRequest{Values: map[string]string{"identity.display_name": "Alex Analyst", "identity.email": longEmail}})
+	if err != nil || input.createDisplayName() != "Alex Analyst" {
+		t.Fatalf("a supplied display name must stand beside a long email: %v", err)
+	}
+	host, err := hostInputFromCreateRequest(CreateRequest{Values: map[string]string{"host.fqdn": entityTextOfLength("host.fqdn", 256)}})
+	if err != nil || utf8.RuneCountInString(host.createDisplayName()) != 256 {
+		t.Fatalf("a Host identifier at its bound must name the Host it creates: %v", err)
+	}
+	if err := importAdmissionError(entitycontract.HostsViewSchemaID, ErrInvalidCreateRequest); !errors.Is(err, ErrInvalidCreateRequest) {
+		t.Fatalf("another upsert error must pass through unchanged: %v", err)
 	}
 }
 
@@ -298,7 +534,8 @@ var clearableEntityFieldCases = []clearableEntityFieldCase{
 type rejectedEntityValue struct{ fieldKey, value string }
 
 // rejectedValues lists direct values that stay invalid: empty text in a field
-// that is not clearable, and control text in a clearable one.
+// that is not clearable, control text in a clearable one, and text that
+// breaks the field's string contract.
 func (tc clearableEntityFieldCase) rejectedValues() []rejectedEntityValue {
 	var rejected []rejectedEntityValue
 	for _, fieldKey := range append([]string{tc.display}, tc.notClearable...) {
@@ -307,7 +544,17 @@ func (tc clearableEntityFieldCase) rejectedValues() []rejectedEntityValue {
 	for _, fieldKey := range tc.clearable {
 		rejected = append(rejected, rejectedEntityValue{fieldKey, "bad\u0007value"})
 	}
+	for _, fieldKey := range tc.textFields() {
+		for _, invalid := range invalidEntityTexts(fieldKey) {
+			rejected = append(rejected, rejectedEntityValue{fieldKey, invalid})
+		}
+	}
 	return rejected
+}
+
+// textFields lists the case's direct text fields that a patch may write.
+func (tc clearableEntityFieldCase) textFields() []string {
+	return append(append([]string{tc.display}, tc.notClearable...), tc.clearable...)
 }
 
 func TestWorkbookConflictResolveAdmissionAndHashCompatibility(t *testing.T) {
@@ -441,7 +688,7 @@ func TestWorkbookConflictResolveAdmissionRejectsInvalidEntityValues(t *testing.T
 				body   string
 				field  string
 			}{
-				name:   fmt.Sprintf("invalid %s %q", rejected.fieldKey, rejected.value),
+				name:   fmt.Sprintf("invalid %s %q", rejected.fieldKey, truncatedForLog(rejected.value)),
 				claims: valueClaims,
 				field:  rejected.fieldKey,
 				body:   `{"conflict_token":"opaque","resolution_kind":"use_unsaved","client_txn_id":"txn","resolved_value":` + string(resolved) + `}`,

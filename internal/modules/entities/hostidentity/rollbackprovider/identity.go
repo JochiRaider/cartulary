@@ -2,7 +2,6 @@ package rollbackprovider
 
 import (
 	"context"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -15,6 +14,7 @@ type IdentityProvider struct{}
 
 var _ rollbackcontract.RowSourceProvider = IdentityProvider{}
 var _ rollbackcontract.IdentifierClaimRestoreProvider = IdentityProvider{}
+var _ rollbackcontract.ReferenceClosureProvider = IdentityProvider{}
 
 func NewIdentityProvider() IdentityProvider { return IdentityProvider{} }
 
@@ -26,16 +26,20 @@ func (IdentityProvider) FinalizeIdentifierClaimRestoreTx(ctx context.Context, tx
 	return finalizeIdentifierClaimRestoreTx(ctx, tx, recordIDs)
 }
 
+// ClosedToLiveReferencesTx returns the Identities that are merged once their
+// retained values, if any, are restored, as HostProvider does for Hosts.
+func (IdentityProvider) ClosedToLiveReferencesTx(ctx context.Context, tx pgx.Tx, records []rollbackcontract.ReferenceClosureRecord) ([]uuid.UUID, error) {
+	return mergedOnceRestoredTx(ctx, tx, sqlshape.Literal(identityMergeStatesSQL), identitySourceForRollbackValue, "identity_state", records)
+}
+
 func (IdentityProvider) ValidateRollbackValue(value map[string]any) error {
 	source, ok := identitySourceForRollbackValue(value)
 	if !ok {
 		return rollbackcontract.ErrTargetNotReversible
 	}
-	if raw, present := source["display_name"]; present {
-		text, valid := raw.(string)
-		if !valid || strings.TrimSpace(text) == "" {
-			return rollbackcontract.ErrTargetNotReversible
-		}
+	if !retainedTextRestorable("identity", source, "upn", "email", "sam_account_name", "aad_object_id", "sid",
+		"privilege_level", "mfa_state", "reset_status") {
+		return rollbackcontract.ErrTargetNotReversible
 	}
 	if raw, present := source["identity_state"]; present {
 		state, valid := raw.(string)
@@ -61,7 +65,7 @@ func (IdentityProvider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests [
 		}
 		sources[index] = source
 	}
-	current, err := loadEntityMergeStatesTx(ctx, tx, sqlshape.Literal(`SELECT record_id, identity_state, merged_into_record_id FROM identities WHERE record_id = ANY($1::uuid[])`), requests)
+	current, err := loadEntityMergeStatesTx(ctx, tx, sqlshape.Literal(identityMergeStatesSQL), restoreRequestRecordIDs(requests))
 	if err != nil {
 		return err
 	}
@@ -135,6 +139,8 @@ UPDATE identities i
 `, columns...)
 	return err
 }
+
+const identityMergeStatesSQL = `SELECT record_id, identity_state, merged_into_record_id FROM identities WHERE record_id = ANY($1::uuid[])`
 
 func identitySourceForRollbackValue(value map[string]any) (map[string]any, bool) {
 	if source, ok := objectMap(value, "source"); ok {

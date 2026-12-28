@@ -32,6 +32,10 @@ type mentionIdentity struct {
 	// creation marks the inverse of the Mention's create mutation, which
 	// deletes the Mention.
 	creation bool
+	// restoredResolution is the record the inverse leaves the Mention
+	// resolved to: the one its retained before value names when that value
+	// is resolved. The inverse of a creation leaves none.
+	restoredResolution *uuid.UUID
 }
 
 // mentionTarget is one target with what its checks found.
@@ -81,6 +85,9 @@ func prepareMentionTargetsTx(ctx context.Context, tx pgx.Tx, targets []rollbackc
 		prepared[index].descriptor = rollbackcontract.TargetDescriptor{
 			AffectedRecordIDs:     []uuid.UUID{identity.sourceRecordID},
 			SingleEntryCompanions: companions,
+		}
+		if identity.restoredResolution != nil {
+			prepared[index].descriptor.LiveReferenceRecordIDs = []uuid.UUID{*identity.restoredResolution}
 		}
 		mentionIDs = append(mentionIDs, identity.mentionID)
 	}
@@ -340,9 +347,13 @@ func parseMentionTarget(target rollbackcontract.NonRowTarget) (mentionIdentity, 
 	if err != nil {
 		return mentionIdentity{}, rollbackcontract.ErrTargetNotReversible
 	}
-	return mentionIdentity{mentionID: value.MentionID, sourceRecordID: value.SourceRecordID,
+	identity := mentionIdentity{mentionID: value.MentionID, sourceRecordID: value.SourceRecordID,
 		sourceFieldKey: value.SourceFieldKey, entityType: value.EntityType,
-		status: value.ResolutionStatus, rowVersion: value.RowVersion, creation: creation}, nil
+		status: value.ResolutionStatus, rowVersion: value.RowVersion, creation: creation}
+	if !creation && value.ResolutionStatus == "resolved" {
+		identity.restoredResolution = value.ResolvedRecordID
+	}
+	return identity, nil
 }
 
 // validateResolvedTargetsTx checks that each retained resolution is complete

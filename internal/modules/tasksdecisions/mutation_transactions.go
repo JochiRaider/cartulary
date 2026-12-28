@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	tasksource "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/source"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
 )
@@ -22,7 +23,7 @@ func (f *MutationFacade) refreshRowTx(ctx context.Context, tx pgx.Tx, viewSchema
 	case DecisionsViewSchemaID:
 		return f.projectionRows.RefreshDecisionTx(ctx, tx, recordID)
 	default:
-		return &ValidationError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
+		return &ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
 	}
 }
 
@@ -38,7 +39,7 @@ func (f *MutationFacade) loadProjectionRowTx(
 	case DecisionsViewSchemaID:
 		return f.projectionRows.LoadDecisionTx(ctx, tx, recordID)
 	default:
-		return nil, &ValidationError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
+		return nil, &ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
 	}
 }
 

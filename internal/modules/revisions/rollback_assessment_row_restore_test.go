@@ -133,8 +133,9 @@ SELECT to_jsonb(a)::text || ' row_version=' || r.row_version::text
 	if got := stringScalar(t, harness.DB, `SELECT subject_record_id::text FROM assessments WHERE record_id = $1`, assessment); got != loser.String() {
 		t.Fatalf("merge rollback left the assessment on %s, want the loser %s", got, loser)
 	}
-	if got := version(assessment); got != 2 {
-		t.Fatalf("merge rollback left the assessment at row version %d, want 2", got)
+	// The merge advanced the assessment to row version 2 and its rollback to 3.
+	if got := version(assessment); got != 3 {
+		t.Fatalf("merge rollback left the assessment at row version %d, want 3", got)
 	}
 	requireNoWholeRowRestore("after the merge's rollback")
 }

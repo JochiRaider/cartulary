@@ -3,6 +3,7 @@ package revisions
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -38,12 +39,22 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 
 	admissions := make(map[string][]targetAdmission)
 	wholeRowRestore := make(map[string]WholeRowRestore)
+	changeSetBound := make(map[string][]string)
 	for _, contribution := range contributions {
 		for _, record := range contribution.Records {
 			if record.WholeRowRestore != WholeRowRestoreLegal && record.WholeRowRestore != WholeRowRestoreNotLegal {
 				return nil, fmt.Errorf("%w: record type %q whole-row restore", ErrInvalidTargetSemantics, record.RecordType)
 			}
 			wholeRowRestore[record.RecordType] = record.WholeRowRestore
+			if len(record.ChangeSetBoundMembers) != 0 {
+				// Each name is given once and exactly as the snapshot source
+				// spells it.
+				declared := slices.Sorted(slices.Values(record.ChangeSetBoundMembers))
+				if !slices.Equal(declared, sortedUniqueStrings(declared)) {
+					return nil, fmt.Errorf("%w: record type %q change-set-bound members", ErrInvalidTargetSemantics, record.RecordType)
+				}
+				changeSetBound[record.RecordType] = declared
+			}
 			admissions["record"] = append(admissions["record"], targetAdmission{
 				sourceOwnerID:    "record_source_owner",
 				dispatchClass:    rollbackcontract.DispatchRow,
@@ -119,7 +130,26 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 			}
 		}
 	}
+	catalog.changeSetBound = compileChangeSetBound(catalog, changeSetBound)
 	return catalog, nil
+}
+
+func compileChangeSetBound(catalog *TargetSemanticsCatalog, byRecordType map[string][]string) changeSetBoundCatalog {
+	bound := changeSetBoundCatalog{byRecordType: byRecordType}
+	recordTypes := make([]string, 0, len(byRecordType))
+	for recordType := range byRecordType {
+		recordTypes = append(recordTypes, recordType)
+	}
+	sort.Strings(recordTypes)
+	for _, recordType := range recordTypes {
+		bound.targetKinds = append(bound.targetKinds, catalog.rowTargetKinds(recordType)...)
+		for _, member := range byRecordType[recordType] {
+			bound.recordTypes = append(bound.recordTypes, recordType)
+			bound.members = append(bound.members, member)
+		}
+	}
+	bound.targetKinds = sortedUniqueStrings(bound.targetKinds)
+	return bound
 }
 
 func normalizeTargetRequirement(requirement targetSemanticsRequirement) (targetSemanticsRequirement, error) {

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
@@ -113,7 +114,7 @@ func TestOwnerMutationAdmissionDistinguishesKnownNonWritableAndUnknownFields(t *
 			if got, present := admissionErr.Field(); !present || got != tc.wantDetailField {
 				t.Fatalf("detail field for %s = %#v, want %q", tc.fieldKey, got, tc.wantDetailField)
 			}
-			if got := admissionErr.ReasonCode(); got != "unsupported_field_key" {
+			if got := admissionErr.ReasonCode(); got != mutationreason.UnsupportedFieldKey {
 				t.Fatalf("reason for %s = %#v, want unsupported_field_key", tc.fieldKey, got)
 			}
 		})
@@ -331,14 +332,14 @@ func TestTaskDecisionRelationshipConfidenceRejected(t *testing.T) {
 		t.Run(tc.name+" create", func(t *testing.T) {
 			if _, admissionFailure := tasksdecisions.AdmitCreateJSON(tc.viewSchemaID, testMembers(tc.createBody)); admissionFailure == nil {
 				t.Fatalf("expected create confidence on %s to fail", tc.fieldKey)
-			} else if admissionFailure.ReasonCode() != "invalid_value" {
+			} else if admissionFailure.ReasonCode() != mutationreason.InvalidValue {
 				t.Fatalf("unexpected create error for %s: %#v", tc.fieldKey, admissionFailure)
 			}
 		})
 		t.Run(tc.name+" patch", func(t *testing.T) {
 			if _, admissionFailure := tasksdecisions.AdmitPatchJSON(testMembers(tc.patchBody)); admissionFailure == nil {
 				t.Fatalf("expected patch confidence on %s to fail", tc.fieldKey)
-			} else if admissionFailure.ReasonCode() != "invalid_value" {
+			} else if admissionFailure.ReasonCode() != mutationreason.InvalidValue {
 				t.Fatalf("unexpected patch error for %s: %#v", tc.fieldKey, admissionFailure)
 			}
 		})
@@ -434,7 +435,7 @@ func TestTaskOwnerNullClearRejectedAtDecoder(t *testing.T) {
 	clear := `{"view_schema_id":"cartulary.view.task_requests.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"task.owner_user_id","value":null}]}`
 	if _, admissionFailure := tasksdecisions.AdmitPatchJSON(testMembers(clear)); admissionFailure == nil {
 		t.Fatalf("expected task owner null clear to fail")
-	} else if admissionFailure.Field() != "task.owner_user_id" || admissionFailure.ReasonCode() != "field_not_nullable" {
+	} else if admissionFailure.Field() != "task.owner_user_id" || admissionFailure.ReasonCode() != mutationreason.FieldNotNullable {
 		t.Fatalf("unexpected task owner null clear failure: %#v", admissionFailure)
 	}
 }

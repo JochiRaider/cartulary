@@ -20,7 +20,8 @@ import (
 // history-entry plans. A change set that cannot be reversed by kind is refused at a
 // cost that does not depend on its size. One that can costs a light row per
 // mutation, one envelope read, one currentness statement and one owner
-// description per non-row target kind. Retained row values were described when they
+// description per non-row target kind, and the reference rule's reads when an
+// inverse leaves a live reference. Retained row values were described when they
 // were appended, so their stored history record IDs stand for a fresh
 // description; the rollback itself still validates every value.
 func (e historyRollbackActionEvaluator) changeSetRollbackExecutableTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, reads *rollbackChangeSetReads) (bool, error) {
@@ -60,6 +61,21 @@ func (e historyRollbackActionEvaluator) changeSetRollbackExecutableTx(ctx contex
 	// when the rollback would find every target current.
 	if err := e.repository.ensureTargetsCurrentTx(ctx, tx, targets, true); err != nil {
 		if errors.Is(err, ErrRollbackPreconditionFailed) {
+			return false, nil
+		}
+		return false, err
+	}
+	// The rollback's own reference rule. The light rows hold no row values,
+	// so the retained value of a referenced record that the change set also
+	// restores is read here: none for most change sets, and the entities of a
+	// merge for its own.
+	references := finalLiveReferences(described, descriptions)
+	restored, err := e.repository.withRollbackTargetValuesTx(ctx, tx, e.repository.restoredReferenceRows(references, targets))
+	if err != nil {
+		return false, err
+	}
+	if err := e.repository.ensureLiveReferencesOpenTx(ctx, tx, references, restored); err != nil {
+		if rollbackEligibilityFailure(err) {
 			return false, nil
 		}
 		return false, err

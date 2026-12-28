@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
@@ -41,7 +42,7 @@ func exerciseArtifactRefusalPrecedence(t *testing.T, harness *storesupport.Store
 	requireMember := func(t *testing.T, err error) {
 		t.Helper()
 		var invalid *artifacts.ValidationError
-		if !errors.As(err, &invalid) || invalid.Field != owner || invalid.ReasonCode != "invalid_value" {
+		if !errors.As(err, &invalid) || invalid.Field != owner || invalid.ReasonCode != mutationreason.InvalidValue {
 			t.Fatalf("refusal = %v, want the member reference of %s", err, owner)
 		}
 	}

@@ -4271,6 +4271,144 @@ identifier, trailer, schema or typed contract changes. At adoption the
 vendored font manifest lists six files for the report deck, all of which the
 pinned packages provide, so the build copies no vendored face.
 
+The maintainer's 2026-12-27 answer "Adopt all three", given to the question
+"Adopt units EN-1, EN-2 and EN-3 into the Core as drafted?", adopts units EN-1,
+EN-2 and EN-3 of §14 of the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md). The message that
+asked the question showed the words of parts EN-1a, EN-2a and EN-3a and named
+the tracker sections that hold the criterion parts EN-1b, EN-2b and EN-3b. All
+six parts are adopted as drafted, and each adds words without replacing any.
+
+EN-1 states that a merge reverses only as a whole. Core 01 REQ-01-108 gains a
+second paragraph. It defines the merge lineage of a Host or Identity as its
+`merged_into_record_id` together with whether its state is `merged`. A
+`change_set` that changes a record's merge lineage reverses only as a whole: a
+`history_entry` request that names one of its entries fails with
+`rollback_precondition_failed` and `reason_code = entry_requires_change_set`,
+and history does not offer `history_entry` on the item. Whole-row restore does
+not change merge lineage: it is not legal for a Host or Identity revision whose
+retained merge lineage differs from the record's current one, history offers
+neither `row_restore` nor `revision_no` on the item, and a `row_restore`
+request that names it fails with `rollback_precondition_failed` and
+`reason_code = target_not_reversible`. A refused request leaves no mutation.
+Core 04 AC-412 gains one sentence that tests both refusals and the history
+offering.
+
+EN-2 states that a merge versions every record whose row it changes. The list
+of Core 01 REQ-01-191 gains two items after the item on the merge's
+`change_set`: the merge increments `row_version` on every first-class record
+whose row it changes, which are the survivor, the loser and each Assessment it
+repoints, soft-deleted or not, and it appends one `record_revisions` entry for
+each of those records. Core 04 AC-186 gains one clause: each repointed
+assessment advances one row version and gains one revision in the merge's
+`change_set`.
+
+EN-3 states the condition of Core 02 REQ-02-220 as a rule of rollback.
+REQ-02-220 gains a second paragraph: a live mention resolution or live link
+that an inverse writes does not name a Host or Identity that is in state
+`merged` once every inverse of the rollback is applied; the server rejects a
+rollback that would leave one, with `rollback_precondition_failed` and
+`reason_code=target_not_reversible` and no partial mutation; history does not
+offer the action; and the rollback of a merge's whole `change_set` is legal,
+because it returns the losing entity from state `merged` in the same
+transaction. Core 04 AC-412 gains one sentence that tests the refusal. Both
+sentences added to AC-412 follow its last clause, the sentence of EN-1 first.
+
+The units answer gaps G-6, G-7 and G-8 of the tracker. Temporary probes on the
+main line at commit `a95e59b84`, which §10 of the tracker names, showed each
+behavior for Hosts; Identity was not run. A whole-row restore of a merged Host
+to a revision from before its merge answered 200 and detached the Host from the
+merge while its repointed Assessment stayed on the survivor. After a merge and
+its rollback, a whole-row restore to the merge's revision answered 200 and left
+the Host in state `merged` with an Assessment naming it. A `history_entry`
+request on the merge's entry of either Host answered 200 when the loser had
+promoted no identifier. A merge left a repointed Assessment at its row version
+with no revision, a delete sent with the Assessment's version from before the
+merge answered 200, and three incidents with such a merge failed to import
+their own export. After a merge, the rollback of an earlier change that cleared
+a mention's resolution and the rollback of an earlier removal of a note
+association each answered 200 and left a live reference on the merged Host.
+
+Passages read beside EN-1 before it was applied, none of which changes. Core 01
+REQ-01-098 and Core 02 REQ-02-207 say what a legal whole-row restore writes,
+and the unit changes only which restores are legal. REQ-01-055 and Core 04
+AC-215 tie `revision_no` to that legality, and REQ-01-096 ties `history_entry`
+to current reversibility. REQ-01-054 governs `history_entry_ref`, on which the
+unit is silent. The rollback-precondition registry defines
+`entry_requires_change_set` for an item of a multi-target or destructive
+change, and REQ-01-104 counts merge among the destructive operations, so the
+200 answers above already departed from adopted text on one reading; the unit
+states the rule so that it rests on no reading. REQ-01-105 gives 404 to a
+target that history does not show and REQ-01-106 gives 409 to one that cannot
+be safely reversed. A retained revision that history does not offer for restore
+fits either, and the unit follows Core 02 REQ-02-265, which answers 409 for the
+like case of an Assessment; the other reading stays the maintainer's to choose.
+The recheck found no rule in Core 01 to Core 04 on the rollback of a rollback's
+own `change_set`, and the unit's rule covers one that changes merge lineage.
+
+The pre-adoption recheck read one more sentence beside EN-1. Core 01 REQ-01-665
+has a rollback that would recreate an identifier claim conflict fail with
+`reason_code=active_entity_identifier_conflict`, and a probe got that answer
+for the whole-row restore of a merged Host whose hostname the merge had
+promoted. Under EN-1 that restore is not legal whatever its claims, so it
+answers `target_not_reversible`, and the claim rule keeps every restore that
+stays legal.
+
+Passages read beside EN-2, none of which changes. Core 01 REQ-01-109 holds the
+same two clauses for rollback, and Core 04 AC-412 has a merge's rollback
+increment `row_version` on every affected first-class record. REQ-01-351
+forbids advancing the source version of a dependent for protection or
+projection refresh alone; an Assessment's subject is a member of its own row,
+and Table 3.3.5.0-A already counts a repointed record among those the merge
+mutates directly. Core 02 REQ-02-238 already has each revision's before
+snapshot equal the after snapshot of the one before, and the
+`revisions.history_reconstruction` row of Core 01 REQ-01-701 has the chain's
+terminal state equal the record's current row. A merge that repoints an
+Assessment without a revision breaks the second at once and the first at the
+Assessment's next revision; that is why the imports above failed, and the unit
+adds only the clauses that REQ-01-191 lacked. REQ-01-194 and REQ-01-351 already
+have a merge refresh and publish the dependent rows whose counts it changes, so
+the stale link count that a probe found on a note after a merge is a departure
+from adopted text and has no unit. Core 02 REQ-02-066 keeps a repointed
+soft-deleted Assessment soft-deleted, and the unit advances its version while
+it is deleted, as the merge's rollback does. REQ-01-193 and the merge response
+do not change, and the Core fixes no `operation` value for a merge's revision.
+
+Passages read beside EN-3, none of which changes. Core 02 REQ-02-273 refuses a
+fresh link to a merged endpoint and Core 01 REQ-01-212 a fresh resolution to a
+merged target; an inverse is neither. Core 02 REQ-02-233 and REQ-02-265 answer
+`target_not_reversible` when a retained reference names a target that is no
+longer admissible, and the unit follows them; `dependent_later_changes` is the
+nearest other reason. Core 04 AC-384 keeps a history item that is no longer
+reversible in the list with no action, which is what a caller sees. REQ-02-169
+keeps a soft-deleted link reconstructible through history and rollback, and it
+stays so once the merge is rolled back. REQ-02-265 gives inverse planning to
+source owners and has generic Revisions code branch only on `row` versus
+`non_row`, so the unit states the outcome and no mechanism. The unit names the
+two kinds of reference that REQ-02-220 names. It does not name tags or
+Assessment subjects, which REQ-02-066 also has a merge repoint: no view gives a
+Host or Identity a tags field, and since AS-8 an Assessment has no whole-row
+restore.
+
+The pre-adoption recheck read one more sentence beside EN-3. The first sentence
+of Core 01 REQ-01-107 has a single-entry rollback succeed when later committed
+changes are unrelated to the same mutation target, and a merge does not touch a
+mention whose resolution was cleared before it. The unit refuses that rollback
+as REQ-02-233 refuses an inverse whose retained Decision reference is no longer
+admissible and as REQ-01-665 refuses one that would recreate a claim conflict:
+under REQ-01-106 a target that cannot be safely reversed against current
+authoritative state fails with `rollback_precondition_failed`. REQ-01-107 is
+not reworded.
+
+The units add no migration and no repair. An Assessment that an earlier merge
+repointed keeps its broken revision chain, which decision D-8 of the tracker
+holds, and a reference that already names a merged record is not moved. No
+requirement or acceptance-criterion identifier, heading, trailer, registry row,
+typed contract, document version or Appendix F row changes. At adoption the
+main line at commit `a95e59b84` meets none of the three units, by the probes
+above. Workstreams WS-6, WS-7 and WS-8 of the tracker hold the changes, and
+none has started.
+
 The maintainer's 2026-12-27 instruction "adopt AL-1a (font manifest digest) and
 AL-12 (text drawn without variation selectors)" adopts part AL-1a of unit AL-1
 and unit AL-12, in sections 7.11 and 7.12 of the [report builder authoring
@@ -4423,6 +4561,142 @@ of invariant meanings of REQ-01-640:
 
 > The subject is a same-incident host or identity of the admitted type;
 
+The maintainer's 2026-12-28 instruction "Adopt IN-1 and start WS-2" adopts unit
+IN-1 of §16.3 of the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md) as drafted. The
+other units of §16 of that tracker are drafts and are not adopted.
+
+IN-1 replaces the first paragraph of Core 01 REQ-01-061. Indicator and
+Assessment row-create receipts have one comparison, the normalized comparison:
+a receipt compares the normalized admitted create fields, excluding
+`client_txn_id` and route scope members, and the server does not infer an
+original request from a returned record or from current canonical state. The
+paragraph no longer requires a second comparison for Indicator receipts written
+with an earlier digest, and it no longer names the conflict answer of a request
+variant that fails that comparison. The sentence that AS-3 added for Assessment
+receipts is folded into the first sentence. The second and third paragraphs of
+the requirement do not change.
+
+The unit answers gap G-2 of the tracker. The replaced paragraph required of
+Indicators a comparison that no code makes. By reading, the create service
+computes one digest over the normalized create fields and answers
+`client_txn_conflict` when the stored digest differs, and no production file of
+the module holds another create comparison. One test seeds a receipt with a
+fixed digest and shows that one request conflicts with it, which every request
+would.
+
+Passages read beside IN-1, none of which changes. Core 01 REQ-01-717 gives
+`client_txn_conflict` to a request that reuses a transaction identifier with a
+different normalized request, and REQ-01-718 defines the exact replay. The
+third paragraph of REQ-01-061 states the normalized request of every row
+create. Its second paragraph keeps, for Assessment, the rule that a receipt
+with an unsupported comparison version fails closed. No acceptance criterion
+restates the removed rule: a sweep of the tracked Markdown files under `docs`,
+with white space normalized, found its wording in the replaced paragraph, in
+earlier records of this appendix, which stay as history, and in handoff
+trackers, and nowhere else.
+
+The recheck before adoption reads one consequence, which the code already has.
+A stored receipt whose digest an earlier comparison wrote equals the digest of
+no request, so every request that reuses its transaction identifier answers
+`client_txn_conflict`, the original request included. The unit adds no
+migration and no repair of stored receipts.
+
+The unit changes no requirement or acceptance-criterion identifier, heading,
+trailer, registry row, typed contract, document version or Appendix F row. At
+adoption the code meets it, by the reading above. Workstream WS-2 of the
+tracker takes the fixed-digest seed out of the test. The replaced paragraph is
+quoted after this record.
+
+Replaced in Core 01 by IN-1, the first paragraph of REQ-01-061:
+
+> Indicator row-create receipts written with legacy admitted-request digests MUST
+> retain their original comparison, including the transaction key and the
+> submitted identity representation. New receipts MUST
+> compare normalized admitted create fields, excluding `client_txn_id` and route
+> scope members. Implementations MUST retain legacy comparison alongside the new
+> comparison without rewriting receipts. They MUST NOT infer an original request
+> from its returned record or current canonical state. A historical request
+> variant that fails the legacy comparison MUST fail with `client_txn_conflict`.
+> This exception does not relax current request admission or security checks.
+> Assessment row-create receipts have one comparison, the normalized comparison,
+> whose Assessment rules the next paragraph states.
+
+The maintainer's 2026-12-28 answer "Yes, adopt rv1", given to the question
+whether unit RV-1 is adopted into Core 01, Core 02 and Core 04, adopts unit
+RV-1 of §16.7 of the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md), with one clause
+withheld by the recheck before adoption. The other units of §16 of that tracker
+that are still drafts are not adopted.
+
+RV-1a adds two sentences to Core 01 REQ-01-098. No rollback target kind changes
+a record's soft-delete state, which the Records envelope holds. A revision
+retained while the record was soft-deleted is a whole-row restore target on the
+same terms as any other revision of that record once the record is live again,
+and restoring it writes the retained row-backed fields and leaves the record
+live. RV-1b adds one sentence to Core 02 REQ-02-207, which restates that
+requirement: soft-delete state is not a row-backed field, and REQ-01-098 states
+what a whole-row restore does with such a revision. RV-1c adds one clause to
+Core 04 AC-217, after its clause on `row_restore`: such a revision is a
+`row_restore` target on the same terms as any other once the record is live
+again, and restoring it leaves the record live.
+
+The unit answers gap G-5 of the tracker. A run on fixtures before the unit was
+drafted showed the behavior it states: once a deleted record is live again, a
+`row_restore` request that names the revision its delete appended answers 200,
+writes the values held at deletion and leaves the record live, and while the
+record is deleted its history items carry no `revision_no`. No
+client-observable answer changes. Workstream WS-5 of the tracker adds the test.
+
+Withheld by the recheck before adoption: the clause "and only delete and
+restore write it (REQ-01-078)", which closed the first sentence of RV-1a as
+drafted. It is not exact. An Incident Bundle import writes the soft-delete
+state of each record it creates: Core 01 REQ-01-701 requires of every imported
+Records envelope, "including a soft-deleted record", a retained row-revision
+chain. By reading the code, the envelope's soft-delete state has two writers,
+the delete and restore of REQ-01-078 and that import. The rule of the sentence
+does not rest on the clause. Whether a corrected clause is added is the
+maintainer's decision; the tracker holds the question.
+
+Passages read beside RV-1, none of which changes. Core 01 REQ-01-078 has delete
+set and restore clear the record envelope soft-delete state, and has restore
+refuse to stand in for rollback. REQ-01-101 still answers a rollback request
+against a currently soft-deleted record with `record_deleted_use_restore`, and
+REQ-01-055 with Core 04 AC-215 still gives an item `revision_no` only when
+whole-row restore is legal for it. REQ-01-105 and REQ-01-106 assign the 404 and
+409 answers and are not touched. Core 02 REQ-02-275 has rollback refuse a
+record creation, so no target kind removes a record by reversing its creation.
+"On the same terms as any other revision" keeps the two adopted exceptions: an
+Assessment has no whole-row restore (Core 02 REQ-02-265), and a Host or
+Identity revision with another merge lineage is not a legal target (Core 01
+REQ-01-108). The Assessment sentence of REQ-02-265, that its restoration
+"changes neither `deleted_at` nor `deleted_by_user_id`", and the sentence of
+REQ-02-066 that a merge's rollback leaves a repointed Assessment's deletion
+state unchanged, are instances of the new sentence.
+
+The sentence speaks of a record's soft-delete state, which the Records envelope
+holds. Targets that are not records keep deletion columns of their own, and
+rollback does change those: REQ-02-265 has a retained `rollback` set
+`deleted_at` on a preserved identifier and toggle it on an alias, and Core 04
+AC-474 has rollback tombstone a created Indicator child. None of these is a
+record's soft-delete state. A sweep of the tracked Markdown files under `docs`,
+with white space normalized, for sentences on who writes deletion state and on
+restoring or rolling back a deleted record found no restatement that the unit
+contradicts.
+
+The unit does not say whether the mutation entries that a delete or a restore
+appends are offered for rollback. Its first sentence excludes one answer to
+that question, the one in which rolling back a restore deletes the record
+again.
+
+The unit changes no requirement or acceptance-criterion identifier, heading,
+trailer, registry row, typed contract, document version or Appendix F row, and
+it removes or rewords no adopted word: each part adds words after adopted
+words. The three passages it extends are older than this ledger, so no earlier
+row gains a later-records entry. At adoption the code meets it, by the run
+above and by reading: one statement writes the soft-delete state of an existing
+record, and only the delete and restore service calls it.
+
 The maintainer's 2026-12-28 instruction "Yes, adopt AL-5" adopts unit AL-5,
 parts AL-5a to AL-5c, in section 7.14 of the [report builder authoring
 libraries tracker](../handoffs/report-builder-authoring-libraries-tracker.md).
@@ -4480,6 +4754,523 @@ document's typed contract changes with the build. At adoption the main line at
 commit `d2a394a3c` stores the earlier form and does not meet this text. The
 build, workstream WS-8 of the tracker, and section 7.14 are on the branch
 `rb-authoring-ws8-text-form`, uncommitted and not merged.
+
+The maintainer's 2026-12-28 answer "Yes, adopt units HI-1 and HI-2 into Core
+01, so that you can start WS-4", given to the question whether units HI-1 and
+HI-2 are adopted into Core 01, adopts both units of the [cross-owner residual
+gaps tracker](../handoffs/cross-owner-residual-gaps-tracker.md), §16.5 and
+§16.6. Unit HI-1 stood in Core 01 since 2026-12-13 as two proposed blocks,
+after REQ-01-323 and REQ-01-326. Unit HI-2 has seven parts, HI-2a to HI-2g,
+adopted together. The other units of §16 of that tracker that are still drafts
+are not adopted.
+
+HI-1 binds the eight clearable text fields of the Hosts and Identities sheets
+to a string contract. In REQ-01-323 the writable-field entries of
+`host.location`, `host.os_platform`, `host.business_owner`, `host.criticality`
+and `host.containment_status`, and in REQ-01-326 those of
+`identity.privilege_level`, `identity.mfa_state` and `identity.reset_status`,
+each gain "`string_contract_id=single_line_title_v1`; `clearable=true`;" before
+the entry's conflict resolution class. The two proposed blocks are removed from
+Core 01, and the words they said to insert are adopted as they stood.
+
+The blocks also stated what follows from the binding and why, and this record
+keeps both. Each binding is optional, so under REQ-01-488 and REQ-01-490
+explicit JSON `null` and text that normalizes to empty compare equal and clear
+the field to authoritative `null` on create, patch, same-field conflict
+resolution and clipboard paste, and on create the field stays unset. The
+maintainer decided that clear rule on 2026-12-13 and the code applies it.
+REQ-01-487 and REQ-01-310 require every human-authored writable string field
+entry to declare a `string_contract_id`, and the eight entries declared none.
+`single_line_title_v1` normalizes as admission does for these fields (Unicode
+NFC, trimmed Unicode whitespace, interior whitespace preserved, every C0 or C1
+control rejected), and `task.workstream`, also an optional short label, is
+bound the same way. The contract's bound is new for these fields: 512 Unicode
+scalar values after normalization.
+
+HI-2a adds one contract to the closed registry of Core 01 §18, as the new
+requirement REQ-01-495a after REQ-01-495. `entity_identifier_text_v1` is the
+Host and Identity identifier text contract. It applies the NFC, trim,
+interior-whitespace and C0/C1 rules of `display_name_line_v1` and admits at
+most 256 Unicode scalar values after normalization, and stored text keeps its
+case. Exact-match comparison, reuse and the active claim use the Core 02
+REQ-02-270 normalizer of the field's identifier class and not this contract,
+text which that normalizer rejects is invalid, and `null` or normalized-empty
+input is invalid. The unit left the identifier and the trailer to adoption. The
+identifier follows the lettered form of REQ-01-478a. The trailer is `Profiles:
+base` and `Verified by: AC-118`, the criterion that has every human-authored
+writable string field declare the correct binding and has required scalar
+fields reject `null` and normalized-empty input.
+
+HI-2b, HI-2d and HI-2f add `string_contract_id=entity_identifier_text_v1` to
+the writable-field entries of `host.hostname` in REQ-01-323 and of
+`identity.upn` and `identity.sam_account_name` in REQ-01-326. HI-2e adds
+`string_contract_id=email_address_v1` to the entry of `identity.email`, the
+binding its typed view contract already carried. HI-2c and HI-2g each add one
+bullet after the party-reference bullet of the two requirements: `host.fqdn`
+and `host.aad_device_id`, and `identity.aad_object_id` and `identity.sid`, are
+default-hidden identifier fields that accept a value on create only and are
+read-only afterwards, bound to the new contract.
+
+Passages read beside HI-2, none of which changes. REQ-01-487 has every writable
+human-authored string surface bind one contract of the closed registry; a value
+typed on create is such a surface, which is why the four create-only fields are
+in the unit. Core 02 REQ-02-270 keeps "create/patch request normalization"
+apart from identifier comparison, so the stored text has a contract of its own
+and comparison stays where it is. The new contract and `email_address_v1` leave
+an admitted value as admission normalizes it today, so the normalized form of
+an admitted request does not change. Core 02 REQ-02-060 names the eight
+identifier classes, and REQ-01-310 has create-only identifiers stay immutable
+after first commit and has fields not declared writable read-only. The typed
+view contracts mark the seven fields of HI-2 and `identity.email` not
+clearable: an identifier once set is replaced, not cleared.
+
+At adoption the code does not yet meet the two units. By reading, admission
+applies the shared single-line rule to these fields with no length bound and
+applies no email rule to `identity.email`, and a run on fixtures before the
+units were drafted stored 20,000 scalars in `host.location`. Also by reading,
+an identifier value that holds a Unicode format character is stored and forms
+no claim, because both projections of the REQ-02-270 normalizer reject it and
+claim maintenance passes over a rejected value; the fifth rule of REQ-01-495a
+makes such a value invalid in the seven fields bound to it. Workstream WS-4 of
+the tracker builds the two units, and a client then sees `invalid_value` for a
+value that fails its field's contract. No stored value is rewritten.
+
+Three points the units do not settle, and the tracker holds them. First,
+`identity.email` binds `email_address_v1`, whose last rule clears
+normalized-empty input to `null`, while its typed view contract makes the field
+not clearable, and the rule of REQ-01-495a on text which the REQ-02-270
+normalizer rejects does not reach a field bound to another contract. A part
+that states both for the email entry is drafted in the tracker and is not
+adopted. Second, `email_address_v1` admits 320 Unicode scalar values and
+`display_name_line_v1` admits 256, and Core 02 REQ-02-061 lets a created record
+take a display name derived from an identifier, so no adopted sentence says
+what a create does when the derived name is longer than the display-name bound.
+Third, no source in the repository says what length a UPN in incident data
+needs; the bound of 256 keeps a display name derived from such an identifier
+inside `display_name_line_v1`.
+
+The units change no existing requirement or acceptance-criterion identifier,
+heading, trailer, registry row, typed contract or document version, and they
+remove no adopted sentence. One requirement identifier is new, REQ-01-495a: the
+documentation lint counts 1644 requirements where it counted 1643 and 11673
+requirement and criterion pairs where it counted 11672, with no finding, and it
+added the requirement's row to Appendix F §F.4. A sweep of the tracked Markdown
+files under `docs`, with white space normalized, found no list of the string
+contracts outside §18 and no restatement of the changed entries. No earlier
+ledger row adopted the entry lines these units change, so none gains a
+later-records entry.
+
+The maintainer's 2026-12-28 answer "Yes, adopt parts HI-2h and HI-2i into Core
+01 and Core 02", given to the question whether those two parts are adopted,
+adopts parts HI-2h and HI-2i of the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md), §16.6. Both were
+drafted after units HI-1 and HI-2 were adopted earlier the same day, when
+building those units showed two sentences that the adopted text did not hold.
+They settle the first two of the three points which the record of HI-1 and HI-2
+left open. The third, the length a UPN in incident data needs, stays open, and
+the other drafts of §16 of that tracker are not adopted.
+
+HI-2h replaces the writable-field entry of `identity.email` in Core 01
+REQ-01-326. Where the entry said "`string_contract_id=email_address_v1`;" it
+says "`string_contract_id=email_address_v1` as a required binding: explicit
+`null`, a value that normalizes to authoritative `null` under that contract,
+and text that the Core 02 REQ-02-270 `email` normalizer rejects are invalid;".
+The rest of the entry is unchanged. The part states what the typed view
+contract and the code already did: the contract marks the field not clearable,
+and admission refuses `null` and empty text in it.
+
+Passages read beside HI-2h, none of which changes. REQ-01-488 opens "Unless a
+bound contract below explicitly says otherwise" and has a required binding
+reject explicit JSON `null` and a supplied string that normalizes to empty,
+while the last rule of `email_address_v1` in REQ-01-497 has normalized-empty
+input clear to `null`; the entry as HI-2e adopted it therefore read as a
+binding that clears. The words follow two adopted sentences of Core 01: the
+`reason` member that binds `reason_note_v1` "as a required binding", and the
+login `username`, where a supplied value "that normalizes to authoritative
+`null` under `email_address_v1`" fails. REQ-01-310 has a required scalar field
+reject explicit `null` and a value that normalizes to empty on create and
+patch, REQ-01-488 keeps omission on patch as unchanged, Core 03 REQ-03-147 has
+an explicit empty pasted cell reach the destination's required-value contract,
+and Core 04 AC-118, which the trailer of REQ-01-326 names, states the
+rejection. The last clause carries to this field the rule that REQ-01-495a
+states for the seven identifier fields bound to `entity_identifier_text_v1`:
+Core 02 REQ-02-270 names `email` among its eight classes and its normalizer
+rejects any Unicode `Cc` or `Cf` scalar, so text that cannot form a claim key
+is not stored. HI-2h says nothing of comparison. REQ-02-270 governs exact-match
+comparison for the `email` class, and whether its lowercase map and the
+comparison rule of `email_address_v1` agree for every scalar was not examined.
+
+HI-2i adds two sentences to the end of the second paragraph of Core 02
+REQ-02-061, after "A display name derived from another identifier applies only
+to a record the request creates.": "A derived display name MUST satisfy
+`display_name_line_v1`. A request whose derived display name does not MUST be
+rejected as an invalid value of the record's display-name field." Before it no
+adopted sentence said what happens when the derived name is longer than a
+display name may be. `email_address_v1` admits 320 Unicode scalar values and
+`display_name_line_v1` admits 256, and every other Host and Identity identifier
+field is bound to 256, so only an Identity request that supplies no display
+name and derives its name from an email of 257 to 320 scalars meets the rule.
+Cutting the name would change what the user supplied without saying so, and a
+name over its bound is what the bound exists to prevent, so the request is
+refused; a request that supplies its own display name beside such an email is
+accepted.
+
+Passages read beside HI-2i, none of which changes. REQ-01-323 and REQ-01-326
+bind `host.display_name` and `identity.display_name` to `display_name_line_v1`,
+and REQ-01-495a bounds the other identifier fields at 256. The trailer of
+REQ-02-061 is unchanged; none of the criteria it names states the new rule, and
+no acceptance criterion is added. A sweep of the tracked Markdown files under
+`docs`, with white space normalized, found a derived Host or Identity display
+name stated only in REQ-02-061 and in the records of this appendix, and found
+no sentence that says which identifier the name is taken from. The code takes
+the first present of `host.hostname`, `host.fqdn` and `host.aad_device_id`, and
+of `identity.upn`, `identity.email`, `identity.sam_account_name`,
+`identity.sid` and `identity.aad_object_id`; that order stays unstated.
+
+The recheck before applying found one reading that the notes of the draft had
+not stated, and the words stand. The notes spoke of a create being refused. The
+sentence binds a request, and the code checks the derived name where it checks
+the minimum create signal of REQ-01-323 and REQ-01-326: when the request is
+admitted, before the server looks for a record to reuse. A request whose
+derived display name breaks the contract is therefore refused also when it
+would have reused an existing record and left that record's display name alone.
+Read so, the rule depends on the request alone, as the minimum create signal
+does, and a client can apply it before it sends. The narrower rule, a refusal
+only when the request creates a record, would need other words and a later
+check, and it is the owner's to choose.
+
+The code met both parts before they were adopted, and no code changes with
+them. Workstream WS-4 of the tracker built units HI-1 and HI-2 earlier the same
+day. For HI-2h, the unit tests of the scalar rule that JSON values, pasted
+cells and imported values share refuse in `identity.email` explicit `null`,
+empty text, a value of 321 scalars, four texts that are not an email and a text
+that holds a format character. For HI-2i, a unit test refuses an Identity
+request with an email of 257 scalars and no display name on
+`identity.display_name` with `invalid_value`, accepts one with an email of 256
+scalars and one that supplies a display name beside the long email, and shows
+that an import refuses the row with `invalid_text` on the same field; a test
+through the create route answers `400 invalid_mutation_payload` with
+`invalid_value` on `identity.display_name` for an email of 258 scalars and
+stores the name derived from one of 256. The derived-name check, the email rule
+and the claim rule were each switched off once, and a test failed each time.
+The refusal of a request that would reuse a record was read in the code and not
+run, and so was the paste route.
+
+The parts change no requirement or acceptance-criterion identifier, heading,
+trailer, registry row, typed contract or document version, and they remove no
+adopted rule: HI-2h replaces one entry line with a longer one, and HI-2i adds
+two sentences. The documentation lint counts 1644 requirements, 710 criteria
+and 11673 requirement and criterion pairs, as it did before, with no finding,
+and it left Appendix F as it was. A sweep of the tracked Markdown files under
+`docs`, with white space normalized, found the `identity.email` entry restated
+nowhere outside REQ-01-326. Two ledger rows gain a later-records entry:
+"Cross-owner residual gaps HI-1 and HI-2", whose part HI-2e adopted the entry
+line that HI-2h replaces, and "Display names under host and identity reuse",
+which adopted the paragraph that HI-2i extends.
+
+The maintainer's 2026-12-28 answer "Do step 1, then stop: Adopt unit HI-3
+(parts HI-3a, HI-3b, HI-3c) into Core 01 and Core 02", given to the question
+whether the unit is adopted in the drafted words, adopts unit HI-3 of the
+[cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md), §16.12. The unit
+was drafted the same day. Units HI-1 and HI-2 had bound a string contract to
+each of the eighteen Host and Identity text fields, and the routes, clipboard
+paste and row import applied those contracts. Three paths that take a stored
+row as it is did not, and no adopted sentence said that they do: Incident
+Bundle import, the validation of a retained snapshot, and rollback. The
+alternative put with the question, which leaves the identifier members of
+merged and deleted records out of the rule, is not adopted, and neither are the
+other drafts of §16 of that tracker.
+
+HI-3a adds one paragraph to Core 01 REQ-01-666, after the paragraph on alias
+and preserved-identifier deletion clocks. It names the nine text members of a
+Host row and the nine of an Identity row of an Incident Bundle, and has each
+"already be the value that admission stores under the string contract
+REQ-01-323 or REQ-01-326 binds to the field whose key is the record type and
+the member name: JSON `null`, or non-empty text that the contract admits and
+leaves unchanged and that, for an identifier member, the Core 02 REQ-02-270
+normalizer of the field's class accepts". The paragraph adds that
+`display_name` is never `null` and that the rule holds whatever the record's
+state, and it ends: "A member that fails it fails
+`entities.source_identity_admitted`; import MUST NOT trim, compose, clear or
+otherwise repair it." Before it the requirement gave the two files their exact
+members and the forms of UUIDs, timestamps and integers, and gave no form for a
+text member.
+
+HI-3b replaces the first row of the invariant table of the same requirement.
+The exclusive acceptance rule of `entities.source_identity_admitted` ended
+"timestamps use the declared canonical form, and collection deletion does not
+predate creation." It now ends "timestamps use the declared canonical form,
+collection deletion does not predate creation, and every Host and Identity text
+member is the value its field's string contract stores." The table assigns
+every defect to one invariant, so it names the defect that HI-3a adds.
+
+HI-3c adds one paragraph to Core 02 REQ-02-265, after the paragraph on Party
+snapshots. For Host and Identity snapshots, each of the nine text members of
+`source` that Core 01 REQ-01-666 names for the record type is "the value that
+requirement admits for the same member of a bundle row: `null` only where the
+member is nullable, never empty text, and text that the string contract of its
+field stores unchanged". That clause carries the whole rule of HI-3a, the class
+normalizer of an identifier member included, and no other rule of REQ-01-666.
+Snapshot admission and pure retained-source validation apply it "whatever the
+retained state, without trimming, composing or clearing a retained value", and
+Host and Identity rollback applies it "to every text member of the retained
+source it restores; a member that fails it MUST reject the inverse with
+`target_not_reversible` and no partial mutation". Before it REQ-02-265 had a
+paragraph for Indicator, Assessment, Artifact, Timeline, Evidence and Party
+snapshots and none for Host or Identity snapshots.
+
+Passages of Core 01 read beside HI-3a and HI-3b, none of which changes.
+REQ-01-666 opens by saying that import "MUST NOT repair, skip, merge, default,
+or normalize input"; HI-3a says what an unrepaired text member is. Its last
+paragraph has Prepare perform "row-local checks" and "normalization
+recomputation": the contract is applied to a member so that the result can be
+compared with it, and the member is not replaced. REQ-01-639 says
+"Owner-declared normalization is permitted only when its adopted contract
+expressly admits normalization into acceptance", and HI-3a admits none.
+REQ-01-488 has the base profile not "preserve the empty string as a distinct
+authoritative value for any field bound to a clear-to-null string contract",
+hence `null` and never empty text in a cleared member. REQ-01-495a keeps "the
+normalized text without case-folding" in storage and makes invalid "text that
+the REQ-02-270 normalizer of the field's class rejects", so HI-3a asks the
+class normalizer to accept an identifier member and does not ask it to leave
+the member unchanged. REQ-01-425, with Core 04 AC-165 and AC-488, promises a
+round trip between deployments; an export holds what admission stored, so it
+meets the rule. Core 04 AC-559, the one criterion that the trailer of
+REQ-01-666 names, has "Every declared Entities bundle invariant" hold a
+negative fixture, and HI-3 declares no invariant.
+
+Passages read beside HI-3c, none of which changes. The Indicator and Assessment
+paragraphs of REQ-02-265 have rollback validate the retained source "through
+the same intrinsic source validator used by snapshot admission", and three
+other sentences of Core 02 word a refusal as HI-3c does: "MUST reject the
+inverse with `target_not_reversible` and no partial mutation". Those two
+paragraphs also forbid restoring from a source that lacks members. HI-3c does
+not: it speaks of the members of the retained source that rollback restores,
+and whether a Host or Identity rollback is to refuse a source that lacks
+members stays open. Core 01 REQ-01-105 to REQ-01-107 and the registry of
+rollback reasons were read for the answer that HI-3c names;
+`target_not_reversible` is the registered reason for a target that exists and
+cannot be safely reversed. The trailer of REQ-02-265 is unchanged, none of the
+criteria it names states the new paragraph, and no acceptance criterion is
+added.
+
+The recheck before applying found an adopted passage that the draft had not
+cited and a statement in the draft's notes that was wrong, and the words stand.
+The notes said that Core 01 REQ-01-640 lists the Entities invariants by
+identifier only. REQ-01-640 also says what the first invariant of every family
+means: "`<family_id>.source_identity_admitted` means that every row contains
+all path-declared stable-identity members in their canonical forms and that the
+resulting identity is unique within that logical path". Its table of invariant
+meanings has an Entities row, which names no text member. A text member is not
+a stable-identity member. REQ-01-666 placed more under the Entities invariant
+than that sentence holds before this unit: its first row had "Every path has
+its exact row shape", the canonical form of timestamps and the order of
+collection clocks, and its paragraph on deletion clocks has a malformed
+timestamp fail the same invariant. The Entities family declares no invariant of
+row shape, where the Timeline, Assessments, Artifacts and Evidence families
+each declare one beside the first. Links and Tags declares none either, and
+Core 01 has a row that strict decoding refuses fail
+`links_tags.source_identity_admitted`. HI-3 puts the text rule where the owner
+requirement already puts row shape, and it changes no word of REQ-01-640. Two
+ways to make the two requirements say the same thing are the owner's to choose
+and are not drafted: to have the sentence of REQ-01-640 say that an owner
+requirement places further row-local defects under the invariant, or to have
+the Entities family declare an invariant of row shape, which changes the closed
+catalog of invariant identifiers.
+
+What the unit changes for a bundle and a record. A bundle row whose cleared
+member is empty text, or whose text a route would change or refuse, fails
+import; before, any text without U+0000 was admitted. An identifier member that
+its class normalizer rejects fails import whatever the record's state; before,
+it failed only on an active record. A record whose stored text is outside its
+contract cannot be changed, because the capture of its snapshot fails; since
+units HI-1 and HI-2 were built no route stores such text. The maintainer's
+decisions of 2026-12-06 and 2026-12-27 are that no stored rows and no bundles
+exist outside tests, so nothing is planned for older data. The rule covers the
+eighteen members named; the text of mentions, aliases and preserved identifiers
+is outside the unit.
+
+The code met all three parts before they were adopted, and no code changes with
+them. The rest of workstream WS-4 of the tracker built them earlier the same
+day: one rule in the Entities contract package says whether a text is the value
+its field stores, and bundle row preparation, the retained-snapshot validator
+and the two rollback providers call it. On `main` at commit `c21a987b4` with
+that work on top, the Entities unit and integration rows passed, as did the 923
+rows that the changed files reach in the affected check slice and 54 Go rows of
+fifteen other owners that run only in the full suite. The rule, the preparation
+of each of the two files, the snapshot validator and both providers were each
+altered in turn, twelve alterations in all, and a row failed each time. Those
+rows were not run again after `main` advanced by five commits later that day,
+none of which changes an Entities, Revisions or specification file. The refusal
+on rollback has no test through the route: capture and the validation of
+retained history apply the rule first, so a retained member can fail it on
+rollback only after a contract tightens.
+
+The unit changes no requirement or acceptance-criterion identifier, heading,
+trailer, registry row, typed contract or document version, and it removes no
+adopted rule: HI-3a and HI-3c each add a paragraph, and HI-3b lengthens one
+table row. The documentation lint counts 1644 requirements, 710 criteria and
+11673 requirement and criterion pairs, as it did before, with no finding, and
+it left Appendix F as it was. A sweep of the tracked Markdown files under
+`docs` outside the handoff trackers, with white space normalized, found the
+first Entities invariant stated in REQ-01-666 and in the sentence and table of
+REQ-01-640 described above, and found a Host or Identity snapshot named only in
+the table of snapshot schema identifiers of REQ-02-265. No ledger row gains a
+later-records entry. HI-3a and HI-3c add paragraphs of their own, and the table
+row that HI-3b replaces entered Core 01 with commit `b5cd96adf` of 2026-11-14,
+which no row of the ledger names.
+
+The maintainer's 2026-12-28 answers "Adopt, reworded (Recommended)", "404, as
+discovery does (Recommended)" and "One answer (Recommended)", given to three
+questions put after the instruction "Do step 2, then stop: WS-3: build the
+Workbook bulk route's reason family, once you adopt unit WB-1", adopt parts
+WB-1a, WB-1c and WB-1d of unit WB-1 of the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md), §16.4, and withdraw
+part WB-1b. The first question asked whether the unit is adopted and in which
+form, the second what a route answers for a view identifier in its path that is
+well formed and not registered, and the third whether text that fails a field's
+string contract keeps one reason code for every owner. The unit was drafted the
+same day. `invalid_mutation_payload` is the error code that mutation routes
+answer for an inadmissible request body. Core 01 §3.3.6.2 held one paragraph
+for it, on one reason code, and the typed error registry listed 32 reason codes
+for it, while the code answered 75. The alternatives put with the first
+question, the drafted words without the rewording described below and a
+definition of `unsupported_view_schema` alone, are not adopted, and neither are
+the other drafts of §16 of that tracker.
+
+WB-1a replaces that paragraph, which named `minimum_create_signal_missing` as
+"the canonical `error.details.reason_code` when an Evidence create has no
+qualifying user-supplied field and no successfully finalized same-flow blob".
+In its place stand the line "`invalid_mutation_payload`
+`error.details.reason_code` values:", a table of 65 reason codes with one
+canonical meaning each, in the form of the other tables of the section, and the
+sentence "The retired spelling `missing_minimum_create_signal` MUST NOT be
+accepted or emitted.", kept word for word. The Evidence meaning is kept in the
+row of `minimum_create_signal_missing`: "A create does not satisfy the minimum
+create signal of the addressed view. For Evidence that is a create with no
+qualifying user-supplied field and no successfully finalized same-flow blob."
+The table makes the code a family "listed below" in the sense of REQ-01-238,
+whose words do not change: a response that uses a reason code of the family
+"MUST use one of the exact tokens shown", and the family "MUST NOT define
+alternate tokens for the same meaning elsewhere in the core".
+
+The 65 tokens are the 75 that production Go answers with this code, less ten. A
+program that walks the Go syntax tree of the non-test Go files under `internal`
+and `cmd`, generated packages apart, lists the reason code at every site that
+answers this code. Run on `main` at commit `47703a6f0` with this effort's
+uncommitted work on top, it read 2,575 files and found 75 distinct tokens at
+1,125 authored sites, under fourteen modules, two platform packages and one
+assembly package, and in the 39 entries of the generated operation catalog that
+hold a malformed-body reason. Ten of the 75 are left out of the table because a
+token of the table carries their meaning: `at_least_one_value_required`
+(`minimum_create_signal_missing`), `readonly_field` (`unsupported_field_key`),
+`field_forbidden` (`forbidden_field`), `invalid_email_address`
+(`invalid_email`), and `field_required`, `invalid_enum_value`,
+`normalized_empty`, `control_character_not_allowed`, `invalid_utf8` and
+`max_unicode_scalars_exceeded` (`invalid_value`). No tracked Markdown file
+under `docs` outside the handoff trackers names one of the ten beside this
+code. Until the code changes it answers the ten, which the table does not hold.
+
+Four rows differ from the draft. The recheck before the question found, for
+each, an adopted sentence that the drafted row said less than, and the
+maintainer saw both wordings. The row of `request_not_object` was "The request
+body is not one JSON object." and is "The request body is not exactly one
+duplicate-free JSON object (REQ-01-715).": REQ-01-715 has an operation "admit
+that body as exactly one duplicate-free JSON object" and answer its
+malformed-body reason for "a duplicate member at any nesting level, or a
+trailing JSON value or token" as well, and each of the 39 operations of the
+OpenAPI source that declare this code for a malformed body declares
+`request_not_object` as the reason. The row of `invalid_value` gains the words
+"or is not admissible under the rule its owner states for the member, such as a
+reference to an ineligible record": REQ-01-320, Core 02 REQ-02-083, REQ-02-198,
+REQ-02-231 and REQ-02-233 and Core 03 REQ-03-069 answer this reason for a
+reference to an ineligible record, REQ-01-612 for a current profile version
+that cannot advance, and Core 03 REQ-03-149 for a clipboard provenance failure.
+The row of `unsupported_field_key` said "does not make writable" and says "does
+not declare or does not make writable": REQ-01-310 gives the token to a
+requested field key that resolves "to a schema-declared but non-writable field"
+and to one whose "requested name is not declared by the schema". The row of
+`no_effective_change` was "A structurally valid record patch changes no value
+after normalization." and is "A structurally valid record patch produces no
+effective source or collection mutation.", in the words of Core 03 REQ-03-238.
+
+WB-1c names the reason in the bulk sentence of the third bullet of REQ-01-335.
+A bulk request against the Assessments view "MUST fail with `400
+invalid_mutation_payload` and
+`error.details.reason_code='unsupported_view_schema'` before any target is
+evaluated"; the sentence had no reason before. WB-1d does the same in Core 04
+AC-518: "A bulk request against the Assessments view fails with `400`,
+`error.code='invalid_mutation_payload'`, and
+`error.details.reason_code='unsupported_view_schema'`." The row of that token
+reads "The `view_schema_id` is registered, and its view does not offer the
+requested command or does not serve the addressed record." The bulk route
+answered this reason before the unit, and a subtest of the Assessments
+integration test asserts it; the test was not run again for this adoption.
+
+Part WB-1b is withdrawn. It added `unknown_view_schema` to the
+`invalid_view_query` table and to Table 3.3.4.1-B, for a view identifier of the
+request path that is outside the registry, answered with `400`. The
+maintainer's second answer is that such a path answers `404
+view_schema_not_found`, as the view-schema discovery read does, on the five
+view-scoped routes: view query, locate, row create, bulk mutation and clipboard
+paste. No adopted sentence states that yet, and this record adopts none: it
+needs a unit of its own. Read for the question: REQ-01-707 has a malformed path
+value receive "the parameter's declared not-found response, identical to the
+response for a well-formed identifier of a missing resource"; the path
+parameter that the five operations share declares `incident_not_found` in the
+OpenAPI source; and the §3.3.6.1 row of `view_schema_not_found` scopes that
+code to the discovery read. The rows of `unknown_view_schema` and
+`unsupported_view_schema` in the new table say what the tokens mean and do not
+say which request answers them. Today the query and locate routes answer
+`invalid_view_query` with `unknown_view_schema` for such a path, and the
+row-create, bulk and clipboard routes answer `invalid_mutation_payload` with
+`unsupported_view_schema`, which is outside that row's meaning.
+
+The third answer keeps one reason for text that fails the string contract of
+its field: `invalid_value`, as the draft had it. The Parties code holds six
+finer tokens, which are among the ten above. Three other families of §3.3.6.2,
+`invalid_incident_create`, `invalid_incident_patch` and
+`invalid_incident_lifecycle_request`, each list `control_character_not_allowed`
+and, beside it, tokens for text that is too long or empty after normalization,
+next to a narrower `invalid_value`. REQ-01-238 binds one family at a time, so
+the families differ without contradiction; the maintainer chose with that
+difference stated. The typed corpus of Parties normalization cases,
+`contracts/parties/normalization_corpus.v1.json`, pins a reason for each
+rejected case; it changes with the code and not with this adoption.
+
+Three statements in the draft's notes were wrong and are corrected in the
+tracker; none changes an adopted word beyond the four rows above. The notes
+said that no requirement states that a record patch without effect fails: Core
+03 REQ-03-238 states it for an ordinary Timeline record patch, with
+`error.details.field=changes` and this reason. Five other owners answer the
+same way without a sentence of their own, which this unit leaves as it is. The
+notes mapped Parties' `field_required`, the answer for a required text that is
+empty after normalization, to `missing_required_field`: Entities answers
+`invalid_value` for that failure and the table gives `missing_required_field`
+to an absent member, so `invalid_value` carries the meaning. The notes counted
+four view-scoped routes; there are five.
+
+The table says what each token means. Whether each of the 1,125 authored sites
+uses its token with that meaning was not audited, and the build of the unit
+closes the set of tokens without proving meanings. One site that does not was
+read: Entities answers `missing_required_field` for a blank `client_txn_id`,
+which the row of `invalid_client_txn_id` covers. The row of
+`invalid_content_type` describes what the code answers; no requirement of the
+Core states the content type of a JSON request, which stays open. No code
+changes with the adoption. The typed error registry
+`contracts/errors/index.json` lists 32 of the 65 tokens; the other 33 and the
+ten tokens that leave the code follow with the build of workstream WS-3 of the
+tracker.
+
+The unit changes no requirement or acceptance-criterion identifier, heading,
+trailer, row of the §3.3.6.1 registry, typed contract or document version. The
+documentation lint counts 1644 requirements, 710 criteria and 11673 requirement
+and criterion pairs, as it did before, with no finding, and it left Appendix F
+as it was. The ledger row "Assessments remediation AS-1 to AS-4" gains a
+later-records entry, because unit AS-2 of that row adopted the two sentences
+that WB-1c and WB-1d lengthen. The paragraph that WB-1a replaces entered Core
+01 with commit `e2b57a73b` of 2026-07-30, which no ledger row names.
 
 The maintainer's 2026-12-28 instruction "WS-S: adopt AL-14a (static file
 answers), with or without AL-14b (the root document)" adopts part AL-14a of
@@ -4548,6 +5339,289 @@ requirements, 711 criteria and 11674 requirement and criterion pairs, one more
 of each than before the unit, with no finding. It wrote the Appendix F rows
 that follow from the trailer and the claim: one new row in §F.4, one new row
 and the row of AC-231 in §F.5, and the seven claim rows of §F.6.
+
+The maintainer's 2026-12-28 instruction "Do step 1, then stop: Adopt unit WB-2
+(the 404 for an unregistered view in the path), then change the five
+view-scoped routes" adopts parts WB-2a, WB-2b and WB-2c of unit WB-2 of the
+[cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md), §16.13, in the
+words that the message it answers had shown. The maintainer's answers "Reword
+the row (Recommended)" and "All six, as drafted (Recommended)", given the same
+day to two questions put after the recheck that precedes an apply, adopt part
+WB-2d and confirm the reach of WB-2a. The unit states the answer "404, as
+discovery does (Recommended)" that the record of unit WB-1 names: a request
+path whose view identifier is outside the registry of view schemas answers
+`404` `view_schema_not_found`.
+
+WB-2a adds two sentences to REQ-01-707, in the paragraph that begins
+"Path-parameter validation precedes the visibility and role gates", after the
+sentence "A `uuid` parameter accepts only the hyphenated 36-character form, in
+either case.": "A `view_schema_id` parameter accepts only the identifier of a
+standardized current-profile view schema, so a value outside that registry is a
+malformed value of the parameter. The parameter's not-found response is `404`
+`view_schema_not_found` with empty details on every operation that carries it."
+Membership of the registry is thereby part of the parameter's format. Step 3 of
+the admission order answers for it, after authentication and before the
+visibility gate of step 4, and a caller who cannot see the incident receives
+the same answer as one who can. The message that the maintainer answered named
+that order as the unit's one open point, with the alternative of a check in
+each route after the gate.
+
+WB-2b replaces one row of the `invalid_mutation_payload` table that unit WB-1
+adopted in §3.3.6.2. The row of `unknown_view_schema` read "The
+`view_schema_id` is outside the registered view-schema vocabulary." and reads
+"A `view_schema_id` that the request body carries, as a member or as the `id`
+of a `view_schema` `sheet_ref`, is outside the registered view-schema
+vocabulary." A view identifier of the path that is outside the registry no
+longer reaches route handling, so the reason remains for an identifier that
+arrives in a body.
+
+WB-2c adds one line to Core 04 AC-617, after the line on a malformed path
+identifier: "an authenticated request whose path names no standardized
+current-profile view schema returns `404` `view_schema_not_found` with empty
+details on the view query, locate, row create, clipboard paste and bulk
+mutation routes, as the view-schema discovery read does, whether or not the
+caller can see the incident;".
+
+WB-2d rewords the row of `view_schema_not_found` in the error-code registry of
+§3.3.6.1. Its meaning was "A view-schema discovery read named no standardized
+current-profile `view_schema_id`; details are empty." and is "A request path
+named no standardized current-profile `view_schema_id`; details are empty." Its
+requirement cell names REQ-01-707 beside REQ-01-032, and its criteria cell
+gains AC-614 and AC-617, the trailer of REQ-01-707, as the row of
+`route_not_found` carries the trailers of the two requirements it names.
+Status, retryable flag and profile are unchanged. The draft had listed the row
+as a consequence without its last cell, and the message that the maintainer
+answered had not shown it, so the recheck put both wordings in a question
+before any write.
+
+Six operations of the OpenAPI source carry a `view_schema_id` path parameter,
+found by a script over every owner's document: view query, locate, row create,
+clipboard paste and bulk mutation under
+`/api/v1/incidents/{incident_id}/views/{view_schema_id}`, and the discovery
+read `GET /api/v1/view-schemas/{view_schema_id}`. WB-2a holds on all six. On
+the discovery read the answer for an unregistered identifier was already this
+one, by REQ-01-288, and the route gave it in route handling, after its query
+check. Under WB-2a an unregistered identifier sent together with a pagination
+member answers `404` `view_schema_not_found`, where the route answered `400`
+`invalid_pagination_request`; a request with one of the two faults answers as
+before. REQ-01-707 lets route handling answer first only for a well-formed
+identifier, and REQ-01-288 states both answers and no order between them. The
+earlier message had named only the five view-scoped routes, so the second
+question put this effect to the maintainer with the alternative of narrowing
+WB-2a to those five.
+
+Read whole beside the parts: REQ-01-707, REQ-01-704, REQ-01-288, REQ-01-032,
+REQ-01-034 with Table 3.3.4-A, Table 3.3.4.1-B, REQ-01-680, REQ-01-683 and
+REQ-01-057 of Core 01, and AC-614 and AC-617 of Core 04. Three sweeps of the
+tracked Markdown under `docs` outside the handoffs, white space normalized,
+looked for every sentence that ties a view identifier to a failure; none states
+an answer for a view identifier of a request path outside the registry other
+than the sentence of REQ-01-288 and the registry row. REQ-01-704 has the
+visibility of the incident decided "before any classification of the addressed
+resource's existence" for a resource inside an incident. A view schema is an
+entry of one registry that every deployment and every incident share and that
+the discovery list returns to any authenticated caller, so WB-2a treats its
+identifier as vocabulary and not as a resource of the incident; the answer
+tells a caller nothing about an incident. That reading was in the unit's notes
+when the maintainer chose the order. AC-614 gives the precedent of a closed
+vocabulary in a path: a syntactically invalid `pack_key` path parameter
+"returns `404` `reference_pack_not_found`, identical to a missing pack".
+
+No code changes with the adoption, and the code does not meet the unit when
+this record is written. The OpenAPI source declares two path parameters of one
+pattern, with `incident_not_found` as the not-found code of the one that five
+operations share and `view_schema_not_found` on the discovery read's. On those
+five operations an identifier outside the pattern answers `404`
+`incident_not_found`; a well-formed identifier outside the registry answers
+`400` `invalid_view_query` with reason `unknown_view_schema` on query and
+locate, a reason that family's table does not list, and `400`
+`invalid_mutation_payload` with reason `unsupported_view_schema` on row create,
+clipboard paste and bulk mutation. The build follows in the same effort: the
+OpenAPI document declares the parameter's format and not-found code once, the
+five operations declare `view_schema_not_found`, which is a breaking change to
+their declared responses in the open contract change set, and path admission
+makes the check.
+
+The unit adds no requirement or acceptance criterion and changes no identifier,
+heading, trailer of a requirement or criterion, or document version. The
+documentation lint counts 1645 requirements and 711 criteria, as before, with
+no finding, and it left Appendix F as it was. Its count of requirement and
+criterion pairs rises from 11674 to 11710, because the registry row now names
+two requirements and the lint pairs each with every criterion of the row. The
+ledger row "Cross-owner residual gaps WB-1" gains a later-records entry for the
+table row that WB-2b replaces. The paragraph of REQ-01-707, the line of AC-617
+and the registry row entered with commit `353e4a99f` of 2026-11-20, which no
+ledger row names.
+
+The maintainer's 2026-12-28 answers "Reworded, nine indexes (Recommended)",
+"Authorize one migration (Recommended)" and "Leave and record (Recommended)",
+given to three questions put after the recheck that precedes an adoption, adopt
+unit DB-1 of the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md), §16.8, in a
+reworded form and authorize the one schema migration it needs. The instruction
+that led to the questions, "Do step 9, then stop: WS-9: drop the foreign-key
+indexes that repeat a unique constraint, once you adopt DB-1 and authorize the
+migration", names the adoption and the authorization as conditions and was read
+as neither.
+
+DB-1 adds one sentence to the foreign-key paragraph of Core 01 §2.1A, after the
+sentence "Source generation MUST reject uncovered keys and unsupported
+key-bearing syntax; independent PostgreSQL catalog inspection MUST verify exact
+per-key coverage.": "Source generation MUST also reject a non-partial B-tree
+index without included columns whose keys are all plain columns in ascending
+order with nulls last and equal, in declared order, the key columns of a unique
+or primary-key constraint of the same table." The index of such a constraint
+has those keys in that order, so an index the sentence rejects offers no
+lookup, ordering, uniqueness or foreign-key coverage that the constraint's
+index does not.
+
+The drafted sentence read "Source generation MUST also reject a non-unique,
+non-partial B-tree index without included columns whose plain key columns
+equal, in declared order, the key columns of a unique or primary-key constraint
+of the same table." The recheck ran the generator's own parser over the Up
+sections of the 61 migrations, where the draft had scanned them with regular
+expressions: 375 indexes and 246 unique or primary-key constraints on 166
+tables. Two findings changed the words, and the question showed both wordings.
+The parser reads a key with a sort direction as a plain column, which is right
+for foreign-key coverage, so the drafted words would also reject
+`record_revisions_record_lookup_idx` on `(record_id, row_version DESC)` beside
+the unique constraint on `(record_id, row_version)`; an Incident Bundle export
+statement orders by `record_id, row_version DESC`, which only that index serves
+without a sort. The adopted words therefore require ascending order with nulls
+last. And `evidence_incident_record_unique_idx` is a unique index on
+`(incident_id, record_id)` beside the unique constraint
+`evidence_incident_identity_key` on the same columns; it enforces nothing the
+constraint does not, so the word "non-unique" went.
+
+At head the adopted sentence rejects nine indexes of seven owners:
+`<table>_incident_id_record_id_fk_idx` on `(incident_id, record_id)` for
+`parties`, `timeline_events`, `hosts`, `identities`, `assessments`,
+`decisions`, `task_requests` and `artifacts`, each beside the constraint
+`<table>_incident_identity_key`, and the Evidence index. By the coverage rule
+of the same paragraph the constraint's index covers, on each of the nine
+tables, both foreign keys that the rejected index covered: the key to the
+incident and the key to the record envelope. The sentence does not reach an
+index whose keys are a strict leading part of a longer index. The recheck found
+ten of those, `jobs_incident_id_fk_idx` among them, where the plan had named
+one, and the maintainer chose to leave them.
+
+Read whole beside the unit: Core 01 §2.1A with REQ-01-657 and REQ-01-661, and
+Core 04 AC-542 and AC-599. REQ-01-661 has constraints, indexes and triggers
+"retain the logical owner of their table even when dependency ordering places
+their definition in another owner file; migration-file allocation records
+execution order separately", so one migration allocated to one owner can drop
+indexes on the tables of seven. AC-542 names "its foreign-key coverage" among
+the authored machine contracts and states nothing narrower. A sweep of the
+tracked Markdown under `docs` outside the handoffs, white space normalized,
+found no other sentence on foreign-key coverage, none that names one of the
+nine or their `_fk_idx` naming, and none on an index that repeats another. The
+Testing Harness NLSpec names migration and ownership validation by its commands
+and manifests and lists no rule of the catalog.
+
+No code changes with the adoption, and generation does not make the check when
+this record is written; it would fail on the nine once it does. The migration
+and the generator rule follow in the same effort. The maintainer authorized
+exactly one appended migration at the next free version, allocated to the
+Records owner, that drops the nine and nothing else, with a Down that recreates
+them; it changes no row, column, constraint or grant. That the three foreign
+keys that reference the Evidence key bind to the constraint's index and not to
+the unique index is inferred from the order in which the baseline creates the
+two, and the migration's run on PostgreSQL proves it or refuses the drop.
+
+The unit adds no requirement or acceptance criterion and changes no identifier,
+heading, trailer or document version. The documentation lint counts 1645
+requirements, 711 criteria and 11710 pairs, as before, with no finding, and it
+left Appendix F as it was. The foreign-key paragraph entered with commit
+`34e307cf5` of 2026-11-07, which no ledger row names. The ledger row "Core
+pointers at repository files and technique rules", whose scope names Core 01
+§2.1A, gains a later-records entry, as it has one for the record that reworded
+other sentences of that section.
+
+The maintainer's 2026-12-28 answer "State today's scope (Recommended)", given
+to one question put after the recheck that precedes an adoption, adopts unit
+TH-1 of the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md), §16.9, in a
+reworded form. The instruction that led to the question, "Do step 10, then
+stop: WS-10 (b): extend the boundary checker to test files, once you adopt unit
+TH-1", names the adoption as a condition and was read as no adoption. The
+question offered four forms with their words or costs: the adopted one, a
+tolerant check of test files for one rule, the drafted form, and no adoption.
+
+TH-1 adds two sentences to the Testing Harness NLSpec, which carries no
+document version, in the second paragraph of the section "SQL architecture
+analysis completeness", after the sentence "Test/support scopes remain
+separate.": "A `sql_table_access` rule that declares test grants binds the
+test-support files inside its scan scope: their SQL is analyzed as production
+SQL is, and an access outside the rule's test grants fails the check. A rule
+that declares none binds production source only, and Go test files are outside
+every `sql_table_access` rule." In the NLSpec the first sentence carries the
+mark "(amended 2026-12-28, TH-1)" after its subject, as that document marks an
+amended sentence; the mark is the applier's addition. The sentences state what
+the boundary checker does, so no rule reports anything it did not report
+before.
+
+The drafted form read "A table rule that declares test grants binds the Go test
+files inside its scan scope: their SQL is analyzed as production SQL is, and an
+access outside the rule's test grants fails the check. A table rule that
+declares none binds production and support files only." The recheck ran the
+checker's own Go parser and SQL classifier over every Go test file and
+test-support file, where the draft had rested on a line search. Of 1,758 Go
+test files the parser refuses 37 outright, 36 for a dot import and the SQL
+constructor's own test, and one refusal fails the whole inspection. A further
+227 test files hold 353 declarations whose SQL the construction language does
+not resolve, each a failure in production source: a helper that takes its SQL
+as a parameter, fixture DDL, session commands, a query taken from a
+table-driven case. The ten projection-storage rules already declare test
+grants, eight of them empty, so the drafted words would have bound the 59 test
+files that touch their tables at once, 18 of them writing. And the second
+drafted sentence was inexact: a rule without test grants binds no test-support
+file. The drafted form therefore could not be staged with one pilot rule, as
+decision D-11 of the tracker had planned.
+
+What stays outside every table rule, by the same parser: 161 test files outside
+a rule's granted packages touch that rule's table, 58 of them writing it. For
+the `assessments` table they are 13 test files of six owners, five of them
+writing. The tolerant form would have judged only the statements the parser
+resolves in a test file. It needed an exception to the section's sentence
+"Unsupported SQL at execution or composition boundaries MUST fail with
+declaration-local diagnostics, never disappear as an empty successful
+analysis", a parser that survives a refused file, a marker per rule other than
+the test grants and, for the pilot, changes to thirteen test files of six
+owners. Neither that form nor the drafted one is planned.
+
+Read whole beside the unit: the section "SQL architecture analysis
+completeness"; TH-HARNESS-REQ-063, whose SQL paragraph has static relation
+checks establish ownership "within the selected source scope and supported
+expression analysis"; and Core 01 REQ-01-690 with its criteria AC-529, AC-539,
+AC-552, AC-558, AC-560, AC-564 and AC-568. REQ-01-690 has a package grant never
+"implicitly grant descendants, peers, tests, or production consumers of test
+support", has "Runtime-excluded test support grants no production permission",
+and has SQL capability grants "use exact package identity" and never "depend on
+source filename". The checker keeps the first two as the adopted sentences
+describe: a test-support file is judged by the test grants alone. A sweep of
+the NLSpec for test support, support files, test grants and table rules found
+no other sentence that states the test scope of a table rule, and the seven
+Core criteria state none.
+
+Two changes to the checker's inputs follow in the same effort, and neither
+changes what a rule reports. The checker selects the rules that bind
+test-support files by their declared test grants, where it selected them by an
+identifier ending in `-projection-storage-access`; the two selections name the
+same ten rules. And the two test grants that name a single file become grants
+of that file's package, with the policy schema admitting only exact packages in
+a test grant, which is REQ-01-690's rule and needs no unit. One figure of the
+adoption question was wrong and is corrected in the tracker: it gave the 264
+refused or unresolved test files as lying "in 59 packages", which is the number
+of owner directories; they lie in 69 packages. The figure stood in the option
+for the drafted form, which was not chosen.
+
+The unit adds no requirement or acceptance criterion and changes no identifier,
+heading, trailer, typed contract or document version. The documentation lint
+counts 1645 requirements, 711 criteria and 11710 pairs, as before, with no
+finding, and it left Appendix F as it was. The paragraph the sentences join
+entered the NLSpec with commit `0a4708625` of 2026-11-10, which no ledger row
+names, so no row gains a later-records entry.
 
 ## J.2 Adoption ledger
 
@@ -4644,7 +5718,7 @@ records are in §J.1 or in the document the row names.
 | Ceiling error-code telemetry class | 2026-12-13 | Error-class mapping adopted | OpenTelemetry Instrumentation NLSpec OTEL-REQ-142 (`reversible_change_set_limit_exceeded` in the `lifecycle_conflict` row). No requirement identifier changes. The record is the 2026-12-13 "lifecycle_conflict (Recommended)" paragraph of §J.1. | None |
 | AC-668 rendered envelope rollback predicates | 2026-12-13 | Unit E-1 adopted | Core 04 REQ-04-158 (the predicates `perf.timeline_paste_envelope_rollback.rendered.v1`, `perf.host_paste_envelope_rollback.rendered.v1` and `perf.entity_merge_envelope_rollback.rendered.v1` bound to AC-668, their envelope rollback workloads, and AC-668 in the trailer); Core 05 REQ-05-011 (AC-668 in the list of timed criteria). Appendix F navigation. No requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-13 "Adopt E-1" paragraph of §J.1. | Envelope preparation pastes (2026-12-13), for the Host and Identity preparation pastes of the envelope rollback workloads; Reversible Mention creation (2026-12-13), which lets the Timeline paste workload remove its pasted members; Key word case, for the case of "must" in Core 04 REQ-04-158 |
 | Envelope preparation pastes | 2026-12-13 | Unit E-2 adopted | Core 04 REQ-04-158 (the Hosts and Identities preparation pastes of the envelope rollback workloads exact-match existing records by `host.hostname` or `identity.upn`, and the merge workload creates its survivor and loser with two pastes). No requirement or acceptance-criterion identifier, predicate, trailer or document version changes. The record is the 2026-12-13 "Adopt E-2 (Recommended)" paragraph of §J.1. | Display names under host and identity reuse (2026-12-13), which keeps the matched records' names and default order; Key word case, for the case of "must" in Core 04 REQ-04-158 |
-| Display names under host and identity reuse | 2026-12-13 | Unit E-3 adopted | Core 02 REQ-02-061 (reuse of a host or identity changes its display name only when the request supplies one; a derived display name applies only to a created record). No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the 2026-12-13 "Adopt E-3 (Recommended)" paragraph of §J.1. | None |
+| Display names under host and identity reuse | 2026-12-13 | Unit E-3 adopted | Core 02 REQ-02-061 (reuse of a host or identity changes its display name only when the request supplies one; a derived display name applies only to a created record). No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the 2026-12-13 "Adopt E-3 (Recommended)" paragraph of §J.1. | Cross-owner residual gaps HI-2h and HI-2i, for two sentences added to the second paragraph of REQ-02-061 |
 | Reversible Mention creation | 2026-12-13 | Unit E-4 adopted | Core 02 Mention history (a write that creates a Mention in a reversible change set records a `create` mutation whose inverse deletes the Mention; reversal fails with `dependent_later_changes` while a Host or Identity names the Mention as its seed). No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the 2026-12-13 "Adopt E-4 (Recommended)" paragraph of §J.1. | None |
 | Adoption record relocation | 2026-12-13 | Units H-1 and H-2 adopted; unit H-3 remains proposed | Core 00 §1: the dated paragraphs and the adoption ledger moved to §J.1 and §J.2, the opening paragraph removed, two preamble paragraphs moved to §J.1, and one paragraph added that names this appendix. The final section of Core 00 moved to §J.3. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt H-1, H-2" paragraph of §J.1. | None |
 | History sentences in REQ-00-062 | 2026-12-13 | Unit H-3 adopted; items H-3a and H-3b applied, item H-3c held | Core 00 REQ-00-062: the two sentences on the completed Graph Projection re-audit moved to §J.1, and the third paragraph names the adopted Graph Projection NLSpec without a version. REQ-00-065 is unchanged: the drafted H-3c wording would have narrowed its offline source-producer exception to the Entra producer. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt H-3" paragraph of §J.1. | Offline source-producer exception in REQ-00-065, for REQ-00-065 |
@@ -4669,7 +5743,7 @@ records are in §J.1 or in the document the row names.
 | Appendix F citations of the former Core 01 §19 | 2026-12-14 | Unit E-8 adopted, part E-8f | Appendix F §F.2: seven rows reworded so that none cites Core 01 §19; six lose the number and one cites §7.4.10 to §7.4.17. No Core text, identifier or generated table changes. The record is the "Adopt E-8f" paragraph of §J.1. | None |
 | Core 04 pointers at source files | 2026-12-14 | Units M-1 and M-2 adopted | Core 04 §4.4: the last column of the telemetry table names OpenTelemetry NLSpec acceptance criteria in place of thirteen paths and two Make targets, and the paragraph before the table is reworded. Core 04 AC-463, AC-539 and AC-552: one clause each names the module in place of a source folder. No identifier, heading, trailer, typed contract or generated table changes. The record is the "Adopt M-1 and M-2" paragraph of §J.1. | Ports named in words, for another clause of AC-552; Key word case, for the case of "must" in Core 04 §4.4 |
 | Reading of silence | 2026-12-14 | Unit M-8 adopted with its third sentence | Core 00 §3: REQ-00-082 added. A matter that no client, operator, artifact or other owner can observe is the implementation's choice unless a normative statement or an implementation architecture contract binds it; an observable matter that no normative statement settles is a defect of the specification that the owner decides. No existing requirement, criterion, heading, trailer or typed contract changes. The record is the "Adopt M-8" paragraph of §J.1. | What binds in the Core, for the requirement now before REQ-00-082 in §3 |
-| Core pointers at repository files and technique rules | 2026-12-14 | Units M-3 and M-4 adopted; Q-M3 and Q-M5 answered | Core 00 §5.1 and REQ-00-065; Core 01 §2.1A, REQ-01-455, REQ-01-638, REQ-01-647, REQ-01-657, REQ-01-661 and REQ-01-670; Core 03 REQ-03-286; Core 04 REQ-04-111, REQ-04-153, REQ-04-166, REQ-04-167 and REQ-04-176: sixteen sentences or clauses reworded or removed. No Core file names a contract path, a `cmd/` folder or the path of the schema-owner manifest; the migration command is `migrate`; technique lists are examples of a stated rule. No identifier, heading, trailer, typed contract or generated table changes. The record is the 2026-12-14 "Adopt both" paragraph of §J.1 that names M-3 and M-4. | Storage and library mechanics, for other sentences of REQ-01-657 and REQ-04-153; SHOULD and RECOMMENDED rulings, for other sentences of Core 01 §2.1A; Key word case, for the case of "must" in Core 04 REQ-04-153 and Core 04 REQ-04-166 |
+| Core pointers at repository files and technique rules | 2026-12-14 | Units M-3 and M-4 adopted; Q-M3 and Q-M5 answered | Core 00 §5.1 and REQ-00-065; Core 01 §2.1A, REQ-01-455, REQ-01-638, REQ-01-647, REQ-01-657, REQ-01-661 and REQ-01-670; Core 03 REQ-03-286; Core 04 REQ-04-111, REQ-04-153, REQ-04-166, REQ-04-167 and REQ-04-176: sixteen sentences or clauses reworded or removed. No Core file names a contract path, a `cmd/` folder or the path of the schema-owner manifest; the migration command is `migrate`; technique lists are examples of a stated rule. No identifier, heading, trailer, typed contract or generated table changes. The record is the 2026-12-14 "Adopt both" paragraph of §J.1 that names M-3 and M-4. | Storage and library mechanics, for other sentences of REQ-01-657 and REQ-04-153; SHOULD and RECOMMENDED rulings, for other sentences of Core 01 §2.1A; Key word case, for the case of "must" in Core 04 REQ-04-153 and Core 04 REQ-04-166; Cross-owner residual gaps DB-1, for a sentence added to the foreign-key paragraph of Core 01 §2.1A |
 | Structure rules stated in an owner's section | 2026-12-14 | Part M-7a adopted as drafted; Q-M1 answered | Core 00 §5.1: REQ-00-083 added after REQ-00-081. A statement of Core 01 to Core 04 outside the named contracts that fixes construction, composition or package imports is an implementation architecture rule for the owner it names; it binds as written, defines no observable behavior, and yields to a behavioral owner under REQ-00-081. The implementation architecture contracts stay in the Core. No sentence of Core 01 to Core 04 changes. The record is the "Adopt M-7a" paragraph of §J.1. | None |
 | Ports named in words | 2026-12-14 | Parts M-5b, M-5c and M-5d adopted; Q-M2 answered | Core 01 §3.3.9.3 and REQ-01-641; Core 02 REQ-02-265; Core 04 AC-552, AC-558, AC-560 and AC-564: ten sentences or clauses name a port, an operation, a parameter or an error in words where they gave a Go identifier. The delete-restore source port of REQ-01-650 is unchanged. No identifier, heading, trailer, typed contract or generated table changes. The record is the "Adopt the three" paragraph of §J.1. | Key word case, for the case of "must" in Core 02 REQ-02-265 |
 | Storage and library mechanics | 2026-12-14 | Parts M-6a and M-6b adopted | Core 01 REQ-01-657, two sentences; Core 02 REQ-02-195, one sentence; Core 04 REQ-04-153, one sentence. Two sentences no longer name a Go library, and two gain a clause that states what their mechanism protects. No identifier, heading, trailer, typed contract or generated table changes. The record is the 2026-12-14 "Adopt both" paragraph of §J.1 that names M-6a and M-6b. | Key word case, for the case of "must" in Core 04 REQ-04-153 |
@@ -4745,17 +5819,27 @@ records are in §J.1 or in the document the row names.
 | Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10 | 2026-12-26 | Maintainer answers "AL-2 Charts, AL-3 Diagram icons, AL-8 Further types" and "AL-4 Diagram text field, AL-10 Marked changes", given to the questions naming the three Composition units and the two Design units | Report Composition 2.7.0: §1, REQ-RC-110, Table 9-A and Table 16-A (`RC-FIX-125`); 2.8.0: §1, Table 9-A, §9.5 (REQ-RC-119 and Table 9-C) and Table 16-A (`RC-FIX-126`); 2.9.0: §1, REQ-RC-110, Table 9-A, REQ-RC-112 and Table 16-A (`RC-FIX-127`). Core 04 REQ-04-046d, one clause and one sentence; AC-681 and AC-684, one clause each. Design 0.19.0 front matter and version paragraph; §13.2: one sentence of the diagram paragraph, two paragraphs after it, two sentences in the drawing editing paragraph, three in the changed-record paragraph and five in the save-state paragraph. Five diagram types join the five earlier ones, each with a size bound; a flowchart box draws one of forty listed icons from glyphs that ship with the slide kit, and every other icon stays refused; the drawer's Mermaid text field shows line numbers, marks a named line and offers optional suggestions; the changed-record menu offers `Compare`, and a conflict lists what differs, both with marked words. No route, deck document member, limit, error code, token, fixture, trailer or Appendix F row changes. The record is the "report builder authoring libraries" paragraphs of §J.1. | Report builder authoring libraries AL-4a, for the suggestion paragraph of Design §13.2 |
 | Report builder authoring libraries AL-4a | 2026-12-26 | Maintainer instruction "adopt AL-4a, the icon names among the diagram editor's suggestions" | Design 0.19.1 front matter and version paragraph; §13.2, one clause of the suggestion paragraph: after `icon:` the Mermaid text field's optional suggestions offer the names of the owner's deck icon list. No other sentence, token, fixture, criterion, trailer or Appendix F row changes. The record is the "adopts unit AL-4a" paragraph of §J.1. | None |
 | Report builder authoring libraries AL-11 | 2026-12-27 | Maintainer instruction "Yes, commit the two to the work tree branch and adopt AL-11" | Testing Harness NLSpec, which carries no document version: TH-HARNESS-REQ-884, one clause of the first paragraph and one new paragraph, both marked with the date and AL-11; TH-HARNESS-AC-226, one case and one result. The application image's inputs gain the license texts of the Go binaries it holds, staged by the image producer from each binary's build information, the Go module cache and the pinned Go distribution. No other requirement, criterion, identifier, trailer or typed contract changes. The record is the "adopts unit AL-11" paragraph of §J.1. | None |
-| Assessments remediation AS-1 to AS-4 | 2026-12-26 | Maintainer answers "Adopt AS-1 (Recommended)", "Adopt AS-2 (Recommended)", "Adopt AS-3 (Recommended)" and "Adopt AS-4 (Recommended)", each given to the question naming that unit | Core 01. AS-4: the `assessment.rationale` entry of REQ-01-332 declares `string_contract_id=multiline_body_v1`. AS-1: the `rationale` row of the version 8 table in REQ-01-691 states the bound of 16,384 Unicode scalar values, forbids CR and every other C0 or C1 control character, and admits Unicode format characters. AS-2: the third bullet of REQ-01-335 states the patch, conflict-resolution and bulk answers separately, and REQ-01-705 gains two sentences on a record type whose view declares no patch-writable field. AS-3: the first paragraph of REQ-01-061 keeps the legacy comparison for Indicator receipts only and gives Assessment receipts one comparison. Core 04. AS-2: the first two sentences of AC-518 become four. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-26 paragraphs of §J.1 that name AS-1 to AS-4. | None |
+| Assessments remediation AS-1 to AS-4 | 2026-12-26 | Maintainer answers "Adopt AS-1 (Recommended)", "Adopt AS-2 (Recommended)", "Adopt AS-3 (Recommended)" and "Adopt AS-4 (Recommended)", each given to the question naming that unit | Core 01. AS-4: the `assessment.rationale` entry of REQ-01-332 declares `string_contract_id=multiline_body_v1`. AS-1: the `rationale` row of the version 8 table in REQ-01-691 states the bound of 16,384 Unicode scalar values, forbids CR and every other C0 or C1 control character, and admits Unicode format characters. AS-2: the third bullet of REQ-01-335 states the patch, conflict-resolution and bulk answers separately, and REQ-01-705 gains two sentences on a record type whose view declares no patch-writable field. AS-3: the first paragraph of REQ-01-061 keeps the legacy comparison for Indicator receipts only and gives Assessment receipts one comparison. Core 04. AS-2: the first two sentences of AC-518 become four. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-26 paragraphs of §J.1 that name AS-1 to AS-4. | Cross-owner residual gaps IN-1, for the first paragraph of REQ-01-061, which IN-1 replaces together with the sentence AS-3 added to it; Cross-owner residual gaps WB-1, for the bulk sentence of the third bullet of REQ-01-335 and the bulk sentence of AC-518, to each of which WB-1 adds the reason code |
 | Assessments iteration 2 AS-5 | 2026-12-27 | Maintainer answer "Adopt AS-5", and "Corrected text (Recommended)" given to the question that showed the drafted and the corrected paragraph | Core 02 REQ-02-265, one paragraph after the paragraph on Indicator rows. The complete source of an Assessment row snapshot is exactly the 13 members of Core 01 REQ-01-691, in that requirement's forms and relations among members, without its rules on the import context, on stream order and on the bundle actor catalog; `record_id` and `incident_id` equal those of the snapshot's `record`; three members may be null. Assessment rollback validates the complete source through the validator of snapshot admission, restores seven named members from it, overlays no sparse object and infers no member. The pre-adoption recheck corrected two phrases of the draft. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-5. | Assessments iteration 2 AS-6 and AS-7, for four sentences added to the paragraph |
 | Assessments iteration 2 AS-6 and AS-7 | 2026-12-27 | Maintainer answer "Both units", given to the question naming the two drafted units; one clause of AS-6 withheld by the pre-adoption recheck | Core 02 REQ-02-265, four sentences added to the paragraph on Assessment rows. AS-6: inverse application, including whole-row restore, establishes in its transaction that the retained subject is a record of the Assessment's incident of the retained `subject_type`; a subject that is absent, of another record type or of another incident rejects the inverse with `target_not_reversible`; a deleted subject remains admissible. AS-7: restoration keeps `created_at`, advances `updated_at` and changes neither `deleted_at` nor `deleted_by_user_id`. Withheld: the clause that the subject's typed source state is not evaluated. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-6 and AS-7. | Assessments subject after a merge AS-8, for the words removed from the first sentence of AS-6 and three sentences added to the paragraph |
 | Assessments subject after a merge AS-8 | 2026-12-27 | Maintainer instruction "Do step 1, then stop: A3-1: adopt AS-8; an Assessment offers no whole-row restore", given to the question whether to adopt unit AS-8 and start workstream A3-1 | Core 02 REQ-02-265, the paragraph on Assessment rows: the words "including whole-row restore," removed from the sentence on the retained subject, and three sentences added. Whole-row restore is not legal for an Assessment; history offers neither `row_restore` nor `revision_no` on an item of an Assessment; a `row_restore` request that names a retained revision of a live Assessment fails with `rollback_precondition_failed` and `reason_code=target_not_reversible`, and no mutation. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-8. | None |
-| Assessments subject after a merge AS-9 | 2026-12-27 | Maintainer instruction "Do step 2, then stop: A3-2: adopt AS-9; a merge carries every assessment of the loser", given to the question whether to adopt unit AS-9 and start workstream A3-2 | Core 02 REQ-02-066 and Core 01 REQ-01-191, third bullet of each, and Core 04 AC-186, one clause: "active assessments" becomes "assessments whether or not soft-deleted". Core 02 REQ-02-066, one paragraph added: a soft-deleted Assessment that a merge repoints stays soft-deleted and is active on the survivor once restored; after the merge commits no Assessment of the incident names the losing entity; the merge's whole-`change_set` rollback returns each repointed Assessment to the losing entity with its deletion state unchanged. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-9. | None |
+| Assessments subject after a merge AS-9 | 2026-12-27 | Maintainer instruction "Do step 2, then stop: A3-2: adopt AS-9; a merge carries every assessment of the loser", given to the question whether to adopt unit AS-9 and start workstream A3-2 | Core 02 REQ-02-066 and Core 01 REQ-01-191, third bullet of each, and Core 04 AC-186, one clause: "active assessments" becomes "assessments whether or not soft-deleted". Core 02 REQ-02-066, one paragraph added: a soft-deleted Assessment that a merge repoints stays soft-deleted and is active on the survivor once restored; after the merge commits no Assessment of the incident names the losing entity; the merge's whole-`change_set` rollback returns each repointed Assessment to the losing entity with its deletion state unchanged. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-9. | Cross-owner residual gaps EN-1 to EN-3, for two list items added to REQ-01-191 after the item on the merge's `change_set` and one clause added to AC-186 after the clause on repointing |
 | Report builder authoring libraries AL-1b | 2026-12-27 | Maintainer answer "Adopt AL-1b (Recommended)" to the question whether to adopt the unit | Testing Harness NLSpec, which carries no document version: TH-HARNESS-REQ-886, one clause of the first sentence and one new paragraph, both marked with the date and AL-1; the key sentence of the report renderer paragraph of TH-HARNESS-REQ-060, one clause, its mark extended with the date and AL-1; TH-HARNESS-AC-228, one case, one result and one failure. The reporting runtime takes the report deck's vendored faces, the font files that the vendored font manifest lists for the report deck and that the pinned packages do not provide, from the repository's vendored files, each copied only with the manifest's size and SHA-256, and the build's input key holds the manifest and those files. Parts AL-1a and AL-1c of the unit are not adopted. No other requirement, criterion, identifier, trailer or typed contract changes. The record is the "adopts part AL-1b of unit AL-1" paragraph of §J.1. | None |
+| Cross-owner residual gaps EN-1 to EN-3 | 2026-12-27 | Maintainer answer "Adopt all three", given to the question whether to adopt units EN-1, EN-2 and EN-3 as drafted | Core 01 REQ-01-108, one paragraph added (EN-1): a `change_set` that changes the merge lineage of a Host or Identity reverses only as a whole, so a `history_entry` request that names one of its entries fails with `rollback_precondition_failed` and `reason_code = entry_requires_change_set` and history does not offer `history_entry` on the item; whole-row restore is not legal for a Host or Identity revision whose retained merge lineage differs from the current one, history offers neither `row_restore` nor `revision_no` on it, and the request fails with `reason_code = target_not_reversible`. Core 01 REQ-01-191, two list items added (EN-2): the merge increments `row_version` on the survivor, the loser and each Assessment it repoints, soft-deleted or not, and appends one `record_revisions` entry for each. Core 02 REQ-02-220, one paragraph added (EN-3): a rollback that would leave a live mention resolution or live link, written by one of its inverses, naming a Host or Identity in state `merged` is rejected with `rollback_precondition_failed` and `reason_code=target_not_reversible`, history does not offer it, and the rollback of a merge's whole `change_set` is legal. Core 04 AC-412, two sentences added (EN-1, EN-3), and AC-186, one clause added (EN-2). No requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name EN-1 to EN-3. | None |
 | Report builder authoring libraries AL-1a and AL-12 | 2026-12-27 | Maintainer instruction "adopt AL-1a (font manifest digest) and AL-12 (text drawn without variation selectors)", and the answer "As drafted (Recommended)" to the question how AL-12 is adopted | Testing Harness NLSpec, which carries no document version: the vendored-font manifest SHA-256 in the visual renderer profile paragraph of TH-HARNESS-REQ-255. Report Composition 2.10.0: front matter, §1, the new REQ-RC-108 in §8 and Table 16-A (`RC-FIX-128`). The font manifest lists five more families for the report deck; a character with the Unicode property `Variation_Selector` is stored as typed and not drawn, in slide text and in the text handed to Mermaid. Core 04 REQ-04-046d and AC-680 are unchanged. No route, deck document member, limit, error code, criterion, trailer or typed contract changes. The record is the "adopts part AL-1a of unit AL-1 and unit AL-12" paragraph of §J.1. | None |
 | Report builder authoring libraries AL-13 | 2026-12-27 | Maintainer instruction "adopt AL-13a (the font files), with or without AL-13b (the members already sent)", and the answer "Both, short form (Recommended)" to the question whether AL-13b is adopted with it | Core 04 REQ-04-046e, the sentence on what the diagram frame receives: the deck font files it draws with and, for each diagram, members of its block (Report Composition Tables 7-E and 7-F2), where it named a diagram's text. The first form of AL-13b, which listed five members, is not adopted. AC-684 and the requirement's trailer are unchanged. No requirement, criterion, identifier, route, schema or typed contract changes. | None |
 | Assessments bundle import AS-10 | 2026-12-27 | Maintainer answer "Adopt AS-10", given to the question whether to adopt unit AS-10 and start workstream A4-1 | Core 01 REQ-01-691: in the paragraph on Apply, the proof of a row's subject gains "not in state `merged`", and one sentence is added, that a subject in state `merged` is admissible for no row, soft-deleted or not; in the paragraph on Validate, the recheck of envelope and subject scope includes that no subject is in state `merged`. Core 01 REQ-01-640, the Assessments cell of the table of invariant meanings: the subject "is not merged". A merged subject selects the existing `assessments.subject_type_scope`. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-10. | None |
+| Cross-owner residual gaps IN-1 | 2026-12-28 | Maintainer instruction "Adopt IN-1 and start WS-2" | Core 01 REQ-01-061, first paragraph replaced (IN-1): Indicator and Assessment row-create receipts have one comparison, the normalized comparison, over the normalized admitted create fields without `client_txn_id` and route scope members; the requirement of a second comparison for Indicator receipts written with an earlier digest is removed; the sentence that an original request is not inferred from a returned record or from current canonical state stays. No requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract, document version or Appendix F row changes. The record is the 2026-12-28 paragraphs of §J.1 that name IN-1. | None |
+| Cross-owner residual gaps RV-1 | 2026-12-28 | Maintainer answer "Yes, adopt rv1" | Core 01 REQ-01-098, two sentences added (RV-1a): no rollback target kind changes a record's soft-delete state, which the Records envelope holds; a revision retained while the record was soft-deleted is a whole-row restore target on the same terms as any other revision once the record is live again, and restoring it writes the retained row-backed fields and leaves the record live. Core 02 REQ-02-207, one sentence added (RV-1b): soft-delete state is not a row-backed field. Core 04 AC-217, one clause added after its clause on `row_restore` (RV-1c). One clause of RV-1a as drafted, that only delete and restore write that state, was withheld by the pre-adoption recheck, because Incident Bundle import writes it for a record it creates. No requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract, document version or Appendix F row changes. The record is the 2026-12-28 paragraphs of §J.1 that name RV-1. | None |
 | Report builder authoring libraries AL-5 | 2026-12-28 | Maintainer instruction "Yes, adopt AL-5", and the answer "Yes, use a cut over" to the question of the unit's version class | Report Composition 2.11.0: front matter, §1, the deck document identifier at version 3 in its ten places, Table 4-C (`inline_text`), REQ-RC-037, Table 7-F1 and the new Tables 7-F1a to 7-F1h, REQ-RC-100, REQ-RC-102, the new REQ-RC-109, REQ-RC-105, Table 13-A and Table 16-A (`RC-FIX-129`). Core 04 REQ-04-046d, one sentence, and AC-680, one clause. Domain §11, the identifier in the Deck row. A text block stores its content as paragraphs, code blocks, lists and strips whose text members hold characters only, and the typed forms belong to the builder's text field. Contract major `3` is kept under a pre-release cutover: a deck stored in the earlier form is not a supported input. No route, error code, route schema identifier, criterion identifier or trailer changes. The record is the "adopts unit AL-5" paragraphs of §J.1. | None |
+| Cross-owner residual gaps HI-1 and HI-2 | 2026-12-28 | Maintainer answer "Yes, adopt units HI-1 and HI-2 into Core 01, so that you can start WS-4" | Core 01 REQ-01-323 and REQ-01-326 (HI-1): the eight clearable Host and Identity text fields bind `single_line_title_v1` with `clearable=true`, and the two proposed blocks that held the unit since 2026-12-13 are removed. Core 01 REQ-01-495a, new (HI-2a): `entity_identifier_text_v1`, the Host and Identity identifier text contract, at most 256 Unicode scalar values, comparison left to Core 02 REQ-02-270, with the trailer `Profiles: base` and `Verified by: AC-118`. Core 01 REQ-01-323 and REQ-01-326 (HI-2b to HI-2g): `host.hostname`, `identity.upn` and `identity.sam_account_name` bind the new contract, `identity.email` binds `email_address_v1`, and one bullet in each requirement names the create-only identifier fields `host.fqdn`, `host.aad_device_id`, `identity.aad_object_id` and `identity.sid` with the same binding. Appendix F navigation gains the new requirement's row. No existing requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract or document version changes. The record is the 2026-12-28 paragraphs of §J.1 that name HI-1 and HI-2. | Cross-owner residual gaps HI-2h and HI-2i, for the `identity.email` entry of REQ-01-326, which HI-2h replaces |
+| Cross-owner residual gaps HI-2h and HI-2i | 2026-12-28 | Maintainer answer "Yes, adopt parts HI-2h and HI-2i into Core 01 and Core 02" | Core 01 REQ-01-326 (HI-2h): the writable-field entry of `identity.email` states that `email_address_v1` is a required binding, under which explicit `null`, a value that normalizes to `null` under the contract and text that the Core 02 REQ-02-270 `email` normalizer rejects are invalid. Core 02 REQ-02-061 (HI-2i): two sentences added to the end of its second paragraph, by which a derived display name satisfies `display_name_line_v1` and a request whose derived display name does not is rejected as an invalid value of the display-name field. No requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract or document version changes, and no code changes. The record is the 2026-12-28 paragraphs of §J.1 that name HI-2h and HI-2i. | None |
+| Cross-owner residual gaps HI-3 | 2026-12-28 | Maintainer answer "Do step 1, then stop: Adopt unit HI-3 (parts HI-3a, HI-3b, HI-3c) into Core 01 and Core 02" | Core 01 REQ-01-666 (HI-3a): one paragraph after the paragraph on deletion clocks, by which each of the nine text members of a Host row and of an Identity row of an Incident Bundle is already the value its field's string contract stores, `null` or non-empty text, whatever the record's state, and a member that is not fails `entities.source_identity_admitted` without repair. Core 01 REQ-01-666 (HI-3b): the first row of the invariant table names that rule. Core 02 REQ-02-265 (HI-3c): one paragraph after the paragraph on Party snapshots, by which snapshot admission and retained-source validation hold the same members of a Host or Identity snapshot to the same rule, and rollback rejects with `target_not_reversible` an inverse whose retained member fails it. No requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract or document version changes, and no code changes. The record is the 2026-12-28 paragraphs of §J.1 that name HI-3. | None |
+| Cross-owner residual gaps WB-1 | 2026-12-28 | Maintainer answers "Adopt, reworded (Recommended)", "404, as discovery does (Recommended)" and "One answer (Recommended)" | Core 01 §3.3.6.2 (WB-1a): the paragraph on `minimum_create_signal_missing` is replaced by a table that lists 65 `invalid_mutation_payload` reason codes with one meaning each, which makes the code a listed family under REQ-01-238, and the sentence on the retired spelling `missing_minimum_create_signal` is kept; four rows (`request_not_object`, `invalid_value`, `unsupported_field_key`, `no_effective_change`) are in the words that the pre-adoption recheck put to the maintainer. Core 01 REQ-01-335 (WB-1c): the bulk sentence of the third bullet names `error.details.reason_code='unsupported_view_schema'`. Core 04 AC-518 (WB-1d): the bulk sentence names the same reason. Part WB-1b, a `400` with `unknown_view_schema` for a view identifier of the request path outside the registry, is withdrawn: the maintainer chose `404 view_schema_not_found` for the five view-scoped routes, which no adopted sentence states yet. No requirement or acceptance-criterion identifier, heading, trailer, §3.3.6.1 registry row, typed contract or document version changes, and no code changes. The record is the 2026-12-28 paragraphs of §J.1 that name WB-1. | Cross-owner residual gaps WB-2, for the row of `unknown_view_schema` in the `invalid_mutation_payload` table of §3.3.6.2, which WB-2b replaces |
 | Report builder authoring libraries AL-14 | 2026-12-28 | Maintainer instruction "WS-S: adopt AL-14a (static file answers), with or without AL-14b (the root document)", and the answer "Both parts (Recommended)" to the question whether AL-14b is adopted with it | Core 01 REQ-01-722, new, in §1 after the paragraph on packaged deployments. Core 04 AC-703, new, at the end of §9.1A. AL-14a: every `2xx` and `304` response for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` receives `304`, and no `304` is given on a date. AL-14b: every `200` response that carries the browser-bootstrap response carries `Cache-Control: no-cache`. Trailer `Profiles: base`, `Verified by: AC-703`; claim `base`. The server does not meet REQ-01-722 at adoption; the tracker's workstream WS-16 builds it. The record is the "adopts part AL-14a" paragraphs of §J.1. | None |
+| Cross-owner residual gaps WB-2 | 2026-12-28 | Maintainer instruction "Do step 1, then stop: Adopt unit WB-2 (the 404 for an unregistered view in the path), then change the five view-scoped routes" and answers "Reword the row (Recommended)" and "All six, as drafted (Recommended)" | Core 01 REQ-01-707 (WB-2a): two sentences added after the sentence on `uuid` parameters; a `view_schema_id` path parameter accepts only the identifier of a standardized current-profile view schema, and its not-found response is `404` `view_schema_not_found` with empty details on every operation that carries it, the discovery read included. Core 01 §3.3.6.2 (WB-2b): the row of `unknown_view_schema` in the `invalid_mutation_payload` table is narrowed to an identifier that the request body carries. Core 04 AC-617 (WB-2c): one line added on the five view-scoped routes. Core 01 §3.3.6.1 (WB-2d): the row of `view_schema_not_found` names any request path, names REQ-01-707 beside REQ-01-032 and gains AC-614 and AC-617. No requirement or acceptance-criterion identifier, heading, requirement or criterion trailer, typed contract or document version changes, and no code changes with the adoption; the typed contracts and the code follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name WB-2. | None |
+| Cross-owner residual gaps DB-1 | 2026-12-28 | Maintainer answers "Reworded, nine indexes (Recommended)", "Authorize one migration (Recommended)" and "Leave and record (Recommended)" | Core 01 §2.1A (DB-1): one sentence added to the foreign-key paragraph; source generation rejects a non-partial B-tree index without included columns whose keys are all plain columns in ascending order with nulls last and equal, in declared order, the key columns of a unique or primary-key constraint of the same table. Nine indexes of seven owners meet the sentence at head; one appended migration that drops them is authorized, and ten indexes that are a strict leading part of a longer index stay. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no code changes with the adoption; the migration and the generator rule follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name DB-1. | None |
+| Cross-owner residual gaps TH-1 | 2026-12-28 | Maintainer answer "State today's scope (Recommended)" to the question which form of the unit is adopted | Testing Harness NLSpec, which carries no document version: two sentences added to the second paragraph of the section "SQL architecture analysis completeness", the first marked with the date and TH-1. A `sql_table_access` rule that declares test grants binds the test-support files inside its scan scope, under those grants; a rule that declares none binds production source only; Go test files are outside every such rule. The drafted form, which bound Go test files, was not adopted: the checker's parser refuses 37 test files and does not resolve the SQL of 227 more. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no rule reports anything new; the checker's selection by declared test grants and exact-package test grants follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name TH-1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

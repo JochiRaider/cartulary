@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	assessmentpolicy "github.com/JochiRaider/cartulary/internal/modules/assessments/internal/policy"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -310,23 +311,23 @@ func validateFacadeCreateCommand(command CreateCommand) error {
 func validateCreateInputShape(input CreateInput) error {
 	switch {
 	case strings.TrimSpace(input.ClientTxnID) == "":
-		return &CreateValidationError{Field: "client_txn_id", ReasonCode: "missing_required_field"}
+		return &CreateValidationError{Field: "client_txn_id", ReasonCode: mutationreason.MissingRequiredField}
 	case input.SubjectRef == uuid.Nil:
-		return &CreateValidationError{Field: "assessment.subject_ref", ReasonCode: "missing_required_field"}
+		return &CreateValidationError{Field: "assessment.subject_ref", ReasonCode: mutationreason.MissingRequiredField}
 	case !assessmentpolicy.ValidSubjectType(input.SubjectType):
-		return &CreateValidationError{Field: "assessment.subject_type", ReasonCode: "invalid_value"}
+		return &CreateValidationError{Field: "assessment.subject_type", ReasonCode: mutationreason.InvalidValue}
 	case !assessmentpolicy.ValidState(input.AssessmentState):
-		return &CreateValidationError{Field: "assessment.assessment_state", ReasonCode: "invalid_value"}
+		return &CreateValidationError{Field: "assessment.assessment_state", ReasonCode: mutationreason.InvalidValue}
 	case input.Rationale == "":
-		return &CreateValidationError{Field: "assessment.rationale", ReasonCode: "missing_required_field"}
+		return &CreateValidationError{Field: "assessment.rationale", ReasonCode: mutationreason.MissingRequiredField}
 	// The owner holds the stored form on every create path; a transport's own
 	// normalization is not relied on.
 	case !assessmentpolicy.CanonicalRationale(input.Rationale):
-		return &CreateValidationError{Field: "assessment.rationale", ReasonCode: "invalid_value"}
+		return &CreateValidationError{Field: "assessment.rationale", ReasonCode: mutationreason.InvalidValue}
 	case !validConfidenceScore(input.ConfidenceScore):
-		return &CreateValidationError{Field: "assessment.confidence_score", ReasonCode: "invalid_value"}
+		return &CreateValidationError{Field: "assessment.confidence_score", ReasonCode: mutationreason.InvalidValue}
 	case len(input.SupportRefs) > assessmentpolicy.MaxInitialSupportReferences:
-		return &CreateValidationError{Field: "assessment.support_refs", ReasonCode: "invalid_value"}
+		return &CreateValidationError{Field: "assessment.support_refs", ReasonCode: mutationreason.InvalidValue}
 	default:
 		return nil
 	}

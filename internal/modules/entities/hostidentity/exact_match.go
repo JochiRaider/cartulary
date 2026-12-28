@@ -235,6 +235,9 @@ func hostInputFromCreateRequest(request CreateRequest) (hostUpsertInput, error) 
 	if input.createDisplayName() == "" {
 		return hostUpsertInput{}, ErrInvalidCreateRequest
 	}
+	if err := admitHostCreateDisplayName(input.createDisplayName()); err != nil {
+		return hostUpsertInput{}, err
+	}
 	return input, nil
 }
 
@@ -269,6 +272,9 @@ func identityInputFromCreateRequest(request CreateRequest) (identityUpsertInput,
 	}
 	if input.createDisplayName() == "" {
 		return identityUpsertInput{}, ErrInvalidCreateRequest
+	}
+	if err := admitIdentityCreateDisplayName(input.createDisplayName()); err != nil {
+		return identityUpsertInput{}, err
 	}
 	return input, nil
 }

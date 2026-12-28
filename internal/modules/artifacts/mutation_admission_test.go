@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/google/uuid"
 )
 
@@ -59,7 +60,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 							if err != nil {
 								t.Fatalf("%s valid control: %v", route, err)
 							}
-						} else if err == nil || err.field != tc.field || err.ReasonCode() != admissionInvalidValue {
+						} else if err == nil || err.field != tc.field || err.ReasonCode() != mutationreason.InvalidValue {
 							t.Fatalf("%s confidence rejection: %#v, want %s/invalid_value", route, err, tc.field)
 						}
 					}
@@ -72,17 +73,17 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 			name   string
 			fields map[string]any
 			field  string
-			reason AdmissionReasonCode
+			reason mutationreason.Reason
 		}{
-			{"empty", map[string]any{}, "payload", AdmissionReasonCode("minimum_create_signal_missing")},
-			{"whitespace", map[string]any{"note.title": "\u2003 ", "note.body": " \n "}, "payload", AdmissionReasonCode("minimum_create_signal_missing")},
-			{"tags only", map[string]any{"note.tags": map[string]any{"kind": "collection_actions_v1", "actions": []any{map[string]any{"op": "add_tag", "tag_name": "tag"}}}}, "payload", AdmissionReasonCode("minimum_create_signal_missing")},
-			{"title control", map[string]any{"note.title": "bad\u0001"}, "note.title", admissionInvalidValue},
-			{"body control", map[string]any{"note.body": "bad\u0085"}, "note.body", admissionInvalidValue},
-			{"title length", map[string]any{"note.title": strings.Repeat("😀", 513)}, "note.title", admissionInvalidValue},
-			{"body length", map[string]any{"note.body": strings.Repeat("x", 16385)}, "note.body", admissionInvalidValue},
-			{"tag length", map[string]any{"note.title": "Valid", "note.tags": map[string]any{"kind": "collection_actions_v1", "actions": []any{map[string]any{"op": "add_tag", "tag_name": strings.Repeat("x", 65)}}}}, "note.tags", admissionInvalidValue},
-			{"collection operation", map[string]any{"note.title": "Rejected collection", "note.tags": map[string]any{"kind": "collection_actions_v1", "actions": []any{map[string]any{"op": "replace"}}}}, "note.tags", admissionInvalidValue},
+			{"empty", map[string]any{}, "payload", mutationreason.MinimumCreateSignalMissing},
+			{"whitespace", map[string]any{"note.title": "\u2003 ", "note.body": " \n "}, "payload", mutationreason.MinimumCreateSignalMissing},
+			{"tags only", map[string]any{"note.tags": map[string]any{"kind": "collection_actions_v1", "actions": []any{map[string]any{"op": "add_tag", "tag_name": "tag"}}}}, "payload", mutationreason.MinimumCreateSignalMissing},
+			{"title control", map[string]any{"note.title": "bad\u0001"}, "note.title", mutationreason.InvalidValue},
+			{"body control", map[string]any{"note.body": "bad\u0085"}, "note.body", mutationreason.InvalidValue},
+			{"title length", map[string]any{"note.title": strings.Repeat("😀", 513)}, "note.title", mutationreason.InvalidValue},
+			{"body length", map[string]any{"note.body": strings.Repeat("x", 16385)}, "note.body", mutationreason.InvalidValue},
+			{"tag length", map[string]any{"note.title": "Valid", "note.tags": map[string]any{"kind": "collection_actions_v1", "actions": []any{map[string]any{"op": "add_tag", "tag_name": strings.Repeat("x", 65)}}}}, "note.tags", mutationreason.InvalidValue},
+			{"collection operation", map[string]any{"note.title": "Rejected collection", "note.tags": map[string]any{"kind": "collection_actions_v1", "actions": []any{map[string]any{"op": "replace"}}}}, "note.tags", mutationreason.InvalidValue},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -349,7 +350,7 @@ func requireAdmissionError(t testing.TB, admissionErr *AdmissionError, field str
 	if admissionErr == nil {
 		t.Fatal("admission unexpectedly succeeded")
 	}
-	if got := string(admissionErr.ReasonCode()); got != reason {
+	if got := admissionErr.ReasonCode(); got.String() != reason {
 		t.Fatalf("admission reason = %q, want %q", got, reason)
 	}
 	if got, present := admissionErr.Field(); got != field || present != (field != "") {
@@ -588,7 +589,7 @@ func requireArtifactRiskTextAdmission(t *testing.T) {
 			}
 			for i, raw := range rejects {
 				_, _, err := admit(raw)
-				if err == nil || err.field != field || err.ReasonCode() != admissionInvalidValue {
+				if err == nil || err.field != field || err.ReasonCode() != mutationreason.InvalidValue {
 					t.Fatalf("rejected input %d admitted or wrong error: %#v", i, err)
 				}
 			}

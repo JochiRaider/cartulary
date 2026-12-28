@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/gen/contractartifacts"
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 )
 
@@ -42,7 +43,9 @@ func coordinationSourceHasSubtype(recordType string) bool {
 // Source context is an association, never a semantic target field. The incident
 // comes exclusively from the authorized route; source lookup cannot retarget it.
 func (f *MutationFacade) validateCoordinationSourceTx(ctx context.Context, tx pgx.Tx, incidentID, sourceID uuid.UUID, targetView string) error {
-	invalid := func() error { return &ValidationError{Field: coordinationSourceInput, ReasonCode: "invalid_value"} }
+	invalid := func() error {
+		return &ValidationError{Field: coordinationSourceInput, ReasonCode: mutationreason.InvalidValue}
+	}
 	envelope, err := f.recordEnvelopes.LoadEnvelopeTx(ctx, tx, sourceID, true)
 	if errors.Is(err, recordenvelope.ErrEnvelopeNotFound) {
 		return invalid()

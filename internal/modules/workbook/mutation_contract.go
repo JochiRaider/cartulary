@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
@@ -43,7 +44,7 @@ type mutationFailureDetail interface{ mutationFailureDetail() }
 
 type invalidPayloadFailureDetail struct {
 	field          string
-	reasonCode     string
+	reasonCode     mutationreason.Reason
 	requestedCount *int
 	maxCount       *int
 	fieldKey       string
@@ -120,7 +121,7 @@ func (sameFieldConflictFailureDetail) mutationFailureDetail() {}
 
 type fieldFailureDetail struct {
 	field      string
-	reasonCode string
+	reasonCode mutationreason.Reason
 }
 
 func (fieldFailureDetail) mutationFailureDetail() {}
@@ -167,25 +168,25 @@ func (failure *MutationFailure) Kind() MutationFailureKind {
 
 // InvalidPayloadDetail returns the closed validation identity without exposing
 // the private failure-detail hierarchy or an arbitrary details map.
-func (failure *MutationFailure) InvalidPayloadDetail() (field string, reasonCode string, ok bool) {
+func (failure *MutationFailure) InvalidPayloadDetail() (field string, reasonCode mutationreason.Reason, ok bool) {
 	if failure == nil || failure.kind != MutationFailureInvalidPayload {
-		return "", "", false
+		return "", mutationreason.Reason{}, false
 	}
 	detail, ok := failure.detail.(invalidPayloadFailureDetail)
 	if !ok {
-		return "", "", false
+		return "", mutationreason.Reason{}, false
 	}
 	return detail.field, detail.reasonCode, true
 }
 
-func InvalidPayloadFailure(field string, reasonCode string) *MutationFailure {
+func InvalidPayloadFailure(field string, reasonCode mutationreason.Reason) *MutationFailure {
 	return &MutationFailure{
 		kind:   MutationFailureInvalidPayload,
 		detail: invalidPayloadFailureDetail{field: field, reasonCode: reasonCode},
 	}
 }
 
-func InvalidPayloadCollectionFailure(field string, reasonCode string, fieldKey string) *MutationFailure {
+func InvalidPayloadCollectionFailure(field string, reasonCode mutationreason.Reason, fieldKey string) *MutationFailure {
 	return &MutationFailure{
 		kind: MutationFailureInvalidPayload,
 		detail: invalidPayloadFailureDetail{
@@ -194,7 +195,7 @@ func InvalidPayloadCollectionFailure(field string, reasonCode string, fieldKey s
 	}
 }
 
-func InvalidPayloadLimitFailure(field string, reasonCode string, requestedCount int, maxCount int, fieldKey string) *MutationFailure {
+func InvalidPayloadLimitFailure(field string, reasonCode mutationreason.Reason, requestedCount int, maxCount int, fieldKey string) *MutationFailure {
 	return &MutationFailure{
 		kind: MutationFailureInvalidPayload,
 		detail: invalidPayloadFailureDetail{
@@ -372,7 +373,7 @@ func isCollectionConflictValue(value any) bool {
 func NoEffectiveChangeFailure(field string) *MutationFailure {
 	return &MutationFailure{
 		kind:   MutationFailureNoEffectiveChange,
-		detail: fieldFailureDetail{field: field, reasonCode: "no_effective_change"},
+		detail: fieldFailureDetail{field: field, reasonCode: mutationreason.NoEffectiveChange},
 	}
 }
 
@@ -471,7 +472,7 @@ func mutationFailureAPIError(failure *MutationFailure) *httpapi.APIError {
 		if detail.fieldKey != "" {
 			extra["field_key"] = detail.fieldKey
 		}
-		return invalidMutationPayloadWithDetails(detail.field, detail.reasonCode, extra)
+		return httpapi.InvalidMutationPayloadWith(detail.field, detail.reasonCode, extra)
 	case MutationFailureClientTxnConflict:
 		detail, ok := failure.detail.(clientTxnConflictFailureDetail)
 		if !ok {
@@ -544,7 +545,7 @@ func mutationFailureAPIError(failure *MutationFailure) *httpapi.APIError {
 		if !ok {
 			return internalAPIError(nil)
 		}
-		return invalidMutationPayload(detail.field, detail.reasonCode)
+		return httpapi.InvalidMutationPayload(detail.field, detail.reasonCode)
 	case MutationFailureIllegalTransition:
 		detail, ok := failure.detail.(illegalTransitionFailureDetail)
 		if !ok {
@@ -607,11 +608,15 @@ func mutationFailureFromAPIError(apiErr *httpapi.APIError) (*MutationFailure, er
 	if apiErr == nil {
 		return nil, nil
 	}
-	if apiErr.Code != "invalid_mutation_payload" {
+	if apiErr.Code != mutationreason.ErrorCode {
 		return nil, fmt.Errorf("workbook provider returned unsupported decoder error code %q", apiErr.Code)
 	}
 	field, _ := apiErr.Details["field"].(string)
-	reasonCode, _ := apiErr.Details["reason_code"].(string)
+	token, _ := apiErr.Details["reason_code"].(string)
+	reasonCode, registered := mutationreason.Lookup(token)
+	if !registered {
+		return nil, fmt.Errorf("workbook provider returned unregistered decoder reason %q", token)
+	}
 	requestedCount, requestedOK := apiErr.Details["requested_count"].(int)
 	maxCount, maxOK := apiErr.Details["max_count"].(int)
 	fieldKey, _ := apiErr.Details["field_key"].(string)

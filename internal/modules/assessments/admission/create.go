@@ -2,12 +2,12 @@ package admission
 
 import (
 	"encoding/json"
-	"net/http"
 	"sort"
 	"strings"
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	assessmentpolicy "github.com/JochiRaider/cartulary/internal/modules/assessments/internal/policy"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
@@ -39,14 +39,14 @@ func DecodeCreateRequest(raw map[string]json.RawMessage) (assessments.CreateInpu
 	sort.Strings(keys)
 	for _, key := range keys {
 		if _, ok := createFieldDecoders[key]; !ok {
-			return assessments.CreateInput{}, invalidMutationPayload(key, "unknown_field")
+			return assessments.CreateInput{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var input assessments.CreateInput
 	clientTxnID, ok := raw["client_txn_id"]
 	if !ok {
-		return assessments.CreateInput{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return assessments.CreateInput{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	if apiErr := createFieldDecoders["client_txn_id"](clientTxnID, &input); apiErr != nil {
 		return assessments.CreateInput{}, apiErr
@@ -65,7 +65,7 @@ func DecodeCreateRequest(raw map[string]json.RawMessage) (assessments.CreateInpu
 
 func decodeClientTxnID(raw json.RawMessage, input *assessments.CreateInput) *httpapi.APIError {
 	if json.Unmarshal(raw, &input.ClientTxnID) != nil || strings.TrimSpace(input.ClientTxnID) == "" {
-		return invalidMutationPayload("client_txn_id", "missing_required_field")
+		return httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	return nil
 }
@@ -73,7 +73,7 @@ func decodeClientTxnID(raw json.RawMessage, input *assessments.CreateInput) *htt
 func decodeSubjectRef(raw json.RawMessage, input *assessments.CreateInput) *httpapi.APIError {
 	parsed, valid := decodeCanonicalUUID(raw)
 	if !valid {
-		return invalidMutationPayload("assessment.subject_ref", "invalid_value")
+		return httpapi.InvalidMutationPayload("assessment.subject_ref", mutationreason.InvalidValue)
 	}
 	input.SubjectRef = parsed
 	return nil
@@ -82,7 +82,7 @@ func decodeSubjectRef(raw json.RawMessage, input *assessments.CreateInput) *http
 func decodeSubjectType(raw json.RawMessage, input *assessments.CreateInput) *httpapi.APIError {
 	normalized, valid := decodeNormalizedLine(raw)
 	if !valid {
-		return invalidMutationPayload("assessment.subject_type", "invalid_value")
+		return httpapi.InvalidMutationPayload("assessment.subject_type", mutationreason.InvalidValue)
 	}
 	input.SubjectType = normalized
 	return nil
@@ -91,7 +91,7 @@ func decodeSubjectType(raw json.RawMessage, input *assessments.CreateInput) *htt
 func decodeAssessmentState(raw json.RawMessage, input *assessments.CreateInput) *httpapi.APIError {
 	normalized, valid := decodeNormalizedLine(raw)
 	if !valid {
-		return invalidMutationPayload("assessment.assessment_state", "invalid_value")
+		return httpapi.InvalidMutationPayload("assessment.assessment_state", mutationreason.InvalidValue)
 	}
 	input.AssessmentState = normalized
 	return nil
@@ -103,7 +103,7 @@ func decodeConfidenceScore(raw json.RawMessage, input *assessments.CreateInput) 
 	}
 	var score int
 	if json.Unmarshal(raw, &score) != nil {
-		return invalidMutationPayload("assessment.confidence_score", "invalid_value")
+		return httpapi.InvalidMutationPayload("assessment.confidence_score", mutationreason.InvalidValue)
 	}
 	input.ConfidenceScore = &score
 	return nil
@@ -111,15 +111,15 @@ func decodeConfidenceScore(raw json.RawMessage, input *assessments.CreateInput) 
 
 func decodeRationale(raw json.RawMessage, input *assessments.CreateInput) *httpapi.APIError {
 	if string(raw) == "null" {
-		return invalidMutationPayload("assessment.rationale", "invalid_value")
+		return httpapi.InvalidMutationPayload("assessment.rationale", mutationreason.InvalidValue)
 	}
 	var rawText string
 	if json.Unmarshal(raw, &rawText) != nil {
-		return invalidMutationPayload("assessment.rationale", "invalid_value")
+		return httpapi.InvalidMutationPayload("assessment.rationale", mutationreason.InvalidValue)
 	}
 	normalized, valid := assessmentpolicy.NormalizeRationale(rawText)
 	if !valid {
-		return invalidMutationPayload("assessment.rationale", "invalid_value")
+		return httpapi.InvalidMutationPayload("assessment.rationale", mutationreason.InvalidValue)
 	}
 	input.Rationale = normalized
 	return nil
@@ -128,7 +128,7 @@ func decodeRationale(raw json.RawMessage, input *assessments.CreateInput) *httpa
 func decodeAssessor(raw json.RawMessage, input *assessments.CreateInput) *httpapi.APIError {
 	parsed, valid := decodeCanonicalUUID(raw)
 	if !valid {
-		return invalidMutationPayload("assessment.assessor", "invalid_value")
+		return httpapi.InvalidMutationPayload("assessment.assessor", mutationreason.InvalidValue)
 	}
 	input.Assessor = &parsed
 	return nil
@@ -137,11 +137,11 @@ func decodeAssessor(raw json.RawMessage, input *assessments.CreateInput) *httpap
 func decodeAssessedAt(raw json.RawMessage, input *assessments.CreateInput) *httpapi.APIError {
 	var rawTime string
 	if string(raw) == "null" || json.Unmarshal(raw, &rawTime) != nil {
-		return invalidMutationPayload("assessment.assessed_at", "invalid_value")
+		return httpapi.InvalidMutationPayload("assessment.assessed_at", mutationreason.InvalidValue)
 	}
 	assessedAt, valid := fieldnorm.NormalizeTimestampInstant(rawTime)
 	if !valid {
-		return invalidMutationPayload("assessment.assessed_at", "invalid_value")
+		return httpapi.InvalidMutationPayload("assessment.assessed_at", mutationreason.InvalidValue)
 	}
 	input.AssessedAt = &assessedAt
 	return nil
@@ -182,27 +182,27 @@ func decodeCanonicalUUID(raw json.RawMessage) (uuid.UUID, bool) {
 func decodeSupportRefs(raw json.RawMessage) ([]uuid.UUID, *httpapi.APIError) {
 	var object map[string]json.RawMessage
 	if json.Unmarshal(raw, &object) != nil || !hasExactFields(object, "kind", "actions") {
-		return nil, invalidMutationPayload("assessment.support_refs", "invalid_value")
+		return nil, httpapi.InvalidMutationPayload("assessment.support_refs", mutationreason.InvalidValue)
 	}
 	var kind string
 	if json.Unmarshal(object["kind"], &kind) != nil || kind != "collection_actions_v1" {
-		return nil, invalidMutationPayload("assessment.support_refs", "invalid_value")
+		return nil, httpapi.InvalidMutationPayload("assessment.support_refs", mutationreason.InvalidValue)
 	}
 	var actions []json.RawMessage
 	if json.Unmarshal(object["actions"], &actions) != nil {
-		return nil, invalidMutationPayload("assessment.support_refs", "invalid_value")
+		return nil, httpapi.InvalidMutationPayload("assessment.support_refs", mutationreason.InvalidValue)
 	}
 	if len(actions) == 0 {
-		return nil, invalidMutationPayloadWithDetails(
+		return nil, httpapi.InvalidMutationPayloadWith(
 			"assessment.support_refs.actions",
-			"empty_collection_actions",
+			mutationreason.EmptyCollectionActions,
 			map[string]any{"field_key": "assessment.support_refs"},
 		)
 	}
 	if len(actions) > assessmentpolicy.MaxInitialSupportReferences {
-		return nil, invalidMutationPayloadWithDetails(
+		return nil, httpapi.InvalidMutationPayloadWith(
 			"assessment.support_refs.actions",
-			"collection_action_count_exceeded",
+			mutationreason.CollectionActionCountExceeded,
 			map[string]any{
 				"field_key":       "assessment.support_refs",
 				"requested_count": len(actions),
@@ -214,15 +214,15 @@ func decodeSupportRefs(raw json.RawMessage) ([]uuid.UUID, *httpapi.APIError) {
 	for _, rawAction := range actions {
 		var action map[string]json.RawMessage
 		if json.Unmarshal(rawAction, &action) != nil || !hasExactFields(action, "op", "linked_record_id") {
-			return nil, invalidMutationPayload("assessment.support_refs", "invalid_value")
+			return nil, httpapi.InvalidMutationPayload("assessment.support_refs", mutationreason.InvalidValue)
 		}
 		var operation string
 		if json.Unmarshal(action["op"], &operation) != nil || operation != "add_record_ref" {
-			return nil, invalidMutationPayload("assessment.support_refs", "invalid_value")
+			return nil, httpapi.InvalidMutationPayload("assessment.support_refs", mutationreason.InvalidValue)
 		}
 		ref, valid := decodeCanonicalUUID(action["linked_record_id"])
 		if !valid {
-			return nil, invalidMutationPayload("assessment.support_refs", "invalid_value")
+			return nil, httpapi.InvalidMutationPayload("assessment.support_refs", mutationreason.InvalidValue)
 		}
 		refs = append(refs, ref)
 	}
@@ -239,27 +239,4 @@ func hasExactFields(object map[string]json.RawMessage, fields ...string) bool {
 		}
 	}
 	return true
-}
-
-func invalidMutationPayload(field string, reasonCode string) *httpapi.APIError {
-	return invalidMutationPayloadWithDetails(field, reasonCode, nil)
-}
-
-func invalidMutationPayloadWithDetails(field string, reasonCode string, extra map[string]any) *httpapi.APIError {
-	details := make(map[string]any, len(extra)+2)
-	for key, value := range extra {
-		details[key] = value
-	}
-	if field != "" {
-		details["field"] = field
-	}
-	if reasonCode != "" {
-		details["reason_code"] = reasonCode
-	}
-	return &httpapi.APIError{
-		Status:  http.StatusBadRequest,
-		Code:    "invalid_mutation_payload",
-		Message: "invalid mutation payload",
-		Details: details,
-	}
 }

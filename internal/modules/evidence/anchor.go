@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/gen/contractevidence"
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 )
 
@@ -84,7 +85,7 @@ func cloneAnchorReceipt(receipt *AnchorReceipt) *AnchorReceipt {
 }
 
 func anchorRejection() error {
-	return &ValidationError{Field: AnchorInputKey, ReasonCode: "invalid_value"}
+	return &ValidationError{Field: AnchorInputKey, ReasonCode: mutationreason.InvalidValue}
 }
 
 // anchorRecordTypeAdmitted reports whether the generated matrix admits

@@ -203,11 +203,68 @@ export function registerBoundariesTests() {
   test("backend admission: optional SQL permissions retain their distinct meanings", () => {
     const rule = { id: "owner-projection-storage-access", table: "records", scan_paths: ["src/**"], read_allowed_paths: ["src/*.go"], write_allowed_paths: [] };
     const files = [{ relative: "src/read.go", content: "package fixture\nconst sql = `SELECT * FROM records FOR UPDATE`" }];
-    assert.throws(()=>prepareBoundaryPolicy(emptyPolicy({sql_table_access:[{...rule,read_allowed_paths:["src/read.go"]}]})),/exact package capabilities/);
+    // Every grant of a table rule names one exact package, whatever the rule
+    // is called. Test grants are declared as a pair and are not production grants.
+    for (const id of [rule.id, "owner-source-access", "jobs-storage"]) {
+      for (const [key, grant] of [["read_allowed_paths", "src/read.go"], ["read_allowed_paths", "src/**"], ["write_allowed_paths", "src/**"],
+        ["lock_allowed_paths", "src/child/**"], ["write_allowed_paths", "src/*/*.go"], ["read_allowed_paths", "src/*"]]) {
+        assert.throws(() => prepareBoundaryPolicy(emptyPolicy({ sql_table_access: [{ ...rule, id, [key]: [grant] }] })),
+          new RegExp(`/sql_table_access/0/${key}/0 must match pattern`, "u"), `${id} ${key} ${grant}`);
+      }
+      for (const key of ["test_read_allowed_paths", "test_write_allowed_paths"]) {
+        const other = key === "test_read_allowed_paths" ? "test_write_allowed_paths" : "test_read_allowed_paths";
+        for (const grant of ["src/support/read.go", "src/support/**", "src/*/*.go"]) {
+          assert.throws(() => prepareBoundaryPolicy(emptyPolicy({ sql_table_access: [{ ...rule, id, [key]: [grant], [other]: [] }] })),
+            new RegExp(`/sql_table_access/0/${key}/0 must match pattern`, "u"), `${id} ${key} ${grant}`);
+        }
+        assert.throws(() => prepareBoundaryPolicy(emptyPolicy({ sql_table_access: [{ ...rule, id, [key]: [] }] })),
+          new RegExp(`/sql_table_access/0 must have property ${other} when property ${key} is present`, "u"), `${id} ${key} alone`);
+      }
+      assert.doesNotThrow(() => prepareBoundaryPolicy(emptyPolicy({ sql_table_access: [{ ...rule, id, lock_allowed_paths: ["src/*.go"], test_read_allowed_paths: ["src/support/*.go"], test_write_allowed_paths: [] }] })));
+    }
     const omitted = prepareBoundaryPolicy(emptyPolicy({ sql_table_access: [rule] }));
     assert.deepEqual(evaluateBoundaryPolicy(omitted, { files }).violations, []);
     const forbidden = prepareBoundaryPolicy(emptyPolicy({ sql_table_access: [{ ...rule, lock_allowed_paths: [] }] }));
     assert.equal(evaluateBoundaryPolicy(forbidden, { files }).violations[0].code, "sql_table_lock_access");
-    assert.equal(evaluateBoundaryPolicy(omitted, { testSupportFiles: files }).violations.length, 2);
+  });
+
+  test("backend admission: declared test grants bind test-support files", () => {
+    const rule = { table: "records", scan_paths: ["src/**"], read_allowed_paths: ["src/*.go"], write_allowed_paths: ["src/*.go"], lock_allowed_paths: ["src/*.go"] };
+    const support = (relative, sql = "SELECT * FROM records FOR UPDATE") => ({ relative, content: `package support\nconst sql = \`${sql}\`` });
+    const codes = (grants, inputs) => evaluateBoundaryPolicy(prepareBoundaryPolicy(emptyPolicy({ sql_table_access: [{ ...rule, ...grants }] })), inputs)
+      .violations.map((entry) => `${entry.code} ${entry.path}`).sort();
+    // A rule's name decides nothing: with no test grants it leaves support
+    // files alone, and with them it binds every support file in its scan scope.
+    for (const id of ["owner-projection-storage-access", "owner-source-access"]) {
+      assert.deepEqual(codes({ id }, { testSupportFiles: [support("src/support/read.go")] }), [], id);
+      assert.deepEqual(codes({ id, test_read_allowed_paths: [], test_write_allowed_paths: [] }, { testSupportFiles: [support("src/support/read.go")] }),
+        ["sql_table_lock_access src/support/read.go", "sql_table_read_access src/support/read.go"], id);
+      // A production grant is no test grant, and a test grant is no production grant.
+      assert.deepEqual(codes({ id, test_read_allowed_paths: [], test_write_allowed_paths: [] }, { testSupportFiles: [support("src/read.go", "DELETE FROM records")] }),
+        ["sql_table_write_access src/read.go"], id);
+      assert.deepEqual(codes({ id, read_allowed_paths: [], test_read_allowed_paths: ["src/support/*.go"], test_write_allowed_paths: [] }, { files: [support("src/support/read.go", "SELECT * FROM records")] }),
+        ["sql_table_read_access src/support/read.go"], id);
+    }
+    const granted = { id: "owner-source-access", test_read_allowed_paths: ["src/support/*.go"], test_write_allowed_paths: ["src/fixture/*.go"] };
+    // The grant is the package: any file of it, no child, and never a lock.
+    assert.deepEqual(codes(granted, { testSupportFiles: [support("src/support/read.go", "SELECT * FROM records"), support("src/support/renamed.go", "SELECT * FROM records")] }), []);
+    assert.deepEqual(codes(granted, { testSupportFiles: [support("src/support/child/read.go", "SELECT * FROM records")] }), ["sql_table_read_access src/support/child/read.go"]);
+    assert.deepEqual(codes(granted, { testSupportFiles: [support("src/support/read.go")] }), ["sql_table_lock_access src/support/read.go"]);
+    assert.deepEqual(codes(granted, { testSupportFiles: [support("src/support/read.go", "DELETE FROM records")] }), ["sql_table_write_access src/support/read.go"]);
+    assert.deepEqual(codes(granted, { testSupportFiles: [support("src/fixture/seed.go", "DELETE FROM records")] }), []);
+    // A file outside the rule's scan scope is outside the rule.
+    assert.deepEqual(codes(granted, { testSupportFiles: [support("other/support/read.go", "DELETE FROM records")] }), []);
+    // Go test files are outside every table rule, in a runtime root and in a support root.
+    const testFile = support("src/support/read_test.go", "DELETE FROM records");
+    assert.deepEqual(codes({ ...granted, write_allowed_paths: [] }, { files: [testFile], testSupportFiles: [testFile] }), []);
+    // In a complete source set a test grant whose package holds no support file is stale.
+    const production = [support("src/store.go", "SELECT * FROM records")];
+    const complete = (testSupportFiles) => codes(granted, { files: production, testSupportFiles, completeSourceSet: true }).filter((entry) => entry.startsWith("sql_package_grant_stale"));
+    assert.deepEqual(complete([support("src/support/read.go", "SELECT * FROM records"), support("src/fixture/seed.go", "DELETE FROM records")]), []);
+    assert.deepEqual(complete([support("src/support/read.go", "SELECT * FROM records")]), ["sql_package_grant_stale src/fixture"]);
+    assert.deepEqual(complete([]), ["sql_package_grant_stale src/fixture", "sql_package_grant_stale src/support"]);
+    // A production file in the granted package does not keep a test grant alive.
+    assert.deepEqual(codes(granted, { files: [...production, support("src/fixture/seed.go", "SELECT 1")], testSupportFiles: [support("src/support/read.go", "SELECT * FROM records")], completeSourceSet: true })
+      .filter((entry) => entry.startsWith("sql_package_grant_stale")), ["sql_package_grant_stale src/fixture"]);
   });
 }

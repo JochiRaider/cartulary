@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 )
@@ -36,7 +37,7 @@ type Canonical struct {
 
 type ValidationError struct {
 	Field      string
-	ReasonCode string
+	ReasonCode mutationreason.Reason
 }
 
 func (e *ValidationError) Error() string {
@@ -86,20 +87,20 @@ func FromConsumerSet(ctx context.Context, consumer Consumer) (Evaluator, referen
 func ValidateShape(input Input) error {
 	for _, required := range []struct{ field, value string }{{"indicator_type", input.IndicatorType}, {"value_kind", input.ValueKind}, {"display_value", input.DisplayValue}} {
 		if strings.TrimSpace(required.value) == "" {
-			return invalid(required.field, "missing_required_field")
+			return invalid(required.field, mutationreason.MissingRequiredField)
 		}
 	}
 	if !vocabulary.IsIndicatorType(input.IndicatorType) {
-		return invalid("indicator_type", "invalid_value")
+		return invalid("indicator_type", mutationreason.InvalidValue)
 	}
 	if !vocabulary.IsValueKind(input.ValueKind) {
-		return invalid("value_kind", "invalid_value")
+		return invalid("value_kind", mutationreason.InvalidValue)
 	}
 	if !utf8.ValidString(input.DisplayValue) || utf8.RuneCountInString(input.DisplayValue) > 8192 {
-		return invalid("display_value", "invalid_value")
+		return invalid("display_value", mutationreason.InvalidValue)
 	}
 	if input.NormalizedValue != nil && (!utf8.ValidString(*input.NormalizedValue) || utf8.RuneCountInString(*input.NormalizedValue) > 8192) {
-		return invalid("normalized_value", "invalid_value")
+		return invalid("normalized_value", mutationreason.InvalidValue)
 	}
 	return nil
 }
@@ -111,10 +112,10 @@ func ValidateStoredShape(input Input, dedupeKey string) error {
 		return err
 	}
 	if input.NormalizedValue == nil || strings.TrimSpace(*input.NormalizedValue) == "" {
-		return invalid("normalized_value", "invalid_value")
+		return invalid("normalized_value", mutationreason.InvalidValue)
 	}
 	if strings.TrimSpace(dedupeKey) == "" {
-		return invalid("dedupe_key", "invalid_value")
+		return invalid("dedupe_key", mutationreason.InvalidValue)
 	}
 	for _, field := range []struct {
 		name  string
@@ -125,7 +126,7 @@ func ValidateStoredShape(input Input, dedupeKey string) error {
 		{"hash_algorithm", input.HashAlgorithm}, {"hash_value", input.HashValue}, {"stix_pattern", input.STIXPattern},
 	} {
 		if field.value != nil && (!utf8.ValidString(*field.value) || strings.ContainsRune(*field.value, '\x00')) {
-			return invalid(field.name, "invalid_value")
+			return invalid(field.name, mutationreason.InvalidValue)
 		}
 	}
 	algorithm, hash, err := normalizeHashPair(input.HashAlgorithm, input.HashValue)
@@ -133,10 +134,10 @@ func ValidateStoredShape(input Input, dedupeKey string) error {
 		return err
 	}
 	if algorithm != nil && (*algorithm != *input.HashAlgorithm || *hash != *input.HashValue) {
-		return invalid("hash_value", "invalid_value")
+		return invalid("hash_value", mutationreason.InvalidValue)
 	}
 	if isIPType(input.IndicatorType) && (input.ValueKind != "atomic" || input.DisplayValue != *input.NormalizedValue || algorithm != nil) {
-		return invalid("indicator_type", "invalid_value")
+		return invalid("indicator_type", mutationreason.InvalidValue)
 	}
 	return nil
 }
@@ -154,15 +155,15 @@ func Canonicalize(evaluate Evaluator, input Input) (Canonical, error) {
 		if errors.As(err, &rejected) {
 			switch rejected.Code {
 			case reference_data.ConsumerIndicatorTypeUnsupported:
-				return Canonical{}, invalid("indicator_type", "invalid_value")
+				return Canonical{}, invalid("indicator_type", mutationreason.InvalidValue)
 			case reference_data.ConsumerIndicatorValueKindUnsupported:
-				return Canonical{}, invalid("value_kind", "invalid_value")
+				return Canonical{}, invalid("value_kind", mutationreason.InvalidValue)
 			}
 		}
 		return Canonical{}, err
 	}
 	if !result.Valid || result.Display == nil || result.Normalized == nil || result.Defanged == nil || result.DedupeKey == nil {
-		return Canonical{}, invalid("display_value", "invalid_value")
+		return Canonical{}, invalid("display_value", mutationreason.InvalidValue)
 	}
 	if input.NormalizedValue != nil {
 		supplied, err := evaluate(input.IndicatorType, input.ValueKind, *input.NormalizedValue)
@@ -170,7 +171,7 @@ func Canonicalize(evaluate Evaluator, input Input) (Canonical, error) {
 			return Canonical{}, err
 		}
 		if !supplied.Valid || supplied.Normalized == nil || *supplied.Normalized != *result.Normalized {
-			return Canonical{}, invalid("normalized_value", "invalid_value")
+			return Canonical{}, invalid("normalized_value", mutationreason.InvalidValue)
 		}
 	}
 	algorithm, hash, err := normalizeHashPair(input.HashAlgorithm, input.HashValue)
@@ -178,7 +179,7 @@ func Canonicalize(evaluate Evaluator, input Input) (Canonical, error) {
 		return Canonical{}, err
 	}
 	if isIPType(input.IndicatorType) && (algorithm != nil || hash != nil) {
-		return Canonical{}, invalid("hash_algorithm", "invalid_value")
+		return Canonical{}, invalid("hash_algorithm", mutationreason.InvalidValue)
 	}
 	defanged := result.Defanged
 	if input.DefangedValue != nil {
@@ -193,7 +194,7 @@ func NormalizeObservationCandidate(evaluate Evaluator, parsedType *string, norma
 	}
 	if parsedType != nil {
 		if !vocabulary.IsIndicatorType(*parsedType) {
-			return nil, nil, invalid("indicator_type", "invalid_value")
+			return nil, nil, invalid("indicator_type", mutationreason.InvalidValue)
 		}
 		raw := observedText
 		if normalizedCandidate != nil {
@@ -204,12 +205,12 @@ func NormalizeObservationCandidate(evaluate Evaluator, parsedType *string, norma
 			return nil, nil, err
 		}
 		if !result.Valid {
-			return nil, nil, invalid("normalized_candidate", "invalid_value")
+			return nil, nil, invalid("normalized_candidate", mutationreason.InvalidValue)
 		}
 		return cloneString(parsedType), cloneString(result.Normalized), nil
 	}
 	if normalizedCandidate != nil {
-		return nil, nil, invalid("normalized_candidate", "invalid_value")
+		return nil, nil, invalid("normalized_candidate", mutationreason.InvalidValue)
 	}
 	// Classification precedence is fixed. Every candidate is validated by the
 	// same registry algorithms used for explicit record creation.
@@ -230,20 +231,20 @@ func normalizeHashPair(algorithm, value *string) (*string, *string, error) {
 		return nil, nil, nil
 	}
 	if algorithm == nil || value == nil {
-		return nil, nil, invalid("hash_value", "invalid_value")
+		return nil, nil, invalid("hash_value", mutationreason.InvalidValue)
 	}
 	a, v := strings.ToLower(strings.TrimSpace(*algorithm)), strings.ToLower(strings.TrimSpace(*value))
 	if a == "" || v == "" {
-		return nil, nil, invalid("hash_value", "invalid_value")
+		return nil, nil, invalid("hash_value", mutationreason.InvalidValue)
 	}
 	for _, c := range v {
 		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
-			return nil, nil, invalid("hash_value", "invalid_value")
+			return nil, nil, invalid("hash_value", mutationreason.InvalidValue)
 		}
 	}
 	return &a, &v, nil
 }
-func invalid(field, code string) *ValidationError {
+func invalid(field string, code mutationreason.Reason) *ValidationError {
 	return &ValidationError{Field: field, ReasonCode: code}
 }
 func isIPType(typ string) bool { return typ == "ipv4_addr" || typ == "ipv6_addr" }

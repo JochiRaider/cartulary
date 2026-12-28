@@ -3,6 +3,8 @@ package httpapi
 import (
 	"net/http"
 	"net/url"
+
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 )
 
 type APIError struct {
@@ -63,6 +65,39 @@ func AuthorizationDeniedCapabilityError(capability string) *APIError {
 		Status:  http.StatusForbidden,
 		Code:    "authorization_denied",
 		Message: "authorization denied",
+		Details: details,
+	}
+}
+
+// InvalidMutationPayload is the answer to an inadmissible mutation request:
+// status 400, the error code invalid_mutation_payload, the offending field and
+// a registered reason. A reason is a generated value, so no caller can answer
+// a token that the error registry lacks.
+func InvalidMutationPayload(field string, reason mutationreason.Reason) *APIError {
+	return InvalidMutationPayloadWith(field, reason, nil)
+}
+
+// InvalidMutationPayloadWith adds further details members to the answer of
+// InvalidMutationPayload. The field and the reason always come from the
+// arguments, and an empty field is left out. The zero Reason is a defect in
+// the caller and yields the internal error, never an answer without a
+// registered reason.
+func InvalidMutationPayloadWith(field string, reason mutationreason.Reason, extra map[string]any) *APIError {
+	if reason.IsZero() {
+		return InternalAPIError(nil)
+	}
+	details := make(map[string]any, len(extra)+2)
+	for key, value := range extra {
+		details[key] = value
+	}
+	if field != "" {
+		details["field"] = field
+	}
+	details["reason_code"] = reason.String()
+	return &APIError{
+		Status:  http.StatusBadRequest,
+		Code:    mutationreason.ErrorCode,
+		Message: "invalid mutation payload",
 		Details: details,
 	}
 }

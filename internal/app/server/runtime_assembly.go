@@ -17,6 +17,7 @@ import (
 	dbmigrations "github.com/JochiRaider/cartulary/db/migrations"
 	"github.com/JochiRaider/cartulary/internal/app/collaborationassembly/incidenteffects"
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
+	"github.com/JochiRaider/cartulary/internal/app/entitymergeassembly"
 	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
 	"github.com/JochiRaider/cartulary/internal/app/importassembly"
 	"github.com/JochiRaider/cartulary/internal/app/incidentportabilityassembly"
@@ -1065,7 +1066,6 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		EvidenceAttachments: evidence.NewTimelineAttachmentContribution(projectionRuntime.EvidenceMutationRows()),
 		TimelineProjection:  projectionRuntime.TimelinePorts().Writer,
 		EntityProjection:    projectionRuntime.EntityMutationRows(),
-		AssessmentRows:      projectionRuntime.AssessmentPorts().Rows,
 	})
 	if err != nil {
 		runtime.Close()
@@ -1144,6 +1144,21 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	if err != nil {
 		runtime.Close()
 		return nil, fmt.Errorf("compose revisions command service: %w", err)
+	}
+	// The merge takes its scope, the commit of the assessments it repoints and
+	// its dependent publication from the bookkeeping delete, restore and
+	// rollback share, so it is composed after the command service.
+	entityMergeStore, err := entitymergeassembly.NewStore(entitymergeassembly.Dependencies{
+		Postgres:       postgresHandle,
+		Revisions:      revisionRuntime.Appender(),
+		RecordEffects:  revisionCommands.OperationEffects(),
+		ConflictFields: revisionRuntime.ConflictFieldResolver(),
+		Mentions:       timelineBundle.EntityMentionStore,
+		Collaboration:  recordChanges,
+	})
+	if err != nil {
+		runtime.Close()
+		return nil, fmt.Errorf("compose entity merge: %w", err)
 	}
 	revisionRoutes := revisionshttpapi.RegisterRoutes(
 		revisionCommands,
@@ -1611,7 +1626,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		{id: "collaboration", registrar: collaboration.RegisterRoutes(collaborationRuntime)},
 		{id: "entities", registrar: entities.RegisterRoutes(entities.RouteOptions{
 			CandidateReader: candidates.NewReader(postgresHandle),
-			MergeStore:      timelineBundle.EntityMergeStore,
+			MergeStore:      entityMergeStore,
 			MentionStore:    timelineBundle.EntityMentionStore,
 		})},
 		{id: "evidence", registrar: evidenceOwner.RouteRegistrar(settingsProjection.Evidence())},

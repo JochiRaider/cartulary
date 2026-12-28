@@ -187,28 +187,6 @@ func TestAssessmentAssemblyConstructorsRejectInvalidDependencies(t *testing.T) {
 	}
 }
 
-func TestAssessmentMergeAssemblyRejectsNilAndTypedNilDependencies(t *testing.T) {
-	t.Parallel()
-
-	validRows := assessmentAssemblyRows{}
-	validSnapshots := assessmentMergeSnapshotStub{}
-	for _, rows := range []assessmentprojection.Rows{nil, (*typedNilAssessmentRows)(nil)} {
-		effects, err := assessmentassembly.NewMergeEffects(rows, validSnapshots)
-		if effects != nil || err == nil || err.Error() != "compose assessment merge effects: projection rows are required" {
-			t.Fatalf("invalid merge rows = effects:%v err:%v", effects, err)
-		}
-	}
-	for _, snapshots := range []assessments.MergeSnapshotCapturePort{nil, (*typedNilAssemblySnapshots)(nil)} {
-		effects, err := assessmentassembly.NewMergeEffects(validRows, snapshots)
-		if effects != nil || err == nil || err.Error() != "compose assessment merge effects: snapshot capture port is required" {
-			t.Fatalf("invalid merge snapshots = effects:%v err:%v", effects, err)
-		}
-	}
-	if effects, err := assessmentassembly.NewMergeEffects(validRows, validSnapshots); effects == nil || err != nil {
-		t.Fatalf("valid merge assembly = effects:%v err:%v", effects, err)
-	}
-}
-
 type assessmentAssemblyDatabase struct{ dbport.DB }
 type typedNilAssemblyDatabase struct{ dbport.DB }
 type assessmentAssemblyRows struct{ assessmentprojection.Rows }
@@ -216,7 +194,4 @@ type typedNilAssessmentRows struct{ assessmentprojection.Rows }
 type typedNilRecordScopes struct{ assessments.RecordScopeReader }
 type typedNilMergedSubjects struct {
 	assessments.MergedSubjectReader
-}
-type typedNilAssemblySnapshots struct {
-	assessments.MergeSnapshotCapturePort
 }

@@ -35,6 +35,12 @@ func TestIdentityProviderRejectsMalformedStateAndMergeID(t *testing.T) {
 	t.Parallel()
 	provider := NewIdentityProvider()
 	assertEntityRollbackLineageAdmission(t, provider, "identity_state")
+	assertEntityRollbackTextAdmission(t, provider,
+		[]string{"upn", "email", "sam_account_name", "aad_object_id", "sid"},
+		[]string{"privilege_level", "mfa_state", "reset_status"})
+	t.Run("reference closure follows the restored state", func(t *testing.T) {
+		assertEntityReferenceClosure(t, provider, "identity_state")
+	})
 	for _, value := range []map[string]any{
 		{"source": map[string]any{"identity_state": "invalid"}},
 		{"source": map[string]any{"merged_into_record_id": "not-a-uuid"}},

@@ -3,6 +3,7 @@ package workbook
 import (
 	"net/http"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
@@ -32,7 +33,7 @@ func (s *service) handleBulkMutations(w http.ResponseWriter, r *http.Request) {
 	}
 	provider, registered := s.contributions.BulkFor(viewSchemaID)
 	if !registered {
-		writeAPIError(w, r, invalidMutationPayload("view_schema_id", "unsupported_view_schema"))
+		writeAPIError(w, r, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.UnsupportedViewSchema))
 		return
 	}
 	members, apiErr := httpapi.AdmitJSONBody(r)
@@ -78,7 +79,7 @@ func (s *service) handleClipboardPaste(w http.ResponseWriter, r *http.Request) {
 	}
 	provider, registered := s.contributions.ClipboardFor(viewSchemaID)
 	if !registered {
-		writeAPIError(w, r, invalidMutationPayload("view_schema_id", "unsupported_view_schema"))
+		writeAPIError(w, r, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.UnsupportedViewSchema))
 		return
 	}
 	members, apiErr := httpapi.AdmitJSONBody(r)

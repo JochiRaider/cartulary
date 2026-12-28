@@ -4,13 +4,14 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 func AdmitCreateJSON(viewSchemaID string, raw map[string]json.RawMessage) (CreateRequest, *AdmissionFailure) {
 	schema, ok := viewschema.Lookup(viewSchemaID)
 	if !ok || !schema.CreateCapable || !isMutationView(viewSchemaID) {
-		return CreateRequest{}, invalidAdmission("view_schema_id", "unknown_view_schema")
+		return CreateRequest{}, invalidAdmission("view_schema_id", mutationreason.UnknownViewSchema)
 	}
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	for fieldKey, field := range schema.Fields() {
@@ -20,7 +21,7 @@ func AdmitCreateJSON(viewSchemaID string, raw map[string]json.RawMessage) (Creat
 	}
 	for key := range raw {
 		if _, admitted := allowed[key]; !admitted {
-			return CreateRequest{}, invalidAdmission(key, "unknown_field")
+			return CreateRequest{}, invalidAdmission(key, mutationreason.UnknownField)
 		}
 	}
 	request := CreateRequest{
@@ -29,9 +30,9 @@ func AdmitCreateJSON(viewSchemaID string, raw map[string]json.RawMessage) (Creat
 		Collections:  map[string]CollectionActionPayload{},
 	}
 	if value, present := raw["client_txn_id"]; !present {
-		return CreateRequest{}, invalidAdmission("client_txn_id", "missing_required_field")
+		return CreateRequest{}, invalidAdmission("client_txn_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ClientTxnID) != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return CreateRequest{}, invalidAdmission("client_txn_id", "missing_required_field")
+		return CreateRequest{}, invalidAdmission("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	for fieldKey, field := range schema.Fields() {
 		value, present := raw[fieldKey]

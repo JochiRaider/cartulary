@@ -5,6 +5,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"strings"
@@ -721,6 +725,60 @@ func TestValidateErrorRegistryRejectsInvalidReasonRegistries(t *testing.T) {
 
 		err := validateErrorRegistry(registry)
 		requireErrorContains(t, err, "contains duplicate reason code duplicate")
+	})
+
+	t.Run("typed reason values admit no string", func(t *testing.T) {
+		family := typedReasonFamily{ErrorCode: "cartulary.test.conflict", Package: "testreason"}
+		source, err := renderTypedReasons(family, []string{"first_reason", "second_reason"})
+		if err != nil {
+			t.Fatalf("render typed reasons: %v", err)
+		}
+		check := func(client string) error {
+			fileSet := token.NewFileSet()
+			generated, err := parser.ParseFile(fileSet, "reasons_gen.go", source, 0)
+			if err != nil {
+				t.Fatalf("parse generated source: %v", err)
+			}
+			clientFile, err := parser.ParseFile(fileSet, "client.go", "package testreason\n"+client+"\n", 0)
+			if err != nil {
+				t.Fatalf("parse client %q: %v", client, err)
+			}
+			_, err = (&types.Config{}).Check("testreason", fileSet, []*ast.File{generated, clientFile}, nil)
+			return err
+		}
+		if err := check("var _ Reason = FirstReason\nvar _, _ = Lookup(\"second_reason\")\nvar _ string = SecondReason.String()\nvar _ = ErrorCode + All()[0].String()"); err != nil {
+			t.Fatalf("a registered reason does not type-check: %v", err)
+		}
+		for _, planted := range []string{
+			`var _ Reason = "first_reason"`,
+			`var _ = Reason("first_reason")`,
+			"const planted = \"first_reason\"\nvar _ Reason = planted",
+			`func planted() Reason { return "first_reason" }`,
+			`var _ = FirstReason == "first_reason"`,
+			`var _ Reason = ThirdReason`,
+		} {
+			if err := check(planted); err == nil {
+				t.Fatalf("client %q type-checks; a string or an unregistered reason passed as a Reason", planted)
+			}
+		}
+	})
+
+	t.Run("typed reason family rejects codes that cannot be named", func(t *testing.T) {
+		family := typedReasonFamily{ErrorCode: "cartulary.test.conflict", Package: "testreason"}
+		for name, tc := range map[string]struct {
+			codes []string
+			want  string
+		}{
+			"no codes":       {nil, "has no reason codes"},
+			"not snake case": {[]string{"Bad-Code"}, "is not a lower snake token"},
+			"one Go name":    {[]string{"a_1b", "a1b"}, "yield one Go name A1b"},
+			"reserved name":  {[]string{"lookup"}, "yields the reserved Go name Lookup"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				_, err := renderTypedReasons(family, tc.codes)
+				requireErrorContains(t, err, tc.want)
+			})
+		}
 	})
 }
 

@@ -179,7 +179,8 @@ export const httpOperationBindings = {
         "csrf_verification_failed"
       ],
       "404": [
-        "incident_not_found"
+        "incident_not_found",
+        "view_schema_not_found"
       ],
       "409": [
         "client_txn_conflict",
@@ -1124,7 +1125,8 @@ export const httpOperationBindings = {
         "csrf_verification_failed"
       ],
       "404": [
-        "incident_not_found"
+        "incident_not_found",
+        "view_schema_not_found"
       ],
       "409": [
         "client_txn_conflict",
@@ -3548,7 +3550,8 @@ export const httpOperationBindings = {
         "session_required"
       ],
       "404": [
-        "incident_not_found"
+        "incident_not_found",
+        "view_schema_not_found"
       ],
       "409": [
         "credential_bootstrap_rejected"
@@ -3801,7 +3804,8 @@ export const httpOperationBindings = {
         "csrf_verification_failed"
       ],
       "404": [
-        "incident_not_found"
+        "incident_not_found",
+        "view_schema_not_found"
       ],
       "409": [
         "client_txn_conflict",
@@ -4429,7 +4433,8 @@ export const httpOperationBindings = {
         "session_required"
       ],
       "404": [
-        "incident_not_found"
+        "incident_not_found",
+        "view_schema_not_found"
       ],
       "409": [
         "credential_bootstrap_rejected"

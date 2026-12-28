@@ -81,7 +81,9 @@ func TestEntitiesProductionImportBoundaries(t *testing.T) {
 func entitiesUnapprovedProductionImports(imports []string) []string {
 	// These are package capabilities; declaration and file placement are unconstrained.
 	allowed := map[string]bool{
+		entitiesRepoImportPrefix + "internal/gen/mutationreason":                             true,
 		entitiesRepoImportPrefix + "internal/modules/entities/candidates":                    true,
+		entitiesRepoImportPrefix + "internal/modules/entities/entitycontract":                true,
 		entitiesRepoImportPrefix + "internal/modules/entities/hostidentity/aliashistory":     true,
 		entitiesRepoImportPrefix + "internal/modules/entities/hostidentity/deleterestore":    true,
 		entitiesRepoImportPrefix + "internal/modules/entities/hostidentity/preservedhistory": true,

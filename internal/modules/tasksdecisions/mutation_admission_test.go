@@ -381,7 +381,7 @@ func requireAdmissionFailure(
 	if failure == nil {
 		t.Fatal("expected admission failure")
 	}
-	if failure.Field() != wantField || failure.ReasonCode() != wantReasonCode {
+	if failure.Field() != wantField || failure.ReasonCode().String() != wantReasonCode {
 		t.Fatalf(
 			"admission identity = (%q, %q), want (%q, %q)",
 			failure.Field(), failure.ReasonCode(), wantField, wantReasonCode,

@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
@@ -15,6 +16,7 @@ type HostProvider struct{}
 
 var _ rollbackcontract.RowSourceProvider = HostProvider{}
 var _ rollbackcontract.IdentifierClaimRestoreProvider = HostProvider{}
+var _ rollbackcontract.ReferenceClosureProvider = HostProvider{}
 
 func NewHostProvider() HostProvider { return HostProvider{} }
 
@@ -26,16 +28,21 @@ func (HostProvider) FinalizeIdentifierClaimRestoreTx(ctx context.Context, tx pgx
 	return finalizeIdentifierClaimRestoreTx(ctx, tx, recordIDs)
 }
 
+// ClosedToLiveReferencesTx returns the Hosts that are merged once their
+// retained values, if any, are restored. Links and mention resolutions leave
+// a merged Host with its merge (Core 02 REQ-02-220).
+func (HostProvider) ClosedToLiveReferencesTx(ctx context.Context, tx pgx.Tx, records []rollbackcontract.ReferenceClosureRecord) ([]uuid.UUID, error) {
+	return mergedOnceRestoredTx(ctx, tx, sqlshape.Literal(hostMergeStatesSQL), hostSourceForRollbackValue, "host_state", records)
+}
+
 func (HostProvider) ValidateRollbackValue(value map[string]any) error {
 	source, ok := hostSourceForRollbackValue(value)
 	if !ok {
 		return rollbackcontract.ErrTargetNotReversible
 	}
-	if raw, present := source["display_name"]; present {
-		text, valid := raw.(string)
-		if !valid || strings.TrimSpace(text) == "" {
-			return rollbackcontract.ErrTargetNotReversible
-		}
+	if !retainedTextRestorable("host", source, "hostname", "aad_device_id", "fqdn",
+		"location", "os_platform", "business_owner", "criticality", "containment_status") {
+		return rollbackcontract.ErrTargetNotReversible
 	}
 	if raw, present := source["host_state"]; present {
 		state, valid := raw.(string)
@@ -61,7 +68,7 @@ func (HostProvider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []rol
 		}
 		sources[index] = source
 	}
-	current, err := loadEntityMergeStatesTx(ctx, tx, sqlshape.Literal(`SELECT record_id, host_state, merged_into_record_id FROM hosts WHERE record_id = ANY($1::uuid[])`), requests)
+	current, err := loadEntityMergeStatesTx(ctx, tx, sqlshape.Literal(hostMergeStatesSQL), restoreRequestRecordIDs(requests))
 	if err != nil {
 		return err
 	}
@@ -132,6 +139,8 @@ UPDATE hosts h
 	return err
 }
 
+const hostMergeStatesSQL = `SELECT record_id, host_state, merged_into_record_id FROM hosts WHERE record_id = ANY($1::uuid[])`
+
 // entityMergeState is the live state and merge target a Host or Identity
 // restore checks its retained state against.
 type entityMergeState struct {
@@ -139,20 +148,23 @@ type entityMergeState struct {
 	mergedInto *uuid.UUID
 }
 
-// loadEntityMergeStatesTx reads the live state and merge target of every
-// requested record with one statement; a record without a source row is
-// absent.
-func loadEntityMergeStatesTx(ctx context.Context, tx pgx.Tx, query sqlshape.Fragment, requests []rollbackcontract.RestoreRequest) (map[uuid.UUID]entityMergeState, error) {
+func restoreRequestRecordIDs(requests []rollbackcontract.RestoreRequest) []uuid.UUID {
 	recordIDs := make([]uuid.UUID, len(requests))
 	for index, request := range requests {
 		recordIDs[index] = request.RecordID
 	}
+	return recordIDs
+}
+
+// loadEntityMergeStatesTx reads the live state and merge target of every
+// named record with one statement; a record without a source row is absent.
+func loadEntityMergeStatesTx(ctx context.Context, tx pgx.Tx, query sqlshape.Fragment, recordIDs []uuid.UUID) (map[uuid.UUID]entityMergeState, error) {
 	rows, err := tx.Query(ctx, sqlshape.Text(query), recordIDs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	states := make(map[uuid.UUID]entityMergeState, len(requests))
+	states := make(map[uuid.UUID]entityMergeState, len(recordIDs))
 	for rows.Next() {
 		var recordID uuid.UUID
 		var state entityMergeState
@@ -164,11 +176,77 @@ func loadEntityMergeStatesTx(ctx context.Context, tx pgx.Tx, query sqlshape.Frag
 	return states, rows.Err()
 }
 
+// mergedOnceRestoredTx returns which of the records are in state merged once
+// a rollback is applied. A restore writes the retained state when the
+// retained source holds one and keeps the stored state otherwise
+// (RestoreRowsTx), so a record is judged by its retained state when it has
+// one, and by its stored state when it does not or is not restored.
+func mergedOnceRestoredTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	query sqlshape.Fragment,
+	sourceOf func(map[string]any) (map[string]any, bool),
+	stateKey string,
+	records []rollbackcontract.ReferenceClosureRecord,
+) ([]uuid.UUID, error) {
+	recordIDs := make([]uuid.UUID, len(records))
+	for index, record := range records {
+		recordIDs[index] = record.RecordID
+	}
+	current, err := loadEntityMergeStatesTx(ctx, tx, query, recordIDs)
+	if err != nil {
+		return nil, err
+	}
+	var merged []uuid.UUID
+	for _, record := range records {
+		stored, found := current[record.RecordID]
+		if !found {
+			continue
+		}
+		state := stored.state
+		if record.RetainedValue != nil {
+			source, ok := sourceOf(record.RetainedValue)
+			if !ok {
+				return nil, rollbackcontract.ErrTargetNotReversible
+			}
+			if raw, present := source[stateKey]; present {
+				retained, valid := raw.(string)
+				if !valid || !validEntityState(retained) {
+					return nil, rollbackcontract.ErrTargetNotReversible
+				}
+				state = retained
+			}
+		}
+		if state == "merged" {
+			merged = append(merged, record.RecordID)
+		}
+	}
+	return merged, nil
+}
+
 func hostSourceForRollbackValue(value map[string]any) (map[string]any, bool) {
 	if source, ok := objectMap(value, "source"); ok {
 		return source, len(source) > 0
 	}
 	return nil, false
+}
+
+// retainedTextRestorable reports whether every text member a retained source
+// carries may be restored: each is the text its field's string contract
+// stores. The display name is never absent; the named nullable members may be
+// null. A member the source omits is not restored.
+func retainedTextRestorable(recordType string, source map[string]any, nullable ...string) bool {
+	for index, member := range append([]string{"display_name"}, nullable...) {
+		raw, present := source[member]
+		if !present || (raw == nil && index > 0) {
+			continue
+		}
+		text, isText := raw.(string)
+		if !isText || !entitycontract.StoredText(recordType, member, text) {
+			return false
+		}
+	}
+	return true
 }
 
 func objectMap(value map[string]any, key string) (map[string]any, bool) {

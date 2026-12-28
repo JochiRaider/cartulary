@@ -200,7 +200,7 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		_ = tx.Rollback(ctx)
 	}()
 
-	protectedRecordIDs, err := s.planMergeProtectedRecordIDsTx(ctx, tx, survivorRecordID, request.LoserRecordID, now)
+	planned, err := s.planMergeProtectedRecordsTx(ctx, tx, survivorRecordID, request.LoserRecordID, now)
 	if err != nil {
 		return MergeResult{}, err
 	}
@@ -224,7 +224,7 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		}
 		preparedClaims = prepared
 	}
-	if err := s.ports.revisions.LockDestructiveOperationRecordsNowaitTx(ctx, tx, protectedRecordIDs); err != nil {
+	if err := s.ports.revisions.LockDestructiveOperationRecordsNowaitTx(ctx, tx, planned.scope); err != nil {
 		var locked *entityRecordLockedError
 		if errors.As(err, &locked) {
 			return MergeResult{}, &MergeRecordLockedError{RecordID: locked.RecordID}
@@ -234,12 +234,12 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		}
 		return MergeResult{}, err
 	}
-	protectedRecordSet := uuidSet(protectedRecordIDs)
-	revalidatedProtectedRecordIDs, err := s.planMergeProtectedRecordIDsTx(ctx, tx, survivorRecordID, request.LoserRecordID, now)
+	// The set read again under the locks is the one the merge works on.
+	protected, err := s.planMergeProtectedRecordsTx(ctx, tx, survivorRecordID, request.LoserRecordID, now)
 	if err != nil {
 		return MergeResult{}, err
 	}
-	if !sameUUIDSet(protectedRecordIDs, revalidatedProtectedRecordIDs) {
+	if !sameUUIDSet(planned.scope, protected.scope) {
 		return MergeResult{}, &MergePreconditionError{ReasonCode: "protected_set_changed"}
 	}
 
@@ -394,6 +394,19 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 	if err != nil {
 		return MergeResult{}, err
 	}
+	// Revisions reads what the merge is about to change, and versions each
+	// assessment the merge will repoint, before the first source write.
+	effects, err := s.ports.effects.BeginTx(ctx, tx, revisions.OperationRecords{
+		IncidentID: incidentID,
+		Scope:      protected.scope,
+		Primary:    []uuid.UUID{survivorRecordID, request.LoserRecordID},
+		Affected:   protected.assessments,
+		Actor:      revisions.NewActorID(actor.ID),
+		At:         now.UTC(),
+	})
+	if err != nil {
+		return MergeResult{}, err
+	}
 	if _, err := tx.Exec(ctx, `SELECT public.entities_release_active_identifier_claims_v2($1::uuid[])`, []uuid.UUID{request.LoserRecordID}); err != nil {
 		return MergeResult{}, fmt.Errorf("release loser active identifier claims: %w", err)
 	}
@@ -414,7 +427,7 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		return MergeResult{}, err
 	}
 
-	mentionMutations, mentionCounts, invalidatedRecords, err := s.ports.mentions.RepointMergedMentionsTx(ctx, tx, incidentID, survivorMeta.RecordType, survivorRecordID, request.LoserRecordID, actor.ID, now)
+	mentionMutations, mentionCounts, err := s.ports.mentions.RepointMergedMentionsTx(ctx, tx, incidentID, survivorMeta.RecordType, survivorRecordID, request.LoserRecordID, actor.ID, now)
 	if err != nil {
 		return MergeResult{}, err
 	}
@@ -454,14 +467,16 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		RecordType:         survivorMeta.RecordType,
 		SurvivorRecordID:   survivorRecordID,
 		LoserRecordID:      request.LoserRecordID,
-		ProtectedRecordIDs: sortedUUIDSet(protectedRecordSet),
+		ProtectedRecordIDs: slices.Clone(protected.scope),
 		Now:                now,
 	})
 	if err != nil {
 		return MergeResult{}, classifyAssessmentRepointError(err)
 	}
 	counts.RepointedAssessments = assessmentResult.RepointedCount
-	mutations = append(mutations, mergeMutationsFromAssessmentMutations(assessmentResult.Mutations)...)
+	assessmentMutations := mergeMutationsFromAssessmentMutations(assessmentResult.Mutations)
+	firstAssessmentMutation := len(mutations)
+	mutations = append(mutations, assessmentMutations...)
 
 	mutations = append(mutations, identifierMutationsToMergeMutations(carryPlan.IdentifierMutations)...)
 	mutations = append(mutations, aliasMutationsToMergeMutations(carryPlan.AliasMutations)...)
@@ -478,9 +493,6 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		if err := s.hostIdentity.UpdateHostTx(ctx, tx, nextSurvivor); err != nil {
 			return MergeResult{}, err
 		}
-		if err := s.ports.projections.RefreshHostTx(ctx, tx, nextSurvivor.RecordID); err != nil {
-			return MergeResult{}, err
-		}
 
 		nextLoser := loserHost
 		nextLoser.HostState = "merged"
@@ -492,9 +504,6 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		nextLoser.UpdatedAt = now.UTC()
 		nextLoser.UpdatedByUser = actor.ID
 		if err := s.hostIdentity.UpdateHostTx(ctx, tx, nextLoser); err != nil {
-			return MergeResult{}, err
-		}
-		if err := s.ports.projections.DeleteHostTx(ctx, tx, nextLoser.RecordID); err != nil {
 			return MergeResult{}, err
 		}
 
@@ -517,9 +526,6 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		if err := s.hostIdentity.UpdateIdentityTx(ctx, tx, nextSurvivor); err != nil {
 			return MergeResult{}, err
 		}
-		if err := s.ports.projections.RefreshIdentityTx(ctx, tx, nextSurvivor.RecordID); err != nil {
-			return MergeResult{}, err
-		}
 
 		nextLoser := loserIdentity
 		nextLoser.IdentityState = "merged"
@@ -531,9 +537,6 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		nextLoser.UpdatedAt = now.UTC()
 		nextLoser.UpdatedByUser = actor.ID
 		if err := s.hostIdentity.UpdateIdentityTx(ctx, tx, nextLoser); err != nil {
-			return MergeResult{}, err
-		}
-		if err := s.ports.projections.DeleteIdentityTx(ctx, tx, nextLoser.RecordID); err != nil {
 			return MergeResult{}, err
 		}
 
@@ -552,6 +555,15 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 	}
 	loserAfterSnapshot, err := s.ports.revisions.CaptureRecordSnapshotTx(ctx, tx, request.LoserRecordID)
 	if err != nil {
+		return MergeResult{}, err
+	}
+	// Every source is written. Revisions refreshes the read model of the whole
+	// protected set and returns the commit of each repointed assessment.
+	affected, err := effects.RefreshTx(ctx, tx)
+	if err != nil {
+		return MergeResult{}, err
+	}
+	if err := completeAffectedMutations(mutations[firstAssessmentMutation:firstAssessmentMutation+len(assessmentMutations)], affected); err != nil {
 		return MergeResult{}, err
 	}
 
@@ -732,23 +744,6 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		sequenceNo++
 	}
 
-	mentionTimelineInvalidations, err := s.ports.timeline.LoadTimelineInvalidationsTx(ctx, tx, invalidatedRecords)
-	if err != nil {
-		return MergeResult{}, err
-	}
-	relationshipTimelineInvalidations, err := s.ports.timeline.LoadRelationshipInvalidationsTx(ctx, tx, linkResult.LinkTypesBySourceRecordID)
-	if err != nil {
-		return MergeResult{}, err
-	}
-	timelineInvalidations := mergeTimelineInvalidations(mentionTimelineInvalidations, relationshipTimelineInvalidations)
-	timelineRecordIDs := make([]uuid.UUID, 0, len(timelineInvalidations))
-	for _, invalidation := range timelineInvalidations {
-		timelineRecordIDs = append(timelineRecordIDs, invalidation.RecordID)
-	}
-	if err := s.ports.timeline.RefreshTimelineProjectionRowsTx(ctx, tx, timelineRecordIDs); err != nil {
-		return MergeResult{}, err
-	}
-
 	result := MergeResult{
 		StatusCode:       http.StatusOK,
 		IncidentID:       incidentID,
@@ -769,7 +764,6 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 			SuggestionAliasDuplicateNoop:  carryPlan.SuggestionAliasDuplicateNoop,
 			ProvenanceOnlyRetainedCount:   countProvenanceOnlyIdentifiers(loserIdentifiers),
 		},
-		TimelineInvalidations: timelineInvalidations,
 	}
 	switch survivorMeta.RecordType {
 	case "host":
@@ -781,6 +775,12 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 	}
 	result.Payload = buildMergePayload(result)
 	if err := s.appendMergeIntentsTx(ctx, tx, actor.ID, request.ClientTxnID, result, now.UTC()); err != nil {
+		return MergeResult{}, err
+	}
+	// Each repointed assessment gains its revision and its event, and every
+	// other protected record whose served fields changed is published at its
+	// unchanged row version (Core 01 REQ-01-191, REQ-01-194).
+	if err := effects.PublishTx(ctx, tx, changeSetID); err != nil {
 		return MergeResult{}, err
 	}
 

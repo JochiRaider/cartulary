@@ -923,6 +923,7 @@ written `A..B`.
 | REQ-01-493 | Core 01 §18 Writable-string contract registry | base | AC-015, AC-085, AC-100, AC-118 |
 | REQ-01-494 | Core 01 §18 Writable-string contract registry | base | AC-118, AC-200 |
 | REQ-01-495 | Core 01 §18 Writable-string contract registry | base | AC-118, AC-202 |
+| REQ-01-495a | Core 01 §18 Writable-string contract registry | base | AC-118 |
 | REQ-01-496 | Core 01 §18 Writable-string contract registry | base | AC-085, AC-118, AC-181..AC-182, AC-186, AC-194, AC-196, AC-216, AC-221, AC-225, AC-305, AC-308, AC-418 |
 | REQ-01-497 | Core 01 §18 Writable-string contract registry | base | AC-118, AC-175..AC-176, AC-178, AC-247, AC-277, AC-279, AC-311..AC-312 |
 | REQ-01-498 | Core 01 §18 Writable-string contract registry | base | AC-118, AC-277, AC-562 |

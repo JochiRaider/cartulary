@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/google/uuid"
 )
 
@@ -75,7 +76,7 @@ func TestPartyMutationHashNormalizationEquivalence_Unit(t *testing.T) {
 
 func TestPartyPatchRejectsActionPayloadAsUnknownField_Unit(t *testing.T) {
 	_, admissionErr := AdmitPatchJSON(testMembers(`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":1,"client_txn_id":"txn-action","changes":[{"field_key":"party.notes","action_payload":{}}]}`))
-	if admissionErr == nil || admissionErr.Field != "changes" || admissionErr.ReasonCode != "unknown_field" {
+	if admissionErr == nil || admissionErr.Field != "changes" || admissionErr.ReasonCode != mutationreason.UnknownField {
 		t.Fatalf("Party action_payload admission = %#v", admissionErr)
 	}
 }

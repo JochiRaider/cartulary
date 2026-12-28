@@ -823,6 +823,153 @@ SELECT COUNT(*)
 			})
 		}
 	})
+
+	t.Run("create and patch hold text to the string contract each field declares", func(t *testing.T) {
+		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity-text-contracts", TestRouteMode: appserver.TestRouteModeDisabled})
+		login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
+		incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
+			"client_txn_id": "txn-entity-text-contracts-incident",
+			"incident_key":  "IR-ENTITY-TEXT",
+			"title":         "Entity text contracts",
+		})
+		incidentID := incident["incident_id"].(string)
+		send := func(method string, path string, body map[string]any) *http.Response {
+			return httptestx.DoJSON(t, http.DefaultClient, method, harness.Server.HTTP.URL+path, body,
+				httptestx.WithCookies(login.Session, login.CSRF),
+				httptestx.WithHeader(authn.CSRFHeaderName, login.CSRF.Value))
+		}
+		requireInvalidValue := func(t *testing.T, resp *http.Response, fieldKey string) {
+			t.Helper()
+			body := httptestx.RequireErrorEnvelope(t, resp, http.StatusBadRequest, "invalid_mutation_payload")
+			details := body["error"].(map[string]any)["details"].(map[string]any)
+			if details["field"] != fieldKey || details["reason_code"] != "invalid_value" {
+				t.Fatalf("refusal for %s carries %#v", fieldKey, details)
+			}
+		}
+		text := func(scalars int) string { return strings.Repeat("é", scalars) }
+		email := func(scalars int) string { return text(scalars-len("@b.test")) + "@b.test" }
+
+		type textField struct {
+			key       string
+			column    string
+			bound     int
+			patchable bool
+		}
+		for _, tc := range []struct {
+			name         string
+			viewSchemaID string
+			table        string
+			fields       []textField
+		}{
+			{"Host", viewtest.HostsViewSchemaID, "hosts", []textField{
+				{"host.display_name", "display_name", 256, true},
+				{"host.hostname", "hostname", 256, true},
+				{"host.aad_device_id", "aad_device_id", 256, false},
+				{"host.fqdn", "fqdn", 256, false},
+				{"host.location", "location", 512, true},
+				{"host.os_platform", "os_platform", 512, true},
+				{"host.business_owner", "business_owner", 512, true},
+				{"host.criticality", "criticality", 512, true},
+				{"host.containment_status", "containment_status", 512, true},
+			}},
+			{"Identity", viewtest.IdentitiesViewSchemaID, "identities", []textField{
+				{"identity.display_name", "display_name", 256, true},
+				{"identity.aad_object_id", "aad_object_id", 256, false},
+				{"identity.sid", "sid", 256, false},
+				{"identity.upn", "upn", 256, true},
+				{"identity.email", "email", 320, true},
+				{"identity.sam_account_name", "sam_account_name", 256, true},
+				{"identity.privilege_level", "privilege_level", 512, true},
+				{"identity.mfa_state", "mfa_state", 512, true},
+				{"identity.reset_status", "reset_status", 512, true},
+			}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				rowsPath := "/api/v1/incidents/" + incidentID + "/views/" + tc.viewSchemaID + "/rows"
+				value := func(field textField, scalars int) string {
+					if field.key == "identity.email" {
+						return email(scalars)
+					}
+					return text(scalars)
+				}
+				count := func() int {
+					return storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM `+tc.table+` WHERE incident_id = $1`, incidentID)
+				}
+
+				// Every text field at its bound is stored whole and served.
+				atBound := map[string]any{"client_txn_id": "txn-entity-text-at-bound-" + tc.table}
+				for _, field := range tc.fields {
+					atBound[field.key] = value(field, field.bound)
+				}
+				created := httptestx.RequireSuccessData(t, send(http.MethodPost, rowsPath, atBound), http.StatusCreated)
+				recordID := created["row"].(map[string]any)["record_id"].(string)
+				for _, field := range tc.fields {
+					var stored string
+					if err := harness.DB.QueryRowContext(context.Background(), `SELECT `+field.column+` FROM `+tc.table+` WHERE record_id = $1`, recordID).Scan(&stored); err != nil {
+						t.Fatalf("read stored %s: %v", field.key, err)
+					}
+					if stored != value(field, field.bound) {
+						t.Fatalf("%s at its bound of %d scalars was not stored whole: %d bytes", field.key, field.bound, len(stored))
+					}
+				}
+				served := workbookscenariotest.FindRow(t, workbookscenariotest.QueryViewRows(t, harness.Server.HTTP.URL, incidentID, tc.viewSchemaID, login), recordID)
+				for _, field := range tc.fields {
+					cell, _ := served["cells"].(map[string]any)[field.key].(map[string]any)
+					if cell["value"] != value(field, field.bound) {
+						t.Fatalf("the view does not serve %s at its bound whole", field.key)
+					}
+				}
+
+				// One scalar more is refused on create and on patch, with no effect.
+				for _, field := range tc.fields {
+					over := map[string]any{
+						"client_txn_id":  "txn-entity-text-over-" + tc.table + "-" + field.column,
+						tc.fields[0].key: "Over " + field.column,
+					}
+					over[field.key] = value(field, field.bound+1)
+					requireInvalidValue(t, send(http.MethodPost, rowsPath, over), field.key)
+					if !field.patchable {
+						continue
+					}
+					requireInvalidValue(t, send(http.MethodPatch, "/api/v1/records/"+recordID, map[string]any{
+						"view_schema_id":   tc.viewSchemaID,
+						"base_row_version": 1,
+						"client_txn_id":    "txn-entity-text-patch-over-" + tc.table + "-" + field.column,
+						"changes":          []map[string]any{{"field_key": field.key, "value": value(field, field.bound+1)}},
+					}), field.key)
+				}
+				// An identifier that cannot form a claim key is refused.
+				identifier := tc.fields[1]
+				requireInvalidValue(t, send(http.MethodPost, rowsPath, map[string]any{
+					"client_txn_id": "txn-entity-text-format-" + tc.table,
+					identifier.key:  "ws\u200d01",
+				}), identifier.key)
+				if got := count(); got != 1 {
+					t.Fatalf("%s rows after the refusals = %d, want the one created at its bounds", tc.name, got)
+				}
+				var rowVersion int
+				if err := harness.DB.QueryRowContext(context.Background(), `SELECT row_version FROM `+tc.table+` WHERE record_id = $1`, recordID).Scan(&rowVersion); err != nil || rowVersion != 1 {
+					t.Fatalf("%s row version after the refused patches = %d (%v), want 1", tc.name, rowVersion, err)
+				}
+			})
+		}
+
+		// An Identity created from an email alone takes the email as its
+		// display name, which may hold 256 scalars where an email may hold 320.
+		identityRows := "/api/v1/incidents/" + incidentID + "/views/" + viewtest.IdentitiesViewSchemaID + "/rows"
+		requireInvalidValue(t, send(http.MethodPost, identityRows, map[string]any{
+			"client_txn_id": "txn-entity-text-derived-over", "identity.email": "derived." + email(250),
+		}), "identity.display_name")
+		named := httptestx.RequireSuccessData(t, send(http.MethodPost, identityRows, map[string]any{
+			"client_txn_id": "txn-entity-text-derived-fits", "identity.email": "derived." + email(248),
+		}), http.StatusCreated)
+		requireDisplayName(t, harness.DB, "identities", storesupport.MustUUID(t, named["row"].(map[string]any)["record_id"].(string)), "derived."+email(248))
+		for _, notAnEmail := range []string{"alex.analyst", "alex analyst@example.test", "alex@analyst@example.test"} {
+			requireInvalidValue(t, send(http.MethodPost, identityRows, map[string]any{
+				"client_txn_id": "txn-entity-text-not-an-email", "identity.display_name": "Alex Analyst", "identity.email": notAnEmail,
+			}), "identity.email")
+		}
+	})
 }
 
 // requireDisplayName fails unless the host or identity record carries want as

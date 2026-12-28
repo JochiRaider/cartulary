@@ -44,6 +44,7 @@ func TestPathParameterProjection(t *testing.T) {
 	}
 	schemaComponents := map[string]map[string]any{
 		"Version": {"type": "string", "pattern": "^v[1-9][0-9]*$"},
+		"Surface": {"type": "string", "enum": []any{"alpha.v1", "beta.v2"}},
 	}
 	errorCodes := map[int][]string{404: {"incident_not_found", "not_found"}, 409: {"thing_rejected"}}
 	pathItem := map[string]any{"parameters": []any{
@@ -57,7 +58,9 @@ func TestPathParameterProjection(t *testing.T) {
 			"x-cartulary-not-found-code": "thing_rejected", "x-cartulary-not-found-details": map[string]any{"reason_code": "thing_not_visible"}},
 		map[string]any{"name": "limit", "in": "query", "schema": map[string]any{"type": "integer"}},
 	}}
-	got, err := projectPathParameters("/api/v1/incidents/{incident_id}/things/{token}/versions/{version}", pathItem, operationObject, errorCodes, parameterComponents, schemaComponents)
+	operationObject["parameters"] = append(operationObject["parameters"].([]any),
+		map[string]any{"name": "surface", "in": "path", "required": true, "schema": map[string]any{"$ref": "#/components/schemas/Surface"}, "x-cartulary-not-found-code": "not_found"})
+	got, err := projectPathParameters("/api/v1/incidents/{incident_id}/things/{token}/versions/{version}/surfaces/{surface}", pathItem, operationObject, errorCodes, parameterComponents, schemaComponents)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,6 +68,7 @@ func TestPathParameterProjection(t *testing.T) {
 		{Name: "incident_id", Format: "uuid", NotFoundCode: "incident_not_found", NotFoundStatus: 404},
 		{Name: "token", Pattern: "^[A-Za-z0-9._~-]+$", MinLength: 1, MaxLength: 4096, NotFoundCode: "thing_rejected", NotFoundStatus: 409, NotFoundDetails: map[string]string{"reason_code": "thing_not_visible"}},
 		{Name: "version", Pattern: "^v[1-9][0-9]*$", NotFoundCode: "not_found", NotFoundStatus: 404, NotFoundDetails: map[string]string{"validation_code": "version_not_found"}},
+		{Name: "surface", Enum: []string{"alpha.v1", "beta.v2"}, NotFoundCode: "not_found", NotFoundStatus: 404},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("projection = %#v\nwant %#v", got, want)
@@ -74,8 +78,11 @@ func TestPathParameterProjection(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, fragment := range []string{
-		`PathParameters: []PathParameter{{Name: "incident_id", Format: "uuid", Pattern: "", MinLength: 0, MaxLength: 0, NotFoundCode: "incident_not_found", NotFoundStatus: 404, NotFoundDetails: nil}`,
-		`{Name: "token", Format: "", Pattern: "^[A-Za-z0-9._~-]+$", MinLength: 1, MaxLength: 4096, NotFoundCode: "thing_rejected", NotFoundStatus: 409, NotFoundDetails: map[string]string{"reason_code": "thing_not_visible"}}`,
+		`PathParameters: []PathParameter{{Name: "incident_id", Format: "uuid", Pattern: "", Enum: nil, MinLength: 0, MaxLength: 0, NotFoundCode: "incident_not_found", NotFoundStatus: 404, NotFoundDetails: nil}`,
+		`{Name: "token", Format: "", Pattern: "^[A-Za-z0-9._~-]+$", Enum: nil, MinLength: 1, MaxLength: 4096, NotFoundCode: "thing_rejected", NotFoundStatus: 409, NotFoundDetails: map[string]string{"reason_code": "thing_not_visible"}}`,
+		`{Name: "surface", Format: "", Pattern: "", Enum: []string{"alpha.v1", "beta.v2"}, MinLength: 0, MaxLength: 0, NotFoundCode: "not_found", NotFoundStatus: 404, NotFoundDetails: nil}`,
+		// The generated type carries the list; gofmt aligns the field.
+		"[]string\n\tMinLength",
 		`OperationID: "listThings", Availability: "", StateChanging: false, SuccessStatuses: []int(nil), ErrorCodes: map[int][]string{}, Security: [][]string(nil), PathParameters: nil}`,
 		"type PathParameter struct",
 	} {
@@ -90,7 +97,9 @@ func TestPathParameterProjection(t *testing.T) {
 	}{
 		{"missing not-found code", map[string]any{"name": "token", "in": "path", "schema": map[string]any{"type": "string", "format": "uuid"}}, "requires x-cartulary-not-found-code"},
 		{"undeclared not-found code", map[string]any{"name": "token", "in": "path", "schema": map[string]any{"type": "string", "format": "uuid"}, "x-cartulary-not-found-code": "ghost_not_found"}, "is not declared by the operation"},
-		{"neither format nor pattern", map[string]any{"name": "token", "in": "path", "schema": map[string]any{"type": "string"}, "x-cartulary-not-found-code": "incident_not_found"}, "exactly one of format and pattern"},
+		{"no format, pattern or closed list", map[string]any{"name": "token", "in": "path", "schema": map[string]any{"type": "string"}, "x-cartulary-not-found-code": "incident_not_found"}, "exactly one of format, pattern and enum"},
+		{"closed list with a pattern", map[string]any{"name": "token", "in": "path", "schema": map[string]any{"type": "string", "pattern": "^a$", "enum": []any{"a"}}, "x-cartulary-not-found-code": "incident_not_found"}, "exactly one of format, pattern and enum"},
+		{"closed list with a non-string value", map[string]any{"name": "token", "in": "path", "schema": map[string]any{"type": "string", "enum": []any{"a", float64(1)}}, "x-cartulary-not-found-code": "incident_not_found"}, "enum values must be non-empty strings"},
 		{"empty details", map[string]any{"name": "token", "in": "path", "schema": map[string]any{"type": "string", "format": "uuid"}, "x-cartulary-not-found-code": "incident_not_found", "x-cartulary-not-found-details": map[string]any{}}, "must be a non-empty object"},
 		{"fractional bound", map[string]any{"name": "token", "in": "path", "schema": map[string]any{"type": "string", "pattern": "^a$", "maxLength": 1.5}, "x-cartulary-not-found-code": "incident_not_found"}, "must be a non-negative integer"},
 		{"missing declaration", map[string]any{"name": "other", "in": "path", "schema": map[string]any{"type": "string", "format": "uuid"}, "x-cartulary-not-found-code": "incident_not_found"}, `"token" has no declaration`},

@@ -1578,7 +1578,7 @@ const value = [
         "patchWritable": true,
         "readKind": "text",
         "sortable": true,
-        "stringContractId": null,
+        "stringContractId": "entity_identifier_text_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -1600,7 +1600,7 @@ const value = [
         "patchWritable": false,
         "readKind": "text",
         "sortable": false,
-        "stringContractId": null,
+        "stringContractId": "entity_identifier_text_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -1622,7 +1622,7 @@ const value = [
         "patchWritable": false,
         "readKind": "text",
         "sortable": false,
-        "stringContractId": null,
+        "stringContractId": "entity_identifier_text_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -1762,7 +1762,7 @@ const value = [
         "patchWritable": true,
         "readKind": "text",
         "sortable": true,
-        "stringContractId": null,
+        "stringContractId": "single_line_title_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -1787,7 +1787,7 @@ const value = [
         "patchWritable": true,
         "readKind": "text",
         "sortable": true,
-        "stringContractId": null,
+        "stringContractId": "single_line_title_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -1812,7 +1812,7 @@ const value = [
         "patchWritable": true,
         "readKind": "text",
         "sortable": true,
-        "stringContractId": null,
+        "stringContractId": "single_line_title_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -1837,7 +1837,7 @@ const value = [
         "patchWritable": true,
         "readKind": "text",
         "sortable": true,
-        "stringContractId": null,
+        "stringContractId": "single_line_title_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -1862,7 +1862,7 @@ const value = [
         "patchWritable": true,
         "readKind": "text",
         "sortable": true,
-        "stringContractId": null,
+        "stringContractId": "single_line_title_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -2664,7 +2664,7 @@ const value = [
         "patchWritable": false,
         "readKind": "text",
         "sortable": false,
-        "stringContractId": null,
+        "stringContractId": "entity_identifier_text_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -2686,7 +2686,7 @@ const value = [
         "patchWritable": false,
         "readKind": "text",
         "sortable": false,
-        "stringContractId": null,
+        "stringContractId": "entity_identifier_text_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -2708,7 +2708,7 @@ const value = [
         "patchWritable": true,
         "readKind": "text",
         "sortable": true,
-        "stringContractId": null,
+        "stringContractId": "entity_identifier_text_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -2752,7 +2752,7 @@ const value = [
         "patchWritable": true,
         "readKind": "text",
         "sortable": true,
-        "stringContractId": null,
+        "stringContractId": "entity_identifier_text_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -2892,7 +2892,7 @@ const value = [
         "patchWritable": true,
         "readKind": "text",
         "sortable": true,
-        "stringContractId": null,
+        "stringContractId": "single_line_title_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -2917,7 +2917,7 @@ const value = [
         "patchWritable": true,
         "readKind": "text",
         "sortable": true,
-        "stringContractId": null,
+        "stringContractId": "single_line_title_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },
@@ -2942,7 +2942,7 @@ const value = [
         "patchWritable": true,
         "readKind": "text",
         "sortable": true,
-        "stringContractId": null,
+        "stringContractId": "single_line_title_v1",
         "writeAction": null,
         "writeKind": "direct_value"
       },

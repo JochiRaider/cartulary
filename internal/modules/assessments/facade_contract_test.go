@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
@@ -63,7 +64,7 @@ func TestAssessmentFacadeParticipantFailuresRollbackAndReplayBypassesParticipant
 			command.Input.SupportRefs = []uuid.UUID{support, support, subjectID}
 			_, err := facade.Create(t.Context(), command)
 			var invalid *assessments.CreateValidationError
-			if !errors.As(err, &invalid) || invalid.Field != tc.field || invalid.ReasonCode != "invalid_value" {
+			if !errors.As(err, &invalid) || invalid.Field != tc.field || invalid.ReasonCode != mutationreason.InvalidValue {
 				t.Fatalf("reference failure=%v, want %s invalid_value", err, tc.field)
 			}
 			if fmt.Sprint(ports.calls) != "[idempotency_lookup incident_lifecycle references]" {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
 )
@@ -33,7 +34,7 @@ func TestPartyCreateAdmissionDefaultsAreShared_Unit(t *testing.T) {
 	}
 	if _, admissionErr := admitCreateValues(map[string]*string{
 		"party.party_kind": &partyKind,
-	}); admissionErr == nil || admissionErr.field != "party.display_name" || admissionErr.reasonCode != "missing_required_field" {
+	}); admissionErr == nil || admissionErr.field != "party.display_name" || admissionErr.reasonCode != mutationreason.MissingRequiredField {
 		t.Fatalf("missing required field admission = %#v", admissionErr)
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 )
@@ -278,19 +279,44 @@ func entityNullableAdmittedActor(value any, importContext sourceport.ImportConte
 	return &actor, true
 }
 
-func entityPortableText(value any, allowEmpty bool) (string, bool) {
+// entityPortableText reads a member that is non-empty text without a NUL.
+func entityPortableText(value any) (string, bool) {
 	text, ok := value.(string)
-	if !ok || strings.ContainsRune(text, '\x00') || (!allowEmpty && text == "") {
+	if !ok || text == "" || strings.ContainsRune(text, '\x00') {
 		return "", false
 	}
 	return text, true
 }
 
-func entityNullableText(value any, allowEmpty bool) (*string, bool) {
+func entityNullableText(value any) (*string, bool) {
 	if value == nil {
 		return nil, true
 	}
-	text, ok := entityPortableText(value, allowEmpty)
+	text, ok := entityPortableText(value)
+	if !ok {
+		return nil, false
+	}
+	return &text, true
+}
+
+// entityFieldText reads a text member of a Host or Identity row that must be
+// present. The member is admitted only as the text its field's string
+// contract stores; import repairs nothing (Core 01 REQ-01-666).
+func entityFieldText(recordType string, member string, value any) (string, bool) {
+	text, ok := value.(string)
+	if !ok || !entitycontract.StoredText(recordType, member, text) {
+		return "", false
+	}
+	return text, true
+}
+
+// entityNullableFieldText reads a text member that may be absent. An absent
+// identifier or a cleared field is null, never empty text.
+func entityNullableFieldText(recordType string, member string, value any) (*string, bool) {
+	if value == nil {
+		return nil, true
+	}
+	text, ok := entityFieldText(recordType, member, value)
 	if !ok {
 		return nil, false
 	}

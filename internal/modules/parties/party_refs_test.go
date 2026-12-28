@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
@@ -104,7 +105,7 @@ func TestPartyReferenceTargetsRequireSameIncidentActiveParties_Integration(t *te
 			if !ok {
 				t.Fatalf("expected invalid payload failure: %#v", failure)
 			}
-			if field != tc.fieldKey || reason != "invalid_value" {
+			if field != tc.fieldKey || reason != mutationreason.InvalidValue {
 				t.Fatalf("%s %s: unexpected validation details: field=%q reason=%q", tc.name, invalid.name, field, reason)
 			}
 			value, version := mustLoadPartyRefState(t, harness.DB, tc.recordID, tc.fieldKey)

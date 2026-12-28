@@ -36,6 +36,20 @@ type TargetSemanticsCatalog struct {
 	byTargetKind                 map[string]compiledTargetSemantics
 	defaultRowTargetByRecordType map[string]string
 	wholeRowRestoreByRecordType  map[string]WholeRowRestore
+	changeSetBound               changeSetBoundCatalog
+}
+
+// changeSetBoundCatalog holds the snapshot source members that source owners
+// bind to whole change sets (RecordProviderContribution.ChangeSetBoundMembers):
+// by record type, and as the arguments of the statement that looks for a
+// change of one in a change set. recordTypes and members are parallel, one
+// pair for each declared member, and targetKinds are the row target kinds
+// that admit a declaring record type.
+type changeSetBoundCatalog struct {
+	byRecordType map[string][]string
+	targetKinds  []string
+	recordTypes  []string
+	members      []string
 }
 
 // NewTargetSemanticsCatalog compiles exact source-owner closure against the

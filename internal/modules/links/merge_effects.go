@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/mergeeffects"
@@ -17,21 +16,14 @@ type RepointMergedLinksCommand = mergeeffects.RepointLinksCommand
 // RepointMergedLinksResult reports a link repoint: how many links moved, how
 // many duplicated a survivor link, and the history entries.
 type RepointMergedLinksResult struct {
-	mutations                 []Mutation
-	RepointedCount            int
-	DedupedCount              int
-	linkTypesBySourceRecordID map[uuid.UUID][]string
+	mutations      []Mutation
+	RepointedCount int
+	DedupedCount   int
 }
 
 // Mutations returns a copy of the history entries.
 func (result RepointMergedLinksResult) Mutations() []Mutation {
 	return slices.Clone(result.mutations)
-}
-
-// LinkTypesBySourceRecordID returns, for each source record whose links the
-// repoint changed, the types of those links, for projection invalidation.
-func (result RepointMergedLinksResult) LinkTypesBySourceRecordID() map[uuid.UUID][]string {
-	return cloneLinkTypeInvalidations(result.linkTypesBySourceRecordID)
 }
 
 // RepointMergedTagsCommand moves the tags of a merged loser record to its
@@ -67,10 +59,9 @@ func (Coordinator) RepointMergedLinksTx(
 	// The package's result is fresh and not retained, so the facade copies
 	// only on read.
 	return RepointMergedLinksResult{
-		mutations:                 result.Mutations,
-		RepointedCount:            result.RepointedCount,
-		DedupedCount:              result.DedupedCount,
-		linkTypesBySourceRecordID: result.LinkTypesBySourceRecordID,
+		mutations:      result.Mutations,
+		RepointedCount: result.RepointedCount,
+		DedupedCount:   result.DedupedCount,
 	}, nil
 }
 
@@ -90,15 +81,4 @@ func (Coordinator) RepointMergedTagsTx(
 		RepointedCount: result.RepointedCount,
 		DedupedCount:   result.DedupedCount,
 	}, nil
-}
-
-func cloneLinkTypeInvalidations(source map[uuid.UUID][]string) map[uuid.UUID][]string {
-	if source == nil {
-		return nil
-	}
-	result := make(map[uuid.UUID][]string, len(source))
-	for recordID, linkTypes := range source {
-		result[recordID] = append([]string(nil), linkTypes...)
-	}
-	return result
 }

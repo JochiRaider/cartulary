@@ -3,6 +3,7 @@ package revisions
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -40,7 +41,23 @@ func rollbackEligibilityFailure(err error) bool {
 // itself matter only as companions its owner names and as owner-described
 // siblings that may require the whole change set. The error is for a failure
 // that is not one target's eligibility.
+//
+// A change set that changed state an owner binds to whole change sets has no
+// single-entry rollback at all. Each of its targets is refused before any is
+// described, so the refusal does not depend on what the entry is or on
+// whether its owner could still reverse it.
 func (r rollbackQueryRepository) historyEntryRollbackPlansTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, reads *rollbackChangeSetReads, targets []rollbackMutationTarget) ([]historyEntryRollbackPlan, error) {
+	wholeOnly, err := r.changeSetChangedBoundStateTx(ctx, tx, reads)
+	if err != nil {
+		return nil, err
+	}
+	if wholeOnly {
+		plans := make([]historyEntryRollbackPlan, len(targets))
+		for index := range targets {
+			plans[index].err = &RollbackPreconditionError{ReasonCode: "entry_requires_change_set"}
+		}
+		return plans, nil
+	}
 	mutations, err := r.changeSetMutationsTx(ctx, tx, reads)
 	if err != nil {
 		return nil, err
@@ -82,12 +99,56 @@ func (r rollbackQueryRepository) historyEntryRollbackPlanTx(ctx context.Context,
 	if plan.Companion, err = r.withRollbackTargetValuesTx(ctx, tx, companions); err != nil {
 		return rollbackPlan{}, err
 	}
+	if plan.LiveReferences, err = r.historyEntryLiveReferencesTx(ctx, tx, record.IncidentID, reads, target, description, companions); err != nil {
+		return rollbackPlan{}, err
+	}
 	requiresChangeSet, err := r.historyEntryRequiresChangeSetTx(ctx, tx, record.IncidentID, reads, target, descriptor)
 	if err != nil {
 		return rollbackPlan{}, err
 	}
 	plan.RequiresChangeSet = requiresChangeSet
 	return plan, nil
+}
+
+// historyEntryLiveReferencesTx returns the records that a single-entry
+// rollback of target, described as description, leaves live references to: the
+// target's own and those of the companions its owner named. A companion's
+// description is the change set's shared one, which the decision on the whole
+// change set reads too, so companions cost no further owner call.
+func (r rollbackQueryRepository) historyEntryLiveReferencesTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	incidentID uuid.UUID,
+	reads *rollbackChangeSetReads,
+	target rollbackMutationTarget,
+	description rollbackDescription,
+	companions []rollbackMutationTarget,
+) ([]uuid.UUID, error) {
+	if len(companions) == 0 {
+		return finalLiveReferences([]rollbackMutationTarget{target}, []rollbackDescription{description}), nil
+	}
+	described, shared, err := r.wholeChangeSetDescriptionsTx(ctx, tx, incidentID, reads)
+	if err != nil {
+		return nil, err
+	}
+	return finalLiveReferences(
+		append([]rollbackMutationTarget{target}, companions...),
+		append([]rollbackDescription{description}, descriptionsOf(companions, described, shared)...),
+	), nil
+}
+
+// descriptionsOf returns the description of each of mutations among those of
+// described, which descriptions holds in the same order, matched by sequence
+// number; a mutation that no owner described has the zero description.
+func descriptionsOf(mutations, described []rollbackMutationTarget, descriptions []rollbackDescription) []rollbackDescription {
+	result := make([]rollbackDescription, len(mutations))
+	for position, mutation := range mutations {
+		index := slices.IndexFunc(described, func(candidate rollbackMutationTarget) bool { return candidate.SequenceNo == mutation.SequenceNo })
+		if index >= 0 {
+			result[position] = descriptions[index]
+		}
+	}
+	return result
 }
 
 // rollbackChangeSet is the change set a whole-change-set rollback reverses:
@@ -201,6 +262,7 @@ func (r rollbackQueryRepository) planChangeSetRollbackTx(ctx context.Context, tx
 		}
 	}
 	plan.Affected = canonicalRecordIDs(affected)
+	plan.LiveReferences = finalLiveReferences(targets, descriptions)
 	return plan, nil
 }
 
@@ -271,26 +333,50 @@ SELECT href.history_entry_ref,
 }
 
 func (r rollbackQueryRepository) loadRowRestorePlanTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, revisionNo int64) (rollbackPlan, error) {
+	// The third column is whether the revision holds, for a member the record
+	// type's owner binds to whole change sets, another value than the record's
+	// newest revision. A retained chain ends in the record's current row (the
+	// revisions.history_reconstruction invariant of Core 01 REQ-01-701), so
+	// the newest revision stands for it without a read of the owner's row,
+	// which the owner offers only under a lock. A member that either revision
+	// lacks is not shown to be equal.
 	row := tx.QueryRow(ctx, `
-SELECT change_set_id, after_json
-  FROM record_revisions
- WHERE record_id = $1
-   AND row_version = $2
-`, record.RecordID, revisionNo)
+SELECT target.change_set_id,
+       target.after_json,
+       EXISTS (
+           SELECT 1
+             FROM unnest($3::text[]) AS bound(member)
+            WHERE (target.after_json -> 'source' -> bound.member
+                   = newest.after_json -> 'source' -> bound.member) IS NOT TRUE
+       )
+  FROM record_revisions target
+  JOIN record_revisions newest
+    ON newest.record_id = target.record_id
+   AND newest.row_version = (
+           SELECT max(latest.row_version)
+             FROM record_revisions latest
+            WHERE latest.record_id = target.record_id
+       )
+ WHERE target.record_id = $1
+   AND target.row_version = $2
+`, record.RecordID, revisionNo, r.store.targetSemantics.changeSetBoundMembers(record.RecordType))
 	var (
-		changeSetID uuid.UUID
-		afterRaw    []byte
+		changeSetID       uuid.UUID
+		afterRaw          []byte
+		changesBoundState bool
 	)
-	if err := row.Scan(&changeSetID, &afterRaw); err != nil {
+	if err := row.Scan(&changeSetID, &afterRaw, &changesBoundState); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return rollbackPlan{}, ErrRollbackTargetNotFound
 		}
 		return rollbackPlan{}, err
 	}
 	// The revision exists, so the selector resolves. Whether its record type
-	// has a whole-row restore at all is the source owner's declaration; history
-	// reads the same answer here and offers neither the action nor the number.
-	if !r.store.targetSemantics.wholeRowRestoreLegal(record.RecordType) {
+	// has a whole-row restore at all is the source owner's declaration, and so
+	// is the state a restore may not change, because it changes only with the
+	// whole change set that changed it. History reads the same answers here
+	// and offers neither the action nor the number.
+	if !r.store.targetSemantics.wholeRowRestoreLegal(record.RecordType) || changesBoundState {
 		return rollbackPlan{}, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 	}
 	snapshot, err := decodeRollbackValue(afterRaw)

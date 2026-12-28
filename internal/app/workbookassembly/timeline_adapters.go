@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	timelineadmission "github.com/JochiRaider/cartulary/internal/modules/timeline/admission"
@@ -59,7 +60,7 @@ func newTimelineCreateProvider(owner TimelineOperations) (workbook.CreateProvide
 		},
 		func(ctx context.Context, command workbook.CreateCommand, request timeline.CreateRequest) (workbook.MutationOutcome, error) {
 			if command.ViewSchemaID != timeline.TimelineViewSchemaID {
-				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id")), nil
+				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId)), nil
 			}
 			result, err := owner.CreateRow(ctx, timeline.CreateRowCommand{
 				Actor: command.Actor, IncidentID: command.IncidentID, Request: request,
@@ -112,7 +113,7 @@ func newTimelineConflictProvider(owner TimelineOperations) (workbook.ConflictPro
 	return workbook.NewConflictProvider(
 		func(token string, claims workbook.ConflictClaims) (timelineConflictToken, *workbook.MutationFailure) {
 			if claims.RouteKey != timeline.ConflictResolveRouteKey || claims.ViewSchemaID != timeline.TimelineViewSchemaID {
-				return timelineConflictToken{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
+				return timelineConflictToken{}, workbook.InvalidPayloadFailure("conflict_token", mutationreason.InvalidValue)
 			}
 			return timelineConflictToken{token: token, claims: timelineConflictTokenClaims(claims)}, nil
 		},

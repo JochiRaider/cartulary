@@ -45,7 +45,7 @@ func TestEntityRelationshipContracts_Integration(t *testing.T) {
 			path := "/api/v1/entity-mentions/" + mention.String() + "/resolve"
 			body := entitytest.MentionResolveRoutePayload(1, "mutation", entitytest.MentionActionResolve, &host, nil)
 			divergent := entitytest.MentionResolveRoutePayload(1, "mutation", entitytest.MentionActionDismiss, nil, nil)
-			loser := uuid.Nil
+			loser, assessment := uuid.Nil, uuid.Nil
 			expectedVersion := int64(2)
 			if kind == "resolve" {
 				entitytest.SeedMention(t, harness.DB, actor.ID, mention, event, timelinetest.FieldHostRefs, "host", "WS-023", "unresolved", nil, nil)
@@ -59,7 +59,8 @@ func TestEntityRelationshipContracts_Integration(t *testing.T) {
 				linktest.SeedRecordLink(t, harness.DB, incidentID, actor.ID, uuid.New(), event, loser, "observed_on_host", "manual", nil)
 				linktest.SeedRecordTag(t, harness.DB, incidentID, actor.ID, uuid.New(), host, "critical-host")
 				linktest.SeedRecordTag(t, harness.DB, incidentID, actor.ID, uuid.New(), loser, "critical-host")
-				assessmenttest.SeedAssessment(t, harness.DB, incidentID, actor.ID, uuid.New(), loser, "host", "confirmed")
+				assessment = uuid.New()
+				assessmenttest.SeedAssessment(t, harness.DB, incidentID, actor.ID, assessment, loser, "host", "confirmed")
 				path = "/api/v1/records/" + host.String() + "/merge"
 				body = map[string]any{"loser_record_id": loser.String(), "survivor_base_row_version": 1, "loser_base_row_version": 1, "client_txn_id": "mutation", "reason": "Merge duplicate host"}
 				divergent = maps.Clone(body)
@@ -103,11 +104,17 @@ func TestEntityRelationshipContracts_Integration(t *testing.T) {
 			if kind == "merge" {
 				want[host] = 2
 				want[loser] = 2
+				// Repointing the loser's assessment is a change of that record.
+				want[assessment] = 2
 			}
 			changes := incidentwstest.RequireRecordChangedEvents(t, socket, want)
 			requireRelationshipSocket(t, changes[event], changeID, viewtest.TimelineViewSchemaID, nil)
 			for id := range want {
-				if id != event {
+				switch id {
+				case event:
+				case assessment:
+					requireRelationshipSocket(t, changes[id], changeID, "cartulary.view.assessments.v1", nil)
+				default:
 					requireRelationshipSocket(t, changes[id], changeID, viewtest.HostsViewSchemaID, nil)
 				}
 			}
@@ -123,12 +130,13 @@ func TestEntityRelationshipContracts_Integration(t *testing.T) {
 			} else {
 				revisionsupport.RequireRecordConflictFacts(t, harness.DB, changeID, host.String(), []string{"host.aliases"})
 				revisionsupport.RequireRecordConflictFacts(t, harness.DB, changeID, loser.String(), []string{})
+				revisionsupport.RequireRecordConflictFacts(t, harness.DB, changeID, assessment.String(), []string{})
 			}
 
 			incidentwstest.ExpectNoSocketMessage(t, socket)
 			sourceIDs := []uuid.UUID{event, host}
 			if loser != uuid.Nil {
-				sourceIDs = append(sourceIDs, loser)
+				sourceIDs = append(sourceIDs, loser, assessment)
 			}
 			sourceBefore := revisionsupport.SnapshotRecords(t, harness.Pool, harness.Revisions.Appender(), sourceIDs...)
 			query := func() map[string]any {

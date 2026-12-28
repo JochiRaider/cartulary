@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
@@ -16,7 +17,7 @@ func TestInvalidPayloadFailureDetailMapping_Unit(t *testing.T) {
 	}{
 		{
 			name:    "plain",
-			failure: InvalidPayloadFailure("view_schema_id", "unknown_view_schema"),
+			failure: InvalidPayloadFailure("view_schema_id", mutationreason.UnknownViewSchema),
 			wantDetails: map[string]any{
 				"field": "view_schema_id", "reason_code": "unknown_view_schema",
 			},
@@ -24,7 +25,7 @@ func TestInvalidPayloadFailureDetailMapping_Unit(t *testing.T) {
 		{
 			name: "collection context without counts",
 			failure: InvalidPayloadCollectionFailure(
-				"decision.support_refs.actions", "empty_collection_actions", "decision.support_refs",
+				"decision.support_refs.actions", mutationreason.EmptyCollectionActions, "decision.support_refs",
 			),
 			wantDetails: map[string]any{
 				"field": "decision.support_refs.actions", "reason_code": "empty_collection_actions",
@@ -33,7 +34,7 @@ func TestInvalidPayloadFailureDetailMapping_Unit(t *testing.T) {
 		},
 		{
 			name:    "patch count limit",
-			failure: InvalidPayloadLimitFailure("changes", "change_count_exceeded", 33, 32, ""),
+			failure: InvalidPayloadLimitFailure("changes", mutationreason.ChangeCountExceeded, 33, 32, ""),
 			wantDetails: map[string]any{
 				"field": "changes", "reason_code": "change_count_exceeded",
 				"requested_count": 33, "max_count": 32,
@@ -42,7 +43,7 @@ func TestInvalidPayloadFailureDetailMapping_Unit(t *testing.T) {
 		{
 			name: "collection count limit",
 			failure: InvalidPayloadLimitFailure(
-				"decision.support_refs.actions", "collection_action_count_exceeded", 65, 64, "decision.support_refs",
+				"decision.support_refs.actions", mutationreason.CollectionActionCountExceeded, 65, 64, "decision.support_refs",
 			),
 			wantDetails: map[string]any{
 				"field": "decision.support_refs.actions", "reason_code": "collection_action_count_exceeded",

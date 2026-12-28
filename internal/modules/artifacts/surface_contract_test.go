@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/sourcecatalog"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
@@ -308,7 +309,7 @@ func TestArtifactSurfaceContractMatrix(t *testing.T) {
 			"finding.kind":      {},
 		}})
 		var nullErr *ValidationError
-		if !errors.As(nonNullable, &nullErr) || *nullErr != (ValidationError{Field: "finding.kind", ReasonCode: "field_not_nullable"}) {
+		if !errors.As(nonNullable, &nullErr) || *nullErr != (ValidationError{Field: "finding.kind", ReasonCode: mutationreason.FieldNotNullable}) {
 			t.Fatalf("non-clearable null admission error = %#v, want finding.kind field_not_nullable", nonNullable)
 		}
 		if err := validateCreateParams(createParams{ViewSchemaID: NotesViewSchemaID, Values: map[string]fieldValue{

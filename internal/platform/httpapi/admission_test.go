@@ -46,6 +46,8 @@ func admissionOperations() []ContractOperation {
 		admissionOperation("verifyBlob", http.MethodPost, "/api/v1/blobs/{blob_id}/verify", admissionWriteSecurity,
 			PathParameter{Name: "blob_id", Format: "uuid", NotFoundCode: "thing_rejected", NotFoundStatus: http.StatusConflict, NotFoundDetails: map[string]any{"reason_code": "blob_not_visible"}}),
 		admissionOperation("bootstrapThing", http.MethodPost, "/api/v1/bootstrap", [][]string{{"bearerSession"}, {"credentialBootstrapBearer"}}),
+		admissionOperation("readThingSurface", http.MethodGet, "/api/v1/things/{thing_id}/surfaces/{surface}", admissionReadSecurity, admissionThingParam,
+			PathParameter{Name: "surface", Enum: []string{"alpha.v1", "beta.v2"}, NotFoundCode: "not_found", NotFoundStatus: http.StatusNotFound}),
 		admissionOperation("getOwned", http.MethodGet, "/api/v1/owned/{owned_id}", admissionReadSecurity,
 			PathParameter{Name: "owned_id", Format: "uuid", NotFoundCode: "thing_not_found", NotFoundStatus: http.StatusNotFound}),
 	}
@@ -127,7 +129,7 @@ func newAdmissionFixture(t *testing.T, options Options) *admissionFixture {
 		if err := BindAdmittedOwnerRoutes(mux, deps, admissionOwner, map[string]http.HandlerFunc{
 			"getThing": record("getThing"), "patchThing": record("patchThing"), "exportThings": record("exportThings"),
 			"readThingVersion": record("readThingVersion"), "verifyBlob": record("verifyBlob"),
-			"bootstrapThing": record("bootstrapThing"),
+			"bootstrapThing": record("bootstrapThing"), "readThingSurface": record("readThingSurface"),
 		}); err != nil {
 			return err
 		}
@@ -406,10 +408,12 @@ func fixtureFamilyPolicy(r *http.Request) *APIError {
 // value receives session_required; an authenticated malformed value, including
 // one with an encoded slash, receives the parameter's declared not-found
 // response from the catalog projection (status, code and details) and never
-// reaches the handler; typed values reach the handler; a public operation is
+// reaches the handler, and a parameter that declares a closed list admits
+// only a listed value; typed values reach the handler; a public operation is
 // never authenticated; an operation admitting a credential bootstrap bearer
 // passes that alternative to the authenticator; binding refuses secured
-// operations without an authenticator and invalid patterns; the
+// operations without an authenticator, invalid patterns and a parameter that
+// does not declare exactly one format; the
 // declared-security and undeclared-code guards still observe a centrally
 // admitted operation; and an owner family keeps its own order (§17.4).
 func TestCentralAdmissionOrderAndPathParameters(t *testing.T) {
@@ -504,7 +508,7 @@ func TestCentralAdmissionOrderAndPathParameters(t *testing.T) {
 				t.Fatalf("%s %s authenticated with %#v, want %#v", tc.method, tc.path, fixture.authenticator.requirements, tc.want)
 			}
 		}
-		if modes := fixture.registry.AdmissionModes(); modes["getThing"] != AdmissionCentral || modes["exportThings"] != AdmissionCentral || modes["getOwned"] != AdmissionOwner || modes["bootstrapThing"] != AdmissionCentral || len(modes) != 7 {
+		if modes := fixture.registry.AdmissionModes(); modes["getThing"] != AdmissionCentral || modes["exportThings"] != AdmissionCentral || modes["getOwned"] != AdmissionOwner || modes["bootstrapThing"] != AdmissionCentral || len(modes) != 8 {
 			t.Fatalf("admission modes = %v", modes)
 		}
 	})
@@ -521,6 +525,14 @@ func TestCentralAdmissionOrderAndPathParameters(t *testing.T) {
 		}
 		// A non-404 not-found response comes from the projection, with its details.
 		requireAdmissionError(t, fixture.serve(http.MethodPost, "/api/v1/blobs/malformed/verify", true), http.StatusConflict, "thing_rejected", map[string]any{"reason_code": "blob_not_visible"})
+		// A closed list admits a listed value only: another case, a prefix, a
+		// longer value, a well-formed value outside the list and an encoded
+		// slash are all malformed.
+		for _, surface := range []string{"gamma.v1", "alpha.v2", "ALPHA.V1", "alpha", "alpha.v1x", "alpha.v1%2Fx", "%20alpha.v1", "%FF"} {
+			requireAdmissionError(t, fixture.serve(http.MethodGet, thing+"/surfaces/"+surface, true), http.StatusNotFound, "not_found", map[string]any{})
+		}
+		requireAdmissionError(t, fixture.serve(http.MethodGet, "/api/v1/things/malformed/surfaces/gamma.v1", true), http.StatusNotFound, "thing_not_found", map[string]any{})
+		requireAdmissionError(t, fixture.serve(http.MethodGet, thing+"/surfaces/gamma.v1", false), http.StatusUnauthorized, "session_required", map[string]any{})
 		if len(fixture.calls) != 0 {
 			t.Fatalf("a malformed value reached an operation: %v", fixture.calls)
 		}
@@ -542,6 +554,14 @@ func TestCentralAdmissionOrderAndPathParameters(t *testing.T) {
 		if _, ok := PathUUID(fixture.lastRequest, "version"); ok {
 			t.Fatal("a pattern parameter was readable as a uuid")
 		}
+		for _, surface := range []string{"alpha.v1", "beta.v2"} {
+			if recorder := fixture.serve(http.MethodGet, thing+"/surfaces/"+surface, true); recorder.Code != http.StatusOK {
+				t.Fatalf("listed value %s: status = %d %s", surface, recorder.Code, recorder.Body)
+			}
+			if value, ok := PathString(fixture.lastRequest, "surface"); !ok || value != surface {
+				t.Fatalf("PathString(surface) = %q %t, want %q", value, ok, surface)
+			}
+		}
 		if recorder := fixture.serve(http.MethodGet, "/api/v1/owned/"+admissionThingID, true); recorder.Code != http.StatusOK {
 			t.Fatalf("owner-admitted status = %d", recorder.Code)
 		}
@@ -550,9 +570,18 @@ func TestCentralAdmissionOrderAndPathParameters(t *testing.T) {
 		}
 	})
 	t.Run("binding refuses unsupported central admission", func(t *testing.T) {
+		badParameter := func(id string, parameter PathParameter) ContractOperation {
+			parameter.Name, parameter.NotFoundCode, parameter.NotFoundStatus = "bad_id", "thing_not_found", http.StatusNotFound
+			return admissionOperation(id, http.MethodGet, "/api/v1/"+id+"/{bad_id}", admissionReadSecurity, parameter)
+		}
 		registry, err := newRouteRegistry(append(admissionOperations(),
-			admissionOperation("badPattern", http.MethodGet, "/api/v1/bad/{bad_id}", admissionReadSecurity,
-				PathParameter{Name: "bad_id", Pattern: "^(a$", NotFoundCode: "thing_not_found", NotFoundStatus: http.StatusNotFound})), nil)
+			badParameter("badPattern", PathParameter{Pattern: "^(a$"}),
+			badParameter("noFormat", PathParameter{}),
+			badParameter("listAndPattern", PathParameter{Pattern: "^a$", Enum: []string{"a"}}),
+			badParameter("listAndFormat", PathParameter{Format: "uuid", Enum: []string{"a"}}),
+			badParameter("boundedList", PathParameter{Enum: []string{"a"}, MaxLength: 8}),
+			badParameter("repeatedListValue", PathParameter{Enum: []string{"a", "b", "a"}}),
+			badParameter("emptyListValue", PathParameter{Enum: []string{"a", ""}})), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -565,6 +594,12 @@ func TestCentralAdmissionOrderAndPathParameters(t *testing.T) {
 		}{
 			{"getThing", nil, "requires an authenticator for central admission"},
 			{"badPattern", &fakeAuthenticator{}, "path parameter \"bad_id\" pattern"},
+			{"noFormat", &fakeAuthenticator{}, "declares no supported format"},
+			{"listAndPattern", &fakeAuthenticator{}, "declares no supported format"},
+			{"listAndFormat", &fakeAuthenticator{}, "declares no supported format"},
+			{"boundedList", &fakeAuthenticator{}, "declares no supported format"},
+			{"repeatedListValue", &fakeAuthenticator{}, "path parameter \"bad_id\" lists \"a\" twice"},
+			{"emptyListValue", &fakeAuthenticator{}, "path parameter \"bad_id\" lists an empty value"},
 		} {
 			if err := registry.BindAdmitted(mux, admissionOwner, tc.operationID, handler, tc.authenticator); err == nil || !strings.Contains(err.Error(), tc.wantError) {
 				t.Fatalf("%s: bind error = %v, want %q", tc.operationID, err, tc.wantError)

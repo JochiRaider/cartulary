@@ -8,6 +8,7 @@ export function normalizeWorkbookAuthoringText(raw: string, contract: string) {
     locator_text_v1: 1024,
     tag_label_v1: 64,
     alias_text_v1: 256,
+    entity_identifier_text_v1: 256,
     reason_note_v1: 4096,
     email_address_v1: 320,
     timezone_name_v1: 128,

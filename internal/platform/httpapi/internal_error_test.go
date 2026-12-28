@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 )
 
 func TestInternalErrorBoundaryRemovesPrivateDiagnostics(t *testing.T) {
@@ -68,6 +70,42 @@ func TestInternalErrorBoundaryPreservesTypedPublicErrors(t *testing.T) {
 			WriteAPIError(w, r, NotFound("incident_not_found"))
 		})
 		requireErrorBoundaryEnvelope(t, response, body, true, ErrorPayload{Status: 404, Code: "incident_not_found", Message: "incident_not_found", Details: map[string]any{}})
+	})
+	// One constructor answers every inadmissible mutation request. Its reason
+	// is a generated value of the error registry. Further details never
+	// displace the field or the reason, an empty field is left out, and the
+	// zero Reason, which only a defect produces, yields the internal error.
+	t.Run("invalid-mutation-payload-constructor", func(t *testing.T) {
+		response, body := readErrorBoundaryResponse(t, true, func(w http.ResponseWriter, r *http.Request) {
+			WriteAPIError(w, r, InvalidMutationPayloadWith("changes", mutationreason.ChangeCountExceeded, map[string]any{
+				"field": "displaced", "reason_code": "displaced", "requested_count": 33, "max_count": 32,
+			}))
+		})
+		requireErrorBoundaryEnvelope(t, response, body, true, ErrorPayload{Status: 400, Code: "invalid_mutation_payload", Message: "invalid mutation payload", Details: map[string]any{
+			"field": "changes", "reason_code": "change_count_exceeded", "requested_count": 33, "max_count": 32,
+		}})
+		plain := InvalidMutationPayload("", mutationreason.RequestNotObject)
+		if plain.Status != 400 || plain.Code != mutationreason.ErrorCode || !reflect.DeepEqual(plain.Details, map[string]any{"reason_code": "request_not_object"}) {
+			t.Fatalf("constructor without a field = %#v", plain)
+		}
+		for _, reason := range mutationreason.All() {
+			answer := InvalidMutationPayload("field", reason)
+			token, isString := answer.Details["reason_code"].(string)
+			if registered, ok := mutationreason.Lookup(token); !isString || !ok || registered != reason || answer.Status != 400 {
+				t.Fatalf("constructor for %q = %#v", reason, answer)
+			}
+		}
+		for _, answer := range []*APIError{
+			InvalidMutationPayload("field", mutationreason.Reason{}),
+			InvalidMutationPayloadWith("field", mutationreason.Reason{}, map[string]any{"reason_code": "invalid_value"}),
+		} {
+			if answer.Status != 500 || answer.Code != "internal_error" || len(answer.Details) != 0 {
+				t.Fatalf("constructor with the zero reason = %#v", answer)
+			}
+		}
+		if _, ok := mutationreason.Lookup("readonly_field"); ok {
+			t.Fatal("a retired reason code is registered")
+		}
 	})
 }
 

@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,29 +28,38 @@ func (s *Store) classifyMissingMergeTargetTx(ctx context.Context, tx pgx.Tx, sur
 	return &MergePreconditionError{ReasonCode: "target_not_found"}
 }
 
-func (s *Store) planMergeProtectedRecordIDsTx(ctx context.Context, tx pgx.Tx, survivorRecordID uuid.UUID, loserRecordID uuid.UUID, now time.Time) ([]uuid.UUID, error) {
+// mergeProtectedRecords is the set a merge locks: the two entities, every
+// assessment of the loser, and each record whose read model depends on one of
+// them directly. Revisions names the set, as it does for delete, restore and
+// rollback, so the merge refreshes and publishes exactly what it locked.
+type mergeProtectedRecords struct {
+	scope       []uuid.UUID
+	assessments []uuid.UUID
+}
+
+func (s *Store) planMergeProtectedRecordsTx(ctx context.Context, tx pgx.Tx, survivorRecordID uuid.UUID, loserRecordID uuid.UUID, now time.Time) (mergeProtectedRecords, error) {
 	recordIDs := []uuid.UUID{survivorRecordID, loserRecordID}
 	survivorMeta, err := s.loadMergeTargetMetaTx(ctx, tx, survivorRecordID)
 	if err != nil {
 		if errors.Is(err, ErrMergeTargetNotFound) {
-			return nil, ErrMergeTargetNotFound
+			return mergeProtectedRecords{}, ErrMergeTargetNotFound
 		}
-		return nil, err
+		return mergeProtectedRecords{}, err
 	}
 	loserMeta, err := s.loadMergeTargetMetaTx(ctx, tx, loserRecordID)
 	if err != nil {
 		if errors.Is(err, ErrMergeTargetNotFound) {
-			return nil, ErrMergeTargetNotFound
+			return mergeProtectedRecords{}, ErrMergeTargetNotFound
 		}
-		return nil, err
+		return mergeProtectedRecords{}, err
 	}
 	if loserMeta.IncidentID != survivorMeta.IncidentID {
-		return nil, ErrMergeTargetNotFound
+		return mergeProtectedRecords{}, ErrMergeTargetNotFound
 	}
 	if survivorRecordID == loserRecordID ||
 		(survivorMeta.RecordType != "host" && survivorMeta.RecordType != "identity") ||
 		loserMeta.RecordType != survivorMeta.RecordType {
-		return recordIDs, nil
+		return mergeProtectedRecords{scope: recordIDs}, nil
 	}
 	assessmentRecordIDs, err := s.ports.assessments.LoadProtectedRecordIDsTx(ctx, tx, AssessmentProtectedSetCommand{
 		IncidentID:       survivorMeta.IncidentID,
@@ -62,26 +69,13 @@ func (s *Store) planMergeProtectedRecordIDsTx(ctx context.Context, tx pgx.Tx, su
 		Now:              now,
 	})
 	if err != nil {
-		return nil, err
+		return mergeProtectedRecords{}, err
 	}
-	recordIDs = append(recordIDs, assessmentRecordIDs...)
-	dependents, err := s.ports.referenceScope.DependentsTx(ctx, tx, survivorMeta.IncidentID, append([]uuid.UUID(nil), recordIDs...))
+	scope, err := s.ports.effects.ScopeTx(ctx, tx, survivorMeta.IncidentID, append(recordIDs, assessmentRecordIDs...))
 	if err != nil {
-		return nil, err
+		return mergeProtectedRecords{}, err
 	}
-	for _, id := range dependents {
-		if id == uuid.Nil {
-			return nil, fmt.Errorf("merge reference dependency has no record identity")
-		}
-		meta, err := s.loadMergeTargetMetaTx(ctx, tx, id)
-		if err != nil {
-			return nil, err
-		}
-		if meta.IncidentID != survivorMeta.IncidentID {
-			return nil, fmt.Errorf("merge reference dependency crosses incident boundary")
-		}
-	}
-	return sortedUUIDSet(uuidSet(append(recordIDs, dependents...))), nil
+	return mergeProtectedRecords{scope: scope, assessments: assessmentRecordIDs}, nil
 }
 
 func uuidSet(recordIDs []uuid.UUID) map[uuid.UUID]struct{} {
@@ -116,17 +110,6 @@ func mergeIdentifierConflict(entityType string, conflict *hostidentity.ActiveIde
 			"blocking_record_id": conflict.BlockingRecordID.String(),
 		},
 	}
-}
-
-func sortedUUIDSet(recordIDs map[uuid.UUID]struct{}) []uuid.UUID {
-	result := make([]uuid.UUID, 0, len(recordIDs))
-	for recordID := range recordIDs {
-		result = append(result, recordID)
-	}
-	slices.SortFunc(result, func(left, right uuid.UUID) int {
-		return strings.Compare(left.String(), right.String())
-	})
-	return result
 }
 
 func (s *Store) loadMergeTargetMetaTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (mergeTargetMeta, error) {

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { ownersByVersion as ownerByVersion } from "../../../database-migrations/owner-allocation.mjs";
 import { catalogDDLSource } from "../../../database-migrations/catalog-ddl-source.mjs";
-import { collectForeignKeyCoverage, requireForeignKeyCoverage } from "../../../database-migrations/foreign-key-coverage.mjs";
+import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoIndexRepeatsConstraint } from "../../../database-migrations/foreign-key-coverage.mjs";
 import {
   assertObjectKeys,
   assertRequiredKeys,
@@ -91,9 +91,11 @@ export function validateSchemaObjectOwnership(root) {
       .map((entry) => [`${entry.object_kind}:${entry.qualified_name}`, entry]),
   );
   const observed = collectFinalAuthoredObjects(migrationDir, actualFiles);
-  requireForeignKeyCoverage(collectForeignKeyCoverage(actualFiles.map((filename) => ({
+  const migrationSources = actualFiles.map((filename) => ({
     filename, source: readFileSync(path.join(migrationDir, filename), "utf8"),
-  }))), manifest.entries);
+  }));
+  requireForeignKeyCoverage(collectForeignKeyCoverage(migrationSources), manifest.entries);
+  requireNoIndexRepeatsConstraint(migrationSources);
   const missing = [...observed.keys()].filter((identity) => !authoredByIdentity.has(identity));
   const stale = [...authoredByIdentity.keys()].filter((identity) => !observed.has(identity));
   if (missing.length > 0 || stale.length > 0) {

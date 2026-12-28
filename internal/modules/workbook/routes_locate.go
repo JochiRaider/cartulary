@@ -71,9 +71,11 @@ func (s *service) handleLocate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
+	// REQ-01-707: path admission answered view_schema_not_found for a view
+	// outside the registry, so a missing provider is a composition defect.
 	provider, ok := s.contributions.QueryFor(schema)
 	if !ok {
-		writeAPIError(w, r, invalidViewQuery("view_schema_id", "unknown_view_schema"))
+		writeAPIError(w, r, internalAPIError(fmt.Errorf("workbook query surface %q is not registered", schema)))
 		return
 	}
 	raw, apiErr := httpapi.AdmitJSONBody(r)

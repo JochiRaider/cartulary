@@ -85,6 +85,9 @@ func main() {
 	if err := writeAdministrativeAuditRegistryGo(root, families); err != nil {
 		fatal(err)
 	}
+	if err := writeTypedReasonsGo(root, families); err != nil {
+		fatal(err)
+	}
 	if err := writeImportTargetRegistryGo(root, families); err != nil {
 		fatal(err)
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -46,15 +47,17 @@ type ContractOperation struct {
 	ErrorCodeRegistry string
 }
 
-// PathParameter is one path parameter's declared format or pattern, its
-// optional length bounds (a zero MaxLength is unbounded), and the not-found
-// response a malformed value receives (Core 01 REQ-01-707). The details are
+// PathParameter is one path parameter's declared format, its pattern with
+// optional length bounds (a zero MaxLength is unbounded) or its closed list of
+// values (Enum), and the not-found response a malformed value receives (Core
+// 01 REQ-01-707). The details are
 // JSON values. AfterOwnerGate places the parameter after the operation's owner
 // gate.
 type PathParameter struct {
 	Name            string
 	Format          string
 	Pattern         string
+	Enum            []string
 	MinLength       int
 	MaxLength       int
 	NotFoundCode    string
@@ -596,6 +599,7 @@ func generatedPathParameters(generated []openapioperations.PathParameter) []Path
 			Name:            parameter.Name,
 			Format:          parameter.Format,
 			Pattern:         parameter.Pattern,
+			Enum:            slices.Clone(parameter.Enum),
 			MinLength:       parameter.MinLength,
 			MaxLength:       parameter.MaxLength,
 			NotFoundCode:    parameter.NotFoundCode,

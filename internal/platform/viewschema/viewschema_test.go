@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/contracttest"
@@ -222,6 +223,61 @@ func TestOpenAPIViewSchemaPublicProjectionContract_Unit(t *testing.T) {
 		}
 	}
 	verifyOpenAPIViewSchemaInlineCreateProjection(t, document)
+	verifyOpenAPIViewSchemaPathParameter(t, document)
+}
+
+// verifyOpenAPIViewSchemaPathParameter covers Core 01 REQ-01-707 for the
+// view_schema_id path parameter: every operation whose path carries it
+// declares, as the parameter's format, the closed list of the registered view
+// schemas in registry order, and view_schema_not_found as its not-found code.
+func verifyOpenAPIViewSchemaPathParameter(t *testing.T, document map[string]any) {
+	t.Helper()
+	registered := make([]string, 0)
+	for _, resource := range ListPublicResources() {
+		registered = append(registered, resource.ViewSchemaID)
+	}
+	components := requireObject(t, document["components"], "components")
+	componentParameters := requireObject(t, components["parameters"], "components.parameters")
+	carried := 0
+	for path, rawPathItem := range requireObject(t, document["paths"], "paths") {
+		if !strings.Contains(path, "{view_schema_id}") {
+			continue
+		}
+		pathItem := requireObject(t, rawPathItem, path)
+		for method, rawOperation := range pathItem {
+			if !slices.Contains([]string{"delete", "get", "patch", "post", "put"}, method) {
+				continue
+			}
+			label := method + " " + path
+			var declared map[string]any
+			for _, container := range []map[string]any{pathItem, requireObject(t, rawOperation, label)} {
+				parameters, _ := container["parameters"].([]any)
+				for _, rawParameter := range parameters {
+					parameter := requireObject(t, rawParameter, label+" parameter")
+					if ref, referenced := parameter["$ref"].(string); referenced {
+						parameter = requireObject(t, componentParameters[strings.TrimPrefix(ref, "#/components/parameters/")], ref)
+					}
+					if parameter["name"] == "view_schema_id" && parameter["in"] == "path" {
+						declared = parameter
+					}
+				}
+			}
+			if declared == nil {
+				t.Fatalf("%s declares no view_schema_id path parameter", label)
+			}
+			schema := requireObject(t, declared["schema"], label+" view_schema_id schema")
+			if listed := requireArray(t, schema["enum"], label+" view_schema_id enum"); !slices.Equal(listed, registered) {
+				t.Fatalf("%s view_schema_id lists %v, registry holds %v", label, listed, registered)
+			}
+			if declared["x-cartulary-not-found-code"] != "view_schema_not_found" {
+				t.Fatalf("%s view_schema_id not-found code = %v, want view_schema_not_found", label, declared["x-cartulary-not-found-code"])
+			}
+			carried++
+		}
+	}
+	if carried == 0 {
+		t.Fatal("no operation carries a view_schema_id path parameter")
+	}
 }
 
 func verifyOpenAPIViewSchemaInlineCreateProjection(t *testing.T, document map[string]any) {

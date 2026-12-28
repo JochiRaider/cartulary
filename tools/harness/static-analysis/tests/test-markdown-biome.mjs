@@ -48,6 +48,11 @@ function fixtureFor(t) {
   fixture.write("manuals/archive/example.md", invalid);
   fixture.write("manuals/handoffs/unselected.md", invalid);
   fixture.write("apps/web/src/example/README.md", valid);
+  // Owner guides beside code are in scope; their neighbours, deeper package
+  // files and generated roots are not.
+  for (const guide of ["internal/example/README.md", "internal/testutil/OWNERSHIP.md", "tools/example/README.md",
+    "packages/example/README.md", "contracts/example/README.md", "deploy/example/README.md"]) fixture.write(guide, valid);
+  for (const other of ["internal/example/NOTES.md", "internal/gen/example/README.md", "packages/example/nested/README.md"]) fixture.write(other, invalid);
   fixture.write(".cache/excluded.md", invalid);
   fixture.write(checker.script, `import { appendFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(checkerRuns)}, \`\${process.argv.slice(2).join(" ")}\\n\`);\n`);
   const initialized = command("git", ["init", "--quiet", fixture.root]);
@@ -66,7 +71,7 @@ test("Markdown Make target lints directly with automatic fixes and isolated scop
   const runs = () => existsSync(path.join(fixture.root, checkerRuns)) ? readFileSync(path.join(fixture.root, checkerRuns), "utf8") : "";
   const first = fixture.lint();
   assert.equal(first.status, 0, first.stdout + first.stderr);
-  assert.match(first.stdout + first.stderr, /Checked 5 files/);
+  assert.match(first.stdout + first.stderr, /Checked 11 files/);
   assert.equal(runs(), `${checker.args.join(" ")}\n`, "the checker runs once after the linter succeeds");
   assert.equal(readFileSync(path.join(fixture.root, "example.md"), "utf8"), valid);
   assert.ok(!existsSync(path.join(fixture.root, ".cartulary")), "no retained harness reports");

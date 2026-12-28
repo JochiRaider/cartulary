@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
 	partysource "github.com/JochiRaider/cartulary/internal/modules/parties/internal/source"
 	partyprojection "github.com/JochiRaider/cartulary/internal/modules/parties/workbookprojection"
@@ -16,7 +17,7 @@ import (
 
 type createValueAdmissionError struct {
 	field      string
-	reasonCode string
+	reasonCode mutationreason.Reason
 }
 
 // admitCreateValues is the sole Party create default/admission routine for
@@ -30,7 +31,7 @@ func admitCreateValues(inputs map[string]*string) (map[string]policy.Value, *cre
 		field, _ := policy.LookupField(fieldKey)
 		text, present := inputs[fieldKey]
 		if !present && field.Required {
-			return nil, &createValueAdmissionError{field: fieldKey, reasonCode: "missing_required_field"}
+			return nil, &createValueAdmissionError{field: fieldKey, reasonCode: mutationreason.MissingRequiredField}
 		}
 		value, admissionErr := policy.Admit(fieldKey, text)
 		if admissionErr != nil {

@@ -13,8 +13,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 )
 
-const timelineViewSchemaID = "cartulary.view.timeline.v2"
-
+// appendMergeIntentsTx publishes the two entities the merge commits itself.
+// Revisions publishes every other record the merge changes.
 func (s *Store) appendMergeIntentsTx(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -34,9 +34,8 @@ func (s *Store) appendMergeIntentsTx(
 	survivorKeys := mergePublicFieldKeys(result.RecordType, true)
 	loserKeys := mergePublicFieldKeys(result.RecordType, false)
 
-	changes := make([]collaboration.RecordChangeIntentInput, 0, 2+len(result.TimelineInvalidations))
-	changes = append(changes,
-		collaboration.RecordChangeIntentInput{
+	changes := []collaboration.RecordChangeIntentInput{
+		{
 			IncidentID:      result.IncidentID,
 			RecordID:        result.SurvivorRecordID,
 			RowVersion:      result.SurvivorRowVersion,
@@ -46,7 +45,7 @@ func (s *Store) appendMergeIntentsTx(
 			PublicFieldKeys: survivorKeys,
 			AffectedViews:   []collaboration.AffectedViewChange{{ViewSchemaID: viewSchemaID, RecordID: result.SurvivorRecordID, RowVersion: result.SurvivorRowVersion, ChangeKind: "invalidate"}},
 		},
-		collaboration.RecordChangeIntentInput{
+		{
 			IncidentID:      result.IncidentID,
 			RecordID:        result.LoserRecordID,
 			RowVersion:      result.LoserRowVersion,
@@ -57,19 +56,6 @@ func (s *Store) appendMergeIntentsTx(
 			PublicFieldKeys: loserKeys,
 			AffectedViews:   []collaboration.AffectedViewChange{{ViewSchemaID: viewSchemaID, RecordID: result.LoserRecordID, RowVersion: result.LoserRowVersion, ChangeKind: "remove"}},
 		},
-	)
-	for ordinal, invalidation := range result.TimelineInvalidations {
-		changes = append(changes, collaboration.RecordChangeIntentInput{
-			IncidentID:      result.IncidentID,
-			RecordID:        invalidation.RecordID,
-			RowVersion:      invalidation.RowVersion,
-			ChangeSetID:     result.ChangeSetID,
-			ClientTxnID:     clientTxnID,
-			ActorUserID:     actorUserID,
-			MutationOrdinal: ordinal + 2,
-			PublicFieldKeys: invalidation.ChangedFieldKeys,
-			AffectedViews:   []collaboration.AffectedViewChange{{ViewSchemaID: timelineViewSchemaID, RecordID: invalidation.RecordID, RowVersion: invalidation.RowVersion, ChangeKind: "invalidate"}},
-		})
 	}
 	for index := range changes {
 		changes[index].CreatedAt = createdAt

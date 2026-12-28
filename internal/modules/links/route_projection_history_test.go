@@ -64,7 +64,6 @@ func TestTypedLinksAndTagsPersistAsStructuredRows(t *testing.T) {
 		EvidenceAttachments: evidenceOwner.TimelineAttachmentContribution(),
 		TimelineProjection:  projections.TimelinePorts().Writer,
 		EntityProjection:    projections.EntityMutationRows(),
-		AssessmentRows:      projections.AssessmentPorts().Rows,
 	})
 	if err != nil {
 		t.Fatalf("compose Timeline: %v", err)

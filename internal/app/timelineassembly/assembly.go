@@ -4,14 +4,10 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/JochiRaider/cartulary/internal/app/assessmentassembly"
-	"github.com/JochiRaider/cartulary/internal/app/entitymergeassembly"
 	"github.com/JochiRaider/cartulary/internal/app/timelinefactassembly"
-	assessmentprojection "github.com/JochiRaider/cartulary/internal/modules/assessments/workbookprojection"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
-	"github.com/JochiRaider/cartulary/internal/modules/entities/merge"
 	entityports "github.com/JochiRaider/cartulary/internal/modules/entities/projectionports"
 	entityfacts "github.com/JochiRaider/cartulary/internal/modules/entities/timelinefacts"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
@@ -38,19 +34,16 @@ type Dependencies struct {
 	EvidenceAttachments evidence.TimelineAttachmentContribution
 	TimelineProjection  workbookprojection.Writer
 	EntityProjection    entityports.MutationRows
-	AssessmentRows      assessmentprojection.Rows
 }
 
 type Bundle struct {
 	Facade             *timeline.Facade
 	PerformanceFixture *timeline.PerformanceFixtureContribution
 	EntityMentionStore *mentions.Store
-	EntityMergeStore   *merge.Store
 }
 
 type composition struct {
 	entityMentionStore *mentions.Store
-	entityMergeStore   *merge.Store
 	collaborators      timeline.Collaborators
 }
 
@@ -67,7 +60,6 @@ func NewBundle(dependencies Dependencies) (*Bundle, error) {
 		Facade:             facade,
 		PerformanceFixture: timeline.NewPerformanceFixtureContribution(facade),
 		EntityMentionStore: components.entityMentionStore,
-		EntityMergeStore:   components.entityMergeStore,
 	}, nil
 }
 
@@ -92,9 +84,6 @@ func validateDependencies(dependencies Dependencies) error {
 	}
 	if isNilDependency(dependencies.EntityProjection) {
 		return fmt.Errorf("compose Timeline bundle: Entities projection writer is required")
-	}
-	if isNilDependency(dependencies.AssessmentRows) {
-		return fmt.Errorf("compose Timeline bundle: Assessment projection rows are required")
 	}
 	return nil
 }
@@ -179,39 +168,8 @@ func compose(dependencies Dependencies) (composition, error) {
 			Collaboration:    collaborationAdapter{appender: dependencies.Collaboration},
 		},
 	}
-	assessmentEffects, err := assessmentassembly.NewMergeEffects(
-		dependencies.AssessmentRows,
-		dependencies.Revisions,
-	)
-	if err != nil {
-		return composition{}, fmt.Errorf("compose Timeline bundle: assessment merge effects: %w", err)
-	}
-	entityAssessmentEffects, err := entitymergeassembly.NewAssessmentEffects(assessmentEffects)
-	if err != nil {
-		return composition{}, fmt.Errorf("compose Timeline bundle: %w", err)
-	}
-	mergeCapability, err := hostidentity.NewMergeCapability(dependencies.ConflictFields)
-	if err != nil {
-		return composition{}, fmt.Errorf("compose Timeline bundle: %w", err)
-	}
-	entityMergeStore, err := merge.NewStore(merge.StoreDependencies{
-		Postgres:       dependencies.Postgres,
-		Revisions:      dependencies.Revisions,
-		HostIdentity:   mergeCapability,
-		Assessments:    entityAssessmentEffects,
-		Mentions:       entityMentionStore,
-		Links:          entitymergeassembly.NewLinkEffects(),
-		Timeline:       mentionEffects,
-		Projections:    entityProjectionWriter,
-		Collaboration:  dependencies.Collaboration,
-		ReferenceScope: entitymergeassembly.NewReferenceScope(),
-	})
-	if err != nil {
-		return composition{}, fmt.Errorf("compose Timeline bundle: %w", err)
-	}
 	return composition{
 		entityMentionStore: entityMentionStore,
-		entityMergeStore:   entityMergeStore,
 		collaborators:      collaborators,
 	}, nil
 }

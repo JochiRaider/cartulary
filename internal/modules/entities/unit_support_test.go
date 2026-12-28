@@ -4,14 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/app/entitymergeassembly"
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	"github.com/JochiRaider/cartulary/internal/app/timelineassembly"
 	"github.com/JochiRaider/cartulary/internal/app/workbookassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
+	"github.com/JochiRaider/cartulary/internal/modules/entities/merge"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
@@ -50,12 +54,37 @@ func newEntityTestTimelineComposition(t testing.TB, pool dbport.DB) (*timelineas
 		EvidenceAttachments: evidenceOwner.TimelineAttachmentContribution(),
 		TimelineProjection:  projections.TimelinePorts().Writer,
 		EntityProjection:    projections.EntityMutationRows(),
-		AssessmentRows:      projections.AssessmentPorts().Rows,
 	})
 	if err != nil {
 		t.Fatalf("compose Timeline: %v", err)
 	}
 	return bundle, projections
+}
+
+// newEntityTestMergeStore composes the merge as the server does: over the
+// Timeline bundle's mention store and the Revisions command service's record
+// bookkeeping.
+func newEntityTestMergeStore(t testing.TB, pool dbport.DB) *merge.Store {
+	t.Helper()
+	revisionComposition := revisionsupport.MustComposition(t)
+	bundle, projections := newEntityTestTimelineComposition(t, pool)
+	commands, err := revisionComposition.Runtime.NewCommandService(pool, pool, entityTestAttribution{},
+		projections.RevisionRows(), projections.RevisionLiveRecords(), time.Now, revisionComposition.RecordChanges)
+	if err != nil {
+		t.Fatalf("compose Revisions command service: %v", err)
+	}
+	store, err := entitymergeassembly.NewStore(entitymergeassembly.Dependencies{
+		Postgres:       pool,
+		Revisions:      revisionComposition.Runtime.Appender(),
+		RecordEffects:  commands.OperationEffects(),
+		ConflictFields: revisionComposition.Runtime.ConflictFieldResolver(),
+		Mentions:       bundle.EntityMentionStore,
+		Collaboration:  revisionComposition.RecordChanges,
+	})
+	if err != nil {
+		t.Fatalf("compose entity merge: %v", err)
+	}
+	return store
 }
 
 func newEntityTestStore(t testing.TB, pool dbport.DB) *hostidentity.Store {
@@ -207,4 +236,15 @@ func requireNoReusableIdentifierItem(t testing.TB, row map[string]any, fieldKey 
 			t.Fatalf("did not expect reusable identifier class=%s normalized=%s in %s, got %#v", identifierClass, normalized, fieldKey, item)
 		}
 	}
+}
+
+// entityTestAttribution answers for imported history, which these tests never restore.
+type entityTestAttribution struct{}
+
+func (entityTestAttribution) ResolvePortableSourceActors(context.Context, incidentportability.Queryer, uuid.UUID, string, string, []string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
+func (entityTestAttribution) ResolveImportedHistoryActorsTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, []string) (map[string]string, error) {
+	return nil, nil
 }

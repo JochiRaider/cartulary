@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
@@ -21,7 +22,7 @@ func decodeCreateRequest(raw map[string]json.RawMessage) (createRequest, *httpap
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return createRequest{}, invalidMutationPayload(key, "unknown_field")
+			return createRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
@@ -30,11 +31,11 @@ func decodeCreateRequest(raw map[string]json.RawMessage) (createRequest, *httpap
 	switch {
 	case !hasScope:
 	case string(scopeRaw) == "null":
-		return createRequest{}, invalidMutationPayload("scope", "field_not_nullable")
+		return createRequest{}, httpapi.InvalidMutationPayload("scope", mutationreason.FieldNotNullable)
 	default:
 		var scopeValue string
 		if err := json.Unmarshal(scopeRaw, &scopeValue); err != nil {
-			return createRequest{}, invalidMutationPayload("scope", "invalid_scope")
+			return createRequest{}, httpapi.InvalidMutationPayload("scope", mutationreason.InvalidScope)
 		}
 		parsedScope, policyErr := normalizeOrdinaryScope(scopeValue)
 		if policyErr != nil {
@@ -51,7 +52,7 @@ func decodeCreateRequest(raw map[string]json.RawMessage) (createRequest, *httpap
 func decodeSystemFixtureRequest(reader io.Reader) (createRequest, *httpapi.APIError) {
 	raw, err := httpapi.DecodeStrictJSONObject(reader)
 	if err != nil {
-		return createRequest{}, invalidMutationPayload("", "request_not_object")
+		return createRequest{}, httpapi.InvalidMutationPayload("", mutationreason.RequestNotObject)
 	}
 	allowed := map[string]struct{}{
 		"view_schema_id": {},
@@ -61,7 +62,7 @@ func decodeSystemFixtureRequest(reader io.Reader) (createRequest, *httpapi.APIEr
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return createRequest{}, invalidMutationPayload(key, "unknown_field")
+			return createRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
@@ -72,22 +73,22 @@ func decodeCreateFields(raw map[string]json.RawMessage, requestScope scope) (cre
 	var request createRequest
 	request.Scope = requestScope
 	if value, ok := raw["view_schema_id"]; !ok {
-		return createRequest{}, invalidMutationPayload("view_schema_id", "missing_required_field")
+		return createRequest{}, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ViewSchemaID); err != nil || strings.TrimSpace(request.ViewSchemaID) == "" {
-		return createRequest{}, invalidMutationPayload("view_schema_id", "invalid_value")
+		return createRequest{}, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.InvalidValue)
 	}
 	if policyErr := validateViewSchemaID(request.ViewSchemaID); policyErr != nil {
 		return createRequest{}, invalidMutationPayloadFromPolicy(policyErr)
 	}
 
 	if value, ok := raw["display_name"]; !ok {
-		return createRequest{}, invalidMutationPayload("display_name", "missing_required_field")
+		return createRequest{}, httpapi.InvalidMutationPayload("display_name", mutationreason.MissingRequiredField)
 	} else if string(value) == "null" {
-		return createRequest{}, invalidMutationPayload("display_name", "field_not_nullable")
+		return createRequest{}, httpapi.InvalidMutationPayload("display_name", mutationreason.FieldNotNullable)
 	} else {
 		var displayName string
 		if err := json.Unmarshal(value, &displayName); err != nil {
-			return createRequest{}, invalidMutationPayload("display_name", "invalid_value")
+			return createRequest{}, httpapi.InvalidMutationPayload("display_name", mutationreason.InvalidValue)
 		}
 		normalized, policyErr := normalizeMutationDisplayName(displayName)
 		if policyErr != nil {
@@ -98,7 +99,7 @@ func decodeCreateFields(raw map[string]json.RawMessage, requestScope scope) (cre
 
 	queryRaw, ok := raw["query_json"]
 	if !ok {
-		return createRequest{}, invalidMutationPayload("query_json", "missing_required_field")
+		return createRequest{}, httpapi.InvalidMutationPayload("query_json", mutationreason.MissingRequiredField)
 	}
 	queryJSON, policyErr := normalizeMutationQuery(queryRaw, request.ViewSchemaID)
 	if policyErr != nil {
@@ -139,29 +140,29 @@ func decodePatchRequest(raw map[string]json.RawMessage, viewSchemaID string) (pa
 	}
 	for key := range raw {
 		if _, ok := serverManaged[key]; ok {
-			return patchRequest{}, invalidMutationPayload(key, "server_managed_field")
+			return patchRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.ServerManagedField)
 		}
 		if _, ok := allowed[key]; !ok {
-			return patchRequest{}, invalidMutationPayload(key, "unknown_field")
+			return patchRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var request patchRequest
 	if value, ok := raw["base_saved_view_version"]; !ok {
-		return patchRequest{}, invalidMutationPayload("base_saved_view_version", "missing_required_field")
+		return patchRequest{}, httpapi.InvalidMutationPayload("base_saved_view_version", mutationreason.MissingRequiredField)
 	} else if string(value) == "null" {
-		return patchRequest{}, invalidMutationPayload("base_saved_view_version", "field_not_nullable")
+		return patchRequest{}, httpapi.InvalidMutationPayload("base_saved_view_version", mutationreason.FieldNotNullable)
 	} else if err := json.Unmarshal(value, &request.BaseSavedViewVersion); err != nil || request.BaseSavedViewVersion < 1 {
-		return patchRequest{}, invalidMutationPayload("base_saved_view_version", "invalid_value")
+		return patchRequest{}, httpapi.InvalidMutationPayload("base_saved_view_version", mutationreason.InvalidValue)
 	}
 
 	if value, ok := raw["display_name"]; ok {
 		if string(value) == "null" {
-			return patchRequest{}, invalidMutationPayload("display_name", "field_not_nullable")
+			return patchRequest{}, httpapi.InvalidMutationPayload("display_name", mutationreason.FieldNotNullable)
 		}
 		var displayName string
 		if err := json.Unmarshal(value, &displayName); err != nil {
-			return patchRequest{}, invalidMutationPayload("display_name", "invalid_value")
+			return patchRequest{}, httpapi.InvalidMutationPayload("display_name", mutationreason.InvalidValue)
 		}
 		normalized, policyErr := normalizeMutationDisplayName(displayName)
 		if policyErr != nil {
@@ -172,11 +173,11 @@ func decodePatchRequest(raw map[string]json.RawMessage, viewSchemaID string) (pa
 
 	if value, ok := raw["scope"]; ok {
 		if string(value) == "null" {
-			return patchRequest{}, invalidMutationPayload("scope", "field_not_nullable")
+			return patchRequest{}, httpapi.InvalidMutationPayload("scope", mutationreason.FieldNotNullable)
 		}
 		var scopeValue string
 		if err := json.Unmarshal(value, &scopeValue); err != nil {
-			return patchRequest{}, invalidMutationPayload("scope", "invalid_scope")
+			return patchRequest{}, httpapi.InvalidMutationPayload("scope", mutationreason.InvalidScope)
 		}
 		scope, policyErr := normalizeOrdinaryScope(scopeValue)
 		if policyErr != nil {
@@ -187,7 +188,7 @@ func decodePatchRequest(raw map[string]json.RawMessage, viewSchemaID string) (pa
 
 	if value, ok := raw["query_json"]; ok {
 		if string(value) == "null" {
-			return patchRequest{}, invalidMutationPayload("query_json", "field_not_nullable")
+			return patchRequest{}, httpapi.InvalidMutationPayload("query_json", mutationreason.FieldNotNullable)
 		}
 		queryJSON, policyErr := normalizeMutationQuery(value, viewSchemaID)
 		if policyErr != nil {
@@ -198,7 +199,7 @@ func decodePatchRequest(raw map[string]json.RawMessage, viewSchemaID string) (pa
 
 	if value, ok := raw["layout_json"]; ok {
 		if string(value) == "null" {
-			return patchRequest{}, invalidMutationPayload("layout_json", "field_not_nullable")
+			return patchRequest{}, httpapi.InvalidMutationPayload("layout_json", mutationreason.FieldNotNullable)
 		}
 		layoutJSON, policyErr := normalizeMutationLayout(value, viewSchemaID)
 		if policyErr != nil {
@@ -247,38 +248,14 @@ func invalidMutationPayloadFromPolicy(policyErr *mutationPolicyError) *httpapi.A
 			field += ".field_key"
 		}
 	}
-	details := map[string]any{
-		"field":       field,
-		"reason_code": policyErr.ReasonCode,
-	}
+	extra := map[string]any{}
 	if policyErr.RequestedCount != nil {
-		details["requested_count"] = *policyErr.RequestedCount
+		extra["requested_count"] = *policyErr.RequestedCount
 	}
 	if policyErr.MaxCount != nil {
-		details["max_count"] = *policyErr.MaxCount
+		extra["max_count"] = *policyErr.MaxCount
 	}
-	return &httpapi.APIError{
-		Status:  http.StatusBadRequest,
-		Code:    "invalid_mutation_payload",
-		Message: "invalid mutation payload",
-		Details: details,
-	}
-}
-
-func invalidMutationPayload(field string, reasonCode string) *httpapi.APIError {
-	details := map[string]any{}
-	if field != "" {
-		details["field"] = field
-	}
-	if reasonCode != "" {
-		details["reason_code"] = reasonCode
-	}
-	return &httpapi.APIError{
-		Status:  http.StatusBadRequest,
-		Code:    "invalid_mutation_payload",
-		Message: "invalid mutation payload",
-		Details: details,
-	}
+	return httpapi.InvalidMutationPayloadWith(field, policyErr.ReasonCode, extra)
 }
 
 func invalidPaginationRequest(reasonCode string) *httpapi.APIError {

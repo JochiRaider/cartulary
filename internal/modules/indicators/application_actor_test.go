@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 )
 
@@ -28,7 +29,7 @@ func TestIndicatorApplicationRejectsNilActorBeforeDependencies(t *testing.T) {
 			err := call()
 			if typed {
 				var validation *IndicatorCreateValidationError
-				if !errors.As(err, &validation) || validation.Field != "actor_user_id" || validation.ReasonCode != "missing_required_field" {
+				if !errors.As(err, &validation) || validation.Field != "actor_user_id" || validation.ReasonCode != mutationreason.MissingRequiredField {
 					t.Fatalf("nil actor error = %#v, want actor_user_id missing_required_field", err)
 				}
 				return

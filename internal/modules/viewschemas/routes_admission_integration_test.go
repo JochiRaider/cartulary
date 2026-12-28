@@ -18,10 +18,10 @@ import (
 
 // TestDiscoveryRouteAdmissionOrder_Integration drives the view-schema and
 // extension discovery operations through central admission. Authentication
-// precedes view_schema_id and every query check; a malformed view_schema_id
-// receives view_schema_not_found, identical to a well-formed unknown one; an
-// encoded slash stays inside its segment; undeclared methods and HEAD are
-// enveloped 405s. Discovery is read-only, so no request commits an effect.
+// precedes view_schema_id and every query check; a view_schema_id outside the
+// view-schema registry, malformed or well formed, receives
+// view_schema_not_found before the query is read; an encoded slash stays
+// inside its segment; undeclared methods and HEAD are enveloped 405s. Discovery is read-only, so no request commits an effect.
 func TestDiscoveryRouteAdmissionOrder_Integration(t *testing.T) {
 	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "discovery-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	base := harness.Server.HTTP.URL
@@ -91,8 +91,12 @@ func TestDiscoveryRouteAdmissionOrder_Integration(t *testing.T) {
 		}
 	})
 	t.Run("an authenticated caller meets the query checks", func(t *testing.T) {
-		for _, path := range []string{known + "?limit=1", unknown + "?limit=1", "/api/v1/view-schemas?limit=0", "/api/v1/extensions?limit=1", "/api/v1/extensions?cursor_token=opaque"} {
+		for _, path := range []string{known + "?limit=1", "/api/v1/view-schemas?limit=0", "/api/v1/extensions?limit=1", "/api/v1/extensions?cursor_token=opaque"} {
 			httptestx.RequireErrorEnvelope(t, get(t, http.MethodGet, path, &login), http.StatusBadRequest, "invalid_pagination_request")
+		}
+		// The registry is the parameter's format, so it precedes the query.
+		for _, outside := range []string{unknown, "/api/v1/view-schemas/NOT_A_SCHEMA"} {
+			requireAlike(t, get(t, http.MethodGet, outside+"?limit=1", &login), get(t, http.MethodGet, unknown, &login))
 		}
 	})
 }

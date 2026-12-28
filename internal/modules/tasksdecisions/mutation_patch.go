@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
@@ -130,7 +131,7 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 	// not change Decision or unrelated no-effective-change admission.
 	lifecycleWrite := request.ViewSchemaID == TaskRequestsViewSchemaID && touchesAnyField(request.Changes, "task.status", "task.owner_user_id", "task.blocked_reason", "task.completed_at")
 	if !changed && !lifecycleWrite {
-		return MutationResult{}, &ValidationError{Field: "changes", ReasonCode: "no_effective_change"}
+		return MutationResult{}, &ValidationError{Field: "changes", ReasonCode: mutationreason.NoEffectiveChange}
 	}
 	rowVersion, err := f.recordStore.AdvanceVersionTx(ctx, tx, command.RecordID, command.ActorUserID, command.Now.UTC())
 	if err != nil {
@@ -347,17 +348,17 @@ func (f *MutationFacade) applyDirectChangeTx(ctx context.Context, tx pgx.Tx, inc
 		changed, err := tasksource.ApplyDecisionDirectChangeTx(ctx, tx, f.catalog, recordID, change.FieldKey, *change.Value, now)
 		return changed, nil, err
 	default:
-		return false, nil, &ValidationError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
+		return false, nil, &ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
 	}
 }
 
 func validateDirectPatchChange(catalog *sourcecatalog.Catalog, viewSchemaID string, fieldKey string, value FieldValue) error {
 	field, ok := catalog.Field(fieldKey)
 	if !ok || field.ViewSchemaID != viewSchemaID || field.Kind != sourcecatalog.FieldKindDirect {
-		return &ValidationError{Field: fieldKey, ReasonCode: "unsupported_field_key"}
+		return &ValidationError{Field: fieldKey, ReasonCode: mutationreason.UnsupportedFieldKey}
 	}
 	if field.View.ReadKind == "enum" && value.Text != nil && !slices.Contains(field.View.EnumValues, *value.Text) {
-		return &ValidationError{Field: fieldKey, ReasonCode: "invalid_value"}
+		return &ValidationError{Field: fieldKey, ReasonCode: mutationreason.InvalidValue}
 	}
 	return nil
 }

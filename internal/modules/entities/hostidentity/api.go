@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity/aliashistory"
 	"github.com/google/uuid"
 
@@ -147,7 +148,7 @@ func parseEntityAliasItemRef(itemRef string) (uuid.UUID, error) {
 func DecodeCreateRequest(viewSchemaID string, raw map[string]json.RawMessage) (CreateRequest, *mutationadmission.Failure) {
 	schema, ok := viewschema.Lookup(viewSchemaID)
 	if !ok {
-		return CreateRequest{}, invalidMutationPayload("view_schema_id", "unknown_view_schema")
+		return CreateRequest{}, invalidMutationPayload("view_schema_id", mutationreason.UnknownViewSchema)
 	}
 
 	allowed := map[string]struct{}{"client_txn_id": {}}
@@ -158,15 +159,15 @@ func DecodeCreateRequest(viewSchemaID string, raw map[string]json.RawMessage) (C
 	}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return CreateRequest{}, invalidMutationPayload(key, "unknown_field")
+			return CreateRequest{}, invalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 
 	var request CreateRequest
 	if value, ok := raw["client_txn_id"]; !ok {
-		return CreateRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return CreateRequest{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return CreateRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return CreateRequest{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 
 	request.Values = make(map[string]string)
@@ -180,17 +181,17 @@ func DecodeCreateRequest(viewSchemaID string, raw map[string]json.RawMessage) (C
 			continue
 		}
 		if !field.Writable && !field.CreateWritable {
-			return CreateRequest{}, invalidMutationPayload(fieldKey, "readonly_field")
+			return CreateRequest{}, invalidMutationPayload(fieldKey, mutationreason.UnsupportedFieldKey)
 		}
 		if descriptor.patch == entityFieldPatchCollection {
 			if isPartyAssignmentField(fieldKey) {
 				actions, valid := decodePartyAssignmentActions(value)
 				if !valid {
-					return CreateRequest{}, invalidMutationPayload(fieldKey, "invalid_value")
+					return CreateRequest{}, invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 				}
 				for _, action := range actions {
 					if action.Op != "add_party_ref" {
-						return CreateRequest{}, invalidMutationPayload(fieldKey, "invalid_value")
+						return CreateRequest{}, invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 					}
 				}
 				request.PartyAdds[fieldKey] = actions
@@ -198,7 +199,7 @@ func DecodeCreateRequest(viewSchemaID string, raw map[string]json.RawMessage) (C
 			}
 			actions, ok := decodeAliasActionPayload(viewSchemaID, fieldKey, value)
 			if !ok {
-				return CreateRequest{}, invalidMutationPayload(fieldKey, "invalid_value")
+				return CreateRequest{}, invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 			}
 			request.AliasAdds[fieldKey] = actions
 			continue
@@ -215,10 +216,10 @@ func DecodeCreateRequest(viewSchemaID string, raw map[string]json.RawMessage) (C
 
 	if len(schema.MinimumCreateFieldSets) > 0 {
 		if !createMinimumSatisfied(schema.MinimumCreateFieldSets, request.Values) {
-			return CreateRequest{}, invalidMutationPayload("payload", "at_least_one_value_required")
+			return CreateRequest{}, invalidMutationPayload("payload", mutationreason.MinimumCreateSignalMissing)
 		}
 	} else if len(request.Values) == 0 && len(request.AliasAdds) == 0 && !schema.PermitsZeroFieldCreate {
-		return CreateRequest{}, invalidMutationPayload("payload", "at_least_one_value_required")
+		return CreateRequest{}, invalidMutationPayload("payload", mutationreason.MinimumCreateSignalMissing)
 	}
 
 	return request, nil
@@ -291,10 +292,6 @@ func buildMutationPayload(viewSchemaID string, changeSetID uuid.UUID, row map[st
 		"change_set_id":  changeSetID.String(),
 		"row":            row,
 	}
-}
-
-func invalidMutationPayload(field string, reasonCode mutationadmission.ReasonCode) *mutationadmission.Failure {
-	return mutationadmission.New(field, reasonCode)
 }
 
 func decodeAliasActionPayload(viewSchemaID string, fieldKey string, value json.RawMessage) ([]CollectionAction, bool) {
@@ -452,4 +449,8 @@ func reusableIdentifierDisplayText(identifierClass string, rawValue string) stri
 		label = "SAM Account Name"
 	}
 	return label + ": " + rawValue
+}
+
+func invalidMutationPayload(field string, reasonCode mutationreason.Reason) *mutationadmission.Failure {
+	return mutationadmission.New(field, reasonCode)
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 )
 
@@ -155,5 +156,5 @@ func parseRiskRefItemRef(itemRef string) (uuid.UUID, error) {
 }
 
 func riskRefValidationError() *ValidationError {
-	return &ValidationError{Field: handoffOpenRiskRefsFieldKey, ReasonCode: "invalid_value"}
+	return &ValidationError{Field: handoffOpenRiskRefsFieldKey, ReasonCode: mutationreason.InvalidValue}
 }

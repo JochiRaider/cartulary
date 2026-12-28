@@ -32,9 +32,8 @@ type RepointMergedMentionsCommand struct {
 }
 
 type RepointMergedMentionsResult struct {
-	Mutations             []MergeMutation
-	RepointedCount        int
-	TimelineInvalidations map[uuid.UUID][]string
+	Mutations      []MergeMutation
+	RepointedCount int
 }
 
 type mergeMentionRecord struct {
@@ -102,10 +101,7 @@ SELECT
 	}
 	rows.Close()
 
-	result := RepointMergedMentionsResult{
-		Mutations:             make([]MergeMutation, 0, len(records)),
-		TimelineInvalidations: make(map[uuid.UUID][]string),
-	}
+	result := RepointMergedMentionsResult{Mutations: make([]MergeMutation, 0, len(records))}
 	for _, record := range records {
 		before := buildMergeMentionValue(record)
 		beforeVersion := mentionVersionID(record.EntityMentionID, record.RowVersion)
@@ -129,9 +125,6 @@ UPDATE entity_mentions
 			BeforeValue:     before,
 			AfterValue:      buildMergeMentionValue(record),
 		})
-		current := result.TimelineInvalidations[record.SourceRecordID]
-		current = append(current, record.SourceFieldKey)
-		result.TimelineInvalidations[record.SourceRecordID] = current
 		result.RepointedCount++
 	}
 	return result, nil

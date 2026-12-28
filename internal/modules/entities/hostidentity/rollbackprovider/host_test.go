@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -33,8 +35,59 @@ func TestHostSourceForRollbackValue(t *testing.T) {
 	}
 	t.Run("lineage admission", func(t *testing.T) {
 		assertEntityRollbackLineageAdmission(t, NewHostProvider(), "host_state")
+		assertEntityRollbackTextAdmission(t, NewHostProvider(),
+			[]string{"hostname", "aad_device_id", "fqdn"},
+			[]string{"location", "os_platform", "business_owner", "criticality", "containment_status"})
 	})
 	t.Run("partial source preserves coherent lineage", assertHostRollbackLineageTuple)
+	t.Run("reference closure follows the restored state", func(t *testing.T) {
+		assertEntityReferenceClosure(t, NewHostProvider(), "host_state")
+	})
+}
+
+// assertEntityReferenceClosure checks that an entity admits no live reference
+// exactly when it is merged once the rollback is applied: by its retained
+// state when the rollback restores one, and by its stored state otherwise.
+func assertEntityReferenceClosure(t *testing.T, provider rollbackcontract.ReferenceClosureProvider, stateKey string) {
+	t.Helper()
+	target := uuid.MustParse("00000000-0000-4000-8000-000000000123")
+	readFailure := errors.New("state read failed")
+	retained := func(source map[string]any) map[string]any { return map[string]any{"source": source} }
+	for _, tc := range []struct {
+		name     string
+		stored   string
+		retained map[string]any
+		read     error
+		closed   bool
+		want     error
+	}{
+		{"stored merged, not restored", "merged", nil, nil, true, nil},
+		{"stored canonical, not restored", "canonical", nil, nil, false, nil},
+		{"stored stub, not restored", "stub", nil, nil, false, nil},
+		{"restored out of merged", "merged", retained(map[string]any{stateKey: "canonical", "merged_into_record_id": nil}), nil, false, nil},
+		{"restored into merged", "canonical", retained(map[string]any{stateKey: "merged", "merged_into_record_id": target.String()}), nil, true, nil},
+		{"restore keeps the stored merged state", "merged", retained(map[string]any{"display_name": "Preserved"}), nil, true, nil},
+		{"restore keeps the stored canonical state", "canonical", retained(map[string]any{"display_name": "Preserved"}), nil, false, nil},
+		{"retained value without a source", "canonical", map[string]any{"cells": map[string]any{}}, nil, false, rollbackcontract.ErrTargetNotReversible},
+		{"retained state of the wrong type", "canonical", retained(map[string]any{stateKey: 7}), nil, false, rollbackcontract.ErrTargetNotReversible},
+		{"no source row", "", nil, pgx.ErrNoRows, false, nil},
+		{"read failure", "", nil, readFailure, false, readFailure},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			recordID := uuid.New()
+			tx := &hostLineageTx{state: tc.stored, err: tc.read}
+			closed, err := provider.ClosedToLiveReferencesTx(context.Background(), tx, []rollbackcontract.ReferenceClosureRecord{{RecordID: recordID, RetainedValue: tc.retained}})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("closure error=%v, want %v", err, tc.want)
+			}
+			if got := len(closed) == 1 && closed[0] == recordID; got != tc.closed || len(closed) > 1 {
+				t.Fatalf("closed=%v, want closed=%v", closed, tc.closed)
+			}
+			if tx.writes != 0 {
+				t.Fatalf("the closure read wrote %d times", tx.writes)
+			}
+		})
+	}
 }
 
 func assertEntityRollbackLineageAdmission(t *testing.T, provider rollbackcontract.RowSourceProvider, stateKey string) {
@@ -62,6 +115,60 @@ func assertEntityRollbackLineageAdmission(t *testing.T, provider rollbackcontrac
 		if err := provider.ValidateRollbackValue(map[string]any{"source": source}); err != nil {
 			t.Errorf("valid partial source %#v rejected: %v", source, err)
 		}
+	}
+}
+
+// assertEntityRollbackTextAdmission holds a provider to the stored-text rule:
+// a retained text member is restored only if it is what admission stores
+// under the contract of its field.
+func assertEntityRollbackTextAdmission(t *testing.T, provider rollbackcontract.RowSourceProvider, identifiers, annotations []string) {
+	t.Helper()
+	text := func(member string, scalars int) string {
+		if member == "email" {
+			return strings.Repeat("é", scalars-len("@b.test")) + "@b.test"
+		}
+		return strings.Repeat("é", scalars)
+	}
+	bound := func(member string) int {
+		switch {
+		case member == "email":
+			return 320
+		case slices.Contains(annotations, member):
+			return 512
+		default:
+			return 256
+		}
+	}
+	members := append(append([]string{"display_name"}, identifiers...), annotations...)
+	full := map[string]any{}
+	for _, member := range members {
+		full[member] = text(member, bound(member))
+	}
+	if err := provider.ValidateRollbackValue(map[string]any{"source": full}); err != nil {
+		t.Fatalf("every text member at its bound rejected: %v", err)
+	}
+	for _, member := range append(identifiers, annotations...) {
+		if err := provider.ValidateRollbackValue(map[string]any{"source": map[string]any{member: nil}}); err != nil {
+			t.Errorf("absent %s rejected: %v", member, err)
+		}
+	}
+	refuse := func(name string, source map[string]any) {
+		t.Helper()
+		if err := provider.ValidateRollbackValue(map[string]any{"source": source}); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+			t.Errorf("%s: error=%v, want nonreversible", name, err)
+		}
+	}
+	refuse("absent display name", map[string]any{"display_name": nil})
+	for _, member := range members {
+		refuse("empty "+member, map[string]any{member: ""})
+		refuse("non-text "+member, map[string]any{member: 7})
+		refuse("over the bound "+member, map[string]any{member: text(member, bound(member)+1)})
+		refuse("padded "+member, map[string]any{member: " " + text(member, 12)})
+		refuse("decomposed "+member, map[string]any{member: "e\u0301" + text(member, 12)})
+		refuse("control in "+member, map[string]any{member: "a\u0007" + text(member, 12)})
+	}
+	for _, member := range identifiers {
+		refuse("format character in "+member, map[string]any{member: "ws\u200d" + text(member, 12)})
 	}
 }
 

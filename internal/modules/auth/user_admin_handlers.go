@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
@@ -141,7 +142,7 @@ func (s *service) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	defer workflow.Close()
 	passwordHash, err := workflow.Hash(request.InitialPassword)
 	if err != nil {
-		writeAPIError(w, r, invalidMutationPayload("initial_password", "invalid_password"))
+		writeAPIError(w, r, httpapi.InvalidMutationPayload("initial_password", mutationreason.InvalidPassword))
 		return
 	}
 	result, err := s.userAdminStore.CreateUser(
@@ -290,7 +291,7 @@ func (s *service) handleResetUserPassword(w http.ResponseWriter, r *http.Request
 	defer workflow.Close()
 	passwordHash, err := workflow.Hash(request.NewPassword)
 	if err != nil {
-		writeAPIError(w, r, invalidMutationPayload("new_password", "invalid_password"))
+		writeAPIError(w, r, httpapi.InvalidMutationPayload("new_password", mutationreason.InvalidPassword))
 		return
 	}
 	result, err := s.userAdminStore.AdminResetPassword(

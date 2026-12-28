@@ -155,7 +155,6 @@ table says otherwise.
 | `CreateIdempotencyPort` | Interactive create | `assessmentIdempotencyAdapter` in `workbookassembly` |
 | `RecordScopeReader` | Rollback, Incident Bundle apply | `NewRecordScopeReader`, over the Records envelope reader |
 | `MergedSubjectReader` | Incident Bundle apply and validate | `NewMergedSubjectReader`, over the Entities source facts |
-| `MergeProjectionPort`, `MergeSnapshotCapturePort` | Merge effects | `NewMergeEffects`, over Projections and Revisions |
 | `workbookprojection.EnvelopeReader`, `SupportFactReader` | The projection source | [`projectionfacts`](../../app/assessmentassembly/projectionfacts), over Records and Links |
 
 `CreateDependencies` holds the six participants of every create, and
@@ -172,7 +171,7 @@ or typed-nil participant and names it.
 | Revisions provider: history projector, snapshot validator, delete and restore source, rollback provider, view route, and the whole-row restore declaration | `RevisionProviderContribution` | [`revisionassembly`](../../app/revisionassembly/revisions.go) |
 | Projection provider | `NewProjectionContribution` | [`projectionassembly`](../../app/projectionassembly/build.go) |
 | Incident Bundle source port and subtype presence | `NewIncidentBundleSourcePort`, `IncidentBundleSubtypeContribution` | [`incidentportabilityassembly`](../../app/incidentportabilityassembly/catalog.go) |
-| Merge effects | `NewMergeEffects` | [`timelineassembly`](../../app/timelineassembly/assembly.go), adapted for Entities in [`entitymergeassembly`](../../app/entitymergeassembly/assessments.go) |
+| Merge effects | `NewMergeEffects` | [`entitymergeassembly`](../../app/entitymergeassembly/store.go), adapted for Entities in [`assessments.go`](../../app/entitymergeassembly/assessments.go) |
 | Recovery state: the authoritative table | `RecoveryStateContribution` | [`recoveryassembly`](../../app/recoveryassembly/state_catalog.go) |
 
 ## Invariants
@@ -191,6 +190,7 @@ or typed-nil participant and names it.
 | A rollback keeps `created_at`, sets `updated_at` to its own instant and changes neither deletion member. | Core 02 REQ-02-265 | [`rollback/provider.go`](internal/providers/rollback/provider.go) |
 | An assessment has no whole-row restore. The record contribution declares `WholeRowRestoreNotLegal`. Revisions then puts neither `revision_no` nor `row_restore` on an item of the record's history, and answers a `row_restore` request that names a retained revision with `target_not_reversible`. The rollback provider is reached through the `history_entry` and `change_set` scopes only. | Core 02 REQ-02-265 | [`revision_provider_contribution.go`](revision_provider_contribution.go); read by `loadRowRestorePlanTx` in [`rollback_query_selectors.go`](../revisions/rollback_query_selectors.go) |
 | A merge moves every assessment whose subject is the losing entity, soft-deleted or not. The repoint writes the subject and `updated_at` and nothing else, so a soft-deleted assessment stays soft-deleted. | Core 02 REQ-02-066; Core 01 REQ-01-191 | [`merge_effects.go`](merge_effects.go) |
+| A repointed assessment is a changed record. The merge has Revisions commit it: one row version, one revision, a refreshed row and one `record_changed`. The merge effects take no dependency and write none of these. | Core 01 REQ-01-191; Core 04 AC-186 | [`merge_effects.go`](merge_effects.go), [`operation_effects.go`](../revisions/operation_effects.go) |
 | A merge repoints exactly the protected set that was loaded, and fails when the set changed. | Core 02 REQ-02-066 | [`merge_effects.go`](merge_effects.go) |
 | A bundle import admits every row and every scope before its one write, then compares the stored state exactly. | Core 01 REQ-01-641, REQ-01-691 | [`incidentbundle/import.go`](internal/providers/incidentbundle/import.go) |
 | A bundle import refuses a row, soft-deleted or not, whose subject is a Host or an Identity in state `merged`. Apply asks the Entities owner about the subjects of each window of staged rows before the first write, and Validate asks again before the comparison. The failure is `assessments.subject_type_scope`. A soft-deleted subject is admitted, and a subject with no typed row is not judged here. | Core 01 REQ-01-691, REQ-01-640 | [`incidentbundle/import.go`](internal/providers/incidentbundle/import.go) |

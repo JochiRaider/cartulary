@@ -18,7 +18,7 @@
       "field_key": "party.display_name",
       "input": " \t ",
       "accepted": false,
-      "reason_code": "field_required"
+      "reason_code": "invalid_value"
     },
     {
       "case_id": "display_name_format_characters_preserved",
@@ -35,14 +35,14 @@
       "field_key": "party.display_name",
       "input": "First\u0085Last",
       "accepted": false,
-      "reason_code": "control_character_not_allowed"
+      "reason_code": "invalid_value"
     },
     {
       "case_id": "display_name_interior_tab_rejected",
       "field_key": "party.display_name",
       "input": "First\tLast",
       "accepted": false,
-      "reason_code": "control_character_not_allowed"
+      "reason_code": "invalid_value"
     },
     {
       "case_id": "party_kind_exact",
@@ -59,7 +59,7 @@
       "field_key": "party.party_kind",
       "input": "Person",
       "accepted": false,
-      "reason_code": "invalid_enum_value"
+      "reason_code": "invalid_value"
     },
     {
       "case_id": "organization_empty_clears",
@@ -116,7 +116,7 @@
       "field_key": "party.primary_email",
       "input": "analyst",
       "accepted": false,
-      "reason_code": "invalid_email_address"
+      "reason_code": "invalid_email"
     },
     {
       "case_id": "timezone_zone_preserved",
@@ -187,28 +187,28 @@
       "field_key": "party.notes",
       "input": "first\u0000second",
       "accepted": false,
-      "reason_code": "control_character_not_allowed"
+      "reason_code": "invalid_value"
     },
     {
       "case_id": "notes_leading_vertical_tab_rejected",
       "field_key": "party.notes",
       "input": "\u000bfirst",
       "accepted": false,
-      "reason_code": "control_character_not_allowed"
+      "reason_code": "invalid_value"
     },
     {
       "case_id": "notes_trailing_next_line_rejected",
       "field_key": "party.notes",
       "input": "first\u0085",
       "accepted": false,
-      "reason_code": "control_character_not_allowed"
+      "reason_code": "invalid_value"
     },
     {
       "case_id": "notes_form_feed_only_rejected",
       "field_key": "party.notes",
       "input": "\u000c",
       "accepted": false,
-      "reason_code": "control_character_not_allowed"
+      "reason_code": "invalid_value"
     }
   ]
 }

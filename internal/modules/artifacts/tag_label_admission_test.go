@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/google/uuid"
 )
 
@@ -71,7 +72,7 @@ func requireNoteTagLabelAdmission(t *testing.T) {
 						}
 					}
 					if !tc.valid {
-						if failure == nil || failure.field != "note.tags" || failure.ReasonCode() != admissionInvalidValue {
+						if failure == nil || failure.field != "note.tags" || failure.ReasonCode() != mutationreason.InvalidValue {
 							t.Fatalf("tag rejection=%#v; want note.tags/invalid_value", failure)
 						}
 						return

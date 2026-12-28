@@ -83,7 +83,7 @@ func TestTaskDecisionAdmissionFailureMapping_Unit(t *testing.T) {
 				t.Fatalf("failure kind = %q", mapped.Kind())
 			}
 			field, reason, ok := mapped.InvalidPayloadDetail()
-			if !ok || field != test.wantField || reason != test.wantReason {
+			if !ok || field != test.wantField || reason.String() != test.wantReason {
 				t.Fatalf(
 					"mapped identity = (%q, %q, %t), want (%q, %q, true)",
 					field, reason, ok, test.wantField, test.wantReason,

@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy"
@@ -62,7 +63,7 @@ func syncTaskDecisionReferenceTx(
 ) ([]links.Mutation, error) {
 	field, ok := catalog.Field(taskDecisionRecordFieldKey)
 	if !ok || field.Reference.MirrorLinkType == "" {
-		return nil, &ValidationError{Field: taskDecisionRecordFieldKey, ReasonCode: "unsupported_field_key"}
+		return nil, &ValidationError{Field: taskDecisionRecordFieldKey, ReasonCode: mutationreason.UnsupportedFieldKey}
 	}
 	linkType, err := vocabulary.ParseLinkType(field.Reference.MirrorLinkType)
 	if err != nil {

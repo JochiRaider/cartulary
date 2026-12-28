@@ -756,6 +756,19 @@ SELECT
 		}
 		restoreA, tombstoneReadd := targetOf(fieldADelete.Mutations()[0]), targetOf(readd.Mutations()[0])
 		provider := links.RevisionProviderContribution().NonRowTargets[0].RollbackProvider
+		// The inverse of the delete restores a live link, so it leaves a live
+		// reference to both endpoints; the inverse of the create leaves a
+		// tombstone and none.
+		described, err := provider.DescribeTargetsTx(ctx, tx, rollbackcontract.DescribeTargetsRequest{Targets: []rollbackcontract.NonRowTarget{restoreA, tombstoneReadd}})
+		if err != nil || len(described) != 2 || described[0].Err != nil || described[1].Err != nil {
+			t.Fatalf("describe the two inverses = %#v, %v", described, err)
+		}
+		if live := described[0].Descriptor.LiveReferenceRecordIDs; len(live) != 2 || !slices.Contains(live, src) || !slices.Contains(live, dst) {
+			t.Fatalf("live references of a restored link = %v, want %s and %s", live, src, dst)
+		}
+		if live := described[1].Descriptor.LiveReferenceRecordIDs; len(live) != 0 {
+			t.Fatalf("live references of a tombstoned link = %v, want none", live)
+		}
 		savepoint, err := tx.Begin(ctx)
 		if err != nil {
 			t.Fatal(err)

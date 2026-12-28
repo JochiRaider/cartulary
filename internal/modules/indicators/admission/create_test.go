@@ -63,7 +63,7 @@ func TestIndicatorCreateAdmissionRejectsBeforeOwnerExecution(t *testing.T) {
 			if validation.Field != test.field {
 				t.Fatalf("field = %q, want %q", validation.Field, test.field)
 			}
-			if validation.ReasonCode != test.reasonCode {
+			if validation.ReasonCode.String() != test.reasonCode {
 				t.Fatalf("reason = %q, want %q", validation.ReasonCode, test.reasonCode)
 			}
 		})

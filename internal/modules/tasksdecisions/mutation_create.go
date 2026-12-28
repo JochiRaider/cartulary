@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -61,7 +62,7 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 	now := command.Now.UTC()
 	surface, ok := f.catalog.SurfaceByViewID(request.ViewSchemaID)
 	if !ok {
-		return MutationResult{}, &ValidationError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
+		return MutationResult{}, &ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
 	}
 	recordID, err := f.recordStore.InsertTx(ctx, tx, records.InsertParams{
 		IncidentID:      command.IncidentID,
@@ -92,7 +93,7 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 			return MutationResult{}, err
 		}
 	default:
-		return MutationResult{}, &ValidationError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
+		return MutationResult{}, &ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
 	}
 	collectionMutations, err := applyPreparedCollectionsTx(ctx, collections, recordID, command.ActorUserID, now)
 	if err != nil {
@@ -185,7 +186,7 @@ func validateCreateRequest(request CreateRequest) error {
 	case DecisionsViewSchemaID:
 		return policy.ValidateDecisionCreateParams(policy.DecisionCreateParams{Values: request.Values})
 	default:
-		return &ValidationError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
+		return &ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
 	}
 }
 

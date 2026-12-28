@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
@@ -43,36 +44,36 @@ func readOnlyPatchSurfaces() map[string][]string {
 func rejectReadOnlyPatch(viewSchemaIDs []string, raw map[string]json.RawMessage) *httpapi.APIError {
 	for _, member := range slices.Sorted(maps.Keys(raw)) {
 		if !slices.Contains([]string{"view_schema_id", "base_row_version", "client_txn_id", "changes"}, member) {
-			return invalidMutationPayload(member, "unknown_field")
+			return httpapi.InvalidMutationPayload(member, mutationreason.UnknownField)
 		}
 	}
 	var viewSchemaID string
 	if value, present := raw["view_schema_id"]; !present {
-		return invalidMutationPayload("view_schema_id", "missing_required_field")
+		return httpapi.InvalidMutationPayload("view_schema_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &viewSchemaID) != nil || !slices.Contains(viewSchemaIDs, viewSchemaID) {
-		return invalidMutationPayload("view_schema_id", "invalid_view_schema_id")
+		return httpapi.InvalidMutationPayload("view_schema_id", mutationreason.InvalidViewSchemaId)
 	}
 	var baseRowVersion int64
 	if value, present := raw["base_row_version"]; !present {
-		return invalidMutationPayload("base_row_version", "missing_required_field")
+		return httpapi.InvalidMutationPayload("base_row_version", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &baseRowVersion) != nil || baseRowVersion < 1 {
-		return invalidMutationPayload("base_row_version", "invalid_base_row_version")
+		return httpapi.InvalidMutationPayload("base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	var clientTxnID string
 	if value, present := raw["client_txn_id"]; !present || json.Unmarshal(value, &clientTxnID) != nil || strings.TrimSpace(clientTxnID) == "" {
-		return invalidMutationPayload("client_txn_id", "missing_required_field")
+		return httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	var changes []json.RawMessage
 	if value, present := raw["changes"]; !present {
-		return invalidMutationPayload("changes", "missing_required_field")
+		return httpapi.InvalidMutationPayload("changes", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &changes) != nil {
-		return invalidMutationPayload("changes", "invalid_value")
+		return httpapi.InvalidMutationPayload("changes", mutationreason.InvalidValue)
 	}
 	if len(changes) == 0 {
-		return invalidMutationPayload("changes", "empty_changes")
+		return httpapi.InvalidMutationPayload("changes", mutationreason.EmptyChanges)
 	}
 	if len(changes) > maxPatchChanges {
-		return invalidMutationPayloadWithDetails("changes", "change_count_exceeded", map[string]any{
+		return httpapi.InvalidMutationPayloadWith("changes", mutationreason.ChangeCountExceeded, map[string]any{
 			"requested_count": len(changes), "max_count": maxPatchChanges,
 		})
 	}
@@ -80,21 +81,21 @@ func rejectReadOnlyPatch(viewSchemaIDs []string, raw map[string]json.RawMessage)
 	// field of the view is writable.
 	var change map[string]json.RawMessage
 	if json.Unmarshal(changes[0], &change) != nil {
-		return invalidMutationPayload("changes", "invalid_change")
+		return httpapi.InvalidMutationPayload("changes", mutationreason.InvalidChange)
 	}
 	for member := range change {
 		if !slices.Contains([]string{"field_key", "value", "action_payload"}, member) {
-			return invalidMutationPayload("changes", "unknown_field")
+			return httpapi.InvalidMutationPayload("changes", mutationreason.UnknownField)
 		}
 	}
 	var fieldKey string
 	if value, present := change["field_key"]; !present {
-		return invalidMutationPayload("changes", "missing_field_key")
+		return httpapi.InvalidMutationPayload("changes", mutationreason.MissingFieldKey)
 	} else if json.Unmarshal(value, &fieldKey) != nil {
-		return invalidMutationPayload("field_key", "invalid_value")
+		return httpapi.InvalidMutationPayload("field_key", mutationreason.InvalidValue)
 	}
 	if _, declared := viewschema.LookupField(viewSchemaID, fieldKey); declared {
-		return invalidMutationPayload(fieldKey, "unsupported_field_key")
+		return httpapi.InvalidMutationPayload(fieldKey, mutationreason.UnsupportedFieldKey)
 	}
-	return invalidMutationPayload("field_key", "unsupported_field_key")
+	return httpapi.InvalidMutationPayload("field_key", mutationreason.UnsupportedFieldKey)
 }

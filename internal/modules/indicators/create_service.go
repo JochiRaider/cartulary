@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/identity"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
@@ -20,7 +21,7 @@ import (
 
 func (s *Application) CreateIndicatorRow(ctx context.Context, actorUserID uuid.UUID, incidentID uuid.UUID, command CreateCommand, requestID string) (CreateResult, error) {
 	if actorUserID == uuid.Nil {
-		return CreateResult{}, &IndicatorCreateValidationError{Field: "actor_user_id", ReasonCode: "missing_required_field"}
+		return CreateResult{}, &IndicatorCreateValidationError{Field: "actor_user_id", ReasonCode: mutationreason.MissingRequiredField}
 	}
 	if err := ValidateCreateCommand(command); err != nil {
 		return CreateResult{}, err
@@ -207,16 +208,16 @@ func (s *Application) captureIndicatorSnapshotBeforeUpsertTx(ctx context.Context
 
 func (s *Application) FindOrCreateIndicatorParticipantTx(ctx context.Context, tx pgx.Tx, command IndicatorFindOrCreateParticipantCommand) (IndicatorFindOrCreateParticipantResult, error) {
 	if command.IncidentID == uuid.Nil {
-		return IndicatorFindOrCreateParticipantResult{}, &IndicatorCreateValidationError{Field: "incident_id", ReasonCode: "missing_required_field"}
+		return IndicatorFindOrCreateParticipantResult{}, &IndicatorCreateValidationError{Field: "incident_id", ReasonCode: mutationreason.MissingRequiredField}
 	}
 	if command.ActorUserID == uuid.Nil {
-		return IndicatorFindOrCreateParticipantResult{}, &IndicatorCreateValidationError{Field: "actor_user_id", ReasonCode: "missing_required_field"}
+		return IndicatorFindOrCreateParticipantResult{}, &IndicatorCreateValidationError{Field: "actor_user_id", ReasonCode: mutationreason.MissingRequiredField}
 	}
 	if strings.TrimSpace(command.OperationContext) == "" {
-		return IndicatorFindOrCreateParticipantResult{}, &IndicatorCreateValidationError{Field: "operation_context", ReasonCode: "missing_required_field"}
+		return IndicatorFindOrCreateParticipantResult{}, &IndicatorCreateValidationError{Field: "operation_context", ReasonCode: mutationreason.MissingRequiredField}
 	}
 	if command.OperationOccurred.IsZero() {
-		return IndicatorFindOrCreateParticipantResult{}, &IndicatorCreateValidationError{Field: "operation_occurred", ReasonCode: "missing_required_field"}
+		return IndicatorFindOrCreateParticipantResult{}, &IndicatorCreateValidationError{Field: "operation_occurred", ReasonCode: mutationreason.MissingRequiredField}
 	}
 
 	assignment, err := s.registry.BeginTx(ctx, tx)

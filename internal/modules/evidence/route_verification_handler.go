@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
@@ -45,11 +46,11 @@ func (s *service) handleVerifyBlob(w http.ResponseWriter, r *http.Request) {
 	}
 	for key := range raw {
 		if key != "client_txn_id" {
-			writeAPIError(w, r, invalidMutationPayload(key, "unknown_field"))
+			writeAPIError(w, r, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField))
 			return
 		}
 	}
-	transactionID, apiErr := requiredString(raw, "client_txn_id", "invalid_mutation_payload")
+	transactionID, apiErr := requiredString(raw, "client_txn_id")
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

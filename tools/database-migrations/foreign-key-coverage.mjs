@@ -8,6 +8,33 @@ const qualify = (name) => name.includes(".") ? name : `public.${name}`;
 // Unknown structural syntax fails closed. PostgreSQL independently witnesses
 // the resulting catalog; generation never treats these source facts as live facts.
 export function collectForeignKeyCoverage(migrations) {
+  const { foreignKeys, indexes } = collectKeys(migrations);
+  return foreignKeys.sort(byName).map((fk) => {
+    const candidates = indexes.filter((index) => index.table === fk.table).sort(byName);
+    const coveringIndexes = candidates.filter((index) => index.method === "btree" && !index.partial &&
+      fk.columns.every((column, position) => index.keys[position] === column)).map((index) => index.name);
+    return { ...fk, candidates, coveringIndexes };
+  });
+}
+
+// An index with the keys and the order of a unique or primary-key constraint's
+// own index offers no lookup, ordering, uniqueness or coverage that index does
+// not. Every repeat at the head is named, so one run shows the whole list.
+export function requireNoIndexRepeatsConstraint(migrations) {
+  const indexes = collectKeys(migrations).indexes.sort(byName);
+  const repeats = [];
+  for (const index of indexes) {
+    if (index.constraint || index.method !== "btree" || index.partial || index.included.length > 0 ||
+        !index.defaultOrder) continue;
+    // A constraint's keys are column names, so a key that is not a plain column matches none.
+    const repeated = indexes.find((other) => other.constraint && other.table === index.table &&
+      other.keys.length === index.keys.length && other.keys.every((column, position) => column === index.keys[position]));
+    if (repeated) repeats.push(`Index ${index.name} repeats the key (${index.keys.join(", ")}) of constraint ${repeated.constraint}`);
+  }
+  if (repeats.length > 0) throw new Error(repeats.join("; "));
+}
+
+function collectKeys(migrations) {
   const foreignKeys = new Map();
   const indexes = new Map();
   for (const { filename, source } of migrations) {
@@ -66,14 +93,18 @@ export function collectForeignKeyCoverage(migrations) {
         }
         suffix = suffix.replace(/^nulls (?:not )?distinct\b/u, "").trim();
         if (suffix && !/^where\s+\S/u.test(suffix)) fail(`index ${name} suffix`);
+        // A constraint's own index sorts every key ascending with nulls last.
+        // Coverage does not depend on the order; repeating a constraint does.
+        let defaultOrder = true;
         const keys = splitKeys(body, fail).map((key) => {
-          const plain = new RegExp(`^(${identifier})(?: (?:asc|desc))?(?: nulls (?:first|last))?$`, "u").exec(key);
+          const plain = new RegExp(`^(${identifier})(?: (asc|desc))?(?: nulls (first|last))?$`, "u").exec(key);
+          if (plain?.[2] === "desc" || plain?.[3] === "first") defaultOrder = false;
           // Expressions and non-default operator/collation semantics are never
           // evidence for the required plain-column prefix.
           return plain?.[1] ?? null;
         });
         indexes.set(name, { name, table: qualify(match[2]), method: match[3] ?? "btree", keys, included,
-          partial: Boolean(suffix), constraint: null });
+          defaultOrder, partial: Boolean(suffix), constraint: null });
       } else if ((match = /^drop index\s+([\s\S]+)$/u.exec(statement))) {
         for (const name of splitKeys(match[1], fail)) {
           if (!new RegExp(`^${relation}$`, "u").test(name)) fail(`drop index ${name}`);
@@ -91,12 +122,7 @@ export function collectForeignKeyCoverage(migrations) {
       }
     }
   }
-  return [...foreignKeys.values()].sort(byName).map((fk) => {
-    const candidates = [...indexes.values()].filter((index) => index.table === fk.table).sort(byName);
-    const coveringIndexes = candidates.filter((index) => index.method === "btree" && !index.partial &&
-      fk.columns.every((column, position) => index.keys[position] === column)).map((index) => index.name);
-    return { ...fk, candidates, coveringIndexes };
-  });
+  return { foreignKeys: [...foreignKeys.values()], indexes: [...indexes.values()] };
 
   function collectConstraints(table, element, fail) {
     const matches = [...element.matchAll(new RegExp(`\\bconstraint (${identifier})\\s+`, "gu"))];

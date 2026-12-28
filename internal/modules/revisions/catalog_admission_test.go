@@ -342,6 +342,38 @@ func TestTargetSemanticsCatalogCompilesGenericRowAndOwnerNonRowEntries(t *testin
 		t.Fatalf("unknown whole-row restore declaration compiled: %v", err)
 	}
 
+	// A record type binds no snapshot member to whole change sets unless its
+	// owner names some. The names are kept sorted, with the row target kinds
+	// that admit the record type, and each is given once and unpadded.
+	if kinds, recordTypes, members := catalog.changeSetBoundRows(); len(catalog.changeSetBoundMembers("catalog_admission")) != 0 || len(kinds)+len(recordTypes)+len(members) != 0 {
+		t.Fatalf("undeclared change-set-bound members = %v for kinds %v", members, kinds)
+	}
+	bound := catalogAdmissionTargetContributions(provider)
+	bound[0].Records[0].ChangeSetBoundMembers = []string{"second", "first"}
+	boundCatalog, err := compileTargetSemanticsCatalog(catalogAdmissionTargetRequirements(), bound)
+	if err != nil {
+		t.Fatalf("compile change-set-bound members: %v", err)
+	}
+	kinds, recordTypes, members := boundCatalog.changeSetBoundRows()
+	if got := boundCatalog.changeSetBoundMembers("catalog_admission"); !reflect.DeepEqual(got, []string{"first", "second"}) ||
+		!reflect.DeepEqual(kinds, []string{"record"}) ||
+		!reflect.DeepEqual(recordTypes, []string{"catalog_admission", "catalog_admission"}) ||
+		!reflect.DeepEqual(members, got) ||
+		len(boundCatalog.changeSetBoundMembers("uncontributed")) != 0 || len((*TargetSemanticsCatalog)(nil).changeSetBoundMembers("catalog_admission")) != 0 {
+		t.Fatalf("change-set-bound members = %v, rows %v %v %v", got, kinds, recordTypes, members)
+	}
+	members[0] = "mutated"
+	if got := boundCatalog.changeSetBoundMembers("catalog_admission"); got[0] != "first" {
+		t.Fatalf("catalog change-set-bound output was mutable: %v", got)
+	}
+	for _, invalid := range [][]string{{""}, {" first"}, {"first", "first"}} {
+		misdeclared := catalogAdmissionTargetContributions(provider)
+		misdeclared[0].Records[0].ChangeSetBoundMembers = invalid
+		if _, err := compileTargetSemanticsCatalog(catalogAdmissionTargetRequirements(), misdeclared); !errors.Is(err, ErrInvalidTargetSemantics) {
+			t.Fatalf("change-set-bound members %q compiled: %v", invalid, err)
+		}
+	}
+
 	first := uuid.MustParse("11111111-1111-4111-8111-111111111111")
 	second := uuid.MustParse("22222222-2222-4222-8222-222222222222")
 	description, err := catalog.describeMutation(StoredMutation{

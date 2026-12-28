@@ -92,7 +92,7 @@ func (s *Store) ValidatePreferenceSheetRef(raw []byte, role string, field string
 	}
 	ref, reasonCode := decodeSheetRef(raw)
 	if reasonCode != "" {
-		return invalidMutationPayload(field, reasonCode)
+		return httpapi.InvalidMutationPayload(field, sheetRefReason(reasonCode))
 	}
 	if ref.Kind != "extension_workspace" {
 		return nil
@@ -100,7 +100,7 @@ func (s *Store) ValidatePreferenceSheetRef(raw []byte, role string, field string
 	if reasonCode = s.workspaceAvailability.ResolveWorkspace(ref, role); reasonCode == "" {
 		return nil
 	}
-	return invalidMutationPayload(extensionReasonField(field, reasonCode), reasonCode)
+	return httpapi.InvalidMutationPayload(extensionReasonField(field, reasonCode), sheetRefReason(reasonCode))
 }
 
 func (s *Store) ValidateExplicitSheetRef(raw []byte, role string) *httpapi.APIError {

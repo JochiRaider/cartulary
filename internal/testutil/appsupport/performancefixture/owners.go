@@ -61,7 +61,6 @@ func NewOwners(pool dbport.DB, objects objectstore.TypedStore, conflictTokens co
 		EvidenceAttachments: evidenceOwner.TimelineAttachmentContribution(),
 		TimelineProjection:  projectionRuntime.TimelinePorts().Writer,
 		EntityProjection:    projectionRuntime.EntityMutationRows(),
-		AssessmentRows:      projectionRuntime.AssessmentPorts().Rows,
 	})
 	if err != nil {
 		return nil, err

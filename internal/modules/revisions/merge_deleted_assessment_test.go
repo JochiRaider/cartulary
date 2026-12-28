@@ -11,6 +11,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
@@ -18,6 +19,12 @@ import (
 // assessment of the losing entity, whether or not it is soft-deleted (Core 02
 // REQ-02-066). A soft-deleted assessment left on the loser would become an
 // active assessment of a merged entity the moment it is restored.
+//
+// The merge commits each assessment it repoints as a record (Core 01
+// REQ-01-191): one row version, one revision and one record_changed event,
+// for a soft-deleted assessment as for an active one. Its rollback does the
+// same, so each assessment's retained revisions stay one chain that ends on
+// its row (Core 02 REQ-02-238).
 //
 // The server clock is fixed and moved one minute at each step, starting after
 // the instant the caller passes, so that each stored time is known.
@@ -125,6 +132,27 @@ SELECT a.subject_record_id, a.deleted_at IS NOT NULL, r.deleted_at IS NOT NULL, 
 	repointCount := func(mergeData map[string]any) any {
 		return mergeData["merge_summary"].(map[string]any)["repointed_assessment_count"]
 	}
+	// Every retained revision of the record starts from the one before it, the
+	// row versions count from 1 without a gap, and the last one is the row.
+	requireRevisionChain := func(when string, recordID uuid.UUID) {
+		t.Helper()
+		if got := stringScalar(t, harness.DB, `
+WITH chain AS (
+    SELECT row_version, before_json, after_json,
+           row_number() OVER (ORDER BY row_version) AS ordinal,
+           lag(after_json) OVER (ORDER BY row_version) AS previous_after
+      FROM record_revisions
+     WHERE record_id = $1
+)
+SELECT jsonb_build_object(
+           'broken_links', (SELECT count(*) FROM chain WHERE row_version <> ordinal OR (ordinal > 1 AND before_json IS DISTINCT FROM previous_after)),
+           'ends_on_row', (SELECT (chain.after_json -> 'source' ->> 'subject_record_id') = a.subject_record_id::text AND chain.row_version = r.row_version
+                             FROM chain, assessments a, records r
+                            WHERE a.record_id = $1 AND r.record_id = $1
+                            ORDER BY chain.row_version DESC LIMIT 1))::text`, recordID); got != `{"ends_on_row": true, "broken_links": 0}` {
+			t.Errorf("retained revisions of the assessment %s: %s, want no broken link and an end on the row", when, got)
+		}
+	}
 
 	// An active and a soft-deleted assessment on the loser. The merge moves
 	// both and changes nothing else on either; its rollback returns both.
@@ -134,10 +162,17 @@ SELECT a.subject_record_id, a.deleted_at IS NOT NULL, r.deleted_at IS NOT NULL, 
 	deletedAt := advanceClock()
 	deleteAssessment("deleted", deleted)
 	activeBefore, deletedBefore := unmoved(active), unmoved(deleted)
+	activeVersion, deletedVersion := version(active), version(deleted)
 
 	mergedAt := advanceClock()
 	mergeData := merge("first", survivor, loser)
 	mergeChangeSetID := mergeData["change_set_id"].(string)
+	if got, want := version(active), activeVersion+1; got != want {
+		t.Errorf("the merge left the active assessment at row version %d, want %d", got, want)
+	}
+	if got, want := version(deleted), deletedVersion+1; got != want {
+		t.Errorf("the merge left the soft-deleted assessment at row version %d, want %d", got, want)
+	}
 	if got := repointCount(mergeData); got != float64(2) {
 		t.Errorf("repointed_assessment_count = %v, want 2: the active assessment and the soft-deleted one", got)
 	}
@@ -159,6 +194,19 @@ SELECT a.subject_record_id, a.deleted_at IS NOT NULL, r.deleted_at IS NOT NULL, 
 	}
 	requireAssessmentRepointMutation(t, harness.DB, mergeChangeSetID, active, loser, survivor, mergedAt)
 	requireAssessmentRepointMutation(t, harness.DB, mergeChangeSetID, deleted, loser, survivor, mergedAt)
+	// Survivor, loser and both assessments are revised, and each publishes once.
+	if got := countRows(t, harness.DB, `SELECT COUNT(DISTINCT record_id) FROM record_revisions WHERE change_set_id::text = $1`, mergeChangeSetID); got != 4 {
+		t.Fatalf("the merge revised %d records, want 4", got)
+	}
+	revisionsupport.RequireOneRecordChangeIntentPerRevisionSQL(t, harness.DB, mergeChangeSetID)
+	requireRevisionChain("active, after the merge", active)
+	requireRevisionChain("soft-deleted, after the merge", deleted)
+	// A request that holds the assessment's version from before the merge is stale.
+	httptestx.RequireErrorEnvelope(t, deleteRecord(t, harness, login, active, map[string]any{
+		"base_row_version": activeVersion,
+		"client_txn_id":    "txn-merge-deleted-assessment-stale-delete",
+	}), http.StatusConflict, "row_version_conflict")
+	requireAssessment("active, after the refused stale delete", active, survivor, false, mergedAt)
 
 	rolledBackAt := advanceClock()
 	rollbackData := httptestx.RequireSuccessEnvelope(t, rollbackMerge("first", survivor, mergeChangeSetID), http.StatusOK)["data"].(map[string]any)
@@ -171,9 +219,15 @@ SELECT a.subject_record_id, a.deleted_at IS NOT NULL, r.deleted_at IS NOT NULL, 
 	if got := unmoved(deleted); got != deletedBefore {
 		t.Fatalf("merge rollback changed more than the subject of the soft-deleted assessment:\n got %s\nwant %s", got, deletedBefore)
 	}
+	if got, want := version(active), activeVersion+2; got != want {
+		t.Errorf("the merge's rollback left the active assessment at row version %d, want %d", got, want)
+	}
+	requireRevisionChain("active, after the merge's rollback", active)
+	requireRevisionChain("soft-deleted, after the merge's rollback", deleted)
 	restoredAt := advanceClock()
 	restoreAssessment("deleted", deleted)
 	requireAssessment("restored after the merge's rollback", deleted, loser, false, restoredAt)
+	requireRevisionChain("restored after the merge's rollback", deleted)
 
 	// A soft-deleted assessment restored after the merge is active on the
 	// survivor. The restore is a later change to a record the merge wrote, so
@@ -192,6 +246,7 @@ SELECT a.subject_record_id, a.deleted_at IS NOT NULL, r.deleted_at IS NOT NULL, 
 	laterRestoredAt := advanceClock()
 	restoreAssessment("later", later)
 	requireAssessment("restored after the later merge", later, laterSurvivor, false, laterRestoredAt)
+	requireRevisionChain("restored after the later merge", later)
 	requireNoneNames("after the restore", laterLoser)
 	if t.Failed() {
 		t.FailNow()

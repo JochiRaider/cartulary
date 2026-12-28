@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
@@ -187,7 +188,7 @@ func validateImportedOwnerShape(catalog *sourcecatalog.Catalog, request ownerfac
 			continue
 		}
 		if _, ok := field.NormalizedValue.UUID(); !ok {
-			return &ValidationError{Field: field.FieldKey, ReasonCode: "invalid_value"}
+			return &ValidationError{Field: field.FieldKey, ReasonCode: mutationreason.InvalidValue}
 		}
 	}
 	return nil

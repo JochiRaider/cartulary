@@ -7,6 +7,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
+// mergeLineageMembers names the snapshot source member that holds a Host's or
+// Identity's merge lineage. The pointer is named alone because it is set
+// exactly when the state is merged (hosts_merge_lineage_ck and
+// identities_merge_lineage_ck), so it decides both halves. It changes only
+// with a merge or with that merge's rollback, each as a whole change set
+// (Core 01 REQ-01-108).
+func mergeLineageMembers() []string { return []string{"merged_into_record_id"} }
+
 func RevisionProviderContribution() revisions.ProviderContribution {
 	collectionProvider := entityrollback.NewCollectionProvider()
 	return revisions.ProviderContribution{
@@ -21,6 +29,7 @@ func RevisionProviderContribution() revisions.ProviderContribution {
 				DeleteRestoreSource:    entitiesdeleterestore.NewHostSource(),
 				ValidateSnapshotSource: validateHostSnapshotSource,
 				RowRollbackProvider:    entityrollback.NewHostProvider(),
+				ChangeSetBoundMembers:  mergeLineageMembers(),
 				RecordViewRoutes: []revisions.RecordViewRouteContribution{{
 					ContributionID: "entities.hosts",
 					ViewSchemaIDs:  []string{"cartulary.view.hosts.v1"},
@@ -35,6 +44,7 @@ func RevisionProviderContribution() revisions.ProviderContribution {
 				DeleteRestoreSource:    entitiesdeleterestore.NewIdentitySource(),
 				ValidateSnapshotSource: validateIdentitySnapshotSource,
 				RowRollbackProvider:    entityrollback.NewIdentityProvider(),
+				ChangeSetBoundMembers:  mergeLineageMembers(),
 				RecordViewRoutes: []revisions.RecordViewRouteContribution{{
 					ContributionID: "entities.identities",
 					ViewSchemaIDs:  []string{"cartulary.view.identities.v1"},

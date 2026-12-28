@@ -11,31 +11,21 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
-	"github.com/JochiRaider/cartulary/internal/modules/entities/projectionports"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
-type mergeProjectionWriterStub struct {
-	projectionports.MutationRows
-}
-
 type mergeStorePostgresStub struct{ dbport.DB }
-type mergeTimelineEffectsStub struct{ TimelineEffectsPort }
+type mergeRecordEffectsStub struct{ RecordEffectsPort }
 type mergeCollaborationStub struct {
 	collaboration.RecordChangedAppender
 }
 type mergeAssessmentEffectsStub struct{ AssessmentEffectsPort }
-type mergeReferenceScopeStub struct{ ReferenceScopePort }
 type mergeConflictFieldsStub struct{ conflicts.FieldResolver }
 
 func TestMergeStoreCompositionRequiresCompleteDependencies_Unit(t *testing.T) {
 	mentionStore := &noopMentionStore{}
-	mergeCapability, err := hostidentity.NewMergeCapability(mergeConflictFieldsStub{})
-	if err != nil {
-		t.Fatalf("NewMergeCapability: %v", err)
-	}
 	if _, err := hostidentity.NewMergeCapability(nil); err == nil {
 		t.Fatal("NewMergeCapability accepted missing conflict fields")
 	}
@@ -43,14 +33,12 @@ func TestMergeStoreCompositionRequiresCompleteDependencies_Unit(t *testing.T) {
 		return StoreDependencies{
 			Postgres:       mergeStorePostgresStub{},
 			Revisions:      &revisions.Appender{},
-			HostIdentity:   mergeCapability,
+			RecordEffects:  mergeRecordEffectsStub{},
+			ConflictFields: mergeConflictFieldsStub{},
 			Assessments:    mergeAssessmentEffectsStub{},
 			Mentions:       mentionStore,
 			Links:          noopLinkEffects{},
-			Timeline:       mergeTimelineEffectsStub{},
-			Projections:    mergeProjectionWriterStub{},
 			Collaboration:  mergeCollaborationStub{},
-			ReferenceScope: mergeReferenceScopeStub{},
 		}
 	}
 	tests := []struct {
@@ -62,9 +50,11 @@ func TestMergeStoreCompositionRequiresCompleteDependencies_Unit(t *testing.T) {
 		{name: "typed-nil Postgres", dependency: "Postgres", mutate: func(dependencies *StoreDependencies) { dependencies.Postgres = (*mergeStorePostgresStub)(nil) }},
 		{name: "missing Revisions", dependency: "Revisions", mutate: func(dependencies *StoreDependencies) { dependencies.Revisions = nil }},
 		{name: "typed-nil Revisions", dependency: "Revisions", mutate: func(dependencies *StoreDependencies) { dependencies.Revisions = (*revisions.Appender)(nil) }},
-		{name: "missing HostIdentity", dependency: "HostIdentity", mutate: func(dependencies *StoreDependencies) { dependencies.HostIdentity = nil }},
-		{name: "typed-nil HostIdentity", dependency: "HostIdentity", mutate: func(dependencies *StoreDependencies) {
-			dependencies.HostIdentity = (*hostidentity.MergeCapability)(nil)
+		{name: "missing RecordEffects", dependency: "RecordEffects", mutate: func(dependencies *StoreDependencies) { dependencies.RecordEffects = nil }},
+		{name: "typed-nil RecordEffects", dependency: "RecordEffects", mutate: func(dependencies *StoreDependencies) { dependencies.RecordEffects = (*revisions.OperationEffects)(nil) }},
+		{name: "missing ConflictFields", dependency: "ConflictFields", mutate: func(dependencies *StoreDependencies) { dependencies.ConflictFields = nil }},
+		{name: "typed-nil ConflictFields", dependency: "ConflictFields", mutate: func(dependencies *StoreDependencies) {
+			dependencies.ConflictFields = (*mergeConflictFieldsStub)(nil)
 		}},
 		{name: "missing Assessments", dependency: "Assessments", mutate: func(dependencies *StoreDependencies) { dependencies.Assessments = nil }},
 		{name: "typed-nil Assessments", dependency: "Assessments", mutate: func(dependencies *StoreDependencies) { dependencies.Assessments = (*mergeAssessmentEffectsStub)(nil) }},
@@ -72,12 +62,6 @@ func TestMergeStoreCompositionRequiresCompleteDependencies_Unit(t *testing.T) {
 		{name: "typed-nil Mentions", dependency: "Mentions", mutate: func(dependencies *StoreDependencies) { dependencies.Mentions = (*noopMentionStore)(nil) }},
 		{name: "missing Links", dependency: "Links", mutate: func(dependencies *StoreDependencies) { dependencies.Links = nil }},
 		{name: "typed-nil Links", dependency: "Links", mutate: func(dependencies *StoreDependencies) { dependencies.Links = (*noopLinkEffects)(nil) }},
-		{name: "missing Timeline", dependency: "Timeline", mutate: func(dependencies *StoreDependencies) { dependencies.Timeline = nil }},
-		{name: "typed-nil Timeline", dependency: "Timeline", mutate: func(dependencies *StoreDependencies) { dependencies.Timeline = (*mergeTimelineEffectsStub)(nil) }},
-		{name: "missing Projections", dependency: "Projections", mutate: func(dependencies *StoreDependencies) { dependencies.Projections = nil }},
-		{name: "typed-nil Projections", dependency: "Projections", mutate: func(dependencies *StoreDependencies) { dependencies.Projections = (*mergeProjectionWriterStub)(nil) }},
-		{name: "missing ReferenceScope", dependency: "ReferenceScope", mutate: func(dependencies *StoreDependencies) { dependencies.ReferenceScope = nil }},
-		{name: "typed-nil ReferenceScope", dependency: "ReferenceScope", mutate: func(dependencies *StoreDependencies) { dependencies.ReferenceScope = (*mergeReferenceScopeStub)(nil) }},
 		{name: "missing Collaboration", dependency: "Collaboration", mutate: func(dependencies *StoreDependencies) { dependencies.Collaboration = nil }},
 		{name: "typed-nil Collaboration", dependency: "Collaboration", mutate: func(dependencies *StoreDependencies) { dependencies.Collaboration = (*mergeCollaborationStub)(nil) }},
 	}
@@ -124,17 +108,11 @@ type noopLinkEffects struct{}
 type noopMentionStore struct{}
 
 func (noopMentionStore) RepointMergedMentionsTx(context.Context, pgx.Tx, mentions.RepointMergedMentionsCommand) (mentions.RepointMergedMentionsResult, error) {
-	return mentions.RepointMergedMentionsResult{
-		Mutations:             []mentions.MergeMutation{},
-		TimelineInvalidations: map[uuid.UUID][]string{},
-	}, nil
+	return mentions.RepointMergedMentionsResult{Mutations: []mentions.MergeMutation{}}, nil
 }
 
 func (noopLinkEffects) RepointLinksTx(context.Context, pgx.Tx, RepointLinksCommand) (RepointLinksResult, error) {
-	return RepointLinksResult{
-		Mutations:                 []LinkEffectMutation{},
-		LinkTypesBySourceRecordID: map[uuid.UUID][]string{},
-	}, nil
+	return RepointLinksResult{Mutations: []LinkEffectMutation{}}, nil
 }
 
 func (noopLinkEffects) RepointTagsTx(context.Context, pgx.Tx, RepointTagsCommand) (RepointTagsResult, error) {

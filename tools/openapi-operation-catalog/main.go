@@ -91,13 +91,14 @@ var requestBodyClasses = map[string]bool{"not_object": true, "malformed": true, 
 const requestBodyMember = "x-cartulary-json-body"
 
 // pathParameter projects one path parameter's admission declaration (Core 01
-// REQ-01-707): its format or pattern with optional length bounds, and the
-// not-found response a malformed value receives. A zero MaxLength is
-// unbounded.
+// REQ-01-707): its format, its pattern with optional length bounds or its
+// closed list of values, and the not-found response a malformed value
+// receives. A zero MaxLength is unbounded.
 type pathParameter struct {
 	Name            string
 	Format          string
 	Pattern         string
+	Enum            []string
 	MinLength       int
 	MaxLength       int
 	NotFoundCode    string
@@ -660,8 +661,23 @@ func projectPathParameters(
 		projection := pathParameter{Name: name}
 		projection.Format, _ = schema["format"].(string)
 		projection.Pattern, _ = schema["pattern"].(string)
-		if (projection.Format == "") == (projection.Pattern == "") {
-			return nil, fmt.Errorf("path parameter %q must declare exactly one of format and pattern", name)
+		if rawList, listed := schema["enum"].([]any); listed {
+			for _, raw := range rawList {
+				value, ok := raw.(string)
+				if !ok || value == "" {
+					return nil, fmt.Errorf("path parameter %q enum values must be non-empty strings", name)
+				}
+				projection.Enum = append(projection.Enum, value)
+			}
+		}
+		declaredFormats := 0
+		for _, declares := range []bool{projection.Format != "", projection.Pattern != "", len(projection.Enum) != 0} {
+			if declares {
+				declaredFormats++
+			}
+		}
+		if declaredFormats != 1 {
+			return nil, fmt.Errorf("path parameter %q must declare exactly one of format, pattern and enum", name)
 		}
 		for key, target := range map[string]*int{"minLength": &projection.MinLength, "maxLength": &projection.MaxLength} {
 			if raw, present := schema[key]; present {
@@ -735,9 +751,17 @@ func renderPathParameters(parameters []pathParameter) string {
 			}
 			details = "map[string]string{" + strings.Join(members, ", ") + "}"
 		}
+		list := "nil"
+		if len(parameter.Enum) > 0 {
+			values := make([]string, 0, len(parameter.Enum))
+			for _, value := range parameter.Enum {
+				values = append(values, strconv.Quote(value))
+			}
+			list = "[]string{" + strings.Join(values, ", ") + "}"
+		}
 		parts = append(parts, fmt.Sprintf(
-			"{Name: %q, Format: %q, Pattern: %q, MinLength: %d, MaxLength: %d, NotFoundCode: %q, NotFoundStatus: %d, NotFoundDetails: %s}",
-			parameter.Name, parameter.Format, parameter.Pattern, parameter.MinLength, parameter.MaxLength,
+			"{Name: %q, Format: %q, Pattern: %q, Enum: %s, MinLength: %d, MaxLength: %d, NotFoundCode: %q, NotFoundStatus: %d, NotFoundDetails: %s}",
+			parameter.Name, parameter.Format, parameter.Pattern, list, parameter.MinLength, parameter.MaxLength,
 			parameter.NotFoundCode, parameter.NotFoundStatus, details,
 		))
 	}
@@ -799,10 +823,11 @@ func render(metadata catalogMetadata, operations []operation) ([]byte, error) {
 	output.WriteString("\tOwnerID string\n\tMethod string\n\tPathTemplate string\n\tPattern string\n")
 	output.WriteString("\tOperationID string\n\tAvailability string\n\tStateChanging bool\n")
 	output.WriteString("\tSuccessStatuses []int\n\tErrorCodes map[int][]string\n\tSecurity [][]string\n\tPathParameters []PathParameter\n\tRequestBody *RequestBody\n}\n\n")
-	output.WriteString("// PathParameter is one path parameter's admission declaration: its format or\n")
-	output.WriteString("// pattern, optional length bounds (a zero MaxLength is unbounded), and the\n")
-	output.WriteString("// not-found response a malformed value receives.\n")
-	output.WriteString("type PathParameter struct {\n\tName string\n\tFormat string\n\tPattern string\n\tMinLength int\n\tMaxLength int\n")
+	output.WriteString("// PathParameter is one path parameter's admission declaration: its format,\n")
+	output.WriteString("// its pattern with optional length bounds (a zero MaxLength is unbounded) or\n")
+	output.WriteString("// its closed list of values, and the not-found response a malformed value\n")
+	output.WriteString("// receives.\n")
+	output.WriteString("type PathParameter struct {\n\tName string\n\tFormat string\n\tPattern string\n\tEnum []string\n\tMinLength int\n\tMaxLength int\n")
 	output.WriteString("\tNotFoundCode string\n\tNotFoundStatus int\n\tNotFoundDetails map[string]string\n}\n\n")
 	output.WriteString("// RequestBody is a JSON request body's admission declaration: the malformed-body\n")
 	output.WriteString("// error code, its reason code with per-class overrides, static details, whether\n")

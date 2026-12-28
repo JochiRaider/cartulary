@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
@@ -145,11 +146,11 @@ func (s *Service) handleViewSchemaMember(w http.ResponseWriter, r *http.Request)
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	// Central admission checked only the identifier's syntax; whether a
-	// well-formed identifier names a public view schema is route handling.
+	// REQ-01-707: the registry is the parameter's declared format, so central
+	// admission already answered view_schema_not_found for any other value.
 	resource, ok := viewschema.LookupPublicResource(viewSchemaID)
 	if !ok {
-		writeAPIError(w, r, httpapi.NotFound("view_schema_not_found"))
+		writeAPIError(w, r, httpapi.InternalAPIError(fmt.Errorf("view schema route admitted unregistered view_schema_id %q", viewSchemaID)))
 		return
 	}
 	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {

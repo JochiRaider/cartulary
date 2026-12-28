@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/vocabulary"
 	platformhttpapi "github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -55,29 +56,29 @@ func decodeObservationCreate(members map[string]json.RawMessage) (observationCre
 	}
 	var request observationCreateRequest
 	if !decodeRequired(raw, "client_txn_id", &request.ClientTxnID) || !validClientTxnID(request.ClientTxnID) {
-		return observationCreateRequest{}, invalidMutationPayload("client_txn_id", "invalid_value")
+		return observationCreateRequest{}, platformhttpapi.InvalidMutationPayload("client_txn_id", mutationreason.InvalidValue)
 	}
 	if !decodeRequired(raw, "base_row_version", &request.BaseRowVersion) || request.BaseRowVersion < 1 {
-		return observationCreateRequest{}, invalidMutationPayload("base_row_version", "invalid_value")
+		return observationCreateRequest{}, platformhttpapi.InvalidMutationPayload("base_row_version", mutationreason.InvalidValue)
 	}
 	if !decodeRequired(raw, "source_field_key", &request.SourceFieldKey) || request.SourceFieldKey == "" || strings.TrimSpace(request.SourceFieldKey) != request.SourceFieldKey || strings.ContainsRune(request.SourceFieldKey, 0) {
-		return observationCreateRequest{}, invalidMutationPayload("source_field_key", "invalid_value")
+		return observationCreateRequest{}, platformhttpapi.InvalidMutationPayload("source_field_key", mutationreason.InvalidValue)
 	}
 	if !decodeRequired(raw, "span_start_byte", &request.SpanStartByte) || request.SpanStartByte < 0 {
-		return observationCreateRequest{}, invalidMutationPayload("span_start_byte", "invalid_value")
+		return observationCreateRequest{}, platformhttpapi.InvalidMutationPayload("span_start_byte", mutationreason.InvalidValue)
 	}
 	if !decodeRequired(raw, "span_end_byte", &request.SpanEndByte) || request.SpanEndByte <= request.SpanStartByte {
-		return observationCreateRequest{}, invalidMutationPayload("span_end_byte", "invalid_value")
+		return observationCreateRequest{}, platformhttpapi.InvalidMutationPayload("span_end_byte", mutationreason.InvalidValue)
 	}
 	if value, ok := raw["parsed_indicator_type"]; ok {
 		if isJSONNull(value) || json.Unmarshal(value, &request.ParsedIndicatorType) != nil || request.ParsedIndicatorType == nil || !vocabulary.IsIndicatorType(*request.ParsedIndicatorType) {
-			return observationCreateRequest{}, invalidMutationPayload("parsed_indicator_type", "invalid_value")
+			return observationCreateRequest{}, platformhttpapi.InvalidMutationPayload("parsed_indicator_type", mutationreason.InvalidValue)
 		}
 	}
 	if value, ok := raw["resolved_indicator_record_id"]; ok {
 		parsed, valid := decodeCanonicalUUID(value)
 		if !valid {
-			return observationCreateRequest{}, invalidMutationPayload("resolved_indicator_record_id", "invalid_value")
+			return observationCreateRequest{}, platformhttpapi.InvalidMutationPayload("resolved_indicator_record_id", mutationreason.InvalidValue)
 		}
 		request.ResolvedIndicatorRecordID = &parsed
 	}
@@ -94,14 +95,14 @@ func decodeObservationResolve(members map[string]json.RawMessage) (observationRe
 	}
 	var request observationResolveRequest
 	if !decodeRequired(raw, "client_txn_id", &request.ClientTxnID) || !validClientTxnID(request.ClientTxnID) {
-		return observationResolveRequest{}, invalidMutationPayload("client_txn_id", "invalid_value")
+		return observationResolveRequest{}, platformhttpapi.InvalidMutationPayload("client_txn_id", mutationreason.InvalidValue)
 	}
 	if !decodeRequired(raw, "base_row_version", &request.BaseRowVersion) || request.BaseRowVersion < 1 {
-		return observationResolveRequest{}, invalidMutationPayload("base_row_version", "invalid_value")
+		return observationResolveRequest{}, platformhttpapi.InvalidMutationPayload("base_row_version", mutationreason.InvalidValue)
 	}
 	parsed, valid := decodeCanonicalUUID(raw["resolved_indicator_record_id"])
 	if !valid {
-		return observationResolveRequest{}, invalidMutationPayload("resolved_indicator_record_id", "invalid_value")
+		return observationResolveRequest{}, platformhttpapi.InvalidMutationPayload("resolved_indicator_record_id", mutationreason.InvalidValue)
 	}
 	request.ResolvedIndicatorRecordID = parsed
 	return request, nil
@@ -114,10 +115,10 @@ func decodeObservationAction(members map[string]json.RawMessage) (observationAct
 	}
 	var request observationActionRequest
 	if !decodeRequired(raw, "client_txn_id", &request.ClientTxnID) || !validClientTxnID(request.ClientTxnID) {
-		return observationActionRequest{}, invalidMutationPayload("client_txn_id", "invalid_value")
+		return observationActionRequest{}, platformhttpapi.InvalidMutationPayload("client_txn_id", mutationreason.InvalidValue)
 	}
 	if !decodeRequired(raw, "base_row_version", &request.BaseRowVersion) || request.BaseRowVersion < 1 {
-		return observationActionRequest{}, invalidMutationPayload("base_row_version", "invalid_value")
+		return observationActionRequest{}, platformhttpapi.InvalidMutationPayload("base_row_version", mutationreason.InvalidValue)
 	}
 	return request, nil
 }
@@ -130,30 +131,30 @@ func decodeLifecycleAppend(members map[string]json.RawMessage) (lifecycleAppendR
 	}
 	var request lifecycleAppendRequest
 	if !decodeRequired(raw, "client_txn_id", &request.ClientTxnID) || !validClientTxnID(request.ClientTxnID) {
-		return lifecycleAppendRequest{}, invalidMutationPayload("client_txn_id", "invalid_value")
+		return lifecycleAppendRequest{}, platformhttpapi.InvalidMutationPayload("client_txn_id", mutationreason.InvalidValue)
 	}
 	if !decodeRequired(raw, "base_row_version", &request.BaseRowVersion) || request.BaseRowVersion < 1 {
-		return lifecycleAppendRequest{}, invalidMutationPayload("base_row_version", "invalid_value")
+		return lifecycleAppendRequest{}, platformhttpapi.InvalidMutationPayload("base_row_version", mutationreason.InvalidValue)
 	}
 	if !decodeRequired(raw, "lifecycle_state", &request.LifecycleState) || !vocabulary.IsLifecycleState(request.LifecycleState) {
-		return lifecycleAppendRequest{}, invalidMutationPayload("lifecycle_state", "invalid_value")
+		return lifecycleAppendRequest{}, platformhttpapi.InvalidMutationPayload("lifecycle_state", mutationreason.InvalidValue)
 	}
 	validFrom, valid := decodeCanonicalTimestamp(raw["valid_from"])
 	if !valid {
-		return lifecycleAppendRequest{}, invalidMutationPayload("valid_from", "invalid_value")
+		return lifecycleAppendRequest{}, platformhttpapi.InvalidMutationPayload("valid_from", mutationreason.InvalidValue)
 	}
 	request.ValidFrom = validFrom
 	if !isJSONNull(raw["valid_to"]) {
 		validTo, valid := decodeCanonicalTimestamp(raw["valid_to"])
 		if !valid || validTo.Before(validFrom) {
-			return lifecycleAppendRequest{}, invalidMutationPayload("valid_to", "invalid_value")
+			return lifecycleAppendRequest{}, platformhttpapi.InvalidMutationPayload("valid_to", mutationreason.InvalidValue)
 		}
 		request.ValidTo = &validTo
 	}
 	if !isJSONNull(raw["confidence"]) {
 		var confidence int
 		if json.Unmarshal(raw["confidence"], &confidence) != nil || confidence < 0 || confidence > 100 {
-			return lifecycleAppendRequest{}, invalidMutationPayload("confidence", "invalid_value")
+			return lifecycleAppendRequest{}, platformhttpapi.InvalidMutationPayload("confidence", mutationreason.InvalidValue)
 		}
 		request.Confidence = &confidence
 	}
@@ -163,22 +164,22 @@ func decodeLifecycleAppend(members map[string]json.RawMessage) (lifecycleAppendR
 		}
 		var value string
 		if json.Unmarshal(raw[field], &value) != nil || strings.ContainsRune(value, 0) {
-			return lifecycleAppendRequest{}, invalidMutationPayload(field, "invalid_value")
+			return lifecycleAppendRequest{}, platformhttpapi.InvalidMutationPayload(field, mutationreason.InvalidValue)
 		}
 		*target = &value
 	}
 	var supportText []string
 	if json.Unmarshal(raw["support_refs"], &supportText) != nil || supportText == nil || len(supportText) > 64 {
-		return lifecycleAppendRequest{}, invalidMutationPayload("support_refs", "invalid_value")
+		return lifecycleAppendRequest{}, platformhttpapi.InvalidMutationPayload("support_refs", mutationreason.InvalidValue)
 	}
 	seen := map[uuid.UUID]struct{}{}
 	for _, text := range supportText {
 		parsed, valid := parseCanonicalUUID(text)
 		if !valid {
-			return lifecycleAppendRequest{}, invalidMutationPayload("support_refs", "invalid_value")
+			return lifecycleAppendRequest{}, platformhttpapi.InvalidMutationPayload("support_refs", mutationreason.InvalidValue)
 		}
 		if _, duplicate := seen[parsed]; duplicate {
-			return lifecycleAppendRequest{}, invalidMutationPayload("support_refs", "duplicate_value")
+			return lifecycleAppendRequest{}, platformhttpapi.InvalidMutationPayload("support_refs", mutationreason.DuplicateValue)
 		}
 		seen[parsed] = struct{}{}
 		request.SupportRefs = append(request.SupportRefs, parsed)
@@ -195,12 +196,12 @@ func decodeClosedObject(raw map[string]json.RawMessage, allowed []string, requir
 	}
 	for field := range raw {
 		if _, ok := allowedSet[field]; !ok {
-			return nil, invalidMutationPayload(field, "unknown_field")
+			return nil, platformhttpapi.InvalidMutationPayload(field, mutationreason.UnknownField)
 		}
 	}
 	for _, field := range required {
 		if _, ok := raw[field]; !ok {
-			return nil, invalidMutationPayload(field, "missing_required_field")
+			return nil, platformhttpapi.InvalidMutationPayload(field, mutationreason.MissingRequiredField)
 		}
 	}
 	return raw, nil
@@ -243,17 +244,6 @@ func validClientTxnID(value string) bool {
 
 func isJSONNull(value json.RawMessage) bool {
 	return string(value) == "null"
-}
-
-func invalidMutationPayload(field string, reason string) *platformhttpapi.APIError {
-	details := map[string]any{}
-	if field != "" {
-		details["field"] = field
-	}
-	if reason != "" {
-		details["reason_code"] = reason
-	}
-	return &platformhttpapi.APIError{Status: 400, Code: "invalid_mutation_payload", Message: "invalid mutation payload", Details: details}
 }
 
 func createParams(incidentID uuid.UUID, sourceID uuid.UUID, request observationCreateRequest, requestID string) indicators.IndicatorObservationCreateParams {

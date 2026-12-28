@@ -9,13 +9,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
 func (f *mutationFacade) Patch(ctx context.Context, command PatchCommand) (MutationResult, error) {
 	if !command.Admission.valid() || command.ActorUserID == uuid.Nil || command.RecordID == uuid.Nil {
-		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: "invalid_value"}
+		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: mutationreason.InvalidValue}
 	}
 	request := command.Admission.requestValue()
 	requestHash := command.Admission.requestHash()
@@ -24,7 +25,7 @@ func (f *mutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 		operation = OperationPatch
 	}
 	if operation != OperationPatch && operation != OperationConflictResolve {
-		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: "invalid_value"}
+		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: mutationreason.InvalidValue}
 	}
 	idempotencyKey := IdempotencyKey{
 		OperationID: operation,
@@ -122,7 +123,7 @@ func (f *mutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 		return MutationResult{}, err
 	}
 	if !changed {
-		return MutationResult{}, &ValidationError{Field: "changes", ReasonCode: "no_effective_change"}
+		return MutationResult{}, &ValidationError{Field: "changes", ReasonCode: mutationreason.NoEffectiveChange}
 	}
 	rowVersion, err := f.recordEnvelopes.AdvanceVersionTx(ctx, tx, command.RecordID, command.ActorUserID, command.Now.UTC())
 	if err != nil {

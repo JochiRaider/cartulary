@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
 )
 
@@ -23,7 +24,7 @@ func TestIndicatorValidationFailuresHaveOneWorkbookTranslation(t *testing.T) {
 	assertIndicatorFailureDetail(t, decoderFailure, "unknown", "unknown_field")
 
 	ownerFailure, safe := indicatorCreateFailure(&indicators.IndicatorCreateValidationError{
-		Field: "indicator.indicator_type", ReasonCode: "invalid_value",
+		Field: "indicator.indicator_type", ReasonCode: mutationreason.InvalidValue,
 	}, "txn")
 	if !safe {
 		t.Fatal("owner validation was not classified as a safe Workbook failure")
@@ -32,14 +33,14 @@ func TestIndicatorValidationFailuresHaveOneWorkbookTranslation(t *testing.T) {
 }
 
 func assertIndicatorFailureDetail(t testing.TB, failure interface {
-	InvalidPayloadDetail() (string, string, bool)
+	InvalidPayloadDetail() (string, mutationreason.Reason, bool)
 }, wantField string, wantReason string) {
 	t.Helper()
 	if failure == nil {
 		t.Fatal("Workbook failure is nil")
 	}
 	field, reason, ok := failure.InvalidPayloadDetail()
-	if !ok || field != wantField || reason != wantReason {
+	if !ok || field != wantField || reason.String() != wantReason {
 		t.Fatalf("Workbook failure detail = (%q, %q, %t), want (%q, %q, true)", field, reason, ok, wantField, wantReason)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
@@ -112,7 +113,7 @@ func validateEvidenceOwnerTx(ctx context.Context, tx pgx.Tx, incidentID, ownerID
 		return fmt.Errorf("validate Evidence owner: %w", err)
 	}
 	if !exists {
-		return &ValidationError{Field: "evidence.owner_user_id", ReasonCode: "invalid_value"}
+		return &ValidationError{Field: "evidence.owner_user_id", ReasonCode: mutationreason.InvalidValue}
 	}
 	return nil
 }
@@ -133,7 +134,7 @@ SELECT EXISTS (
 		return fmt.Errorf("validate evidence reference target: %w", err)
 	}
 	if !exists {
-		return &ValidationError{Field: field, ReasonCode: "invalid_value"}
+		return &ValidationError{Field: field, ReasonCode: mutationreason.InvalidValue}
 	}
 	return nil
 }

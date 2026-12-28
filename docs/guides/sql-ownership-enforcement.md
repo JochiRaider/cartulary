@@ -299,6 +299,9 @@ SQL-free default. A stateful API needs its own bounded design before admission.
 5. Update exact package SQL grants in `backend_module_boundaries.json` if needed.
    Provider table restrictions remain in declaration policy. Peer and descendant
    packages do not inherit grants; harmless file renames and splits do.
+   A table rule binds test-support files only when it declares test grants, as a
+   pair of exact-package lists. Test grants allow no lock, and Go test files are
+   outside every table rule.
 6. Qualify extraction, transitive/shared helpers, wrong tables, writes and locks,
    then run the affected owner behavior tests and production architecture gates.
 

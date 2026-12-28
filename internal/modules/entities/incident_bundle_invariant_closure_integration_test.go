@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -160,6 +161,25 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 		}
 	})
 
+	t.Run("text members at the bounds of their fields are admitted unchanged", func(t *testing.T) {
+		host := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
+		for member, scalars := range map[string]int{"display_name": 256, "hostname": 256, "aad_device_id": 256, "fqdn": 256,
+			"location": 512, "os_platform": 512, "business_owner": 512, "criticality": 512, "containment_status": 512} {
+			host[member] = strings.Repeat("é", scalars)
+		}
+		// A decoded row holds its version as a JSON number.
+		host["row_version"] = json.Number("1")
+		parsedHost, failures := preparePortableHost(host, importContext)
+		if len(failures) != 0 || parsedHost.DisplayName != host["display_name"] || *parsedHost.ContainmentStatus != host["containment_status"] {
+			t.Fatalf("host at its bounds changed or rejected: failures=%v", failures)
+		}
+		identity := entityPortableIdentityMap(uuid.New(), incidentID, actorID, timestamp)
+		identity["row_version"] = json.Number("1")
+		parsedIdentity, failures := preparePortableIdentity(identity, importContext)
+		if len(failures) != 0 || *parsedIdentity.Email != identity["email"] || *parsedIdentity.ResetStatus != identity["reset_status"] {
+			t.Fatalf("identity at its bounds changed or rejected: failures=%v", failures)
+		}
+	})
 	t.Run("preserved deletion may equal creation", func(t *testing.T) {
 		row := entityPortablePreservedMap(uuid.New(), incidentID, hostRecordID, actorID, timestamp)
 		row["deleted_at"] = entityFormatTimestamp(timestamp)
@@ -177,6 +197,47 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
 			row["undeclared"] = true
 			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
+		}},
+		{"host display name over its bound", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
+			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
+			row["display_name"] = strings.Repeat("é", 257)
+			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
+		}},
+		{"host identifier that import would have to trim", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
+			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
+			row["hostname"] = " portable.example.test"
+			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
+		}},
+		{"host cleared field held as empty text", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
+			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
+			row["location"] = ""
+			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
+		}},
+		{"host field over its bound", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
+			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
+			row["containment_status"] = strings.Repeat("é", 513)
+			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
+		}},
+		{"merged host identifier that forms no claim", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
+			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
+			row["host_state"], row["merged_into_record_id"] = "merged", uuid.NewString()
+			row["fqdn"] = "ws\u200d01.example.test"
+			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
+		}},
+		{"identity display name that import would have to trim", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
+			row := entityPortableIdentityMap(uuid.New(), incidentID, actorID, timestamp)
+			row["display_name"] = "Operator "
+			bundle[identitiesBundlePath] = entityMarshalPortableRows(t, row)
+		}},
+		{"identity email that is no email", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
+			row := entityPortableIdentityMap(uuid.New(), incidentID, actorID, timestamp)
+			row["email"] = "alex.analyst"
+			bundle[identitiesBundlePath] = entityMarshalPortableRows(t, row)
+		}},
+		{"identity text that import would have to compose", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
+			row := entityPortableIdentityMap(uuid.New(), incidentID, actorID, timestamp)
+			row["privilege_level"] = "e\u0301lev\u00e9"
+			bundle[identitiesBundlePath] = entityMarshalPortableRows(t, row)
 		}},
 		{"preserved deletion before creation", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
 			row := entityPortablePreservedMap(uuid.New(), incidentID, hostRecordID, actorID, timestamp)
@@ -327,6 +388,20 @@ func entityPortableHostMap(recordID, incidentID, actorID uuid.UUID, timestamp ti
 		"created_at": entityFormatTimestamp(timestamp), "updated_at": entityFormatTimestamp(timestamp),
 		"created_by_user_id": actorID.String(), "updated_by_user_id": actorID.String(), "location": nil,
 		"os_platform": nil, "business_owner": nil, "criticality": nil, "containment_status": nil,
+	}
+}
+
+// entityPortableIdentityMap is a valid Identity row with every text member
+// populated at the bound of its field's contract.
+func entityPortableIdentityMap(recordID, incidentID, actorID uuid.UUID, timestamp time.Time) map[string]any {
+	return map[string]any{
+		"record_id": recordID.String(), "incident_id": incidentID.String(), "display_name": strings.Repeat("é", 256),
+		"upn": strings.Repeat("é", 256), "email": strings.Repeat("é", 313) + "@b.test", "sam_account_name": strings.Repeat("é", 256),
+		"aad_object_id": strings.Repeat("é", 256), "sid": strings.Repeat("é", 256), "entity_origin": "entity_import",
+		"seed_entity_mention_id": nil, "identity_state": "canonical", "merged_into_record_id": nil, "row_version": 1,
+		"created_at": entityFormatTimestamp(timestamp), "updated_at": entityFormatTimestamp(timestamp),
+		"created_by_user_id": actorID.String(), "updated_by_user_id": actorID.String(),
+		"privilege_level": strings.Repeat("é", 512), "mfa_state": strings.Repeat("é", 512), "reset_status": strings.Repeat("é", 512),
 	}
 }
 

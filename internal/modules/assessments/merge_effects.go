@@ -2,14 +2,11 @@ package assessments
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
 type MergeProtectedSetChangedError struct {
@@ -20,38 +17,21 @@ func (e *MergeProtectedSetChangedError) Error() string {
 	return "assessments: merge protected set changed"
 }
 
-// MergeMutation is one repointed assessment as merge history retains it: the
-// record's snapshot before the repoint and after it.
+// MergeMutation names one repointed assessment for the merge's history.
 type MergeMutation struct {
-	TargetKind     string
-	TargetID       string
-	OperationKind  string
-	BeforeSnapshot *revisions.RecordSnapshot
-	AfterSnapshot  *revisions.RecordSnapshot
+	TargetKind    string
+	TargetID      string
+	OperationKind string
 }
 
-type MergeProjectionPort interface {
-	RefreshAssessmentProjectionTx(context.Context, pgx.Tx, uuid.UUID) error
-}
+// MergeEffects is the Assessment source's part of an entity merge: naming the
+// loser's assessments and moving their subject to the survivor. A repointed
+// assessment is a changed first-class record (Core 01 REQ-01-191), and the
+// merge has Revisions commit it: its row version, its revision, its read
+// model and its record_changed are not written here.
+type MergeEffects struct{}
 
-type MergeSnapshotCapturePort interface {
-	CaptureRecordSnapshotTx(context.Context, pgx.Tx, uuid.UUID) (revisions.RecordSnapshot, error)
-}
-
-type MergeEffects struct {
-	projections MergeProjectionPort
-	snapshots   MergeSnapshotCapturePort
-}
-
-func NewMergeEffects(projections MergeProjectionPort, snapshots MergeSnapshotCapturePort) (*MergeEffects, error) {
-	if isNilDependency(projections) {
-		return nil, errors.New("construct assessment merge effects: projection port is required")
-	}
-	if isNilDependency(snapshots) {
-		return nil, errors.New("construct assessment merge effects: snapshot capture port is required")
-	}
-	return &MergeEffects{projections: projections, snapshots: snapshots}, nil
-}
+func NewMergeEffects() *MergeEffects { return &MergeEffects{} }
 
 // LoadProtectedRecordIDsTx names every assessment whose subject is the losing
 // entity. A soft-deleted assessment is one of them (Core 02 REQ-02-066): left
@@ -81,11 +61,10 @@ func (e *MergeEffects) RepointTx(
 	protectedRecordIDs map[uuid.UUID]struct{},
 	now time.Time,
 ) ([]MergeMutation, int, error) {
-	// The repoint needs each assessment's identity only: the two snapshots
-	// carry the row. The order fixes the mutations' sequence in the change
-	// set, and the lock holds the set until the transaction ends. The set is
-	// the one LoadProtectedRecordIDsTx names, soft-deleted assessments
-	// included; the repoint leaves each one's deletion state as it is.
+	// The order fixes the mutations' sequence in the change set, and the lock
+	// holds the set until the transaction ends. The set is the one
+	// LoadProtectedRecordIDsTx names, soft-deleted assessments included; the
+	// repoint leaves each one's deletion state as it is.
 	rows, err := tx.Query(ctx, `
 SELECT record_id
   FROM assessments
@@ -108,10 +87,6 @@ SELECT record_id
 		if _, ok := protectedRecordIDs[recordID]; !ok {
 			return nil, 0, &MergeProtectedSetChangedError{RecordID: recordID}
 		}
-		beforeSnapshot, err := e.snapshots.CaptureRecordSnapshotTx(ctx, tx, recordID)
-		if err != nil {
-			return nil, 0, err
-		}
 		if _, err := tx.Exec(ctx, `
 UPDATE assessments
    SET subject_record_id = $2,
@@ -120,19 +95,10 @@ UPDATE assessments
 `, recordID, survivorRecordID, now.UTC()); err != nil {
 			return nil, 0, fmt.Errorf("repoint merged assessment: %w", err)
 		}
-		if err := e.projections.RefreshAssessmentProjectionTx(ctx, tx, recordID); err != nil {
-			return nil, 0, err
-		}
-		afterSnapshot, err := e.snapshots.CaptureRecordSnapshotTx(ctx, tx, recordID)
-		if err != nil {
-			return nil, 0, err
-		}
 		mutations = append(mutations, MergeMutation{
-			TargetKind:     "assessment",
-			TargetID:       recordID.String(),
-			OperationKind:  "patch",
-			BeforeSnapshot: &beforeSnapshot,
-			AfterSnapshot:  &afterSnapshot,
+			TargetKind:    "assessment",
+			TargetID:      recordID.String(),
+			OperationKind: "patch",
 		})
 	}
 	return mutations, len(recordIDs), nil

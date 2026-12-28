@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
@@ -159,21 +160,21 @@ func decodeAttachBlobRequest(raw map[string]json.RawMessage) (attachBlobRequest,
 	allowed := map[string]struct{}{"object_blob_id": {}, "base_row_version": {}, "client_txn_id": {}}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
-			return attachBlobRequest{}, invalidMutationPayload(key, "unknown_field")
+			return attachBlobRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
-	objectBlobID, apiErr := requiredUUID(raw, "object_blob_id", "invalid_mutation_payload")
+	objectBlobID, apiErr := requiredUUID(raw, "object_blob_id")
 	if apiErr != nil {
 		return attachBlobRequest{}, apiErr
 	}
-	baseRowVersion, apiErr := requiredInt64(raw, "base_row_version", "invalid_mutation_payload")
+	baseRowVersion, apiErr := requiredInt64(raw, "base_row_version")
 	if apiErr != nil {
 		return attachBlobRequest{}, apiErr
 	}
 	if baseRowVersion < 1 {
-		return attachBlobRequest{}, invalidMutationPayload("base_row_version", "invalid_base_row_version")
+		return attachBlobRequest{}, httpapi.InvalidMutationPayload("base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
-	clientTxnID, apiErr := requiredString(raw, "client_txn_id", "invalid_mutation_payload")
+	clientTxnID, apiErr := requiredString(raw, "client_txn_id")
 	if apiErr != nil {
 		return attachBlobRequest{}, apiErr
 	}
@@ -282,42 +283,42 @@ func optionalBlobTrimmedString(raw map[string]json.RawMessage, field string) (*s
 	return &trimmed, nil
 }
 
-func requiredString(raw map[string]json.RawMessage, field string, code string) (string, *httpapi.APIError) {
+func requiredString(raw map[string]json.RawMessage, field string) (string, *httpapi.APIError) {
 	value, ok := raw[field]
 	if !ok || string(value) == "null" {
-		return "", invalidRequest(code, field, "missing_required_field")
+		return "", httpapi.InvalidMutationPayload(field, mutationreason.MissingRequiredField)
 	}
 	var text string
 	if err := json.Unmarshal(value, &text); err != nil || text == "" {
-		return "", invalidRequest(code, field, "invalid_value")
+		return "", httpapi.InvalidMutationPayload(field, mutationreason.InvalidValue)
 	}
 	return text, nil
 }
 
-func requiredUUID(raw map[string]json.RawMessage, field string, code string) (uuid.UUID, *httpapi.APIError) {
-	text, apiErr := requiredString(raw, field, code)
+func requiredUUID(raw map[string]json.RawMessage, field string) (uuid.UUID, *httpapi.APIError) {
+	text, apiErr := requiredString(raw, field)
 	if apiErr != nil {
 		return uuid.UUID{}, apiErr
 	}
 	id, err := uuid.Parse(text)
 	if err != nil {
-		return uuid.UUID{}, invalidRequest(code, field, "invalid_value")
+		return uuid.UUID{}, httpapi.InvalidMutationPayload(field, mutationreason.InvalidValue)
 	}
 	return id, nil
 }
 
-func requiredInt64(raw map[string]json.RawMessage, field string, code string) (int64, *httpapi.APIError) {
+func requiredInt64(raw map[string]json.RawMessage, field string) (int64, *httpapi.APIError) {
 	value, ok := raw[field]
 	if !ok || string(value) == "null" {
-		return 0, invalidRequest(code, field, "missing_required_field")
+		return 0, httpapi.InvalidMutationPayload(field, mutationreason.MissingRequiredField)
 	}
 	var number json.Number
 	if err := json.Unmarshal(value, &number); err != nil {
-		return 0, invalidRequest(code, field, "invalid_value")
+		return 0, httpapi.InvalidMutationPayload(field, mutationreason.InvalidValue)
 	}
 	integer, err := number.Int64()
 	if err != nil || number.String() != fmt.Sprintf("%d", integer) {
-		return 0, invalidRequest(code, field, "invalid_value")
+		return 0, httpapi.InvalidMutationPayload(field, mutationreason.InvalidValue)
 	}
 	return integer, nil
 }
@@ -342,10 +343,6 @@ func invalidRequest(code string, field string, reasonCode string) *httpapi.APIEr
 
 func invalidBlobCreate(field string, reasonCode string) *httpapi.APIError {
 	return invalidRequest("invalid_blob_create_request", field, reasonCode)
-}
-
-func invalidMutationPayload(field string, reasonCode string) *httpapi.APIError {
-	return invalidRequest("invalid_mutation_payload", field, reasonCode)
 }
 
 func invalidEvidenceHandleRequest(field string, reasonCode string) *httpapi.APIError {

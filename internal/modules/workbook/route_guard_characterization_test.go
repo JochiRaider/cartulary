@@ -392,12 +392,16 @@ func TestWorkbookCurrentMembership_Integration(t *testing.T) {
 // AC-617 for the seventeen workbook routes: route resolution rejects undeclared
 // methods and HEAD with registered envelopes; authentication and CSRF precede
 // path parameters; a malformed or encoded-slash incident_id, record_id,
-// note_record_id, view_schema_id or conflict_token receives the declared
-// incident_not_found, identical to a missing resource's, and never reaches
-// another operation, while a well-formed unknown view schema or conflict token
-// keeps its route-handling 400 (REQ-01-707: selectors declare syntax only);
-// and visibility precedes the role gate, the query and the request body
-// (REQ-01-704, REQ-01-074, REQ-01-186), with no committed effect.
+// note_record_id or conflict_token receives the declared incident_not_found,
+// identical to a missing resource's, and never reaches another operation; a
+// view_schema_id outside the view-schema registry, malformed or well formed,
+// receives view_schema_not_found with empty details on the five view routes,
+// as the discovery read does and whether or not the caller can see the
+// incident, while a registered view that lacks the command and a well-formed
+// unknown conflict token keep their route-handling 400 (REQ-01-707: selectors
+// declare syntax only); and visibility precedes the role gate, the query and
+// the request body (REQ-01-704, REQ-01-074, REQ-01-186), with no committed
+// effect.
 func TestWorkbookRouteAdmissionOrder_Integration(t *testing.T) {
 	harness, admin, adminID, incidentID := ConflictFixture(t, "workbook-admission-order", "IR-WORKBOOK-ADMISSION-ORDER")
 	base := harness.Server.HTTP.URL
@@ -512,11 +516,6 @@ func TestWorkbookRouteAdmissionOrder_Integration(t *testing.T) {
 				requireAlike(t, send(r.method, "/api/v1/incidents/"+malformed+r.suffix, admin, invalid(r)), send(r.method, missingIncident+r.suffix, admin, invalid(r)))
 			}
 		}
-		for _, malformed := range []string{"NOT_A_SCHEMA", "cartulary.view.notes", "cartulary.view.notes.v0", strings.Repeat("a", 126) + ".v1"} {
-			for _, r := range viewRoutes {
-				requireAlike(t, send(r.method, incidentPath+strings.Replace(r.suffix, view, malformed, 1), admin, invalid(r)), send(r.method, missingIncident+r.suffix, admin, invalid(r)))
-			}
-		}
 		for _, malformed := range []string{"not-an-id", strings.ReplaceAll(recordID, "-", ""), "%7B" + recordID + "%7D"} {
 			for _, r := range recordRoutes {
 				requireAlike(t, send(r.method, "/api/v1/records/"+malformed+r.suffix, admin, invalid(r)), send(r.method, missingRecord+r.suffix, admin, invalid(r)))
@@ -526,20 +525,48 @@ func TestWorkbookRouteAdmissionOrder_Integration(t *testing.T) {
 			requireAlike(t, send(http.MethodPost, recordPath+"/conflicts/"+malformed+"/resolve", admin, invalid(recordRoutes[3])), send(http.MethodPost, missingRecord+"/conflicts/"+token+"/resolve", admin, invalid(recordRoutes[3])))
 		}
 	})
-	t.Run("a well-formed unknown selector keeps its route-handling response", func(t *testing.T) {
+	t.Run("a view schema outside the registry is a missing resource", func(t *testing.T) {
 		const unknownView = "cartulary.view.unknown_surface.v1"
-		for _, r := range viewRoutes {
-			path := incidentPath + strings.Replace(r.suffix, view, unknownView, 1)
-			requireAlike(t, send(r.method, path, outsiderLogin, map[string]any{}), send(r.method, missingIncident+strings.Replace(r.suffix, view, unknownView, 1), outsiderLogin, map[string]any{}))
-			code := "invalid_mutation_payload"
-			if !r.csrf {
-				code = "invalid_view_query"
+		// notFound is the answer without its request ID, for comparison.
+		notFound := func(t testing.TB, response *http.Response) map[string]any {
+			t.Helper()
+			body := httptestx.RequireErrorEnvelope(t, response, http.StatusNotFound, "view_schema_not_found")
+			if details := httptestx.RequireErrorDetails(t, body); len(details) != 0 {
+				t.Fatalf("view_schema_not_found details = %#v, want none", details)
 			}
-			body := httptestx.RequireErrorEnvelope(t, send(r.method, path, admin, map[string]any{}), http.StatusBadRequest, code)
-			if httptestx.RequireErrorDetails(t, body)["field"] != "view_schema_id" {
-				t.Fatalf("%s: unknown view schema details = %#v", r.name, body)
+			delete(body["error"].(map[string]any), "request_id")
+			return body
+		}
+		discovery := notFound(t, send(http.MethodGet, "/api/v1/view-schemas/"+unknownView, admin, nil))
+		for _, outside := range []string{unknownView, "NOT_A_SCHEMA", "cartulary.view.notes", "cartulary.view.notes.v0", strings.ToUpper(view), view + "%2Fx", strings.Repeat("a", 126) + ".v1"} {
+			for _, r := range viewRoutes {
+				suffix := strings.Replace(r.suffix, view, outside, 1)
+				// The role gate, visibility, the query and the body all come later.
+				for label, response := range map[string]*http.Response{
+					"admin":               send(r.method, incidentPath+suffix, admin, map[string]any{}),
+					"admin, invalid body": send(r.method, incidentPath+suffix+"?limit=1", admin, invalid(r)),
+					"viewer":              send(r.method, incidentPath+suffix, viewerLogin, invalid(r)),
+					"non-member":          send(r.method, incidentPath+suffix, outsiderLogin, invalid(r)),
+					"missing incident":    send(r.method, missingIncident+suffix, admin, invalid(r)),
+				} {
+					if got := notFound(t, response); !reflect.DeepEqual(got, discovery) {
+						t.Fatalf("%s %s (%s) = %v, want the discovery read's %v", r.name, outside, label, got, discovery)
+					}
+				}
+				// incident_id comes first in the template, so it decides.
+				requireAlike(t, send(r.method, "/api/v1/incidents/not-an-incident-id"+suffix, admin, invalid(r)), send(r.method, missingIncident+r.suffix, admin, invalid(r)))
 			}
 		}
+		// A registered view that lacks the command is route handling's answer.
+		for _, r := range viewRoutes[:2] {
+			httptestx.RequireErrorEnvelope(t, send(r.method, incidentPath+r.suffix, viewerLogin, map[string]any{}), http.StatusForbidden, "authorization_denied")
+			body := httptestx.RequireErrorEnvelope(t, send(r.method, incidentPath+r.suffix, admin, map[string]any{}), http.StatusBadRequest, "invalid_mutation_payload")
+			if details := httptestx.RequireErrorDetails(t, body); details["field"] != "view_schema_id" || details["reason_code"] != "unsupported_view_schema" {
+				t.Fatalf("%s on a view without the command: details = %#v", r.name, details)
+			}
+		}
+	})
+	t.Run("a well-formed unknown conflict token keeps its route-handling response", func(t *testing.T) {
 		httptestx.RequireErrorEnvelope(t, send(http.MethodPost, recordPath+"/conflicts/"+token+"/resolve", viewerLogin, map[string]any{}), http.StatusForbidden, "authorization_denied")
 		body := httptestx.RequireErrorEnvelope(t, send(http.MethodPost, recordPath+"/conflicts/"+token+"/resolve", admin, map[string]any{}), http.StatusBadRequest, "invalid_mutation_payload")
 		if httptestx.RequireErrorDetails(t, body)["field"] != "conflict_token" {
@@ -547,7 +574,7 @@ func TestWorkbookRouteAdmissionOrder_Integration(t *testing.T) {
 		}
 	})
 	t.Run("an encoded slash stays inside the identifier", func(t *testing.T) {
-		requireAlike(t, send(http.MethodPost, incidentPath+"/views/"+view+"%2Fx/query", admin, map[string]any{}), send(http.MethodPost, missingIncident+"/views/"+view+"/query", admin, map[string]any{}))
+		httptestx.RequireErrorEnvelope(t, send(http.MethodPost, incidentPath+"/views/"+view+"%2Fx/query", admin, map[string]any{}), http.StatusNotFound, "view_schema_not_found")
 		requireAlike(t, send(http.MethodPost, incidentPath+"%2Fx/views/"+view+"/rows", admin, map[string]any{}), send(http.MethodPost, missingIncident+"/views/"+view+"/rows", admin, map[string]any{}))
 		requireAlike(t, send(http.MethodPatch, recordPath+"%2Fsupersede", admin, map[string]any{}), send(http.MethodPatch, missingRecord, admin, map[string]any{}))
 		requireAlike(t, send(http.MethodPost, recordPath+"/conflicts/"+token+"%2Fx/resolve", admin, map[string]any{}), send(http.MethodPost, missingRecord+"/conflicts/"+token+"/resolve", admin, map[string]any{}))

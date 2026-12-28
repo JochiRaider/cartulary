@@ -949,7 +949,6 @@ func newEventTimelineCommandsWithProjectionFailure(t testing.TB, pool dbport.DB,
 		EvidenceAttachments: evidenceOwner.TimelineAttachmentContribution(),
 		TimelineProjection:  projections.TimelinePorts().Writer,
 		EntityProjection:    projections.EntityMutationRows(),
-		AssessmentRows:      projections.AssessmentPorts().Rows,
 	})
 	if err != nil {
 		t.Fatalf("compose Timeline collaborators with projection failure: %v", err)

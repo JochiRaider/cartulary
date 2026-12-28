@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/google/uuid"
 )
 
@@ -149,7 +150,7 @@ func TestEvidenceMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
 		} {
 			t.Run(name, func(t *testing.T) {
 				_, failure := AdmitCreateJSON(testMembers(`{"client_txn_id":"txn","evidence.title":"Disk image","evidence.anchor_record_id":` + value + `}`))
-				if failure == nil || failure.ReasonCode() != admissionInvalidValue {
+				if failure == nil || failure.ReasonCode() != mutationreason.InvalidValue {
 					t.Fatalf("anchor %s admitted or wrong failure: %v", value, failure)
 				}
 				if key, present := failure.Field(); !present || key != AnchorInputKey {
@@ -261,7 +262,7 @@ func requireEvidenceBoundTextAdmission(t *testing.T) {
 				}
 				for _, value := range invalid {
 					_, _, failure := admit(value)
-					if failure == nil || failure.ReasonCode() != admissionInvalidValue {
+					if failure == nil || failure.ReasonCode() != mutationreason.InvalidValue {
 						t.Fatalf("invalid text admitted or wrong failure: %v", failure)
 					}
 					key, present := failure.Field()

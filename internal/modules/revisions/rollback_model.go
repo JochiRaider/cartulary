@@ -66,6 +66,9 @@ type rollbackPlan struct {
 	ApplyOrder        []rollbackPlanStep
 	// ApplyRounds schedules a whole-change-set plan's ApplyOrder.
 	ApplyRounds []rollbackApplyRound
+	// LiveReferences names the records the plan's inverses leave live
+	// references to once all are applied (finalLiveReferences).
+	LiveReferences []uuid.UUID
 }
 
 type rollbackPlanStep struct {

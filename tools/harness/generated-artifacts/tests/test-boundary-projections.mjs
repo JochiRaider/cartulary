@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { registerJSONShapeTests } from "./test-json-shapes.mjs";
 import { catalogDDLSource } from "../../../database-migrations/catalog-ddl-source.mjs";
-import { collectForeignKeyCoverage, requireForeignKeyCoverage } from "../../../database-migrations/foreign-key-coverage.mjs";
+import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoIndexRepeatsConstraint } from "../../../database-migrations/foreign-key-coverage.mjs";
 import { validateSchemaObjectOwnershipManifestShape } from "../database-contract-drift/schema-object-ownership.mjs";
 import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import validateHarnessRunManifest from "../../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
@@ -73,6 +73,40 @@ export function registerBoundariesTests() {
     for (const invalid of ["CREATE INDEX candidate ON public.child (a,b", "CREATE INDEX candidate ON public.child(a,b) SOMETHING;", "ALTER TABLE public.child RENAME TO other;", 'CREATE INDEX "quoted" ON public.child(a,b);']) {
       assert.throws(() => collect(table, invalid), /unsupported key-bearing DDL/u);
     }
+  });
+  test("migration_index_repeats: an index that repeats a constraint's key is rejected", () => {
+    const table = `CREATE TABLE public.child (a int, b int, c int,
+      CONSTRAINT child_key UNIQUE (a, b), CONSTRAINT child_pk PRIMARY KEY (c));`;
+    const check = (...sources) => requireNoIndexRepeatsConstraint(sources.map((source, i) => ({ filename: `${i}.sql`, source })));
+    assert.doesNotThrow(() => check(table));
+    for (const [statement, constraint] of [
+      ["CREATE INDEX candidate ON public.child (a,b);", "child_key"],
+      ["CREATE INDEX candidate ON public.child USING btree (a ASC, b NULLS LAST);", "child_key"],
+      ["CREATE UNIQUE INDEX candidate ON public.child (a,b);", "child_key"],
+      ["CREATE UNIQUE INDEX candidate ON public.child (a,b) NULLS NOT DISTINCT;", "child_key"],
+      ["CREATE INDEX candidate ON public.child (c);", "child_pk"],
+    ]) {
+      assert.throws(() => check(table, statement), new RegExp(
+        `Index public\\.candidate repeats the key \\([abc, ]+\\) of constraint public\\.child\\.${constraint}`, "u"), statement);
+    }
+    for (const definition of [
+      "(a, b DESC)", "(a DESC, b)", "(a NULLS FIRST, b)", "(b,a)", "(a)", "(a,b,c)", "(a,b) INCLUDE (c)",
+      "(a,b) WHERE a IS NOT NULL", "USING hash (c)", "((a+0),b)", "(a int4_ops, b)", '(a, b COLLATE "C")',
+    ]) {
+      assert.doesNotThrow(() => check(table, `CREATE INDEX candidate ON public.child ${definition};`), definition);
+    }
+    const repeat = "CREATE INDEX candidate ON public.child (a,b);";
+    // Only the catalog at its head is judged, as for coverage.
+    assert.doesNotThrow(() => check(table, repeat, "DROP INDEX public.candidate;"));
+    assert.doesNotThrow(() => check(table, repeat, "ALTER TABLE public.child DROP CONSTRAINT child_key;"));
+    assert.doesNotThrow(() => check(table, "CREATE TABLE public.other (a int, b int);", "CREATE INDEX candidate ON public.other (a,b);"));
+    assert.throws(() => check("CREATE TABLE public.late (a int, b int);", "CREATE INDEX candidate ON public.late (a,b);",
+      "ALTER TABLE public.late ADD CONSTRAINT late_key UNIQUE (a,b);"), /public\.candidate repeats the key \(a, b\) of constraint public\.late\.late_key/u);
+    assert.throws(() => check(table, "ALTER TABLE public.child RENAME COLUMN a TO renamed;",
+      "CREATE INDEX candidate ON public.child (renamed, b);"), /repeats the key \(renamed, b\)/u);
+    // Every repeat is named, in name order, so one run shows the whole list.
+    assert.throws(() => check(table, "CREATE INDEX second ON public.child (c);", "CREATE INDEX first ON public.child (a,b);"),
+      /Index public\.first repeats the key \(a, b\) of constraint public\.child\.child_key; Index public\.second repeats the key \(c\) of constraint public\.child\.child_pk/u);
   });
   test("migration_ownership_schema: full schema and canonical allocation agree", () => {
     const manifest = readJSON("tools/schema_object_ownership_manifest.json");

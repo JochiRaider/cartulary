@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/identity"
 	indicatororigin "github.com/JochiRaider/cartulary/internal/modules/indicators/internal/origin"
 )
@@ -102,7 +103,7 @@ type IndicatorReference struct {
 
 type IndicatorCreateValidationError struct {
 	Field      string
-	ReasonCode string
+	ReasonCode mutationreason.Reason
 }
 
 func (e *IndicatorCreateValidationError) Error() string {

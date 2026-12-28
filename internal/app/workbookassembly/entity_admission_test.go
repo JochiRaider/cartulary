@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/workbook"
@@ -90,7 +91,7 @@ func assertEntityAdmissionFailure(t testing.TB, failure *workbook.MutationFailur
 		t.Fatal("Workbook admission failure is nil")
 	}
 	field, reason, ok := failure.InvalidPayloadDetail()
-	if !ok || field != "probe" || reason != "unknown_field" {
+	if !ok || field != "probe" || reason != mutationreason.UnknownField {
 		t.Fatalf("Workbook admission failure = (%q, %q, %t)", field, reason, ok)
 	}
 }

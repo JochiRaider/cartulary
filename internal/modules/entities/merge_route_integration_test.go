@@ -37,6 +37,7 @@ func TestExplicitMergeRoute_Integration(t *testing.T) {
 	t.Run("claim preparation drift", exerciseMergeClaimPreparationDrift)
 	t.Run("reference dependency protection", exerciseMergeReferenceScope)
 	t.Run("soft-deleted counterparts", exerciseMergeDeletedCounterparts)
+	t.Run("dependent refresh and publication", exerciseMergeDependentPublication)
 	t.Run("entity route failures enforce authentication csrf visibility role and body precedence", func(t *testing.T) {
 		harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "entity_linking-entity-route-failure-precedence", TestRouteMode: appserver.TestRouteModeDisabled})
 		adminLogin, adminUserID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
@@ -310,7 +311,15 @@ SELECT COUNT(*)
 		}
 		revisionsupport.RequireOneRecordChangeIntentPerRevisionSQL(t, harness.DB, mergeData["change_set_id"].(string))
 
-		changes := incidentwstest.RequireRecordChangedEvents(t, timelineSocket, map[uuid.UUID]int64{timelinetest.RecordID: 1, entitytest.CanonicalHostRecordID: 2, entitytest.DuplicateHostRecordID: 2})
+		// The merge revises the survivor, the loser and the assessment it
+		// repoints; the Timeline event is a dependent at its own row version.
+		changes := incidentwstest.RequireRecordChangedEvents(t, timelineSocket, map[uuid.UUID]int64{
+			timelinetest.RecordID: 1, entitytest.CanonicalHostRecordID: 2, entitytest.DuplicateHostRecordID: 2, assessmenttest.HostAssessmentID: 2,
+		})
+		if assessmentChange := changes[assessmenttest.HostAssessmentID]; assessmentChange.ChangeSetID.String() != mergeData["change_set_id"] ||
+			len(assessmentChange.AffectedViews) != 1 || assessmentChange.AffectedViews[0].ChangeKind != "invalidate" {
+			t.Fatalf("expected the repointed assessment to invalidate for the merge, got %#v", assessmentChange)
+		}
 		timelineChange := changes[timelinetest.RecordID]
 		if timelineChange.ChangeSetID.String() != mergeData["change_set_id"] {
 			t.Fatalf("expected websocket invalidation to carry the merge change_set_id, got timeline=%#v merge=%#v", timelineChange, mergeData)

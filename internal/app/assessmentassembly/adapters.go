@@ -228,25 +228,3 @@ func (a projectionPort) RefreshAndLoadAssessmentRowTx(
 	}
 	return a.rows.LoadAssessmentTx(ctx, tx, recordID)
 }
-
-type mergeProjectionPort struct {
-	rows assessmentprojection.Rows
-}
-
-func NewMergeEffects(rows assessmentprojection.Rows, snapshots assessments.MergeSnapshotCapturePort) (*assessments.MergeEffects, error) {
-	if isNilDependency(rows) {
-		return nil, errors.New("compose assessment merge effects: projection rows are required")
-	}
-	if isNilDependency(snapshots) {
-		return nil, errors.New("compose assessment merge effects: snapshot capture port is required")
-	}
-	return assessments.NewMergeEffects(mergeProjectionPort{rows: rows}, snapshots)
-}
-
-func (a mergeProjectionPort) RefreshAssessmentProjectionTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	recordID uuid.UUID,
-) error {
-	return a.rows.RefreshAssessmentTx(ctx, tx, recordID)
-}

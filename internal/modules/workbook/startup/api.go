@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
@@ -89,12 +90,12 @@ type UserPreferencesPutRequest struct {
 func DecodeDefaultPreferencesPutRequest(raw map[string]json.RawMessage) (DefaultPreferencesPutRequest, *httpapi.APIError) {
 	for key := range raw {
 		if key != "default_sheet_ref" {
-			return DefaultPreferencesPutRequest{}, invalidMutationPayload(key, "unknown_field")
+			return DefaultPreferencesPutRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 	value, ok := raw["default_sheet_ref"]
 	if !ok {
-		return DefaultPreferencesPutRequest{}, invalidMutationPayload("default_sheet_ref", "missing_required_field")
+		return DefaultPreferencesPutRequest{}, httpapi.InvalidMutationPayload("default_sheet_ref", mutationreason.MissingRequiredField)
 	}
 	sheetRef, apiErr := canonicalSheetRef(value, "default_sheet_ref")
 	if apiErr != nil {
@@ -106,12 +107,12 @@ func DecodeDefaultPreferencesPutRequest(raw map[string]json.RawMessage) (Default
 func DecodeUserPreferencesPutRequest(raw map[string]json.RawMessage) (UserPreferencesPutRequest, *httpapi.APIError) {
 	for key := range raw {
 		if key != "home_sheet_ref" {
-			return UserPreferencesPutRequest{}, invalidMutationPayload(key, "unknown_field")
+			return UserPreferencesPutRequest{}, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 	value, ok := raw["home_sheet_ref"]
 	if !ok {
-		return UserPreferencesPutRequest{}, invalidMutationPayload("home_sheet_ref", "missing_required_field")
+		return UserPreferencesPutRequest{}, httpapi.InvalidMutationPayload("home_sheet_ref", mutationreason.MissingRequiredField)
 	}
 	sheetRef, apiErr := canonicalSheetRef(value, "home_sheet_ref")
 	if apiErr != nil {
@@ -236,13 +237,13 @@ func canonicalSheetRef(value json.RawMessage, field string) ([]byte, *httpapi.AP
 	}
 	object, err := httpapi.DecodeStrictJSONObject(bytes.NewReader(value))
 	if err != nil {
-		return nil, invalidMutationPayload(field, "invalid_sheet_ref")
+		return nil, httpapi.InvalidMutationPayload(field, mutationreason.InvalidSheetRef)
 	}
 	var kind string
 	if rawKind, ok := object["kind"]; !ok {
-		return nil, invalidMutationPayload(field+".kind", "missing_required_field")
+		return nil, httpapi.InvalidMutationPayload(field+".kind", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(rawKind, &kind); err != nil || strings.TrimSpace(kind) == "" {
-		return nil, invalidMutationPayload(field+".kind", "invalid_sheet_ref")
+		return nil, httpapi.InvalidMutationPayload(field+".kind", mutationreason.InvalidSheetRef)
 	}
 	kind = strings.TrimSpace(kind)
 	switch kind {
@@ -250,7 +251,7 @@ func canonicalSheetRef(value json.RawMessage, field string) ([]byte, *httpapi.AP
 		if apiErr := rejectUnknownSheetRefMembers(object, field, "kind", "id"); apiErr != nil {
 			return nil, apiErr
 		}
-		id, apiErr := requiredSheetRefString(object, "id", field, "invalid_sheet_ref")
+		id, apiErr := requiredSheetRefString(object, "id", field, mutationreason.InvalidSheetRef)
 		if apiErr != nil {
 			return nil, apiErr
 		}
@@ -262,19 +263,19 @@ func canonicalSheetRef(value json.RawMessage, field string) ([]byte, *httpapi.AP
 		if apiErr := rejectUnknownSheetRefMembers(object, field, "kind", "extension_profile_id", "workspace_key"); apiErr != nil {
 			return nil, apiErr
 		}
-		profileID, apiErr := requiredSheetRefString(object, "extension_profile_id", field, "invalid_extension_profile_id")
+		profileID, apiErr := requiredSheetRefString(object, "extension_profile_id", field, mutationreason.InvalidExtensionProfileId)
 		if apiErr != nil {
 			return nil, apiErr
 		}
 		if !validExtensionToken(profileID) {
-			return nil, invalidMutationPayload(field+".extension_profile_id", "invalid_extension_profile_id")
+			return nil, httpapi.InvalidMutationPayload(field+".extension_profile_id", mutationreason.InvalidExtensionProfileId)
 		}
-		workspaceKey, apiErr := requiredSheetRefString(object, "workspace_key", field, "invalid_extension_workspace_key")
+		workspaceKey, apiErr := requiredSheetRefString(object, "workspace_key", field, mutationreason.InvalidExtensionWorkspaceKey)
 		if apiErr != nil {
 			return nil, apiErr
 		}
 		if !validExtensionToken(workspaceKey) {
-			return nil, invalidMutationPayload(field+".workspace_key", "invalid_extension_workspace_key")
+			return nil, httpapi.InvalidMutationPayload(field+".workspace_key", mutationreason.InvalidExtensionWorkspaceKey)
 		}
 		return mustSheetRefJSON(SheetRef{
 			Kind:               kind,
@@ -282,7 +283,7 @@ func canonicalSheetRef(value json.RawMessage, field string) ([]byte, *httpapi.AP
 			WorkspaceKey:       workspaceKey,
 		}), nil
 	default:
-		return nil, invalidMutationPayload(field+".kind", "unsupported_sheet_ref_kind")
+		return nil, httpapi.InvalidMutationPayload(field+".kind", mutationreason.UnsupportedSheetRefKind)
 	}
 }
 
@@ -293,24 +294,24 @@ func rejectUnknownSheetRefMembers(object map[string]json.RawMessage, field strin
 	}
 	for key := range object {
 		if _, ok := allowedSet[key]; !ok {
-			return invalidMutationPayload(field+"."+key, "unknown_field")
+			return httpapi.InvalidMutationPayload(field+"."+key, mutationreason.UnknownField)
 		}
 	}
 	return nil
 }
 
-func requiredSheetRefString(object map[string]json.RawMessage, key string, field string, invalidReason string) (string, *httpapi.APIError) {
+func requiredSheetRefString(object map[string]json.RawMessage, key string, field string, invalidReason mutationreason.Reason) (string, *httpapi.APIError) {
 	raw, ok := object[key]
 	if !ok {
-		missingReason := "missing_required_field"
-		if strings.HasPrefix(invalidReason, "invalid_extension_") {
+		missingReason := mutationreason.MissingRequiredField
+		if strings.HasPrefix(invalidReason.String(), "invalid_extension_") {
 			missingReason = invalidReason
 		}
-		return "", invalidMutationPayload(field+"."+key, missingReason)
+		return "", httpapi.InvalidMutationPayload(field+"."+key, missingReason)
 	}
 	var value string
 	if err := json.Unmarshal(raw, &value); err != nil || strings.TrimSpace(value) == "" {
-		return "", invalidMutationPayload(field+"."+key, invalidReason)
+		return "", httpapi.InvalidMutationPayload(field+"."+key, invalidReason)
 	}
 	return strings.TrimSpace(value), nil
 }
@@ -319,16 +320,16 @@ func resolveSheetRef(kind string, id string, field string) *httpapi.APIError {
 	switch kind {
 	case "view_schema":
 		if _, ok := viewschema.Lookup(id); !ok {
-			return invalidMutationPayload(field+".id", "unknown_view_schema")
+			return httpapi.InvalidMutationPayload(field+".id", mutationreason.UnknownViewSchema)
 		}
 		return nil
 	case "saved_view":
 		if _, err := uuid.Parse(id); err != nil {
-			return invalidMutationPayload(field+".id", "invalid_saved_view_id")
+			return httpapi.InvalidMutationPayload(field+".id", mutationreason.InvalidSavedViewId)
 		}
 		return nil
 	default:
-		return invalidMutationPayload(field+".kind", "unsupported_sheet_ref_kind")
+		return httpapi.InvalidMutationPayload(field+".kind", mutationreason.UnsupportedSheetRefKind)
 	}
 }
 
@@ -449,20 +450,14 @@ func decodeOptionalJSON(raw []byte) any {
 	return value
 }
 
-func invalidMutationPayload(field string, reasonCode string) *httpapi.APIError {
-	details := map[string]any{}
-	if field != "" {
-		details["field"] = field
-	}
-	if reasonCode != "" {
-		details["reason_code"] = reasonCode
-	}
-	return &httpapi.APIError{
-		Status:  http.StatusBadRequest,
-		Code:    "invalid_mutation_payload",
-		Message: "invalid mutation payload",
-		Details: details,
-	}
+// sheetRefReason admits a reason that sheet reference decoding or workspace
+// resolution reports. Both also feed the startup request answer and the
+// cleared pointer report, so they report tokens. The error registry lists each
+// such token for a preference mutation. A token it lacks is a defect, and the
+// zero Reason then makes the answer the internal error.
+func sheetRefReason(token string) mutationreason.Reason {
+	reason, _ := mutationreason.Lookup(token)
+	return reason
 }
 
 func invalidStartupRequest(field string, reasonCode string) *httpapi.APIError {

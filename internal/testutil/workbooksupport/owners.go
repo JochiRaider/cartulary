@@ -58,7 +58,6 @@ func NewEvidenceSourceRuntime(
 		EvidenceAttachments: evidence.NewTimelineAttachmentContribution(projectionRuntime.EvidenceMutationRows()),
 		TimelineProjection:  projectionRuntime.TimelinePorts().Writer,
 		EntityProjection:    projectionRuntime.EntityMutationRows(),
-		AssessmentRows:      projectionRuntime.AssessmentPorts().Rows,
 	})
 	if err != nil {
 		panic(err)
@@ -214,7 +213,6 @@ func NewWorkbookCatalog(pool dbport.DB, conflictTokens conflicttokens.ConflictTo
 		EvidenceAttachments: evidenceOwner.TimelineAttachmentContribution(),
 		TimelineProjection:  projectionRuntime.TimelinePorts().Writer,
 		EntityProjection:    projectionRuntime.EntityMutationRows(),
-		AssessmentRows:      projectionRuntime.AssessmentPorts().Rows,
 	})
 	if err != nil {
 		panic(err)

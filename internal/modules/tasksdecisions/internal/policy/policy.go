@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/google/uuid"
 )
 
@@ -51,7 +52,7 @@ type DecisionCreateParams struct{ Values map[string]FieldValue }
 
 type ValidationError struct {
 	Field      string
-	ReasonCode string
+	ReasonCode mutationreason.Reason
 }
 
 func (*ValidationError) Error() string { return "tasksdecisions: invalid mutation request" }
@@ -140,16 +141,16 @@ func ValidDecisionStatus(value string) bool {
 func ValidateTaskCreateParams(params TaskCreateParams) error {
 	values := params.Values
 	if !hasText(values, "task.title") {
-		return &ValidationError{Field: "task.title", ReasonCode: "missing_required_field"}
+		return &ValidationError{Field: "task.title", ReasonCode: mutationreason.MissingRequiredField}
 	}
 	if !validText(values, "task.task_kind", ValidTaskKind) {
-		return &ValidationError{Field: "task.task_kind", ReasonCode: "missing_required_field"}
+		return &ValidationError{Field: "task.task_kind", ReasonCode: mutationreason.MissingRequiredField}
 	}
 	if value, ok := values["task.status"]; ok && !ValidTaskStatus(derefText(value.Text)) {
-		return &ValidationError{Field: "task.status", ReasonCode: "invalid_value"}
+		return &ValidationError{Field: "task.status", ReasonCode: mutationreason.InvalidValue}
 	}
 	if value, ok := values["task.priority"]; ok && !ValidTaskPriority(derefText(value.Text)) {
-		return &ValidationError{Field: "task.priority", ReasonCode: "invalid_value"}
+		return &ValidationError{Field: "task.priority", ReasonCode: mutationreason.InvalidValue}
 	}
 	return nil
 }
@@ -157,18 +158,18 @@ func ValidateTaskCreateParams(params TaskCreateParams) error {
 func ValidateDecisionCreateParams(params DecisionCreateParams) error {
 	values := params.Values
 	if !hasText(values, "decision.summary") {
-		return &ValidationError{Field: "decision.summary", ReasonCode: "missing_required_field"}
+		return &ValidationError{Field: "decision.summary", ReasonCode: mutationreason.MissingRequiredField}
 	}
 	if !validText(values, "decision.decision_type", ValidDecisionType) {
-		return &ValidationError{Field: "decision.decision_type", ReasonCode: "missing_required_field"}
+		return &ValidationError{Field: "decision.decision_type", ReasonCode: mutationreason.MissingRequiredField}
 	}
 	if !hasText(values, "decision.rationale") {
-		return &ValidationError{Field: "decision.rationale", ReasonCode: "missing_required_field"}
+		return &ValidationError{Field: "decision.rationale", ReasonCode: mutationreason.MissingRequiredField}
 	}
 	if value, ok := values["decision.status"]; ok {
 		status := derefText(value.Text)
 		if !ValidDecisionStatus(status) {
-			return &ValidationError{Field: "decision.status", ReasonCode: "invalid_value"}
+			return &ValidationError{Field: "decision.status", ReasonCode: mutationreason.InvalidValue}
 		}
 		if status == "superseded" {
 			return &LifecycleValidationError{ToStatus: status, ReasonCode: ReasonTransitionNotAllowed, ViolatedGuards: []string{}}
@@ -245,7 +246,7 @@ func ValidTaskTransition(from, to string) bool {
 
 func ValidateDecisionStatusTransition(from, to string) error {
 	if !ValidDecisionStatus(to) {
-		return &ValidationError{Field: "decision.status", ReasonCode: "invalid_value"}
+		return &ValidationError{Field: "decision.status", ReasonCode: mutationreason.InvalidValue}
 	}
 	if to == "superseded" {
 		return &LifecycleValidationError{FromStatus: from, ToStatus: to, ReasonCode: ReasonTransitionNotAllowed, ViolatedGuards: []string{}}

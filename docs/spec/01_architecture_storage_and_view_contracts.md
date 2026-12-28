@@ -192,6 +192,10 @@ the foreign-key columns in declared order. Included columns and expressions cann
 substitute for that prefix. Installed indexes MUST also be valid and ready.
 Source generation MUST reject uncovered keys and unsupported key-bearing syntax;
 independent PostgreSQL catalog inspection MUST verify exact per-key coverage.
+Source generation MUST also reject a non-partial B-tree index without included
+columns whose keys are all plain columns in ascending order with nulls last and
+equal, in declared order, the key columns of a unique or primary-key constraint
+of the same table.
 Current authored coverage has no unindexed exceptions. Ownership-manifest v2
 retains its wire shape; exact version/file membership comes from canonical
 migration allocation, not a second filename enumeration or frozen version ceiling.
@@ -2404,17 +2408,12 @@ Profiles: base
 Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-315, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
 
 **REQ-01-061**
-Indicator row-create receipts written with legacy admitted-request digests MUST
-retain their original comparison, including the transaction key and the
-submitted identity representation. New receipts MUST
-compare normalized admitted create fields, excluding `client_txn_id` and route
-scope members. Implementations MUST retain legacy comparison alongside the new
-comparison without rewriting receipts. They MUST NOT infer an original request
-from its returned record or current canonical state. A historical request
-variant that fails the legacy comparison MUST fail with `client_txn_conflict`.
-This exception does not relax current request admission or security checks.
-Assessment row-create receipts have one comparison, the normalized comparison,
-whose Assessment rules the next paragraph states.
+Indicator and Assessment row-create receipts have one comparison, the
+normalized comparison: a receipt compares the normalized admitted create
+fields, excluding `client_txn_id` and route scope members. The server MUST
+NOT infer an original request from a returned record or from current
+canonical state. The next paragraph states the Assessment rules of that
+comparison.
 
 For normalized Assessment row-create comparison, support references MUST compare
 as one unordered set of record identities. Omitted assessor and assessment time
@@ -2852,7 +2851,7 @@ Profiles: base
 Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-098**
-Whole-row restore through `restore_to_revision_no` MUST restore only the authoritative row-backed fields of `record_id` to the selected revision snapshot. It MUST NOT implicitly recreate or delete `record_links`, `record_tags`, `entity_mentions`, `indicator_observations`, or evidence associations that are not row-backed fields.
+Whole-row restore through `restore_to_revision_no` MUST restore only the authoritative row-backed fields of `record_id` to the selected revision snapshot. It MUST NOT implicitly recreate or delete `record_links`, `record_tags`, `entity_mentions`, `indicator_observations`, or evidence associations that are not row-backed fields. No rollback target kind changes a record's soft-delete state: the Records envelope holds that state. A revision retained while the record was soft-deleted is a whole-row restore target on the same terms as any other revision of that record once the record is live again; restoring it writes the retained row-backed fields and leaves the record live.
 Profiles: base, snapshot_reporting
 Verified by: AC-215..AC-218, AC-412, AC-474
 
@@ -2914,6 +2913,8 @@ Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-108**
 Reversal of an erroneous merge MUST use `target.kind = 'change_set'` against the merge `change_set_id`. The base profile defines no separate unmerge route.
+
+A Host's or Identity's merge lineage is its `merged_into_record_id` together with whether its state is `merged`. A `change_set` that changes a record's merge lineage reverses only as a whole. A rollback request with `target.kind = 'history_entry'` that names an entry of such a `change_set` MUST fail with `rollback_precondition_failed` and `reason_code = entry_requires_change_set`, whatever else the `change_set` holds, and `GET /api/v1/records/{record_id}/history` MUST NOT offer `history_entry` on that item. Whole-row restore MUST NOT change merge lineage. It is not legal for a Host or Identity revision whose retained merge lineage differs from the record's current merge lineage: history MUST offer neither `row_restore` nor `revision_no` on that item, and a rollback request with `target.kind = 'row_restore'` that names it MUST fail with `rollback_precondition_failed` and `reason_code = target_not_reversible`. A refused request leaves no mutation.
 Profiles: base
 Verified by: AC-215..AC-218, AC-412, AC-474
 
@@ -3897,6 +3898,8 @@ On success, the server MUST commit the merge in one transaction. It MUST:
 - preserve raw mention text unchanged,
 - evaluate loser-side preserved host or identity identifiers using the same exact-match normalization and comparison substrate used for ordinary create-or-upsert reuse,
 - create one attributed `change_set` plus ordered mutation entries sufficient to reconstruct the pre-merge graph, post-merge graph, and merge fan-out,
+- increment `row_version` on every first-class record whose row the merge changes, which are the survivor, the loser and each Assessment it repoints, soft-deleted or not,
+- append one `record_revisions` entry for each of those records,
 - update or invalidate affected projections before commit returns.
 Profiles: base
 Verified by: AC-023, AC-186..AC-187, AC-209
@@ -4494,7 +4497,7 @@ Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-
 | `evidence_record_not_found` | `404` | `false` | A preview-handle or download-handle issuance request targeted no visible current evidence record for the supplied `record_id`. |  |  |  |
 | `handle_not_found_or_revoked` | `404` | `false` | A handle-redeem request targeted no current opaque handle token because the token is unknown, revoked, or no longer available for redeem. |  |  |  |
 | `job_not_found` | `404` | `false` | No current visible job resource exists for the supplied `job_id`, including when the job has expired from retention or is outside the caller's current authorization scope. |  |  |  |
-| `view_schema_not_found` | `404` | `false` | A view-schema discovery read named no standardized current-profile `view_schema_id`; details are empty. | REQ-01-032 | base | AC-116, AC-175..AC-180, AC-186..AC-187, AC-251..AC-255, AC-334..AC-342, AC-370..AC-371, AC-418, AC-427, AC-429..AC-432, AC-437..AC-439 |
+| `view_schema_not_found` | `404` | `false` | A request path named no standardized current-profile `view_schema_id`; details are empty. | REQ-01-032, REQ-01-707 | base | AC-116, AC-175..AC-180, AC-186..AC-187, AC-251..AC-255, AC-334..AC-342, AC-370..AC-371, AC-418, AC-427, AC-429..AC-432, AC-437..AC-439, AC-614, AC-617 |
 | `handle_expired` | `410` | `false` | A previously issued handle token is well-formed but no longer redeemable because its expiry time has passed. |  |  |  |
 | `handle_consumed` | `410` | `false` | A single-use handle was already consumed by a prior successful redeem and cannot be redeemed again. |  |  |  |
 | `rollback_precondition_failed` | `409` | `false` | A rollback target exists but cannot be safely reversed against current authoritative state; `error.details.reason_code` MUST use the rollback-precondition registry in §3.3.6.2. | REQ-01-236 | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
@@ -4743,10 +4746,78 @@ Lifecycle guard identifiers carried in `illegal_transition` `error.details.viola
 | `evidence_quarantined` | The target evidence record is quarantined and cannot accept a new blob attachment. |
 | `evidence_inconsistent` | The target evidence or blob state is inconsistent and MUST fail closed until repaired. |
 
-For `invalid_mutation_payload`, `minimum_create_signal_missing` is the canonical
-`error.details.reason_code` when an Evidence create has no qualifying
-user-supplied field and no successfully finalized same-flow blob. The retired
-spelling `missing_minimum_create_signal` MUST NOT be accepted or emitted.
+`invalid_mutation_payload` `error.details.reason_code` values:
+
+| `reason_code` | Canonical meaning |
+| --- | --- |
+| `request_not_object` | The request body is not exactly one duplicate-free JSON object (REQ-01-715). |
+| `invalid_content_type` | The request's `Content-Type` is not `application/json`. |
+| `missing_required_field` | A required member is absent. |
+| `field_not_nullable` | A member that does not admit `null` is `null`. |
+| `unknown_field` | The request holds a member that its contract does not declare. |
+| `forbidden_field` | The request holds a member that its contract declares and that this form of the request does not admit. |
+| `server_managed_field` | The request sets state that the server manages. |
+| `invalid_value` | A member's value has the wrong JSON type, lies outside its closed vocabulary, fails its bound value contract or is not admissible under the rule its owner states for the member, such as a reference to an ineligible record, and no other row names the failure. |
+| `duplicate_value` | A collection member holds one value twice. |
+| `exactly_one_target_selector` | A membership create names both `user_id` and `email`, or neither. |
+| `invalid_client_txn_id` | `client_txn_id` is blank, holds a control character or exceeds 128 UTF-8 bytes. |
+| `invalid_base_row_version` | `base_row_version`, or `base_mention_row_version` of a mention action, is not an integer of at least 1. |
+| `invalid_base_user_version` | `base_user_version` is not an integer of at least 1. |
+| `invalid_base_membership_version` | `base_membership_version` is not an integer in the membership version range. |
+| `invalid_base_preferences_version` | `base_preferences_version` is not an integer of at least 1. |
+| `empty_changes` | `changes[]` is empty. |
+| `change_count_exceeded` | `changes[]` holds more entries than the route admits. |
+| `invalid_change` | A `changes[]` entry is not an object of the declared shape. |
+| `missing_field_key` | A `changes[]` entry has no `field_key`. |
+| `duplicate_field_key` | Two entries of one request name the same normalized field key. |
+| `unsupported_field_key` | The request targets a field key that the addressed mutation contract does not declare or does not make writable (REQ-01-310). |
+| `no_effective_change` | A structurally valid record patch produces no effective source or collection mutation. |
+| `empty_collection_actions` | The `actions[]` of a collection action payload is empty. |
+| `collection_action_count_exceeded` | The `actions[]` of a collection action payload holds more entries than the field admits. |
+| `duplicate_target` | `targets[]` names one record twice. |
+| `invalid_view_schema_id` | The `view_schema_id` member of the body is not a string, or differs from the `view_schema_id` of the request path. |
+| `unknown_view_schema` | A `view_schema_id` that the request body carries, as a member or as the `id` of a `view_schema` `sheet_ref`, is outside the registered view-schema vocabulary. |
+| `unsupported_view_schema` | The `view_schema_id` is registered, and its view does not offer the requested command or does not serve the addressed record. |
+| `minimum_create_signal_missing` | A create does not satisfy the minimum create signal of the addressed view. For Evidence that is a create with no qualifying user-supplied field and no successfully finalized same-flow blob. |
+| `reserved_server_managed_ref` | `evidence.storage_ref` uses the reserved server-managed form. |
+| `invalid_auth_kind` | `auth_kind` is not `local`. |
+| `invalid_display_name` | A user's `display_name` fails `display_name_line_v1`. |
+| `invalid_email` | An `email` member fails `email_address_v1`. |
+| `invalid_password` | A supplied local password is not admissible. |
+| `invalid_role` | `role` is outside the membership role vocabulary. |
+| `invalid_user_id` | `user_id` is not a UUID string. |
+| `invalid_timezone_name` | A Party `timezone_name` fails `timezone_name_v1`. |
+| `invalid_scope` | A saved-view `scope` is outside `private`, `shared` and `system`. |
+| `system_scope_forbidden` | The ordinary saved-view create route received `scope='system'`. |
+| `invalid_layout_schema` | A saved view's `layout_json.layout_schema_id` is outside the supported layout vocabulary. |
+| `invalid_column_order` | A saved view's `layout_json.column_order` is not a permutation of the bound view's fields. |
+| `invalid_field_order` | An array of a saved view's `layout_json` is not in canonical order. |
+| `unknown_field_key` | A saved view's `layout_json` names a field key outside the bound view schema. |
+| `invalid_width_px` | A column width of a saved view's `layout_json` is outside the supported range. |
+| `invalid_sort_entry` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `sort_count_exceeded` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `duplicate_sort_field` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `sort_field_not_allowed` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `invalid_filter_operand` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `filter_count_exceeded` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `duplicate_filter_field` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `unknown_filter_field` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `operator_not_allowed` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `empty_full_text_after_tokenization` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `empty_values_after_normalization` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `invalid_group_by` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `group_by_not_allowed` | A saved view's `query_json` fails as the `invalid_view_query` row of this token states. |
+| `invalid_sheet_ref` | A submitted `sheet_ref` is not an object of the declared shape. |
+| `unsupported_sheet_ref_kind` | A submitted `sheet_ref.kind` is outside `view_schema`, `saved_view` and `extension_workspace`. |
+| `invalid_saved_view_id` | A submitted saved-view `sheet_ref` holds a malformed identifier. |
+| `invalid_extension_profile_id` | A submitted extension-workspace `sheet_ref` omits or malforms `extension_profile_id`. |
+| `invalid_extension_workspace_key` | A submitted extension-workspace `sheet_ref` omits or malforms `workspace_key`. |
+| `extension_profile_not_claimed` | A submitted extension-workspace `sheet_ref` names an extension profile that is not claimed. |
+| `extension_workspace_unavailable` | A submitted extension-workspace `sheet_ref` names a workspace key that the claimed profile does not declare. |
+| `extension_workspace_not_visible` | A submitted extension-workspace `sheet_ref` names a declared workspace that the caller is not authorized to open. |
+
+The retired spelling `missing_minimum_create_signal` MUST NOT be accepted or
+emitted.
 
 
 `invalid_enterprise_auth_request` `error.details.reason_code` values:
@@ -7248,38 +7319,18 @@ Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198
 - create-or-upsert reuse on the Hosts sheet MUST apply the exact-match precedence in Core 02 §8.2. Suggestion-only candidates allowed by Core 02 §8.3 MUST NOT silently auto-merge or auto-resolve a host.
 - writable fields:
   - `host.display_name`: read the canonical host display field; write target the canonical host display field on the underlying `host` record; `entity_binding_mode=entity_origin`; `string_contract_id=display_name_line_v1`; `conflict_resolution_class=atomic_replace`
-  - `host.hostname`: read `hostname`; write target the canonical hostname field on the underlying `host` record; `entity_binding_mode=entity_origin`; `conflict_resolution_class=atomic_replace`
+  - `host.hostname`: read `hostname`; write target the canonical hostname field on the underlying `host` record; `entity_binding_mode=entity_origin`; `string_contract_id=entity_identifier_text_v1`; `conflict_resolution_class=atomic_replace`
   - `host.aliases`: read projected `suggestion_only` alias chips; write action upsert or remove `suggestion_only` alias values only; `entity_binding_mode=entity_origin`; `conflict_resolution_class=collection_review`
-  - `host.location`: read `location`; write target the `location` field on the underlying `host` record; `conflict_resolution_class=atomic_replace`
-  - `host.os_platform`: read `os_platform`; write target the `os_platform` field on the underlying `host` record; `conflict_resolution_class=atomic_replace`
-  - `host.business_owner`: read `business_owner`; write target the `business_owner` field on the underlying `host` record; `conflict_resolution_class=atomic_replace`
-  - `host.criticality`: read `criticality`; write target the `criticality` field on the underlying `host` record; `conflict_resolution_class=atomic_replace`
-  - `host.containment_status`: read `containment_status`; write target the `containment_status` field on the underlying `host` record; `conflict_resolution_class=atomic_replace`
+  - `host.location`: read `location`; write target the `location` field on the underlying `host` record; `string_contract_id=single_line_title_v1`; `clearable=true`; `conflict_resolution_class=atomic_replace`
+  - `host.os_platform`: read `os_platform`; write target the `os_platform` field on the underlying `host` record; `string_contract_id=single_line_title_v1`; `clearable=true`; `conflict_resolution_class=atomic_replace`
+  - `host.business_owner`: read `business_owner`; write target the `business_owner` field on the underlying `host` record; `string_contract_id=single_line_title_v1`; `clearable=true`; `conflict_resolution_class=atomic_replace`
+  - `host.criticality`: read `criticality`; write target the `criticality` field on the underlying `host` record; `string_contract_id=single_line_title_v1`; `clearable=true`; `conflict_resolution_class=atomic_replace`
+  - `host.containment_status`: read `containment_status`; write target the `containment_status` field on the underlying `host` record; `string_contract_id=single_line_title_v1`; `clearable=true`; `conflict_resolution_class=atomic_replace`
 - `host.subject_party_ids`, `host.responsible_party_ids`, and `host.observer_party_ids`: default-hidden, writable party-reference collections under REQ-01-327a; `entity_binding_mode=entity_origin`; `conflict_resolution_class=collection_review`.
+- `host.fqdn` and `host.aad_device_id`: default-hidden identifier fields that accept a value on create only and are read-only afterwards; `string_contract_id=entity_identifier_text_v1`.
 - read-only computed fields: `host.host_state`, `host.linked_event_count`, `host.evidence_count`, `host.edited_at`, `host.reusable_identifiers`. `host.host_state` MUST be a projection-backed state that uses the exact tokens `stub` and `canonical`.
 Profiles: base
 Verified by: AC-097, AC-118, AC-124..AC-125, AC-362
-
-> **Proposed, not adopted: unit HI-1, Hosts part.** Adopt it together with the
-> Identities part after REQ-01-326. In the writable-field entries above for
-> `host.location`, `host.os_platform`, `host.business_owner`,
-> `host.criticality`, and `host.containment_status`, insert
-> "`string_contract_id=single_line_title_v1`; `clearable=true`;" before
-> "`conflict_resolution_class=atomic_replace`".
->
-> Each binding is optional. Under REQ-01-488 and REQ-01-490, explicit JSON
-> `null` and text that normalizes to empty therefore compare equal and clear the
-> field to authoritative `null` on create, patch, same-field conflict
-> resolution, and clipboard paste; on create the field stays unset.
->
-> Rationale: REQ-01-487 and REQ-01-310 require every human-authored writable
-> string field entry to declare a `string_contract_id`, and these five entries
-> declare none. `single_line_title_v1` keeps the current normalization (Unicode
-> NFC, trimmed Unicode whitespace, interior whitespace preserved, every C0 or C1
-> control rejected), and `task.workstream`, also an optional short label, is
-> bound the same way. Every §18 contract has a length bound, so adoption also
-> limits these fields to the 512 Unicode scalar values of REQ-01-490; today they
-> accept any length.
 
 **REQ-01-324**
 Collection-review wire contract for `host.aliases`:
@@ -7351,24 +7402,18 @@ Verified by: AC-097, AC-118, AC-124..AC-125
 - create-or-upsert reuse on the Identities sheet MUST apply the exact-match precedence in Core 02 §8.2. Suggestion-only candidates allowed by Core 02 §8.3 MUST NOT silently auto-merge or auto-resolve an identity.
 - writable fields:
   - `identity.display_name`: read the canonical identity display field; write target the canonical identity display field on the underlying `identity` record; `entity_binding_mode=entity_origin`; `string_contract_id=display_name_line_v1`; `conflict_resolution_class=atomic_replace`
-  - `identity.upn`: read `upn`; write target the canonical UPN field on the underlying `identity` record; `entity_binding_mode=entity_origin`; `conflict_resolution_class=atomic_replace`
-  - `identity.email`: read `email`; write target the canonical email field on the underlying `identity` record; `entity_binding_mode=entity_origin`; `conflict_resolution_class=atomic_replace`
-  - `identity.sam_account_name`: read `sam_account_name`; write target the canonical `sam_account_name` field on the underlying `identity` record; `entity_binding_mode=entity_origin`; `conflict_resolution_class=atomic_replace`
+  - `identity.upn`: read `upn`; write target the canonical UPN field on the underlying `identity` record; `entity_binding_mode=entity_origin`; `string_contract_id=entity_identifier_text_v1`; `conflict_resolution_class=atomic_replace`
+  - `identity.email`: read `email`; write target the canonical email field on the underlying `identity` record; `entity_binding_mode=entity_origin`; `string_contract_id=email_address_v1` as a required binding: explicit `null`, a value that normalizes to authoritative `null` under that contract, and text that the Core 02 REQ-02-270 `email` normalizer rejects are invalid; `conflict_resolution_class=atomic_replace`
+  - `identity.sam_account_name`: read `sam_account_name`; write target the canonical `sam_account_name` field on the underlying `identity` record; `entity_binding_mode=entity_origin`; `string_contract_id=entity_identifier_text_v1`; `conflict_resolution_class=atomic_replace`
   - `identity.aliases`: read projected `suggestion_only` alias chips; write action upsert or remove `suggestion_only` alias values only; `entity_binding_mode=entity_origin`; `conflict_resolution_class=collection_review`
-  - `identity.privilege_level`: read `privilege_level`; write target the `privilege_level` field on the underlying `identity` record; `conflict_resolution_class=atomic_replace`
-  - `identity.mfa_state`: read `mfa_state`; write target the `mfa_state` field on the underlying `identity` record; `conflict_resolution_class=atomic_replace`
-  - `identity.reset_status`: read `reset_status`; write target the `reset_status` field on the underlying `identity` record; `conflict_resolution_class=atomic_replace`
+  - `identity.privilege_level`: read `privilege_level`; write target the `privilege_level` field on the underlying `identity` record; `string_contract_id=single_line_title_v1`; `clearable=true`; `conflict_resolution_class=atomic_replace`
+  - `identity.mfa_state`: read `mfa_state`; write target the `mfa_state` field on the underlying `identity` record; `string_contract_id=single_line_title_v1`; `clearable=true`; `conflict_resolution_class=atomic_replace`
+  - `identity.reset_status`: read `reset_status`; write target the `reset_status` field on the underlying `identity` record; `string_contract_id=single_line_title_v1`; `clearable=true`; `conflict_resolution_class=atomic_replace`
 - `identity.subject_party_ids`, `identity.responsible_party_ids`, and `identity.observer_party_ids`: default-hidden, writable party-reference collections under REQ-01-327a; `entity_binding_mode=entity_origin`; `conflict_resolution_class=collection_review`.
+- `identity.aad_object_id` and `identity.sid`: default-hidden identifier fields that accept a value on create only and are read-only afterwards; `string_contract_id=entity_identifier_text_v1`.
 - read-only computed fields: `identity.identity_state`, `identity.linked_event_count`, `identity.evidence_count`, `identity.edited_at`, `identity.reusable_identifiers`. `identity.identity_state` MUST be a projection-backed state that uses the exact tokens `stub` and `canonical`.
 Profiles: base
 Verified by: AC-098, AC-118, AC-124..AC-125, AC-362
-
-> **Proposed, not adopted: unit HI-1, Identities part.** Adopt it together with
-> the Hosts part after REQ-01-323. In the writable-field entries above for
-> `identity.privilege_level`, `identity.mfa_state`, and
-> `identity.reset_status`, insert "`string_contract_id=single_line_title_v1`;
-> `clearable=true`;" before "`conflict_resolution_class=atomic_replace`". The
-> clear rule and the rationale are those of the Hosts part.
 
 **REQ-01-327**
 `identity.aliases` MUST use the same `collection_value_v1` item shape, `collection_actions_v1` action vocabulary, and `suggestion_only`-only semantics as `host.aliases`, except the active `field_key` is `identity.aliases`.
@@ -7974,7 +8019,7 @@ Verified by: AC-018, AC-080..AC-084, AC-118, AC-121, AC-124, AC-395, AC-517, AC-
 **REQ-01-335**
 - grid edits to an existing assessment row MUST reject writes to `assessment.subject_ref`, `assessment.subject_type`, `assessment.assessment_state`, `assessment.confidence_score`, `assessment.rationale`, `assessment.assessor`, `assessment.assessed_at`, and `assessment.support_refs`.
 - append-only semantics for semantic assessment fields begin only after a valid first commit satisfying the minimum semantic create set in `REQ-01-332`.
-- an existing-row patch that targets `assessment.support_refs`, which is also the request an inspector or a generated client sends, MUST fail with `400 invalid_mutation_payload`, `error.details.field='assessment.support_refs'`, and `error.details.reason_code='unsupported_field_key'` (REQ-01-310). No conflict token exists for an assessment row, so a conflict-resolution request for one MUST fail at token admission with `400 invalid_mutation_payload` and `error.details.field='conflict_token'` (Core 03 REQ-03-075). The view admits no bulk command (Core 03 §13.3), so a bulk request against it MUST fail with `400 invalid_mutation_payload` before any target is evaluated. Each rejection MUST create no source, link, row-version, change-set, revision, projection, idempotency-success, or collaboration effect.
+- an existing-row patch that targets `assessment.support_refs`, which is also the request an inspector or a generated client sends, MUST fail with `400 invalid_mutation_payload`, `error.details.field='assessment.support_refs'`, and `error.details.reason_code='unsupported_field_key'` (REQ-01-310). No conflict token exists for an assessment row, so a conflict-resolution request for one MUST fail at token admission with `400 invalid_mutation_payload` and `error.details.field='conflict_token'` (Core 03 REQ-03-075). The view admits no bulk command (Core 03 §13.3), so a bulk request against it MUST fail with `400 invalid_mutation_payload` and `error.details.reason_code='unsupported_view_schema'` before any target is evaluated. Each rejection MUST create no source, link, row-version, change-set, revision, projection, idempotency-success, or collaboration effect.
 - delete, restore, rollback, owner-coordinated entity-merge repointing, and incident-bundle reconstruction remain governed by their owner contracts and MUST NOT be exposed or classified as ordinary assessment support-reference mutation.
 Profiles: base
 Verified by: AC-018, AC-080..AC-084, AC-118, AC-121, AC-124, AC-395, AC-518
@@ -11759,12 +11804,26 @@ equal to their creation clocks, as required by the complete source/history
 contract in Core02. A malformed timestamp or reversed collection chronology
 fails `entities.source_identity_admitted`; import MUST NOT repair either clock.
 
+The nine text members of a Host row (`display_name`, `hostname`,
+`aad_device_id`, `fqdn`, `location`, `os_platform`, `business_owner`,
+`criticality` and `containment_status`) and the nine of an Identity row
+(`display_name`, `upn`, `email`, `sam_account_name`, `aad_object_id`, `sid`,
+`privilege_level`, `mfa_state` and `reset_status`) MUST each already be the
+value that admission stores under the string contract REQ-01-323 or REQ-01-326
+binds to the field whose key is the record type and the member name: JSON
+`null`, or non-empty text that the contract admits and leaves unchanged and
+that, for an identifier member, the Core 02 REQ-02-270 normalizer of the
+field's class accepts. `display_name` is never `null`. The rule holds whatever
+the record's state. A member that fails it fails
+`entities.source_identity_admitted`; import MUST NOT trim, compose, clear or
+otherwise repair it.
+
 Entities assigns every semantic defect to exactly one invariant in this
 precedence order:
 
 | Precedence | Invariant ID | Exclusive acceptance rule |
 | ---: | --- | --- |
-| 1 | `entities.source_identity_admitted` | Every path has its exact row shape, every declared stable identity is canonical and unique within that path, timestamps use the declared canonical form, and collection deletion does not predate creation. |
+| 1 | `entities.source_identity_admitted` | Every path has its exact row shape, every declared stable identity is canonical and unique within that path, timestamps use the declared canonical form, collection deletion does not predate creation, and every Host and Identity text member is the value its field's string contract stores. |
 | 2 | `entities.mentions_observational` | Mention source text, locator, type, origin, positive version and ordinal, and observational lifecycle fields use the closed Entities vocabulary. |
 | 3 | `entities.envelope_type_scope` | Every Host and Identity has exactly one same-incident Records envelope of the matching record type, and retained envelope fields agree. |
 | 4 | `entities.resolution_merge_coherent` | Mention resolution tuples and Host/Identity active-or-merged lineage tuples are complete, same-incident, type-correct, and non-self-referential. |
@@ -13371,7 +13430,12 @@ handling that precedes that classification, such as query, body or
 protocol-parameter validation, MAY answer a request with a well-formed
 identifier first; that difference also reveals only the identifier's syntax.
 A `uuid` parameter accepts only the hyphenated
-36-character form, in either case. A parameter whose value is a capability or
+36-character form, in either case.
+A `view_schema_id` parameter accepts only the identifier of a standardized
+current-profile view schema, so a value outside that registry is a malformed
+value of the parameter. The parameter's not-found response is `404`
+`view_schema_not_found` with empty details on every operation that carries it.
+A parameter whose value is a capability or
 selector, such as a handle, upload or conflict token, declares a syntactic
 format only; its semantic checks stay in route handling.
 
@@ -14934,6 +14998,18 @@ Verified by: AC-118, AC-200
 - `null` or normalized-empty input is invalid.
 Profiles: base
 Verified by: AC-118, AC-202
+
+**REQ-01-495a**
+`entity_identifier_text_v1` is the Host and Identity identifier text contract.
+
+- apply the same NFC, trim, interior-whitespace-preservation, and C0/C1-rejection rules as `display_name_line_v1`,
+- enforce a maximum length of 256 Unicode scalar values after normalization,
+- authoritative storage MUST remain the normalized text without case-folding,
+- exact-match comparison, reuse and the active claim MUST use the Core 02 REQ-02-270 normalizer of the field's identifier class, not this contract,
+- text that the REQ-02-270 normalizer of the field's class rejects is invalid,
+- `null` or normalized-empty input is invalid.
+Profiles: base
+Verified by: AC-118
 
 **REQ-01-496**
 `reason_note_v1` is the bounded multiline audit-note contract for optional or required action reasons and other reason-style note fields.

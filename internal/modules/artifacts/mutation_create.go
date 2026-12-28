@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -19,7 +20,7 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 
 func (f *MutationFacade) create(ctx context.Context, command CreateCommand, linkedNoteSourceRecordID *uuid.UUID) (MutationResult, error) {
 	if !command.Admission.valid() {
-		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: "invalid_value"}
+		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: mutationreason.InvalidValue}
 	}
 	request := command.Admission.requestValue()
 	requestHash := command.Admission.requestHash()

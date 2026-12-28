@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
@@ -25,10 +26,10 @@ func admitBody[T any](r *http.Request, decode func(map[string]json.RawMessage) (
 func requireInt64(raw map[string]json.RawMessage, field string, target *int64) *httpapi.APIError {
 	value, ok := raw[field]
 	if !ok {
-		return invalidMutationPayload(field, "missing_required_field")
+		return httpapi.InvalidMutationPayload(field, mutationreason.MissingRequiredField)
 	}
 	if string(value) == "null" || json.Unmarshal(value, target) != nil {
-		return invalidMutationPayload(field, "field_not_nullable")
+		return httpapi.InvalidMutationPayload(field, mutationreason.FieldNotNullable)
 	}
 	return nil
 }
@@ -36,10 +37,10 @@ func requireInt64(raw map[string]json.RawMessage, field string, target *int64) *
 func requireNonEmptyString(raw map[string]json.RawMessage, field string, target *string) *httpapi.APIError {
 	value, ok := raw[field]
 	if !ok {
-		return invalidMutationPayload(field, "missing_required_field")
+		return httpapi.InvalidMutationPayload(field, mutationreason.MissingRequiredField)
 	}
 	if string(value) == "null" || json.Unmarshal(value, target) != nil || strings.TrimSpace(*target) == "" {
-		return invalidMutationPayload(field, "field_not_nullable")
+		return httpapi.InvalidMutationPayload(field, mutationreason.FieldNotNullable)
 	}
 	return nil
 }
@@ -53,11 +54,11 @@ func decodeOptionalReason(value json.RawMessage) (*string, *httpapi.APIError) {
 	}
 	var raw string
 	if err := json.Unmarshal(value, &raw); err != nil {
-		return nil, invalidMutationPayload("reason", "field_not_nullable")
+		return nil, httpapi.InvalidMutationPayload("reason", mutationreason.FieldNotNullable)
 	}
 	reason, ok := fieldnorm.NormalizeReasonNote(raw)
 	if !ok {
-		return nil, invalidMutationPayload("reason", "invalid_value")
+		return nil, httpapi.InvalidMutationPayload("reason", mutationreason.InvalidValue)
 	}
 	if reason == "" {
 		return nil, nil

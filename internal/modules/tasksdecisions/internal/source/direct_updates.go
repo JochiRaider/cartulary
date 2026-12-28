@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
@@ -35,7 +36,7 @@ func ApplyTaskDirectChangeTx(
 ) (bool, error) {
 	query, ok := directUpdateStatement(catalog, "cartulary.view.task_requests.v1", fieldKey)
 	if !ok {
-		return false, &policy.ValidationError{Field: fieldKey, ReasonCode: "unsupported_field_key"}
+		return false, &policy.ValidationError{Field: fieldKey, ReasonCode: mutationreason.UnsupportedFieldKey}
 	}
 	tag, err := tx.Exec(ctx, sqlshape.CommandText(query), recordID, DirectDBValue(value), now.UTC())
 	if err != nil {
@@ -55,7 +56,7 @@ func ApplyDecisionDirectChangeTx(
 ) (bool, error) {
 	query, ok := directUpdateStatement(catalog, "cartulary.view.decisions.v1", fieldKey)
 	if !ok {
-		return false, &policy.ValidationError{Field: fieldKey, ReasonCode: "unsupported_field_key"}
+		return false, &policy.ValidationError{Field: fieldKey, ReasonCode: mutationreason.UnsupportedFieldKey}
 	}
 	tag, err := tx.Exec(ctx, sqlshape.CommandText(query), recordID, DirectDBValue(value), now.UTC())
 	if err != nil {

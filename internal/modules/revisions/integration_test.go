@@ -1101,6 +1101,11 @@ func startReusableServer(t testing.TB, prefix string) (*appserver.Server, *sql.D
 // assessment: one patch mutation on the record whose two values are the
 // record's snapshots, alike except for the subject and the source row's
 // update instant.
+// requireAssessmentRepointMutation requires what a merge retains for one
+// assessment it repointed, read straight after the merge (Core 01 REQ-01-191):
+// one row mutation that names both row versions and holds both snapshots, and
+// one revision at the record's new row version that holds the same two. The
+// snapshots differ in the subject, the row version and the update attribution.
 func requireAssessmentRepointMutation(t testing.TB, db *sql.DB, changeSetID string, assessmentID, loserID, survivorID uuid.UUID, mergedAt time.Time) {
 	t.Helper()
 	var count int
@@ -1110,9 +1115,13 @@ func requireAssessmentRepointMutation(t testing.TB, db *sql.DB, changeSetID stri
 SELECT count(*),
        coalesce(bool_and(
            operation_kind = 'patch'
-           AND before_version_id IS NULL
-           AND after_version_id IS NULL
-           AND before_value - 'source' = after_value - 'source'
+           AND before_version_id = 'assessment:' || $2 || ':' || (before_value -> 'record' ->> 'row_version')
+           AND after_version_id = 'assessment:' || $2 || ':' || (after_value -> 'record' ->> 'row_version')
+           AND (after_value -> 'record' ->> 'row_version')::bigint = (before_value -> 'record' ->> 'row_version')::bigint + 1
+           AND (after_value -> 'record' ->> 'updated_at')::timestamptz = $5
+           AND (before_value -> 'record') - '{row_version,updated_at,updated_by_user_id}'::text[]
+               = (after_value -> 'record') - '{row_version,updated_at,updated_by_user_id}'::text[]
+           AND before_value - '{record,source}'::text[] = after_value - '{record,source}'::text[]
            AND before_value ->> 'snapshot_schema_id' <> ''
            AND before_value -> 'record' ->> 'record_id' = $2
            AND before_value -> 'record' ->> 'record_type' = 'assessment'
@@ -1135,5 +1144,22 @@ SELECT count(*),
 	}
 	if count != 1 || !exact {
 		t.Fatalf("assessment repoint mutation: count=%d exact=%v stored=%s", count, exact, stored.String)
+	}
+	if got := countRows(t, db, `
+SELECT COUNT(*)
+  FROM record_revisions revision
+  JOIN records record ON record.record_id = revision.record_id
+  JOIN change_set_mutations mutation
+    ON mutation.change_set_id = revision.change_set_id
+   AND mutation.target_kind = 'assessment'
+   AND mutation.target_id = revision.record_id::text
+ WHERE revision.change_set_id::text = $1
+   AND revision.record_id::text = $2
+   AND revision.row_version = record.row_version
+   AND revision.row_version = (mutation.after_value -> 'record' ->> 'row_version')::bigint
+   AND revision.before_json = mutation.before_value
+   AND revision.after_json = mutation.after_value
+`, changeSetID, assessmentID.String()); got != 1 {
+		t.Fatalf("the merge left %d revisions of the repointed assessment at its new row version with the mutation's two snapshots, want 1", got)
 	}
 }

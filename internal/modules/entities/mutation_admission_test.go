@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/merge"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
@@ -41,7 +42,7 @@ func TestMergeAndMentionReasonsFollowReasonNoteV1(t *testing.T) {
 			}
 			for _, invalid := range []string{"Ana\u0007Lyst", "Ana\u0085Lyst", "\u000BReason", "Reason\u0085", strings.Repeat("a", 4097)} {
 				_, failure := decode(invalid)
-				if field, _ := failure.Field(); failure.ReasonCode() != mutationadmission.ReasonInvalidValue || field != "reason" {
+				if field, _ := failure.Field(); failure.ReasonCode() != mutationreason.InvalidValue || field != "reason" {
 					t.Fatalf("invalid reason %q: failure=%#v", invalid, failure)
 				}
 			}
@@ -61,7 +62,7 @@ func TestMutationAdmissionContractAndHTTPTranslation(t *testing.T) {
 
 	limit := mutationadmission.NewLimit(
 		"changes",
-		mutationadmission.ReasonChangeCountExceeded,
+		mutationreason.ChangeCountExceeded,
 		33,
 		32,
 		"host.aliases",
@@ -76,11 +77,4 @@ func TestMutationAdmissionContractAndHTTPTranslation(t *testing.T) {
 		apiErr.Details["field_key"] != "host.aliases" {
 		t.Fatalf("translated admission failure = %#v", apiErr)
 	}
-
-	defer func() {
-		if recover() == nil {
-			t.Fatal("unregistered reason did not fail closed")
-		}
-	}()
-	mutationadmission.New("payload", mutationadmission.ReasonCode("unregistered_reason"))
 }

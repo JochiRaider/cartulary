@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/app/importassembly"
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
@@ -227,7 +228,7 @@ func TestAssessmentImportCreateFacadeContract_Integration(t *testing.T) {
 		} {
 			result := runAssessmentImportCreate(t, harness, assessmentImportCase{subjectID: hostID, subjectType: "host", state: "confirmed", rationale: rationale})
 			var validation *assessments.CreateValidationError
-			if !errors.As(result.err, &validation) || validation.Field != "assessment.rationale" || validation.ReasonCode != "invalid_value" {
+			if !errors.As(result.err, &validation) || validation.Field != "assessment.rationale" || validation.ReasonCode != mutationreason.InvalidValue {
 				t.Fatalf("rationale %s: error = %T %v, want invalid_value on assessment.rationale", name, result.err, result.err)
 			}
 		}

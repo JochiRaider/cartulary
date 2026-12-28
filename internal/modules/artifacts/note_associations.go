@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
@@ -172,7 +173,7 @@ func (o *NoteAssociations) noteMutationTargetTx(ctx context.Context, tx pgx.Tx, 
 func (o *NoteAssociations) List(ctx context.Context, request NoteAssociationRead) (NoteAssociationPage, error) {
 	binding, known := noteAssociationBindingFor(request.Kind)
 	if !known || request.Limit < 1 || request.Limit > 500 {
-		return NoteAssociationPage{}, &ValidationError{Field: "kind", ReasonCode: "invalid_value"}
+		return NoteAssociationPage{}, &ValidationError{Field: "kind", ReasonCode: mutationreason.InvalidValue}
 	}
 	tx, err := o.mutations.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -250,7 +251,7 @@ func (o *NoteAssociations) validateCounterpartTx(ctx context.Context, tx pgx.Tx,
 		return recordenvelope.Envelope{}, err
 	}
 	if !known || err != nil || other.IncidentID != note.IncidentID || other.DeletedAt != nil || id == note.RecordID {
-		return recordenvelope.Envelope{}, &ValidationError{Field: "actions", ReasonCode: "invalid_value"}
+		return recordenvelope.Envelope{}, &ValidationError{Field: "actions", ReasonCode: mutationreason.InvalidValue}
 	}
 	// Core 02 REQ-02-273: a merged Host or Identity fails as a soft-deleted
 	// counterpart does.
@@ -259,14 +260,14 @@ func (o *NoteAssociations) validateCounterpartTx(ctx context.Context, tx pgx.Tx,
 		return recordenvelope.Envelope{}, err
 	}
 	if merged {
-		return recordenvelope.Envelope{}, &ValidationError{Field: "actions", ReasonCode: "invalid_value"}
+		return recordenvelope.Envelope{}, &ValidationError{Field: "actions", ReasonCode: mutationreason.InvalidValue}
 	}
 	admitted, err := binding.admitsCounterpartTx(ctx, tx, other)
 	if err != nil {
 		return recordenvelope.Envelope{}, err
 	}
 	if !admitted {
-		return recordenvelope.Envelope{}, &ValidationError{Field: "actions", ReasonCode: "invalid_value"}
+		return recordenvelope.Envelope{}, &ValidationError{Field: "actions", ReasonCode: mutationreason.InvalidValue}
 	}
 	return other, nil
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
 )
 
@@ -37,7 +38,7 @@ type WorkbookConflictTokenAdmission struct {
 func AdmitWorkbookConflictToken(token string, claims WorkbookConflictClaims) (WorkbookConflictTokenAdmission, *mutationadmission.Failure) {
 	if claims.RecordID == uuid.Nil || !isEntityPatchSurface(claims.ViewSchemaID) ||
 		claims.CurrentRowVersion < 1 {
-		return WorkbookConflictTokenAdmission{}, invalidMutationPayload("conflict_token", "invalid_value")
+		return WorkbookConflictTokenAdmission{}, invalidMutationPayload("conflict_token", mutationreason.InvalidValue)
 	}
 	return WorkbookConflictTokenAdmission{token: token, claims: claims}, nil
 }
@@ -49,46 +50,46 @@ func DecodeWorkbookConflictResolveRequest(raw map[string]json.RawMessage, admitt
 	}
 	for field := range raw {
 		if _, ok := allowed[field]; !ok {
-			return WorkbookConflictResolveRequest{}, invalidMutationPayload(field, "unknown_field")
+			return WorkbookConflictResolveRequest{}, invalidMutationPayload(field, mutationreason.UnknownField)
 		}
 	}
 
 	request := WorkbookConflictResolveRequest{ConflictToken: token}
 	if value, ok := raw["conflict_token"]; !ok {
-		return WorkbookConflictResolveRequest{}, invalidMutationPayload("conflict_token", "missing_required_field")
+		return WorkbookConflictResolveRequest{}, invalidMutationPayload("conflict_token", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ConflictToken) != nil || request.ConflictToken != token {
-		return WorkbookConflictResolveRequest{}, invalidMutationPayload("conflict_token", "invalid_value")
+		return WorkbookConflictResolveRequest{}, invalidMutationPayload("conflict_token", mutationreason.InvalidValue)
 	}
 	if value, ok := raw["resolution_kind"]; !ok {
-		return WorkbookConflictResolveRequest{}, invalidMutationPayload("resolution_kind", "missing_required_field")
+		return WorkbookConflictResolveRequest{}, invalidMutationPayload("resolution_kind", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ResolutionKind) != nil {
-		return WorkbookConflictResolveRequest{}, invalidMutationPayload("resolution_kind", "invalid_value")
+		return WorkbookConflictResolveRequest{}, invalidMutationPayload("resolution_kind", mutationreason.InvalidValue)
 	}
 	switch request.ResolutionKind {
 	case "keep_saved", "use_unsaved", "merged_value":
 	default:
-		return WorkbookConflictResolveRequest{}, invalidMutationPayload("resolution_kind", "invalid_value")
+		return WorkbookConflictResolveRequest{}, invalidMutationPayload("resolution_kind", mutationreason.InvalidValue)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
-		return WorkbookConflictResolveRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return WorkbookConflictResolveRequest{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ClientTxnID) != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return WorkbookConflictResolveRequest{}, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return WorkbookConflictResolveRequest{}, invalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 
 	resolvedValue, hasResolvedValue := raw["resolved_value"]
 	if request.ResolutionKind == "keep_saved" {
 		if hasResolvedValue {
-			return WorkbookConflictResolveRequest{}, invalidMutationPayload("resolved_value", "forbidden_field")
+			return WorkbookConflictResolveRequest{}, invalidMutationPayload("resolved_value", mutationreason.ForbiddenField)
 		}
 		return request, nil
 	}
 	if !hasResolvedValue {
-		return WorkbookConflictResolveRequest{}, invalidMutationPayload("resolved_value", "missing_required_field")
+		return WorkbookConflictResolveRequest{}, invalidMutationPayload("resolved_value", mutationreason.MissingRequiredField)
 	}
 
 	descriptor, ok := entityFields.lookup(claims.ViewSchemaID, claims.FieldKey)
 	if !ok || !descriptor.owner.Writable || descriptor.patch == entityFieldPatchNone {
-		return WorkbookConflictResolveRequest{}, invalidMutationPayload("field_key", "unsupported_field_key")
+		return WorkbookConflictResolveRequest{}, invalidMutationPayload("field_key", mutationreason.UnsupportedFieldKey)
 	}
 	change := PatchChange{FieldKey: claims.FieldKey}
 	if descriptor.patch == entityFieldPatchCollection {
@@ -100,7 +101,7 @@ func DecodeWorkbookConflictResolveRequest(raw map[string]json.RawMessage, admitt
 			actions, ok = decodeAliasPatchActionPayload(claims.ViewSchemaID, claims.FieldKey, resolvedValue)
 		}
 		if !ok {
-			return WorkbookConflictResolveRequest{}, invalidMutationPayload(claims.FieldKey, "invalid_value")
+			return WorkbookConflictResolveRequest{}, invalidMutationPayload(claims.FieldKey, mutationreason.InvalidValue)
 		}
 		change.CollectionActions = actions
 		request.CanonicalValue = canonicalCollectionActions(actions)

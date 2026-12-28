@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/identity"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
@@ -47,7 +48,7 @@ func normalizeIndicatorImportField(fieldKey, raw, emptyValuePolicy string) (owne
 func (s *Application) createImportRowTx(ctx context.Context, tx pgx.Tx, command ownerfacade.ImportOwnerCreateCommand) (ownerfacade.ImportOwnerCreateResponse, error) {
 	request := command.Request
 	if request.ActorUserID == uuid.Nil {
-		return ownerfacade.ImportOwnerCreateResponse{}, &IndicatorCreateValidationError{Field: "actor_user_id", ReasonCode: "missing_required_field"}
+		return ownerfacade.ImportOwnerCreateResponse{}, &IndicatorCreateValidationError{Field: "actor_user_id", ReasonCode: mutationreason.MissingRequiredField}
 	}
 	if request.TargetViewSchemaID != ViewSchemaID {
 		return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("indicator import surface %q not mapped", request.TargetViewSchemaID)

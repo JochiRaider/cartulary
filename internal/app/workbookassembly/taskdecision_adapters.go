@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	incidentadmission "github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
@@ -70,7 +71,7 @@ func newTaskDecisionCreateProvider(viewSchemaID string, owner *tasksdecisions.Mu
 		},
 		func(ctx context.Context, command workbook.CreateCommand, request tasksdecisions.CreateRequest) (workbook.MutationOutcome, error) {
 			if command.ViewSchemaID != viewSchemaID || request.ViewSchemaID != viewSchemaID {
-				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id")), nil
+				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId)), nil
 			}
 			result, err := owner.Create(ctx, tasksdecisions.CreateCommand{
 				ActorUserID: command.Actor.ID, IncidentID: command.IncidentID, Request: request,
@@ -135,7 +136,7 @@ func newTaskDecisionConflictProvider(recordType, viewSchemaID string, owner *tas
 	return workbook.NewConflictProvider(
 		func(token string, claims workbook.ConflictClaims) (taskDecisionConflictToken, *workbook.MutationFailure) {
 			if claims.RouteKey != workbookConflictResolveOperation || claims.ViewSchemaID != viewSchemaID {
-				return taskDecisionConflictToken{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
+				return taskDecisionConflictToken{}, workbook.InvalidPayloadFailure("conflict_token", mutationreason.InvalidValue)
 			}
 			ownerClaims := tasksdecisions.ConflictClaims{
 				RecordID: claims.RecordID, ViewSchemaID: claims.ViewSchemaID,
@@ -220,7 +221,7 @@ func taskDecisionMutationFailure(err error, clientTxnID string) (*workbook.Mutat
 	}
 	var collection *links.CollectionValidationError
 	if errors.As(err, &collection) {
-		return workbook.InvalidPayloadFailure(collection.Field, "invalid_value"), true
+		return workbook.InvalidPayloadFailure(collection.Field, mutationreason.InvalidValue), true
 	}
 	var lifecycle *tasksdecisions.LifecycleValidationError
 	if errors.As(err, &lifecycle) {

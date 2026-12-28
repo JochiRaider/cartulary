@@ -50,6 +50,28 @@ func TestParseMentionTargetAcceptsRetainedMention(t *testing.T) {
 	if created, err := parseMentionTarget(creation); err != nil || !created.creation || created.sourceRecordID != sourceID || created.mentionID != mentionID {
 		t.Fatalf("parseMentionTarget(create) = %#v, %v", created, err)
 	}
+	// Only an inverse that restores a resolved Mention leaves a live
+	// resolution: it names the record of the retained before value. The
+	// inverse of a creation deletes the Mention, resolved or not.
+	if identity.restoredResolution != nil {
+		t.Fatalf("restored resolution of an unresolved before value = %v", identity.restoredResolution)
+	}
+	resolvedTo := uuid.New()
+	resolved := maps.Clone(before)
+	resolved["resolution_status"], resolved["resolved_record_id"] = "resolved", resolvedTo.String()
+	resolved["resolved_by_user_id"], resolved["resolved_at"] = uuid.NewString(), "2026-11-11T12:00:00Z"
+	resolved["resolution_method"] = "explicit_resolve_route"
+	unresolve := rollbackcontract.NonRowTarget{
+		TargetKind: "entity_mention", TargetID: mentionID.String(), OperationKind: "patch",
+		BeforeValue: resolved, AfterValue: after,
+	}
+	if restored, err := parseMentionTarget(unresolve); err != nil || restored.restoredResolution == nil || *restored.restoredResolution != resolvedTo {
+		t.Fatalf("restored resolution of a resolved before value = %#v, %v; want %s", restored, err, resolvedTo)
+	}
+	creation.AfterValue = resolved
+	if created, err := parseMentionTarget(creation); err != nil || created.restoredResolution != nil {
+		t.Fatalf("restored resolution of a creation = %#v, %v; want none", created, err)
+	}
 	creation.OperationKind, creation.BeforeValue, creation.AfterValue = "rollback", before, nil
 	if _, err := parseMentionTarget(creation); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
 		t.Fatalf("parseMentionTarget(deleting rollback) error = %v", err)

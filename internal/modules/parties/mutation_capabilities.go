@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
 	partyprojection "github.com/JochiRaider/cartulary/internal/modules/parties/workbookprojection"
@@ -145,7 +146,7 @@ func nilDependency(value any) bool {
 // Workbook chooses the public response.
 type ValidationError struct {
 	Field      string
-	ReasonCode string
+	ReasonCode mutationreason.Reason
 }
 
 // Error returns a fixed message; Field and ReasonCode carry the detail.

@@ -22,23 +22,24 @@ var preResolutionErrorCodes = map[string]struct{}{
 }
 
 // pathParameterFormats are the named formats a path parameter may declare
-// instead of a pattern.
+// instead of a pattern or a closed list.
 var pathParameterFormats = map[string]struct{}{"uuid": {}}
 
 // pathParameterSchemaMembers are the schema members a path parameter may use:
-// a string type, its format or pattern with optional length bounds, and
-// descriptive members.
+// a string type, its format, pattern or closed list (enum), length bounds for
+// a pattern, and descriptive members.
 var pathParameterSchemaMembers = map[string]struct{}{
-	"type": {}, "format": {}, "pattern": {}, "minLength": {}, "maxLength": {},
+	"type": {}, "format": {}, "pattern": {}, "enum": {}, "minLength": {}, "maxLength": {},
 	"description": {}, "title": {}, "example": {}, "examples": {},
 }
 
 // validatePathParameterDeclarations enforces Core 01 REQ-01-707 on the
 // assembled document. Every path placeholder of every operation resolves,
 // directly or through a component, to a parameter whose schema declares the
-// value's format (format uuid, or an anchored pattern that compiles, with
-// optional length bounds) and whose x-cartulary-not-found-code names the code
-// of the response a malformed value receives. That code must be registered,
+// value's format (format uuid, an anchored pattern that compiles, with
+// optional length bounds, or a closed list of distinct non-empty values) and
+// whose x-cartulary-not-found-code names the code of the response a malformed
+// value receives. That code must be registered,
 // must not be a pre-resolution code, and must be declared by the operation's
 // response at the code's registered status. A not-found response that is not
 // a 404 declares its fixed details through x-cartulary-not-found-details.
@@ -182,9 +183,37 @@ func validatePathParameterSchema(document, parameter *orderedValue) error {
 	}
 	format, hasFormat := objectMember(schema, "format")
 	pattern, hasPattern := objectMember(schema, "pattern")
+	list, hasList := objectMember(schema, "enum")
+	declared := 0
+	for _, has := range []bool{hasFormat, hasPattern, hasList} {
+		if has {
+			declared++
+		}
+	}
 	switch {
-	case hasFormat == hasPattern:
-		return errors.New("schema must declare exactly one of format and pattern")
+	case declared != 1:
+		return errors.New("schema must declare exactly one of format, pattern and enum")
+	case hasList:
+		// The list is the whole format, so a length bound would say it twice.
+		for _, name := range []string{"minLength", "maxLength"} {
+			if _, bounded := objectMember(schema, name); bounded {
+				return errors.New("schema enum excludes minLength and maxLength")
+			}
+		}
+		if list.kind != arrayKind || len(list.array) == 0 {
+			return errors.New("schema enum must list at least one value")
+		}
+		listed := make(map[string]struct{}, len(list.array))
+		for _, value := range list.array {
+			if value.kind != stringKind || value.scalar.(string) == "" {
+				return errors.New("schema enum values must be non-empty strings")
+			}
+			text := value.scalar.(string)
+			if _, repeated := listed[text]; repeated {
+				return fmt.Errorf("schema enum repeats %q", text)
+			}
+			listed[text] = struct{}{}
+		}
 	case hasFormat:
 		if format.kind != stringKind {
 			return errors.New("schema format must be a string")

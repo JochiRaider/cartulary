@@ -49,15 +49,15 @@ func TestProductionCompletenessFoundation(t *testing.T) {
 	requireBearerScheme(t, schemes, "credentialBootstrapBearer")
 
 	parameters := fixtureObject(t, components["parameters"], "components.parameters")
-	// S-1089 splits the record, user and view-schema identifiers by owner,
-	// because their not-found responses differ (Core 01 REQ-01-707).
+	// The record and user identifiers are split by owner, because their
+	// not-found responses differ (Core 01 REQ-01-707); the view-schema
+	// identifier has one not-found response and so one component.
 	expectedParameters := []string{
 		"AuthBindingIDPathParameter", "ConflictTokenPathParameter", "EnterpriseBindingUserIDPathParameter",
 		"EvidenceHandleTokenPathParameter", "EvidenceRecordIDPathParameter",
 		"IncidentIDPathParameter", "IndicatorIDPath", "IndicatorListCursor", "IndicatorListLimit",
 		"IndicatorObservationIDPath", "MembershipUserIDPathParameter", "ProviderKeyPathParameter",
-		"RecordIDPathParameter", "UserIDPathParameter", "ViewSchemaDiscoveryIDPathParameter",
-		"ViewSchemaIDPathParameter",
+		"RecordIDPathParameter", "UserIDPathParameter", "ViewSchemaIDPathParameter",
 	}
 	if strings.Join(sortedMapKeysForTest(parameters), "\x00") != strings.Join(expectedParameters, "\x00") {
 		t.Fatalf("shared parameter inventory changed: %#v", sortedMapKeysForTest(parameters))

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
@@ -29,7 +30,7 @@ type NoteAssociationCommand struct {
 func (o *NoteAssociations) Apply(ctx context.Context, command NoteAssociationCommand) (MutationResult, error) {
 	f, a := o.mutations, command.Admission
 	if !a.valid() {
-		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: "invalid_value"}
+		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: mutationreason.InvalidValue}
 	}
 	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{})
 	if err != nil {
@@ -240,7 +241,7 @@ func (o *NoteAssociations) Apply(ctx context.Context, command NoteAssociationCom
 }
 
 func invalidAssociationAction() error {
-	return &ValidationError{Field: "actions", ReasonCode: "invalid_value"}
+	return &ValidationError{Field: "actions", ReasonCode: mutationreason.InvalidValue}
 }
 func (o *NoteAssociations) loadAffectedRowTx(ctx context.Context, tx pgx.Tx, record recordenvelope.Envelope) (map[string]any, error) {
 	if record.RecordType == "evidence" {

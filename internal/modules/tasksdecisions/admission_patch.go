@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -14,37 +15,37 @@ func AdmitPatchJSON(raw map[string]json.RawMessage) (PatchRequest, *AdmissionFai
 	}
 	for key := range raw {
 		if _, admitted := allowed[key]; !admitted {
-			return PatchRequest{}, invalidAdmission(key, "unknown_field")
+			return PatchRequest{}, invalidAdmission(key, mutationreason.UnknownField)
 		}
 	}
 	var request PatchRequest
 	if value, present := raw["view_schema_id"]; !present {
-		return PatchRequest{}, invalidAdmission("view_schema_id", "missing_required_field")
+		return PatchRequest{}, invalidAdmission("view_schema_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ViewSchemaID) != nil || !isMutationView(request.ViewSchemaID) {
-		return PatchRequest{}, invalidAdmission("view_schema_id", "invalid_view_schema_id")
+		return PatchRequest{}, invalidAdmission("view_schema_id", mutationreason.InvalidViewSchemaId)
 	}
 	if value, present := raw["base_row_version"]; !present {
-		return PatchRequest{}, invalidAdmission("base_row_version", "missing_required_field")
+		return PatchRequest{}, invalidAdmission("base_row_version", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.BaseRowVersion) != nil || request.BaseRowVersion < 1 {
-		return PatchRequest{}, invalidAdmission("base_row_version", "invalid_base_row_version")
+		return PatchRequest{}, invalidAdmission("base_row_version", mutationreason.InvalidBaseRowVersion)
 	}
 	if value, present := raw["client_txn_id"]; !present {
-		return PatchRequest{}, invalidAdmission("client_txn_id", "missing_required_field")
+		return PatchRequest{}, invalidAdmission("client_txn_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ClientTxnID) != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return PatchRequest{}, invalidAdmission("client_txn_id", "missing_required_field")
+		return PatchRequest{}, invalidAdmission("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	var rawChanges []json.RawMessage
 	if value, present := raw["changes"]; !present {
-		return PatchRequest{}, invalidAdmission("changes", "missing_required_field")
+		return PatchRequest{}, invalidAdmission("changes", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &rawChanges) != nil {
-		return PatchRequest{}, invalidAdmission("changes", "invalid_value")
+		return PatchRequest{}, invalidAdmission("changes", mutationreason.InvalidValue)
 	}
 	if len(rawChanges) == 0 {
-		return PatchRequest{}, invalidAdmission("changes", "empty_changes")
+		return PatchRequest{}, invalidAdmission("changes", mutationreason.EmptyChanges)
 	}
 	if len(rawChanges) > maxMutationPatchChanges {
 		return PatchRequest{}, invalidCountAdmission(
-			"changes", "change_count_exceeded", len(rawChanges), maxMutationPatchChanges, "",
+			"changes", mutationreason.ChangeCountExceeded, len(rawChanges), maxMutationPatchChanges, "",
 		)
 	}
 	seen := make(map[string]struct{}, len(rawChanges))
@@ -54,7 +55,7 @@ func AdmitPatchJSON(raw map[string]json.RawMessage) (PatchRequest, *AdmissionFai
 			return PatchRequest{}, apiErr
 		}
 		if _, duplicate := seen[change.FieldKey]; duplicate {
-			return PatchRequest{}, invalidAdmission("changes", "duplicate_field_key")
+			return PatchRequest{}, invalidAdmission("changes", mutationreason.DuplicateFieldKey)
 		}
 		seen[change.FieldKey] = struct{}{}
 		request.Changes = append(request.Changes, change)
@@ -68,33 +69,33 @@ func AdmitPatchJSON(raw map[string]json.RawMessage) (PatchRequest, *AdmissionFai
 func decodeMutationPatchChange(viewSchemaID string, raw json.RawMessage) (PatchChange, *AdmissionFailure) {
 	var object map[string]json.RawMessage
 	if json.Unmarshal(raw, &object) != nil {
-		return PatchChange{}, invalidAdmission("changes", "invalid_change")
+		return PatchChange{}, invalidAdmission("changes", mutationreason.InvalidChange)
 	}
 	allowed := map[string]struct{}{"field_key": {}, "value": {}, "action_payload": {}}
 	for key := range object {
 		if _, admitted := allowed[key]; !admitted {
-			return PatchChange{}, invalidAdmission("changes", "unknown_field")
+			return PatchChange{}, invalidAdmission("changes", mutationreason.UnknownField)
 		}
 	}
 	var fieldKey string
 	if value, present := object["field_key"]; !present {
-		return PatchChange{}, invalidAdmission("changes", "missing_field_key")
+		return PatchChange{}, invalidAdmission("changes", mutationreason.MissingFieldKey)
 	} else if json.Unmarshal(value, &fieldKey) != nil {
-		return PatchChange{}, invalidAdmission("field_key", "invalid_value")
+		return PatchChange{}, invalidAdmission("field_key", mutationreason.InvalidValue)
 	}
 	field, ok := viewschema.LookupField(viewSchemaID, fieldKey)
 	if !ok || !field.Writable {
-		return PatchChange{}, invalidAdmission(fieldKey, "unsupported_field_key")
+		return PatchChange{}, invalidAdmission(fieldKey, mutationreason.UnsupportedFieldKey)
 	}
 	value, hasValue := object["value"]
 	actionPayload, hasActionPayload := object["action_payload"]
 	if hasValue == hasActionPayload {
-		return PatchChange{}, invalidAdmission("changes", "invalid_change")
+		return PatchChange{}, invalidAdmission("changes", mutationreason.InvalidChange)
 	}
 	change := PatchChange{FieldKey: fieldKey}
 	if field.ConflictResolutionClass == "collection_review" {
 		if !hasActionPayload {
-			return PatchChange{}, invalidAdmission("action_payload", "missing_required_field")
+			return PatchChange{}, invalidAdmission("action_payload", mutationreason.MissingRequiredField)
 		}
 		payload, apiErr := decodeMutationCollectionPayload(fieldKey, actionPayload)
 		if apiErr != nil {
@@ -104,7 +105,7 @@ func decodeMutationPatchChange(viewSchemaID string, raw json.RawMessage) (PatchC
 		return change, nil
 	}
 	if !hasValue {
-		return PatchChange{}, invalidAdmission("value", "missing_required_field")
+		return PatchChange{}, invalidAdmission("value", mutationreason.MissingRequiredField)
 	}
 	direct, canonical, apiErr := decodeMutationValue(fieldKey, field, value, true)
 	if apiErr != nil {

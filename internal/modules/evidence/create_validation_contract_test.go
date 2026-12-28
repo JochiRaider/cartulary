@@ -80,7 +80,7 @@ func TestEvidenceCreateValidation_AdoptedSignalAndLifecycleMatrix(t *testing.T) 
 			if !errors.As(err, &validationErr) {
 				t.Fatalf("validateCreateParams() error = %v, want ValidationError", err)
 			}
-			if validationErr.ReasonCode != tc.wantReason {
+			if validationErr.ReasonCode.String() != tc.wantReason {
 				t.Fatalf("reason = %q, want %q", validationErr.ReasonCode, tc.wantReason)
 			}
 		})

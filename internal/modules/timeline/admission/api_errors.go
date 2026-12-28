@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -27,7 +28,7 @@ func ClassifyMutationAPIError(err error, context MutationAPIErrorContext) (*http
 
 	switch {
 	case errors.As(err, &invalidCollection):
-		return invalidMutationPayload(invalidCollection.FieldKey, "invalid_value"), true
+		return httpapi.InvalidMutationPayload(invalidCollection.FieldKey, mutationreason.InvalidValue), true
 	case errors.Is(err, authn.ErrClientTxnConflict):
 		return httpapi.ClientTxnConflictError(context.ClientTxnID), true
 	case errors.Is(err, timeline.ErrIncidentClosed):
@@ -43,7 +44,7 @@ func ClassifyMutationAPIError(err error, context MutationAPIErrorContext) (*http
 		// REQ-01-075 requires; a bare sentinel is never a classification.
 		return rowVersionConflictError(rowConflict.Details()), true
 	case errors.Is(err, timeline.ErrProfileVersionExhausted):
-		return invalidMutationPayload("base_profile_version", "invalid_value"), true
+		return httpapi.InvalidMutationPayload("base_profile_version", mutationreason.InvalidValue), true
 	case errors.As(err, &transitionErr):
 		return illegalTransitionError(transitionErr), true
 	case errors.Is(err, timeline.ErrNoEffectiveChange):
@@ -51,7 +52,7 @@ func ClassifyMutationAPIError(err error, context MutationAPIErrorContext) (*http
 		if field == "" {
 			field = "changes"
 		}
-		return invalidMutationPayload(field, "no_effective_change"), true
+		return httpapi.InvalidMutationPayload(field, mutationreason.NoEffectiveChange), true
 	default:
 		return nil, false
 	}
@@ -77,29 +78,6 @@ func sameFieldConflictAPIError(err *timeline.SameFieldConflictError) *httpapi.AP
 		Message:  "same field conflict",
 		Details:  map[string]any{},
 		Conflict: conflict,
-	}
-}
-
-func invalidMutationPayload(field string, reasonCode string) *httpapi.APIError {
-	return invalidMutationPayloadWithDetails(field, reasonCode, nil)
-}
-
-func invalidMutationPayloadWithDetails(field string, reasonCode string, extra map[string]any) *httpapi.APIError {
-	details := map[string]any{}
-	if field != "" {
-		details["field"] = field
-	}
-	if reasonCode != "" {
-		details["reason_code"] = reasonCode
-	}
-	for key, value := range extra {
-		details[key] = value
-	}
-	return &httpapi.APIError{
-		Status:  http.StatusBadRequest,
-		Code:    "invalid_mutation_payload",
-		Message: "invalid mutation payload",
-		Details: details,
 	}
 }
 

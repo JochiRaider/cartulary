@@ -391,7 +391,7 @@ func requireMutationValidation(t testing.TB, err error, field string, reason str
 	t.Helper()
 	var ownerValidation *tasksdecisions.ValidationError
 	if errors.As(err, &ownerValidation) {
-		if ownerValidation.Field != field || ownerValidation.ReasonCode != reason {
+		if ownerValidation.Field != field || ownerValidation.ReasonCode.String() != reason {
 			t.Fatalf("unexpected owner validation error: %#v", ownerValidation)
 		}
 		return

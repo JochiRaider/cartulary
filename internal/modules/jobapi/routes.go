@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -232,19 +233,19 @@ func decodeCancelRequest(raw map[string]json.RawMessage) (cancelRequest, []byte,
 		switch key {
 		case "client_txn_id", "reason":
 		default:
-			return cancelRequest{}, nil, invalidMutationPayload(key, "unknown_field")
+			return cancelRequest{}, nil, httpapi.InvalidMutationPayload(key, mutationreason.UnknownField)
 		}
 	}
 	var request cancelRequest
 	if value, ok := raw["client_txn_id"]; !ok {
-		return cancelRequest{}, nil, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return cancelRequest{}, nil, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	} else if err := json.Unmarshal(value, &request.ClientTxnID); err != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return cancelRequest{}, nil, invalidMutationPayload("client_txn_id", "missing_required_field")
+		return cancelRequest{}, nil, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	if value, ok := raw["reason"]; ok && !bytes.Equal(value, []byte("null")) {
 		var reason string
 		if err := json.Unmarshal(value, &reason); err != nil {
-			return cancelRequest{}, nil, invalidMutationPayload("reason", "invalid_value")
+			return cancelRequest{}, nil, httpapi.InvalidMutationPayload("reason", mutationreason.InvalidValue)
 		}
 		request.Reason = &reason
 	}
@@ -259,14 +260,6 @@ func decodeCancelRequest(raw map[string]json.RawMessage) (cancelRequest, []byte,
 		return cancelRequest{}, nil, internalAPIError(err)
 	}
 	return request, normalized, nil
-}
-
-func invalidMutationPayload(field string, reasonCode string) *httpapi.APIError {
-	details := map[string]any{"reason_code": reasonCode}
-	if field != "" {
-		details["field"] = field
-	}
-	return &httpapi.APIError{Status: http.StatusBadRequest, Code: "invalid_mutation_payload", Details: details}
 }
 
 func jobNotFoundError() *httpapi.APIError {

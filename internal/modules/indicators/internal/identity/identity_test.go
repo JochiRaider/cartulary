@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 
 	"errors"
@@ -152,7 +153,7 @@ func assertValidationField(t testing.TB, input Input, wantFields ...string) {
 		t.Fatalf("validation = %#v, want ValidationError", err)
 	}
 	for _, want := range wantFields {
-		if validation.Field == want && validation.ReasonCode == "invalid_value" {
+		if validation.Field == want && validation.ReasonCode == mutationreason.InvalidValue {
 			return
 		}
 	}

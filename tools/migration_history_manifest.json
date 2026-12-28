@@ -368,6 +368,12 @@
       "filename": "00061_assessments_runtime_delete_grant.sql",
       "sha256": "b5fd29ef3c2ee8fd8d3e7819f01de0c5414cc6383cd618355dc6e66c8228183c",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 62,
+      "filename": "00062_record_identity_key_single_index.sql",
+      "sha256": "65f0c3719171b0a86c1366b01c75ba4cabdfb4cc4e1e0cbd8266ec9e0c05d3ab",
+      "historical_phase_shaped": false
     }
   ]
 }

@@ -67,6 +67,44 @@ func TestRollbackPlannerBuildsExplicitDeterministicPlan_Unit(t *testing.T) {
 		return uuid.MustParse(fmt.Sprintf("00000000-0000-4000-8000-%012d", 100+n))
 	}
 
+	t.Run("the first mutation of a target decides its live references", func(t *testing.T) {
+		// A whole change set reverses its latest mutation first, so the
+		// inverse of a target's first mutation is the last one applied to it.
+		// Here a link is created and then deleted, a mention is un-resolved
+		// and then resolved elsewhere, and a second link is deleted once.
+		host, other, event := record(1), record(2), record(3)
+		mutation := func(sequence int, kind, id string) rollbackMutationTarget {
+			return rollbackMutationTarget{SequenceNo: sequence, TargetKind: kind, TargetID: id}
+		}
+		leaves := func(records ...uuid.UUID) rollbackDescription {
+			return rollbackDescription{descriptor: rollbackcontract.TargetDescriptor{LiveReferenceRecordIDs: records}}
+		}
+		mutations := []rollbackMutationTarget{
+			mutation(1, "record_link", "created-then-deleted"), mutation(2, "entity_mention", "mention"),
+			mutation(3, "record_link", "created-then-deleted"), mutation(4, "entity_mention", "mention"),
+			mutation(5, "record_link", "deleted"), mutation(6, "host", host.String()),
+		}
+		descriptions := []rollbackDescription{
+			leaves(), leaves(host),
+			leaves(event, other), leaves(other),
+			leaves(event, host), {},
+		}
+		if got := finalLiveReferences(mutations, descriptions); !reflect.DeepEqual(got, []uuid.UUID{host, event}) {
+			t.Fatalf("live references of the whole rollback = %v, want %v", got, []uuid.UUID{host, event})
+		}
+		if got := finalLiveReferences(mutations[:1], descriptions[:1]); len(got) != 0 {
+			t.Fatalf("live references of an inverse that leaves none = %v", got)
+		}
+		// A single entry is reversed with the companions its owner names.
+		// Each companion's description is found by its place in the change
+		// set, and a mutation that no owner described leaves nothing.
+		companions := []rollbackMutationTarget{mutations[4], mutation(9, "host", other.String()), mutations[1]}
+		described := descriptionsOf(companions, mutations, descriptions)
+		if got := finalLiveReferences(append([]rollbackMutationTarget{mutations[2]}, companions...), append([]rollbackDescription{descriptions[2]}, described...)); !reflect.DeepEqual(got, []uuid.UUID{host, other, event}) {
+			t.Fatalf("live references of an entry and its companions = %v, want %v", got, []uuid.UUID{host, other, event})
+		}
+	})
+
 	t.Run("interleaved rows and collection steps share rounds", func(t *testing.T) {
 		// A paste appends each row's mutation and then its collection
 		// mutations; rollback reverses that interleaved order.

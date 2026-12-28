@@ -1117,7 +1117,7 @@ func requireMutationValidation(t testing.TB, outcome workbook.MutationOutcome, e
 		t.Fatal("expected rejected mutation")
 	}
 	gotField, gotReason, ok := failure.InvalidPayloadDetail()
-	if !ok || gotField != field || gotReason != reason {
+	if !ok || gotField != field || gotReason.String() != reason {
 		t.Fatalf("unexpected validation failure: kind=%q field=%q reason=%q", failure.Kind(), gotField, gotReason)
 	}
 }

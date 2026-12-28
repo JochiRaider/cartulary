@@ -41,7 +41,7 @@ func TestNormalizationCorpus(t *testing.T) {
 			t.Parallel()
 			value, admissionErr := policy.Admit(testCase.FieldKey, testCase.Input)
 			if !testCase.Accepted {
-				if admissionErr == nil || admissionErr.ReasonCode != testCase.ReasonCode {
+				if admissionErr == nil || admissionErr.ReasonCode.String() != testCase.ReasonCode {
 					t.Fatalf("admission error = %#v, want reason %q", admissionErr, testCase.ReasonCode)
 				}
 				return

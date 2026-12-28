@@ -78,7 +78,7 @@
     "/api/v1/view-schemas/{view_schema_id}": {
       "parameters": [
         {
-          "$ref": "#/components/parameters/ViewSchemaDiscoveryIDPathParameter"
+          "$ref": "#/components/parameters/ViewSchemaIDPathParameter"
         }
       ],
       "get": {
@@ -828,19 +828,6 @@
           "data",
           "meta"
         ]
-      }
-    },
-    "parameters": {
-      "ViewSchemaDiscoveryIDPathParameter": {
-        "name": "view_schema_id",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*\\.v[1-9][0-9]*$",
-          "maxLength": 128
-        },
-        "x-cartulary-not-found-code": "view_schema_not_found"
       }
     }
   }

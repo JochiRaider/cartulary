@@ -2,6 +2,7 @@ package tasksdecisions
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/linkfacts"
@@ -36,7 +37,7 @@ func NewRevisionContribution(linkFacts LinkFactsCapability, fieldReferences Fiel
 	for _, recordType := range []string{"task_request", "decision"} {
 		surface, ok := catalog.SurfaceByRecordType(recordType)
 		if !ok {
-			return revisions.ProviderContribution{}, &ValidationError{Field: "record_type", ReasonCode: "unknown_record_type"}
+			return revisions.ProviderContribution{}, fmt.Errorf("tasks/decisions: source catalog lacks record type %q", recordType)
 		}
 		record := revisions.RecordProviderContribution{
 			SourceOwnerModule: revisions.SourceOwnerTasksDecisions,
@@ -58,7 +59,7 @@ func NewRevisionContribution(linkFacts LinkFactsCapability, fieldReferences Fiel
 			record.ValidateSnapshotSource = deleterestore.ValidateDecisionSnapshotSource
 			record.RowRollbackProvider = taskdecisionrollback.NewDecisionProvider(linkFacts)
 		default:
-			return revisions.ProviderContribution{}, &ValidationError{Field: "record_type", ReasonCode: "unknown_record_type"}
+			return revisions.ProviderContribution{}, fmt.Errorf("tasks/decisions: no rollback provider for record type %q", surface.RecordType)
 		}
 		records = append(records, record)
 	}

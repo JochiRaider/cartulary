@@ -77,7 +77,14 @@ type RecordProviderContribution struct {
 	DeleteRestoreSource deleterestorecontract.DeleteRestoreSource
 	RowRollbackProvider rollbackcontract.RowSourceProvider
 	WholeRowRestore     WholeRowRestore
-	RecordViewRoutes    []RecordViewRouteContribution
+	// ChangeSetBoundMembers names the members of the record type's snapshot
+	// source whose values change only with the whole change set that changed
+	// them. A change set that changed one on any record reverses in no smaller
+	// scope, and a whole-row restore reaches no revision that holds another
+	// value for one than the record's newest revision. Most record types bind
+	// none.
+	ChangeSetBoundMembers []string
+	RecordViewRoutes      []RecordViewRouteContribution
 }
 
 type NonRowProviderContribution struct {

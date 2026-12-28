@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
 )
@@ -15,7 +16,7 @@ import (
 func TouchSourceRowTx(ctx context.Context, tx pgx.Tx, catalog *sourcecatalog.Catalog, viewSchemaID string, recordID uuid.UUID, now time.Time) error {
 	surface, ok := catalog.SurfaceByViewID(viewSchemaID)
 	if !ok {
-		return &policy.ValidationError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
+		return &policy.ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
 	}
 	var query string
 	switch surface.SourceTable {
@@ -24,7 +25,7 @@ func TouchSourceRowTx(ctx context.Context, tx pgx.Tx, catalog *sourcecatalog.Cat
 	case "decisions":
 		query = "UPDATE decisions SET updated_at = $2 WHERE record_id = $1"
 	default:
-		return &policy.ValidationError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
+		return &policy.ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
 	}
 	if _, err := tx.Exec(ctx, query, recordID, now); err != nil {
 		return fmt.Errorf("touch Tasks/Decisions source row: %w", err)
@@ -46,7 +47,7 @@ func NormalizeTaskLifecycleTx(
 		return false, err
 	}
 	if !policy.ValidTaskStatus(after.Status) {
-		return false, &policy.ValidationError{Field: "task.status", ReasonCode: "invalid_value"}
+		return false, &policy.ValidationError{Field: "task.status", ReasonCode: mutationreason.InvalidValue}
 	}
 	if before.Status != after.Status && !policy.ValidTaskTransition(before.Status, after.Status) {
 		return false, &policy.LifecycleValidationError{

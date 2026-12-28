@@ -4522,10 +4522,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
-      "fingerprint": "24ff8f52b67243838b0a77704c8a4007489d490d864125e4c3de15717f12eaa8",
+      "fingerprint": "ad935e65db10bbc5e181dc4c65f378ee7e639ba5873b39812e0fc1441466c7e6",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
+      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). REQ-01-707: the 404 also declares view_schema_not_found, the not-found response of the view_schema_id path parameter."
     },
     {
       "fingerprint": "2fcf31b45e4b9f4896981e7571de98ee3738e7678b2781a5395db8426deca31a",
@@ -4552,10 +4552,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
-      "fingerprint": "20cbec4f542d180e1b5f410577ed1729e399198bdbec7f4f636fc95f229ada64",
+      "fingerprint": "fe5fb0eedfb56fd92dbe33e62b293b4b27010626628e63b259773e972e9e2a0d",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
+      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). REQ-01-707: the 404 also declares view_schema_not_found, the not-found response of the view_schema_id path parameter."
     },
     {
       "fingerprint": "aaac4864edbbddd218366dd6217118d58486e27375b074c81bfd841f2a685779",
@@ -4564,10 +4564,10 @@
       "rationale": "Declare the error codes this response can emit (REQ-01-702). S-1069 (REQ-01-702): pasteWorkbookClipboard 409 also declares entity_match_conflict, illegal_transition, incident_closed, row_version_conflict, which its handler emits: entity_match_conflict when submitted Host or Identity identifiers match active claims on more than one record (REQ-02-270); illegal_transition when the record lifecycle does not admit the action; incident_closed when the incident is closed (REQ-01-590, REQ-01-591); row_version_conflict when the base row version is stale. Core 02 REQ-02-277 (G-14): it also declares reversible_change_set_limit_exceeded, which the route answers when the request would commit a reversible change set above the safety ceiling; nothing is committed."
     },
     {
-      "fingerprint": "e5ee9948388f0b91ac16db069f74e15936189247c4c17d270930c03df4c6512d",
+      "fingerprint": "9e4da43436ee6d9ba5ca756b8cd8e044603658caf531ca3992c6e189e6ffd669",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Adopted bounded locator: read-only standardized view location, disjoint non-disclosing outcomes and ordinary query cursors; source write contracts are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): locateWorkbookViewRecord 400 also declares invalid_view_query, which its handler emits: invalid_view_query when the locate query is invalid for the view. locateWorkbookViewRecord 404 also declares incident_not_found, which its handler emits: incident_not_found when the incident is missing or the caller is not a member, which is concealed as not found. S-1101 (REQ-01-702): locateWorkbookViewRecord declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Adopted bounded locator: read-only standardized view location, disjoint non-disclosing outcomes and ordinary query cursors; source write contracts are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): locateWorkbookViewRecord 400 also declares invalid_view_query, which its handler emits: invalid_view_query when the locate query is invalid for the view. locateWorkbookViewRecord 404 also declares incident_not_found, which its handler emits: incident_not_found when the incident is missing or the caller is not a member, which is concealed as not found. S-1101 (REQ-01-702): locateWorkbookViewRecord declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. REQ-01-707: locateWorkbookViewRecord 404 also declares view_schema_not_found, the not-found response of the view_schema_id path parameter."
     },
     {
       "fingerprint": "92da9bd0c05c7126dd2c5373440543dcf06151951a41ed1a0c7554fbf03b3405",
@@ -4582,10 +4582,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
-      "fingerprint": "46f058bcdfeb2be19879e70717b98b396413d1ea047d857d9dd77e412110f744",
+      "fingerprint": "a66400c56098dceec4ec3349e34b1e13e6daf46b8fbbed3e113f324a0c10c657",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
+      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). REQ-01-707: the 404 also declares view_schema_not_found, the not-found response of the view_schema_id path parameter."
     },
     {
       "fingerprint": "c23c758aef6e2cbfa6ca0be26185d40b2469d8da4b699a58955dd7ccb7d2da6b",
@@ -4612,10 +4612,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
-      "fingerprint": "5b3e2b67a62d5c51e2b40a7277f5141a6067da08711c31fabf74cc2a65b630a7",
+      "fingerprint": "6a52b5481b5044c94932184f063f65566395dc7474c38232e7563dd3bf7a1b3d",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
+      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). REQ-01-707: the 404 also declares view_schema_not_found, the not-found response of the view_schema_id path parameter."
     },
     {
       "fingerprint": "81b6a22f09f5e5faece8c7ffd1ab0841f334b8b5642982be269beeec309bab2c",
@@ -5902,28 +5902,16 @@
       "rationale": "S-1089 (REQ-01-707): shared path parameter UserIDPathParameter declares not-found code user_not_found, which every operation that uses it declares and returns for a missing resource; a malformed value receives the same response."
     },
     {
-      "fingerprint": "602d32edddbf548f06bae4cf0c0ba4987cfc302129f4db6338df595dcc669638",
-      "classification": "additive",
-      "owner_id": "platform.viewschema",
-      "rationale": "S-1089 (REQ-01-707): ViewSchemaDiscoveryIDPathParameter is the platform.viewschema path parameter for operations whose missing view_schema_id receives view_schema_not_found; the shared component it splits from declares a different not-found code, and a component parameter may be shared only by operations with the same not-found response. view_schema_id: pattern ^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*\\.v[1-9][0-9]*$ (length 0..128), not found view_schema_not_found."
-    },
-    {
-      "fingerprint": "dadbe26489b82b454121339a2613c605b89ea11a72ed07f15714b8891406c953",
+      "fingerprint": "2c559c819639ee83383686a7860b54222bfce4424e9de676e351e2e602f40e88",
       "classification": "breaking",
       "owner_id": "platform.openapi",
-      "rationale": "S-1089 (REQ-01-707, S-1089 decisions 3 and 5): shared path parameter ViewSchemaIDPathParameter declares the syntactic format {\"maxLength\": 128, \"pattern\": \"^[a-z][a-z0-9_]*(\\\\.[a-z][a-z0-9_]*)*\\\\.v[1-9][0-9]*$\"}; adding maxLength narrows the admitted values, so it is breaking. Every value the server issues or accepts as an identifier already satisfies it."
+      "rationale": "REQ-01-707: shared path parameter ViewSchemaIDPathParameter declares, as the format of view_schema_id, the closed list of the standardized current-profile view schemas, so a value outside that registry is a malformed value of the parameter. Adding enum narrows the admitted values, so it is breaking. Every view schema identifier the server issues is in the list."
     },
     {
-      "fingerprint": "8a91581d45199528f3319cac7d2f12a887634ac56f508bc163db9d6211f595eb",
-      "classification": "breaking",
-      "owner_id": "platform.openapi",
-      "rationale": "S-1089 (REQ-01-707, S-1089 decisions 3 and 5): shared path parameter ViewSchemaIDPathParameter declares the syntactic format {\"maxLength\": 128, \"pattern\": \"^[a-z][a-z0-9_]*(\\\\.[a-z][a-z0-9_]*)*\\\\.v[1-9][0-9]*$\"}; adding pattern narrows the admitted values, so it is breaking. Every value the server issues or accepts as an identifier already satisfies it."
-    },
-    {
-      "fingerprint": "ce24aaab54d34d11af33003ae5f9caaa24d1acc8fdd7dc2bca721268a54953a1",
+      "fingerprint": "c7451fd67b27403ff75330cacc72f5062b410666c2b04a29f668b5eab30fae4b",
       "classification": "additive",
       "owner_id": "platform.openapi",
-      "rationale": "S-1089 (REQ-01-707): shared path parameter ViewSchemaIDPathParameter declares not-found code incident_not_found, which every operation that uses it declares and returns for a missing resource; a malformed value receives the same response."
+      "rationale": "REQ-01-707: shared path parameter ViewSchemaIDPathParameter declares not-found code view_schema_not_found, which every operation that carries the parameter declares: the view query, locate, row create, clipboard paste and bulk mutation operations and the view-schema discovery read. A value outside the declared list receives that response with empty details."
     },
     {
       "fingerprint": "4d37e9cb8d5ac707dbd8a73638b18e0af6579a039881bb1a633fc38a2e45d6ea",
@@ -6146,12 +6134,6 @@
       "classification": "breaking",
       "owner_id": "module.auth",
       "rationale": "S-1089 (REQ-01-707): rotateEnterpriseAuthBinding (/api/v1/users/{user_id}/auth-bindings/{auth_binding_id}/rotate) declares, on its path item, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: user_id: format uuid, not found auth_binding_not_found; auth_binding_id: format uuid, not found auth_binding_not_found. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
-    },
-    {
-      "fingerprint": "db23facbe58a11c714a1a29c8bd2886e01c433eb9258adfac827d6c02d85f75b",
-      "classification": "breaking",
-      "owner_id": "platform.viewschema",
-      "rationale": "S-1089 (REQ-01-707): getViewSchema (/api/v1/view-schemas/{view_schema_id}) declares, on its path item, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: view_schema_id: pattern ^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*\\.v[1-9][0-9]*$ (length 0..128), not found view_schema_not_found. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
     },
     {
       "fingerprint": "6448726378a5689c9c2766056655fd64337fe40f4291092cfde30f9062f5b580",

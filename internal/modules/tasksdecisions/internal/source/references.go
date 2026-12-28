@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/referencefacts"
 )
@@ -25,7 +26,7 @@ SELECT EXISTS (
 		return &Error{Operation: "validate member user reference", Err: err}
 	}
 	if !exists {
-		return &policy.ValidationError{Field: field, ReasonCode: "invalid_value"}
+		return &policy.ValidationError{Field: field, ReasonCode: mutationreason.InvalidValue}
 	}
 	return nil
 }
@@ -44,7 +45,7 @@ func ValidateTargetRecordTx(
 		return &Error{Operation: "validate record reference", Err: err}
 	}
 	if !valid {
-		return &policy.ValidationError{Field: field, ReasonCode: "invalid_value"}
+		return &policy.ValidationError{Field: field, ReasonCode: mutationreason.InvalidValue}
 	}
 	return nil
 }

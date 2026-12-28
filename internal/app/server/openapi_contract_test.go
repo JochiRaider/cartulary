@@ -172,9 +172,9 @@ func requireDeclaredErrorCodes(t *testing.T, descriptor httpapi.ContractOperatio
 }
 
 // requirePathParameters covers REQ-01-707: the runtime catalog projects, in
-// template order, each path placeholder's declared format or pattern, length
-// bounds and not-found response, exactly as the OpenAPI document declares
-// them. The not-found code is registered and declared at its status.
+// template order, each path placeholder's declared format, pattern or closed
+// list, length bounds and not-found response, exactly as the OpenAPI document
+// declares them. The not-found code is registered and declared at its status.
 func requirePathParameters(t *testing.T, descriptor httpapi.ContractOperation, pathItem, operation, responses, components map[string]any) {
 	t.Helper()
 	componentParameters, _ := components["parameters"].(map[string]any)
@@ -219,8 +219,19 @@ func requirePathParameters(t *testing.T, descriptor httpapi.ContractOperation, p
 		if bound, ok := schema["maxLength"].(float64); ok {
 			projection.MaxLength = int(bound)
 		}
-		if (projection.Format == "") == (projection.Pattern == "") || projection.NotFoundCode == "" {
-			t.Fatalf("%s path parameter %s must declare one format or pattern and a not-found code", descriptor.OperationID, name)
+		if listed, ok := schema["enum"].([]any); ok {
+			for _, value := range listed {
+				projection.Enum = append(projection.Enum, openAPIString(value))
+			}
+		}
+		declaredFormats := 0
+		for _, declares := range []bool{projection.Format != "", projection.Pattern != "", len(projection.Enum) != 0} {
+			if declares {
+				declaredFormats++
+			}
+		}
+		if declaredFormats != 1 || projection.NotFoundCode == "" {
+			t.Fatalf("%s path parameter %s must declare one format, pattern or closed list and a not-found code", descriptor.OperationID, name)
 		}
 		for key, raw := range responses {
 			status, err := strconv.Atoi(key)

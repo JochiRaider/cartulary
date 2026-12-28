@@ -3,6 +3,7 @@ package merge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -10,7 +11,6 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
-	"github.com/JochiRaider/cartulary/internal/modules/entities/projectionports"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -18,15 +18,13 @@ import (
 )
 
 type entityStorePorts struct {
-	assessments    AssessmentEffectsPort
-	mentions       entityMentionPort
-	records        entityRecordPort
-	revisions      entityRevisionPort
-	links          LinkEffectsPort
-	projections    projectionports.MutationRows
-	timeline       TimelineEffectsPort
-	collaboration  collaboration.RecordChangedAppender
-	referenceScope ReferenceScopePort
+	assessments   AssessmentEffectsPort
+	mentions      entityMentionPort
+	records       entityRecordPort
+	revisions     entityRevisionPort
+	effects       RecordEffectsPort
+	links         LinkEffectsPort
+	collaboration collaboration.RecordChangedAppender
 }
 
 type entityRecordPort interface {
@@ -63,14 +61,13 @@ type AssessmentRepointCommand struct {
 	Now                time.Time
 }
 
-// AssessmentMutation is one repointed assessment. Merge history retains it
-// as the record's two snapshots, so it carries no row values.
+// AssessmentMutation names one repointed assessment. Its owner writes the
+// source only. Revisions commits the record, and merge history retains it as
+// the record's two snapshots, so it carries no row values.
 type AssessmentMutation struct {
-	TargetKind     string
-	TargetID       string
-	OperationKind  string
-	BeforeSnapshot *revisions.RecordSnapshot
-	AfterSnapshot  *revisions.RecordSnapshot
+	TargetKind    string
+	TargetID      string
+	OperationKind string
 }
 
 type AssessmentRepointResult struct {
@@ -92,7 +89,7 @@ type AssessmentEffectsPort interface {
 }
 
 type entityMentionPort interface {
-	RepointMergedMentionsTx(context.Context, pgx.Tx, uuid.UUID, string, uuid.UUID, uuid.UUID, uuid.UUID, time.Time) ([]mergeMutation, int, map[uuid.UUID][]string, error)
+	RepointMergedMentionsTx(context.Context, pgx.Tx, uuid.UUID, string, uuid.UUID, uuid.UUID, uuid.UUID, time.Time) ([]mergeMutation, int, error)
 }
 
 type entityChangeSetParams struct {
@@ -139,15 +136,10 @@ func (e *entityRecordLockedError) Error() string {
 	return "entities: record envelope locked"
 }
 
-func newEntityStorePorts(
-	pool dbport.DB,
-	appender *revisions.Appender,
-	projectionRows projectionports.MutationRows,
-) entityStorePorts {
+func newEntityStorePorts(pool dbport.DB, appender *revisions.Appender) entityStorePorts {
 	return entityStorePorts{
-		records:     entityRecordAdapter{store: records.NewStore(pool)},
-		revisions:   entityRevisionAdapter{appender: appender},
-		projections: projectionRows,
+		records:   entityRecordAdapter{store: records.NewStore(pool)},
+		revisions: entityRevisionAdapter{appender: appender},
 	}
 }
 
@@ -222,21 +214,41 @@ func mergeMutationsFromAssessmentMutations(mutations []AssessmentMutation) []mer
 	result := make([]mergeMutation, 0, len(mutations))
 	for _, mutation := range mutations {
 		result = append(result, mergeMutation{
-			TargetKind:     mutation.TargetKind,
-			TargetID:       mutation.TargetID,
-			OperationKind:  mutation.OperationKind,
-			BeforeSnapshot: mutation.BeforeSnapshot,
-			AfterSnapshot:  mutation.AfterSnapshot,
+			TargetKind:    mutation.TargetKind,
+			TargetID:      mutation.TargetID,
+			OperationKind: mutation.OperationKind,
 		})
 	}
 	return result
+}
+
+// completeAffectedMutations gives each record that Revisions committed for
+// the merge its mutation entry's two snapshots and version identifiers. The
+// merge names those records before its first write and their owner names the
+// ones it wrote; the two sets are one under the merge's locks.
+func completeAffectedMutations(mutations []mergeMutation, affected map[uuid.UUID]revisions.AffectedRecordChange) error {
+	if len(mutations) != len(affected) {
+		return fmt.Errorf("merge committed %d records beside its own, their owner wrote %d", len(affected), len(mutations))
+	}
+	for index := range mutations {
+		recordID, err := uuid.Parse(mutations[index].TargetID)
+		change, committed := affected[recordID]
+		if err != nil || !committed {
+			return fmt.Errorf("merge did not commit the %s its owner wrote: %q", mutations[index].TargetKind, mutations[index].TargetID)
+		}
+		beforeVersionID := entityVersionID(mutations[index].TargetKind, recordID, change.BeforeRowVersion)
+		afterVersionID := entityVersionID(mutations[index].TargetKind, recordID, change.RowVersion)
+		mutations[index].BeforeVersionID, mutations[index].AfterVersionID = &beforeVersionID, &afterVersionID
+		mutations[index].BeforeSnapshot, mutations[index].AfterSnapshot = &change.BeforeSnapshot, &change.AfterSnapshot
+	}
+	return nil
 }
 
 type entityMentionAdapter struct {
 	store MentionEffectsPort
 }
 
-func (a entityMentionAdapter) RepointMergedMentionsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordType string, survivorRecordID uuid.UUID, loserRecordID uuid.UUID, actorUserID uuid.UUID, now time.Time) ([]mergeMutation, int, map[uuid.UUID][]string, error) {
+func (a entityMentionAdapter) RepointMergedMentionsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordType string, survivorRecordID uuid.UUID, loserRecordID uuid.UUID, actorUserID uuid.UUID, now time.Time) ([]mergeMutation, int, error) {
 	result, err := a.store.RepointMergedMentionsTx(ctx, tx, mentions.RepointMergedMentionsCommand{
 		IncidentID:       incidentID,
 		EntityType:       recordType,
@@ -246,9 +258,9 @@ func (a entityMentionAdapter) RepointMergedMentionsTx(ctx context.Context, tx pg
 		Now:              now,
 	})
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, err
 	}
-	return mergeMutationsFromMentionMutations(result.Mutations), result.RepointedCount, result.TimelineInvalidations, nil
+	return mergeMutationsFromMentionMutations(result.Mutations), result.RepointedCount, nil
 }
 
 func mergeMutationsFromMentionMutations(mutations []mentions.MergeMutation) []mergeMutation {

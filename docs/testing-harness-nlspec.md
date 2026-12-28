@@ -14597,7 +14597,12 @@ Collectors MUST NOT publish a complete source set after partial admission.
 Authored, generated and support scopes retain their separate authority; incidental
 directory names MUST NOT silently exclude otherwise in-scope executable source.
 Generated executable dependencies and foreign-library boundaries MUST have explicit
-dispositions. Test/support scopes remain separate. Provider source coverage MUST
+dispositions. Test/support scopes remain separate. A `sql_table_access` rule that
+declares test grants (amended 2026-12-28, TH-1) binds the test-support files inside
+its scan scope: their SQL is analyzed as production SQL is, and an access outside
+the rule's test grants fails the check. A rule that declares none binds production
+source only, and Go test files are outside every `sql_table_access` rule. Provider
+source coverage MUST
 not be satisfied solely by projection storage declarations. Policies MUST preserve
 consumer-specific authority through shared dependencies and reject stale grants.
 Equivalent allowed file renames and splits MUST produce equivalent decisions in

@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/app/workbookassembly"
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
@@ -340,7 +341,7 @@ func TestNoteAssociationResource(t *testing.T) {
 			t.Fatal(err)
 		}
 		var invalid *artifacts.ValidationError
-		if _, err := apply("keep-deleted", 1, imported); !errors.As(err, &invalid) || invalid.Field != "actions" || invalid.ReasonCode != "invalid_value" {
+		if _, err := apply("keep-deleted", 1, imported); !errors.As(err, &invalid) || invalid.Field != "actions" || invalid.ReasonCode != mutationreason.InvalidValue {
 			t.Fatalf("add naming a deleted counterpart = %v, want an actions validation error", err)
 		}
 		if state() != before {

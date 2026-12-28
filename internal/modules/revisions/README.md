@@ -23,6 +23,12 @@ responsibility below.
   the admitted-record-type catalog (Core 01 REQ-01-650).
 - Rollback planning and transaction coordination for the `history_entry`,
   `change_set` and `row_restore` targets.
+- The record bookkeeping that delete, restore and rollback share, offered to a
+  source owner's own multi-record route as `OperationEffects`
+  ([`operation_effects.go`](operation_effects.go)): the refresh scope, the
+  commit of each record the route changes beside its primary ones, the
+  projection refresh and the publication of dependents. The entity merge is the
+  one route that uses it.
 - Revisions-private conflict facts, revision-window reads and conflict tokens
   ([`conflicts`](conflicts)).
 - The history participant in Incident Bundle export and import, and the
@@ -92,8 +98,9 @@ A source owner returns one `ProviderContribution` that names its
 | `HistoryProjector` | `historycontract.Projector` | Turns validated retained before and after facts into public history units. Pure: it never reads current state (Core 02 REQ-02-218). |
 | `HistoryTargetKinds` | `[]string` | Row target kinds that resolve to this record type. Empty means the record type itself; the generic `record` target belongs to Revisions. |
 | `DeleteRestoreSource` | `deleterestorecontract.DeleteRestoreSource` | Snapshots, delete-state persistence, the record's view and state-transition checks, with fixed SQL owned by the source. |
-| `RowRollbackProvider` | `rollbackcontract.RowSourceProvider` | Validates a retained value and restores it. A provider whose restore changes active exact identifiers also implements `IdentifierClaimRestoreProvider`. |
+| `RowRollbackProvider` | `rollbackcontract.RowSourceProvider` | Validates a retained value and restores it. A provider whose restore changes active exact identifiers also implements `IdentifierClaimRestoreProvider`. A provider whose records can be in a state that admits no live reference from another record also implements `ReferenceClosureProvider`: Entities does for Hosts and Identities, which admit none while merged (Core 02 REQ-02-220). |
 | `WholeRowRestore` | `WholeRowRestore` | The owner's statement on the `row_restore` target. The zero value admits it. With `WholeRowRestoreNotLegal`, history offers neither `revision_no` nor `row_restore` for the record type and the route refuses the selector; the row provider still serves the `history_entry` and `change_set` scopes. Assessments declares it (Core 02 REQ-02-265). |
+| `ChangeSetBoundMembers` | `[]string` | Names of members of the owner's snapshot `source` whose values change only with the whole change set that changed them. Most record types name none. Entities names `merged_into_record_id` for Hosts and Identities, which is their merge lineage (Core 01 REQ-01-108). Each name is given once, spelled as the source spells it. |
 | `RecordViewRoutes` | `[]RecordViewRouteContribution` | One route for each public view that lists the record type, each naming exactly one view. Only `artifact` routes carry a `Variant` (kind `artifact_type`), so every other record type has one view. The conflict-field descriptors come from the routed views' schemas, so the owner writes none. |
 
 Each non-row target kind it owns is a `NonRowProviderContribution`:
@@ -104,7 +111,7 @@ Each non-row target kind it owns is a `NonRowProviderContribution`:
 | `HistoryValidator` | `HistoryValidator` | Admits retained mutation values. Pure. |
 | `HistoryReferences` | `HistoryReferenceProjector` | The complete retained record references of a mutation. |
 | `HistoryProjector` | `historycontract.Projector` | As for records. |
-| `RollbackProvider` | `rollbackcontract.NonRowTargetProvider` | Describes the current target and applies the inverse. A provider whose inverse changes one record's active exact identifiers also implements `IdentifierClaimNonRowProvider`. |
+| `RollbackProvider` | `rollbackcontract.NonRowTargetProvider` | Describes the current target and applies the inverse. The description names the records the inverse leaves a live reference to (`LiveReferenceRecordIDs`): Links names both endpoints of a link the inverse restores, and Entities names the record a restored mention resolution names. A provider whose inverse changes one record's active exact identifiers also implements `IdentifierClaimNonRowProvider`. |
 
 On its own writes, a source owner calls the `Appender` in the same
 transaction:
@@ -125,11 +132,15 @@ transaction:
 | History items, `diff_summary` and stable item identity. | Core 01 REQ-01-049, REQ-01-052A, REQ-01-053 | [`historycontract`](historycontract), [`history_projection.go`](history_projection.go) |
 | Rollback actions on history items, and `history_entry_ref` only for an item with exactly one eligible target. | Core 01 REQ-01-053A, REQ-01-054, Core 02 REQ-02-216 | [`history_rollback_actions.go`](history_rollback_actions.go) |
 | History carries `revision_no` and offers `row_restore` only where whole-row restore is legal. The owner declares a record type that has none, and the restore plan is the one place that reads the declaration. | Core 01 REQ-01-047, Core 02 REQ-02-265 | [`provider_contributions.go`](provider_contributions.go), [`rollback_query_selectors.go`](rollback_query_selectors.go) |
+| State an owner binds to whole change sets changes in no smaller scope. A change set whose row mutation changed a bound member refuses every single-entry rollback with `entry_requires_change_set`, before any entry is described. A whole-row restore refuses a revision that holds another value for a bound member than the record's newest revision. History reads both answers from the same plans, so it offers neither action. | Core 01 REQ-01-108, Core 04 AC-412 | [`rollback_change_set_bound.go`](rollback_change_set_bound.go), [`rollback_query_selectors.go`](rollback_query_selectors.go) |
+| A rollback leaves no live reference on a record that admits none. The rule is about the state the whole rollback leaves, so the plan is checked, not each inverse: the records the plan's inverses leave live references to, each judged by its row owner as the plan's own restore of it leaves it. A refusal is `target_not_reversible`. History and the route make the same check, and the route first locks any referenced record its scope does not hold. | Core 02 REQ-02-220, Core 04 AC-412 | [`rollback_live_references.go`](rollback_live_references.go), [`rollbackcontract/contract.go`](rollbackcontract/contract.go) |
+| No rollback changes a record's soft-delete state. The Records envelope holds it, and within Revisions only the delete and restore store calls the envelope's delete-state writer. A whole-row restore writes row-backed fields, so the revision a delete appends is a restore target like any other once the record is live, and restoring it leaves the record live. | Core 01 REQ-01-098 | [`rollback_apply_row.go`](rollback_apply_row.go), [`delete_restore_store.go`](delete_restore_store.go) |
 | Delete and restore go through the `DeleteRestoreSource` catalog; the owner's port names the record's view. | Core 01 REQ-01-650 | [`delete_restore_source_catalog.go`](delete_restore_source_catalog.go), [`record_view_catalog.go`](record_view_catalog.go) |
 | Delete and restore request bodies and their normalization. | Core 01 REQ-01-072, REQ-01-488 | [`httpapi/delete_restore_decoding.go`](httpapi/delete_restore_decoding.go) |
 | Delete and restore publish `record_changed` with empty `changed_field_keys` and store no conflict facts. | Core 01 REQ-01-081, Core 04 AC-181, AC-182 | [`delete_restore_store.go`](delete_restore_store.go), [`projection_scope.go`](projection_scope.go) |
 | Conflict facts and the public `record_changed` effect are derived independently from served rows. | Core 00 REQ-00-075, Core 04 AC-564 | [`conflict_facts.go`](conflict_facts.go), [`destructive_outputs.go`](destructive_outputs.go) |
 | Projection rows change in the same transaction as the source write. | Core 01 REQ-01-351 | [`projection_scope.go`](projection_scope.go) |
+| One rule serves every operation that changes more than its own record. The scope is the changed records and their direct dependents. A record whose source the operation writes gains one row version, one revision and one `record_changed`. Any other scope member whose served fields changed is published at its unchanged row version. Delete, restore, rollback and the entity merge all take this from the same functions. | Core 01 REQ-01-191, REQ-01-194, REQ-01-351 | [`projection_scope.go`](projection_scope.go), [`rollback_apply_effects.go`](rollback_apply_effects.go), [`operation_effects.go`](operation_effects.go) |
 | Restore and rollback take the destructive-operation locks; delete does not. | Core 01 REQ-01-104 | [`delete_restore_store.go`](delete_restore_store.go), [`rollback_locker.go`](rollback_locker.go) |
 | A server failure is never reported as a conflict or a missing record, and internal causes never reach the response. | Core 04 AC-614, Core 01 REQ-01-229 | [`rollback_failure_injection_test.go`](rollback_failure_injection_test.go), [`httpapi/routes.go`](httpapi/routes.go) |
 | Routes are admitted centrally before a handler runs. | Core 01 REQ-01-707 | [`httpapi/routes.go`](httpapi/routes.go) |
@@ -159,7 +170,9 @@ transaction:
    with `dispatch_class` `non_row`, its record-ID fields, whether a history
    validator is required, and its addressability. Regenerate as above.
 2. Add a `NonRowProviderContribution` to the owner's contribution. The facet's
-   record-ID fields and addressability must equal the registry entry.
+   record-ID fields and addressability must equal the registry entry. If the
+   target is a live reference from one record to another, its description
+   names the records an inverse leaves that reference to.
 3. Append its mutations with `AppendNonRowMutationTx`.
 
 ### Add a view for a record type

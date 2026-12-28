@@ -94,22 +94,6 @@ func NewSource(envelopes sourcerepository.EnvelopeReader, collections Collection
 	}
 }
 
-// BuildProjectionMutationTx derives one record's row, or its removal when the
-// record is not a live Timeline record.
-func (s *Source) BuildProjectionMutationTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (ProjectionMutation, error) {
-	if recordID == uuid.Nil {
-		return ProjectionMutation{}, errors.New("timeline projection mutation record_id is required")
-	}
-	inputs, err := s.LoadProjectionInputsTx(ctx, tx, []uuid.UUID{recordID})
-	if err != nil {
-		return ProjectionMutation{}, err
-	}
-	if len(inputs) == 0 {
-		return ProjectionMutation{Kind: ProjectionMutationDelete, RecordID: recordID}, nil
-	}
-	return ProjectionMutation{Kind: ProjectionMutationUpsert, RecordID: recordID, Input: inputs[0]}, nil
-}
-
 // LoadProjectionInputsTx derives the rows of the live Timeline records among a
 // set of records, in record order, with one read per source and, for each
 // incident, one read per fact family. Absent, deleted and foreign records are

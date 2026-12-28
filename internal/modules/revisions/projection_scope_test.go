@@ -101,4 +101,22 @@ func TestProjectionScopeIsDirectAndIncidentBound(t *testing.T) {
 			}
 		})
 	}
+	// An owner's operation names its records as a partition inside the scope,
+	// and is refused before any read when it does not.
+	t.Run("operation records", func(t *testing.T) {
+		outside := uuid.MustParse("00000000-0000-0000-0000-000000000003")
+		for name, records := range map[string]OperationRecords{
+			"empty scope":                {Primary: []uuid.UUID{changed}},
+			"primary outside the scope":  {Scope: []uuid.UUID{dependent}, Primary: []uuid.UUID{changed}},
+			"affected outside the scope": {Scope: []uuid.UUID{changed}, Primary: []uuid.UUID{changed}, Affected: []uuid.UUID{outside}},
+			"primary and affected":       {Scope: []uuid.UUID{changed, dependent}, Primary: []uuid.UUID{changed}, Affected: []uuid.UUID{changed}},
+		} {
+			if run, err := (&OperationEffects{}).BeginTx(context.Background(), nil, records); !errors.Is(err, errOperationRecords) || run != nil {
+				t.Fatalf("%s: BeginTx = %v, %v, want the records refused", name, run, err)
+			}
+		}
+		if err := (&OperationRun{affected: []uuid.UUID{changed}}).PublishTx(context.Background(), nil, uuid.New()); err == nil {
+			t.Fatal("an operation published its affected records before its refresh")
+		}
+	})
 }

@@ -90,8 +90,8 @@ func TestProjectionTableOwnershipSetsAreExactlyEqual(t *testing.T) {
 	}
 
 	wantFixturePermissions := map[string][]string{
-		"assessment_grid_projection": {"internal/modules/projections/testsupport/capability.go"},
-		"timeline_grid_projection":   {"internal/modules/timeline/testsupport/asserttest/assertions.go"},
+		"assessment_grid_projection": {"internal/modules/projections/testsupport/*.go"},
+		"timeline_grid_projection":   {"internal/modules/timeline/testsupport/asserttest/*.go"},
 	}
 	for table, paths := range fixturePermissions {
 		sort.Strings(paths)

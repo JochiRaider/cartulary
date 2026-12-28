@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -20,7 +21,7 @@ type ConflictTokenAdmission struct {
 // only under the admission it returns.
 func AdmitConflictToken(token string, context ConflictAdmissionContext) (ConflictTokenAdmission, *AdmissionError) {
 	if !validConflictAdmissionContext(context) {
-		return ConflictTokenAdmission{}, newAdmissionError("conflict_token", admissionInvalidValue)
+		return ConflictTokenAdmission{}, newAdmissionError("conflict_token", mutationreason.InvalidValue)
 	}
 	return ConflictTokenAdmission{token: token, context: context}, nil
 }
@@ -32,42 +33,42 @@ func AdmitConflictResolution(raw map[string]json.RawMessage, admitted ConflictTo
 	}
 	for key := range raw {
 		if _, admitted := allowed[key]; !admitted {
-			return ConflictResolveAdmission{}, newAdmissionError(key, admissionUnknownField)
+			return ConflictResolveAdmission{}, newAdmissionError(key, mutationreason.UnknownField)
 		}
 	}
 	request := conflictResolveRequest{ConflictToken: token}
 	if value, present := raw["conflict_token"]; !present {
-		return ConflictResolveAdmission{}, newAdmissionError("conflict_token", admissionMissingRequiredField)
+		return ConflictResolveAdmission{}, newAdmissionError("conflict_token", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ConflictToken) != nil || request.ConflictToken != token {
-		return ConflictResolveAdmission{}, newAdmissionError("conflict_token", admissionInvalidValue)
+		return ConflictResolveAdmission{}, newAdmissionError("conflict_token", mutationreason.InvalidValue)
 	}
 	if value, present := raw["resolution_kind"]; !present {
-		return ConflictResolveAdmission{}, newAdmissionError("resolution_kind", admissionMissingRequiredField)
+		return ConflictResolveAdmission{}, newAdmissionError("resolution_kind", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ResolutionKind) != nil {
-		return ConflictResolveAdmission{}, newAdmissionError("resolution_kind", admissionInvalidValue)
+		return ConflictResolveAdmission{}, newAdmissionError("resolution_kind", mutationreason.InvalidValue)
 	}
 	switch request.ResolutionKind {
 	case "keep_saved", "use_unsaved", "merged_value":
 	default:
-		return ConflictResolveAdmission{}, newAdmissionError("resolution_kind", admissionInvalidValue)
+		return ConflictResolveAdmission{}, newAdmissionError("resolution_kind", mutationreason.InvalidValue)
 	}
 	if value, present := raw["client_txn_id"]; !present {
-		return ConflictResolveAdmission{}, newAdmissionError("client_txn_id", admissionMissingRequiredField)
+		return ConflictResolveAdmission{}, newAdmissionError("client_txn_id", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.ClientTxnID) != nil || strings.TrimSpace(request.ClientTxnID) == "" {
-		return ConflictResolveAdmission{}, newAdmissionError("client_txn_id", admissionMissingRequiredField)
+		return ConflictResolveAdmission{}, newAdmissionError("client_txn_id", mutationreason.MissingRequiredField)
 	}
 	resolvedValue, present := raw["resolved_value"]
 	if request.ResolutionKind == "keep_saved" {
 		if present {
-			return ConflictResolveAdmission{}, newAdmissionError("resolved_value", admissionForbiddenField)
+			return ConflictResolveAdmission{}, newAdmissionError("resolved_value", mutationreason.ForbiddenField)
 		}
 	} else {
 		if !present {
-			return ConflictResolveAdmission{}, newAdmissionError("resolved_value", admissionMissingRequiredField)
+			return ConflictResolveAdmission{}, newAdmissionError("resolved_value", mutationreason.MissingRequiredField)
 		}
 		field, ok := viewschema.LookupField(context.ViewSchemaID, context.FieldKey)
 		if !ok || !field.Writable {
-			return ConflictResolveAdmission{}, newAdmissionError("field_key", admissionUnsupportedFieldKey)
+			return ConflictResolveAdmission{}, newAdmissionError("field_key", mutationreason.UnsupportedFieldKey)
 		}
 		change := patchChange{FieldKey: context.FieldKey}
 		if field.ConflictResolutionClass == "collection_review" {

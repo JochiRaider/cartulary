@@ -905,6 +905,9 @@ SELECT COUNT(*)
 		}
 	})
 	t.Run("an Assessment offers no whole-row restore", func(t *testing.T) { exerciseAssessmentWholeRowRestore(t, harness, login) })
+	t.Run("merge lineage reverses only with its whole change set", func(t *testing.T) { exerciseMergeLineageRollback(t, harness, login) })
+	t.Run("a rollback leaves no live reference on a merged record", func(t *testing.T) { exerciseMergedReferenceRollback(t, harness, login) })
+	t.Run("a revision retained while its record was deleted restores as any other", func(t *testing.T) { exerciseDeletedRevisionRowRestore(t, harness, login) })
 	t.Run("committed order survives clock ties and reversal", func(t *testing.T) { exerciseAliasCommittedOrder(t, harness, login, incidentID, actorID, clockBase) })
 	t.Run("complete Alias writer lifecycle", func(t *testing.T) { exerciseAliasWriterLifecycle(t, harness, login, incidentID, actorID, clockBase) })
 }
