@@ -182,7 +182,23 @@ held. On "Fix the hold" it is fixed in the shared clock (§10.22), which now
 takes its holds from the browser's own events. On "Yes, commit ws-28 and
 the hold fix to main" WS-28 and the fix are one commit on `main`, the
 commit that holds this sentence; it is not pushed, and it leaves the other
-session's specification edits uncommitted in the checkout. No other gap of
+session's specification edits uncommitted in the checkout. On "Read the current
+state, and update WS-29" the workstream is read again at `main@514e6a161`,
+22 commits of other threads above this iteration's last, and rewritten
+(§10.23): three parts that each commit alone, corrected counts in its five
+gaps, three findings (F-89 to F-91), five open decisions (D-27 to D-31)
+and three units to draft (OS-33 to OS-35). Only this tracker changed for
+it. On "Accept all five" D-27 to D-31 are accepted as recommended. The 37
+disclosures are sorted (§10.24), and units OS-33 to OS-35 are drafted in
+§10.11; OS-33 has two forms and is not adopted. Two findings, F-92 and
+F-93, are recorded and not planned. On "Yes, Adopt OS-34 and OS-35" those
+two units are adopted and applied: Design is 0.21.0 with criteria
+`D-AC-114` and `D-AC-115`. Design and Appendix J carry them uncommitted,
+on top of another session's uncommitted Design 0.20.0, so they cannot be
+committed apart from that session's edits without renumbering. On "Yes,
+commit the tracker alone so part a can start in a work tree" this tracker
+is one commit on `main`, alone; that commit's Design is 0.19.1 and holds
+neither unit. The session worktree of D-27 is not made. No other gap of
 the plan is built.
 
 ## 1. How the walk was done
@@ -6796,6 +6812,11 @@ three come from the reads of §10.1.
 | F-86 | **Two tablists outside Network Analysis write their arrow keys by hand.** | Found in WS-28 while reading for G-54. `AccountSettingsDialog.tsx` and `WorkbookShellTopBar.tsx` each compute the next tab from the key in their own handler. The layer now has `tabListKeyTarget`, which the three tablists of Network Analysis use. The account dialog selects as the arrows move; the workbook's surface tabs move focus and select on Enter or Space, as Design's keyboard matrix says for them. Neither was changed. | Four copies of one rule became two. A change to the rule, such as passing over a disabled tab, would still be made in three places. | Structure: both take the function, and the workbook's tabs keep their manual selection. Not planned. |
 | F-87 | **The Deployment administration panel list and the users list mark their chosen entry with `aria-pressed`.** | Found in WS-28 by the search for `aria-pressed`. `LandingAdminLayout.tsx` draws the panels as menu items in a `nav`, each with `aria-controls` and `aria-pressed`. Design's sentence for the page says "A tablist MUST expose the panels in the table order below with visible focus state, active selected state, and accessible labels matching the panel names." `DeploymentUsersPanel.tsx` marks the selected user's row the same way, where Design §12.2 gives `menu_item.selected` the attribute `aria-selected=true`. From reading; not run, and I did not look for a later unit that changed the sentence. | Assistive technology announces a chosen panel and a chosen user as pressed buttons. The paint is right, because the layer paints a menu item for any of the four attributes. | Defect against Design, or a Design sentence to change: which is not examined. Not planned. |
 | F-88 | **A pointer that arrives on a timed confirmation does not hold it when the element it came from was removed.** | Found in WS-28 by a stress of the delete row (`ws28-stress-delete`, 12 repetitions under CPU load): repetition 4 lost the notice under a resting pointer, at a step WS-28 did not change. Traced on "Trace F-88 first" (§10.21). When the element under the pointer is removed, the browser sends the next pointer event no `mouseout`, only a `mouseover` whose related target is a surviving ancestor. React (19.2.5, read in source) ignores a `mouseover` whose related target it manages, so the notice's `onMouseEnter` never runs and its clock is not held. A forced-order probe showed it twice (`ws28-probe-hold-f`, `-g`): the notice left after its 5 s with the pointer on it, while the browser's own `mouseenter` did reach the status element. The failed repetition's trace fits: the move was sent at 60 ms while `Loading` showed, and the list returned at 63 ms, which removes the `Loading` section the pointer had rested on. That trace holds no pointer events, so the match is by order. | The row can fail a run under load: once in 12 stressed repetitions here. For an analyst the case needs the pointer's first event after such a removal to land on the message, which a hand-moved pointer seldom does. By the same rule a held message can miss the leave and stay; from source, not run. Both callers of `useTransientMessageController` are affected. | Fixed on "Fix the hold" (§10.22): the hook binds the message's element by one ref and takes the pointer's and the focus's holds from the browser's own events on it. |
+| F-89 | **A field group that goes unavailable disables its contents natively, also while one of them holds focus.** | Found on 2026-12-27 by the scan of §10.23 and by reading. 16 of the workbook's 49 native `fieldset` elements carry `disabled`, and so does one `FieldGroup` of the Report builder (`ExportPanel.tsx`). Three take it from an expression that is true while the form's own request runs: `NoteCreateForm.tsx:91`, `AnchoredEvidenceForm.tsx:109` and `IndicatorLifecycleWorkflow.tsx:188`. A disabled `fieldset` disables every field, choice and command inside it at once. Since unit OS-31, Design §12.2 says that a control which enters `disabled` while it holds keyboard focus stays focusable until focus departs. G-41 built that for the layer's commands one by one, and a group reaches its contents without the layer. Not rendered: in `NoteCreateForm.tsx` the commands stand outside the group, so only a field or a choice inside it can hold focus when it goes unavailable, and whether any form submits from one is not read. | The lost focus of F-32, by a path G-41 did not close. | Defect against Design by reading, not reproduced. With D-30 it is the last step of G-72; otherwise not planned. |
+| F-90 | **37 disclosures are native `summary` elements, and 34 of them show the browser's default.** | Found on 2026-12-27 by the scan of §10.23. 37 `summary` elements stand in 31 production files outside the layer: workbook 27, Network Analysis 5, shell 4, imports 1. 34 carry neither a style nor a class. Three paint themselves: `CommittedSourcesPanel.tsx:385`, `WorkbookHistoryPresentation.tsx:90` and `IncidentCreationForm.tsx:264`. The layer's `DisclosureSummary` has three uses in two files. G-57 said the earlier effort named four as off the layer; none of the 37 is on it. Not rendered, and the 37 tags were read, not their places. | A disclosure takes whatever type its place gives it and does not react to the pointer. Design has no component family for one, so nothing says how it should look, and converting all of them changes 34 at once. | Structure, visible. Inside G-57, whose third part now starts with a sort and needs D-29. |
+| F-91 | **The Mermaid text field is an instance of the text field family that no layer part can be the element of.** | Read on 2026-12-27. Since `cd4625356` (the Report builder authoring thread's WS-7) the drawer's diagram text is a CodeMirror view under `reportBuilder/editor/diagramText/`, and Design §13.2, adopted in `afffefe8c`, calls it "a multiline instance of the Text input/editor family of §12.1". Its frame is painted in `blockDrawerStyles.ts`: `surface-1`, a `hairline-strong` border and the focus ring on the library's focused class. Not compared with the `text_input` rows token by token, and not rendered. That thread's WS-10, not started, replaces the slide canvas's text box with a ProseMirror editor; that one is an editor on the canvas, which §12.1 keeps out of the family. | The criterion of G-72, no native field outside the part, passes while this field keeps a frame of its own. | Structure. Inside G-72, which now gives the field's rules as attributes a host can carry. The file is the other thread's. |
+| F-92 | **The Return control's options are a menu drawn as a disclosure.** | Read on 2026-12-27 while the disclosures were sorted (§10.24). In `WorkbookWorkPanel.tsx` a `details` holds one layer `MenuItem`, `Return and inspect`, placed absolutely under a summary whose label is the character "▾" (line 533). No element has the menu role. The component sets no handler for Escape or for a press outside; the item closes it by removing the `open` attribute. Not rendered and not driven, so what the shell's Escape ladder does with it is not known. | A keyboard or assistive-technology user meets a disclosure that looks like a menu and has none of a menu's keys. The menu part of G-57 does not reach it, because the search for the menu role does not find it. | Structure. Not planned. It would be a seventh surface of G-57's menu part. |
+| F-93 | **The compact type role is applied in part.** | Read on 2026-12-27 while unit OS-33 was drafted. Design §6.2 gives `{typography.compact-metadata}` five members, and its family is IBM Plex Sans Condensed, which the font bundle ships. Six production files take its size, weight or line height and leave the family inherited: `controlLayer.ts` (a legend and a field label), `shared/dataTable.ts` (a header cell), the Report builder's `drawerStyles.tsx`, `FileSubmission.tsx`, `NetworkFlowMappingPanel.tsx` and `WorkbookPresenceMarkers.tsx`. Three workbook inspector files apply the role whole. Not rendered. | §6.2 says typography uses the registry's roles. A role taken in part is an unnamed role of its own, and the same kind of caption has two faces across the client. | Structure, visible. Not planned. Unit OS-33 settles it for labels and legends only. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -6803,6 +6824,10 @@ the findings" each has a gap. Reading the adopted text for those gaps
 corrected three of the rows, and each says how. F-74 to F-80 were found
 while later steps were drafted or built; each row says where, and none has
 a gap. F-81 to F-88 were found the same way in WS-25, WS-27 and WS-28.
+F-89 to F-91 come from the reread of WS-29 (§10.23): F-90 and F-91 lie
+inside G-57 and G-72, and F-89 joins G-72 by D-30, accepted on 2026-12-27.
+F-92 and F-93 come from the sort of the disclosures (§10.24) and from the
+drafting of unit OS-33 (§10.11); neither has a gap.
 
 ### 10.3 Gap register
 
@@ -7667,7 +7692,7 @@ Needs D-17.**
 #### The control layer's remaining native parts (WS-29)
 
 **G-56. Field groups and labels follow one rule across the client (F-27,
-F-28). Visible.**
+F-28). Visible. Reread 2026-12-27.**
 
 - Remediation: the workbook's 49 native `fieldset` elements use the
   layer's `FieldGroup`. `labelBlockStyle` is deleted and form labels use
@@ -7688,9 +7713,36 @@ F-28). Visible.**
 - Passes when: no production file holds a native `fieldset`; the lint rule
   is on and fails on a seeded one; `labelBlockStyle` is gone; the differing
   goldens are reviewed and refreshed once.
+- Reread, 2026-12-27, at `main@514e6a161` (§10.23). The figures hold: 49
+  native `fieldset` elements in 39 workbook files, 144 native `label`
+  elements outside the layer (workbook 79, shell 46, Report builder 12,
+  Network Analysis 7), and `labelBlockStyle` with 33 uses in seven files
+  and two definitions. By the scan, 116 labels name a field and 28 wrap a
+  checkbox or a radio; none was read by eye. The read adds three things.
+  - Design names no type for a form label. Its table of type roles (§6)
+    has no row for one, and the layer's label and legend take
+    `compact-metadata` in `ink-muted`. They keep that, and unit OS-33
+    states it before `labelBlockStyle` is deleted.
+  - 16 of the 49 field sets carry the native `disabled`, three of them
+    from an expression that is true while the form's own request runs
+    (F-89). This gap converts them with the attribute passed through, as
+    the 26 of G-17 were. What a group's unavailable state does to a
+    control that holds focus is the last step of G-72, with D-30.
+  - The rule that then restricts `fieldset` is Biome's
+    `noRestrictedElements` in `biome.json`. The harness specification
+    states no rule content for the frontend lints (§9.16), so the element
+    joins by configuration.
+  - **Unit drafted, 2026-12-27.** OS-33 (§10.11) has two forms. In form A a
+    label and a legend take the compact role whole, so the layer's rule gains
+    the role's family and letter spacing and the face changes on the labels
+    and legends already on the layer as well. In form B they take the metadata
+    role, and the weight changes instead. Neither form is what the layer draws
+    now (F-93). The gap's first step, in the session worktree, captures the
+    same form under each before the unit is adopted.
 
-**G-57. Menus, conflict marks and disclosures are layer parts (F-44, F-55).
-Structure, visible where a menu's surface differed.**
+**G-57. Menus, conflict marks and disclosures are layer parts (F-44, F-55,
+F-90). Structure, visible. Reread and rewritten 2026-12-27: its third part
+is traced first and needs D-29.**
 
 - Remediation: the layer gets a menu surface that owns the paint, the room
   (`shared/menuRoom.ts`) and a block-size limit with scrolling; the five
@@ -7712,6 +7764,51 @@ Structure, visible where a menu's surface differed.**
   `role="menu"`; no suppression of the native-element rule remains; a
   browser check in a short window scrolls inside a menu; the open
   `More views` menu has a golden, which it lacks today.
+- Reread and rewritten, 2026-12-27, at `main@514e6a161` (§10.23). The gap
+  has three parts, and the third is far larger than it was written.
+  - Menus. `role="menu"` stands on six elements in five files: the account
+    menu has a submenu, which the count of five left out. The Report
+    builder's `MenuButton.tsx` has seven users and paints its surface and
+    items from classes of `openDeckStyles.tsx`; its items are already the
+    layer's `MenuItem`. Only `SystemViewSwitcher.tsx` limits its block
+    size, and `shared/menuRoom.ts` serves it and the account menu. Design
+    gives a menu's surface its paint (§12.2) and its anchoring and close
+    (§12.6), and has no sentence on a menu taller than its room. The
+    remediation stands. Unit OS-34 states the room rule that `menuRoom.ts`
+    follows since G-25, before the part takes it to the other three menus.
+  - Conflict marks. Unchanged: two suppressions, at lines 187 and 308 of
+    `useTimelineScalarRenderers.tsx`, and the layer's picture part has the
+    `marker` kind.
+  - Disclosures (F-90). 37 native `summary` elements stand outside the
+    layer in 31 files: workbook 27, Network Analysis 5, shell 4, imports
+    1. 34 carry neither a style nor a class and show the browser's
+    default; three paint themselves. `DisclosureSummary` has three uses in
+    two files. "The earlier effort named four as off the layer" was wrong:
+    none of the 37 is on it. Converting them changes how 34 disclosures
+    look, in the inspector, the recovery panels and the query controls of
+    Network Analysis. So this part is traced first and needs D-29: each of
+    the 37 is read against what Design says of its place (§12.7 for an
+    inspector section, §9.4 for the auto-resolution disclosure, §8.3 for a
+    compact disclosure of the view bar), and the sort is put to the
+    maintainer with the paint each kind takes before a site converts.
+    Design has no component family for a disclosure, so unit OS-35 states
+    what the decision settles.
+  - Passes when, as rewritten: no production file outside the layer's
+    part sets `role="menu"`; no suppression of the native-element rule
+    remains; a browser check in a short window scrolls inside each menu
+    that can outgrow its room; the open `More views` menu has a golden;
+    with D-29, no production file outside the layer holds a native
+    `summary`, and the lint rule restricts it.
+  - **Sorted and drafted, 2026-12-27.** D-29 is accepted. The sort is §10.24:
+    35 of the 37 open their region in place and are quiet, and two stand in a
+    bar that holds secondary commands and are secondary. Unit OS-35 (§10.11)
+    states that, and that the part keeps the browser's marker; the three on
+    the part today then lose their own handling of it. Unit OS-34 states the
+    room rule of the menus. The Return control's options are a menu drawn as a
+    disclosure (F-92), recorded and not planned.
+  - **Adopted, 2026-12-27.** Units OS-34 and OS-35 are in Design (§12.6 and
+    §12.1; criteria `D-AC-114` and `D-AC-115`). The menu part and the
+    conversion of the disclosures wait for no unit.
 
 **G-58. One model for the earlier cursors of a paged read (F-25).
 Structure. Needs D-18. Trace first.**
@@ -7736,7 +7833,7 @@ Structure. Needs D-18. Trace first.**
   findings are F-66 and F-67.
 
 **G-59. Dead state and hand-made duplicates (F-48, F-58). Removal. Traced
-in WS-20.**
+in WS-20. Reread 2026-12-27.**
 
 - Remediation, as the traces of the baseline set it (§10.12):
   - Delete `failedRead` from the snapshot of
@@ -7784,6 +7881,13 @@ in WS-20.**
   branches are still confirmed dead at the build, one by one.
 
 #### Server and data (WS-30)
+- Reread, 2026-12-27, at `main@514e6a161` (§10.23). Every site stands.
+  Three line numbers moved: `useTimelineMutationCommands.ts:706`,
+  `reference-packs.visual.spec.ts:45` and `reference-pack.spec.ts:302`.
+  G-68 is built, so the order is met. Lines 137 to 139 of
+  `timelineKeyboardIntentModel.ts` are also what G-44 changes once unit
+  OS-20 is adopted; whichever is built second reads them again. With
+  D-31, F-83 and F-86 join this gap.
 
 **G-60. A member's missing object is a server fault, and `PUT` only updates
 (F-39). Needs D-15 and unit OS-26.**
@@ -7945,7 +8049,7 @@ findings". G-68 belongs to WS-25, G-69 to G-71 to WS-27, and G-67 and
 G-72 to WS-29. F-66 joins G-41 and F-72 joins G-52.
 
 **G-67. A candidate list's history changes when a page is accepted (F-67).
-Structure. Defect by reading.**
+Structure. Defect by reading. Reread 2026-12-27.**
 
 - Remediation: start with unit rows for `useTimelineCandidates.ts`, which
   has none: a failed `Next`, a failed `Previous`, and `Previous` pressed
@@ -7963,6 +8067,12 @@ Structure. Defect by reading.**
 - Risk if left: in the supersession editor a page is skipped after a
   failed `Previous`, and the position names a page that is not shown.
 - Passes when: the unit rows fail before the change and pass after it.
+- Reread, 2026-12-27, at `main@514e6a161` (§10.23). Unchanged.
+  `useTimelineCandidates.ts` (115 lines, last changed in `dbc05f8d8`)
+  pushes to its list at line 106 and pops from it at line 112, both before
+  the read. It has no test file and one user,
+  `TimelineSupersessionEditor.tsx`. The gap depends on nothing and is the
+  first step of part A.
 
 **G-68. A joined write keeps each field's own place (F-68). Structure.
 Built 2026-12-27.**
@@ -8101,8 +8211,9 @@ and says why (F-71). Visible. Unit OS-29 adopted.**
   import and not for a closed incident, which states its own. Built in
   §10.19.
 
-**G-72. A text field and a select are layer parts (F-65, F-73). Structure,
-visible. Unit OS-30 adopted.**
+**G-72. A text field and a select are layer parts (F-65, F-73, F-91).
+Structure, visible. Unit OS-30 adopted. Reread and rewritten 2026-12-27;
+needs D-28.**
 
 - Remediation, as D-24 accepted it: the control layer gets a field part for the text
   input, the textarea and the select, painted from the `text_input` rows
@@ -8143,6 +8254,76 @@ visible. Unit OS-30 adopted.**
   `select`, `textarea` or text `input`; the lint rule fails on a seeded
   `select`; the layer's unit row covers the six states; the contrast check
   passes on a disabled field; the goldens are reviewed and refreshed once.
+- Reread and rewritten, 2026-12-27, at `main@514e6a161` (§10.23). One
+  count was wrong, and the family has a member the remediation did not
+  know.
+  - Count. By a scan that reads each opening tag: 56 `select` in 38 files,
+    25 `textarea` in 23 and 98 `input` in 55. Of the inputs 18 are
+    checkboxes, 5 radios and 4 file inputs, and one is Network Analysis's
+    wrapper for a choice: 28, not 35. So 151 native fields stand outside
+    the layer: workbook 86, shell 44, Report builder 18, Network Analysis
+    3. The three of Network Analysis are a textarea and that area's own
+    wrappers, `NetworkFlowTextInput` (8 uses) and `NetworkFlowSelect` (12
+    uses). The wrappers go, and their uses take the part.
+  - Paint today. 51 fields take a constant named `inputStyle`, which ten
+    files define; 41 one of fourteen other named objects; 18 an inline
+    object; 16 a Report builder class; 5 a class of Network Analysis or
+    one by expression; 7 whatever their caller spreads onto them. Thirteen
+    carry neither a style nor a class. Whether an ancestor's rule paints
+    those thirteen is not read.
+  - States the part holds, counted on the same tags: 46 fields set
+    `aria-invalid`, 20 `readOnly`, 15 a placeholder, and 28 a `disabled`
+    expression, 10 of them one that is true while a request runs. One
+    select is a listbox, one input has a `datalist` and one is a combobox.
+    `text_input.disabled` is a `disabled` row, so the paragraph of unit
+    OS-31 holds for it: a field that becomes unavailable while it holds
+    keyboard focus stays focusable. The part takes the layer's hold, as a
+    command does since G-41.
+  - The two editors that are not instances. `TimelineScalarEditor.tsx:287`
+    is a grid-mode editor only. Five controls are a grid editor or an
+    inspector field by a parameter: lines 156, 211, 300 and 348 of
+    `GenericMutationControl.tsx`, and `TimelineCollectionCell.tsx:636`.
+    On the slide canvas: lines 1185 and 1325 of `SlideEditor.tsx`,
+    `DrawingOverlay.tsx:448` and `ImagePartsOverlay.tsx:452`; the speaker
+    notes at `SlideEditor.tsx:1639` are read against §13.2 at the build.
+    The lint rule takes no exception, so these stay native elements only
+    inside the part. The part has two boxes: the field's, painted from the
+    `text_input` rows, and the content's, which paints nothing and leaves
+    the box to what is edited. A control of both kinds passes the box its
+    parameter names.
+  - A third kind (F-91). Since `cd4625356` the drawer's Mermaid text field
+    is a CodeMirror view, and Design §13.2, adopted in `afffefe8c`, makes
+    it "a multiline instance of the Text input/editor family of §12.1". It
+    is no native element, so the part cannot be its element, and it paints
+    its frame in `blockDrawerStyles.ts`. The layer therefore gives the
+    field's rules as attributes a host can carry, as it gives a command's
+    to a `summary`, and that host takes them. The file is the Report
+    builder authoring thread's, and the step is agreed with that thread
+    before it is built. That thread's WS-10, not started, replaces the
+    canvas text box at `SlideEditor.tsx:1325` with a ProseMirror editor,
+    which stays an editor on the canvas.
+  - The lint rule, read on 2026-12-27. It is Biome's
+    `noRestrictedElements` in `biome.json`, and the harness specification
+    states no rule content for the frontend lints (§9.16). `select` and
+    `textarea` join it by name. A text `input` cannot, and D-28 settles
+    how. As recommended there, the layer also gets a part for a checkbox
+    and a radio and takes the file input, and the rule restricts `input`
+    whole; 23 choices, Network Analysis's choice wrapper with its 7 uses,
+    and the three file inputs outside `FileSubmission.tsx` then convert
+    with the fields.
+  - Order. The part first; then the workbook, the shell, Network Analysis
+    and the Report builder. The last two each begin with a new read of the
+    tracker and the tree of the thread that works there. With D-30 the
+    last step gives a group its unavailable state through the layer
+    (F-89), and with D-31 the cases of F-78 are checked after it.
+  - Passes when, as rewritten: no production file outside the layer holds
+    a native `select`, a native `textarea` or, with D-28, a native
+    `input`; Network Analysis's field wrappers and the Report builder's
+    three field classes are gone; the lint rule fails on a seeded `select`
+    and a seeded `input`; the layer's unit row covers the six states, the
+    hold and both boxes; the contrast check passes on a disabled field;
+    the Mermaid field takes its frame from the layer's rules; the goldens
+    are reviewed and refreshed once.
 
 ### 10.4 Decisions for the maintainer
 
@@ -8172,6 +8353,29 @@ maintainer's "Adopt both"; G-71 and G-72 wait for no unit.
 (§10.3). The maintainer accepted it as recommended by adopting its unit
 ("Adopt OS-32"); G-42 waits for no decision.
 
+**Accepted, 2026-12-27.** D-27 to D-31 come from the reread of WS-29 (§10.23).
+The maintainer accepted all five as recommended ("Accept all five").
+
+- D-27: the workstream is built in a session worktree. This tracker is
+  committed first, on the maintainer's word, and the worktree is made from
+  that commit. The tracker is committed alone on the maintainer's "Yes,
+  commit the tracker alone so part a can start in a work tree"; the worktree
+  is not made yet. A worktree made from that commit has Design 0.19.1,
+  without units OS-34 and OS-35, which part A does not read.
+- D-28 needs no unit while the layer's part for a checkbox and a radio paints
+  nothing of its own. Design §12.1 keeps both out of the Text input/editor
+  family and names no family for them; the part carries the layer's attribute,
+  the hold of unit OS-31 and its group's state. A paint for a choice would
+  need a unit. The file chooser has its paint: §12.5 draws it as a secondary
+  button, and the layer's stylesheet does so already.
+- D-29: the sort is §10.24, and unit OS-35 of §10.11 states the paint. The
+  unit was adopted the same day, so the disclosures wait for no decision and
+  no unit.
+- D-30 needs no unit: unit OS-31 already says what a control does that becomes
+  unavailable while it holds focus.
+- D-31 needs no unit. F-83 and F-86 are in G-59, and the cases of F-78 follow
+  G-72.
+
 | ID | Question | Recommendation | If declined |
 | --- | --- | --- | --- |
 | D-14 | Do the rules of the units get criteria in Design §18 (G-66)? | Yes, one unit. | The rules stay outside a design-conformance claim, and G-66 is dropped. |
@@ -8187,6 +8391,11 @@ maintainer's "Adopt both"; G-71 and G-72 wait for no unit.
 | D-24 | Do text fields and selects become layer parts (G-72)? | Yes, painted from Design's `text_input` rows, with the lint rule restricting the native elements afterwards. About 145 sites, converted after G-56. | F-65 and F-73 are repaired at their three sites, and every other field keeps its local paint. |
 | D-25 | Does a command that becomes unavailable while it holds focus keep it (G-41)? | Yes: it stays focusable and unavailable until focus departs, by unit OS-31 in Design §12.2. The 91 commands that are tab stops while unavailable then take Design's `not_focusable`. | G-41 is built for the pending state only. A command that is unavailable once its request ends, as `Save profile` on a saved form, drops focus then; the 91 commands keep their hand-written `aria-disabled`, and the lint rule covers `aria-busy` alone. |
 | D-26 | Does every list that appends keep focus on its command, as the browsing footer does (G-42)? | Yes, by unit OS-32 in Design §12.8: the command keeps focus through its read, rows that arrive never take focus, and after the last page it stays unavailable until focus departs. Committed sources stops moving focus to the first added row. | The part keeps two behaviours and a parameter that chooses between them: the footer's rule at the three lists where adopted text gives it, and at the other fourteen the rule G-36 built, focus on the first added row when the command leaves. |
+| D-27 | Where is WS-29 built? The main checkout holds another session's uncommitted work in 80 files, and that session runs harness rows from it. | In a session worktree at `main`'s tip, each part landed on `main` by fast-forward on the maintainer's word, as the Report builder and graph drawing threads work. This tracker's update is committed first, so that the worktree holds it. A fresh worktree needs its bootstrap and starts with a cold cache. | In the main checkout, as WS-22 to WS-28 were. Each run of this work then reads the other session's pending files, that session's runs read half-converted forms, and a failing row has two possible owners. |
+| D-28 | How is a native text `input` kept out of production source (G-72)? The lint rule names elements and cannot tell a text field from a checkbox. | The layer also gets a part for a checkbox and a radio and takes the file input, and the rule restricts `input` whole: no form element is native outside the layer. 23 choices, Network Analysis's choice wrapper with its 7 uses and three file inputs convert with the fields. | A typed rule in the `frontend-boundary` pass reads the `type` attribute. Two tools then hold one rule, choices and file inputs stay native, and a group's unavailable state (D-30) cannot reach them. |
+| D-29 | Do all 37 disclosures take the layer's part (G-57, F-90)? | Yes, and the rule then restricts `summary`. First each is read against what Design says of its place, and the sort is put to the maintainer with the paint each kind takes; unit OS-35 states it. No site converts before that. | Only the three that paint themselves convert. 34 keep the browser's default, and the rule cannot restrict the element. |
+| D-30 | Does a group's unavailable state join G-72 (F-89)? | Yes, as its last step: the group tells the layer's parts inside it, and each keeps focus by the rule of unit OS-31. The step starts with a check that makes a field or a choice lose focus when its group goes unavailable, and closes unbuilt if none does. It needs D-28, since a native choice cannot be told. | F-89 stays recorded, and groups keep the native attribute. |
+| D-31 | Do F-83 and F-86 join G-59, and F-78 the end of G-72? | Yes. F-83 is a handler nothing reads and F-86 a key rule written by hand beside the layer's function, both of the kind G-59 holds; the workbook's surface tabs keep selecting on Enter or Space. The cases of F-78 can be proved dead only once no field or choice is disabled natively while it holds focus, so each is checked after G-72 and removed, or kept with its reason. | The three stay recorded and not planned. |
 
 ### 10.5 Workstreams
 
@@ -8201,7 +8410,7 @@ maintainer's "Adopt both"; G-71 and G-72 wait for no unit.
 | WS-26 Member names | G-49. | Unit OS-24. | A contract change that reaches every row read. The trace sizes it before the unit is drafted. | Eleven fields show names; the schema check holds. |
 | WS-27 Account and shell | G-50 to G-52, and G-69 to G-71. | G-41 for G-50. Unit OS-29, which one part of G-71 needed, is adopted. | A redesign of Memberships that loses a recovery state. Its recovery rows run unchanged. | The rows of the six gaps pass. |
 | WS-28 Network Analysis | G-53 to G-55. | D-17 for G-55. | The contract of G-55 has readers the plan did not trace. | The rows of the three gaps pass. |
-| WS-29 The layer's remaining native parts | G-56, G-57, G-59, G-67 and G-72. G-58 is closed unbuilt. | G-68 before G-59's branch removal. Unit OS-30, which G-72 needed, is adopted. | Many goldens differ at once, and G-72 converts about 145 fields. One refresh for each of G-56 and G-72, after every difference is reviewed. | No native `fieldset`, no menu outside the layer, no suppression of the native-element rule; with D-24, no native text field or select outside the layer's part. |
+| WS-29 The layer's remaining native parts | Reread and rewritten 2026-12-27 (§10.23). Three parts, each its own commit. A: G-67, then G-59; no paint changes. B: G-56 and G-57. C: G-72. G-58 is closed unbuilt. | D-27 to D-31 are accepted (§10.4). Before any part this tracker is committed and the session worktree is made. A: nothing else; G-68 is built. B: units OS-34 and OS-35 are adopted, so its menus and disclosures wait for no unit; adoption of OS-33 for the labels and legends, after both of its forms are seen rendered. C: part B; unit OS-30 is adopted. Before each part the other threads' trackers are read again. | `main` moves under it: 22 commits of other threads in a day, two of those threads working in the Report builder and Network Analysis. C converts 151 fields in four areas, and many goldens differ at once. One refresh each for G-56, G-57 and G-72, after every difference is reviewed. | A: the unit rows of G-67 fail before the change and pass after it; the type lint and the dead-code gate pass. B: no native `fieldset`, no menu outside the layer's part, no suppression of the native-element rule and, with D-29, no native `summary`. C: no native `select` or `textarea` outside the layer and, with D-28, no native `input`. |
 | WS-30 Server and data | G-60 to G-62. | D-15, D-16, D-20; units OS-26 and OS-27. | A change to Recovery made without its specification read. G-62 starts with it. | The server tests of the three gaps pass. |
 | WS-31 Wording | G-63. | The gaps that add or remove strings: G-48, G-50, G-52, G-53, and G-69 to G-71. | A string accepted in a table and wrong in its place. The proposal names each string's site and state. | The accepted strings are applied and the rule covers the client. |
 | WS-32 Goldens and the review tool | G-64, G-65. | Units OS-23 and OS-28; D-19. G-64's replacement comes after every workstream that refreshes goldens. | A replace step that weakens the update's guarantee. With no names it behaves as today, and a harness row proves that. | No capture differs from the product in a region; a review lists no error of its own. |
@@ -8278,7 +8487,7 @@ OS-18).
 | The visual suite under the runtime-error probe | Not measured in WS-20. G-39 measures it before the default changes. |
 | The chains of F-67 and F-68 | Read, not run. G-67 and G-68 each start with a check that reproduces the chain; G-68 closes unbuilt if it does not reproduce. |
 | What a client may show of a failed job | Not read: Core 01's job rules beyond the one sentence, the Reporting NLSpec's failure codes and the Network Flow NLSpec. G-69 reads them first. Whether the harness can fail a report job is not known. |
-| The field counts of G-72 | Text searches for `<select`, `<textarea` and `<input` in production files, not site reads. Whether Design places a select in the text-input family is not read; G-72 reads §12.1 and §12.2 first. |
+| The field counts of G-72 | Counted again on 2026-12-27 by a scan that reads each opening tag (§10.23), and Design §12.1 and §12.2 are read. Not read by eye: the 151 fields, the 144 labels and the 49 field sets, beyond the tags named in §10.23. Whether an ancestor's rule paints the thirteen fields that carry neither a style nor a class is not read. |
 | The Memberships panel after a rejected or uncertain change | Not walked in WS-20: the walk saw a saved and an unchanged role only. G-70 leaves those states as they are and runs their rows unchanged. |
 
 ### 10.9 Framework criteria
@@ -8329,6 +8538,10 @@ OS-18).
 | 2026-12-27 | "Trace F-88 first". | §10.21. The cause is established and nothing is changed. When the element under the pointer is removed, the browser sends the next pointer event a `mouseover` from a surviving ancestor and no `mouseout`; React ignores that `mouseover`, so the notice's `onMouseEnter` does not run and its clock is not held. A forced-order probe in the delete row, not kept, showed it twice; five earlier probes did not force the order, three of them because a traced Playwright call waits for a busy page. The fix is recommended, not built. WS-28 is still uncommitted. |
 | 2026-12-27 | "Fix the hold". | §10.22. `useTransientMessageController` returns one ref for the message's element and takes the pointer's and the focus's holds from the browser's own `mouseenter`, `mouseleave`, `focusin` and `focusout`. Its `enabled` parameter is gone: a message is counted while its element is attached. A unit check failed first; the forced-order probe, not kept, lost the notice before and held it after. The delete row passes 24 of 24 stressed repetitions. Four files join WS-28's 27. Nothing is committed. |
 | 2026-12-27 | "Yes, commit ws-28 and the hold fix to main". | WS-28 (G-53 to G-55) and the fix of F-88 are one commit on `main`, the commit that holds this row: 31 files, among them nine product files, the Network Flow presentation contract with its two regenerated readers, five unit test files, six browser-test files, one golden with the golden manifest, two catalog files with the regenerated render index, two source guides and this tracker. No specification file is in it. The other session's edits to Design, Appendix J, the Report Composition specification, Core 04 and the harness specification, and the two untracked trackers, stay uncommitted in the checkout. Nothing was rerun for the commit but `make lint-markdown`. It is not pushed. |
+| 2026-12-27 | "Read the current state, and update WS-29". | §10.23. WS-29 is read again at `main@514e6a161`, where 22 commits of other threads lie above this iteration's last and another session's uncommitted work is in the checkout. Two scans of source are kept. The fields are 151, not about 145; the disclosures off the layer are 37, not four; the menus are six elements in five files. The workstream becomes three parts that each commit alone. Its five gaps carry the read, G-57 and G-72 are rewritten, F-89 to F-91 are recorded, D-27 to D-31 are open and OS-33 to OS-35 are named and not drafted. Only this tracker changed; nothing was run but `make lint-markdown`. |
+| 2026-12-27 | "Accept all five". | D-27 to D-31 are accepted as recommended (§10.4). The 37 disclosures are sorted in §10.24: 35 quiet, two secondary. Units OS-33 to OS-35 are drafted in §10.11 and not adopted; OS-33 has two forms, since the layer draws neither whole role today. Findings F-92 and F-93 are recorded and not planned. Only this tracker changed. Nothing was rendered or run but `make lint-markdown`. |
+| 2026-12-27 | "Yes, Adopt OS-34 and OS-35". | Both units are adopted and applied as drafted, under the Appendix J record "Other surfaces OS-34 and OS-35": one paragraph in Design §12.6, one in §12.1, criteria `D-AC-114` and `D-AC-115` in §18.5, and Design 0.21.0. The recheck before adoption read five adopted passages the drafts had not cited (§3.10, §12.6 with §13.2, §13.2 on the suggestion list, §8.3A, §3.2), and the words stood; the record gives each reading. Design, Appendix J and this tracker changed, all uncommitted; the first two sit on another session's uncommitted Design 0.20.0. Nothing was rendered or run but `make lint-markdown`. |
+| 2026-12-27 | "Yes, commit the tracker alone so part a can start in a work tree". | This tracker is one commit on `main`, the commit that holds this row, and the only file in it: the reread of WS-29 (§10.23), decisions D-27 to D-31, the sort of the disclosures (§10.24), the drafts of units OS-33 to OS-35, findings F-89 to F-93 and the adoption marks of OS-34 and OS-35. The adoption itself is not in the commit: Design 0.21.0 and its Appendix J record stay uncommitted in the checkout, on top of the other session's uncommitted Design 0.20.0, and at this commit Design is 0.19.1. The other session's edits and the untracked files of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed. The session worktree is not made by this step. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -8345,7 +8558,11 @@ both" of that day they are adopted and applied, under the Appendix J record
 and applied, under the Appendix J record "Other surfaces OS-31". One more,
 OS-32, was drafted on 2026-12-26 from the reading G-42 begins with. On
 "Adopt OS-32" of 2026-12-26 it is adopted and applied, under the Appendix J
-record "Other surfaces OS-32".
+record "Other surfaces OS-32". Three more, OS-33 to OS-35, are named by the
+reread of WS-29 on 2026-12-27 (§10.23). On "Accept all five" of that day
+they are drafted below. On "Yes, Adopt OS-34 and OS-35" of that day those
+two are adopted and applied, under the Appendix J record "Other surfaces
+OS-34 and OS-35"; OS-33 is not adopted.
 
 | Unit | Source | Target | State |
 | --- | --- | --- | --- |
@@ -8371,6 +8588,9 @@ record "Other surfaces OS-32".
 | OS-30 | D-24 | Design §12.1; §18.5 | Adopted 2026-12-26. One paragraph, and criterion `D-AC-106`. |
 | OS-31 | D-25 | Design §12.2, the paragraphs before the matrix; §18.4 | Adopted 2026-12-26. One paragraph, and criterion `D-AC-107`. |
 | OS-32 | D-26 | Design §12.8; §18.5 | Adopted 2026-12-26. One paragraph, and criterion `D-AC-108`. |
+| OS-33 | A4, G-56 | Design §6.2 and §12.5 | Drafted 2026-12-27 in two forms, not adopted. The type and the ink of a field's label and of a group's legend. Gates the deletion of `labelBlockStyle`. |
+| OS-34 | A4, G-57 | Design §12.6 and §18.5 | Adopted 2026-12-27, as drafted (`D-AC-114`). A menu taller than its room stays inside the window and scrolls inside its surface, the rule `shared/menuRoom.ts` follows for two menus since G-25. The part's room rule on the other three surfaces waits for no unit. |
+| OS-35 | A4, D-29 | Design §12.1 and §18.5 | Adopted 2026-12-27, as drafted (`D-AC-115`). The command of a native disclosure is a quiet button, or a secondary one in a bar that holds secondary commands, and keeps the browser's marker. The conversion of the 37 waits for no unit. |
 
 Checks common to every drafted unit: each passage it changes was read
 whole; Core 01, Core 03, Core 04, Design and the harness specification were
@@ -9334,6 +9554,257 @@ What the checks found:
 - Not rendered or run. The product does not meet it until G-42 is built:
   Committed sources moves focus to the first added row when its command
   leaves, and other lists remove or relabel the command while it loads.
+
+#### OS-33. Design §6.2 and §12.5: the type of a field's label and of a group's legend
+
+Drafted 2026-12-27 on the maintainer's "Accept all five", in two forms. **Not
+adopted.** Gap G-56. The unit states no version: Design's version is read from
+the file when a unit is applied, since another thread adopts into Design at
+the same time.
+
+**Form A.** In the type table of §6.2, replace the row
+
+```text
+| Compact metadata | `{typography.compact-metadata}` | Constrained metadata labels and dense status summaries. |
+```
+
+with
+
+```text
+| Compact metadata | `{typography.compact-metadata}` | Constrained metadata labels, dense status summaries, the label of a field and the legend of a group of fields. |
+```
+
+After the last paragraph of §12.5, which ends "has no empty submission and is
+outside this rule.", insert:
+
+> Design contract. The label of a text field or a select, and the legend of a
+> group of fields, use `{typography.compact-metadata}` in
+> `{colors.ink-muted}`. A label that stands beside its control in a row of
+> commands uses `{typography.button}`, as those commands do.
+
+**Form B.** In the type table of §6.2, replace the row
+
+```text
+| Metadata and counters | `{typography.metadata}` | Badges, timestamps, row versions, counts, compact source labels. |
+```
+
+with
+
+```text
+| Metadata and counters | `{typography.metadata}` | Badges, timestamps, row versions, counts, compact source labels, the label of a field and the legend of a group of fields. |
+```
+
+and insert at the same place in §12.5:
+
+> Design contract. The label of a text field or a select, and the legend of a
+> group of fields, use `{typography.metadata}` in `{colors.ink-muted}`. A
+> label that stands beside its control in a row of commands uses
+> `{typography.button}`, as those commands do.
+
+What the checks found:
+
+- §6.2 opens "Typography MUST use the registry roles below", and no row's use
+  covers the label of a form field. The nearest are "Constrained metadata
+  labels" and "compact source labels". Outside the table Design names a type
+  role in three sentences, and none is about a form.
+- Design has no sentence on a field's label or on a group's legend. Every
+  specification document was searched, white space normalized, for a legend, a
+  field set, a group of fields and the type of a label; the only matches are
+  in research notes and one guide.
+- No typed contract restates a role's use. `contracts/design/tokens.v1.json`
+  holds the roles' values, and `presentation.v2.json` does not name the role.
+- **The layer draws neither form today.** Its rule for a legend and for a
+  `field` label takes the size, weight and line height of the compact role and
+  leaves the family and the letter spacing inherited (F-93). Form A adds the
+  family, IBM Plex Sans Condensed: the face changes on every label and legend,
+  those already on the layer included (Network Analysis's fields, the file
+  field and the legends of the 25 groups of the three areas). Form B keeps the
+  face and changes the weight from 600 to 500.
+- The 116 labels that the gap converts are drawn at least four ways now:
+  `labelBlockStyle` on 25 (0.84rem at weight 600 in one definition, 0.82rem at
+  weight 700 in the other), `stackedLabelStyle` and `panelLabelStyle`
+  (0.82rem, no weight of their own), `workbookFormFieldStackStyle` (the UI
+  role) and 24 workbook labels with no style of their own. The three named
+  styles that set an ink set the muted ink.
+- The compact role is drawn whole in three files today, all in the workbook's
+  inspector: the history's scope, the history's metadata and the feedback's
+  metadata.
+- The second sentence keeps the layer's `command` row. Two labels use it, both
+  in the Report builder: the incident panel's kind and the canvas toolbar's
+  field.
+- Not stated: the label of a checkbox or a radio button, which stays default
+  interface text under the `{typography.ui}` row, and a group's frame, which
+  the layer draws only for a bounded group.
+- The muted ink on `{colors.surface-1}` is the adopted pair
+  `cp.muted.surface1`, whose contexts are "Metadata, secondary labels, and
+  inspectable dismissed mention labels and markers". No pair names another
+  surface under a label, and the unit adds none.
+- Each quoted row and the insertion's anchor occur once in Design, in the
+  working tree and at `HEAD`. The words of both forms were scanned for the
+  excluded patterns of Design §2.1, and none occurs. The check is
+  `check_units.py` over `units.py` in the session scratchpad: it normalizes
+  white space, counts each quoted text in both copies of Design and matches
+  each proposed text against the §2.1 list.
+- Not rendered. My recommendation is form A, and that neither form is adopted
+  before both are seen: they differ in one rule of the layer's stylesheet, and
+  the first step of part B captures the same form under each.
+
+#### OS-34. Design §12.6: a menu taller than its room
+
+Drafted 2026-12-27 on the maintainer's "Accept all five". **Adopted and
+applied 2026-12-27** on the maintainer's "Yes, Adopt OS-34 and OS-35", as
+drafted: the paragraph is in Design §12.6, criterion `D-AC-114` in §18.5, and
+Design is 0.21.0, under the Appendix J record "Other surfaces OS-34 and
+OS-35". Gap G-57, its menus.
+
+After the paragraph of §12.6 that reads "Design contract. Menus and popovers
+MUST be anchored to invoking controls, close through §8.5, and restore focus
+through §8.5.", insert:
+
+> Design contract. The surface of an open menu MUST lie inside the window and
+> inside every ancestor that clips it. When its items need more block size
+> than the room on the side of its control where it opens, the surface takes
+> that room and the items scroll inside it; the page and the regions the menu
+> lies over do not scroll. An edge of the surface that cuts items shows a band
+> inside the surface, and the surface and its items keep the paint §12.2 gives
+> them. The item that takes keyboard focus is brought inside the surface by
+> scrolling the menu alone.
+
+Add to §18.5, with the next free criterion number at adoption:
+
+```text
+| `D-AC-…` | §12.6 | Menu room test | In a window with less block size than a menu's items need, the open menu's box lies inside the window and inside every ancestor that clips it; each item that takes keyboard focus lies inside that box; an edge that cuts items shows its band; and the scroll positions of the page and of the regions under the menu are those from before it opened. | A menu's box that crosses an edge of the window or of a clipping ancestor, a focused item outside the box, or a page that scrolled. |
+```
+
+What the checks found:
+
+- No adopted sentence changes. §12.6 has two paragraphs, on anchoring, closing
+  and focus and on items that open nested UI, and neither speaks of a menu's
+  size.
+- Design speaks of a menu's place in two more passages and of its size in
+  none: §4.5 keeps `Deployment administration` in the account menu at every
+  band, and §7.4 says block-size pressure "MUST NOT … move the
+  account/application menu". The unit moves no menu: it bounds the surface on
+  the side where it opens.
+- Every specification document was searched, white space normalized, for a
+  sentence on a menu that scrolls, on its room or on its block size. None
+  exists.
+- The paragraph says what two menu surfaces do since G-25. `More views` opens
+  above its control and takes the room up to the window's edge or the nearest
+  clipping ancestor. The account menu opens below its control, or above when
+  its items fit better there, and its panel, which holds its two menu
+  elements, stays inside the window. Each scrolls inside its surface, draws a
+  band at an edge that cuts items, and brings the focused item into view by
+  scrolling itself alone (`shared/menuRoom.ts`, `useAccountMenuLayout.ts`).
+- The other three surfaces set no limit: the Report builder's `MenuButton`,
+  with seven users, the top bar's menu and the Sort menu. The product does not
+  meet the paragraph for them until the menu part of G-57 is built.
+- "the paint §12.2 gives them" is "A menu's surface paints
+  `{colors.surface-1}`" and the `menu_item` rows. The band lies inside the
+  surface's box and changes neither.
+- The band's own paint is not stated. In the product it is an inset shadow of
+  the ink at 45 percent. Design §3.6 has a number that controls design output
+  be a token or a row of its literal registry, and the unit states no number.
+- The rule is for menus. §12.6 also governs popovers, and their room is not
+  stated: the saved-view popover is paged (§8.3), and Network Analysis's
+  filter editor has a rule of its own in source.
+- The anchor occurs once in Design, in the working tree and at `HEAD`, and the
+  paragraph and the criterion hold no excluded pattern of §2.1, by the check
+  named under OS-33.
+- Not rendered and not run.
+- **Recheck before adoption.** Four adopted passages that the draft had not
+  cited were read, and the words stood. §12.6 anchors a menu to its invoking
+  control, and §13.2 also offers a menu at a drop point and in a list's
+  context menu: "its control" is read as what the menu is anchored to, and the
+  first sentence binds every menu. The suggestion list of §13.2 is "the
+  field's owned child popup" whose entries are Menu items; the unit names
+  menus and does not reach it. §8.3A allows one submenu level, and a submenu's
+  surface is bound as well. §3.2 says "Elevation MUST NOT encode semantic
+  state"; the band is no elevation token and says only that items are cut.
+
+#### OS-35. Design §12.1: the command of a native disclosure
+
+Drafted 2026-12-27 from the sort of §10.24. **Adopted and applied 2026-12-27**
+on the maintainer's "Yes, Adopt OS-34 and OS-35", as drafted: the paragraph is
+in Design §12.1, criterion `D-AC-115` in §18.5, and Design is 0.21.0, under
+the Appendix J record "Other surfaces OS-34 and OS-35". Decision D-29; gap
+G-57, its disclosures.
+
+After the paragraph of §12.1 that ends "A checkbox, a radio button and a file
+chooser are not instances of this family.", insert:
+
+> Design contract. The command that opens and closes a native disclosure is an
+> instance of the Button family. It is `quiet`. In a bar that holds
+> `secondary` commands it is `secondary`. From its variant's rows of §12.2 it
+> takes its visual properties, pointer states, focus indicator, focusability
+> and precedence, and its activation opens or closes its region. It shows the
+> browser's disclosure marker before its label, and that marker is its only
+> cue of open and closed. Its region takes no paint from it.
+
+Add to §18.5, with the next free criterion number at adoption:
+
+```text
+| `D-AC-…` | §12.1 and §12.2 | Disclosure command review | The command of every native disclosure resolves the resting, hover and pressed paint of its Button variant, shows the disclosure marker before its label, and has the same paint open and closed. | A disclosure command with the browser's default paint, without its marker, or with a paint of its own for the open state. |
+```
+
+What the checks found:
+
+- §12.1 opens "The component variant matrix below is exhaustive for required
+  component families in this revision." The unit adds no family and no
+  variant. As unit OS-30 did for a text field, it says which family a control
+  is an instance of.
+- §12.2 binds such a command already: "Pointer states MUST be declared once,
+  in the shared control layer", and a component "MUST NOT set a resting
+  background, foreground or border on an interactive control in a way that a
+  state rule cannot override". 32 of the 37 commands have the browser's paint
+  and no pointer state; three set a style of their own, and two are painted
+  through a class of their parent.
+- Design names a disclosure at three of the 37 places and states a paint at
+  none: the record context (§7.3, "An expandable record-context block"), the
+  recovery panel's completed notices (§7.4, "a collapsed Completed section")
+  and the inspector's technical references (§12.7, "subordinate technical
+  disclosure" and "Event disclosure"). A fourth passage, on completed
+  attachment history (§11.4), is about a disclosure that is on the layer.
+- Design also uses the word where the command is an ordinary button with an
+  expanded state: §12.7A says so of the `Referenced by` row, and the product
+  draws `Startup` of §12.4 that way. The unit says "native disclosure" and
+  leaves them. Production source holds 32 `aria-expanded` attributes, on the
+  buttons of menus, popovers and panels among others, and each such button has
+  its family.
+- The quiet row gives the button's type, the quiet padding and a least block
+  size. A disclosure that is a line of small muted text today, such as
+  `Reference ID` or `Technical details`, becomes a command of that size.
+- "In a bar that holds `secondary` commands" is true of two of the 37, both in
+  Network Analysis: `Columns` in the grid's toolbar, beside secondary
+  commands, and `Advanced field filters` in the query bar, beside a primary
+  and a secondary command. A class rule paints both as secondary buttons
+  today. The Return control's options, on the layer already, stand beside a
+  quiet command and stay quiet.
+- The marker. The layer's button rule replaces the display that draws a
+  marker, so a command on the part shows none unless its site restores it. Of
+  the three on the part today, `Completed attachments` restores it, the Return
+  control's options write the character "▾" as their label, and `Identity`
+  shows nothing. With the unit the part keeps the marker itself.
+- No rule in production source paints an open disclosure differently from a
+  closed one, so "its only cue" removes nothing.
+- §14.1 lists the states that need a cue other than colour, and the open state
+  is not among them. The marker is such a cue.
+- Every specification document was searched, white space normalized, for the
+  summary and details elements and for a disclosure marker. Beyond the Design
+  passages above nothing speaks of them.
+- The anchor occurs once in Design, in the working tree and at `HEAD`, and the
+  paragraph and the criterion hold no excluded pattern of §2.1, by the check
+  named under OS-33.
+- Not rendered. One command is drawn as the unit says today, `Completed
+  attachments`. The 37 sites and the other two on the part change when G-57
+  converts them, and the product does not meet the unit until then.
+- **Recheck before adoption.** One adopted passage that the draft had not
+  cited was read, and the words stood. §3.10 requires one outline icon family
+  in the workbook shell and forbids filled icons. The marker is the browser's
+  own part of a native element, as the arrow of the native select that §12.1
+  admits is; it is no icon of that family and has no row in the registry of
+  §3.11. A reader who counts it as an icon would want an exception named in
+  §3.10, and the unit names none.
 
 ### 10.12 WS-20: the baseline, 2026-12-26
 
@@ -11231,3 +11702,221 @@ holds: the `web.application` catalog file with the regenerated render
 index, and the source guide of `apps/web/src/shared`. A commit of both
 takes 31 files and leaves out the other session's specification edits and
 the two untracked trackers. The commit that holds this section does so.
+
+### 10.23 WS-29 reread at `main@514e6a161`, 2026-12-27
+
+On "Read the current state, and update WS-29" the workstream was read
+again against the tree and rewritten: its row in §10.5, its five gaps in
+§10.3, three findings (F-89 to F-91), five decisions (D-27 to D-31) and
+three units to draft (OS-33 to OS-35). Only this tracker changed. No
+product, test, specification or generated file changed, and no harness run
+or review session was started for it.
+
+#### What moved since the plan
+
+| Fact | State on 2026-12-27 |
+| --- | --- |
+| `main` | `514e6a161`, 31 commits ahead of `origin/main` (`dbc05f8d8`). The nine commits of this iteration end at `0f365248c`; 22 commits of other threads lie above it. None is pushed. |
+| What the 22 changed in the client | 66 files under `apps/web/src` and `packages/ui-contracts`, 57 of them in the Report builder: charts and further diagram types, deck icons, the Mermaid text field on CodeMirror (`cd4625356`), marked changes (`bce2e1ee6`) and deck fonts. The workbook changed in five files of the Assessments work, four of them tests. The control layer changed only in `icons.tsx`. |
+| Design | 0.19.1 at `HEAD`: the Report builder authoring thread's units moved it from 0.18.0, and §13.2 now makes the drawer's Mermaid text field an instance of the text field family. The checkout also holds, uncommitted, the graph drawing thread's 0.20.0 (unit GD-2: the Graph view of Network Analysis gets two tabs, `Drawing` and `Lists`). |
+| The main checkout | Another session's uncommitted work: 80 changed files, most of them Go, with two test files of the client, two catalog files and eight specification files, and ten untracked files, two of them trackers (`cross-owner-residual-gaps-tracker.md` and `network-flow-graph-drawing-tracker.md`). While this was read, one harness run was active from this checkout and one from `.claude/worktrees/nf-graph-ws1`. |
+| Other threads in the same files | Report builder authoring: its WS-8, WS-9, WS-10, WS-13 and WS-15 are open; WS-10 replaces the slide canvas's text box with a ProseMirror editor and keeps speaker notes and titles plain text boxes. Graph drawing: its units are adopted and its WS-1 to WS-6 are open; its plan names `NetworkFlowExplorationPanel.tsx` and `NetworkFlowQueryControls.tsx` and adds a folder `networkFlow/graphDrawing/`. Cross-owner gaps: server work, and one stale unit test of the Timeline evidence panel. None plans a field, a field group, a menu or a disclosure part. |
+| Dependencies of the workstream | Met: G-68 is built (§10.18), unit OS-30 is adopted, and D-21 and D-24 are accepted. |
+| The scratchpad | Emptied by a host restart at about 19:19 local time. The scan scripts and backups of WS-20 to WS-28 are gone, and the two scans below are new. |
+
+#### Method
+
+Two scans of production source under `apps/web/src`; tests, test support
+and the measurement fixtures are left out. `scan_native.py` reads each JSX
+opening tag of ten elements to its end with brace depth tracked, so an
+attribute is read from the tag it stands on and a tag split over lines is
+seen whole. `scan_labels.py` reads each `label` to its closing tag and
+sorts it by what it holds. Both also ran on extracted copies of
+`dbc05f8d8` and `0f365248c`, to tell a change from a miscount. They are
+kept in the session scratchpad under `ws29/`, which a host restart clears;
+this paragraph is enough to write them again.
+
+Read by eye: the 44 `input` tags whose type is no literal, the 37
+`summary` tags, the 16 `disabled` expressions of the field sets, the
+fields of nine files that may be editors and not fields, the rule in
+`biome.json`, the layer's parts and its stylesheet rules for a field group
+and a label, `DiagramTextField.tsx` with its styles, and in Design §6 (the
+type roles), §12.1, §12.2 before its matrix with the matrix's row names,
+§12.5, §12.6 and the sentence of §13.2 on the Mermaid field. Read in part:
+the opening, status and workstream table of each of the three other
+threads' trackers.
+
+#### Counts
+
+Production source under `apps/web/src`, outside the layer's own file.
+
+| Element | Count | By area | Note |
+| --- | --- | --- | --- |
+| `fieldset` | 49 in 39 files | Workbook 49. | 16 carry `disabled`. 23 take an inline style, 24 one of fifteen named objects, 2 none. |
+| `label` | 144 in 65 files | Workbook 79, shell 46, Report builder 12, Network Analysis 7. | 116 name a field: 86 wrap it and 30 point at it. 28 wrap a checkbox or a radio. 25 carry `labelBlockStyle`. One fewer than at the plan: the Mermaid field's. |
+| `summary` | 37 in 31 files | Workbook 27, Network Analysis 5, shell 4, imports 1. | 34 with neither a style nor a class, 3 that paint themselves. `DisclosureSummary`: 3 uses in 2 files. |
+| `role="menu"` | 6 in 5 files | Workbook 3, shell 2, Report builder 1. | The shell's two are the account menu and its submenu. |
+| `select` | 56 in 38 files | Workbook 40, shell 10, Report builder 5, Network Analysis 1. | Unchanged since the plan. |
+| `textarea` | 25 in 23 files | Workbook 19, shell 3, Report builder 2, Network Analysis 1. | One fewer than at the plan: the Mermaid field's. |
+| Text `input` | 70 | Shell 31, workbook 27, Report builder 11, Network Analysis 1. | Of 98 `input` elements in 55 files. |
+| Checkbox and radio | 23 | Workbook 11, shell 8, Report builder 4. | And Network Analysis's choice wrapper, with 7 uses. |
+| File `input` | 4 | Workbook 2, Network Analysis 1, shared 1. | The shared one is `FileSubmission.tsx`. |
+| Suppressions of the native-element rule | 2 | Workbook 2. | Both in `useTimelineScalarRenderers.tsx`. |
+
+The fields are 151: 56, 25 and 70. The plan's "about 145" took 35 of the
+inputs for checkboxes, radios and file inputs, where 28 are.
+
+#### What the read changes
+
+- **G-67 and G-59.** Nothing but three line numbers. With D-31 two small
+  findings of the same kind join G-59.
+- **G-56.** The figures hold. Design names no type for a form label, so
+  unit OS-33 states the layer's. A third of the workbook's field sets
+  disable their contents, which is F-89.
+- **G-57.** Six menu elements, not five. The disclosures are 37, not four,
+  and 34 of them change their look when they convert, so that part now
+  starts with a sort and waits for D-29. Design states neither a menu's
+  room nor a disclosure's paint; units OS-34 and OS-35 do.
+- **G-72.** 151 fields. The part takes the layer's hold for a field that
+  goes unavailable while focused. It has a second box for the grid and
+  canvas editors, so that the rule needs no exception, and it gives its
+  rules as attributes for a field that is no native element, which the
+  Mermaid field now is. How a text `input` is restricted is D-28.
+
+#### The three parts
+
+The workstream was one row and one commit. It is now three parts in this
+order, and each ends with the question whether to commit it, so that each
+reverts alone and each lands before `main` has moved far.
+
+| Part | Gaps | Order inside | Ends with |
+| --- | --- | --- | --- |
+| A, removals and the candidate list | G-67 and G-59; with D-31 also F-83 and F-86. | G-67 first: its unit rows, which fail, then the list kept with the accepted page. Then G-59 site by site, each branch proved dead before it goes; the two Reference packs browser tests are corrected first. | No paint changes and no golden moves, but for a golden that shows a Reference packs count. The type lint, the dead-code gate and the affected rows. |
+| B, groups, labels, menus, marks and disclosures | G-56 and G-57. | Units OS-33 and OS-34 are drafted and put first. G-56: the workbook's field sets, the labels area by area, then `labelBlockStyle` is deleted and `fieldset` restricted. G-57: the menu part and its five files, then the two conflict marks. The sort of the 37 disclosures is put with D-29 and unit OS-35, and they convert last. | One golden refresh for G-56 and one for G-57, each after every difference is reviewed. |
+| C, fields | G-72; with D-30 a group's unavailable state; with D-31 the cases of F-78. | The part first, with its unit row for the six states, the hold and both boxes. Then the workbook, the shell, Network Analysis and the Report builder; then the rule. | One golden refresh. |
+
+Units of this workstream change Design, which the checkout holds at
+0.20.0, uncommitted, from another thread. A unit is drafted against the
+text that is adopted when it is drafted, and applied after that thread's
+commit or by hunk beside it, as the units of WS-23 were.
+
+#### Not verified
+
+- Nothing was rendered or run. F-89 is a reading: that a form loses focus
+  this way is not shown.
+- No site was read by eye beyond those named under Method. The 151 fields,
+  the 144 labels and the 49 field sets are known from their tags, and the
+  sort of the labels from a pattern.
+- Whether an ancestor's rule paints the thirteen fields that carry neither
+  a style nor a class.
+- How many goldens each part moves. The visual suite holds 274, and none
+  was compared.
+- The Mermaid field's frame against the `text_input` rows, token by token.
+- The other threads' trackers were read in part, and the code in their
+  worktrees was not read.
+- Design 0.20.0 was read in its first hunks only. Whether it changes a
+  passage that OS-33 to OS-35 would touch is read when each is drafted.
+
+#### The checkout
+
+This step changes this tracker alone, and the change is uncommitted. The
+other session's 80 changed and ten untracked files were not touched.
+
+### 10.24 The sort of the disclosures (D-29), 2026-12-27
+
+On the maintainer's "Accept all five". D-29 asks that each of the 37
+disclosures outside the layer is read against what Design says of its place,
+and that the sort is put to the maintainer with the paint each kind takes,
+before any site converts. This section is that sort; unit OS-35 of §10.11
+states its rule. Only this tracker changed.
+
+#### Method
+
+- `scan_disclosures.py`, in the session scratchpad, takes each `summary` that
+  the scan of §10.23 found outside the layer and prints the opening tag of the
+  `details` before it, the summary's content and the first of what follows it.
+  Each site was then read in source where its label did not say what it opens.
+- Design was read for every sentence on a disclosure, on expanding and
+  collapsing, on technical details and on receipts: 39 paragraphs, of which
+  four speak of such a place (unit OS-35 quotes them).
+- The neighbours of the two Network Analysis disclosures and of the Return
+  control's options were read, to see which commands each stands beside.
+
+#### The kinds
+
+| Kind | Sites | Paint with unit OS-35 | Paint today |
+| --- | ---: | --- | --- |
+| Opens its region in place, in a panel, a card, a form, a dialog or the inspector | 35 | A quiet button with the browser's marker | 32 have the browser's default paint. Three set a style: `Approved mapping` and `Event details` the button's type, `More details` the muted ink at weight 700. |
+| Stands in a bar that holds secondary commands; its region is a popover | 2 | A secondary button with the browser's marker | A class rule of Network Analysis paints a secondary button, without a marker. |
+| On the layer's part already | 3 | A quiet button with the browser's marker | Quiet. `Completed attachments` restores the marker, the Return control's options write "▾", `Identity` shows nothing. |
+
+#### The 37 sites
+
+By area: workbook 27, Network Analysis 5, shell 4, imports 1. The label is the
+summary's text; where the text is built, the cell says of what.
+
+| Site | Label | Opens | Variant |
+| --- | --- | --- | --- |
+| `CommittedSourcesPanel.tsx:385` | `Approved mapping` | Information | Quiet |
+| `ImportUnitCard.tsx:106` | `Source preview` | Information; open on the first unit | Quiet |
+| `ImportUnitCard.tsx:287` | `Copy local mapping draft` | A read-only text to copy | Quiet |
+| `OrdinaryCreateNotice.tsx:95` | `Unfinished row (read only)` | Retained authoring; open | Quiet |
+| `NoteCreateRecovery.tsx:102` | `Submission details` | Technical references | Quiet |
+| `ContextualCreateRecovery.tsx:140` | `Creation receipt` | Technical references | Quiet |
+| `ContextualReferenceControl.tsx:99` | `Reference ID` | A technical reference | Quiet |
+| `CoordinationCreateRecovery.tsx:111` | `Submission details` | Technical references | Quiet |
+| `WorkbookDecisionSupersessionRecovery.tsx:148` | `Decision receipt` | Technical references | Quiet |
+| `AnchoredEvidenceOutcome.tsx:72` | `Submission details` | Technical references | Quiet |
+| `useEntityWorkbookInspectorComposition.tsx:867` | `Manage aliases` | Fields and commands | Quiet |
+| `useEntityWorkbookInspectorComposition.tsx:1102` | an information chip, one for each linked record | Information | Quiet |
+| `WorkbookEntityMergeRecovery.tsx:151` | `Merge receipt` | Technical references | Quiet |
+| `PartyLinkControls.tsx:267` | `Optional Party details` | Fields | Quiet |
+| `IndicatorCanonicalAuthoring.tsx:141` | `Additional canonical details` | Fields | Quiet |
+| `ObservationDetails.tsx:74` | `Observation provenance` | Information | Quiet |
+| `IndicatorCreateOperationStatus.tsx:56` | `Canonical create receipt` | Technical references | Quiet |
+| `WorkbookRecoveryPanel.tsx:307` | `Completed` | Completed notices | Quiet |
+| `WorkbookCandidateQueryControl.tsx:58` | the field's label, then `ordering and filters` | Fields | Quiet |
+| `SavedViewRecovery.tsx:324` | a label its caller gives | Information | Quiet |
+| `WorkbookParkedGridDrafts.tsx:222` | Unsaved cells, with their count | Retained drafts and their commands | Quiet |
+| `TimelineMentionsPanel.tsx:121` | `Mention details` | Information | Quiet |
+| `TimelineMentionActionControls.tsx:93` | `Correction and resolution` | Fields and commands | Quiet |
+| `TimelineMentionActionControls.tsx:400` | `More fields` | Fields | Quiet |
+| `WorkbookInspectorSavedDetails.tsx:426` | `Inspect source whitespace` | The stored text | Quiet |
+| `WorkbookHistoryPresentation.tsx:90` | `Event details` | Information and technical references | Quiet |
+| `WorkbookInspectorFeedback.tsx:79` | `Technical details`, or a label its caller gives | Technical references | Quiet |
+| `WorkbookInspectorShell.tsx:457` | `Record context` | Information | Quiet |
+| `NetworkFlowSemanticGrid.tsx:859` | `Columns` | A popover of choices | Secondary |
+| `IndicatorLinkDialog.tsx:470` | `Forget local recovery` | A destructive command | Quiet |
+| `NetworkFlowQueryControls.tsx:276` | Advanced field filters, with their count | A popover of fields and commands | Secondary |
+| `NetworkFlowQueryControls.tsx:389` | Applied filters, with their count | Information | Quiet |
+| `NetworkFlowQueryControls.tsx:832` | `Applied diagnostic filters` | Information | Quiet |
+| `IncidentMetadataPanel.tsx:384` | `Save with unknown outcome` | Information | Quiet |
+| `ReferencePackAdminPanel.tsx:841` | `Version details` | Technical references | Quiet |
+| `ReferencePackAdminPanel.tsx:894` | `Remove version` | A field and a destructive command | Quiet |
+| `IncidentCreationForm.tsx:264` | `More details` | Fields | Quiet |
+
+#### What changes on screen
+
+- 32 disclosures get a pointer state for the first time, and the button's
+  type: a line of inherited text becomes a command at least as high as the
+  quiet button.
+- The two in Network Analysis keep their paint and gain the marker before
+  their label. Their class rule for a summary is deleted.
+- `More details` of the incident form loses its weight of 700. `Approved
+  mapping` and `Event details` keep the button's type, now from the layer.
+- One summary holds an information chip and no text (the entity inspector's
+  linked records). The chip stays its label, inside the quiet command.
+- Of the three on the part, two lose their own marker handling, and `Identity`
+  gains a marker.
+
+#### Not settled here
+
+- The Return control's options (F-92) are a menu drawn as a disclosure. The
+  unit leaves them a quiet disclosure. Making them a menu of G-57's part is
+  not planned.
+- Whether a marker before the label suits a command whose region is a popover
+  was not seen rendered. The alternative is that those two become buttons with
+  an expanded state, as the workbook's `Columns` and `Filters` controls are,
+  and leave the unit's scope.
+- Nothing was rendered for the sort. The first conversion step of G-57
+  captures one disclosure of each kind before the rest convert.
