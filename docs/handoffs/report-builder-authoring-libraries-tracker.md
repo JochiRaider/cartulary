@@ -52,8 +52,11 @@ pinned (Q-8); the system package pin moved (Q-9).
 Open: Q-4 in section 6. Q-13, which WS-15 raised, was answered on
 2026-12-28: the server labels every file of the web build with its
 digest, and a browser checks before it uses a kept copy. The Core
-requirement for it is unit AL-14, drafted in section 7.15 and not
-adopted, and the build is WS-16 (F-77, F-78, D-62, K-49, K-54, K-55).
+requirement for it, unit AL-14, was adopted the same day in both parts
+as Core 01 REQ-01-722 and Core 04 AC-703, and is committed on `main`
+(section 7.15). The build is WS-16, not
+started, so the product does not meet the requirement yet (F-77, F-78,
+D-62, K-49, K-54, K-55).
 Q-1 and Q-2 were
 answered on 2026-12-28: slide text is stored as a tree, and no deck is
 converted or deleted, because none exists outside tests. WS-8 built
@@ -1653,7 +1656,8 @@ fonts, where the text below names one.**
     each fail a test: fourteen fail a unit test, run with Vitest
     directly, and four fail the symbols row. Not run: `make check`,
     `make ci`, `make release-check`.
-- **Follow-on (Q-13, WS-16). Planned 2026-12-28; waits on AL-14a.** The
+- **Follow-on (Q-13, WS-16). Planned 2026-12-28. AL-14 was adopted the
+  same day in both parts, so it waits on the maintainer's word alone.** The
   server answers every file of the web build with a validator taken
   from the file's `sha256` in the client asset-set manifest, and with a
   direction to check before a kept copy is used. A browser then asks at
@@ -1664,13 +1668,16 @@ fonts, where the text below names one.**
   that validator and that direction, and none with a date; a request
   that carries the validator is answered 304 without a body, and one
   that carries another, or a date alone, is answered with the file
-  (F-78); the frame document carries its two
+  (F-78); the root document is answered with the same direction
+  (AL-14b); the frame document carries its two
   security headers on both answers; a browser that holds the earlier
   build's frame document and font files draws its next diagram with the
   new build's, shown in a browser row or, where no row can hold two
   builds, in a scratch run named as such; and the opening times of the
   application and of the builder, with their request counts, measured
-  as for F-70 against today's, are reported with the result (K-54).
+  as for F-70 against today's, are reported with the result, and with
+  them whether text shows in a fallback face while a font's answer is
+  awaited (K-54).
   Trap: no file name, no entry of the font list and not the frame's
   address changes.
 
@@ -2871,7 +2878,8 @@ D-13 settle the version and the marks.**
   before its commit (K-54). The three things named above as not
   examined are still not examined. The unit is drafted in section
   7.15. A limit found while it was drafted: the rule does not reach a
-  copy that a browser stored before it (F-78, K-55).
+  copy that a browser stored before it (F-78, K-55). AL-14 was adopted
+  on 2026-12-28 in both parts.
 
 ### 6.1 Settled by recommendation
 
@@ -3259,7 +3267,7 @@ and applied the same day (section 7.10).
 | AL-11 | Testing Harness NLSpec | TH-HARNESS-REQ-884's sentence on the image's inputs gains the license texts of the Go binaries, with a paragraph on how the producer stages them; TH-HARNESS-AC-226 gains their cases. | None | G-4 | Adopted 2026-12-27; section 7.10 |
 | AL-12 | Composition NLSpec | A new REQ-RC-108: a character with the Unicode property `Variation_Selector` is stored and not drawn, in slide text and in the text handed to Mermaid; Table 16-A gains a scenario. A minor version. | None | G-3 | Adopted as drafted and applied 2026-12-27; section 7.12 |
 | AL-13 | Core 04 | REQ-04-046e's sentence on what the frame receives names the deck font files the frame draws with (AL-13a) and, for each diagram, members of its block (AL-13b, second form; found on the way). AC-684 does not change. | None | G-3 (Q-12) | Adopted and applied 2026-12-27; section 7.13 |
-| AL-14 | Core 01 §1; Core 04 §9.1A | AL-14a: a new Core 01 requirement, the next free number (REQ-01-722 today): every `2xx` and `304` answer for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` is answered `304`, and no `304` is given on a date. A new Core 04 criterion for it (AC-703 today). AL-14b, offered only with it: the root document carries `Cache-Control: no-cache`. | None since Q-13 was answered on 2026-12-28 | G-3 (Q-13) | Drafted 2026-12-28, not adopted; section 7.15 |
+| AL-14 | Core 01 §1; Core 04 §9.1A | AL-14a: a new Core 01 requirement, REQ-01-722: every `2xx` and `304` answer for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` is answered `304`, and no `304` is given on a date. A new Core 04 criterion for it, AC-703. AL-14b: the root document carries `Cache-Control: no-cache`. | None since Q-13 was answered on 2026-12-28 | G-3 (Q-13) | Adopted 2026-12-28 in both parts and committed on `main`; section 7.15 |
 
 ### 7.1 How the drafts are written and checked
 
@@ -4830,11 +4838,22 @@ Notes for the reader of the draft:
 ### 7.15 AL-14, how a static file of the packaged browser build is answered (G-3, Q-13)
 
 Drafted on 2026-12-28, after Q-13 was answered "Ask before each use
-(Recommended)". Not adopted. Two parts. AL-14a is one new requirement
-in Core 01 §1 and its criterion in Core 04 §9.1A. AL-14b is one
-paragraph more on the application's root document, found on the way and
-offered only with AL-14a. WS-16 waits on AL-14a and on nothing else of
-this unit.
+(Recommended)". Adopted the same day as drafted, in both parts. The
+maintainer's step was "WS-S: adopt AL-14a (static file answers), with
+or without AL-14b (the root document)", and the answer to whether
+AL-14b goes with it was "Both parts (Recommended)". It was applied in
+the main checkout and committed on `main` that day, as Core 01
+REQ-01-722 in §1 and Core 04 AC-703 at the end of §9.1A. The record is
+"Report builder authoring libraries AL-14" in Appendix J: six
+paragraphs in §J.1 and one row in §J.2, with no later-records entry,
+because the unit replaces no adopted sentence. AL-14a is one new
+requirement in Core 01 §1 and its criterion in Core 04 §9.1A. AL-14b is
+one paragraph more on the application's root document and one sentence
+more in the criterion, found while the unit was drafted. WS-16 builds
+both; the product does not meet REQ-01-722 until then. Below, `After`
+is the adopted text that the new text follows, and `Proposed` is the
+text now in the specification, in which the numbers stand as the draft
+had them.
 
 Why adopted text changes. No adopted sentence says how a browser keeps
 or checks a file of the web build (F-77). The server sends each one
@@ -5098,6 +5117,49 @@ Checks made, each run before its line was written:
   server answers today comes from F-71's runs and from reading the
   handler.
 
+On adoption (2026-12-28):
+
+- Recheck before the question. The checks above ran again, on `main` at
+  `47703a6f0` and on the main checkout's working copy, and passed.
+  Read beside the unit and not read for the draft: Core 04 REQ-04-145,
+  REQ-04-146 and REQ-04-146a on the process gate, Core 01 REQ-01-702,
+  and the opening of Core 04 §9.0, by which a criterion needs only its
+  `Claim` line. None changed a word. RFC 9110 §13.1.2 was read at the
+  RFC editor's page through a fetch: it is the section on
+  `If-None-Match`, and its comparison of entity tags is the weak one.
+  `AC-702` and `REQ-01-721`, the newest numbers before this unit, occur
+  in no tracked file outside `docs`: the newest criteria have no entry
+  in a typed contract, and this unit adds none.
+- Found on that recheck and not said in the adoption question. The
+  application's fonts are declared with `font-display: swap`
+  (`apps/web/public/assets/fonts/fonts.css`). With a check before each
+  use, text can show in a fallback face until the answer for a font
+  arrives. It is not observed. K-54 names it and WS-16 looks for it.
+  Design holds no rule on the loading of the application's fonts, and
+  by their names none of the 49 timed scenarios of Core 04 measures the
+  opening of the application; the one that names the builder starts
+  with a slide's text already in edit.
+- Applied by a script that takes the four proposed blocks from this
+  section and the two numbers from the files. It staged the results
+  over copies first. Each inserted block occurs once in its file, the
+  requirement ends with its trailer, the criterion is followed by the
+  heading of §9.1B, and undoing the insertions gives each file as it
+  was, the other session's pending lines included. The three files in
+  the main checkout equal the staged results.
+- Lint. A trial in the worktree, reverted afterwards, gave one
+  requirement, one criterion and one pair more than the committed text,
+  with no finding. In the main checkout `make lint-markdown` counted
+  1644 requirements, 710 criteria and 11673 pairs before the unit and
+  1645, 711 and 11674 after it, with no finding. It wrote ten lines of
+  Appendix F and changed no other file: the new row of REQ-01-722 in
+  §F.4, the new row of AC-703 and the row of AC-231 in §F.5, and the
+  seven claim rows of §F.6.
+- Layout. AL-14b's sentence stands on a line of its own at the end of
+  AC-703's text, before the `Claim` line.
+- Not done at adoption. No server or browser was run. The server
+  still sends the fixed date and no entity tag. The text was committed
+  later the same day (section 12).
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -5119,7 +5181,7 @@ Checks made, each run before its line was written:
 | WS-13 Tables in slide text | G-13 | WS-8, WS-10, AL-9 | TODO |
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
-| WS-16 Static file validators | G-3 (Q-13) | AL-14a | TODO |
+| WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | TODO |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -5276,7 +5338,7 @@ image's contents, which is the reason to ask.
 | K-51. The adopted text and `main`'s product differ until WS-8 merges. | When WS-8 was built its branch was ahead of Report Composition 2.10.0. Since AL-5's adoption on 2026-12-28 the text is Report Composition 2.11.0, and it is `main`'s product that is behind: it stores the `markdown` member under the earlier identifier. | Ended on 2026-12-28 with the merge `5efa0f2a4`: `main` stores the tree of text nodes. The adoption record in Appendix J describes the state at adoption. |
 | K-52. A deck stored in the v2 form does not open, and its export fails (F-75). | The deck's list entry stays; opening it shows the builder's refusal of the document; an export fails as a server fault. Nothing converts or removes the deck. | Accepted at the maintainer's word: no deck exists outside tests (Q-2). Read from the code, not run. A deployment that did hold one would need a migration, which needs its own authorization. |
 | K-53. `main` moved from `7ba097344` to `c21a987b4`, eight commits, while WS-15 and WS-8 were on their branches. | Other sessions' commits there add four packages to the lockfile and change Network Flow, workbook and reference pack client files; the last of the eight is this plan's adopted AL-5 text. Four files changed on both sides: `apps/web/e2e/report-builder.spec.ts`, `apps/web/vite.config.ts`, `tools/frontend_source_ownership.json` and the generated `tools/execution_topology_render_index.json`. | Done on 2026-12-28, merge `5efa0f2a4` (section 12). The render index was the one conflict and was regenerated. The other three files merged without conflict; both sides of each were read. The new packages were installed before the rows ran. |
-| K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. The time is not measured. A browser other than the pinned Chromium, an ordinary profile's disk cache and a proxy in front of the server are not examined. | WS-16 measures the opening times against today's before its commit and reports them. If the cost shows, the files whose names carry a digest could be marked as never changing; that needs the build to name them and is not planned. |
+| K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. The time is not measured. The application's fonts are declared with `font-display: swap`, so text can show in a fallback face until the answer for a font arrives; this was found on 2026-12-28 on the recheck before AL-14 was applied, and it is not observed. A browser other than the pinned Chromium, an ordinary profile's disk cache and a proxy in front of the server are not examined. | WS-16 measures the opening times against today's before its commit, looks for a fallback face at a load, and reports both. If the cost shows, the files whose names carry a digest could be marked as never changing; that needs the build to name them and is not planned. |
 | K-55. A browser that kept files from a build without AL-14a is not reached by it (F-78). | Such a browser keeps the earlier frame document, font files and `fonts.css` until its cache drops them, as today. The maintainer's answers of 2026-12-28 (no deck outside tests; the text form as a cutover before release) treat the builder as not released, and this plan knows of no released build. | WS-16 is built before the first release that holds the builder. If a released build already serves the files with fixed names, the maintainer decides whether their addresses change once; that is not planned. |
 
 ## 11. Considered and not planned
@@ -6490,4 +6552,62 @@ lockfile holds 1.18.0.
   name the draft.
   Next, each at the maintainer's word: the adoption of AL-14a, with or
   without AL-14b; then WS-16. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, AL-14 adopted.** At the maintainer's word ("WS-S: adopt
+  AL-14a (static file answers), with or without AL-14b (the root
+  document)"), and the answer "Both parts (Recommended)" to the one
+  question the step left open. Applied in the main checkout, not
+  committed: Core 01 REQ-01-722 in §1, Core 04 AC-703 at the end of
+  §9.1A, and the record "Report builder authoring libraries AL-14" in
+  Appendix J, placed after another session's pending records. The
+  documentation lint wrote the ten Appendix F lines that follow.
+  The words are the draft's. The recheck before the question, the
+  proofs and the lint's counts are listed under "On adoption" in
+  section 7.15.
+  One finding of the recheck was not in the question: the
+  application's fonts are declared with `font-display: swap`, so a
+  check before each use can show text in a fallback face for a moment
+  at a load. It is not observed, and K-54 and the follow-on of G-3 now
+  name it for WS-16.
+  The state around it: `main` was at `47703a6f0`, one commit of another
+  session above this tracker's last ("Ask before the tab closes with
+  unsaved deck edits"), and the branch `rb-authoring-merge-ws15-ws8`
+  was fast-forwarded to it first. Another session was editing Go files
+  in the main checkout while the unit was applied; the commands of this
+  step wrote the three specification files, and the lint wrote Appendix
+  F. A first try of the apply script waited ten minutes and wrote
+  nothing, because its guard against a run in the target checkout
+  matched the shell that had started it; the guard now reads program
+  names and skips its own ancestors.
+  Not done: nothing is committed; the server does not meet REQ-01-722,
+  and WS-16 is not started. This note is in the worktree, uncommitted.
+  Next, each at the maintainer's word: commit the adopted text on
+  `main` with this unit's lines only, and this note; then WS-16. Q-4
+  stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, adopted AL-14 text committed on `main`.** At the
+  maintainer's word ("Commit the adopted AL-14 text on main (this
+  unit's lines only) and the tracker's note of it"). One commit on
+  `main`, above `47703a6f0`, holds five files: Core 01, Core 04,
+  Appendix J and Appendix F, each as the committed text plus this
+  unit's lines, and this tracker with the note of the adoption and this
+  entry.
+  The tree of the commit was built in the worktree: the apply script
+  ran over the committed text with the same words, and
+  `make lint-markdown` wrote Appendix F there. On that tree the lint
+  counts 1644 requirements, 711 criteria and 11673 pairs, with no
+  finding. The main checkout counts one requirement and one pair more,
+  from another session's pending text.
+  Proved by a script before the commit: each of Core 01, Core 04 and
+  Appendix J in the commit is the committed text plus exactly the lines
+  that the apply added to the main checkout's working file; the lint
+  changed the same eighteen lines of Appendix F in both checkouts; and
+  against the commit, the main checkout's four working files differ by
+  the same lines as they differed from `main` before the unit was
+  applied. Those are the other session's lines, and they stay pending.
+  The commit is made from the index, so no working file of the four
+  changes.
+  Not done: nothing is pushed. The server does not meet REQ-01-722, and
+  WS-16 is not started.
+  Next, at the maintainer's word: WS-16. Q-4 stays open.
   Checked with `make lint-markdown`.

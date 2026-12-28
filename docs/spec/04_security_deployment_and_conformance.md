@@ -3391,6 +3391,16 @@ These criteria provide direct runtime-family verification for substantive base-p
   bytes fail. SHA-1 runs only in the WebSocket opening handshake, and no
   reachable security operation uses MD5.
   - Claim: `base`
+- **AC-703**: For a static file of the packaged browser build, `GET`
+  and `HEAD` answer `200` with `ETag` equal to the quoted `sha256:`
+  digest of the file's row in the client asset-set manifest,
+  `Cache-Control: no-cache` and no `Last-Modified`. The same request
+  with that entity tag in `If-None-Match` answers `304` with the same
+  two headers and no body. With another digest's entity tag in
+  `If-None-Match`, and with `If-Modified-Since` alone at any date,
+  `GET` answers `200` with the file.
+  `GET /` answers `200` with `Cache-Control: no-cache`.
+  - Claim: `base`
 
 ### 9.1B Network Flow Activity Extension Profile criteria
 

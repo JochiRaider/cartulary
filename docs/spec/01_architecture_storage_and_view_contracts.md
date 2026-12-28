@@ -24,6 +24,28 @@ Verified by: AC-404
 
 For packaged deployments, the browser-facing UI responsibility in REQ-01-002 MUST be satisfied by browser assets packaged with and served by the application deployable. A production or package runtime MUST NOT require a development frontend server, Vite runtime, frontend source-tree checkout, `apps/web` runtime path, `node_modules` runtime path, or a separate browser-UI deployable.
 
+**REQ-01-722 — Answers for static files of the packaged browser build**
+A static file here is a file with a row in the packaged browser
+build's client asset-set manifest (Extensions EXT-REQ-220). Every
+`2xx` and `304` response for a static file MUST carry `ETag` with the
+quoted value `sha256:<digest>`, where `<digest>` is the `sha256` of
+the file's row, and `Cache-Control: no-cache`, and MUST NOT carry
+`Last-Modified`. A `GET` or `HEAD` request whose `If-None-Match`
+matches that entity tag (RFC 9110 §13.1.2) MUST receive `304` with no
+body in place of the file. A request without such a match MUST NOT
+receive `304`, and `If-Modified-Since` MUST NOT be evaluated: a date
+does not tell one build's file from another's. The purpose: a browser
+asks the server before it reuses a copy it stored under these
+headers, and receives the file when its copy is another build's.
+
+The browser-bootstrap response of Extensions EXT-REQ-220, which the
+application answers at `/`, is not a static file. Every `200`
+response that carries it MUST carry `Cache-Control: no-cache`, so
+that a browser asks at each load for the document that names the
+current build's files.
+Profiles: base
+Verified by: AC-703
+
 Microservice decomposition is out of scope for current conformance.
 
 ## 2. Required modules and boundaries

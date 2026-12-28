@@ -4481,6 +4481,74 @@ commit `d2a394a3c` stores the earlier form and does not meet this text. The
 build, workstream WS-8 of the tracker, and section 7.14 are on the branch
 `rb-authoring-ws8-text-form`, uncommitted and not merged.
 
+The maintainer's 2026-12-28 instruction "WS-S: adopt AL-14a (static file
+answers), with or without AL-14b (the root document)" adopts part AL-14a of
+unit AL-14, in section 7.15 of the [report builder authoring libraries
+tracker](../handoffs/report-builder-authoring-libraries-tracker.md). Asked
+whether AL-14b is adopted with it, the maintainer answered "Both parts
+(Recommended)". The unit serves gap G-3 of the tracker and follows from its
+question Q-13, how a browser's kept copy of a file of the web build is replaced
+after an upgrade, which the maintainer answered the same day with "Ask before
+each use (Recommended)". The server sends every static file with one fixed date
+and no caching direction, so the pinned Chromium keeps a file with a fixed name
+as current for years, the report builder's diagram frame document and the font
+files among them (the tracker's finding F-71).
+
+AL-14a adds Core 01 REQ-01-722 in §1, after the paragraph on packaged
+deployments, and Core 04 AC-703 at the end of §9.1A. A static file is a file
+with a row in the packaged browser build's client asset-set manifest
+(Extensions EXT-REQ-220). Every `2xx` and `304` response for one carries an
+entity tag made from the `sha256` of its row, in the form Core 01 REQ-01-685
+gives the bundle download, and `Cache-Control: no-cache`, and no
+`Last-Modified`. A `GET` or `HEAD` request whose `If-None-Match` matches the
+entity tag receives `304` in place of the file. No other request receives
+`304`, and `If-Modified-Since` is not evaluated, because the files of every
+build carry the same date and a date would confirm another build's copy.
+
+AL-14b adds one paragraph to REQ-01-722 and one sentence to AC-703: every `200`
+response that carries the browser-bootstrap response of Extensions EXT-REQ-220,
+which the application answers at `/`, carries `Cache-Control: no-cache`. It was
+found while the unit was drafted. That document names the build's scripts, so
+an upgrade reaches a browser only through a current copy of it, and no adopted
+sentence or header said that a browser asks for it at each load.
+
+Read beside the unit before it was applied, with no change to its words. Core
+01 REQ-01-707 puts the application's pages and assets outside the public HTTP
+surface, so REQ-01-722 adds no operation and uses no error envelope. Core 04
+REQ-04-145 and REQ-04-146a close all admission while the process gate is
+closed, and the server answers `503` for a static file's address too; the `304`
+sentence says "in place of the file" so that it binds only a request the server
+would answer with the file. Extensions EXT-REQ-220 defines the manifest and
+does not change. RFC 9110 §13.1.2 is its section on `If-None-Match`, which
+compares entity tags by the weak comparison; it was read at the RFC editor's
+page on the day of adoption. Network Flow NF-REQ-199 and NF-REQ-212 say that a
+release installs or publishes the server and the browser assets together, and
+no adopted sentence said how a browser comes to hold the new files. Design
+holds no rule on the loading of the application's fonts, and by their names
+none of the 49 timed scenarios of Core 04 measures the opening of the
+application.
+
+Three limits stand beside the adoption. The rule does not reach a copy that a
+browser stored before a build with it: such a browser does not ask the server
+while it counts the copy as current (finding F-78). The cost of the check is
+not measured: opening the application asks the server about 16 files and the
+builder about 12 more (risk K-54). The application's fonts are declared with
+`font-display: swap`, so text can show in a fallback face until the answer for
+a font arrives; whether that shows is not observed, and it is for WS-16 to
+measure. And the product does not meet REQ-01-722 at adoption: the server still
+sends the fixed date and no entity tag, and workstream WS-16 of the tracker
+builds the rule and the test of AC-703.
+
+The unit adds one requirement, with the trailer `Profiles: base` and
+`Verified by: AC-703`, and one criterion with the claim `base`. It replaces no
+adopted sentence, so no ledger row gains a later-records entry. Core 01 and
+Core 04 carry no version, and no typed contract changes. In the main checkout,
+beside another session's pending text, the documentation lint counts 1645
+requirements, 711 criteria and 11674 requirement and criterion pairs, one more
+of each than before the unit, with no finding. It wrote the Appendix F rows
+that follow from the trailer and the claim: one new row in §F.4, one new row
+and the row of AC-231 in §F.5, and the seven claim rows of §F.6.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -4687,6 +4755,7 @@ records are in §J.1 or in the document the row names.
 | Report builder authoring libraries AL-13 | 2026-12-27 | Maintainer instruction "adopt AL-13a (the font files), with or without AL-13b (the members already sent)", and the answer "Both, short form (Recommended)" to the question whether AL-13b is adopted with it | Core 04 REQ-04-046e, the sentence on what the diagram frame receives: the deck font files it draws with and, for each diagram, members of its block (Report Composition Tables 7-E and 7-F2), where it named a diagram's text. The first form of AL-13b, which listed five members, is not adopted. AC-684 and the requirement's trailer are unchanged. No requirement, criterion, identifier, route, schema or typed contract changes. | None |
 | Assessments bundle import AS-10 | 2026-12-27 | Maintainer answer "Adopt AS-10", given to the question whether to adopt unit AS-10 and start workstream A4-1 | Core 01 REQ-01-691: in the paragraph on Apply, the proof of a row's subject gains "not in state `merged`", and one sentence is added, that a subject in state `merged` is admissible for no row, soft-deleted or not; in the paragraph on Validate, the recheck of envelope and subject scope includes that no subject is in state `merged`. Core 01 REQ-01-640, the Assessments cell of the table of invariant meanings: the subject "is not merged". A merged subject selects the existing `assessments.subject_type_scope`. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-10. | None |
 | Report builder authoring libraries AL-5 | 2026-12-28 | Maintainer instruction "Yes, adopt AL-5", and the answer "Yes, use a cut over" to the question of the unit's version class | Report Composition 2.11.0: front matter, §1, the deck document identifier at version 3 in its ten places, Table 4-C (`inline_text`), REQ-RC-037, Table 7-F1 and the new Tables 7-F1a to 7-F1h, REQ-RC-100, REQ-RC-102, the new REQ-RC-109, REQ-RC-105, Table 13-A and Table 16-A (`RC-FIX-129`). Core 04 REQ-04-046d, one sentence, and AC-680, one clause. Domain §11, the identifier in the Deck row. A text block stores its content as paragraphs, code blocks, lists and strips whose text members hold characters only, and the typed forms belong to the builder's text field. Contract major `3` is kept under a pre-release cutover: a deck stored in the earlier form is not a supported input. No route, error code, route schema identifier, criterion identifier or trailer changes. The record is the "adopts unit AL-5" paragraphs of §J.1. | None |
+| Report builder authoring libraries AL-14 | 2026-12-28 | Maintainer instruction "WS-S: adopt AL-14a (static file answers), with or without AL-14b (the root document)", and the answer "Both parts (Recommended)" to the question whether AL-14b is adopted with it | Core 01 REQ-01-722, new, in §1 after the paragraph on packaged deployments. Core 04 AC-703, new, at the end of §9.1A. AL-14a: every `2xx` and `304` response for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` receives `304`, and no `304` is given on a date. AL-14b: every `200` response that carries the browser-bootstrap response carries `Cache-Control: no-cache`. Trailer `Profiles: base`, `Verified by: AC-703`; claim `base`. The server does not meet REQ-01-722 at adoption; the tracker's workstream WS-16 builds it. The record is the "adopts part AL-14a" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 
