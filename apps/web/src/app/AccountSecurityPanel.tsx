@@ -4,7 +4,7 @@ import {
   publicErrorSummaryTestIds,
 } from "@cartulary/ui-contracts";
 import { publicErrorView } from "../services/browserApi";
-import { Button } from "../shared/controls/controls";
+import { Button, FieldLabel } from "../shared/controls/controls";
 import { listTimestamp } from "../shared/listTimestamp";
 import {
   type AccountSecurityController,
@@ -30,7 +30,6 @@ import {
   errorStyle,
   formGridStyle,
   inputStyle,
-  labelBlockStyle,
   labelStyle,
   monoTextStyle,
   sectionTitleStyle,
@@ -111,9 +110,9 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
               Password change
             </p>
             <div style={formGridStyle}>
-              <label htmlFor="account-password-current" style={labelBlockStyle}>
+              <FieldLabel htmlFor="account-password-current">
                 Current password
-              </label>
+              </FieldLabel>
               <input
                 data-testid={accountTestId("password-current")}
                 id="account-password-current"
@@ -136,9 +135,9 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
                   {fieldErrors.passwordCurrent}
                 </p>
               ) : null}
-              <label htmlFor="account-password-next" style={labelBlockStyle}>
+              <FieldLabel htmlFor="account-password-next">
                 New password
-              </label>
+              </FieldLabel>
               <input
                 data-testid={accountTestId("password-next")}
                 id="account-password-next"
@@ -163,12 +162,9 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
               ) : null}
               {forms.provesActiveFactor ? (
                 <>
-                  <label
-                    htmlFor="account-password-factor"
-                    style={labelBlockStyle}
-                  >
+                  <FieldLabel htmlFor="account-password-factor">
                     Current TOTP code
-                  </label>
+                  </FieldLabel>
                   <input
                     data-testid={accountTestId("password-factor-code")}
                     id="account-password-factor"
@@ -239,12 +235,9 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
                   server reads none for it (Core 01 REQ-01-525). */}
                 {forms.provesActiveFactor && setup.kind !== "held" ? (
                   <div style={formGridStyle}>
-                    <label
-                      htmlFor="account-totp-current-password"
-                      style={labelBlockStyle}
-                    >
+                    <FieldLabel htmlFor="account-totp-current-password">
                       Current password
-                    </label>
+                    </FieldLabel>
                     <input
                       data-testid={accountTestId("totp-current-password")}
                       id="account-totp-current-password"
@@ -275,12 +268,9 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
                         {fieldErrors.totpCurrentPassword}
                       </p>
                     ) : null}
-                    <label
-                      htmlFor="account-totp-current-factor"
-                      style={labelBlockStyle}
-                    >
+                    <FieldLabel htmlFor="account-totp-current-factor">
                       Current TOTP code
-                    </label>
+                    </FieldLabel>
                     <input
                       data-testid={accountTestId("totp-current-factor")}
                       id="account-totp-current-factor"
@@ -355,12 +345,9 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
                   }}
                 >
                   <div style={formGridStyle}>
-                    <label
-                      htmlFor="account-totp-complete-code"
-                      style={labelBlockStyle}
-                    >
+                    <FieldLabel htmlFor="account-totp-complete-code">
                       {forms.completeCodeLabel}
-                    </label>
+                    </FieldLabel>
                     <input
                       data-testid={accountTestId("totp-complete-code")}
                       id="account-totp-complete-code"

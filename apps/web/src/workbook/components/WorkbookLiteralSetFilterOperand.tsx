@@ -4,7 +4,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldLabelText } from "../../shared/controls/controls";
 import {
   appendFilterDraftMember,
   type FilterDraftControl,
@@ -65,7 +65,7 @@ export function WorkbookLiteralSetFilterOperand({
           }}
         >
           <label style={{ ...stackedLabelStyle, flex: 1, minInlineSize: 0 }}>
-            Value {index + 1}
+            <FieldLabelText>Value {index + 1}</FieldLabelText>
             <textarea
               rows={1}
               ref={(element) => {

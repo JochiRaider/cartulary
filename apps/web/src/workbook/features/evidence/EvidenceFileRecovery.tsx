@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, FieldGroup } from "../../../shared/controls/controls";
 import { evidenceMessageStyle } from "./EvidenceAccessActions";
 import type { EvidenceUploadSession } from "./EvidenceUploadSession";
 import type { EvidenceWorkAttention } from "./evidenceWorkAttention";
@@ -53,14 +53,11 @@ export function EvidenceFileRecovery({
   readonly onRefresh: () => void;
 }) {
   return (
-    <fieldset
+    <FieldGroup
       tabIndex={-1}
       data-evidence-work-id={attention?.workId}
       aria-label={`${presentation === "inspector" ? "Inspector file recovery" : "File recovery"}: ${filename}`}
       style={{
-        border: 0,
-        margin: 0,
-        minInlineSize: 0,
         overflowWrap: "anywhere",
         display: "grid",
         gap: "var(--ct-spacing-xs)",
@@ -125,7 +122,7 @@ export function EvidenceFileRecovery({
           </Button>
         ) : null}
       </div>
-    </fieldset>
+    </FieldGroup>
   );
 }
 
@@ -142,7 +139,7 @@ export function EvidenceVerificationProgress({
   if (verification.phase === "idle" || verification.phase === "verified")
     return null;
   return (
-    <fieldset
+    <FieldGroup
       aria-label={`File verification: ${filename}`}
       data-job-id={verification.job?.job_id}
       data-job-blob-id={verification.blobId ?? undefined}
@@ -150,9 +147,6 @@ export function EvidenceVerificationProgress({
       data-job-purpose="evidence_verification"
       data-job-cancelable={verification.canCancel ? "true" : "false"}
       style={{
-        border: 0,
-        margin: 0,
-        minInlineSize: 0,
         overflowWrap: "anywhere",
         display: "flex",
         flexWrap: "wrap",
@@ -198,6 +192,6 @@ export function EvidenceVerificationProgress({
             : "Cancel verification"}
         </Button>
       ) : null}
-    </fieldset>
+    </FieldGroup>
   );
 }

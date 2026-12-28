@@ -1,6 +1,6 @@
 import { indicatorObservationTestId } from "@cartulary/ui-contracts";
 import { useEffect, useId, useRef, useState } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, FieldLabel } from "../../../shared/controls/controls";
 import {
   workbookFormFieldStackStyle as observationField,
   workbookFormInputStyle as observationInput,
@@ -94,7 +94,7 @@ export function ObservationCaptureEditor({
       }}
     >
       <div style={observationField}>
-        <label htmlFor={sourceId}>Saved source text</label>
+        <FieldLabel htmlFor={sourceId}>Saved source text</FieldLabel>
         <textarea
           id={sourceId}
           data-testid={indicatorObservationTestId("source")}
@@ -152,7 +152,7 @@ export function ObservationCaptureEditor({
         </p>
       </section>
       <div style={observationField}>
-        <label htmlFor={typeId}>Parsed type (optional)</label>
+        <FieldLabel htmlFor={typeId}>Parsed type (optional)</FieldLabel>
         <select
           id={typeId}
           style={observationInput}

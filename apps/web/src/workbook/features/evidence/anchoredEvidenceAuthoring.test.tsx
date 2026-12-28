@@ -177,6 +177,13 @@ describe("Anchored Evidence authoring", () => {
       />,
     );
     const row = screen.getByRole("group", { name: "Anchor" });
+    // The sections of the form are headed, not captioned: a legend takes
+    // the label's type, and these two title a section of the inspector.
+    for (const name of ["Anchor", "Evidence metadata"])
+      expect(
+        screen.getByRole("heading", { level: 4, name }).tagName,
+        name,
+      ).toBe("H4");
     expect(row.textContent).toContain("Raw original text");
     expect(row.textContent).toContain("Timeline");
     expect(

@@ -1,6 +1,10 @@
 import { requireViewContract } from "@cartulary/view-contracts";
 import { type RefCallback, useState } from "react";
-import { Button } from "../../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldLabelText,
+} from "../../shared/controls/controls";
 import { workbookQueryStateFromSavedViewQueryJson } from "../models/workbookQuery";
 import { canMutateSavedView } from "../models/workbookSavedViews";
 import { projectWorkbookQueryEntries } from "../models/workbookViewBarWorkingSet";
@@ -187,7 +191,7 @@ export function SavedViewRecovery({
           ) : null}
           {attempt.kind !== "delete" ? (
             <label style={textStyle}>
-              Name for reviewed request
+              <FieldLabelText>Name for reviewed request</FieldLabelText>
               <input
                 ref={registerItem("recovery_name")}
                 aria-label="Name for reviewed saved-view request"
@@ -321,7 +325,7 @@ function ConfigurationSummary({
   };
   return (
     <details>
-      <summary ref={summaryRef}>{label}</summary>
+      <DisclosureSummary ref={summaryRef}>{label}</DisclosureSummary>
       <dl style={textStyle}>
         <dt>Name</dt>
         <dd>{name}</dd>

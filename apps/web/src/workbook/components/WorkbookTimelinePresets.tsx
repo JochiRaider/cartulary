@@ -1,4 +1,5 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
+import { FieldLabelText } from "../../shared/controls/controls";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
 import { workbookFormInputStyle } from "./workbookFormStyles";
 
@@ -11,7 +12,7 @@ export function WorkbookTimelinePresets({
   return (
     <>
       <label>
-        Timeline presets{" "}
+        <FieldLabelText row="command">Timeline presets </FieldLabelText>
         <select
           style={workbookFormInputStyle}
           aria-label="Timeline query preset"

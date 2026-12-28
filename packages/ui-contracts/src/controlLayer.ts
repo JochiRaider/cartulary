@@ -87,7 +87,9 @@ export function cartularyFieldGroupAttributes(
 /**
  * The text that names a field. `field` is the label of a field in a form,
  * which a group's legend shares; `command` is the label of a field that sits
- * in a row of commands, where it takes the commands' type.
+ * in a row of commands, where it takes the commands' type. The attribute sits
+ * on the element that holds only that text: the `label`, or a part of it when
+ * the `label` also holds its field.
  */
 export const cartularyFieldLabelAttribute = "data-ct-field-label";
 export const cartularyFieldLabelRows = ["field", "command"] as const;
@@ -105,6 +107,32 @@ export function cartularyFieldLabelAttributes(row: CartularyFieldLabelRow): {
  * paints that button as a secondary button at rest and in every state.
  */
 export const cartularyFileChooserAttribute = "data-ct-file-chooser";
+
+/**
+ * A menu's surface is the box that holds its items. The layer paints it,
+ * scrolls its items inside it and draws a band at an edge that cuts them
+ * (Design §12.6). The part that draws the surface says which edges cut.
+ */
+export const cartularyMenuSurfaceAttribute = "data-ct-menu-surface";
+export const cartularyMenuCutAttributes = {
+  start: "data-cut-start",
+  end: "data-cut-end",
+} as const;
+
+export function cartularyMenuSurfaceAttributes(cut: {
+  readonly start: boolean;
+  readonly end: boolean;
+}): {
+  readonly [cartularyMenuSurfaceAttribute]: "";
+  readonly "data-cut-start": "" | undefined;
+  readonly "data-cut-end": "" | undefined;
+} {
+  return {
+    [cartularyMenuSurfaceAttribute]: "",
+    [cartularyMenuCutAttributes.start]: cut.start ? "" : undefined,
+    [cartularyMenuCutAttributes.end]: cut.end ? "" : undefined,
+  };
+}
 
 /** What a state changes: the three properties the layer owns. */
 /**
@@ -573,7 +601,7 @@ const selectedIconButton = `${selector("icon_button", ["default"])}${chosen}`;
 const selectedMenuItem = `${selector("menu_item", ["default"])}${chosen}`;
 const selectedChip = `${selector("chip", cartularyControlTones.chip)}${chosen}`;
 
-function typography(role: "button" | "ui") {
+function typography(role: "button" | "compact-metadata" | "ui") {
   return (
     [
       "fontFamily",
@@ -692,11 +720,11 @@ ${padded("danger")}
 :where(fieldset[${cartularyFieldGroupAttribute}="bounded"] > legend) {
   padding-inline: ${token("--ct-spacing-xs")};
 }
+/* The legend of a group and the label of a field take the compact metadata
+   role whole, in the muted ink (Design §12.5). */
 :where(fieldset[${cartularyFieldGroupAttribute}] > legend, [${cartularyFieldLabelAttribute}="field"]) {
   color: ${token("--ct-colors-ink-muted")};
-  font-size: ${token("--ct-typography-compact-metadata-fontSize")};
-  font-weight: ${token("--ct-typography-compact-metadata-fontWeight")};
-  line-height: ${token("--ct-typography-compact-metadata-lineHeight")};
+${typography("compact-metadata")}
 }
 :where([${cartularyFieldLabelAttribute}="command"]) {
 ${typography("button")}
@@ -715,6 +743,25 @@ ${typography("button")}
 ${padded("secondary")}
   margin: 0;
   cursor: pointer;
+}
+/* A menu's surface scrolls its own items and nothing under it. Its owner
+   places it and gives it its room as a block-size limit. Its text has the
+   colour of the place it opens from, which a browser's popover would not. */
+:where([${cartularyMenuSurfaceAttribute}]) {
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: inherit;
+}
+/* The command of a disclosure keeps the browser's marker, which is drawn on
+   a list item only. Its box is as wide as its label, its label wraps, and a
+   block container centres it as a button's flex box does. This rule follows
+   the button's rules, which weigh as little and set the same properties. */
+:where(summary[data-ct-control="button"]) {
+  display: list-item;
+  align-content: center;
+  inline-size: fit-content;
+  white-space: normal;
 }`;
 
 // The file chooser's button takes the secondary button's paint in each state.
@@ -728,6 +775,11 @@ if (secondaryButton === undefined)
 const fileChooser = `[${cartularyFileChooserAttribute}]`;
 const fileChooserButton = (state = "", pointer = "") =>
   `${fileChooser}${state}::file-selector-button${pointer}`;
+
+const menuSurface = `[${cartularyMenuSurfaceAttribute}]`;
+const menuElevation = token("--ct-elevation-popover");
+const menuCutBand = (offset: string) =>
+  `inset 0 ${offset} 0.6rem -0.5rem color-mix(in srgb, ${token("--ct-colors-ink")} 45%, transparent)`;
 
 const stateRules = [
   `[data-ct-control], [${cartularyPicturePartAttribute}] {
@@ -840,6 +892,24 @@ const stateRules = [
   rule(fileChooserButton(disabled), secondaryButton.disabled),
   `${fileChooserButton(disabled)} {
   cursor: not-allowed;
+}`,
+  // A menu's surface (Design §12.2), and the band of an edge that cuts its
+  // items. The band lies inside the box beside the surface's elevation, stays
+  // at the edge while the items scroll and leaves the surface its colour.
+  `${menuSurface} {
+  background-color: ${token("--ct-colors-surface-1")};
+  border: ${hairline};
+  border-radius: ${token("--ct-rounded-md")};
+  box-shadow: ${menuElevation};
+}`,
+  `${menuSurface}[${cartularyMenuCutAttributes.start}] {
+  box-shadow: ${menuCutBand("0.7rem")}, ${menuElevation};
+}`,
+  `${menuSurface}[${cartularyMenuCutAttributes.end}] {
+  box-shadow: ${menuCutBand("-0.7rem")}, ${menuElevation};
+}`,
+  `${menuSurface}[${cartularyMenuCutAttributes.start}][${cartularyMenuCutAttributes.end}] {
+  box-shadow: ${menuCutBand("0.7rem")}, ${menuCutBand("-0.7rem")}, ${menuElevation};
 }`,
   // The focus indicator is not among the transitioned properties, so it
   // appears at once.

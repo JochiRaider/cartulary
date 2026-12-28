@@ -8,6 +8,8 @@ import { publicErrorView } from "../services/browserApi";
 import {
   Button,
   type ControlLayoutStyle,
+  FieldLabel,
+  FieldLabelText,
   MenuItem,
 } from "../shared/controls/controls";
 import { ListAppend } from "../shared/ListAppend";
@@ -31,9 +33,9 @@ import {
   cardStyle,
   detailGridStyle,
   errorStyle,
+  fieldCellStyle,
   formGridStyle,
   inputStyle,
-  labelBlockStyle,
   labelStyle,
   monoTextStyle,
   sectionTitleStyle,
@@ -181,9 +183,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
               retry.
             </p>
           ) : null}
-          <label htmlFor="admin-user-filter" style={labelBlockStyle}>
-            Search users
-          </label>
+          <FieldLabel htmlFor="admin-user-filter">Search users</FieldLabel>
           <input
             data-testid={deploymentAdminTestId("user-filter")}
             id="admin-user-filter"
@@ -200,8 +200,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
             placeholder="Name, email, id, status"
           />
           <div style={checkboxRowStyle}>
-            <label style={labelBlockStyle}>
-              Active
+            <label style={fieldCellStyle}>
+              <FieldLabelText>Active</FieldLabelText>
               <select
                 data-testid={deploymentAdminTestId("user-is-active-filter")}
                 style={inputStyle}
@@ -224,8 +224,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                 <option value="false">Disabled</option>
               </select>
             </label>
-            <label style={labelBlockStyle}>
-              Deployment admin
+            <label style={fieldCellStyle}>
+              <FieldLabelText>Deployment admin</FieldLabelText>
               <select
                 data-testid={deploymentAdminTestId(
                   "user-is-deployment-admin-filter",
@@ -358,8 +358,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                   style={formGridStyle}
                 >
                   <div>
-                    <label htmlFor="admin-patch-email" style={labelBlockStyle}>
-                      Email
+                    <label htmlFor="admin-patch-email" style={fieldCellStyle}>
+                      <FieldLabelText>Email</FieldLabelText>
                       <input
                         data-testid={deploymentAdminTestId("patch-email")}
                         id="admin-patch-email"
@@ -385,9 +385,9 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                   <div>
                     <label
                       htmlFor="admin-patch-display-name"
-                      style={labelBlockStyle}
+                      style={fieldCellStyle}
                     >
-                      Display name
+                      <FieldLabelText>Display name</FieldLabelText>
                       <input
                         data-testid={deploymentAdminTestId(
                           "patch-display-name",
@@ -653,9 +653,9 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                     <div>
                       <label
                         htmlFor="admin-enterprise-provider-key"
-                        style={labelBlockStyle}
+                        style={fieldCellStyle}
                       >
-                        Provider key
+                        <FieldLabelText>Provider key</FieldLabelText>
                         <input
                           id="admin-enterprise-provider-key"
                           aria-invalid={
@@ -686,9 +686,9 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                     </div>
                     <label
                       htmlFor="admin-enterprise-provider-subject"
-                      style={labelBlockStyle}
+                      style={fieldCellStyle}
                     >
-                      Provider subject
+                      <FieldLabelText>Provider subject</FieldLabelText>
                       <input
                         id="admin-enterprise-provider-subject"
                         disabled={!canSubmitTargetAction}
@@ -701,9 +701,9 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                     </label>
                     <label
                       htmlFor="admin-enterprise-new-subject"
-                      style={labelBlockStyle}
+                      style={fieldCellStyle}
                     >
-                      New provider subject
+                      <FieldLabelText>New provider subject</FieldLabelText>
                       <input
                         id="admin-enterprise-new-subject"
                         disabled={
@@ -721,9 +721,9 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                     </label>
                     <label
                       htmlFor="admin-enterprise-binding-reason"
-                      style={labelBlockStyle}
+                      style={fieldCellStyle}
                     >
-                      Reason
+                      <FieldLabelText>Reason</FieldLabelText>
                       <input
                         id="admin-enterprise-binding-reason"
                         style={inputStyle}
@@ -870,8 +870,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
             <>
               <div style={formGridStyle}>
                 <div>
-                  <label htmlFor="admin-create-email" style={labelBlockStyle}>
-                    Email
+                  <label htmlFor="admin-create-email" style={fieldCellStyle}>
+                    <FieldLabelText>Email</FieldLabelText>
                     <input
                       data-testid={deploymentAdminTestId("create-email")}
                       id="admin-create-email"
@@ -898,9 +898,9 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                 <div>
                   <label
                     htmlFor="admin-create-display-name"
-                    style={labelBlockStyle}
+                    style={fieldCellStyle}
                   >
-                    Display name
+                    <FieldLabelText>Display name</FieldLabelText>
                     <input
                       data-testid={deploymentAdminTestId("create-display-name")}
                       id="admin-create-display-name"
@@ -930,11 +930,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                   ) : null}
                 </div>
                 <div>
-                  <label
-                    htmlFor="admin-create-password"
-                    style={labelBlockStyle}
-                  >
-                    Initial password
+                  <label htmlFor="admin-create-password" style={fieldCellStyle}>
+                    <FieldLabelText>Initial password</FieldLabelText>
                     <input
                       data-testid={deploymentAdminTestId("create-password")}
                       id="admin-create-password"
@@ -1045,8 +1042,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
               <div style={formGridStyle}>
                 {credentialDialog === "password" ? (
                   <div>
-                    <label htmlFor="admin-new-password" style={labelBlockStyle}>
-                      New password
+                    <label htmlFor="admin-new-password" style={fieldCellStyle}>
+                      <FieldLabelText>New password</FieldLabelText>
                       <input
                         data-testid={deploymentAdminTestId("new-password")}
                         id="admin-new-password"
@@ -1071,8 +1068,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                     ) : null}
                   </div>
                 ) : null}
-                <label htmlFor="admin-reason" style={labelBlockStyle}>
-                  Reason
+                <label htmlFor="admin-reason" style={fieldCellStyle}>
+                  <FieldLabelText>Reason</FieldLabelText>
                   <input
                     data-testid={deploymentAdminTestId("reason")}
                     id="admin-reason"

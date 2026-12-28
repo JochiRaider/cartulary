@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, DisclosureSummary } from "../../../shared/controls/controls";
 import {
   workbookFormFieldsStyle as observationStack,
   workbookFormPreservedTextStyle as observationText,
@@ -53,7 +53,7 @@ export function IndicatorCreateOperationStatus({
                 : "Indicator result retained. Refresh is still required."}
           </p>
           <details>
-            <summary>Canonical create receipt</summary>
+            <DisclosureSummary>Canonical create receipt</DisclosureSummary>
             <dl>
               <dt>Indicator record</dt>
               <dd>{entry.receipt.row.record_id}</dd>

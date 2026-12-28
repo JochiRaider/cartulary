@@ -2,14 +2,17 @@ import {
   genericCreateFieldTestId,
   genericCreateSubmitTestId,
 } from "@cartulary/ui-contracts";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import {
+  Button,
+  FieldGroup,
+  FieldLabelText,
+} from "../../../shared/controls/controls";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import {
   workbookFormActionsStyle,
   workbookFormFieldStackStyle,
   workbookFormFieldsStyle,
-  workbookFormGroupStyle,
   workbookFormHeadingStyle,
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
@@ -33,6 +36,7 @@ export function ContextualCreateForm({
   readonly disabled?: boolean;
 }) {
   const snapshot = useSyncExternalStore(owner.subscribe, owner.getSnapshot);
+  const headingId = useId();
   const form = useRef<HTMLElement>(null);
   const visibleDraftId =
     snapshot.attachment === attachment ? snapshot.draft?.id : undefined;
@@ -73,13 +77,14 @@ export function ContextualCreateForm({
         Closing keeps unfinished work in this session. Only the explicit create
         action saves it.
       </p>
-      <fieldset
+      <FieldGroup
+        aria-labelledby={headingId}
         disabled={disabled || !owner.canSubmit()}
-        style={workbookFormGroupStyle}
+        style={workbookFormFieldsStyle}
       >
-        <legend style={workbookFormHeadingStyle}>
+        <h4 id={headingId} style={workbookFormHeadingStyle}>
           Related {draft.target.title}
-        </legend>
+        </h4>
         {draft.target.fields
           .filter((field) => field.createWritable)
           .map((field) => {
@@ -100,7 +105,7 @@ export function ContextualCreateForm({
                   />
                 ) : (
                   <label htmlFor={id} style={workbookFormFieldStackStyle}>
-                    {field.label}
+                    <FieldLabelText>{field.label}</FieldLabelText>
                     <GenericMutationControl
                       id={id}
                       field={
@@ -133,7 +138,7 @@ export function ContextualCreateForm({
           })}
         {draft.target.createInputs.map((input) => (
           <label key={input.inputKey}>
-            {input.inputKey}
+            <FieldLabelText>{input.inputKey}</FieldLabelText>
             <input
               value={draft.values[input.inputKey] ?? ""}
               required={input.required}
@@ -143,7 +148,7 @@ export function ContextualCreateForm({
             />
           </label>
         ))}
-      </fieldset>
+      </FieldGroup>
       {draft.target.viewSchemaId.includes("decisions") ? (
         <p>An unset decision time uses the creation commit time.</p>
       ) : null}

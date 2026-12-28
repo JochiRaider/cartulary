@@ -13,7 +13,12 @@ import type {
 import { importFailureMessage } from "../../services/importClient";
 import type { DiscoveredImportUnit } from "../../services/importContractAdapter";
 import { workbookImportTargets } from "../../services/importTargetContractAdapter";
-import { Button } from "../../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldGroup,
+  FieldLabelText,
+} from "../../shared/controls/controls";
 import {
   ImportOperationNotice,
   importActionsStyle,
@@ -103,7 +108,7 @@ export function ImportUnitCard({
       ) : null}
       {preview ? (
         <details open={index === 0}>
-          <summary>Source preview</summary>
+          <DisclosureSummary>Source preview</DisclosureSummary>
           <section
             aria-label={`Unit ${index + 1} source preview`}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users must be able to scroll the bounded preview.
@@ -166,7 +171,7 @@ export function ImportUnitCard({
           {!terminal ? (
             <>
               <label style={{ display: "grid", minWidth: 0 }}>
-                Target view
+                <FieldLabelText>Target view</FieldLabelText>
                 <select
                   style={{ maxWidth: "100%" }}
                   disabled={!mutable || selected}
@@ -213,9 +218,11 @@ export function ImportUnitCard({
                   return (
                     <div key={ordinal} style={{ display: "grid", minWidth: 0 }}>
                       <label style={{ display: "grid", minWidth: 0 }}>
-                        {String(
-                          column.source_header_text ?? `Column ${ordinal}`,
-                        )}
+                        <FieldLabelText>
+                          {String(
+                            column.source_header_text ?? `Column ${ordinal}`,
+                          )}
+                        </FieldLabelText>
                         <select
                           style={{ maxWidth: "100%" }}
                           disabled={!mutable || selected}
@@ -284,7 +291,7 @@ export function ImportUnitCard({
           )}
           {!state.canWrite ? (
             <details>
-              <summary>Copy local mapping draft</summary>
+              <DisclosureSummary>Copy local mapping draft</DisclosureSummary>
               <textarea
                 aria-label={`Unit ${index + 1} local mapping draft`}
                 readOnly
@@ -337,7 +344,11 @@ function OperatorRegionForm({
     { key: "endColumn", label: "Region end column" },
   ] as const;
   return (
-    <fieldset disabled={!enabled} style={importSectionStyle}>
+    <FieldGroup
+      frame="bounded"
+      disabled={!enabled}
+      style={importRegionGroupStyle}
+    >
       <legend>Create operator-selected region</legend>
       <p>
         Use inclusive coordinates inside the worksheet range, including a header
@@ -346,7 +357,7 @@ function OperatorRegionForm({
       <div style={mappingStyle}>
         {fields.map((field) => (
           <label key={field.key} style={{ minWidth: 0, display: "grid" }}>
-            {field.label}
+            <FieldLabelText>{field.label}</FieldLabelText>
             <input
               type="number"
               min={1}
@@ -369,6 +380,14 @@ function OperatorRegionForm({
       >
         Create operator region
       </Button>
-    </fieldset>
+    </FieldGroup>
   );
 }
+
+// The region's group has the layer's bounded frame, with the corner of the
+// import sections beside it.
+const importRegionGroupStyle = {
+  display: "grid",
+  gap: "var(--ct-spacing-sm)",
+  borderRadius: "var(--ct-rounded-sm)",
+};

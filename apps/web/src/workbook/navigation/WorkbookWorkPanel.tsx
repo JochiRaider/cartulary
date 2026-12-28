@@ -530,6 +530,8 @@ export function WorkbookReturnControl() {
         Return
       </Button>
       <details style={{ position: "relative" }}>
+        {/* These options are a menu drawn as a disclosure. Until they are a
+            menu of the layer they keep their own glyph and show no marker. */}
         <DisclosureSummary
           style={{ listStyle: "none" }}
           aria-label="Return options"

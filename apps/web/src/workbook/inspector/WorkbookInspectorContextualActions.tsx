@@ -3,6 +3,7 @@ import type {
   InspectorDisabledCondition,
 } from "@cartulary/view-contracts";
 import { type CSSProperties, type ReactNode, useId, useMemo } from "react";
+import { FieldGroup } from "../../shared/controls/controls";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
 import { workbookTypography } from "../components/workbookFormStyles";
 import {
@@ -229,17 +230,17 @@ export function WorkbookInspectorContextualActions({
               );
             const headingId = `${groupId}-group-${key}`;
             return (
-              <fieldset
+              <FieldGroup
                 key={key}
                 data-inspector-workflow-group={key}
                 aria-labelledby={headingId}
-                style={{ ...groupStyle, border: 0, margin: 0, padding: 0 }}
+                style={groupStyle}
               >
                 <h4 id={headingId} style={groupHeadingStyle}>
                   {label}
                 </h4>
                 {content}
-              </fieldset>
+              </FieldGroup>
             );
           })}
     </WorkbookInspectorActionGroup>
@@ -275,16 +276,17 @@ function groupContent(
         {runs.before.length > 0 ? (
           <ol style={listStyle}>{runs.before.map(row)}</ol>
         ) : null}
-        <fieldset
+        <FieldGroup
           data-inspector-workflow-subgroup="coordination"
           aria-labelledby={subGroup.id}
-          style={subGroupStyle}
         >
-          <Heading id={subGroup.id} style={subGroupHeadingStyle}>
-            {workbookInspectorCoordinationSubGroupLabel}
-          </Heading>
-          <ol style={listStyle}>{runs.coordination.map(row)}</ol>
-        </fieldset>
+          <div style={subGroupStyle}>
+            <Heading id={subGroup.id} style={subGroupHeadingStyle}>
+              {workbookInspectorCoordinationSubGroupLabel}
+            </Heading>
+            <ol style={listStyle}>{runs.coordination.map(row)}</ol>
+          </div>
+        </FieldGroup>
         {runs.after.length > 0 ? (
           <ol style={listStyle}>{runs.after.map(row)}</ol>
         ) : null}
@@ -338,12 +340,10 @@ const subGroupHeadingStyle = {
   margin: 0,
   color: "var(--ct-colors-ink-muted)",
 } satisfies CSSProperties;
-// The sub-group ends with the same separation that begins it.
+// The sub-group ends with the same separation that begins it. The group has
+// the layer's frame, which is none, so a part inside it draws the two lines.
 const subGroupStyle = {
   ...groupStyle,
-  margin: 0,
-  borderInline: 0,
   borderBlock: "var(--ct-border-hairline)",
   paddingBlock: "var(--ct-spacing-xs)",
-  paddingInline: 0,
 } satisfies CSSProperties;

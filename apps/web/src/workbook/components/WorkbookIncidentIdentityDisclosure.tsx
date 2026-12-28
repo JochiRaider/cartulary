@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldGroup } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import {
@@ -32,16 +32,12 @@ export function WorkbookIncidentIdentityDisclosure({
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
   return (
-    <fieldset
+    <FieldGroup
       aria-label="Incident context"
       ref={root}
       style={{
         position: "relative",
-        minWidth: 0,
         width: "100%",
-        border: 0,
-        padding: 0,
-        margin: 0,
       }}
       onBlur={(event) => {
         if (
@@ -102,6 +98,6 @@ export function WorkbookIncidentIdentityDisclosure({
           <span>{title}</span>
         </section>
       ) : null}
-    </fieldset>
+    </FieldGroup>
   );
 }

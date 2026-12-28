@@ -16,6 +16,7 @@ import {
 } from "react";
 import {
   Button,
+  Menu,
   MenuItem,
   Tab,
   tabListKeyTarget,
@@ -397,10 +398,10 @@ export function WorkbookShellTopBar({
                 Surfaces
               </Button>
               {surfacesMenuOpen ? (
-                <div
+                <Menu
                   data-testid={workbookSurfacesMenuTestId()}
                   id={workbookSurfacesMenuTestId()}
-                  role="menu"
+                  room={{ side: "above", anchor: surfacesMenuTriggerRef }}
                   style={surfacesMenuStyle}
                   tabIndex={-1}
                   onBlur={surfacesMenuNavigation.onOverlayBlur}
@@ -452,7 +453,7 @@ export function WorkbookShellTopBar({
                       </MenuItem>
                     );
                   })}
-                </div>
+                </Menu>
               ) : null}
             </div>
           )}

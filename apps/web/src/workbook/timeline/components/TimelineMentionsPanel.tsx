@@ -14,7 +14,7 @@ import {
   useId,
   useState,
 } from "react";
-import { MenuItem } from "../../../shared/controls/controls";
+import { DisclosureSummary, MenuItem } from "../../../shared/controls/controls";
 import {
   WorkbookRelationshipChip,
   WorkbookRelationshipChipDetails,
@@ -118,7 +118,7 @@ export function TimelineMentionsPanel({
       aria-label={`Selected ${getRelationshipLabel(selectedMention.fieldKey)} item`}
     >
       <details>
-        <summary>Mention details</summary>
+        <DisclosureSummary>Mention details</DisclosureSummary>
         <WorkbookRelationshipChipDetails
           presentation={timelineRelationshipChipPresentation({
             entityIndex,

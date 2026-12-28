@@ -20,6 +20,7 @@ import {
   createObservationFixture,
   openObservationEditor,
 } from "./support/workbook/indicatorObservations";
+import { expectFieldGroupBoundariesFromTokens } from "./support/workbook/presentationGeometry";
 import { openRecoveryItem, recoveryEntry } from "./support/workbook/recovery";
 
 test("a11y.indicator-lifecycle UTC errors and retained recovery remain keyboard reachable", async ({
@@ -62,6 +63,15 @@ test("a11y.indicator-lifecycle UTC errors and retained recovery remain keyboard 
     await expectDecisionControlReachable(page, submit);
   });
   await expectAllInteractiveControlsNamed(page);
+  await expectFieldGroupBoundariesFromTokens(page);
+  for (const name of [
+    /^Append an interval for /u,
+    "Supporting records (optional)",
+  ])
+    await expect(
+      editor.getByRole("group", { name }),
+      "the group keeps its boundary",
+    ).toHaveCSS("border-top-style", "solid");
   await submit.focus();
   await submit.press("Enter");
   await expect(
@@ -151,6 +161,11 @@ test("a11y.indicator-observations exact source selection and retained recovery r
     await expectDecisionControlReachable(page, submit);
   });
   await expectAllInteractiveControlsNamed(page);
+  await expectFieldGroupBoundariesFromTokens(page);
+  await expect(
+    editor.getByRole("group", { name: "Indicator target (optional)" }),
+    "the group keeps its boundary",
+  ).toHaveCSS("border-top-style", "solid");
   await submit.focus();
   await submit.press("Enter");
   await expect(

@@ -5,13 +5,13 @@ import {
   systemViewSwitcherTriggerTestId,
 } from "@cartulary/ui-contracts";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Button, MenuItem } from "../../shared/controls/controls";
 import {
-  menuSurface,
-  useMenuFocusInView,
-  useMenuRoomAbove,
-  useMenuScrollCut,
-} from "../../shared/menuRoom";
+  Button,
+  FieldGroup,
+  Menu,
+  MenuItem,
+  type MenuSurfaceStyle,
+} from "../../shared/controls/controls";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
 import { workbookFocusLandmarkId } from "../../shared/workbookFocusLandmarks";
 import { listSystemWorkbookSurfaceGroups } from "../models/workbookSurfaceRegistry";
@@ -51,13 +51,6 @@ export function SystemViewSwitcher({
     if (disabled) setIsOpen(false);
   }, [disabled]);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const room = useMenuRoomAbove(menuRef, triggerRef, isOpen);
-  useMenuFocusInView(menuRef, isOpen);
-  const surface = menuSurface(
-    useMenuScrollCut(menuRef, isOpen),
-    "var(--ct-elevation-popover)",
-  );
   const activeSystemEntryIndex = systemViewSwitcherEntries.findIndex(
     (entry) => entry.viewSchemaId === activeViewSchemaId,
   );
@@ -88,7 +81,7 @@ export function SystemViewSwitcher({
   };
 
   return (
-    <fieldset
+    <FieldGroup
       disabled={disabled}
       aria-label="System view switcher"
       data-grid-editor-external-action="true"
@@ -130,18 +123,11 @@ export function SystemViewSwitcher({
         <span style={systemViewSwitcherTriggerLabelStyle}>More views</span>
       </Button>
       {isOpen ? (
-        <div
+        <Menu
           data-testid={systemViewSwitcherMenuTestId()}
           id={systemViewSwitcherMenuTestId()}
-          ref={menuRef}
-          role="menu"
-          data-cut-end={surface["data-cut-end"]}
-          data-cut-start={surface["data-cut-start"]}
-          style={{
-            ...systemViewSwitcherMenuStyle,
-            ...surface.style,
-            maxBlockSize: room ?? undefined,
-          }}
+          room={{ side: "above", anchor: triggerRef }}
+          style={systemViewSwitcherMenuStyle}
           tabIndex={-1}
           onKeyDown={(event) => {
             if (event.defaultPrevented || navigation.activeKey === null) return;
@@ -149,7 +135,7 @@ export function SystemViewSwitcher({
           }}
         >
           {systemWorkbookSurfaceGroups.map((group) => (
-            <fieldset
+            <FieldGroup
               key={group.token}
               aria-label={group.label}
               data-testid={systemViewSwitcherGroupTestId(group.token)}
@@ -186,10 +172,10 @@ export function SystemViewSwitcher({
                   </MenuItem>
                 );
               })}
-            </fieldset>
+            </FieldGroup>
           ))}
           {extensions.length > 0 ? (
-            <fieldset
+            <FieldGroup
               aria-label="Extensions"
               style={systemViewSwitcherGroupStyle}
             >
@@ -215,20 +201,16 @@ export function SystemViewSwitcher({
                   {extension.label}
                 </MenuItem>
               ))}
-            </fieldset>
+            </FieldGroup>
           ) : null}
-        </div>
+        </Menu>
       ) : null}
-    </fieldset>
+    </FieldGroup>
   );
 }
 
 const systemViewSwitcherStyle = {
   position: "relative" as const,
-  minWidth: 0,
-  border: 0,
-  margin: 0,
-  padding: 0,
 };
 
 // Layout only: the trigger fills its slot and keeps the strip's height.
@@ -248,19 +230,14 @@ const systemViewSwitcherTriggerLabelStyle = {
   whiteSpace: "nowrap" as const,
 };
 
-const systemViewSwitcherMenuStyle = {
-  position: "absolute" as const,
+// Place and padding only: the control layer paints the menu's surface and
+// gives it the room above the trigger.
+const systemViewSwitcherMenuStyle: MenuSurfaceStyle = {
+  position: "absolute",
   zIndex: 10,
   insetBlockEnd: "calc(100% + 0.35rem)",
   insetInlineStart: 0,
   width: "min(26rem, 80vw)",
-  // The block size limit is measured: the room above the trigger.
-  boxSizing: "border-box" as const,
-  overflowY: "auto" as const,
-  overscrollBehavior: "contain" as const,
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-md)",
-  background: "var(--ct-colors-surface-1)",
   padding: "0.5rem",
 };
 
@@ -268,9 +245,6 @@ const systemViewSwitcherGroupStyle = {
   display: "grid",
   gap: "0.25rem",
   padding: "0.35rem 0",
-  border: 0,
-  margin: 0,
-  minInlineSize: 0,
 };
 
 // A group heading is low-emphasis metadata: the accent is not for headings.

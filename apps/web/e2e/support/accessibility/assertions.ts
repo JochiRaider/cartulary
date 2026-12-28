@@ -79,6 +79,130 @@ export async function expectAllInteractiveControlsNamed(page: Page) {
     ])
     .analyze();
   expect(audit.violations).toEqual([]);
+  await expectFieldNamesOnControlLayer(page);
+}
+
+/**
+ * The label of a text field or a select, and the legend of a group, take
+ * their type from the control layer (Design §12.5): compact metadata in the
+ * muted ink, or the commands' type for a label in a row of commands. A
+ * `label` that also holds its field carries the layer's attribute on the part
+ * that holds its text. Checkboxes, radios and file choosers are not text
+ * fields, and the headings of a menu's groups are not legends of fields.
+ */
+export async function expectFieldNamesOnControlLayer(page: Page) {
+  const findings = await page.evaluate(() => {
+    const shown = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return (
+        box.width > 1 &&
+        box.height > 1 &&
+        style.visibility !== "hidden" &&
+        style.display !== "none"
+      );
+    };
+    const properties = [
+      "fontFamily",
+      "fontSize",
+      "fontWeight",
+      "lineHeight",
+      "letterSpacing",
+    ] as const;
+    // What an element that states the role's type draws beside the part. A
+    // reader's text spacing, which a test applies to the page or to one
+    // region of it, reaches both alike.
+    const roles = {
+      field: { name: "compact-metadata", ink: "--ct-colors-ink-muted" },
+      command: { name: "button", ink: null },
+    } as const;
+    const expectedBeside = (element: Element, row: keyof typeof roles) => {
+      const { name, ink } = roles[row];
+      const probe = document.createElement("span");
+      for (const property of properties)
+        probe.style.setProperty(
+          property.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`),
+          `var(--ct-typography-${name}-${property})`,
+        );
+      if (ink !== null) probe.style.color = `var(${ink})`;
+      element.after(probe);
+      const style = getComputedStyle(probe);
+      const expected = {
+        ...Object.fromEntries(
+          properties.map((property) => [property, style[property]]),
+        ),
+        ...(ink === null ? {} : { color: style.color }),
+      } as Record<string, string>;
+      probe.remove();
+      return expected;
+    };
+    const found: string[] = [];
+    // A label whose words are all hidden from sight has no type to take.
+    const namesInSight = (label: Element, field: Element) => {
+      const texts = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        const holder = node.parentElement;
+        if (
+          node.textContent?.trim() &&
+          holder !== null &&
+          !field.contains(node) &&
+          shown(holder)
+        )
+          return true;
+      }
+      return false;
+    };
+    const compare = (element: Element, row: keyof typeof roles) => {
+      const expected = expectedBeside(element, row);
+      const style = getComputedStyle(element) as unknown as Record<
+        string,
+        string
+      >;
+      for (const [property, value] of Object.entries(expected))
+        if (style[property] !== value)
+          found.push(
+            `"${element.textContent?.trim().slice(0, 40)}" ${property}: ${style[property]}, not ${value}`,
+          );
+    };
+    const fields = document.querySelectorAll<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >(
+      'input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"], [type="button"], [type="submit"], [type="range"], [type="color"]), select, textarea',
+    );
+    const seen = new Set<Element>();
+    for (const field of fields)
+      for (const label of field.labels ?? []) {
+        if (seen.has(label)) continue;
+        seen.add(label);
+        const part = label.matches("[data-ct-field-label]")
+          ? label
+          : label.querySelector("[data-ct-field-label]");
+        if (part === null) {
+          if (namesInSight(label, field))
+            found.push(
+              `"${label.textContent?.trim().slice(0, 40)}" is a label outside the control layer`,
+            );
+          continue;
+        }
+        if (!shown(part)) continue;
+        compare(
+          part,
+          part.getAttribute("data-ct-field-label") === "command"
+            ? "command"
+            : "field",
+        );
+      }
+    for (const legend of document.querySelectorAll("fieldset > legend")) {
+      if (!shown(legend) || legend.closest('[role="menu"]') !== null) continue;
+      if (legend.parentElement?.hasAttribute("data-ct-field-group") !== true)
+        found.push(
+          `"${legend.textContent?.trim().slice(0, 40)}" is the legend of a group outside the control layer`,
+        );
+      else compare(legend, "field");
+    }
+    return found;
+  });
+  expect(findings, "field labels and legends on the control layer").toEqual([]);
 }
 
 export async function expectFocusContrast(locator: Locator) {

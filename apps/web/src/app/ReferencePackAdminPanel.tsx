@@ -25,7 +25,11 @@ import {
   referencePackValidationRef,
   referencePackVersionRoute,
 } from "../services/referencePacks";
-import { Button } from "../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldLabelText,
+} from "../shared/controls/controls";
 import { countNoun } from "../shared/countNoun";
 import { dataTableClassName } from "../shared/dataTable";
 import { FileChooser, useFileSubmission } from "../shared/FileSubmission";
@@ -236,7 +240,7 @@ export function ReferencePackAdminPanel({
             }}
           >
             <label style={searchFieldStyle}>
-              Search reference packs
+              <FieldLabelText>Search reference packs</FieldLabelText>
               <input
                 style={inputStyle}
                 value={state.input.search}
@@ -249,7 +253,7 @@ export function ReferencePackAdminPanel({
               />
             </label>
             <label style={fieldStyle}>
-              State
+              <FieldLabelText>State</FieldLabelText>
               <select
                 aria-label="Reference pack state"
                 style={inputStyle}
@@ -270,7 +274,7 @@ export function ReferencePackAdminPanel({
               </select>
             </label>
             <label style={fieldStyle}>
-              Active
+              <FieldLabelText>Active</FieldLabelText>
               <select
                 aria-label="Reference pack active state"
                 style={inputStyle}
@@ -852,7 +856,7 @@ function VersionDetails({ pack }: { readonly pack: ReferencePackVersion }) {
   ];
   return (
     <details style={{ marginBlockStart: "var(--ct-spacing-sm)" }}>
-      <summary>Version details</summary>
+      <DisclosureSummary>Version details</DisclosureSummary>
       <dl style={{ overflowWrap: "anywhere" }}>
         {values.map(([label, value]) => (
           <div key={label} style={{ marginBlockEnd: "var(--ct-spacing-xs)" }}>
@@ -905,13 +909,15 @@ function RemovalForm({
   const [reason, setReason] = useState("");
   return (
     <details>
-      <summary>Remove version</summary>
+      <DisclosureSummary>Remove version</DisclosureSummary>
       <p>
         Removal makes this version unavailable. Historical pins and pending
         operations can prevent removal.
       </p>
       <label>
-        Removal reason for {pack.pack_key}@{pack.pack_version}
+        <FieldLabelText>
+          Removal reason for {pack.pack_key}@{pack.pack_version}
+        </FieldLabelText>
         <input
           value={reason}
           onChange={(event) => setReason(event.target.value)}

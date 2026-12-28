@@ -1,6 +1,10 @@
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useRef, useState } from "react";
-import { Button } from "../../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldLabelText,
+} from "../../shared/controls/controls";
 import { isBooleanEqualityFilter } from "../models/workbookBooleanFilterOperand";
 import { enumFilterChoices } from "../models/workbookEnumFilterOperand";
 import { workbookFilterControlFields } from "../models/workbookGridQueryControls";
@@ -55,12 +59,14 @@ export function WorkbookCandidateQueryControl({
   const { validation, feedbackFor } = feedback;
   return (
     <details>
-      <summary ref={disclosureRef}>{label} ordering and filters</summary>
+      <DisclosureSummary ref={disclosureRef}>
+        {label} ordering and filters
+      </DisclosureSummary>
       <div
         style={{ display: "grid", gap: "var(--ct-spacing-xs)", minWidth: 0 }}
       >
         <label style={stackedLabelStyle}>
-          Order
+          <FieldLabelText>Order</FieldLabelText>
           <select
             aria-label={`${label} order`}
             style={inputStyle}
@@ -102,7 +108,7 @@ export function WorkbookCandidateQueryControl({
         {contract.filterFields.length ? (
           <>
             <label style={stackedLabelStyle}>
-              Filter field
+              <FieldLabelText>Filter field</FieldLabelText>
               <select
                 aria-label={`${label} filter field`}
                 {...feedbackFor("field")}
@@ -124,7 +130,7 @@ export function WorkbookCandidateQueryControl({
               </select>
             </label>
             <label style={stackedLabelStyle}>
-              Match
+              <FieldLabelText>Match</FieldLabelText>
               <select
                 aria-label={`${label} filter operator`}
                 {...feedbackFor("operator")}
@@ -263,7 +269,7 @@ function Operand({
     control: FilterDraftControl = "value",
   ) => (
     <label style={stackedLabelStyle}>
-      {name}
+      <FieldLabelText>{name}</FieldLabelText>
       <input
         {...feedbackFor(control)}
         placeholder={isDate ? "YYYY-MM-DD" : undefined}
@@ -278,7 +284,7 @@ function Operand({
     return (
       <>
         <label style={stackedLabelStyle}>
-          Lower bound
+          <FieldLabelText>Lower bound</FieldLabelText>
           <select
             aria-label={`${label} lower bound`}
             {...feedbackFor("lower_kind")}
@@ -302,7 +308,7 @@ function Operand({
           "lower_value",
         )}
         <label style={stackedLabelStyle}>
-          Upper bound
+          <FieldLabelText>Upper bound</FieldLabelText>
           <select
             aria-label={`${label} upper bound`}
             {...feedbackFor("upper_kind")}
@@ -331,7 +337,7 @@ function Operand({
     return (
       <>
         <label style={stackedLabelStyle}>
-          Value matching
+          <FieldLabelText>Value matching</FieldLabelText>
           <select
             aria-label={`${label} equality operand`}
             {...(draft.operandKind === "null" ? feedbackFor("value") : {})}

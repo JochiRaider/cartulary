@@ -4,7 +4,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, DisclosureSummary } from "../../shared/controls/controls";
 import type { WorkbookRecoveryNavigation } from "../../shared/workbookRecoveryNavigation";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
 import { WorkbookAuxiliaryDock } from "../layout/WorkbookAuxiliaryDock";
@@ -304,7 +304,7 @@ export function WorkbookRecoveryPanel({
             {group("draft", "Retained drafts")}
             {state.entries.some((entry) => entry.attention === "completed") ? (
               <details>
-                <summary>Completed</summary>
+                <DisclosureSummary>Completed</DisclosureSummary>
                 {group("completed", "Completed notices")}
               </details>
             ) : null}

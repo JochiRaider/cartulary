@@ -14,7 +14,11 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { Chip, InformationChip } from "../../../shared/controls/controls";
+import {
+  Chip,
+  FieldGroup,
+  InformationChip,
+} from "../../../shared/controls/controls";
 import {
   WorkbookRelationshipChip,
   workbookRelationshipChipBaseStyle,
@@ -438,7 +442,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
       ? "Add tag"
       : `Add ${binding.entityType} mention`;
   return (
-    <fieldset
+    <FieldGroup
       ref={cellRef}
       tabIndex={isInspector ? -1 : undefined}
       data-inspector-collection={isInspector ? binding.fieldKey : undefined}
@@ -769,7 +773,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
           includeInitialFailures
         />
       ) : null}
-    </fieldset>
+    </FieldGroup>
   );
 }
 
@@ -841,13 +845,9 @@ const collectionCellStyle = {
   display: "flex",
   alignItems: "center",
   gap: "0.25rem",
-  margin: 0,
-  minWidth: 0,
   maxWidth: "100%",
   minBlockSize: 0,
   blockSize: "100%",
-  padding: 0,
-  border: 0,
   fontSize: "var(--cartulary-grid-font-size)",
   lineHeight: "var(--cartulary-grid-line-height)",
   overflow: "hidden",
@@ -880,10 +880,6 @@ const collectionOverflowButtonStyle = {
 const inspectorCollectionStyle = {
   display: "grid",
   gap: "var(--ct-spacing-xs)",
-  minWidth: 0,
-  margin: 0,
-  padding: 0,
-  border: 0,
 };
 const inspectorCollectionItemsStyle = {
   display: "grid",

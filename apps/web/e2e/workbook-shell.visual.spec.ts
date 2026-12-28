@@ -13,6 +13,7 @@ import {
   savedViewSelectorTestId,
   saveStateTestId,
   surfaceTabTestId,
+  systemViewSwitcherMenuTestId,
   systemViewSwitcherTriggerTestId,
   timelineInspectorSectionTestId,
   timelineInspectorTestId,
@@ -33,7 +34,10 @@ import { expect } from "./fixtures";
 import { gridSavedRows } from "./pages/workbookInspector";
 import { navigateVisualApplication } from "./support/runtime/applicationReadiness";
 import { seedVisualTimelineInvestigation } from "./support/timeline/timelineInvestigation";
-import { assertViewportVisualRegression } from "./support/visual/capture";
+import {
+  assertViewportVisualRegression,
+  assertVisualRegression,
+} from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 import { captureRichTimelineInspector } from "./support/visual/richTimelineInspector";
 import {
@@ -588,4 +592,20 @@ test("Capture Default Timeline workbook shell with view-bar query controls, comp
     investigation.recordId("evidence-collected"),
   );
   await investigation.verify();
+
+  // The open More views menu on the layer's menu surface (Design §12.6),
+  // opened from the keyboard so that no pointer state is drawn. It is the
+  // test's last capture and shows the menu alone: focus in the status strip
+  // moves the work area by a pixel, which a later capture of the shell would
+  // show.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const moreViews = page.getByTestId(systemViewSwitcherTriggerTestId());
+  const moreViewsMenu = page.getByTestId(systemViewSwitcherMenuTestId());
+  await moreViews.focus();
+  await page.keyboard.press("Enter");
+  await expect(moreViewsMenu.getByRole("menuitemradio").first()).toBeFocused();
+  await assertVisualRegression(page, "workbook-more-views-menu", moreViewsMenu);
+  await page.keyboard.press("Escape");
+  await expect(moreViewsMenu).toHaveCount(0);
+  await expect(moreViews).toBeFocused();
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, DisclosureSummary } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
@@ -148,7 +148,7 @@ function MergeRecoveryEntry({
             remains in history.
           </p>
           <details>
-            <summary>Merge receipt</summary>
+            <DisclosureSummary>Merge receipt</DisclosureSummary>
             <p style={{ margin: 0 }}>
               Incident: {receipt.incident_id}
               <br />

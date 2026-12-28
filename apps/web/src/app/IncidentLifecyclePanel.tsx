@@ -8,7 +8,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../shared/controls/controls";
+import { Button, FieldLabelText } from "../shared/controls/controls";
 import type { IncidentResource } from "../shared/incidentResource";
 import { stillUnknownText } from "../shared/publicError";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
@@ -202,7 +202,7 @@ export function IncidentLifecyclePanel({
                 : ""}
       </p>
       <label htmlFor={`${prefix}-reason`} style={stack}>
-        Reason
+        <FieldLabelText>Reason</FieldLabelText>
         <textarea
           id={`${prefix}-reason`}
           data-testid={incidentAdministrationTestId("lifecycle-reason")}

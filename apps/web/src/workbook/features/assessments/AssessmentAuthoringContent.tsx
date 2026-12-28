@@ -1,6 +1,6 @@
 import { assessmentCreateControlTestId } from "@cartulary/ui-contracts";
 import type { ViewContract } from "@cartulary/view-contracts";
-import { Button } from "../../../shared/controls/controls";
+import { Button, FieldLabelText } from "../../../shared/controls/controls";
 import {
   workbookFormInputStyle as inputStyle,
   workbookFormFieldStackStyle as labelStyle,
@@ -89,7 +89,7 @@ export function AssessmentAuthoringContent({
         append.
       </p>
       <label style={labelStyle}>
-        Subject type
+        <FieldLabelText>Subject type</FieldLabelText>
         <select
           data-testid={assessmentCreateControlTestId("subject-type")}
           disabled={isSubmitting || !canCreate}
@@ -125,7 +125,7 @@ export function AssessmentAuthoringContent({
         update={creation.commands.updateDraft}
       />
       <label style={labelStyle}>
-        State
+        <FieldLabelText>State</FieldLabelText>
         <select
           data-testid={assessmentCreateControlTestId("state")}
           disabled={isSubmitting || !canCreate}
@@ -146,7 +146,7 @@ export function AssessmentAuthoringContent({
         </select>
       </label>
       <label style={labelStyle}>
-        Confidence
+        <FieldLabelText>Confidence</FieldLabelText>
         <select
           data-testid={assessmentCreateControlTestId("confidence-band")}
           disabled={isSubmitting || !canCreate}
@@ -172,7 +172,7 @@ export function AssessmentAuthoringContent({
         </select>
       </label>
       <label style={labelStyle}>
-        Rationale
+        <FieldLabelText>Rationale</FieldLabelText>
         <textarea
           aria-invalid={!!creation.snapshot.errors.rationale}
           aria-describedby={
@@ -199,7 +199,7 @@ export function AssessmentAuthoringContent({
         ) : null}
       </label>
       <label style={labelStyle}>
-        Assessed
+        <FieldLabelText>Assessed</FieldLabelText>
         <input
           aria-invalid={!!creation.snapshot.errors.assessedAt}
           aria-describedby={

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, FieldGroup } from "../../../shared/controls/controls";
 import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedReferenceRemovalFocus";
 import { WorkbookAuthoringReferencePicker } from "../../components/WorkbookAuthoringReferencePicker";
 import {
@@ -50,12 +50,12 @@ export function NoteSourceControl({
     trigger.current?.focus({ preventScroll: true });
   };
   return (
-    <fieldset
+    <FieldGroup
       ref={group}
       aria-label="Note source selected reference"
       data-reference-focus-fallback
       tabIndex={-1}
-      style={{ ...workbookFormFieldsStyle, border: 0, margin: 0, padding: 0 }}
+      style={workbookFormFieldsStyle}
     >
       <span style={{ overflowWrap: "anywhere" }}>
         Source:{" "}
@@ -111,7 +111,7 @@ export function NoteSourceControl({
           }}
         />
       ) : null}
-    </fieldset>
+    </FieldGroup>
   );
 }
 function SourcePicker({

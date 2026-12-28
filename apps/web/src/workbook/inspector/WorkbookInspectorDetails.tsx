@@ -17,7 +17,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import { Button, IconButton } from "../../shared/controls/controls";
+import { Button, FieldGroup, IconButton } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { workbookTypography } from "../components/workbookFormStyles";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
@@ -413,14 +413,13 @@ export function WorkbookInspectorDetails({
           editor:
             field.fieldKey === attachedField
               ? (accepted: ReactNode) => (
-                  <fieldset
+                  <FieldGroup
                     aria-label={
                       unsaved
                         ? `Unsaved change: ${field.label}`
                         : `${field.label} editor`
                     }
                     ref={attachment}
-                    style={editorStyle}
                     data-inspector-editor-field={field.fieldKey}
                     data-inspector-editor-unsaved={unsaved ? "true" : undefined}
                     aria-describedby={disabledReason ? reasonId : undefined}
@@ -446,59 +445,63 @@ export function WorkbookInspectorDetails({
                       }
                     }}
                   >
-                    <div
-                      style={compact ? compactLineStyle : narrativeLineStyle}
-                    >
-                      <div style={controlStyle}>{editor.content}</div>
-                      <div style={compact ? compactActionsStyle : actionsStyle}>
-                        <Button
-                          tone="quiet"
-                          aria-label={`Close editor for ${field.label}`}
-                          title={compact ? "Close editor" : undefined}
-                          style={compact ? iconCommandStyle : undefined}
-                          onClick={detach}
+                    <div style={editorStyle}>
+                      <div
+                        style={compact ? compactLineStyle : narrativeLineStyle}
+                      >
+                        <div style={controlStyle}>{editor.content}</div>
+                        <div
+                          style={compact ? compactActionsStyle : actionsStyle}
                         >
-                          {compact ? (
-                            <Icon id="close_editor" />
-                          ) : (
-                            "Close editor"
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                    {unsaved ? (
-                      <div data-inspector-unsaved-change style={unsavedStyle}>
-                        <div style={unsavedHeadStyle}>
-                          <div style={unsavedTitleStyle}>
-                            Unsaved change: {field.label}
-                          </div>
                           <Button
-                            tone="primary"
-                            data-testid={genericEditSubmitTestId(
-                              contract.viewSchemaId,
-                            )}
-                            disabled={!canSubmit}
-                            onClick={onSubmit}
+                            tone="quiet"
+                            aria-label={`Close editor for ${field.label}`}
+                            title={compact ? "Close editor" : undefined}
+                            style={compact ? iconCommandStyle : undefined}
+                            onClick={detach}
                           >
-                            Update
+                            {compact ? (
+                              <Icon id="close_editor" />
+                            ) : (
+                              "Close editor"
+                            )}
                           </Button>
                         </div>
-                        <div style={labelStyle}>Saved value</div>
-                        <div
-                          data-inspector-accepted-value
-                          style={acceptedStyle}
-                        >
-                          {accepted}
-                        </div>
-                        <p style={retentionStyle}>
-                          Update saves this field. Closing keeps unfinished work
-                          in this session.
-                        </p>
                       </div>
-                    ) : null}
-                    {editor.feedback}
-                    {editor.retainedDraft}
-                  </fieldset>
+                      {unsaved ? (
+                        <div data-inspector-unsaved-change style={unsavedStyle}>
+                          <div style={unsavedHeadStyle}>
+                            <div style={unsavedTitleStyle}>
+                              Unsaved change: {field.label}
+                            </div>
+                            <Button
+                              tone="primary"
+                              data-testid={genericEditSubmitTestId(
+                                contract.viewSchemaId,
+                              )}
+                              disabled={!canSubmit}
+                              onClick={onSubmit}
+                            >
+                              Update
+                            </Button>
+                          </div>
+                          <div style={labelStyle}>Saved value</div>
+                          <div
+                            data-inspector-accepted-value
+                            style={acceptedStyle}
+                          >
+                            {accepted}
+                          </div>
+                          <p style={retentionStyle}>
+                            Update saves this field. Closing keeps unfinished
+                            work in this session.
+                          </p>
+                        </div>
+                      ) : null}
+                      {editor.feedback}
+                      {editor.retainedDraft}
+                    </div>
+                  </FieldGroup>
                 )
               : undefined,
         },
@@ -558,13 +561,11 @@ const fullRowStyle = {
   minInlineSize: 0,
 } satisfies CSSProperties;
 // The editor's boundary is an outline, which takes no room: attaching the
-// editor leaves its row, and the rows below, where they were.
+// editor leaves its row, and the rows below, where they were. The group has
+// the layer's frame, which is none, so a part inside it draws the outline.
 const editorStyle = {
   display: "grid",
   gap: "var(--ct-spacing-xs)",
-  margin: 0,
-  padding: 0,
-  border: 0,
   outline: "var(--ct-border-hairline)",
   outlineOffset: "2px",
   borderRadius: "var(--ct-component-text-input-rounded)",

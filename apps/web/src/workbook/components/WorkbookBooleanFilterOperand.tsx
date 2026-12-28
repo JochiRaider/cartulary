@@ -1,4 +1,5 @@
 import type { AriaAttributes, RefCallback } from "react";
+import { FieldGroup, FieldLabelText } from "../../shared/controls/controls";
 import { emptyBooleanFilterOperand } from "../models/workbookBooleanFilterOperand";
 import type { FilterDraft } from "../models/workbookQuery";
 import { inputStyle, stackedLabelStyle } from "./workbookGridControlStyles";
@@ -28,7 +29,7 @@ export function WorkbookBooleanFilterOperand({
   if (draft.operandKind === "value")
     return (
       <label style={stackedLabelStyle}>
-        Value
+        <FieldLabelText>Value</FieldLabelText>
         <select
           ref={registerItem?.("value")}
           aria-label={valueLabel}
@@ -54,14 +55,7 @@ export function WorkbookBooleanFilterOperand({
       </label>
     );
   return (
-    <fieldset
-      style={{
-        minInlineSize: 0,
-        margin: 0,
-        padding: "var(--ct-spacing-xs)",
-        border: "var(--ct-border-hairline)",
-      }}
-    >
+    <FieldGroup frame="bounded" style={{ padding: "var(--ct-spacing-xs)" }}>
       <legend>Values</legend>
       {[true, false].map((value) => (
         <label
@@ -95,6 +89,6 @@ export function WorkbookBooleanFilterOperand({
           {String(value)}
         </label>
       ))}
-    </fieldset>
+    </FieldGroup>
   );
 }

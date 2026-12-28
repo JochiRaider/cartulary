@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldGroup } from "../../shared/controls/controls";
 import { WorkbookCandidateAuthorityContext } from "../hooks/useWorkbookCandidateDiscovery";
 import type { WorkbookCandidate } from "../ports/WorkbookCandidateReadPort";
 import { useSelectedReferenceRemovalFocus } from "./useSelectedReferenceRemovalFocus";
@@ -70,7 +70,7 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
     [],
   );
   return (
-    <fieldset
+    <FieldGroup
       ref={group}
       aria-label={`${label} selected references`}
       data-reference-focus-fallback
@@ -78,10 +78,6 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
       style={{
         display: "grid",
         gap: "var(--ct-spacing-xs)",
-        minWidth: 0,
-        border: 0,
-        margin: 0,
-        padding: 0,
       }}
     >
       {multiple ? (
@@ -204,6 +200,6 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
         </ul>
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
-    </fieldset>
+    </FieldGroup>
   );
 }

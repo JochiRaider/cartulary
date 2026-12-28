@@ -87,6 +87,9 @@ ${root} .rb-menu-button::after {
   border-block-start: 4px solid currentColor;
 }
 
+/* Place and layout only: the control layer paints a menu's surface, scrolls
+   a long menu, such as the shapes and deck icons, inside the room under its
+   button and brings the focused item into view. */
 ${root} .rb-menu {
   position: absolute;
   inset-block-start: calc(100% + 2px);
@@ -96,18 +99,12 @@ ${root} .rb-menu {
   flex-direction: column;
   min-inline-size: 12rem;
   padding: ${cssToken("--ct-spacing-xxs")};
-  background: ${cssToken("--ct-colors-surface-1")};
-  border: 1px solid ${cssToken("--ct-colors-hairline-strong")};
-  border-radius: ${cssToken("--ct-component-button-secondary-rounded")};
-  box-shadow: ${cssToken("--ct-elevation-popover")};
-  /* A long menu, such as the shapes and deck icons, scrolls inside the
-     window; the focused item is scrolled into view. */
-  max-block-size: calc(100vh - 14rem);
-  overflow-y: auto;
 }
 
+/* A menu at the pointer has the window for its room. */
 ${root} .rb-menu--point {
   inset: auto;
+  max-block-size: 100dvh;
 }
 
 /* Layout only: the control layer paints a menu item. */

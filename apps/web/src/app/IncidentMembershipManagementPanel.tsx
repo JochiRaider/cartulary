@@ -19,7 +19,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../shared/controls/controls";
+import { Button, FieldLabelText } from "../shared/controls/controls";
 import { countNoun } from "../shared/countNoun";
 import { ListPaging } from "../shared/ListPaging";
 import { ListTimestamp } from "../shared/listTimestamp";
@@ -502,7 +502,7 @@ function MembershipEditorForm({
       </h4>
       {editor.kind === "add" ? (
         <label style={stack}>
-          User email
+          <FieldLabelText>User email</FieldLabelText>
           <input
             type="text"
             inputMode="email"
@@ -531,9 +531,11 @@ function MembershipEditorForm({
       ) : null}
       {editor.kind !== "remove" ? (
         <label style={stack}>
-          {editor.kind === "add"
-            ? "Role for added account"
-            : `Role for ${label}`}
+          <FieldLabelText>
+            {editor.kind === "add"
+              ? "Role for added account"
+              : `Role for ${label}`}
+          </FieldLabelText>
           <select
             data-testid={
               editor.kind === "add"

@@ -5,7 +5,7 @@ import {
   useEffect,
   useRef,
 } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, DisclosureSummary } from "../../../shared/controls/controls";
 import { workbookTypography } from "../../components/workbookFormStyles";
 import { useWorkbookInspectorNotice } from "../useWorkbookInspectorNotice";
 import type {
@@ -76,7 +76,7 @@ export function WorkbookInspectorTechnicalDetails({
   if (fields.length === 0) return null;
   return (
     <details style={technicalDetailsStyle}>
-      <summary>{label}</summary>
+      <DisclosureSummary>{label}</DisclosureSummary>
       {children}
       <dl style={technicalListStyle}>
         {fields.map((field) => (

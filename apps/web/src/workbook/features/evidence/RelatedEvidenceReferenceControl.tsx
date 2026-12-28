@@ -3,7 +3,7 @@ import type {
   ViewFieldContract,
 } from "@cartulary/view-contracts";
 import { useContext, useEffect, useRef, useState } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, FieldGroup } from "../../../shared/controls/controls";
 import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedReferenceRemovalFocus";
 import { WorkbookAuthoringReferencePicker } from "../../components/WorkbookAuthoringReferencePicker";
 import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandidateDiscovery";
@@ -58,7 +58,7 @@ export function RelatedEvidenceReferenceControl({
     trigger.current?.focus({ preventScroll: true });
   };
   return (
-    <fieldset
+    <FieldGroup
       ref={group}
       aria-label={`${field.label} selected reference`}
       data-reference-focus-fallback
@@ -66,10 +66,6 @@ export function RelatedEvidenceReferenceControl({
       style={{
         display: "grid",
         gap: "var(--ct-spacing-xs)",
-        minWidth: 0,
-        border: 0,
-        margin: 0,
-        padding: 0,
       }}
     >
       <span>
@@ -122,7 +118,7 @@ export function RelatedEvidenceReferenceControl({
           }}
         />
       ) : null}
-    </fieldset>
+    </FieldGroup>
   );
 }
 function ReferencePicker({

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, DisclosureSummary } from "../../../shared/controls/controls";
 import { RecordTimestamp } from "../../../shared/listTimestamp";
 import {
   workbookFormFieldsStyle as observationStack,
@@ -71,7 +71,7 @@ export function ObservationDetails({
           : ""}
       </p>
       <details>
-        <summary>Observation provenance</summary>
+        <DisclosureSummary>Observation provenance</DisclosureSummary>
         <dl>
           <dt>Source record</dt>
           <dd>{item.source_record_id}</dd>

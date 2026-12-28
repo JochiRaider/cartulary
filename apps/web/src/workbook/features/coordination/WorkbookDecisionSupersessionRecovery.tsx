@@ -1,6 +1,6 @@
 import { decisionSupersessionTestId } from "@cartulary/ui-contracts";
 import { useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, DisclosureSummary } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
@@ -145,7 +145,7 @@ function DecisionRecoveryEntry({
             . Target status: {entry.receipt.target_status}.
           </p>
           <details>
-            <summary>Decision receipt</summary>
+            <DisclosureSummary>Decision receipt</DisclosureSummary>
             <p>
               View: {entry.receipt.view_schema_id}
               <br />

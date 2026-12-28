@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useId, useState } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldGroup } from "../../shared/controls/controls";
 import { ListAppend } from "../../shared/ListAppend";
 import { workbookTypography } from "../components/workbookFormStyles";
 import type {
@@ -100,7 +100,7 @@ export function WorkbookQueryBrowsingControls({
     </Button>
   );
   return (
-    <fieldset aria-label="Workbook browsing" style={browsingGroupStyle}>
+    <FieldGroup aria-label="Workbook browsing" style={browsingGroupStyle}>
       <div style={browsingStripStyle}>
         {state.hasEarlier ||
         state.pendingAction === "earlier" ||
@@ -168,7 +168,7 @@ export function WorkbookQueryBrowsingControls({
           </span>
         ) : null}
       </div>
-    </fieldset>
+    </FieldGroup>
   );
 }
 
@@ -231,10 +231,6 @@ export function workbookBrowsingStatus(input: {
 // The group itself takes no part in the layout of its controls.
 const browsingGroupStyle = {
   flex: "0 0 auto",
-  margin: 0,
-  padding: 0,
-  border: 0,
-  minInlineSize: 0,
 } satisfies CSSProperties;
 
 // The controls sit in a plain box. As a flex container a `fieldset` is laid

@@ -7,7 +7,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, DisclosureSummary } from "../../shared/controls/controls";
 import type { WorkbookGridDraftStore } from "../models/WorkbookGridDraftStore";
 import { focusWorkbookShellFallback } from "./workbookFocusFallback";
 
@@ -219,7 +219,9 @@ export function WorkbookParkedGridDrafts({
         );
       }}
     >
-      <summary ref={summaryRef}>Unsaved cells ({drafts.length})</summary>
+      <DisclosureSummary ref={summaryRef}>
+        Unsaved cells ({drafts.length})
+      </DisclosureSummary>
       <style>{`[data-grid-parked-drafts] textarea:focus { outline: var(--ct-component-focus-ring-border); outline-offset: var(--ct-component-focus-ring-offset); }`}</style>
       <div
         ref={scrollportRef}

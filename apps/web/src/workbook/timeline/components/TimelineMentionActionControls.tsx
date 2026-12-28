@@ -7,7 +7,12 @@ import {
   mentionRestoreUnresolvedButtonTestId,
 } from "@cartulary/ui-contracts";
 import { useRef, useState } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldGroup,
+  FieldLabelText,
+} from "../../../shared/controls/controls";
 import { countNoun } from "../../../shared/countNoun";
 import { ListPaging } from "../../../shared/ListPaging";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
@@ -90,7 +95,7 @@ export function TimelineMentionActionControls({
           }
         }}
       >
-        <summary>Correction and resolution</summary>
+        <DisclosureSummary>Correction and resolution</DisclosureSummary>
         <div
           style={{
             display: "grid",
@@ -100,13 +105,9 @@ export function TimelineMentionActionControls({
         >
           {subject.state !== "dismissed" ? (
             <>
-              <fieldset
+              <FieldGroup
                 ref={pickerFieldset}
                 style={{
-                  border: 0,
-                  padding: 0,
-                  margin: 0,
-                  minInlineSize: 0,
                   display: "grid",
                   gap: "var(--ct-spacing-xs)",
                 }}
@@ -194,7 +195,7 @@ export function TimelineMentionActionControls({
                     Restart target discovery
                   </Button>
                 </ListPaging>
-              </fieldset>
+              </FieldGroup>
               <div style={actionsStyle}>
                 <Button
                   tone="primary"
@@ -356,7 +357,7 @@ function MentionCreateEditor({
       htmlFor={`mention-create-${field.fieldKey}`}
       style={labelStyle}
     >
-      {field.label}
+      <FieldLabelText>{field.label}</FieldLabelText>
       <GenericMutationControl
         field={field}
         collectionMode="add"
@@ -380,13 +381,9 @@ function MentionCreateEditor({
         matching identity only when you author them. Creation may reuse an
         existing exact match.
       </p>
-      <fieldset
+      <FieldGroup
         disabled={disabled}
         style={{
-          border: 0,
-          padding: 0,
-          margin: 0,
-          minWidth: 0,
           display: "grid",
           gap: "var(--ct-spacing-sm)",
         }}
@@ -397,7 +394,7 @@ function MentionCreateEditor({
         {primary.map(renderField)}
         {additional.length ? (
           <details>
-            <summary>More fields</summary>
+            <DisclosureSummary>More fields</DisclosureSummary>
             {additional.map(renderField)}
           </details>
         ) : null}
@@ -408,7 +405,7 @@ function MentionCreateEditor({
         >
           Create {review.subject.entityType} and resolve
         </Button>
-      </fieldset>
+      </FieldGroup>
       <Button tone="quiet" disabled={disabled} onClick={actions.cancelCreate}>
         Cancel creation
       </Button>

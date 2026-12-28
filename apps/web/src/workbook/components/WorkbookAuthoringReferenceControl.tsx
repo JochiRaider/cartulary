@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldGroup } from "../../shared/controls/controls";
 import { WorkbookCandidateAuthorityContext } from "../hooks/useWorkbookCandidateDiscovery";
 import type {
   WorkbookAuthoringReadPort,
@@ -112,7 +112,7 @@ export function WorkbookAuthoringReferenceControl(props: Props) {
     trigger.current?.focus({ preventScroll: true });
   };
   return (
-    <fieldset
+    <FieldGroup
       ref={group}
       aria-label={`${props.label} selected references`}
       data-reference-focus-fallback
@@ -218,14 +218,10 @@ export function WorkbookAuthoringReferenceControl(props: Props) {
           />
         </div>
       ) : null}
-    </fieldset>
+    </FieldGroup>
   );
 }
 const groupStyle = {
   display: "grid",
   gap: "var(--ct-spacing-sm)",
-  minWidth: 0,
-  border: 0,
-  margin: 0,
-  padding: 0,
 } as const;

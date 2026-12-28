@@ -3,13 +3,16 @@ import {
   genericCreateSubmitTestId,
 } from "@cartulary/ui-contracts";
 import { useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  FieldLabelText,
+} from "../../../shared/controls/controls";
 import {
   workbookFormInputStyle as fieldStyle,
   workbookFormActionsStyle,
   workbookFormFieldStackStyle,
   workbookFormFieldsStyle,
-  workbookFormGroupStyle,
   workbookFormHeadingStyle,
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
@@ -88,11 +91,14 @@ export function NoteCreateForm({
         Closing keeps unfinished work in this session. Only the explicit create
         action saves it.
       </p>
-      <fieldset
+      <FieldGroup
+        aria-labelledby={`${id}-heading`}
         disabled={owner.busy || !owner.canSubmit()}
-        style={workbookFormGroupStyle}
+        style={workbookFormFieldsStyle}
       >
-        <legend style={workbookFormHeadingStyle}>{opening}</legend>
+        <h4 id={`${id}-heading`} style={workbookFormHeadingStyle}>
+          {opening}
+        </h4>
         {(
           [
             ["note.title", "Title"],
@@ -105,7 +111,7 @@ export function NoteCreateForm({
             htmlFor={`${id}-input-${field}`}
             style={workbookFormFieldStackStyle}
           >
-            {label}
+            <FieldLabelText>{label}</FieldLabelText>
             {field === "note.title" ? (
               <input
                 ref={title}
@@ -156,7 +162,7 @@ export function NoteCreateForm({
             onChange={(source) => owner.changeSource(source)}
           />
         ) : null}
-      </fieldset>
+      </FieldGroup>
       {state.message ? <p role="status">{state.message}</p> : null}
       {state.needsReview ? (
         <Button

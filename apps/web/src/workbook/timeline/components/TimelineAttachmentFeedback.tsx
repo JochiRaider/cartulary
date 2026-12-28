@@ -115,12 +115,7 @@ export function TimelineAttachmentDetails({
       {files.filter((entry) => entry.feedbackKind !== "completed").map(render)}
       {completed.length ? (
         <details>
-          <DisclosureSummary
-            style={{
-              display: "list-item",
-              whiteSpace: "normal",
-            }}
-          >
+          <DisclosureSummary>
             Completed attachments ({completed.length})
           </DisclosureSummary>
           {completed.map(render)}

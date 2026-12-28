@@ -10,7 +10,11 @@ import {
 } from "@cartulary/ui-contracts";
 import type { ViewContract } from "@cartulary/view-contracts";
 import { type RefObject, useRef } from "react";
-import { Button, MenuItem } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  MenuItem,
+} from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
@@ -254,7 +258,7 @@ export function WorkbookFiltersControl({
                 : "Edit filter"}
           </strong>
           <label style={stackedLabelStyle}>
-            Field
+            <FieldLabelText>Field</FieldLabelText>
             <select
               ref={navigation.registerItem("field")}
               {...feedbackFor("field")}
@@ -279,7 +283,7 @@ export function WorkbookFiltersControl({
             </select>
           </label>
           <label style={stackedLabelStyle}>
-            Operator
+            <FieldLabelText>Operator</FieldLabelText>
             <select
               ref={navigation.registerItem("operator")}
               {...feedbackFor("operator")}
@@ -403,7 +407,7 @@ function FilterOperandControl({
     return (
       <>
         <label style={stackedLabelStyle}>
-          Match
+          <FieldLabelText>Match</FieldLabelText>
           <select
             ref={navigation.registerItem("operand_kind")}
             aria-label="Equality operand kind"
@@ -607,7 +611,7 @@ function TextOperand({
 }) {
   return (
     <label style={stackedLabelStyle}>
-      {label}
+      <FieldLabelText>{label}</FieldLabelText>
       <input
         ref={navigation.registerItem("value")}
         {...feedbackFor("value")}

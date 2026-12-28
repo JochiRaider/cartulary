@@ -15,7 +15,11 @@ import {
   workbookPreferenceTestId,
 } from "@cartulary/ui-contracts";
 import { type RefObject, useRef, useState, useSyncExternalStore } from "react";
-import { Button, IconButton } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  IconButton,
+} from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
 import type { SavedViewActionIntent } from "../hooks/useActiveSurfaceSavedViewActions";
@@ -218,7 +222,7 @@ export function SavedViewActionPanel({
           </strong>
           <section aria-label="Saved view configuration" style={sectionStyle}>
             <label style={panelLabelStyle}>
-              Name
+              <FieldLabelText>Name</FieldLabelText>
               <input
                 ref={registerControl("name")}
                 aria-label="Saved view name"
@@ -243,7 +247,7 @@ export function SavedViewActionPanel({
               </p>
             ) : null}
             <label style={panelLabelStyle}>
-              Scope
+              <FieldLabelText>Scope</FieldLabelText>
               <select
                 ref={registerControl("scope")}
                 aria-label="Saved view scope"

@@ -9,7 +9,11 @@ import {
 } from "react";
 import type { NetworkFlowTable } from "../services/networkFlowContractAdapter";
 import { networkFlowQueryMetadata } from "../services/networkFlowContractAdapter";
-import { Button, FieldGroup } from "../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldGroup,
+} from "../shared/controls/controls";
 import {
   NetworkFlowActionGroup,
   NetworkFlowChoice,
@@ -273,10 +277,10 @@ export function NetworkFlowAcceptedQueryControls({
         className="network-flow-advanced network-flow-advanced--filters"
         data-testid={networkAnalysisTestId("advanced-filters")}
       >
-        <summary>
+        <DisclosureSummary tone="secondary">
           Advanced field filters (
           {draft.predicates.filter((p) => p.slot === "advanced").length})
-        </summary>
+        </DisclosureSummary>
         <div className="network-flow-popover network-flow-advanced__editor">
           <Button
             tone="secondary"
@@ -386,10 +390,10 @@ function AppliedAcceptedQuery({
 }) {
   return (
     <details className="network-flow-applied-query">
-      <summary>
+      <DisclosureSummary>
         Applied filters ({appliedQuery.filters.length})
         {appliedQuery.timeWindow ? " · time window" : ""}
-      </summary>
+      </DisclosureSummary>
       {appliedQuery.filters.length === 0 ? (
         <span>No field filters.</span>
       ) : (
@@ -829,7 +833,7 @@ export function NetworkFlowRejectedQueryControls({
             }
           />
           <details className="network-flow-applied-query">
-            <summary>Applied diagnostic filters</summary>
+            <DisclosureSummary>Applied diagnostic filters</DisclosureSummary>
             <p>
               {`Error codes: ${appliedQuery.errorCodes.join(", ") || "all"}; fields: ${appliedQuery.fieldKeys.join(", ") || "all"}; source rows: ${appliedQuery.sourceRowRange?.gte ?? "unbounded"} through ${appliedQuery.sourceRowRange?.lte ?? "unbounded"}.`}
             </p>

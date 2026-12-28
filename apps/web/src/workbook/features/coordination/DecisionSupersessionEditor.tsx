@@ -6,7 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, FieldLabelText } from "../../../shared/controls/controls";
 import { ListAppend } from "../../../shared/ListAppend";
 import {
   workbookFormInputStyle as inputStyle,
@@ -200,7 +200,7 @@ export function DecisionSupersessionEditor({
       </p>
       {targetProblem ? <p role="status">{targetProblem}</p> : null}
       <label>
-        Superseding Decision
+        <FieldLabelText>Superseding Decision</FieldLabelText>
         <select
           aria-label="Superseding Decision"
           data-testid={decisionSupersessionTestId("replacement")}
@@ -282,7 +282,7 @@ export function DecisionSupersessionEditor({
         <p role="status">{replacementProblem}</p>
       ) : null}
       <label>
-        Reason (required)
+        <FieldLabelText>Reason (required)</FieldLabelText>
         <textarea
           ref={reasonElement}
           aria-label="Decision supersession reason"

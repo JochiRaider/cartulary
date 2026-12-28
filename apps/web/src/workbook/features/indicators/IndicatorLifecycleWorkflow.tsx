@@ -9,7 +9,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  FieldLabelText,
+} from "../../../shared/controls/controls";
 import { RecordTimestamp } from "../../../shared/listTimestamp";
 import {
   type IndicatorLifecycleInterval,
@@ -185,13 +189,14 @@ function LifecycleContent({
             submit();
           }}
         >
-          <fieldset
+          <FieldGroup
+            frame="bounded"
             disabled={busy || !owner.canSubmit() || reviewing}
             style={lifecycleStack}
           >
             <legend>Append an interval for {subject.label}</legend>
             <label style={lifecycleField}>
-              State
+              <FieldLabelText>State</FieldLabelText>
               <select
                 style={lifecycleInput}
                 value={draft.values.state}
@@ -229,7 +234,7 @@ function LifecycleContent({
                     style={lifecycleField}
                     htmlFor={`${id}-${field}-input`}
                   >
-                    {label}
+                    <FieldLabelText>{label}</FieldLabelText>
                     {type === "textarea" ? (
                       <textarea
                         id={`${id}-${field}-input`}
@@ -285,7 +290,7 @@ function LifecycleContent({
                   {error.message}
                 </p>
               ))}
-          </fieldset>
+          </FieldGroup>
           {!owner.canSubmit() ? (
             <p>
               Appending requires current editor access to an open incident. Your

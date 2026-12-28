@@ -4,7 +4,7 @@ import {
   workbookPresenceSummaryTestId,
 } from "@cartulary/ui-contracts";
 import { type ComponentProps, type CSSProperties, useId } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldGroup } from "../../shared/controls/controls";
 import type { SheetRef } from "../../shared/sheetRef";
 import {
   type WorkspaceStatus,
@@ -127,15 +127,11 @@ export function WorkbookStatusStrip({
   return (
     <>
       <WorkbookFooterNavigationHost />
-      <fieldset
+      <FieldGroup
         aria-label="Save status"
         style={{
           ...statusStripItemStyle,
           flex: "0 0 auto",
-          margin: 0,
-          padding: 0,
-          border: 0,
-          minInlineSize: 0,
         }}
       >
         <span aria-hidden="true" style={statusIconStyle(status.primaryLabel)} />
@@ -166,7 +162,7 @@ export function WorkbookStatusStrip({
               : ""}
           </span>
         ) : null}
-      </fieldset>
+      </FieldGroup>
       {showSecondary ? (
         <span
           id={detailId}

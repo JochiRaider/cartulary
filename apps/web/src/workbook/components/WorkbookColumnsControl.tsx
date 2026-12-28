@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldLabel } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import type {
@@ -598,7 +598,7 @@ function ColumnWidthPanel({
         {descriptor.defaultWidth ?? "unavailable"} px
         {descriptor.overridden ? " · Custom width" : ""}
       </p>
-      <label htmlFor={id}>Width in CSS pixels</label>
+      <FieldLabel htmlFor={id}>Width in CSS pixels</FieldLabel>
       <input
         ref={input}
         id={id}

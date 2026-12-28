@@ -15,7 +15,7 @@ import {
   useEffect,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldGroup } from "../../shared/controls/controls";
 import type { WorkbookCollaborationCoordinator } from "../collaboration/WorkbookCollaborationCoordinator";
 import {
   taskGuardFields,
@@ -175,7 +175,7 @@ export function workbookGridEditorAdapter<Row>({
               onChange={(value) => context.setDraftValue(value)}
             />
           )}
-          <fieldset data-grid-editor-toolbar="true" aria-label="Cell actions">
+          <FieldGroup data-grid-editor-toolbar="true" aria-label="Cell actions">
             {field.readKind === "boolean" &&
             draftValue !== "true" &&
             draftValue !== "false" ? (
@@ -204,11 +204,11 @@ export function workbookGridEditorAdapter<Row>({
             <Button tone="secondary" onClick={context.cancel}>
               Cancel
             </Button>
-          </fieldset>
+          </FieldGroup>
         </>
       );
       return (
-        <fieldset
+        <FieldGroup
           aria-label={`Edit ${field.label}`}
           aria-keyshortcuts="Alt+ArrowDown"
           data-grid-editor-kind={workbookGridEditorKind(field)}
@@ -226,7 +226,7 @@ export function workbookGridEditorAdapter<Row>({
               {content}
             </WorkbookEditorPresence>
           )}
-        </fieldset>
+        </FieldGroup>
       );
     },
   };

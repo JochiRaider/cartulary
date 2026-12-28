@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { DisclosureSummary } from "../../../shared/controls/controls";
 import { ListTimestamp, listTimestamp } from "../../../shared/listTimestamp";
 import { workbookTypography } from "../../components/workbookFormStyles";
 import {
@@ -87,13 +88,12 @@ export function WorkbookHistoryEvent({
         // nested disclosure dismissal wherever it is hosted.
         onKeyDown={dismissWorkbookDisclosure}
       >
-        <summary
+        <DisclosureSummary
           ref={summary}
-          style={disclosureStyle}
           aria-label={`Event details for ${event.summary}, ${timestamp}${position}`}
         >
           Event details
-        </summary>
+        </DisclosureSummary>
         <div style={detailStyle}>
           <p style={metadataStyle}>
             Exact committed timestamp:{" "}
@@ -373,10 +373,6 @@ const metadataStyle = {
   ...workbookTypography("compact-metadata"),
   margin: 0,
   color: "var(--ct-colors-ink-muted)",
-} satisfies CSSProperties;
-const disclosureStyle = {
-  cursor: "pointer",
-  ...workbookTypography("button"),
 } satisfies CSSProperties;
 const detailStyle = {
   display: "grid",

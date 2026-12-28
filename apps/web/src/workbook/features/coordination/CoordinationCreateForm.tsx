@@ -4,13 +4,16 @@ import {
 } from "@cartulary/ui-contracts";
 import { getReferencePickerTarget } from "@cartulary/view-contracts";
 import { useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  FieldLabelText,
+} from "../../../shared/controls/controls";
 import { WorkbookAuthoringReferenceControl } from "../../components/WorkbookAuthoringReferenceControl";
 import {
   workbookFormInputStyle as fieldStyle,
   workbookFormFieldsStyle as groupStyle,
   workbookFormActionsStyle,
-  workbookFormGroupStyle,
   workbookFormHeadingStyle,
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
@@ -83,10 +86,14 @@ export function CoordinationCreateForm({
         Closing keeps unfinished work in this session. Only the explicit create
         action saves it.
       </p>
-      <fieldset disabled={disabled} style={workbookFormGroupStyle}>
-        <legend style={workbookFormHeadingStyle}>
+      <FieldGroup
+        aria-labelledby={`${id}-heading`}
+        disabled={disabled}
+        style={groupStyle}
+      >
+        <h4 id={`${id}-heading`} style={workbookFormHeadingStyle}>
           {draft.origin.feature.label}
-        </legend>
+        </h4>
         <p style={{ margin: 0 }}>
           {draft.source
             ? "Source context will be saved as a related artifact link."
@@ -150,8 +157,10 @@ export function CoordinationCreateForm({
                   />
                 ) : (
                   <label htmlFor={fieldId} style={groupStyle}>
-                    {field.label}
-                    {required ? " (required)" : ""}
+                    <FieldLabelText>
+                      {field.label}
+                      {required ? " (required)" : ""}
+                    </FieldLabelText>
                     {field.enumValues ? (
                       <select
                         data-create-required={required}
@@ -338,7 +347,7 @@ export function CoordinationCreateForm({
             {state.errors[coordinationSourceInput]}
           </span>
         ) : null}
-      </fieldset>
+      </FieldGroup>
       {state.message ? <p role="status">{state.message}</p> : null}
       {state.needsReview ? (
         <Button

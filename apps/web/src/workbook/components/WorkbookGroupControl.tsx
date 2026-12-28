@@ -1,5 +1,6 @@
 import { gridGroupingSelectTestId } from "@cartulary/ui-contracts";
 import { type RefObject, useEffect, useRef } from "react";
+import { FieldLabelText } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import {
   parseDeclaredGroupField,
@@ -55,7 +56,9 @@ export function WorkbookGroupControl({
   return (
     <label style={groupControlStyle}>
       <Icon id="group" style={{ flex: "0 0 auto" }} />
-      <span style={immutableControlLabelStyle}>Group:</span>
+      <FieldLabelText row="command" style={immutableControlLabelStyle}>
+        Group:
+      </FieldLabelText>
       <select
         ref={triggerRef}
         aria-describedby={groupUnapplied ? statusId : undefined}

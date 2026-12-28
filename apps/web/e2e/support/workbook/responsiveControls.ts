@@ -206,13 +206,14 @@ export async function expectStatusStripIntact(page: Page) {
  * its content when the content fits the room, and otherwise as tall as the
  * room. A menu that scrolls marks each edge where content is cut, and End
  * brings the entry it goes to into view without the menu moving. That entry
- * ends the menu unless the caller says content follows it.
+ * ends the menu unless the caller says content follows it. A caller that
+ * made the window too short for the menu says the menu has to scroll.
  */
 export async function expectMenuTakesItsRoom(
   page: Page,
   menu: Locator,
   room: { readonly top: number; readonly bottom: number },
-  { contentAfterLastEntry = false } = {},
+  { contentAfterLastEntry = false, hasToScroll = false } = {},
 ) {
   const measure = () =>
     menu.evaluate((element) => {
@@ -239,6 +240,11 @@ export async function expectMenuTakesItsRoom(
   const gap = 16;
   const first = await measure();
   const scrolls = first.content > first.shown + 1;
+  if (hasToScroll)
+    expect(
+      scrolls,
+      `menu ${JSON.stringify(first)} in room ${JSON.stringify(room)}`,
+    ).toBe(true);
   const roomFor = room.bottom - room.top;
   expect(
     {

@@ -4,13 +4,16 @@ import {
 } from "@cartulary/ui-contracts";
 import { getReferencePickerTarget } from "@cartulary/view-contracts";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  FieldLabelText,
+} from "../../../shared/controls/controls";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import {
   workbookFormActionsStyle,
   workbookFormFieldStackStyle,
   workbookFormFieldsStyle,
-  workbookFormGroupStyle,
   workbookFormHeadingStyle,
   workbookFormInputStyle,
   workbookFormMessageStyle,
@@ -69,13 +72,19 @@ export function AnchoredEvidenceForm({
       style={workbookFormFieldsStyle}
     >
       {anchor ? (
-        <fieldset
+        <FieldGroup
+          aria-labelledby="anchored-evidence-anchor-heading"
           aria-describedby={
             anchorError ? "anchored-evidence-anchor-error" : undefined
           }
-          style={workbookFormGroupStyle}
+          style={workbookFormFieldsStyle}
         >
-          <legend style={workbookFormHeadingStyle}>Anchor</legend>
+          <h4
+            id="anchored-evidence-anchor-heading"
+            style={workbookFormHeadingStyle}
+          >
+            Anchor
+          </h4>
           <div
             style={{
               display: "flex",
@@ -95,7 +104,7 @@ export function AnchoredEvidenceForm({
               Clear
             </Button>
           </div>
-        </fieldset>
+        </FieldGroup>
       ) : null}
       {anchorError ? (
         <p id="anchored-evidence-anchor-error" role="alert">
@@ -106,11 +115,17 @@ export function AnchoredEvidenceForm({
         Closing keeps unfinished work in this session. Only the explicit create
         action saves it.
       </p>
-      <fieldset
+      <FieldGroup
+        aria-labelledby="anchored-evidence-metadata-heading"
         disabled={owner.busy || !owner.canSubmit()}
-        style={workbookFormGroupStyle}
+        style={workbookFormFieldsStyle}
       >
-        <legend style={workbookFormHeadingStyle}>Evidence metadata</legend>
+        <h4
+          id="anchored-evidence-metadata-heading"
+          style={workbookFormHeadingStyle}
+        >
+          Evidence metadata
+        </h4>
         {draft.target.fields
           .filter((field) => field.createWritable)
           .map((field) => {
@@ -140,7 +155,7 @@ export function AnchoredEvidenceForm({
                   />
                 ) : (
                   <label htmlFor={id} style={workbookFormFieldStackStyle}>
-                    {field.label}
+                    <FieldLabelText>{field.label}</FieldLabelText>
                     {field.fieldKey === "evidence.lifecycle_state" ? (
                       <select
                         id={id}
@@ -187,7 +202,7 @@ export function AnchoredEvidenceForm({
               </div>
             );
           })}
-      </fieldset>
+      </FieldGroup>
       <p>
         Title is optional when other metadata is entered. Party references do
         not replace Collector or Source text. Metadata creation does not make a

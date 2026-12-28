@@ -1,7 +1,12 @@
 import { indicatorCreateTestId } from "@cartulary/ui-contracts";
 import type { ViewContract } from "@cartulary/view-contracts";
 import { useId, useRef, useState } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldGroup,
+  FieldLabel,
+} from "../../../shared/controls/controls";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import {
   workbookFormFieldStackStyle as observationField,
@@ -69,7 +74,9 @@ export function IndicatorCanonicalAuthoring({
     const errorId = `${id}-${key}-error`;
     return (
       <div key={key} style={observationField}>
-        <label htmlFor={`${id}-${key}`}>{labels[key] ?? entry.label}</label>
+        <FieldLabel htmlFor={`${id}-${key}`}>
+          {labels[key] ?? entry.label}
+        </FieldLabel>
         <GenericMutationControl
           field={{
             ...entry,
@@ -131,14 +138,11 @@ export function IndicatorCanonicalAuthoring({
         Review this canonical proposal. The server validates and normalizes its
         identity. Changing type clears the proposal and details.
       </p>
-      <fieldset
-        disabled={disabled}
-        style={{ ...observationStack, border: 0, padding: 0, margin: 0 }}
-      >
+      <FieldGroup disabled={disabled} style={observationStack}>
         <legend>Canonical identity</legend>
         {constraints.requiredFields.map(field)}
         <details ref={details}>
-          <summary>Additional canonical details</summary>
+          <DisclosureSummary>Additional canonical details</DisclosureSummary>
           <div style={observationStack}>
             {contract.fields
               .filter(
@@ -163,7 +167,7 @@ export function IndicatorCanonicalAuthoring({
         <Button tone="primary" type="submit" disabled={disabled}>
           Create canonical Indicator
         </Button>
-      </fieldset>
+      </FieldGroup>
       <p style={observationText}>
         This makes an Indicator available. Linking this observation is a
         separate action.

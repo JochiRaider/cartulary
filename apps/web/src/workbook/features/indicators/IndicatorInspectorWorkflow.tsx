@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { FieldLabel } from "../../../shared/controls/controls";
 import {
   workbookFormFieldStackStyle as observationField,
   workbookFormInputStyle as observationInput,
@@ -212,7 +213,7 @@ function ObservationWorkflow({
       {manage ? (
         <>
           <div style={observationField}>
-            <label htmlFor={sourceFieldId}>Source field</label>
+            <FieldLabel htmlFor={sourceFieldId}>Source field</FieldLabel>
             <select
               id={sourceFieldId}
               style={observationInput}

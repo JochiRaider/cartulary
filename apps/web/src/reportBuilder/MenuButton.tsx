@@ -8,7 +8,6 @@
 
 import type { StableTestId } from "@cartulary/ui-contracts";
 import {
-  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -21,7 +20,9 @@ import {
 
 import {
   Button,
+  Menu,
   MenuItem as MenuItemControl,
+  type MenuSurfaceStyle,
   PicturePart,
 } from "../shared/controls/controls";
 import { Icon, type IconId } from "../shared/controls/icons";
@@ -108,7 +109,7 @@ function MenuList({
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   // A menu at the pointer stays inside the window.
-  const [style, setStyle] = useState<CSSProperties | undefined>(
+  const [style, setStyle] = useState<MenuSurfaceStyle | undefined>(
     place.kind === "point"
       ? { position: "fixed", left: place.x, top: place.y }
       : undefined,
@@ -135,13 +136,19 @@ function MenuList({
     item.onSelect(origin);
   };
   return (
-    <div
+    <Menu
       aria-label={label}
       className={`rb-menu${place.kind === "point" ? " rb-menu--point" : ""}`}
       data-testid={testId}
       id={id}
       ref={listRef}
-      role="menu"
+      // A menu under its button takes the room there; one at the pointer
+      // takes the window's (Design §12.6).
+      room={
+        place.kind === "trigger"
+          ? { side: "below", anchor: returnFocus }
+          : undefined
+      }
       style={style}
       tabIndex={-1}
       onBlur={navigation.onOverlayBlur}
@@ -187,7 +194,7 @@ function MenuList({
           </span>
         ),
       )}
-    </div>
+    </Menu>
   );
 }
 

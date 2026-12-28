@@ -7,7 +7,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { useRef } from "react";
 import { publicErrorView } from "../services/browserApi";
-import { Button } from "../shared/controls/controls";
+import { Button, FieldLabelText } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import { dataTableClassName } from "../shared/dataTable";
 import { ListAppend } from "../shared/ListAppend";
@@ -28,12 +28,12 @@ import {
   directoryTableLayoutStyle,
   emptyStateStyle,
   errorTextStyle,
+  fieldStackStyle,
   headerActionRowStyle,
   incidentDirectoryStyle,
   incidentWorkspaceStyle,
   inlineStatusStyle,
   inputStyle,
-  labelBlockStyle,
   monoMutedStyle,
   searchInputShellStyle,
   searchInputStyle,
@@ -130,8 +130,8 @@ export function IncidentLanding({
       <div style={incidentWorkspaceStyle}>
         <section aria-busy={isRefreshing} style={incidentDirectoryStyle}>
           <div style={toolbarGridStyle}>
-            <label htmlFor="incident-filter" style={labelBlockStyle}>
-              Search visible incidents
+            <label htmlFor="incident-filter" style={fieldStackStyle}>
+              <FieldLabelText>Search visible incidents</FieldLabelText>
               <span style={searchInputShellStyle}>
                 <Icon id="search" />
                 <input
@@ -152,8 +152,8 @@ export function IncidentLanding({
                 />
               </span>
             </label>
-            <label htmlFor="incident-status-filter" style={labelBlockStyle}>
-              Status
+            <label htmlFor="incident-status-filter" style={fieldStackStyle}>
+              <FieldLabelText>Status</FieldLabelText>
               <select
                 id="incident-status-filter"
                 data-testid={incidentLandingTestId("status-filter")}

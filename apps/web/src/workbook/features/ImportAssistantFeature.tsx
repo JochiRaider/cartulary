@@ -355,9 +355,8 @@ const importControlCss = `
 .workbook-import-assistant button { justify-self: start; inline-size: fit-content; cursor: pointer; }
 .workbook-import-assistant :is(input, select, textarea) { background: var(--ct-colors-surface-1); }
 .workbook-import-assistant :is(button, input, select, textarea):disabled { opacity: 0.65; cursor: default; }
-.workbook-import-assistant :is(button, input, select, textarea, summary, section[tabindex]):focus-visible {
+.workbook-import-assistant :is(button, input, select, textarea, section[tabindex]):focus-visible {
   outline: var(--ct-component-focus-ring-border);
   outline-offset: var(--ct-component-focus-ring-offset);
 }
-.workbook-import-assistant summary { cursor: pointer; }
 `;

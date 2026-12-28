@@ -6,7 +6,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { formatAuditJSON } from "../shared/auditReadValues";
-import { Button } from "../shared/controls/controls";
+import { Button, FieldLabel } from "../shared/controls/controls";
 import { ListPaging } from "../shared/ListPaging";
 import { ListTimestamp, listTimestamp } from "../shared/listTimestamp";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
@@ -34,7 +34,7 @@ import {
   auditMetadataGridStyle,
   auditTextStyle,
   auditValueStyle,
-  labelBlockStyle,
+  fieldStackStyle,
   metadataTextStyle,
   redactedBadgeStyle,
 } from "./landingAdminStyles";
@@ -235,9 +235,9 @@ export function IncidentMembershipAuditPanel({
                 };
                 return (
                   <div key={field} style={auditTextStyle}>
-                    <label htmlFor={id} style={labelBlockStyle}>
+                    <FieldLabel htmlFor={id} style={fieldStackStyle}>
                       {labels[field]}
-                    </label>
+                    </FieldLabel>
                     {field === "action_code" || field === "target_kind" ? (
                       <select {...props}>
                         <option value="">

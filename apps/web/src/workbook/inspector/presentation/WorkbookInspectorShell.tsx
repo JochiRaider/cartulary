@@ -14,7 +14,13 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import { Button, MenuItem, Tab } from "../../../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldGroup,
+  MenuItem,
+  Tab,
+} from "../../../shared/controls/controls";
 import { Icon } from "../../../shared/controls/icons";
 import { workbookTypography } from "../../components/workbookFormStyles";
 import { workbookSurfaceInspectorPanelStyle } from "../../layout/WorkbookSurfaceLayout";
@@ -304,7 +310,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
             ) : null
           ) : null}
           {active ? (
-            <fieldset
+            <FieldGroup
               ref={capacity.navigationRef}
               aria-label="Section navigation"
               style={navigationStyle}
@@ -407,7 +413,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
                   ) : null}
                 </>
               )}
-            </fieldset>
+            </FieldGroup>
           ) : null}
           {attention.length ? (
             <Button
@@ -454,7 +460,7 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
             ) : null}
             {presented ? (
               <details key={scope}>
-                <summary>Record context</summary>
+                <DisclosureSummary>Record context</DisclosureSummary>
                 <RecordContext subject={presented} />
                 <p style={fullLabelStyle}>{presented.label}</p>
               </details>
@@ -693,14 +699,10 @@ const panelTitleStyle = {
 } satisfies CSSProperties;
 const messageStyle = { margin: 0 } satisfies CSSProperties;
 const navigationStyle = {
-  margin: 0,
-  padding: 0,
-  border: 0,
   position: "relative",
   display: "flex",
   alignItems: "center",
   gap: "var(--ct-spacing-sm)",
-  minWidth: 0,
 } satisfies CSSProperties;
 const navigationMenuStyle = {
   maxBlockSize: "50vh",

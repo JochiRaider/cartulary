@@ -2155,6 +2155,7 @@
         "expected_count": 1
       }
     ],
+    "workbook-more-views-menu": [],
     "coordination-source-narrow": [
       {
         "id": "account-actor",
@@ -4838,6 +4839,10 @@
     "incident-directory-default-timeline-workbook-shell": {
       "capture_id": "visual.capture.3ec85303fba9c39f30bf",
       "golden_path": "apps/web/e2e/visual-goldens/incident-directory-default-timeline-workbook-shell-linux.png"
+    },
+    "workbook-more-views-menu": {
+      "capture_id": "visual.capture.5139d94ff661b36fced5",
+      "golden_path": "apps/web/e2e/visual-goldens/workbook-more-views-menu-linux.png"
     },
     "coordination-source-narrow": {
       "capture_id": "visual.capture.fe5dcce01485feb9f6d7",

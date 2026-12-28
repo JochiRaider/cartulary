@@ -11,7 +11,7 @@ import {
   useId,
   useRef,
 } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, FieldGroup } from "../../../shared/controls/controls";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import { useWorkbookCommand } from "../../commands/WorkbookCommands";
 import type {
@@ -61,9 +61,9 @@ export function WorkbookInspectorActionGroup({
   readonly label?: string | undefined;
 }) {
   return (
-    <fieldset aria-label={label} style={actionGroupStyle}>
+    <FieldGroup aria-label={label} style={actionGroupStyle}>
       {children}
-    </fieldset>
+    </FieldGroup>
   );
 }
 
@@ -334,10 +334,6 @@ export function WorkbookInspectorDisabledReasonMessage({
 const actionGroupStyle = {
   display: "grid",
   gap: "var(--ct-spacing-sm)",
-  minInlineSize: 0,
-  margin: 0,
-  padding: 0,
-  border: 0,
 } satisfies CSSProperties;
 const contextualActionStyle = {
   display: "grid",

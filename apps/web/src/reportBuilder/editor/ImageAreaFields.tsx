@@ -1,6 +1,6 @@
 import type { Area } from "@cartulary/slide-kit";
 import { useId, useState } from "react";
-
+import { FieldLabel } from "../../shared/controls/controls";
 import { type ImageGrid, onGrid } from "./imageGrid";
 
 type Field = "x" | "y" | "w" | "h";
@@ -94,7 +94,7 @@ export function ImageAreaFields({
     <div className="rb-block-area">
       {fields.map(({ field, label }) => (
         <div className="rb-block-field" key={field}>
-          <label htmlFor={`${id}-${field}`}>{label}</label>
+          <FieldLabel htmlFor={`${id}-${field}`}>{label}</FieldLabel>
           <input
             className="rb-input"
             data-testid={testIds?.[field]}

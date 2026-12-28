@@ -6,7 +6,7 @@ import {
 } from "@cartulary/slide-kit";
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
 import { useId, useState } from "react";
-import { Button, FieldGroup } from "../../shared/controls/controls";
+import { Button, FieldGroup, FieldLabel } from "../../shared/controls/controls";
 import { useBuilder } from "../builderContext";
 import type { DeckEdit } from "../model/DeckController";
 import {
@@ -133,7 +133,7 @@ function ImageWords({ block, edit }: ImageControlsProps) {
   return (
     <>
       <div className="rb-block-field">
-        <label htmlFor={`${id}-alt`}>Alt text</label>
+        <FieldLabel htmlFor={`${id}-alt`}>Alt text</FieldLabel>
         <input
           className="rb-input"
           id={`${id}-alt`}
@@ -147,7 +147,7 @@ function ImageWords({ block, edit }: ImageControlsProps) {
         />
       </div>
       <div className="rb-block-field">
-        <label htmlFor={`${id}-caption`}>Caption</label>
+        <FieldLabel htmlFor={`${id}-caption`}>Caption</FieldLabel>
         <input
           className="rb-input"
           id={`${id}-caption`}
@@ -162,7 +162,7 @@ function ImageWords({ block, edit }: ImageControlsProps) {
       </div>
       <div className="rb-block-pair">
         <div className="rb-block-field">
-          <label htmlFor={`${id}-badge`}>Badge</label>
+          <FieldLabel htmlFor={`${id}-badge`}>Badge</FieldLabel>
           <input
             className="rb-input"
             id={`${id}-badge`}
@@ -181,7 +181,7 @@ function ImageWords({ block, edit }: ImageControlsProps) {
           />
         </div>
         <div className="rb-block-field">
-          <label htmlFor={`${id}-badge-color`}>Badge color</label>
+          <FieldLabel htmlFor={`${id}-badge-color`}>Badge color</FieldLabel>
           <select
             className="rb-select"
             id={`${id}-badge-color`}

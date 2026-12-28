@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldGroup } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
 import {
@@ -454,17 +454,13 @@ function ViewBarMenu({
     };
   }, [enabled]);
   return (
-    <fieldset
+    <FieldGroup
       aria-label={`${label} commands`}
       ref={root}
       style={{
         overflow: "visible",
         position: "relative",
         display: enabled ? "block" : "contents",
-        border: 0,
-        margin: 0,
-        padding: 0,
-        minInlineSize: 0,
       }}
       data-grid-editor-external-action="true"
       onKeyDown={(event) => {
@@ -518,6 +514,6 @@ function ViewBarMenu({
       >
         {children}
       </div>
-    </fieldset>
+    </FieldGroup>
   );
 }

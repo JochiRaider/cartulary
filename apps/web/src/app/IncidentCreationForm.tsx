@@ -1,6 +1,10 @@
 import { incidentLandingTestId } from "@cartulary/ui-contracts";
 import { type RefObject, useId, useLayoutEffect, useRef } from "react";
-import { Button } from "../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldLabel,
+} from "../shared/controls/controls";
 import { PanelHeader } from "../shared/PanelHeader";
 import type {
   IncidentCreationBinding,
@@ -8,11 +12,10 @@ import type {
 } from "./incidentCreationModel";
 import {
   detailsStyle,
-  detailsSummaryStyle,
   errorTextStyle,
+  fieldStackStyle,
   formGridStyle,
   inputStyle,
-  labelBlockStyle,
   textAreaStyle,
 } from "./landingAdminStyles";
 
@@ -131,11 +134,11 @@ export function IncidentCreationForm({
       <div
         key={field}
         style={{
-          ...labelBlockStyle,
+          ...fieldStackStyle,
           gridColumn: field === "description" ? "1 / -1" : undefined,
         }}
       >
-        <label htmlFor={common.id}>{labels[field]}</label>
+        <FieldLabel htmlFor={common.id}>{labels[field]}</FieldLabel>
         {field === "description" ? (
           <textarea
             {...common}
@@ -261,7 +264,7 @@ export function IncidentCreationForm({
                   controller.setDetailsOpen(event.currentTarget.open);
               }}
             >
-              <summary style={detailsSummaryStyle}>More details</summary>
+              <DisclosureSummary>More details</DisclosureSummary>
               <div
                 style={{
                   ...formGridStyle,

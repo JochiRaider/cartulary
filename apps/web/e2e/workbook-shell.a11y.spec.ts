@@ -19,6 +19,8 @@ import {
   workbookShellSlotLabel,
   workbookShellSlots,
   workbookShellSlotTestId,
+  workbookSortMenuTestId,
+  workbookSortMenuTriggerTestId,
   workbookSurfacesMenuTriggerTestId,
 } from "@cartulary/ui-contracts";
 import {
@@ -462,6 +464,36 @@ test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(trigger).toBeFocused();
+
+  // In a window too short for its items the Sort menu keeps its place under
+  // its control, takes the room down to the window's edge, marks the edge
+  // that cuts its items and reaches the last one by keyboard (Design §12.6).
+  const shortWindow = { width: 1024, height: 420 };
+  await withPresentation(page, { viewport: shortWindow }, async () => {
+    const sort = page.getByTestId(
+      workbookSortMenuTriggerTestId(timelineViewSchemaId),
+    );
+    await sort.focus();
+    await page.keyboard.press("Enter");
+    const sortMenu = page.getByTestId(
+      workbookSortMenuTestId(timelineViewSchemaId),
+    );
+    await expect(sortMenu).toBeVisible();
+    await expectMenuTakesItsRoom(
+      page,
+      sortMenu,
+      {
+        top: await sort.evaluate(
+          (control) => control.getBoundingClientRect().bottom,
+        ),
+        bottom: shortWindow.height,
+      },
+      { hasToScroll: true },
+    );
+    await page.keyboard.press("Escape");
+    await expect(sortMenu).toHaveCount(0);
+    await expect(sort).toBeFocused();
+  });
 
   await expect(
     page.getByTestId(savedViewSelectorTestId(timelineViewSchemaId)),

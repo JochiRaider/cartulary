@@ -529,7 +529,9 @@ test("Capture contextual coordination target authoring source selection and reta
       await capture(`coordination-${variant}-authoring`, { anchor });
     else {
       // The form is headed by the command that opened it.
-      await expect(f.form.locator("legend").first()).toHaveText(f.commandLabel);
+      await expect(
+        f.form.getByRole("heading", { level: 4 }).first(),
+      ).toHaveText(f.commandLabel);
       for (const field of f.target.fields.filter(
         (field) => field.createWritable,
       ))

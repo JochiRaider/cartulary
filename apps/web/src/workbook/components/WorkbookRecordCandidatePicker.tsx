@@ -1,5 +1,6 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
 import { type Ref, useId } from "react";
+import { FieldGroup } from "../../shared/controls/controls";
 import {
   workbookReferenceIdentityStyle,
   workbookTypography,
@@ -40,17 +41,14 @@ export function WorkbookRecordCandidatePicker({
         (candidate) => !disabledRecordIds.includes(candidate.recordId),
       )?.recordId;
   return (
-    <fieldset
+    <FieldGroup
       aria-label={label}
       aria-busy={busy ? true : undefined}
       data-testid={testId}
       data-workbook-single-candidates
       disabled={disabled}
-      style={{ margin: 0, padding: 0, border: 0, minInlineSize: 0 }}
     >
-      <legend style={{ ...workbookTypography("ui"), padding: 0 }}>
-        {label}
-      </legend>
+      <legend>{label}</legend>
       <div
         style={{
           maxBlockSize: `${cartularyDesignPresentation.inspector.candidateChooserMaxBlockSizeRem}rem`,
@@ -116,6 +114,6 @@ export function WorkbookRecordCandidatePicker({
           </label>
         ))}
       </div>
-    </fieldset>
+    </FieldGroup>
   );
 }

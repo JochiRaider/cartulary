@@ -34,7 +34,7 @@ import type {
   NetworkFlowSort,
   NetworkFlowTable,
 } from "../services/networkFlowContractAdapter";
-import { Button } from "../shared/controls/controls";
+import { Button, DisclosureSummary } from "../shared/controls/controls";
 import { useWorkbookSecondaryPanel } from "../shared/WorkbookRecoveryBoundary";
 import { NetworkFlowChoice } from "./NetworkFlowControls";
 import type { NetworkFlowPageFeedback } from "./NetworkFlowQueryPagination";
@@ -856,7 +856,7 @@ function GridToolbar({
         data-testid={networkAnalysisTestId("column-menu")}
         style={columnMenuAnchorStyle}
       >
-        <summary>Columns</summary>
+        <DisclosureSummary tone="secondary">Columns</DisclosureSummary>
         <div className="network-flow-popover" style={columnMenuStyle}>
           {control.allColumns.map((column) => {
             const checked = control.visibleFieldKeys.has(column.field_key);

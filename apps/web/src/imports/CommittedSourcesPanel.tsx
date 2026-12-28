@@ -8,7 +8,11 @@ import type {
   CommittedImportSource,
   CommittedImportSourcesPage,
 } from "../services/importContractAdapter";
-import { Button, ButtonLink } from "../shared/controls/controls";
+import {
+  Button,
+  ButtonLink,
+  DisclosureSummary,
+} from "../shared/controls/controls";
 import { ListAppend } from "../shared/ListAppend";
 import { ListTimestamp } from "../shared/listTimestamp";
 import {
@@ -382,9 +386,7 @@ function SourceDetails({
         ))}
       </dl>
       <details>
-        <summary style={{ ...workbookTypography("button"), cursor: "pointer" }}>
-          Approved mapping
-        </summary>
+        <DisclosureSummary>Approved mapping</DisclosureSummary>
         <pre style={{ ...workbookTypography("mono"), whiteSpace: "pre-wrap" }}>
           {JSON.stringify(source.approved_mapping, null, 2)}
         </pre>

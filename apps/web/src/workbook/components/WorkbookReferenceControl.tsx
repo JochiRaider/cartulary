@@ -14,7 +14,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  FieldLabelText,
+} from "../../shared/controls/controls";
 import { countNoun } from "../../shared/countNoun";
 import { ListPaging } from "../../shared/ListPaging";
 import { DecisionSupersessionContext } from "../features/coordination/DecisionSupersessionContext";
@@ -448,7 +452,7 @@ function ReferencePicker(
     <div style={{ display: "grid", gap: "var(--ct-spacing-sm)", minWidth: 0 }}>
       {controller.surfaces().length > 1 ? (
         <label>
-          Reference surface
+          <FieldLabelText>Reference surface</FieldLabelText>
           <select
             aria-label="Reference surface"
             style={fieldStyle}
@@ -508,7 +512,7 @@ function ReferencePicker(
             />
           ) : (
             <label>
-              {props.label}
+              <FieldLabelText>{props.label}</FieldLabelText>
               <select
                 ref={(element) => {
                   selector.current = element;
@@ -593,12 +597,11 @@ function ReferencePicker(
           </Button>
         ) : null}
       </ListPaging>
-      <fieldset
+      <FieldGroup
         ref={selectionGroup}
         aria-label={`${props.label} selected references`}
         tabIndex={-1}
         data-reference-focus-fallback
-        style={{ margin: 0, padding: 0, border: 0, minWidth: 0 }}
       >
         <p role="status">
           Selected for this edit: {snapshot.selected.length}. Selection is
@@ -633,7 +636,7 @@ function ReferencePicker(
             </li>
           ))}
         </ul>
-      </fieldset>
+      </FieldGroup>
       {snapshot.selectionError ? (
         <p role="alert">{snapshot.selectionError}</p>
       ) : null}

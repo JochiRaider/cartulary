@@ -1,10 +1,16 @@
 import { type RefObject, useLayoutEffect } from "react";
 
-/** Viewport placement only: the command owner retains drafts, focus and dismissal. */
+/**
+ * Viewport placement only: the command owner retains drafts, focus and
+ * dismissal. A panel takes the window's room and may lie over its control. A
+ * menu (`room` is `below`) keeps its place under its control and takes the
+ * room there, and its items scroll inside it (Design §12.6).
+ */
 export function useWorkbookMenuPlacement(
   open: boolean,
   ref: RefObject<HTMLElement | null>,
   anchorRef: RefObject<HTMLElement | null>,
+  room: "window" | "below" = "window",
 ) {
   useLayoutEffect(() => {
     const panel = ref.current;
@@ -58,15 +64,21 @@ export function useWorkbookMenuPlacement(
       const width = viewport?.width ?? window.innerWidth;
       const height = viewport?.height ?? window.innerHeight;
       const spacing = Number.parseFloat(style.paddingLeft) || 0;
+      const target = anchor.getBoundingClientRect();
       panel.style.maxWidth = `${Math.max(0, width / scale - spacing * 2)}px`;
-      const maxHeight = `${Math.max(0, height / scale - spacing * 2)}px`;
+      const maxHeight =
+        room === "below"
+          ? `${Math.max(0, (top + height - target.bottom) / scale - spacing)}px`
+          : `${Math.max(0, height / scale - spacing * 2)}px`;
       panel.style.maxHeight = authoredMaxHeight
         ? `min(${authoredMaxHeight}, ${maxHeight})`
         : maxHeight;
       const placed = panel.getBoundingClientRect();
-      const target = anchor.getBoundingClientRect();
       panel.style.left = `${Math.max(left + spacing * scale, Math.min(target.left, left + width - placed.width - spacing * scale)) / scale}px`;
-      panel.style.top = `${Math.max(top + spacing * scale, Math.min(target.bottom, top + height - placed.height - spacing * scale)) / scale}px`;
+      panel.style.top =
+        room === "below"
+          ? `${target.bottom / scale}px`
+          : `${Math.max(top + spacing * scale, Math.min(target.bottom, top + height - placed.height - spacing * scale)) / scale}px`;
     };
     place();
     const observer =
@@ -87,5 +99,5 @@ export function useWorkbookMenuPlacement(
         else panel.style.removeProperty(property);
       }
     };
-  }, [open, ref, anchorRef]);
+  }, [open, ref, anchorRef, room]);
 }

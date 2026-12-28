@@ -39,6 +39,7 @@ import { createPortal } from "react-dom";
 import {
   Button,
   FieldGroup,
+  FieldLabel,
   PicturePart,
 } from "../../shared/controls/controls";
 import { blockPlaceName } from "../blockNames";
@@ -1661,9 +1662,9 @@ export function SlideEditor({
         ref={notesRegionRef}
         tabIndex={-1}
       >
-        <label className="rb-visually-hidden" htmlFor={notesId}>
+        <FieldLabel className="rb-visually-hidden" htmlFor={notesId}>
           Speaker notes
-        </label>
+        </FieldLabel>
         <textarea
           className="rb-textarea rb-canvas-notes-text"
           data-testid={reportBuilderTestId("notes")}

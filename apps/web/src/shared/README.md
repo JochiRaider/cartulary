@@ -17,12 +17,12 @@ navigation uses semantic element refs without timers.
 | [listTimestamp.tsx](listTimestamp.tsx) | The one form of a timestamp in a list: UTC to the second, with the complete value as the element's time and tooltip. The directory, the audit tables, Reporting and the Report builder use it; History uses the `utc_offset` form, which adds the numeric offset Design requires there. An inspected record shows the complete value through `RecordTimestamp`. The boundary lint fails on a stored timestamp rendered as text. |
 | [ListAppend.tsx](ListAppend.tsx) | The one command of a list that appends (Design §12.8): the owner names it (`Load more`, `Show more`, `Load older entries`) and says whether a later page exists and whether its page is being read. The command is drawn while a later page exists, is marked busy and keeps keyboard focus while its page is read, and after the last page stays, unavailable, only while it holds focus. No row that arrives takes focus. A failed read the owner passes in is stated before the command, and the same command becomes its `Retry`, so a failure moves no focus either; an owner with a wider recovery command keeps that command and passes no failure. |
 | [ListPaging.tsx](ListPaging.tsx) | The one paging control of a list read in pages (Design §12.8): `Previous`, the page position and `Next`, drawn only while the result has another page, with the list's own commands beside them. A command with no page in its direction stays, unavailable, and a command whose read is in flight is marked busy and does nothing. When a focused command of the navigation is no longer drawn, focus moves to the list; that holds for the list's own commands too, such as a Retry that leaves once its read succeeds. `indexPaging` derives the same from a page index and a page count. |
-| [menuRoom.ts](menuRoom.ts) | What a menu that scrolls shares (workbook `More views`, the account menu): the room above a trigger measured from the clipping ancestors and the visual viewport, the marks and inner band of an edge that cuts content, and keeping the focused entry in view by scrolling the menu alone. |
 | [countNoun.ts](countNoun.ts) | A count with its noun in the right number (`1 table`, `2 tables`), from a singular and a plural. |
 | [dataTable.ts](dataTable.ts) | The one presentation of a table built from `table` elements: the class a table takes, the class of a cell that holds a technical value, and the rules, which the application mounts once. Cell text and a command in the same row share a baseline. A table adds layout only, such as a least width or fixed columns. |
 | [FileSubmission.tsx](FileSubmission.tsx) | Choosing a file for a form whose command sends it (Design §12.5). `useFileSubmission` holds whether a submission was refused for want of a file and returns the file or moves focus to the chooser; `FileChooser` draws the label, the native file input the control layer paints, the chosen file's name and the message. A form that opens the chooser and acts on the choice does not use it. |
 | [PanelHeader.tsx](PanelHeader.tsx) | The header of a panel that closes: the line that says what the panel belongs to, its title, and its one close control, an icon button named for the panel it closes (`Close incident controls`, `Close account settings`). The Controls drawer, the Account settings dialog, the two deployment-user dialogs and the New incident dialog take their header from it; its side inset is the body's. |
-| [controls/controls.tsx](controls/controls.tsx) | The control layer's components: `Button`, `IconButton`, `Tab`, `MenuItem`, `Chip`, `ButtonLink` and `DisclosureSummary`, and `InformationChip` for a chip that is read and not pressed, with `FieldGroup` and `FieldLabel` for a group of fields and a field's label. Each names its family and tone; the stylesheet in `@cartulary/ui-contracts` paints it. Their `style` is typed as layout only. A `Tab` is chosen by `aria-selected` or `aria-current` and takes no `aria-pressed`; `tabListKeyTarget` gives the tab a tablist key moves to. |
+| [controls/controls.tsx](controls/controls.tsx) | The control layer's components: `Button`, `IconButton`, `Tab`, `MenuItem`, `Chip`, `ButtonLink` and `DisclosureSummary`, and `InformationChip` for a chip that is read and not pressed, with `FieldGroup`, `FieldLabel` and `FieldLabelText` for a group of fields and a field's label, and the menu parts: `Menu` for a menu whose items lie on its own surface, and `MenuPanel` with `MenuItems` for a surface that holds menus beside text that is no item. No other production file sets `role="menu"`. A menu's owner places the surface, opens and closes it and moves focus in it; the surface paints, scrolls its items alone, bands an edge that cuts them and takes the room its owner names in `room` or gives as `style.maxBlockSize`. Each control names its family and tone; the stylesheet in `@cartulary/ui-contracts` paints it. Their `style` is typed as layout only. A `Tab` is chosen by `aria-selected` or `aria-current` and takes no `aria-pressed`; `tabListKeyTarget` gives the tab a tablist key moves to. |
+| [controls/menuRoom.ts](controls/menuRoom.ts) | What the layer's menu surface measures (Design §12.6): the room on the side of the control a menu opens from, up to the window's edge or the nearest ancestor that clips; which edges of the surface cut its items; and the scroll of the surface alone that brings the focused item inside it. Only `controls.tsx` imports it. |
 | [controls/icons.tsx](controls/icons.tsx) | The semantic icon map and its `Icon` component. It is the only importer of the icon package: a site names an icon by its meaning. |
 | [displayName.ts](displayName.ts) | Shared display-name validation. |
 | [incidentResource.ts](incidentResource.ts) | Incident-resource validation and ordering of authoritative observations. |
@@ -101,16 +101,30 @@ application mounts that stylesheet once, beside the theme's variables.
   for a list that appends; a site draws no `Load more` of its own.
 - **Field groups and labels:** a group of fields is a `FieldGroup`, a
   `fieldset` with none of the browser's frame. `frame="bounded"` gives it the
-  hairline boundary; its `legend` takes the label type. A field's label is a
-  `FieldLabel`; in a row of commands it takes `row="command"`, the commands'
-  type. A class or style on either holds layout only.
+  hairline boundary; its `legend` takes the label type, the compact metadata
+  role in the muted ink. A group that a section's title names has no
+  `legend`: the title is a heading in the section heading type, and the
+  group takes its name from it by `aria-labelledby`. A frame of another kind
+  is drawn by a part inside the group. A field's label is a `FieldLabel`
+  when the `label` holds only its text. A `label` that also holds its field
+  stays a native element, for its layout, and wraps the text that names the
+  field in `FieldLabelText`, so the field and a message inside the label do
+  not take the label's type. In a row of commands either takes
+  `row="command"`, the commands' type. A class or style on these parts holds
+  layout only. A `label` around a checkbox or a radio is not a field's label
+  and stays as it is.
 - **File choosers:** a native file input marked `data-ct-file-chooser` has
   its button painted as a secondary button in every state and draws no text
   of its own. Use `FileChooser` of [FileSubmission.tsx](FileSubmission.tsx),
   which shows the chosen file's name beside it.
 - **Menus:** a menu item draws no surface of its own at rest, so the element
-  that holds the items paints it. A menu or a list box that floats over the
-  page paints `--ct-colors-surface-1`.
+  that holds the items paints it. For a menu that element is the layer's:
+  `Menu` is a surface that is the menu, `MenuPanel` a surface that holds more
+  than one menu, and `MenuItems` a menu on a surface another part draws. The
+  surface owns its paint, its scrolling, the band at an edge that cuts items
+  and the room beside its control (Design §12.6); an owner gives it a place,
+  a size and the layout of its items, through `MenuSurfaceStyle`. A list box
+  that floats over the page paints `--ct-colors-surface-1` itself.
 - **Style is layout only:** a control's `style` is typed `ControlLayoutStyle`,
   which has no background, text colour, border, shadow, outline, opacity or
   cursor. Setting one is a type error, because an inline value would hide the
@@ -123,8 +137,16 @@ application mounts that stylesheet once, beside the theme's variables.
   draws the picture lays the part out and shows which is chosen or focused,
   by rules that name the part's class. A kind is added in
   `cartularyPicturePartKinds` with its reason and its pointer cue. A cell's
-  conflict mark carries a suppression that says why. A `summary` that keeps
-  the browser's marker stays native.
+  conflict mark carries a suppression that says why.
+- **Native field sets:** the same rule rejects a native `fieldset`. Every
+  group is a `FieldGroup`, whatever it groups. The browser tests'
+  page-wide control check (`expectAllInteractiveControlsNamed`) also fails
+  on a `label` of a text field or a select whose text is outside the layer,
+  and on a legend that does not take the layer's type.
+- **Native summaries:** the same rule rejects a native `summary`. The command
+  of a disclosure is `DisclosureSummary`: a button of the layer, quiet unless
+  it stands in a bar of secondary commands, that keeps the browser's marker
+  before its label as its only cue of open and closed.
 - **Icons:** [controls/icons.tsx](controls/icons.tsx) names each icon by its
   meaning, with the meanings of the design's icon registry under their
   registry ID. The import-boundary lint rejects the icon package anywhere

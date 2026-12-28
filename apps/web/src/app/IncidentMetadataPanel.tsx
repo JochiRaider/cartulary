@@ -13,7 +13,11 @@ import {
   useSyncExternalStore,
 } from "react";
 import { flushSync } from "react-dom";
-import { Button } from "../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldLabel,
+} from "../shared/controls/controls";
 import { notAppliedText } from "../shared/publicError";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import type {
@@ -275,9 +279,9 @@ export function IncidentMetadataPanel({
                     data-metadata-field=""
                     style={{ ...stack, gap: "var(--ct-spacing-xs)" }}
                   >
-                    <label htmlFor={attributes.id}>
+                    <FieldLabel htmlFor={attributes.id}>
                       {metadataLabels[field]}
-                    </label>
+                    </FieldLabel>
                     {field === "description" ? (
                       <textarea
                         {...attributes}
@@ -381,7 +385,9 @@ export function IncidentMetadataPanel({
               </p>
               {operation.kind === "uncertain" ? (
                 <details>
-                  <summary>Save with unknown outcome</summary>
+                  <DisclosureSummary>
+                    Save with unknown outcome
+                  </DisclosureSummary>
                   <dl style={stack}>
                     {operation.attempt.fields.map((field) => (
                       <div key={field}>

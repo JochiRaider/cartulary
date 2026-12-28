@@ -1,6 +1,7 @@
 import { workbookViewBarQueryControlsTestId } from "@cartulary/ui-contracts";
 import type { ViewContract } from "@cartulary/view-contracts";
 import { type ReactNode, useEffect, useMemo, useReducer, useRef } from "react";
+import { FieldGroup } from "../../shared/controls/controls";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
 import type {
   WorkbookColumnSizingControls,
@@ -237,16 +238,14 @@ export function WorkbookGridControls({
   };
 
   return (
-    <fieldset
+    <FieldGroup
       aria-label="Workbook query controls"
       data-hidden-query-chip-count={projection.hiddenChips.length}
       data-query-chip-capacity={projection.visibleChipCapacity}
       data-testid={workbookViewBarQueryControlsTestId(surface)}
       style={{
         ...queryControlsStyleFor(chromeMode),
-        ...(menu
-          ? { flexWrap: "wrap", gap: "var(--ct-spacing-sm)", minInlineSize: 0 }
-          : {}),
+        ...(menu ? { flexWrap: "wrap", gap: "var(--ct-spacing-sm)" } : {}),
       }}
     >
       {composeControls({
@@ -461,7 +460,7 @@ export function WorkbookGridControls({
           surface={surface}
         />
       </WorkbookQuerySummarySlot>
-    </fieldset>
+    </FieldGroup>
   );
 }
 
@@ -530,10 +529,6 @@ function queryControlsStyleFor(chromeMode: WorkbookChromeMode) {
       chromeMode === "compact_desktop"
         ? "var(--ct-spacing-xxs)"
         : "var(--ct-spacing-xs)",
-    boxSizing: "border-box" as const,
-    border: 0,
-    margin: 0,
-    padding: 0,
     overflow: "visible",
   };
 }

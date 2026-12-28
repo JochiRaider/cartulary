@@ -1,5 +1,5 @@
 import { useRef, useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, DisclosureSummary } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
@@ -108,7 +108,7 @@ export function CoordinationCreateRecovery({
                 </>
               ) : null}
               <details>
-                <summary>Submission details</summary>
+                <DisclosureSummary>Submission details</DisclosureSummary>
                 <p style={{ overflowWrap: "anywhere" }}>
                   Transaction: {entry.attempt.clientTxnId}
                 </p>

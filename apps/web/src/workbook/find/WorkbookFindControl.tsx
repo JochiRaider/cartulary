@@ -5,7 +5,7 @@ import {
   useId,
   useLayoutEffect,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldLabel } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
 import { workbookTypography } from "../components/workbookFormStyles";
@@ -121,7 +121,9 @@ export function WorkbookFindControl({
             }
           }}
         >
-          <label htmlFor={`${id}-input`}>Find in loaded rows</label>
+          <FieldLabel row="command" htmlFor={`${id}-input`}>
+            Find in loaded rows
+          </FieldLabel>
           <textarea
             rows={1}
             ref={inputRef}

@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import type { DeckResource } from "../../services/reportCompositionClient";
-import { Button, FieldGroup } from "../../shared/controls/controls";
+import { Button, FieldGroup, FieldLabel } from "../../shared/controls/controls";
 import { useBuilder } from "../builderContext";
 import { checkDeckTitle, randomIdSource } from "../model/deckEdits";
 import {
@@ -169,7 +169,7 @@ export function CreateDeckDialog({
             Create deck
           </h2>
           <div className="rb-deck-dialog__field">
-            <label htmlFor={`${id}-title`}>Title</label>
+            <FieldLabel htmlFor={`${id}-title`}>Title</FieldLabel>
             <input
               aria-describedby={problem === null ? undefined : problemId}
               aria-invalid={problem === null ? undefined : true}
@@ -201,7 +201,7 @@ export function CreateDeckDialog({
             ))}
           </FieldGroup>
           <div className="rb-deck-dialog__field">
-            <label htmlFor={`${id}-starter`}>Starter</label>
+            <FieldLabel htmlFor={`${id}-starter`}>Starter</FieldLabel>
             <select
               className="rb-select"
               data-testid={reportBuilderTestId("deck-create-starter")}

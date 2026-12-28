@@ -4,7 +4,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { Fragment, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { formatAuditJSON } from "../shared/auditReadValues";
-import { Button } from "../shared/controls/controls";
+import { Button, FieldLabel } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import { dataTableClassName } from "../shared/dataTable";
 import { ListPaging } from "../shared/ListPaging";
@@ -37,7 +37,7 @@ import {
   definitionLabelStyle,
   emptyStateStyle,
   errorTextStyle,
-  labelBlockStyle,
+  fieldStackStyle,
   metadataTextStyle,
   redactedBadgeStyle,
   sectionEyebrowStyle,
@@ -143,9 +143,9 @@ export function AdministrativeAuditPanel({
     };
     return (
       <div key={field} style={auditTextStyle}>
-        <label htmlFor={id} style={labelBlockStyle}>
+        <FieldLabel htmlFor={id} style={fieldStackStyle}>
           {auditFieldLabels[field]}
-        </label>
+        </FieldLabel>
         {field === "action_code" || field === "target_kind" ? (
           <select {...props}>
             <option value="">

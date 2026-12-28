@@ -4,7 +4,6 @@ import {
   useLayoutEffect,
   useState,
 } from "react";
-import { useMenuFocusInView } from "../shared/menuRoom";
 
 type MenuBounds = Pick<
   CSSProperties,
@@ -105,7 +104,5 @@ export function useAccountMenuLayout(
       window.visualViewport?.removeEventListener("scroll", place);
     };
   }, [open, panelRef, triggerRef]);
-
-  useMenuFocusInView(panelRef, open);
   return bounds;
 }

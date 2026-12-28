@@ -1,6 +1,10 @@
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldLabelText,
+} from "../../../shared/controls/controls";
 import type { WorkbookOrdinaryCreateOwner } from "./WorkbookOrdinaryCreateOwner";
 
 /** Local acknowledgement and recovery; technical identities remain internal. */
@@ -92,7 +96,7 @@ export function OrdinaryCreateNotice({
       ))}
       {retained ? (
         <details open>
-          <summary>Unfinished row (read only)</summary>
+          <DisclosureSummary>Unfinished row (read only)</DisclosureSummary>
           <p style={{ margin: 0 }}>
             Your authoring is retained and can be copied. Creating rows is
             currently unavailable.
@@ -110,7 +114,7 @@ export function OrdinaryCreateNotice({
                   marginBlock: "var(--ct-spacing-xs)",
                 }}
               >
-                {field.label}
+                <FieldLabelText>{field.label}</FieldLabelText>
                 <textarea
                   aria-label={`${field.label} retained authoring`}
                   readOnly

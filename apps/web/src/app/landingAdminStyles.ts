@@ -1,6 +1,9 @@
 import { workbookLayoutMetrics } from "@cartulary/ui-contracts";
 import type { CSSProperties } from "react";
-import type { ControlLayoutStyle } from "../shared/controls/controls";
+import type {
+  ControlLayoutStyle,
+  MenuSurfaceStyle,
+} from "../shared/controls/controls";
 
 // Reuse the validated design-owned compact bound for the audit layout only.
 const auditCompactBound = `${workbookLayoutMetrics(0).compactMinWidthCssPx}px`;
@@ -144,23 +147,17 @@ export const accountMenuTriggerTextStyle: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-export const accountMenuStyle: CSSProperties = {
+// Place and layout only: the control layer paints the menu's surface, whose
+// items draw none of their own (Design §12.2).
+export const accountMenuStyle: MenuSurfaceStyle = {
   position: "fixed",
   zIndex: 20,
   inlineSize: "18rem",
   minInlineSize: 0,
-  boxSizing: "border-box",
-  overflowY: "auto",
-  overscrollBehavior: "contain",
   overflowWrap: "anywhere",
   display: "grid",
   gap: "var(--ct-spacing-xs)",
   padding: "var(--ct-spacing-sm)",
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-sm)",
-  // A menu's surface (Design §12.2); its items draw none of their own. Its
-  // shadow comes from menuSurface, which adds the cue of a cut edge.
-  background: "var(--ct-colors-surface-1)",
 };
 
 // Layout only: the control layer paints the account menu's controls.
@@ -182,13 +179,6 @@ export const landingAdminMenuItemLayoutStyle: ControlLayoutStyle = {
   gap: "var(--ct-spacing-sm)",
   alignItems: "start",
   minWidth: 0,
-};
-
-// A disclosure that keeps the browser's marker is not on the control layer.
-export const detailsSummaryStyle: CSSProperties = {
-  cursor: "pointer",
-  color: "var(--ct-colors-ink-muted)",
-  fontWeight: 700,
 };
 
 export const accountMenuStatusItemStyle: CSSProperties = {
@@ -355,14 +345,13 @@ export const toolbarGridStyle: CSSProperties = {
   alignItems: "end",
 };
 
-export const labelBlockStyle: CSSProperties = {
+// Layout only: a field's label above its control. The label's type is the
+// control layer's (Design §12.5).
+export const fieldStackStyle = {
   display: "grid",
   gap: "0.35rem",
   minWidth: 0,
-  fontSize: "0.82rem",
-  fontWeight: 700,
-  color: "var(--ct-colors-ink-muted)",
-};
+} satisfies CSSProperties;
 
 export const searchInputShellStyle: CSSProperties = {
   display: "grid",
@@ -373,6 +362,8 @@ export const searchInputShellStyle: CSSProperties = {
   borderRadius: "var(--ct-component-text-input-rounded)",
   border: "var(--ct-component-text-input-border)",
   background: "var(--ct-component-text-input-backgroundColor)",
+  // The search icon's ink.
+  color: "var(--ct-colors-ink-muted)",
 };
 
 export const searchInputStyle: CSSProperties = {

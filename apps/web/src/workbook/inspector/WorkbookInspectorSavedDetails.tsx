@@ -13,7 +13,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button, IconButton } from "../../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  IconButton,
+} from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { workbookTypography } from "../components/workbookFormStyles";
 import { genericCellLabelForField } from "../models/genericWorkbookModel";
@@ -423,7 +427,7 @@ function SavedValue({
       </div>
       {value !== "" && value.trim() === "" ? (
         <details>
-          <summary>Inspect source whitespace</summary>
+          <DisclosureSummary>Inspect source whitespace</DisclosureSummary>
           <code style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
             {JSON.stringify(value)}
           </code>

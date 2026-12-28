@@ -85,12 +85,6 @@ export const workbookGridActionLayoutStyle = {
   whiteSpace: "nowrap",
 } satisfies CSSProperties;
 
-export const workbookFormGroupStyle = {
-  ...workbookFormFieldsStyle,
-  border: 0,
-  padding: 0,
-  margin: 0,
-} satisfies CSSProperties;
 export const workbookFormActionsStyle = {
   display: "flex",
   flexWrap: "wrap",

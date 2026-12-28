@@ -1,3 +1,4 @@
+import type { MenuSurfaceStyle } from "../../shared/controls/controls";
 import { workbookTypography } from "../components/workbookFormStyles";
 
 export const panelStyle = {
@@ -236,17 +237,15 @@ export const surfaceMenuTriggerLayoutStyle = {
   textOverflow: "ellipsis",
 };
 
-export const surfacesMenuStyle = {
-  position: "absolute" as const,
+// Place and layout only: the control layer paints the menu's surface and
+// gives it the room above its control.
+export const surfacesMenuStyle: MenuSurfaceStyle = {
+  position: "absolute",
   zIndex: 18,
   insetBlockEnd: "calc(100% + 0.35rem)",
   insetInlineStart: 0,
   display: "grid",
   gap: "0.2rem",
   inlineSize: "min(16rem, 80vw)",
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-md)",
-  background: "var(--ct-colors-surface-1)",
-  boxShadow: "var(--ct-elevation-popover)",
   padding: "0.45rem",
 };

@@ -8,7 +8,7 @@
 import type { Slide } from "@cartulary/slide-kit";
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
 import { useCallback, useId, useState } from "react";
-
+import { FieldLabel } from "../../shared/controls/controls";
 import type { RecordChange } from "../deck/recordChecks";
 import type { DeckEdit } from "../model/DeckController";
 import {
@@ -107,7 +107,7 @@ export function BlockDrawer(props: BlockDrawerProps) {
           ) : null}
           {block.kind === "text" ? (
             <div className="rb-block-field">
-              <label htmlFor={`${id}-size`}>Text size</label>
+              <FieldLabel htmlFor={`${id}-size`}>Text size</FieldLabel>
               <select
                 className="rb-select"
                 id={`${id}-size`}

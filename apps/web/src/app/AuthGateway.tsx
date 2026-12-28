@@ -1,5 +1,9 @@
 import { authTestId, cartularyDefaultThemeId } from "@cartulary/ui-contracts";
-import { Button, IconButton } from "../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  IconButton,
+} from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import { normalizeTotpCode, useAuthentication } from "./useAuthentication";
 
@@ -165,7 +169,7 @@ export function AuthGateway(props: AuthGatewayProps) {
                     className="cartulary-auth-field"
                     htmlFor="auth-bootstrap-complete-code"
                   >
-                    Authenticator code
+                    <FieldLabelText>Authenticator code</FieldLabelText>
                     <input
                       ref={bootstrapCompleteCodeRef}
                       aria-describedby={
@@ -242,7 +246,7 @@ export function AuthGateway(props: AuthGatewayProps) {
                 className="cartulary-auth-field"
                 htmlFor="auth-login-username"
               >
-                Email
+                <FieldLabelText>Email</FieldLabelText>
                 <input
                   ref={usernameRef}
                   aria-describedby={
@@ -279,7 +283,9 @@ export function AuthGateway(props: AuthGatewayProps) {
                 className="cartulary-auth-field"
                 htmlFor="auth-login-password"
               >
-                <span id="auth-login-password-label">Password</span>
+                <FieldLabelText id="auth-login-password-label">
+                  Password
+                </FieldLabelText>
                 <span className="cartulary-auth-password-control">
                   <input
                     ref={passwordRef}
@@ -338,7 +344,7 @@ export function AuthGateway(props: AuthGatewayProps) {
                     className="cartulary-auth-field"
                     htmlFor="auth-login-totp-code"
                   >
-                    Authenticator code
+                    <FieldLabelText>Authenticator code</FieldLabelText>
                     <input
                       ref={totpCodeRef}
                       aria-describedby={

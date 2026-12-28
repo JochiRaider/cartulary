@@ -1,6 +1,10 @@
 import { networkAnalysisTestId } from "@cartulary/ui-contracts";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { Button, FieldGroup } from "../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldGroup,
+} from "../shared/controls/controls";
 import { countNoun } from "../shared/countNoun";
 import {
   useWorkbookRecoveryPresentation,
@@ -467,7 +471,7 @@ function IndicatorLinkDialog({
             </NetworkFlowActionGroup>
             {!confirmed && !pending ? (
               <details>
-                <summary>Forget local recovery</summary>
+                <DisclosureSummary>Forget local recovery</DisclosureSummary>
                 <p>
                   This removes the recovery copy from this workbook session. The
                   indicator or the link may already exist on the server. It does

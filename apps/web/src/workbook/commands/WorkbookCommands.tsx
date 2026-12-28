@@ -10,7 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldLabelText } from "../../shared/controls/controls";
 import { countNoun } from "../../shared/countNoun";
 import { indexPaging, ListPaging } from "../../shared/ListPaging";
 import { workbookFormInputStyle } from "../components/workbookFormStyles";
@@ -292,7 +292,7 @@ export function WorkbookCommandsControl() {
           }}
         >
           <label>
-            Search commands
+            <FieldLabelText>Search commands</FieldLabelText>
             <input
               style={workbookFormInputStyle}
               ref={input}

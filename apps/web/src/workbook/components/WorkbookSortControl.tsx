@@ -5,7 +5,13 @@ import {
   workbookSortOptionTestId,
 } from "@cartulary/ui-contracts";
 import { type RefObject, useMemo, useRef } from "react";
-import { Button, MenuItem } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  Menu,
+  MenuItem,
+  type MenuSurfaceStyle,
+} from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
@@ -14,7 +20,7 @@ import {
   type WorkbookGridQueryControlProjection,
   workbookOrderedSortLimit,
 } from "../models/workbookGridQueryControls";
-import { menuFrameStyle, menuStyle } from "./workbookGridControlStyles";
+import { menuFrameStyle } from "./workbookGridControlStyles";
 
 export function WorkbookSortControl({
   constrained,
@@ -44,7 +50,7 @@ export function WorkbookSortControl({
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  useWorkbookMenuPlacement(isOpen, panel, triggerRef);
+  useWorkbookMenuPlacement(isOpen, panel, triggerRef, "below");
   const itemKeys = useMemo(
     () => sortControlItemKeys(editorProjection),
     [editorProjection],
@@ -107,13 +113,12 @@ export function WorkbookSortControl({
         Sort
       </Button>
       {isOpen ? (
-        <div
+        <Menu
           ref={panel}
           popover="manual"
           aria-label="Ordered sort controls"
           data-testid={workbookSortMenuTestId(surface)}
           id={workbookSortMenuTestId(surface)}
-          role="menu"
           style={sortMenuStyle}
           tabIndex={-1}
           onBlur={navigation.onOverlayBlur}
@@ -125,7 +130,7 @@ export function WorkbookSortControl({
               Sort changes are unapplied until the query is accepted.
             </p>
           ) : null}
-          <fieldset style={sectionStyle}>
+          <FieldGroup style={sectionStyle}>
             <legend>
               {sortUnapplied ? "Requested sorts" : "Applied sorts"}
             </legend>
@@ -181,8 +186,8 @@ export function WorkbookSortControl({
                 </div>
               ))
             )}
-          </fieldset>
-          <fieldset style={sectionStyle}>
+          </FieldGroup>
+          <FieldGroup style={sectionStyle}>
             <legend>Add sort</legend>
             {editorProjection.unusedSortableFields.map((field) => {
               const itemKey = `${field.fieldKey}:add`;
@@ -215,8 +220,8 @@ export function WorkbookSortControl({
                 {workbookOrderedSortLimit}.
               </p>
             ) : null}
-          </fieldset>
-        </div>
+          </FieldGroup>
+        </Menu>
       ) : null}
     </div>
   );
@@ -351,17 +356,21 @@ function sortReconciledItemKey(
 const sortMenuFrameStyle = { ...menuFrameStyle, flex: "0 0 auto" };
 const constrainedSortMenuFrameStyle = { minInlineSize: "max-content" };
 const sortControlButtonStyle = { flex: "0 0 auto" };
-const sortMenuStyle = {
-  ...menuStyle,
+// Layout only: the control layer paints the menu's surface, and the menu's
+// placement gives it the room under its control.
+const sortMenuStyle: MenuSurfaceStyle = {
+  position: "absolute",
+  zIndex: 20,
+  insetBlockStart: "calc(100% + 0.35rem)",
+  insetInlineStart: 0,
+  display: "grid",
+  gap: "0.2rem",
   inlineSize: "min(var(--ct-layout-viewBarOverlayMaxInlineSize), 92vw)",
+  padding: "0.45rem",
 };
 const sectionStyle = {
   display: "grid",
   gap: "var(--ct-spacing-xs)",
-  border: 0,
-  padding: 0,
-  margin: 0,
-  minWidth: 0,
 };
 const emptyStateStyle = {
   color: "var(--ct-colors-ink-muted)",

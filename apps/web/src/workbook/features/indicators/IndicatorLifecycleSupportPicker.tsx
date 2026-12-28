@@ -1,7 +1,11 @@
 import { indicatorLifecycleTestId } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  FieldLabelText,
+} from "../../../shared/controls/controls";
 import { ListAppend } from "../../../shared/ListAppend";
 import {
   workbookFormFieldStackStyle as lifecycleField,
@@ -63,7 +67,8 @@ export function IndicatorLifecycleSupportPicker({
   }, [pages]);
   const options = genericReferenceOptionsFromRows(viewId, [...state.items]);
   return (
-    <fieldset
+    <FieldGroup
+      frame="bounded"
       data-testid={indicatorLifecycleTestId("support")}
       disabled={disabled}
       style={lifecycleStack}
@@ -97,7 +102,7 @@ export function IndicatorLifecycleSupportPicker({
         <p style={lifecycleText}>No supporting records selected.</p>
       )}
       <label style={lifecycleField}>
-        Record surface
+        <FieldLabelText>Record surface</FieldLabelText>
         <select
           style={lifecycleInput}
           value={viewId}
@@ -118,7 +123,7 @@ export function IndicatorLifecycleSupportPicker({
       {field ? (
         <>
           <label style={lifecycleField}>
-            Search field
+            <FieldLabelText>Search field</FieldLabelText>
             <select
               style={lifecycleInput}
               value={field.fieldKey}
@@ -132,9 +137,11 @@ export function IndicatorLifecycleSupportPicker({
             </select>
           </label>
           <label style={lifecycleField}>
-            {field.filterOps.includes("full_text")
-              ? "Search words"
-              : "Starts with"}
+            <FieldLabelText>
+              {field.filterOps.includes("full_text")
+                ? "Search words"
+                : "Starts with"}
+            </FieldLabelText>
             <input
               style={lifecycleInput}
               value={text}
@@ -201,7 +208,7 @@ export function IndicatorLifecycleSupportPicker({
         state={state}
         label="supporting records"
       />
-    </fieldset>
+    </FieldGroup>
   );
 }
 

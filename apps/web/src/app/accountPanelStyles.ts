@@ -61,12 +61,9 @@ export const inputStyle: CSSProperties = {
   fontSize: "0.95rem",
 };
 
-export const labelBlockStyle: CSSProperties = {
-  fontSize: "0.84rem",
-  fontWeight: 600,
-  color: "var(--ct-colors-ink-muted)",
-  minWidth: 0,
-};
+// Layout only: a field in a grid may be narrower than its control's own
+// width. The label's type is the control layer's (Design §12.5).
+export const fieldCellStyle = { minWidth: 0 } satisfies CSSProperties;
 
 export const labelStyle: CSSProperties = {
   display: "block",

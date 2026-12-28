@@ -6,7 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldLabelText } from "../../shared/controls/controls";
 import {
   useWorkbookRecoveryNavigation,
   useWorkbookRecoverySource,
@@ -296,7 +296,7 @@ export function WorkbookBatchRecovery({
                   <label
                     style={{ display: "grid", gap: "var(--ct-spacing-xs)" }}
                   >
-                    Original input
+                    <FieldLabelText>Original input</FieldLabelText>
                     <textarea
                       ref={originalInputRef}
                       readOnly

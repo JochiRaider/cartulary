@@ -9,6 +9,7 @@ import {
   cartularyFieldGroupAttributes,
   cartularyFieldLabelAttributes,
   cartularyInformationChipAttributes,
+  cartularyMenuSurfaceAttributes,
   cartularyPicturePartAttributes,
 } from "@cartulary/ui-contracts";
 import {
@@ -16,10 +17,19 @@ import {
   type CSSProperties,
   type FocusEvent,
   type MouseEvent,
+  type Ref,
+  type RefObject,
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import {
+  type MenuRoom,
+  useMenuFocusInView,
+  useMenuRoom,
+  useMenuScrollCut,
+} from "./menuRoom";
 
 /** The properties the layer's stylesheet owns on a control. */
 type ControlPaintProperty =
@@ -280,6 +290,99 @@ export function MenuItem({
   return <ControlButton {...props} family="menu_item" tone={tone} />;
 }
 
+/**
+ * The style of a menu's surface: its place and the layout of its items. The
+ * layer's stylesheet paints the surface, rounds it and scrolls its items, so
+ * this type has no place for those.
+ */
+export type MenuSurfaceStyle = ControlLayoutStyle & {
+  readonly [Property in
+    | "borderRadius"
+    | "overflow"
+    | "overflowY"
+    | "overscrollBehavior"]?: never;
+};
+
+type MenuSurfaceProps = Omit<ComponentProps<"div">, "role" | "style"> & {
+  /**
+   * Where the owner places the surface. The surface then takes the room on
+   * that side of its control and no more (Design §12.6). An owner that
+   * places the surface by other means gives its room as `style.maxBlockSize`.
+   */
+  readonly room?: MenuRoom | undefined;
+  readonly style?: MenuSurfaceStyle | undefined;
+};
+
+/** One element for the layer's hooks and for the ref its owner passes. */
+function useSharedRef<Element>(
+  inner: RefObject<Element | null>,
+  outer: Ref<Element> | undefined,
+) {
+  return useCallback(
+    (node: Element | null) => {
+      inner.current = node;
+      if (typeof outer === "function") {
+        const release = outer(node);
+        if (typeof release === "function")
+          return () => {
+            inner.current = null;
+            release();
+          };
+      } else if (outer) outer.current = node;
+      return undefined;
+    },
+    [inner, outer],
+  );
+}
+
+/**
+ * The surface of a menu, mounted while the menu is open. The layer paints it.
+ * It scrolls its items alone, says which of its edges cut them, and brings
+ * the item that takes focus inside its box.
+ */
+function MenuSurface({
+  holds,
+  ref,
+  room,
+  style,
+  ...props
+}: MenuSurfaceProps & { readonly holds: "items" | "menus" }) {
+  const surface = useRef<HTMLDivElement | null>(null);
+  const cut = useMenuScrollCut(surface);
+  useMenuFocusInView(surface);
+  const measured = useMenuRoom(surface, room?.side, room?.anchor);
+  return (
+    <div
+      {...props}
+      {...cartularyMenuSurfaceAttributes(cut)}
+      {...(holds === "items" ? { role: "menu" } : null)}
+      ref={useSharedRef(surface, ref)}
+      style={measured === null ? style : { ...style, maxBlockSize: measured }}
+    />
+  );
+}
+
+/**
+ * A menu whose items lie on its own surface. Render it while the menu is
+ * open; its owner places it, opens and closes it and moves focus in it.
+ */
+export function Menu(props: MenuSurfaceProps) {
+  return <MenuSurface {...props} holds="items" />;
+}
+
+/**
+ * A surface that holds one or more menus beside text that is no item. Each
+ * menu on it is a `MenuItems`.
+ */
+export function MenuPanel(props: MenuSurfaceProps) {
+  return <MenuSurface {...props} holds="menus" />;
+}
+
+/** A menu on a `MenuPanel`: the items, with no surface of their own. */
+export function MenuItems(props: Omit<ComponentProps<"div">, "role">) {
+  return <div {...props} role="menu" />;
+}
+
 /** A chip that acts when activated. A mention chip's tone is its state. */
 export function Chip({
   tone = "neutral",
@@ -352,4 +455,18 @@ export function FieldLabel({
 }) {
   // biome-ignore lint/a11y/noLabelWithoutControl: the caller passes htmlFor or wraps the control.
   return <label {...props} {...cartularyFieldLabelAttributes(row)} />;
+}
+
+/**
+ * The text of a label that also holds its field. The `label` stays the
+ * caller's element, for its layout; this part gives the text that names the
+ * field its type, so the field and a message inside the label do not take it.
+ */
+export function FieldLabelText({
+  row = "field",
+  ...props
+}: LayerProps<"span"> & {
+  readonly row?: CartularyFieldLabelRow | undefined;
+}) {
+  return <span {...props} {...cartularyFieldLabelAttributes(row)} />;
 }

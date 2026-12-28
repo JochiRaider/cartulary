@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button, Tab } from "../../shared/controls/controls";
+import { Button, FieldLabelText, Tab } from "../../shared/controls/controls";
 import { useWorkbookRecoveryNavigation } from "../../shared/WorkbookRecoveryBoundary";
 import type { WorkbookRecoveryNavigation } from "../../shared/workbookRecoveryNavigation";
 import {
@@ -592,7 +592,7 @@ export function WorkbookSameFieldConflictResolver({
             />
           </div>
           <label style={labelStyle}>
-            Merged value
+            <FieldLabelText>Merged value</FieldLabelText>
             <textarea
               data-testid={workbookConflictControlTestId("merged-value")}
               readOnly={submitting}

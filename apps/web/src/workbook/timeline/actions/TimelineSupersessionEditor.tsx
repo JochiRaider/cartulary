@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, FieldLabelText } from "../../../shared/controls/controls";
 import { ListPaging } from "../../../shared/ListPaging";
 import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent";
 import { WorkbookInspectorFeatureCommandFocus } from "../../inspector/presentation/WorkbookInspectorCommandSubject";
@@ -335,7 +335,7 @@ export function TimelineSupersessionEditor({
       ) : (
         <>
           <label>
-            Reason for supersession
+            <FieldLabelText>Reason for supersession</FieldLabelText>
             <textarea
               ref={reasonInput}
               value={reason}
@@ -366,7 +366,7 @@ export function TimelineSupersessionEditor({
             </p>
           ) : null}
           <label>
-            Replacement Timeline row (optional)
+            <FieldLabelText>Replacement Timeline row (optional)</FieldLabelText>
             <select
               ref={replacementSelect}
               value={selected?.recordId ?? ""}

@@ -15,12 +15,15 @@ import {
   type SetStateAction,
   useId,
 } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  FieldLabelText,
+} from "../../../shared/controls/controls";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import {
   workbookFormFieldStackStyle,
   workbookFormFieldsStyle,
-  workbookFormGroupStyle,
   workbookFormHeadingStyle,
   workbookFormInputStyle,
   workbookFormMessageStyle,
@@ -149,13 +152,14 @@ type GenericWorkflowProps = {
 };
 
 function GenericWorkflow(props: GenericWorkflowProps) {
+  const headingId = useId();
   return (
     <>
       {props.canCreateRows ? (
-        <fieldset style={workbookFormGroupStyle}>
-          <legend style={workbookFormHeadingStyle}>
+        <FieldGroup aria-labelledby={headingId} style={workbookFormFieldsStyle}>
+          <h4 id={headingId} style={workbookFormHeadingStyle}>
             New {props.contract.title} draft
-          </legend>
+          </h4>
           <p style={workbookFormMessageStyle}>
             Create a new record. Source links are saved only when explicitly
             supplied in this draft.
@@ -180,7 +184,7 @@ function GenericWorkflow(props: GenericWorkflowProps) {
               Create {props.contract.title}
             </Button>
           ) : null}
-        </fieldset>
+        </FieldGroup>
       ) : (
         <GenericDraftFields {...props} />
       )}
@@ -204,7 +208,7 @@ function GenericDraftFields(props: GenericWorkflowProps) {
         const controlId = `generic-create-inspector-${field.fieldKey}`;
         return (
           <label htmlFor={controlId} key={field.fieldKey} style={labelStyle}>
-            {field.label}
+            <FieldLabelText>{field.label}</FieldLabelText>
             <OrdinaryCreateControl
               owner={props.mutation.ordinaryCreate}
               contract={props.contract}
@@ -276,9 +280,7 @@ function GenericDetails(props: GenericDetailsProps) {
       retainedWork={props.edit.retainedWork}
       editor={{
         content: field ? (
-          <fieldset
-            style={{ ...editRowStyle, border: 0, padding: 0, minWidth: 0 }}
-          >
+          <FieldGroup style={editRowStyle}>
             {field?.writeKind === "action_payload" &&
             genericCollectionSupportsRemove(field.fieldKey) ? (
               <select
@@ -313,7 +315,7 @@ function GenericDetails(props: GenericDetailsProps) {
             ) : (
               <span role="status">Select an available field.</span>
             )}
-          </fieldset>
+          </FieldGroup>
         ) : null,
         feedback: (
           <>

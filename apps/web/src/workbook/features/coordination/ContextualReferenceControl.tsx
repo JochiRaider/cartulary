@@ -1,6 +1,10 @@
 import type { ViewFieldContract } from "@cartulary/view-contracts";
 import { useContext, useEffect, useRef, useState } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldGroup,
+} from "../../../shared/controls/controls";
 import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedReferenceRemovalFocus";
 import { WorkbookAuthoringReferencePicker } from "../../components/WorkbookAuthoringReferencePicker";
 import { workbookReferenceIdentityStyle } from "../../components/workbookFormStyles";
@@ -50,7 +54,7 @@ export function ContextualReferenceControl({
     trigger.current?.focus({ preventScroll: true });
   };
   return (
-    <fieldset
+    <FieldGroup
       ref={group}
       aria-label={`${field.label} selected references`}
       data-reference-focus-fallback
@@ -58,10 +62,6 @@ export function ContextualReferenceControl({
       style={{
         display: "grid",
         gap: "0.5rem",
-        minWidth: 0,
-        border: 0,
-        margin: 0,
-        padding: 0,
       }}
     >
       <span>{field.label}</span>
@@ -96,7 +96,7 @@ export function ContextualReferenceControl({
               {authority.canRead ? (
                 field.readKind === "collection" ? (
                   <details>
-                    <summary>Reference ID</summary>
+                    <DisclosureSummary>Reference ID</DisclosureSummary>
                     <span>{id}</span>
                   </details>
                 ) : (
@@ -142,7 +142,7 @@ export function ContextualReferenceControl({
           }}
         />
       ) : null}
-    </fieldset>
+    </FieldGroup>
   );
 }
 function ReferencePicker({

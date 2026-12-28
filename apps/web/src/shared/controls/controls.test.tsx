@@ -13,9 +13,13 @@ import {
   DisclosureSummary,
   FieldGroup,
   FieldLabel,
+  FieldLabelText,
   IconButton,
   InformationChip,
+  Menu,
   MenuItem,
+  MenuItems,
+  MenuPanel,
   PicturePart,
   Tab,
   tabListKeyTarget,
@@ -380,6 +384,11 @@ describe("control layer components", () => {
             Row height
           </FieldLabel>
           <input id="height" />
+          <label style={{ display: "grid" }}>
+            <FieldLabelText>Width</FieldLabelText>
+            <input />
+            <span>Between 1 and 40.</span>
+          </label>
         </FieldGroup>
       </>,
     );
@@ -400,5 +409,154 @@ describe("control layer components", () => {
     expect(
       screen.getByText("Row height").getAttribute("data-ct-field-label"),
     ).toBe("command");
+    // A label that also holds its field keeps its own element. Only the text
+    // that names the field takes the label's type, so the field and a
+    // message inside the label do not inherit it.
+    const width = screen.getByText("Width");
+    expect(width.tagName).toBe("SPAN");
+    expect(width.getAttribute("data-ct-field-label")).toBe("field");
+    expect(width.parentElement?.tagName).toBe("LABEL");
+    expect(width.parentElement?.hasAttribute("data-ct-field-label")).toBe(
+      false,
+    );
+    expect(screen.getByLabelText(/^Width/u).tagName).toBe("INPUT");
+  });
+
+  it("draw a menu on a surface that marks an edge cutting its items, keeps the focused item inside it and takes the room beside its control", () => {
+    const rect = (top: number, bottom: number, width: number) =>
+      ({
+        x: 0,
+        y: top,
+        top,
+        bottom,
+        left: 0,
+        right: width,
+        width,
+        height: bottom - top,
+      }) as DOMRect;
+    /** Gives an element the box a layout engine would. */
+    const box = (
+      element: Element,
+      top: number,
+      bottom: number,
+      width = 200,
+    ) => {
+      Object.defineProperty(element, "getBoundingClientRect", {
+        configurable: true,
+        value: () => rect(top, bottom, width),
+      });
+      Object.defineProperty(element, "offsetWidth", {
+        configurable: true,
+        value: width,
+      });
+    };
+    const scrolls = (element: Element, content: number, shown: number) => {
+      Object.defineProperty(element, "scrollHeight", {
+        configurable: true,
+        value: content,
+      });
+      Object.defineProperty(element, "clientHeight", {
+        configurable: true,
+        value: shown,
+      });
+    };
+    const owner = { current: null as HTMLDivElement | null };
+    render(
+      <>
+        <Menu
+          aria-label="Views"
+          ref={owner}
+          style={{ display: "grid", maxBlockSize: "70dvh" }}
+          tabIndex={-1}
+          {...{ role: "list", "data-ct-menu-surface": "no" }}
+        >
+          <MenuItem role="menuitem">First</MenuItem>
+          <MenuItem role="menuitem">Middle</MenuItem>
+          <MenuItem role="menuitem">Last</MenuItem>
+        </Menu>
+        <MenuPanel data-testid="panel">
+          <p>Signed in</p>
+          <MenuItems aria-label="Account" {...{ role: "list" }}>
+            <MenuItem role="menuitem">Settings</MenuItem>
+          </MenuItems>
+        </MenuPanel>
+      </>,
+    );
+    // The surface is the menu, and a caller's attributes replace neither.
+    const menu = screen.getByRole("menu", { name: "Views" });
+    expect(owner.current).toBe(menu);
+    expect(menu.getAttribute("data-ct-menu-surface")).toBe("");
+    expect(menu.style.display).toBe("grid");
+    expect(menu.style.maxBlockSize).toBe("70dvh");
+    // A panel is a surface and no menu; the menu on it has no surface.
+    const panel = screen.getByTestId("panel");
+    expect(panel.getAttribute("data-ct-menu-surface")).toBe("");
+    expect(panel.getAttribute("role")).toBeNull();
+    const account = screen.getByRole("menu", { name: "Account" });
+    expect(panel.contains(account)).toBe(true);
+    expect(account.hasAttribute("data-ct-menu-surface")).toBe(false);
+
+    // An edge is marked while it cuts items, and only then.
+    const cut = () => [
+      menu.hasAttribute("data-cut-start"),
+      menu.hasAttribute("data-cut-end"),
+    ];
+    expect(cut()).toEqual([false, false]);
+    scrolls(menu, 300, 100);
+    fireEvent.scroll(menu);
+    expect(cut()).toEqual([false, true]);
+    menu.scrollTop = 80;
+    fireEvent.scroll(menu);
+    expect(cut()).toEqual([true, true]);
+    menu.scrollTop = 200;
+    fireEvent.scroll(menu);
+    expect(cut()).toEqual([true, false]);
+
+    // The item that takes focus is brought inside the box by the surface's
+    // own scroll: the first and the last show the menu's start and end, and
+    // one between them moves the surface by what the box cuts of it.
+    const [first, middle, last] = screen
+      .getAllByRole("menuitem")
+      .slice(0, 3) as [HTMLElement, HTMLElement, HTMLElement];
+    box(menu, 100, 200);
+    act(() => last.focus());
+    expect(menu.scrollTop).toBe(300);
+    act(() => first.focus());
+    expect(menu.scrollTop).toBe(0);
+    box(middle, 180, 230);
+    act(() => middle.focus());
+    expect(menu.scrollTop).toBe(30);
+    cleanup();
+
+    // A surface that its owner places beside a control takes the room on
+    // that side, less the gap it keeps to the control, in place of a limit
+    // of the owner's.
+    const control = document.createElement("button");
+    document.body.append(control);
+    box(control, 400, 430);
+    const anchor = { current: control };
+    const placed = (side: "above" | "below", top: number, bottom: number) => {
+      // The surface is measured as it mounts, so its box is its prototype's.
+      Object.defineProperty(HTMLDivElement.prototype, "getBoundingClientRect", {
+        configurable: true,
+        value: () => rect(top, bottom, 0),
+      });
+      const { unmount } = render(
+        <Menu
+          aria-label={side}
+          room={{ side, anchor }}
+          style={{ maxBlockSize: "70dvh" }}
+        />,
+      );
+      const size = screen.getByRole("menu", { name: side }).style.maxBlockSize;
+      unmount();
+      Reflect.deleteProperty(HTMLDivElement.prototype, "getBoundingClientRect");
+      return size;
+    };
+    // Above: from the surface's lower edge at 394 up to the window's top.
+    expect(placed("above", 300, 394)).toBe("388px");
+    // Below: from its upper edge at 436 down to the window's lower edge.
+    expect(placed("below", 436, 500)).toBe(`${window.innerHeight - 442}px`);
+    control.remove();
   });
 });

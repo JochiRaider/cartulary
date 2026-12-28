@@ -4,6 +4,7 @@ import {
   reportBuilderDeckTestId,
   reportBuilderSlideTestId,
   reportBuilderTestId,
+  workbookShellSlotTestId,
 } from "@cartulary/ui-contracts";
 import type { Locator, Page, Route } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -40,7 +41,10 @@ import {
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
 import { expectFieldGroupBoundariesFromTokens } from "./support/workbook/presentationGeometry";
-import { expectStatusStripIntact } from "./support/workbook/responsiveControls";
+import {
+  expectMenuTakesItsRoom,
+  expectStatusStripIntact,
+} from "./support/workbook/responsiveControls";
 
 const id = reportBuilderTestId;
 
@@ -324,6 +328,25 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
     .poll(async () => (await saved()).document.slides.map((s) => s.slide_id))
     .toEqual(["second", "first", "third"]);
 
+  // A menu at the pointer has the window for its room (Design §12.6): in a
+  // window too short for its items it lies inside it and they scroll.
+  const pointWindow = { width: 1280, height: 160 };
+  await withPresentation(page, { viewport: pointWindow }, async () => {
+    const slide = page.getByTestId(reportBuilderSlideTestId("first", "select"));
+    await slide.click({ button: "right" });
+    const menu = page.getByTestId(id("slide-context-menu"));
+    await expect(menu).toBeVisible();
+    await expectMenuTakesItsRoom(
+      page,
+      menu,
+      { top: 0, bottom: pointWindow.height },
+      { hasToScroll: true },
+    );
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(slide).toBeFocused();
+  });
+
   // A block moves to the next column, and a column grows, from the ribbon's
   // Block and Column menus.
   await press(page.getByTestId(reportBuilderSlideTestId("second", "select")));
@@ -354,6 +377,33 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(page.getByTestId(id("block-menu"))).toBeFocused();
+  // In a window too short for its items a menu under its button takes the
+  // room down to the status strip, where the builder's body ends and would
+  // cut it, marks the edge that cuts its items and reaches the last one by
+  // keyboard (Design §12.6).
+  const shortWindow = { width: 1280, height: 260 };
+  await withPresentation(page, { viewport: shortWindow }, async () => {
+    const block = page.getByTestId(id("block-menu"));
+    await press(block);
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expectMenuTakesItsRoom(
+      page,
+      menu,
+      {
+        top: await block.evaluate(
+          (control) => control.getBoundingClientRect().bottom,
+        ),
+        bottom: await page
+          .getByTestId(workbookShellSlotTestId("status-strip"))
+          .evaluate((strip) => strip.getBoundingClientRect().top),
+      },
+      { hasToScroll: true },
+    );
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(block).toBeFocused();
+  });
   await press(page.getByTestId(id("block-menu")));
   await press(
     page.getByTestId(

@@ -7,9 +7,14 @@ import {
   incidentLandingTestId,
 } from "@cartulary/ui-contracts";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { Button, FieldGroup, MenuItem } from "../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  MenuItem,
+  MenuItems,
+  MenuPanel,
+} from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
-import { menuSurface, useMenuScrollCut } from "../shared/menuRoom";
 import { useRegisteredOverlayNavigation } from "../shared/useRegisteredOverlayNavigation";
 import {
   accountMenuAnchorStyle,
@@ -85,10 +90,6 @@ export function AccountApplicationMenu({
   const selectedRoot = rootKeys.find((key) => key === currentContext) ?? null;
   const isOpen = state !== "closed";
   const panelBounds = useAccountMenuLayout(isOpen, triggerRef, panelRef);
-  const panelSurface = menuSurface(
-    useMenuScrollCut(panelRef, isOpen),
-    "var(--ct-elevation-panel)",
-  );
   const controlsOpen = state === "controls" && controlItems.length > 0;
   const navigationSubject = `${subjectKey}:${currentContext}`;
   const rootNavigation = useRegisteredOverlayNavigation<RootAction>({
@@ -240,12 +241,10 @@ export function AccountApplicationMenu({
         <Icon id="expand" size={15} />
       </Button>
       {isOpen ? (
-        <div
+        <MenuPanel
           ref={panelRef}
           data-testid={accountTestId("application-menu")}
-          data-cut-end={panelSurface["data-cut-end"]}
-          data-cut-start={panelSurface["data-cut-start"]}
-          style={{ ...accountMenuStyle, ...panelSurface.style, ...panelBounds }}
+          style={{ ...accountMenuStyle, ...panelBounds }}
         >
           <div id={statusId} style={accountMenuStatusItemStyle}>
             <div data-generated-metadata="account-actor">
@@ -263,9 +262,8 @@ export function AccountApplicationMenu({
           <span id={nestedDescriptionId} style={visuallyHiddenStyle}>
             Opens incident Controls menu
           </span>
-          <div
+          <MenuItems
             id={menuId}
-            role="menu"
             aria-label="Account and application navigation"
             aria-describedby={statusId}
           >
@@ -311,10 +309,9 @@ export function AccountApplicationMenu({
                   {actionLabels[key]}
                 </MenuItem>
                 {key === "controls" && controlsOpen ? (
-                  <div
+                  <MenuItems
                     id={controlsId}
                     data-testid={incidentControlsMenuTestId()}
-                    role="menu"
                     aria-label="Incident Controls"
                     style={accountSubmenuStyle}
                   >
@@ -376,12 +373,12 @@ export function AccountApplicationMenu({
                         </span>
                       </MenuItem>
                     ))}
-                  </div>
+                  </MenuItems>
                 ) : null}
               </div>
             ))}
-          </div>
-        </div>
+          </MenuItems>
+        </MenuPanel>
       ) : null}
     </FieldGroup>
   );

@@ -1,4 +1,4 @@
-import { Button } from "../../../shared/controls/controls";
+import { Button, DisclosureSummary } from "../../../shared/controls/controls";
 import { anchoredEvidenceFieldLabel } from "./anchoredEvidenceModel";
 import type { AnchoredEvidenceEntry } from "./anchoredEvidenceOperation";
 import type { WorkbookAnchoredEvidenceOwner } from "./WorkbookAnchoredEvidenceOwner";
@@ -69,7 +69,7 @@ export function AnchoredEvidenceOutcome({
         </Button>
       ) : null}
       <details>
-        <summary>Submission details</summary>
+        <DisclosureSummary>Submission details</DisclosureSummary>
         <p style={{ overflowWrap: "anywhere" }}>
           Transaction: {entry.attempt.clientTxnId}
         </p>

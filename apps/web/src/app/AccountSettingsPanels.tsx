@@ -1,6 +1,6 @@
 import { accountTestId } from "@cartulary/ui-contracts";
 import { useEffect, useMemo } from "react";
-import { Button } from "../shared/controls/controls";
+import { Button, FieldLabelText } from "../shared/controls/controls";
 import { notAppliedText, stillUnknownText } from "../shared/publicError";
 import {
   type AccountEditState,
@@ -19,9 +19,9 @@ import {
   definitionLabelStyle,
   definitionValueStyle,
   errorTextStyle,
+  fieldStackStyle,
   formGridStyle,
   inputStyle,
-  labelBlockStyle,
   sectionEyebrowStyle,
   sectionTitleStyle,
   statusTextStyle,
@@ -80,8 +80,8 @@ export function AccountProfilePanel({
             here.
           </p>
         </div>
-        <label htmlFor="account-profile-display-name" style={labelBlockStyle}>
-          Display name
+        <label htmlFor="account-profile-display-name" style={fieldStackStyle}>
+          <FieldLabelText>Display name</FieldLabelText>
           <input
             data-testid={accountTestId("profile-display-name")}
             id="account-profile-display-name"

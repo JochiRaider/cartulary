@@ -5,6 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { FieldGroup, FieldLabel } from "../../../shared/controls/controls";
 import {
   workbookFormFieldStackStyle as observationField,
   workbookFormInputStyle as observationInput,
@@ -82,10 +83,10 @@ export function ObservationTargetPicker({
       ? [selected, ...options]
       : options;
   return (
-    <fieldset style={observationStack} disabled={disabled}>
+    <FieldGroup frame="bounded" style={observationStack} disabled={disabled}>
       <legend>{label}</legend>
       <div style={observationField}>
-        <label htmlFor={typeId}>Indicator type</label>
+        <FieldLabel htmlFor={typeId}>Indicator type</FieldLabel>
         <select
           id={typeId}
           style={observationInput}
@@ -101,7 +102,7 @@ export function ObservationTargetPicker({
         </select>
       </div>
       <div style={observationField}>
-        <label htmlFor={targetId}>Existing Indicator</label>
+        <FieldLabel htmlFor={targetId}>Existing Indicator</FieldLabel>
         <select
           id={targetId}
           style={observationInput}
@@ -134,6 +135,6 @@ export function ObservationTargetPicker({
         state={state}
         label="Indicators"
       />
-    </fieldset>
+    </FieldGroup>
   );
 }

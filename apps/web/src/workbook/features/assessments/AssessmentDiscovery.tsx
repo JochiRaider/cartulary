@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, FieldGroup } from "../../../shared/controls/controls";
 import { WorkbookCandidateBrowsing } from "../../components/WorkbookCandidateBrowsing";
 import { WorkbookCandidateQueryControl } from "../../components/WorkbookCandidateQueryControl";
 import {
@@ -157,8 +157,7 @@ export function AssessmentSupportPicker({
         Choose support
       </Button>
       {staged && !disabled && (
-        <fieldset
-          style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+        <FieldGroup
           aria-label="Choose assessment support"
           onKeyDown={(event) => {
             event.stopPropagation();
@@ -207,7 +206,7 @@ export function AssessmentSupportPicker({
           <Button tone="quiet" onClick={close}>
             Cancel support selection
           </Button>
-        </fieldset>
+        </FieldGroup>
       )}
     </section>
   );

@@ -1,5 +1,6 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
 import type { Ref } from "react";
+import { FieldGroup } from "../../shared/controls/controls";
 import { workbookTypography } from "./workbookFormStyles";
 
 /** Presentation only: each native activation names one identity and its new state. */
@@ -32,17 +33,14 @@ export function WorkbookMultiCandidatePicker({
     ? undefined
     : candidates.find((candidate) => !candidate.disabled)?.key;
   return (
-    <fieldset
+    <FieldGroup
       aria-label={label}
       aria-busy={busy ? true : undefined}
       data-testid={testId}
       data-workbook-multi-candidates
       disabled={disabled}
-      style={{ margin: 0, padding: 0, border: 0, minInlineSize: 0 }}
     >
-      <legend style={{ ...workbookTypography("ui"), padding: 0 }}>
-        {label}
-      </legend>
+      <legend>{label}</legend>
       <div
         style={{
           maxBlockSize: `${cartularyDesignPresentation.inspector.candidateChooserMaxBlockSizeRem}rem`,
@@ -107,6 +105,6 @@ export function WorkbookMultiCandidatePicker({
           </label>
         ))}
       </div>
-    </fieldset>
+    </FieldGroup>
   );
 }

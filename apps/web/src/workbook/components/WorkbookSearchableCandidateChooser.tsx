@@ -1,6 +1,6 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
 import { type CSSProperties, useEffect, useId, useState } from "react";
-import { MenuItem } from "../../shared/controls/controls";
+import { FieldLabel, MenuItem } from "../../shared/controls/controls";
 import {
   workbookFormInputStyle,
   workbookTypography,
@@ -60,7 +60,7 @@ export function WorkbookSearchableCandidateChooser({
   }, [open, activeCandidate, id]);
   return (
     <div>
-      <label htmlFor={id}>{label}</label>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <input
         id={id}
         role="combobox"

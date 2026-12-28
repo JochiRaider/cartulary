@@ -1,5 +1,9 @@
 import { type AriaAttributes, type RefCallback, useId, useState } from "react";
-import { Button } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  FieldLabelText,
+} from "../../shared/controls/controls";
 import {
   type EqualityFilterDraft,
   enumFilterHasCustomLiteral,
@@ -59,7 +63,7 @@ export function WorkbookEnumFilterOperand({
     <>
       {draft.operandKind === "value" ? (
         <label style={stackedLabelStyle}>
-          Value
+          <FieldLabelText>Value</FieldLabelText>
           <select
             ref={registerItem?.("value")}
             aria-label={valueLabel}
@@ -88,14 +92,7 @@ export function WorkbookEnumFilterOperand({
           </select>
         </label>
       ) : (
-        <fieldset
-          style={{
-            minInlineSize: 0,
-            margin: 0,
-            padding: "var(--ct-spacing-xs)",
-            border: "var(--ct-border-hairline)",
-          }}
-        >
+        <FieldGroup frame="bounded" style={{ padding: "var(--ct-spacing-xs)" }}>
           <legend>Values</legend>
           {choices.map((value) => (
             <label
@@ -125,7 +122,7 @@ export function WorkbookEnumFilterOperand({
               {value}
             </label>
           ))}
-        </fieldset>
+        </FieldGroup>
       )}
       <Button
         tone="quiet"
@@ -147,7 +144,7 @@ export function WorkbookEnumFilterOperand({
         >
           {draft.operandKind === "value" ? (
             <label style={stackedLabelStyle}>
-              Literal value
+              <FieldLabelText>Literal value</FieldLabelText>
               <input
                 ref={registerItem?.("enum_literal")}
                 aria-label={`${valueLabel} literal`}

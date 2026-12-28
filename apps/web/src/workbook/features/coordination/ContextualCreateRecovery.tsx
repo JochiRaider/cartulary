@@ -1,5 +1,5 @@
 import { useRef, useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, DisclosureSummary } from "../../../shared/controls/controls";
 import {
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
@@ -137,7 +137,7 @@ export function ContextualCreateRecovery({
               </p>
               {entry.receipt ? (
                 <details>
-                  <summary>Creation receipt</summary>
+                  <DisclosureSummary>Creation receipt</DisclosureSummary>
                   <p>
                     Record: {entry.receipt.data.row.record_id}. Version:{" "}
                     {entry.receipt.data.row.row_version}. Change set:{" "}

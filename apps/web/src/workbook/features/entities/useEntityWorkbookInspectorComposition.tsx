@@ -29,6 +29,9 @@ import {
 } from "react";
 import {
   Button,
+  DisclosureSummary,
+  FieldGroup,
+  FieldLabelText,
   IconButton,
   InformationChip,
 } from "../../../shared/controls/controls";
@@ -864,7 +867,7 @@ function EntityDetails(props: EntityDetailsProps) {
         />
       ) : null}
       <details ref={aliases}>
-        <summary>Manage aliases</summary>
+        <DisclosureSummary>Manage aliases</DisclosureSummary>
         <EntityAliases {...props} />
       </details>
       {props.selectedEntity ? (
@@ -889,7 +892,7 @@ function useEntityEditSlots(props: EntityDetailsProps) {
     content: (
       <>
         {props.selectedEdit.field.writeKind === "action_payload" ? (
-          <fieldset style={{ margin: 0, padding: 0, border: 0 }}>
+          <FieldGroup>
             <legend>Assignment action</legend>
             {(["add", "remove"] as const).map((mode) => (
               <Button
@@ -908,7 +911,7 @@ function useEntityEditSlots(props: EntityDetailsProps) {
                 {mode === "add" ? "Add parties" : "Remove parties"}
               </Button>
             ))}
-          </fieldset>
+          </FieldGroup>
         ) : null}
         <WorkbookInspectorEditControl
           invalid={props.editFeedback.message !== null}
@@ -1099,7 +1102,7 @@ function EntityRelationships(
                             : "identityRefs"
                         ].map((item) => (
                           <details key={item.itemRef}>
-                            <summary>
+                            <DisclosureSummary>
                               <WorkbookRelationshipChip
                                 expanded
                                 presentation={timelineRelationshipChipPresentation(
@@ -1110,7 +1113,7 @@ function EntityRelationships(
                                   },
                                 )}
                               />
-                            </summary>
+                            </DisclosureSummary>
                             <WorkbookRelationshipChipDetails
                               presentation={timelineRelationshipChipPresentation(
                                 {
@@ -1322,7 +1325,7 @@ function EntityMergePresentation({
         </Button>
       ) : (
         <>
-          <fieldset ref={pickerRef} style={mergeFieldsetStyle}>
+          <FieldGroup ref={pickerRef} style={mergeFieldsetStyle}>
             <legend style={mergeLegendStyle}>
               Duplicate to merge into {selectedEntity.label}
             </legend>
@@ -1402,7 +1405,7 @@ function EntityMergePresentation({
                 Restart duplicate search
               </Button>
             </ListPaging>
-          </fieldset>
+          </FieldGroup>
           {target?.phase === "reading" ? (
             <p role="status" style={bodyStyle}>
               Reading the chosen record…
@@ -1424,7 +1427,7 @@ function EntityMergePresentation({
             </div>
           ) : null}
           <label style={labelStyle}>
-            Merge reason
+            <FieldLabelText>Merge reason</FieldLabelText>
             <input
               data-testid={entityMergeControlTestId("reason")}
               style={inputStyle}
@@ -1559,16 +1562,9 @@ const inputStyle = {
 const mergeFieldsetStyle = {
   display: "grid",
   gap: "0.5rem",
-  minWidth: 0,
-  margin: 0,
-  padding: 0,
-  border: 0,
 };
 const mergeLegendStyle = {
-  padding: 0,
   marginBottom: "0.4rem",
-  fontSize: "0.95rem",
-  color: "var(--ct-colors-ink-muted)",
 };
 const mergeActionsStyle = {
   display: "flex",

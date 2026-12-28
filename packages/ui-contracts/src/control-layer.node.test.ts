@@ -17,6 +17,26 @@ const controls = (
   cartularyControlTones[family].map((tone) => ({ family, tone })),
 );
 
+/** Every rule of the stylesheet, comments left out. */
+const rulesOf = [
+  ...css
+    .replace(/\/\*[\s\S]*?\*\//gu, "")
+    .matchAll(/^ *([^\n{}]+) \{\n([^}]*)\}/gmu),
+].map(([, selector = "", body = ""]) => ({
+  selector: selector.trim(),
+  body: body
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== ""),
+}));
+
+/** The declarations of every rule with exactly this selector. */
+function declared(selector: string) {
+  const found = rulesOf.filter((rule) => rule.selector === selector);
+  expect(found.length, selector).toBeGreaterThan(0);
+  return found.flatMap((rule) => rule.body);
+}
+
 /** The rules whose selector names this family, tone and state. */
 function rules(family: string, tone: string, state: string) {
   return [...css.matchAll(/^ *(\[data-ct-control[^{]*) \{/gmu)]
@@ -295,23 +315,6 @@ describe("Cartulary control layer", () => {
   });
 
   it("frames a field group from the tokens, types its legend and labels, and paints the file chooser's button as a secondary button", () => {
-    const rulesOf = [
-      ...css
-        .replace(/\/\*[\s\S]*?\*\//gu, "")
-        .matchAll(/^ *([^\n{}]+) \{\n([^}]*)\}/gmu),
-    ].map(([, selector = "", body = ""]) => ({
-      selector: selector.trim(),
-      body: body
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line !== ""),
-    }));
-    /** The declarations of every rule with exactly this selector. */
-    const declared = (selector: string) => {
-      const found = rulesOf.filter((rule) => rule.selector === selector);
-      expect(found.length, selector).toBeGreaterThan(0);
-      return found.flatMap((rule) => rule.body);
-    };
     // A field group has no frame of the browser's, at no specificity.
     const group = declared(":where(fieldset[data-ct-field-group])");
     expect(group).toContain("border: 0;");
@@ -319,11 +322,21 @@ describe("Cartulary control layer", () => {
     expect(
       declared(':where(fieldset[data-ct-field-group="bounded"])'),
     ).toContain("border: var(--ct-border-hairline);");
+    // The legend of a group and the label of a field take the compact
+    // metadata role whole, in the muted ink (Design §12.5): the face and the
+    // letter spacing too, so neither is left to what the form inherits.
     expect(
       declared(
         ':where(fieldset[data-ct-field-group] > legend, [data-ct-field-label="field"])',
       ),
-    ).toContain("font-size: var(--ct-typography-compact-metadata-fontSize);");
+    ).toEqual([
+      "color: var(--ct-colors-ink-muted);",
+      "font-family: var(--ct-typography-compact-metadata-fontFamily);",
+      "font-size: var(--ct-typography-compact-metadata-fontSize);",
+      "font-weight: var(--ct-typography-compact-metadata-fontWeight);",
+      "line-height: var(--ct-typography-compact-metadata-lineHeight);",
+      "letter-spacing: var(--ct-typography-compact-metadata-letterSpacing);",
+    ]);
     expect(declared(':where([data-ct-field-label="command"])')).toContain(
       "font-size: var(--ct-typography-button-fontSize);",
     );
@@ -351,5 +364,50 @@ describe("Cartulary control layer", () => {
     expect(css).toContain(
       "[data-ct-control]:focus-visible, [data-ct-file-chooser]:focus-visible {",
     );
+  });
+
+  it("paints a menu's surface, scrolls its items inside it and bands an edge that cuts them", () => {
+    // The box scrolls its own items and nothing under it, at no specificity.
+    const box = declared(":where([data-ct-menu-surface])");
+    expect(box).toContain("box-sizing: border-box;");
+    expect(box).toContain("overflow-y: auto;");
+    expect(box).toContain("overscroll-behavior: contain;");
+    // Design §12.2: a menu's surface paints surface-1.
+    const surface = "[data-ct-menu-surface]";
+    const paint = declared(surface);
+    expect(paint).toContain("background-color: var(--ct-colors-surface-1);");
+    expect(paint).toContain("border: var(--ct-border-hairline);");
+    expect(paint).toContain("box-shadow: var(--ct-elevation-popover);");
+    // An edge that cuts items shows a band inside the box, beside the
+    // elevation, and the surface keeps its colour (Design §12.6).
+    for (const [edges, bands] of [
+      ["[data-cut-start]", 1],
+      ["[data-cut-end]", 1],
+      ["[data-cut-start][data-cut-end]", 2],
+    ] as const) {
+      const cut = declared(`${surface}${edges}`);
+      expect(cut, edges).toHaveLength(1);
+      const shadow = cut[0] ?? "";
+      expect(shadow.match(/inset /gu) ?? [], edges).toHaveLength(bands);
+      expect(shadow, edges).toMatch(/, var\(--ct-elevation-popover\);$/u);
+    }
+  });
+
+  it("keeps the browser's marker on the command of a disclosure", () => {
+    // A marker is drawn on a list item only, so the summary keeps that
+    // display, and its label is centred as a button's flex box centres it.
+    const selector = ':where(summary[data-ct-control="button"])';
+    const summary = declared(selector);
+    expect(summary).toContain("display: list-item;");
+    expect(summary).toContain("align-content: center;");
+    expect(summary).toContain("inline-size: fit-content;");
+    expect(summary).toContain("white-space: normal;");
+    expect(summary.some((line) => line.startsWith("list-style"))).toBe(false);
+    // The rule weighs nothing, as the button's own layout does, so it has to
+    // follow every rule of the button that sets the same properties.
+    const follows = (other: string) =>
+      css.indexOf(`${selector} {`) > css.lastIndexOf(other);
+    expect(follows("display: inline-flex;")).toBe(true);
+    expect(follows("white-space: nowrap;")).toBe(true);
   });
 });

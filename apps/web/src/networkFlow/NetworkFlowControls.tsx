@@ -296,23 +296,6 @@ export const networkFlowChromeCssText = `
   min-inline-size: 0;
 }
 
-.${networkFlowChromeRootClassName} .network-flow-advanced > summary {
-  min-block-size: 32px;
-  display: flex;
-  align-items: center;
-  border: ${cssToken("--ct-component-button-secondary-border")};
-  border-radius: ${cssToken("--ct-component-button-secondary-rounded")};
-  padding: ${cssToken("--ct-component-button-secondary-padding")};
-  background: ${cssToken("--ct-component-button-secondary-backgroundColor")};
-  color: ${cssToken("--ct-component-button-secondary-textColor")};
-  cursor: pointer;
-}
-
-.${networkFlowChromeRootClassName} .network-flow-advanced > summary:focus-visible {
-  outline: ${cssToken("--ct-component-focus-ring-border")};
-  outline-offset: ${cssToken("--ct-component-focus-ring-offset")};
-}
-
 /* The filter editor is placed from its summary, in the workspace body, which
    ends where the status strip starts: no rule here knows the strip. It opens
    under the summary at its own height. When that does not fit, it takes the

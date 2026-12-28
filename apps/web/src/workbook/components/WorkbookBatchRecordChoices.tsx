@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Button } from "../../shared/controls/controls";
+import { Button, FieldLabelText } from "../../shared/controls/controls";
 import { countNoun } from "../../shared/countNoun";
 import { indexPaging, ListPaging } from "../../shared/ListPaging";
 import { WorkbookInspectorTechnicalDetails } from "../inspector/presentation/WorkbookInspectorFeedback";
@@ -71,7 +71,7 @@ export function WorkbookBatchRecordChoices({
         shows current state. The change may also affect other records.
       </p>
       <label>
-        Find a returned record
+        <FieldLabelText>Find a returned record</FieldLabelText>
         <input
           value={search}
           onChange={(event) => {

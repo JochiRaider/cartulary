@@ -4,7 +4,12 @@ import {
 } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  FieldGroup,
+  FieldLabelText,
+} from "../../../shared/controls/controls";
 import { ListAppend } from "../../../shared/ListAppend";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedReferenceRemovalFocus";
@@ -163,7 +168,7 @@ export function PartyLinkControls({
     if (!entry?.createWritable) return null;
     return (
       <label key={key} htmlFor={`${formId}-${key}`} style={stackStyle}>
-        {entry.label}
+        <FieldLabelText>{entry.label}</FieldLabelText>
         <GenericMutationControl
           id={`${formId}-${key}`}
           ariaLabel={`${entry.label} value`}
@@ -241,10 +246,7 @@ export function PartyLinkControls({
             reference match may reuse an existing Party without changing it.
             Source wording is preserved.
           </p>
-          <fieldset
-            disabled={disabled}
-            style={{ ...stackStyle, border: 0, padding: 0 }}
-          >
+          <FieldGroup disabled={disabled} style={stackStyle}>
             {field("party.display_name")}
             {field("party.party_kind")}
             <label>
@@ -264,7 +266,7 @@ export function PartyLinkControls({
             </label>
             {includeEmail ? field("party.primary_email") : null}
             <details>
-              <summary>Optional Party details</summary>
+              <DisclosureSummary>Optional Party details</DisclosureSummary>
               <div style={stackStyle}>
                 {contract.fields
                   .filter(
@@ -279,7 +281,7 @@ export function PartyLinkControls({
                   .map((entry) => field(entry.fieldKey))}
               </div>
             </details>
-          </fieldset>
+          </FieldGroup>
           <Button
             tone="secondary"
             disabled={
@@ -296,7 +298,7 @@ export function PartyLinkControls({
         </form>
       ) : null}
       <label style={stackStyle}>
-        Filter loaded Parties
+        <FieldLabelText>Filter loaded Parties</FieldLabelText>
         <input
           ref={controlFocus.ref("filter")}
           style={partyInputStyle}

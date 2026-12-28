@@ -7,11 +7,15 @@ import type {
   ViewContract,
 } from "@cartulary/view-contracts";
 import { getReferenceFieldContract } from "@cartulary/view-contracts";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  FieldLabelText,
+} from "../../../shared/controls/controls";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import { WorkbookReferenceControl } from "../../components/WorkbookReferenceControl";
 import {
-  workbookFormGroupStyle as groupStyle,
+  workbookFormFieldsStyle as groupStyle,
   workbookFormInputStyle as inputStyle,
   workbookFormFieldStackStyle as labelStyle,
   workbookFormMessageStyle as textStyle,
@@ -99,18 +103,18 @@ function TaskLifecycleEditor(
     </span>
   );
   return (
-    <fieldset
+    <FieldGroup
       disabled={props.disabled}
       style={groupStyle}
       aria-label="Task status transition"
     >
-      <legend style={workbookFormHeadingStyle}>Task status</legend>
+      <h4 style={workbookFormHeadingStyle}>Task status</h4>
       <p style={textStyle}>Saved status: {from}</p>
       {props.disabledReason ? (
         <p style={textStyle}>{props.disabledReason}</p>
       ) : null}
       <label style={labelStyle}>
-        Status
+        <FieldLabelText>Status</FieldLabelText>
         <select
           id={`task-lifecycle-${props.row.record_id}-task.status`}
           aria-invalid={
@@ -162,7 +166,7 @@ function TaskLifecycleEditor(
       </div>
       {status === "blocked" ? (
         <label style={labelStyle}>
-          Blocked reason
+          <FieldLabelText>Blocked reason</FieldLabelText>
           <input
             id={`task-lifecycle-${props.row.record_id}-task.blocked_reason`}
             aria-invalid={
@@ -183,7 +187,9 @@ function TaskLifecycleEditor(
       ) : null}
       {status === "done" ? (
         <label style={labelStyle}>
-          Completion time (optional when entering done)
+          <FieldLabelText>
+            Completion time (optional when entering done)
+          </FieldLabelText>
           <input
             id={`task-lifecycle-${props.row.record_id}-task.completed_at`}
             aria-invalid={
@@ -251,6 +257,6 @@ function TaskLifecycleEditor(
       {editor.actionFailure ? (
         <p role="alert">{editor.actionFailure.message}</p>
       ) : null}
-    </fieldset>
+    </FieldGroup>
   );
 }

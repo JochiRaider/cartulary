@@ -150,6 +150,8 @@
           "Cartulary control layer declares rest, hover, pressed and disabled paint for every family and tone",
           "Cartulary control layer frames a field group from the tokens, types its legend and labels, and paints the file chooser's button as a secondary button",
           "Cartulary control layer keeps pointer states off disabled and loading controls and hover off inputs that cannot hover",
+          "Cartulary control layer keeps the browser's marker on the command of a disclosure",
+          "Cartulary control layer paints a menu's surface, scrolls its items inside it and bands an edge that cuts them",
           "Cartulary control layer transitions only paint, caps it under reduced motion and names no colour of its own"
         ],
         "project_id": "node-unit"
