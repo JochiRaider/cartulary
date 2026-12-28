@@ -214,6 +214,42 @@
       ]
     },
     {
+      "id": "frontend-graph-drawing-package-boundary",
+      "level": "error",
+      "message": "Import the graph drawing packages only from the Network Flow graph drawing folder; other code reaches the drawing through GraphDrawingSurface.",
+      "applies_to": {
+        "include": [
+          "**"
+        ],
+        "exclude": []
+      },
+      "allowed_importers": [
+        "apps/web/src/networkFlow/graphDrawing/**"
+      ],
+      "restricted_imports": [
+        {
+          "kind": "package",
+          "name": "graphology",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "graphology-layout-forceatlas2",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "graphology-types",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "sigma",
+          "include_subpaths": true
+        }
+      ]
+    },
+    {
       "id": "frontend-text-comparison-package-boundary",
       "level": "error",
       "message": "Import the diff package only from the report builder's text comparison; other code reads a difference through textDifference.",

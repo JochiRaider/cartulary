@@ -5,7 +5,7 @@ import path from "node:path";
 import { gzipSync } from "node:zlib";
 
 import react from "@vitejs/plugin-react";
-import { type Plugin, build as viteBuild } from "vite";
+import { type Plugin, type Rollup, build as viteBuild } from "vite";
 import { defineConfig, defineProject } from "vitest/config";
 
 // The report builder's diagram frame (Core 04 REQ-04-046e): one
@@ -379,20 +379,43 @@ function thirdPartyNoticesText(moduleIds: Iterable<string>): string {
     .join("\n")}`;
 }
 
-function thirdPartyNotices(build: DiagramFrameBuild): Plugin {
+// A worker is a build of its own, made while the page's modules are
+// transformed, and the page's bundle holds its output as one asset. So the
+// worker build reports its modules through a plugin of its own, and the
+// page's notices are written after every worker is built.
+function thirdPartyNotices(build: DiagramFrameBuild): {
+  readonly page: Plugin;
+  readonly worker: Plugin;
+} {
+  const inWorkers = new Set<string>();
+  const rendered = (bundle: Rollup.OutputBundle): string[] =>
+    Object.values(bundle).flatMap((output) =>
+      output.type === "chunk"
+        ? Object.entries(output.modules)
+            .filter(([, module]) => module.renderedLength > 0)
+            .map(([id]) => id)
+        : [],
+    );
   return {
-    name: "third-party-notices",
-    async generateBundle(_options, bundle) {
-      const held = [...(await build.frame()).modules];
-      for (const output of Object.values(bundle))
-        if (output.type === "chunk")
-          for (const [id, module] of Object.entries(output.modules))
-            if (module.renderedLength > 0) held.push(id);
-      this.emitFile({
-        type: "asset",
-        fileName: thirdPartyNoticesPath,
-        source: thirdPartyNoticesText(held),
-      });
+    page: {
+      name: "third-party-notices",
+      async generateBundle(_options, bundle) {
+        this.emitFile({
+          type: "asset",
+          fileName: thirdPartyNoticesPath,
+          source: thirdPartyNoticesText([
+            ...(await build.frame()).modules,
+            ...inWorkers,
+            ...rendered(bundle),
+          ]),
+        });
+      },
+    },
+    worker: {
+      name: "third-party-notices-worker",
+      generateBundle(_options, bundle) {
+        for (const id of rendered(bundle)) inWorkers.add(id);
+      },
     },
   };
 }
@@ -462,12 +485,13 @@ const e2eBackendProxy = {
 };
 
 const frame = diagramFrameBuild();
+const notices = thirdPartyNotices(frame);
 
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     reportBuilderDiagramFrame(frame),
-    thirdPartyNotices(frame),
+    notices.page,
     {
       name: "production-fixture-boundary",
       generateBundle() {
@@ -485,6 +509,12 @@ export default defineConfig(({ mode }) => ({
       },
     },
   ],
+  // A module worker, so that it shares the page's module format and a module
+  // it imports is bundled once into it.
+  worker: {
+    format: "es",
+    plugins: () => [notices.worker],
+  },
   build: {
     rollupOptions: {
       input:

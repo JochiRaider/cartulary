@@ -26,6 +26,8 @@ export type NetworkAnalysisSelector =
   | "advanced-filters"
   | "graph-panel"
   | "graph-live-region"
+  | "graph-presentation-drawing"
+  | "graph-presentation-lists"
   | "graph-scope"
   | "graph-surface-explore"
   | "graph-surface-saved"

@@ -708,7 +708,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-graph-contributors-linux.png",
-      "sha256": "682f9abe4c606af4db0102a57be4e109691b447d337de4ff137ccad77dec0ecb"
+      "sha256": "3705faf54ad36d689b2bbad30e14c6af016381258e58bd3eaa0db0d48d2524a2"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-mapping-dialog-linux.png",

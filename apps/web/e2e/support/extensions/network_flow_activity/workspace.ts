@@ -151,6 +151,18 @@ export async function importNetworkFlowCSV(
   ).toBeVisible();
 }
 
+/**
+ * Opens the Graph view on its object lists. Where the browser can draw, the
+ * view shows the drawing first (NF-REQ-054h), so a test of the lists chooses
+ * them. The choice holds while the workspace stays open.
+ */
+export async function openGraphLists(page: Page) {
+  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await page
+    .getByTestId(networkAnalysisTestId("graph-presentation-lists"))
+    .click();
+}
+
 export function expectNetworkFlowRuntimeProfile(
   expected: "default" | "network_flow_claimed",
 ) {

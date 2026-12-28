@@ -13,6 +13,7 @@ import { expect, test } from "./fixtures";
 import {
   importNetworkFlowCSV,
   openClaimedNetworkAnalysis,
+  openGraphLists,
 } from "./support/extensions/network_flow_activity/workspace";
 import { responseBarrier } from "./support/runtime/cleanup";
 import {
@@ -56,7 +57,7 @@ async function temporalGraph(page: Page, large = false) {
       buffer: Buffer.from(`${rows.join("\n")}\n`),
     },
   });
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   await expect(
     page.getByRole("button", { name: /^Select vertex/u }).first(),
   ).toBeVisible();

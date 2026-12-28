@@ -373,11 +373,13 @@
       "browser_session_group": "partition-18268c36ce9d499a5682feed6593ce098c90afc25f10683f41b9f19e3e937a27",
       "selected_row_ids": [
         "module.networkflow.accessibility.exploration_navigation",
+        "module.networkflow.accessibility.graph_drawing_keyboard",
         "module.networkflow.accessibility.indicator_link_keyboard_recovery",
         "module.networkflow.accessibility.verify_claimed_network_analysis_keyboard_focus_a_c81856fdc1"
       ],
       "specs": [
         "apps/web/e2e/network-analysis.a11y.spec.ts",
+        "apps/web/e2e/network-flow-drawing.spec.ts",
         "apps/web/e2e/network-flow-navigation.spec.ts"
       ]
     },
@@ -1373,6 +1375,11 @@
         "module.networkflow.browser.table_lifecycle_continuity",
         "module.networkflow.browser.verify_claimed_network_analysis_discovery_import_f977242343",
         "module.networkflow.browser_stateful.exploration_navigation",
+        "module.networkflow.browser_stateful.graph_drawing_layout_worker",
+        "module.networkflow.browser_stateful.graph_drawing_no_context",
+        "module.networkflow.browser_stateful.graph_drawing_positions",
+        "module.networkflow.browser_stateful.graph_drawing_selection",
+        "module.networkflow.browser_stateful.graph_drawing_stopped",
         "module.networkflow.browser_stateful.pagination_recovery",
         "module.networkflow.browser_stateful.saved_graph_deferred_navigation",
         "module.networkflow.browser_stateful.saved_graph_exact_result_lifecycle",
@@ -1387,6 +1394,7 @@
         "apps/web/e2e/import-assistant.spec.ts",
         "apps/web/e2e/incident-administration.spec.ts",
         "apps/web/e2e/network-analysis-entry.spec.ts",
+        "apps/web/e2e/network-flow-drawing.spec.ts",
         "apps/web/e2e/network-flow-navigation.spec.ts",
         "apps/web/e2e/network-flow-pagination.spec.ts",
         "apps/web/e2e/network-flow.spec.ts",
@@ -3080,6 +3088,11 @@
             "module.extensions.browser_stateful.authorization_invalidation_retires_stale_extensi_e73d3390e3",
             "module.extensions.browser_stateful.bc015_availability_continuity_d538000c38",
             "module.networkflow.browser_stateful.exploration_navigation",
+            "module.networkflow.browser_stateful.graph_drawing_layout_worker",
+            "module.networkflow.browser_stateful.graph_drawing_no_context",
+            "module.networkflow.browser_stateful.graph_drawing_positions",
+            "module.networkflow.browser_stateful.graph_drawing_selection",
+            "module.networkflow.browser_stateful.graph_drawing_stopped",
             "module.networkflow.browser_stateful.pagination_recovery",
             "module.networkflow.browser_stateful.saved_graph_deferred_navigation",
             "module.networkflow.browser_stateful.saved_graph_exact_result_lifecycle",
@@ -3439,6 +3452,7 @@
           "partition": "partition-18268c36ce9d499a5682feed6593ce098c90afc25f10683f41b9f19e3e937a27",
           "selected_row_ids": [
             "module.networkflow.accessibility.exploration_navigation",
+            "module.networkflow.accessibility.graph_drawing_keyboard",
             "module.networkflow.accessibility.indicator_link_keyboard_recovery",
             "module.networkflow.accessibility.verify_claimed_network_analysis_keyboard_focus_a_c81856fdc1"
           ]

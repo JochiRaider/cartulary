@@ -912,9 +912,9 @@ test("the preview server and the application server send the diagram frame with 
 });
 
 // The client's third-party notices are one text its build writes from what
-// it bundled: the application's packages, the frame's, and the packages
-// Mermaid is published with merged into its own files, which no bundler
-// names. Both servers serve the same bytes.
+// it bundled: the application's packages, the frame's, a worker's, and the
+// packages Mermaid is published with merged into its own files, which no
+// bundler names. Both servers serve the same bytes.
 const thirdPartyNoticesPath = "/assets/third-party-notices.txt";
 
 test("the preview server and the application server serve one notices text that names each bundled package and each package merged into Mermaid, with its license text and its source", async ({
@@ -953,8 +953,9 @@ test("the preview server and the application server serve one notices text that 
   expect(headings).toEqual([...headings].sort());
   const names = headings.map((heading) => heading.split(" ")[0]);
   expect(new Set(names).size).toBeGreaterThan(40);
-  // The application's bundle, the frame's bundle, and Mermaid's own files:
-  // each is named with a whole license text.
+  // The application's bundle, the frame's bundle, the graph drawing's part
+  // with the layout its worker alone holds, and Mermaid's own files: each is
+  // named with a whole license text.
   for (const name of [
     "react",
     "react-dom",
@@ -965,6 +966,11 @@ test("the preview server and the application server serve one notices text that 
     "d3",
     "dompurify",
     "elkjs",
+    "sigma",
+    "graphology",
+    "graphology-utils",
+    "events",
+    "graphology-layout-forceatlas2",
   ]) {
     const entry = entries.find(({ heading }) =>
       heading[0]?.startsWith(`${name} `),

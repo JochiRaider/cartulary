@@ -1,10 +1,8 @@
-import {
-  networkAnalysisEdgeTestId,
-  networkAnalysisTestId,
-  networkAnalysisVertexTestId,
-} from "@cartulary/ui-contracts";
+import { networkAnalysisTestId } from "@cartulary/ui-contracts";
 import {
   type CSSProperties,
+  lazy,
+  Suspense,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -14,19 +12,37 @@ import {
 import { Button, IconButton, MenuItem } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import { countNoun } from "../shared/countNoun";
-import {
-  dataTableClassName,
-  dataTableTechnicalCellClassName,
-} from "../shared/dataTable";
-import { indexPaging, ListPaging } from "../shared/ListPaging";
+import { dataTableTechnicalCellClassName } from "../shared/dataTable";
 import { useWorkbookSecondaryPanel } from "../shared/WorkbookRecoveryBoundary";
+import { GraphDrawingPending } from "./graphDrawing/GraphDrawingPending";
+import {
+  type GraphDrawingLine,
+  graphDrawingEdgeBound,
+  graphDrawingLineKey,
+  graphDrawingLineLabel,
+  graphDrawingModel,
+  graphDrawingOverBound,
+  graphDrawingVertexBound,
+} from "./graphDrawing/graphDrawingModel";
+import type {
+  GraphDrawingSession,
+  GraphPresentation,
+} from "./graphDrawing/graphDrawingSession";
+import { graphDrawingSupported } from "./graphDrawing/graphDrawingSupport";
+import {
+  graphScalar,
+  graphTableClassName,
+  NetworkFlowExplorationLists,
+} from "./NetworkFlowExplorationLists";
 import {
   NetworkFlowQueryPagination,
   pageFailureFeedback,
 } from "./NetworkFlowQueryPagination";
 import { NetworkFlowContributorGrid } from "./NetworkFlowSemanticGrid";
+import { ViewTabs } from "./NetworkFlowViewTabs";
 import type {
   NetworkFlowContributor,
+  NetworkFlowGraphSelector,
   NetworkFlowTable,
 } from "./networkFlowClient";
 import {
@@ -36,8 +52,6 @@ import {
   explorationObjects,
   explorationPresentation,
   explorationSelectionId,
-  explorationEdgeLimit as graphEdgeRenderLimit,
-  explorationVertexLimit as graphVertexRenderLimit,
 } from "./networkFlowExplorationNavigation";
 import {
   networkFlowEdgeLinkCandidate,
@@ -47,6 +61,17 @@ import type {
   NetworkFlowPageNavigation,
   NetworkFlowQueryLoadState,
 } from "./useNetworkFlowPagedQuery";
+
+// The drawing brings its library with it, so it is a module of its own that
+// loads when a drawing is first shown.
+const GraphDrawingSurface = lazy(
+  () => import("./graphDrawing/GraphDrawingSurface"),
+);
+
+const presentationPanelId = "network-flow-graph-presentation-panel";
+const presentationTabId = (presentation: GraphPresentation) =>
+  `network-flow-graph-presentation-tab-${presentation}`;
+const wholeNumber = (value: number) => value.toLocaleString("en-US");
 
 export type ExplorationContributorPage = NetworkFlowPageNavigation & {
   readonly items: readonly NetworkFlowContributor[];
@@ -59,6 +84,7 @@ export function NetworkFlowExplorationPanel({
   status,
   tables,
   canLink,
+  drawing,
   onNavigate: navigate,
   onRefreshGraph,
   onLinkEdge,
@@ -74,6 +100,8 @@ export function NetworkFlowExplorationPanel({
   };
   readonly tables: readonly NetworkFlowTable[];
   readonly canLink: boolean;
+  /** The panel's memory of its drawing, which outlives the panel. */
+  readonly drawing: GraphDrawingSession;
   readonly onNavigate: (action: ExplorationAction) => void;
   readonly onRefreshGraph: () => void;
   readonly onLinkEdge: (
@@ -83,9 +111,29 @@ export function NetworkFlowExplorationPanel({
   readonly isFocusCurrent: (focus: ExplorationFocus) => boolean;
 }) {
   const [drawerAttached, setDrawerAttached] = useState(true);
+  // The line whose edges the drawer lists. A line is no selector, so it is
+  // this panel's own state, bound to the object set it was pressed in.
+  const [pressedLine, setPressedLine] = useState<{
+    readonly identity: string | null;
+    readonly bucketIndex: number;
+    readonly key: string;
+  } | null>(null);
+  // Why the current result's canvas is not drawing, when it is not.
+  const [fault, setFault] = useState<{
+    readonly identity: string | null;
+    readonly kind: "stopped" | "unavailable";
+  } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [selectionInView, setSelectionInView] = useState(true);
   const onNavigate = useCallback(
     (action: ExplorationAction) => {
       if (action.type === "select") setDrawerAttached(true);
+      if (
+        action.type === "select" ||
+        action.type === "bucket" ||
+        action.type === "close"
+      )
+        setPressedLine(null);
       navigate(action);
     },
     [navigate],
@@ -106,51 +154,86 @@ export function NetworkFlowExplorationPanel({
       ? (navigation.index?.vertexById.get(navigation.selection.source_vertex_id)
           ?.object ?? null)
       : null;
-  const selectedEdge =
+  const selectedEdgeEntry =
     navigation.selection && navigation.selection.kind !== "vertex"
-      ? (navigation.index?.edgeById.get(navigation.selection.source_edge_id)
-          ?.object ?? null)
+      ? (navigation.index?.edgeById.get(navigation.selection.source_edge_id) ??
+        null)
       : null;
+  const selectedEdge = selectedEdgeEntry?.object ?? null;
   const selectedObject = selectedVertex ?? selectedEdge;
-  const drawerOpen = !!selectedObject && drawerAttached;
-  const {
-    vertexPage,
-    edgePage,
-    bucketIndex,
-    bucket: selectedBucket,
-  } = presentation;
+  const { bucketIndex, bucket: selectedBucket } = presentation;
   const timeBuckets = navigation.index?.buckets ?? [];
-  const graphVertices = presentation.vertices;
-  const graphEdges = presentation.edges;
-  const { vertices: graphAllVertices, edges: graphAllEdges } =
-    explorationObjects(navigation);
-  const graphEndpointLabels = useMemo(
-    () =>
-      new Map(
-        navigation.index?.vertices.map((entry) => [
-          entry.selector.source_vertex_id,
-          entry.label,
-        ]) ?? [],
-      ),
-    [navigation.index],
-  );
-  const graphTableLabels = useMemo(
-    () =>
-      new Map(
-        tables.map((table) => [
-          table.network_flow_table_id,
-          table.display_name,
-        ]),
-      ),
-    [tables],
-  );
+  const objects = explorationObjects(navigation);
+  const model = useMemo(() => graphDrawingModel(objects), [objects]);
+  const openLine: GraphDrawingLine | null =
+    pressedLine !== null &&
+    pressedLine.identity === navigation.identity &&
+    pressedLine.bucketIndex === bucketIndex &&
+    navigation.selection === null
+      ? (model.lines.find((line) => line.key === pressedLine.key) ?? null)
+      : null;
+  const drawerOpen = (!!selectedObject || openLine !== null) && drawerAttached;
+
+  const resultCounts = {
+    vertices: graph?.graph_projection_result.vertices.length ?? 0,
+    edges: graph?.graph_projection_result.edges.length ?? 0,
+  };
+  const overBound = graph !== null && graphDrawingOverBound(resultCounts);
+  const supported = graphDrawingSupported();
+  // The drawing is shown first where one can be shown (NF-REQ-054h).
+  const shown: GraphPresentation =
+    drawing.chosen ?? (supported && !overBound ? "drawing" : "lists");
+  const currentFault =
+    fault !== null && fault.identity === navigation.identity
+      ? fault.kind
+      : null;
+  const emptySet =
+    graph !== null &&
+    objects.edges.length === 0 &&
+    objects.vertices.length === 0;
+  const selectedLineKey =
+    openLine?.key ??
+    (selectedEdgeEntry === null
+      ? null
+      : graphDrawingLineKey(selectedEdgeEntry));
+
   const root = useRef<HTMLElement | null>(null);
+  // A stopped drawing keeps its region, out of sight; focus goes elsewhere.
+  const drawingInSight = currentFault === null;
+  const region = useRef<HTMLDivElement | null>(null);
+  const centerSelection = useRef<(() => void) | null>(null);
   const focusContributors = useRef<(() => void) | null>(null);
-  const vertexTable = useRef<HTMLTableElement | null>(null);
-  const edgeTable = useRef<HTMLTableElement | null>(null);
   const ownsFocus = useRef(false);
   const coordinated = useWorkbookSecondaryPanel(drawerOpen, () =>
     setDrawerAttached(false),
+  );
+  /**
+   * Where focus returns from the drawer (Design §13.1): the selected
+   * semantic control of the shown presentation, which for the drawing is its
+   * region; then the object-page navigation, the temporal navigation, and the
+   * graph region.
+   */
+  const focusReturnTarget = useCallback(
+    (selector: NetworkFlowGraphSelector | null): HTMLElement | null => {
+      const container = root.current;
+      if (!container?.isConnected) return null;
+      return (
+        (drawingInSight ? region.current : null) ??
+        (selector === null
+          ? null
+          : container.querySelector<HTMLElement>(
+              `[data-graph-selector-id="${explorationSelectionId(selector)}"]`,
+            )) ??
+        container.querySelector<HTMLElement>(
+          `nav[aria-label="${selector?.kind === "vertex" ? "vertices" : "edges"} navigation"] button`,
+        ) ??
+        container.querySelector<HTMLElement>(
+          'nav[aria-label="Time bucket navigation"] button',
+        ) ??
+        container
+      );
+    },
+    [drawingInSight],
   );
   useLayoutEffect(() => {
     const intent = navigation.focus;
@@ -159,22 +242,17 @@ export function NetworkFlowExplorationPanel({
       onNavigate({ type: "interact" });
       return;
     }
-    const container = root.current;
-    if (!container?.isConnected) return;
-    const target =
-      container.querySelector<HTMLElement>(
-        `[data-graph-selector-id="${explorationSelectionId(intent.selector)}"]`,
-      ) ??
-      container.querySelector<HTMLElement>(
-        `nav[aria-label="${intent.selector.kind === "vertex" ? "vertices" : "edges"} navigation"] button`,
-      ) ??
-      container.querySelector<HTMLElement>(
-        'nav[aria-label="Time bucket navigation"] button',
-      ) ??
-      container;
+    const target = focusReturnTarget(intent.selector);
+    if (target === null) return;
     onNavigate({ type: "interact" });
     target.focus();
-  }, [navigation.focus, isFocusCurrent, onNavigate, coordinated]);
+  }, [
+    navigation.focus,
+    isFocusCurrent,
+    onNavigate,
+    coordinated,
+    focusReturnTarget,
+  ]);
   useLayoutEffect(() => {
     // A removed control has no mounted semantic realization. Only restore the
     // region if focus belonged here and no newer control received it.
@@ -188,6 +266,34 @@ export function NetworkFlowExplorationPanel({
       container.focus();
     }
   }, [navigation]);
+
+  const pressVertex = (vertexId: string) => {
+    const entry = objects.vertices.find(
+      (vertex) => vertex.object.vertex_id === vertexId,
+    );
+    if (entry) onNavigate({ type: "select", selector: entry.selector });
+  };
+  const pressLine = (key: string) => {
+    const line = model.lines.find((candidate) => candidate.key === key);
+    const [only, ...others] = line?.edges ?? [];
+    if (only === undefined) return;
+    if (others.length === 0) {
+      onNavigate({ type: "select", selector: only.selector });
+      return;
+    }
+    // A line of several edges lists them; no object is selected meanwhile.
+    onNavigate({ type: "select", selector: null });
+    setPressedLine({ identity: navigation.identity, bucketIndex, key });
+  };
+  const closeDrawer = () => {
+    if (openLine === null) {
+      onNavigate({ type: "close" });
+      return;
+    }
+    setPressedLine(null);
+    focusReturnTarget(null)?.focus();
+  };
+
   return (
     <section
       ref={root}
@@ -213,7 +319,7 @@ export function NetworkFlowExplorationPanel({
           : "minmax(0, 1fr)",
       }}
     >
-      <div style={graphTableStyle}>
+      <div style={graphMainStyle}>
         {validationMessage === null ? null : (
           <p className="network-flow-status" data-tone="error" role="alert">
             {validationMessage}
@@ -258,6 +364,34 @@ export function NetworkFlowExplorationPanel({
           </nav>
         )}
         <div style={graphSummaryStyle}>
+          <ViewTabs
+            label="Graph presentation"
+            panelId={presentationPanelId}
+            selected={shown}
+            style={presentationTabsStyle}
+            tabId={presentationTabId}
+            tabs={[
+              {
+                value: "drawing",
+                testId: networkAnalysisTestId("graph-presentation-drawing"),
+                enabled: true,
+                content: "Drawing",
+              },
+              {
+                value: "lists",
+                testId: networkAnalysisTestId("graph-presentation-lists"),
+                enabled: true,
+                content: "Lists",
+              },
+            ]}
+            onSelect={(presentation) => {
+              // Leaving a stopped drawing ends it; returning draws anew.
+              setFault((current) =>
+                current?.kind === "stopped" ? null : current,
+              );
+              drawing.choose(presentation);
+            }}
+          />
           <Icon id="graph" size={18} />
           <span>
             {graphLoadState === "loading"
@@ -273,51 +407,9 @@ export function NetworkFlowExplorationPanel({
           <span style={mutedTextStyle}>
             Query totals:{" "}
             {countNoun(graph?.source_table_refs.length ?? 0, "table", "tables")}{" "}
-            ·{" "}
-            {countNoun(
-              graph?.graph_projection_result.vertices.length ?? 0,
-              "vertex",
-              "vertices",
-            )}{" "}
-            ·{" "}
-            {countNoun(
-              graph?.graph_projection_result.edges.length ?? 0,
-              "edge",
-              "edges",
-            )}
+            · {countNoun(resultCounts.vertices, "vertex", "vertices")} ·{" "}
+            {countNoun(resultCounts.edges, "edge", "edges")}
           </span>
-          {graphAllVertices.length > graphVertexRenderLimit ||
-          graphAllEdges.length > graphEdgeRenderLimit ? (
-            <span style={mutedTextStyle}>
-              Large results are paged: at most {graphVertexRenderLimit} vertices
-              and {graphEdgeRenderLimit} edges are mounted at once.
-            </span>
-          ) : null}
-          <ListPaging
-            {...indexPaging({
-              go: (page) =>
-                onNavigate({ type: "page", kind: "vertices", page }),
-              name: "Vertices",
-              page: vertexPage,
-              pageCount: Math.ceil(
-                graphAllVertices.length / graphVertexRenderLimit,
-              ),
-            })}
-            focusList={() => vertexTable.current?.focus()}
-            label="vertices navigation"
-            style={boundedNavigationStyle}
-          />
-          <ListPaging
-            {...indexPaging({
-              go: (page) => onNavigate({ type: "page", kind: "edges", page }),
-              name: "Edges",
-              page: edgePage,
-              pageCount: Math.ceil(graphAllEdges.length / graphEdgeRenderLimit),
-            })}
-            focusList={() => edgeTable.current?.focus()}
-            label="edges navigation"
-            style={boundedNavigationStyle}
-          />
           {graphStale || graphLoadState === "error" ? (
             <Button tone="secondary" onClick={onRefreshGraph}>
               <Icon id="refresh" size={14} />{" "}
@@ -325,184 +417,177 @@ export function NetworkFlowExplorationPanel({
             </Button>
           ) : null}
         </div>
-        <div style={tableScrollStyle}>
-          {graph &&
-          graphAllEdges.length === 0 &&
-          graphAllVertices.length === 0 ? (
+        {emptySet ? (
+          <p className="network-flow-status">
+            {presentation.temporal
+              ? "No flows start in this bucket."
+              : "This graph has no matching flows."}
+          </p>
+        ) : null}
+        {presentation.temporal ? (
+          <p style={contextStyle}>
+            Vertices shown occur in this bucket; vertex flow counts and
+            contributors cover the full query.
+          </p>
+        ) : null}
+        <div
+          aria-labelledby={presentationTabId(shown)}
+          id={presentationPanelId}
+          role="tabpanel"
+          style={presentationPanelStyle}
+        >
+          {shown === "lists" ? (
+            <NetworkFlowExplorationLists
+              navigation={navigation}
+              tables={tables}
+              selectedVertex={selectedVertex}
+              selectedEdge={selectedEdge}
+              onNavigate={onNavigate}
+            />
+          ) : graph === null ||
+            navigation.index === null ||
+            navigation.identity === null ||
+            emptySet ? null : !supported || currentFault === "unavailable" ? (
             <p className="network-flow-status">
-              {presentation.temporal
-                ? "No flows start in this bucket."
-                : "This graph has no matching flows."}
+              This browser cannot draw the graph. Lists shows the same result.
             </p>
-          ) : null}
-          {presentation.temporal ? (
-            <p style={contextStyle}>
-              Vertices shown occur in this bucket; vertex flow counts and
-              contributors cover the full query.
+          ) : overBound ? (
+            <p className="network-flow-status">
+              This result has {wholeNumber(resultCounts.vertices)} vertices and{" "}
+              {wholeNumber(resultCounts.edges)} edges. A drawing holds at most{" "}
+              {wholeNumber(graphDrawingVertexBound)} vertices and{" "}
+              {wholeNumber(graphDrawingEdgeBound)} edges. Lists shows the whole
+              result.
             </p>
-          ) : null}
-          <h3 style={graphSectionTitleStyle}>Vertices</h3>
-          <table
-            ref={vertexTable}
-            className={graphTableClassName}
-            style={graphTableLayoutStyle}
-            tabIndex={-1}
-          >
-            <thead>
-              <tr>
-                <th>Endpoint</th>
-                <th>Query-wide flows</th>
-                <th>Tables</th>
-                <th>Select</th>
-              </tr>
-            </thead>
-            <tbody>
-              {graphVertices.map((entry) => {
-                const vertex = entry.object;
-                const selector = entry.selector;
-                return (
-                  <tr
-                    key={vertex.vertex_id}
-                    data-testid={networkAnalysisVertexTestId(
-                      selector.source_vertex_id,
-                    )}
+          ) : (
+            <>
+              {currentFault === "stopped" ? (
+                <div className="network-flow-status" style={statementStyle}>
+                  <span>The drawing stopped. Lists shows the same result.</span>
+                  <Button
+                    tone="secondary"
+                    onClick={() => {
+                      setFault(null);
+                      setAttempt((current) => current + 1);
+                    }}
                   >
-                    <td className={dataTableTechnicalCellClassName}>
-                      {graphScalar(vertex.properties.endpoint_value)}
-                    </td>
-                    <td className={dataTableTechnicalCellClassName}>
-                      {graphScalar(vertex.properties.flow_row_count)}
-                    </td>
-                    <td className={dataTableTechnicalCellClassName}>
-                      {graphTableList(
-                        vertex.properties.contributing_table_ids,
-                        graphTableLabels,
-                      )}
-                    </td>
-                    <td>
-                      <MenuItem
-                        data-graph-selector-id={selector.source_vertex_id}
-                        aria-label={`Select vertex ${entry.label}`}
-                        aria-pressed={selectedVertex === vertex}
-                        onClick={() => onNavigate({ type: "select", selector })}
-                      >
-                        Select vertex
-                      </MenuItem>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <h3 style={graphSectionTitleStyle}>Edges</h3>
-          <table
-            ref={edgeTable}
-            className={graphTableClassName}
-            style={graphTableLayoutStyle}
-            tabIndex={-1}
-          >
-            <thead>
-              <tr>
-                <th>First endpoint</th>
-                <th>Second endpoint</th>
-                <th>Direction</th>
-                <th>Protocol</th>
-                <th>
-                  {presentation.temporal ? "Bucket rows" : "Query-wide rows"}
-                </th>
-                <th>Select</th>
-              </tr>
-            </thead>
-            <tbody>
-              {graphEdges.map((entry) => {
-                const edge = entry.object;
-                const edgeId = entry.selector.source_edge_id;
-                return (
-                  <tr
-                    key={edge.edge_id}
-                    data-testid={networkAnalysisEdgeTestId(edgeId)}
-                  >
-                    <td className={dataTableTechnicalCellClassName}>
-                      {graphEndpointLabel(
-                        edge.properties.src_endpoint_id,
-                        graphEndpointLabels,
-                      )}
-                    </td>
-                    <td className={dataTableTechnicalCellClassName}>
-                      {graphEndpointLabel(
-                        edge.properties.dst_endpoint_id,
-                        graphEndpointLabels,
-                      )}
-                    </td>
-                    <td className={dataTableTechnicalCellClassName}>
-                      {graphScalar(edge.properties.direction_kind) === "unknown"
-                        ? "Unknown"
-                        : graphScalar(edge.properties.direction_kind) ===
-                            "client_to_server"
-                          ? "Client → server"
-                          : "Source → destination"}
-                    </td>
-                    <td className={dataTableTechnicalCellClassName}>
-                      {graphScalar(edge.properties.ip_protocol)}
-                    </td>
-                    <td className={dataTableTechnicalCellClassName}>
-                      {graphScalar(edge.properties.flow_row_count)}
-                    </td>
-                    <td>
-                      <MenuItem
-                        data-graph-selector-id={entry.selector.source_edge_id}
-                        aria-label={`Select edge ${entry.label}`}
-                        aria-pressed={selectedEdge === edge}
-                        onClick={() =>
-                          onNavigate({
-                            type: "select",
-                            selector: entry.selector,
-                          })
-                        }
-                      >
-                        Select edge
-                      </MenuItem>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    Draw again
+                  </Button>
+                </div>
+              ) : null}
+              {/* A stopped drawing keeps its canvas out of sight: the browser
+                  may restore its graphics context, and the drawing then
+                  returns as it was. */}
+              <div
+                style={
+                  currentFault === "stopped" ? withheldStyle : presentationStyle
+                }
+              >
+                <Suspense
+                  fallback={
+                    <GraphDrawingPending
+                      count={navigation.index.vertices.length}
+                    />
+                  }
+                >
+                  <GraphDrawingSurface
+                    key={`${navigation.identity}:${attempt}`}
+                    identity={navigation.identity}
+                    result={navigation.index}
+                    model={model}
+                    memory={drawing.memory}
+                    selectedVertex={selectedVertex?.vertex_id ?? null}
+                    selectedLine={selectedLineKey}
+                    description={`${countNoun(model.vertices.length, "vertex", "vertices")} and ${countNoun(objects.edges.length, "edge", "edges")} drawn. ${
+                      openLine !== null
+                        ? `Selected: line ${graphDrawingLineLabel(openLine)}. `
+                        : presentation.selected
+                          ? `Selected: ${selectedVertex ? "vertex" : "edge"} ${presentation.selected.label}. `
+                          : ""
+                    }Lists holds the same objects.`}
+                    regionRef={region}
+                    centerPort={centerSelection}
+                    onPressVertex={pressVertex}
+                    onPressLine={pressLine}
+                    onSelectionInView={setSelectionInView}
+                    onStopped={() =>
+                      setFault({
+                        identity: navigation.identity,
+                        kind: "stopped",
+                      })
+                    }
+                    onRestored={() => setFault(null)}
+                    onUnavailable={() =>
+                      setFault({
+                        identity: navigation.identity,
+                        kind: "unavailable",
+                      })
+                    }
+                  />
+                </Suspense>
+              </div>
+            </>
+          )}
         </div>
       </div>
       {drawerOpen ? (
         <aside
-          aria-label="Graph contributors"
+          aria-label={
+            openLine === null ? "Graph contributors" : "Edges of the line"
+          }
           data-testid={networkAnalysisTestId("contributor-drawer")}
-          style={drawerStyle}
+          style={{
+            ...drawerStyle,
+            gridTemplateRows:
+              openLine === null
+                ? "auto auto minmax(0, 1fr) auto"
+                : "auto auto minmax(0, 1fr)",
+          }}
           onKeyDown={(event) => {
             if (event.key !== "Escape") return;
             event.preventDefault();
             event.stopPropagation();
-            onNavigate({ type: "close" });
+            closeDrawer();
           }}
         >
           <div style={drawerHeaderStyle}>
             <strong>
-              {`${selectedVertex ? "Vertex" : "Edge"} ${presentation.selected?.label ?? ""}`}
+              {openLine === null
+                ? `${selectedVertex ? "Vertex" : "Edge"} ${presentation.selected?.label ?? ""}`
+                : `Line ${graphDrawingLineLabel(openLine)}`}
             </strong>
             <IconButton
-              label="Close graph contributors"
+              label={
+                openLine === null
+                  ? "Close graph contributors"
+                  : "Close the line's edges"
+              }
               data-testid={networkAnalysisTestId("contributor-close")}
-              onClick={() => {
-                onNavigate({ type: "close" });
-              }}
+              onClick={closeDrawer}
             >
               <Icon id="close" size={15} />
             </IconButton>
           </div>
           <div style={linkActionsStyle}>
             <p style={contextStyle}>
-              {navigation.selection?.kind === "time_bucket_edge"
-                ? `Contributors in bucket [${navigation.selection.bucket_start_utc}, ${navigation.selection.bucket_end_utc}).`
-                : "Contributors across the full query range."}
+              {openLine !== null
+                ? `This line stands for ${countNoun(openLine.edges.length, "edge", "edges")}. Select one to see its contributors.`
+                : navigation.selection?.kind === "time_bucket_edge"
+                  ? `Contributors in bucket [${navigation.selection.bucket_start_utc}, ${navigation.selection.bucket_end_utc}).`
+                  : "Contributors across the full query range."}
             </p>
-            {presentation.offPage ? (
+            {shown === "drawing" && !selectionInView ? (
+              <div>
+                <span>Selected object is outside the view. </span>
+                <Button
+                  tone="secondary"
+                  onClick={() => centerSelection.current?.()}
+                >
+                  Center selected object
+                </Button>
+              </div>
+            ) : null}
+            {shown === "lists" && presentation.offPage ? (
               <div>
                 <span>Selected object is off-page. </span>
                 <Button
@@ -547,22 +632,67 @@ export function NetworkFlowExplorationPanel({
               ) : null,
             )}
           </div>
-          <NetworkFlowContributorGrid
-            contributors={contributors}
-            error={contributorError}
-            focusPort={focusContributors}
-            loadGenerationKey={contributorLoadGenerationKey}
-            loadState={contributorLoadState}
-            tables={tables}
-            onRetry={contributorPage.retry}
-            pageFeedback={pageFailureFeedback(contributorPage)}
-            semanticPageSelection
-          />
-          <NetworkFlowQueryPagination
-            focusList={() => focusContributors.current?.()}
-            page={contributorPage}
-            onRefreshResource={onRefreshGraph}
-          />
+          {openLine === null ? (
+            <>
+              <NetworkFlowContributorGrid
+                contributors={contributors}
+                error={contributorError}
+                focusPort={focusContributors}
+                loadGenerationKey={contributorLoadGenerationKey}
+                loadState={contributorLoadState}
+                tables={tables}
+                onRetry={contributorPage.retry}
+                pageFeedback={pageFailureFeedback(contributorPage)}
+                semanticPageSelection
+              />
+              <NetworkFlowQueryPagination
+                focusList={() => focusContributors.current?.()}
+                page={contributorPage}
+                onRefreshResource={onRefreshGraph}
+              />
+            </>
+          ) : (
+            <div style={lineEdgesStyle}>
+              <table className={graphTableClassName}>
+                <thead>
+                  <tr>
+                    <th>Edge</th>
+                    <th>
+                      {presentation.temporal
+                        ? "Bucket rows"
+                        : "Query-wide rows"}
+                    </th>
+                    <th>Select</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {openLine.edges.map((entry) => (
+                    <tr key={entry.object.edge_id}>
+                      <td className={dataTableTechnicalCellClassName}>
+                        {entry.label}
+                      </td>
+                      <td className={dataTableTechnicalCellClassName}>
+                        {graphScalar(entry.object.properties.flow_row_count)}
+                      </td>
+                      <td>
+                        <MenuItem
+                          aria-label={`Select edge ${entry.label}`}
+                          onClick={() =>
+                            onNavigate({
+                              type: "select",
+                              selector: entry.selector,
+                            })
+                          }
+                        >
+                          Select edge
+                        </MenuItem>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </aside>
       ) : null}
       <span
@@ -570,66 +700,22 @@ export function NetworkFlowExplorationPanel({
         data-testid={networkAnalysisTestId("graph-live-region")}
         style={visuallyHiddenStyle}
       >
-        {navigation.notice ||
-          (graphLoadState === "loading"
-            ? "Loading Network Flow graph."
-            : graphStale
-              ? "Graph sources changed. Recompute to continue."
-              : graphLoadState === "error"
-                ? "Graph computation failed."
-                : graph
-                  ? "Network Flow graph ready. Select a vertex or edge to inspect contributors."
-                  : "Network Flow graph unavailable.")}
+        {openLine !== null
+          ? `${countNoun(openLine.edges.length, "edge", "edges")} listed for the line ${graphDrawingLineLabel(openLine)}.`
+          : navigation.notice ||
+            (graphLoadState === "loading"
+              ? "Loading Network Flow graph."
+              : graphStale
+                ? "Graph sources changed. Recompute to continue."
+                : graphLoadState === "error"
+                  ? "Graph computation failed."
+                  : graph
+                    ? "Network Flow graph ready. Select a vertex or edge to inspect contributors."
+                    : "Network Flow graph unavailable.")}
       </span>
     </section>
   );
 }
-
-function graphString(value: unknown): string | null {
-  return typeof value === "string" && value !== "" ? value : null;
-}
-
-function graphScalar(value: unknown): string {
-  return typeof value === "string" || typeof value === "number"
-    ? String(value)
-    : "—";
-}
-
-function graphEndpointLabel(
-  value: unknown,
-  labels: ReadonlyMap<string, string>,
-): string {
-  const endpointId = graphString(value);
-  return endpointId === null
-    ? "—"
-    : (labels.get(endpointId) ?? "Unavailable endpoint");
-}
-
-function graphTableList(
-  value: unknown,
-  labels: ReadonlyMap<string, string>,
-): string {
-  if (!Array.isArray(value)) return "—";
-  return value
-    .filter((item): item is string => typeof item === "string")
-    .map((tableId) => labels.get(tableId) ?? "Unavailable table")
-    .join(", ");
-}
-
-const tableScrollStyle = {
-  flex: "1 0 12rem",
-  minBlockSize: 0,
-  minWidth: 0,
-  overflow: "auto",
-  background: "var(--ct-colors-surface-1)",
-} satisfies CSSProperties;
-
-/** The shared table, with this panel's header that stays in view. */
-const graphTableClassName = `${dataTableClassName} network-flow-graph-table`;
-/** The vertex and edge tables keep their columns readable, and scroll. */
-const graphTableLayoutStyle = {
-  minInlineSize: "48rem",
-} satisfies CSSProperties;
 
 const graphLayoutStyle = {
   position: "relative",
@@ -640,7 +726,7 @@ const graphLayoutStyle = {
   minWidth: 0,
 } satisfies CSSProperties;
 
-const graphTableStyle = {
+const graphMainStyle = {
   display: "flex",
   flexDirection: "column",
   overflow: "auto",
@@ -658,6 +744,42 @@ const graphSummaryStyle = {
   background: "var(--ct-colors-surface-1)",
 } satisfies CSSProperties;
 
+const presentationTabsStyle = {
+  display: "flex",
+  alignItems: "center",
+  gap: "var(--ct-spacing-xs)",
+} satisfies CSSProperties;
+
+/**
+ * The panel of the presentation tablist. A statement takes its own height
+ * and a presentation fills the rest.
+ */
+const presentationPanelStyle = {
+  flex: "1 0 12rem",
+  display: "flex",
+  flexDirection: "column",
+  minBlockSize: 0,
+  minWidth: 0,
+  background: "var(--ct-colors-surface-1)",
+} satisfies CSSProperties;
+
+const presentationStyle = {
+  flex: "1 1 0",
+  display: "flex",
+  flexDirection: "column",
+  minBlockSize: 0,
+  minWidth: 0,
+} satisfies CSSProperties;
+
+const withheldStyle = { display: "none" } satisfies CSSProperties;
+
+const statementStyle = {
+  display: "flex",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: "var(--ct-spacing-sm)",
+} satisfies CSSProperties;
+
 const boundedNavigationStyle = {
   alignItems: "center",
   display: "flex",
@@ -665,20 +787,11 @@ const boundedNavigationStyle = {
   gap: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 
-const graphSectionTitleStyle = {
-  background: "var(--ct-colors-surface-2)",
-  borderBlockEnd: "var(--ct-border-hairline)",
-  fontSize: "0.8125rem",
-  margin: 0,
-  padding: "var(--ct-spacing-xs) var(--ct-spacing-sm)",
-} satisfies CSSProperties;
-
 const drawerStyle = {
   minBlockSize: 0,
   minInlineSize: 0,
   overflow: "auto",
   display: "grid",
-  gridTemplateRows: "auto auto minmax(0, 1fr) auto",
   borderInlineStart: "var(--ct-border-hairline)",
   background: "var(--ct-component-inspector-backgroundColor)",
   boxShadow: "var(--ct-elevation-drawer)",
@@ -700,6 +813,12 @@ const linkActionsStyle = {
   gap: "var(--ct-spacing-xs)",
   padding: "var(--ct-spacing-sm)",
   borderBlockEnd: "var(--ct-border-hairline)",
+} satisfies CSSProperties;
+
+const lineEdgesStyle = {
+  minBlockSize: 0,
+  minInlineSize: 0,
+  overflow: "auto",
 } satisfies CSSProperties;
 
 const mutedTextStyle = {

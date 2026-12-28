@@ -517,6 +517,13 @@ export const networkFlowChromeCssText = `
   background: ${cssToken("--ct-colors-surface-2")};
 }
 
+/* The drawing's region fills its cell, whose ancestors clip, so its focus
+   ring is drawn inside its edge. The canvas leaves that band free. */
+.${networkFlowChromeRootClassName} .network-flow-graph-drawing:focus {
+  outline: ${cssToken("--ct-component-focus-ring-border")};
+  outline-offset: calc(-1 * ${cssToken("--ct-component-focus-ring-offset")});
+}
+
 .${networkFlowChromeRootClassName} .network-flow-list-action {
   min-inline-size: 0;
   display: grid;

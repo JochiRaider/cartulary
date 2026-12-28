@@ -9,6 +9,7 @@ import { useState } from "react";
 import { afterEach, expect, it } from "vitest";
 import { WorkbookRecoveryFixture } from "../testing/WorkbookRecoveryFixture";
 import { explorationFixture } from "./explorationTestSupport";
+import { useGraphDrawingSession } from "./graphDrawing/graphDrawingSession";
 import {
   type ExplorationContributorPage,
   NetworkFlowExplorationPanel,
@@ -54,6 +55,7 @@ it("withdraws removed graph focus safely and cancels an older semantic focus int
     );
     navigate = (action) =>
       setNavigation((current) => transitionExploration(current, action));
+    const drawing = useGraphDrawingSession(navigation.identity);
     return (
       <>
         <button type="button">Newer interaction</button>
@@ -63,6 +65,7 @@ it("withdraws removed graph focus safely and cancels an older semantic focus int
           status={{ loadState: "ready", stale: false, validationMessage: null }}
           tables={[]}
           canLink
+          drawing={drawing}
           onNavigate={navigate}
           onRefreshGraph={() => {}}
           onLinkEdge={() => {}}

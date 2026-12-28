@@ -12,6 +12,7 @@ import {
   type NetworkFlowFixtureFields,
   networkFlowFixtureSetup,
   openClaimedNetworkAnalysis,
+  openGraphLists,
 } from "./support/extensions/network_flow_activity/workspace";
 import { navigateVisualApplication } from "./support/runtime/applicationReadiness";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
@@ -90,7 +91,7 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
     page,
     "network-flow-analysis-rejected-diagnostics",
   );
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   const edge = page.getByTestId(networkAnalysisEdgeTestIdPattern()).first();
   await expect(edge).toBeVisible();
   await edge.getByRole("button", { name: /^Select edge/u }).click();
@@ -141,7 +142,7 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
     .getByTestId(networkAnalysisTestId("advanced-filters"))
     .locator("summary")
     .click();
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   // Returning from Rows starts a fresh exploration read. Let it finish before
   // detaching exploration so Save current graph has a deterministic source.
   await expect(

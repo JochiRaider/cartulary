@@ -3,7 +3,7 @@ import {
   networkAnalysisTableTabTestId,
   networkAnalysisTestId,
 } from "@cartulary/ui-contracts";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   type ComponentType,
   type CSSProperties,
@@ -21,7 +21,6 @@ import {
   FieldGroup,
   IconButton,
   Tab,
-  tabListKeyTarget,
 } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import { countNoun } from "../shared/countNoun";
@@ -30,6 +29,7 @@ import type {
   WorkspaceStatusStrip,
 } from "../shared/WorkspaceStatusLine";
 import type { WorkbookIncidentRole } from "../shared/workbookShellContracts";
+import { useGraphDrawingSession } from "./graphDrawing/graphDrawingSession";
 import {
   NetworkFlowChromeStyles,
   networkFlowChromeRootClassName,
@@ -55,6 +55,7 @@ import {
 } from "./NetworkFlowSemanticGrid";
 import type { NetworkFlowTableController } from "./NetworkFlowTableController";
 import { TableLifecycleControls } from "./NetworkFlowTableLifecycle";
+import { followTabListKey, ViewTabs } from "./NetworkFlowViewTabs";
 import {
   admitNetworkAnalysisSeedOffer,
   type NetworkAnalysisSeed,
@@ -116,78 +117,6 @@ const graphSurfacePanelId = "network-flow-graph-surface-panel";
 const viewTabId = (view: NetworkAnalysisMode | NetworkFlowGraphSurface) =>
   `network-flow-view-tab-${view}`;
 
-/** Selects and focuses the tab that a tablist key moves to. */
-function followTabListKey(
-  event: KeyboardEvent<HTMLButtonElement>,
-  index: number,
-  enabled: readonly boolean[],
-  select: (index: number) => void,
-): void {
-  const target = tabListKeyTarget(event.key, index, enabled);
-  if (target === null) return;
-  event.preventDefault();
-  select(target);
-  event.currentTarget.parentElement
-    ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-    [target]?.focus();
-}
-
-/**
- * A tablist of the workspace's views. One tab is selected and names the
- * panel. It is the tablist's one tab stop, and the arrows select as they
- * move, as the table tabs do.
- */
-function ViewTabs<View extends NetworkAnalysisMode | NetworkFlowGraphSurface>({
-  label,
-  panelId,
-  selected,
-  style,
-  tabs,
-  onSelect,
-}: {
-  readonly label: string;
-  readonly panelId: string;
-  readonly selected: View;
-  readonly style: CSSProperties;
-  readonly tabs: readonly {
-    readonly value: View;
-    readonly testId: string;
-    readonly enabled: boolean;
-    readonly content: ReactNode;
-  }[];
-  readonly onSelect: (view: View) => void;
-}) {
-  const enabled = tabs.map((tab) => tab.enabled);
-  // The selected tab is the stop, or the first available one while the
-  // selected view is not available.
-  const chosen = tabs.findIndex((tab) => tab.value === selected);
-  const stop = enabled[chosen] ? chosen : enabled.indexOf(true);
-  return (
-    <div aria-label={label} role="tablist" style={style}>
-      {tabs.map((tab, index) => (
-        <Tab
-          key={tab.value}
-          aria-controls={panelId}
-          aria-selected={tab.value === selected}
-          data-testid={tab.testId}
-          disabled={!tab.enabled}
-          id={viewTabId(tab.value)}
-          role="tab"
-          tabIndex={index === stop ? 0 : -1}
-          onClick={() => onSelect(tab.value)}
-          onKeyDown={(event) =>
-            followTabListKey(event, index, enabled, (target) => {
-              const next = tabs[target];
-              if (next) onSelect(next.value);
-            })
-          }
-        >
-          {tab.content}
-        </Tab>
-      ))}
-    </div>
-  );
-}
 type NetworkFlowGraphSurface = "explore" | "saved";
 
 export type NetworkAnalysisWorkspaceProps = {
@@ -435,6 +364,11 @@ function NetworkAnalysisWorkspaceContent({
     query: rowsController.query,
     tables: tableController.tables,
   });
+  // The drawing's memory is the workspace's, so it outlives the panel while
+  // the panel's result remains (NF-REQ-054h).
+  const graphDrawing = useGraphDrawingSession(
+    graphController.navigation.identity,
+  );
   const savedGraphController = useNetworkFlowSavedGraphController({
     controller: savedGraphOperation,
     enabled: mode === "graph" && graphSurface === "saved" && canRead,
@@ -810,6 +744,7 @@ function NetworkAnalysisWorkspaceContent({
           <ViewTabs
             label="Network Analysis views"
             panelId={workAreaId}
+            tabId={viewTabId}
             selected={mode}
             style={viewTabsStyle}
             tabs={[
@@ -949,6 +884,7 @@ function NetworkAnalysisWorkspaceContent({
                   <ViewTabs
                     label="Graph workspace mode"
                     panelId={graphSurfacePanelId}
+                    tabId={viewTabId}
                     selected={graphSurface}
                     style={viewTabsStyle}
                     tabs={[
@@ -992,6 +928,7 @@ function NetworkAnalysisWorkspaceContent({
                         canLink && queryAuthoring.acceptedStatus === "applied"
                       }
                       contributorPage={graphController.contributorPage}
+                      drawing={graphDrawing}
                       navigation={graphController.navigation}
                       status={{
                         loadState: graphController.graphLoadState,

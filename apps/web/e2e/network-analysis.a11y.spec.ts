@@ -254,6 +254,20 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
   await graphMode.focus();
   await expectVisibleFocus(graphMode);
   await graphMode.press("Enter");
+  // The view opens on its drawing. The lists are one arrow key away in the
+  // presentation tablist, and selecting by keyboard is through them.
+  const drawingTab = page.getByTestId(
+    networkAnalysisTestId("graph-presentation-drawing"),
+  );
+  await expect(drawingTab).toHaveAttribute("aria-selected", "true");
+  await drawingTab.focus();
+  await expectVisibleFocus(drawingTab);
+  await page.keyboard.press("ArrowRight");
+  const listsTab = page.getByTestId(
+    networkAnalysisTestId("graph-presentation-lists"),
+  );
+  await expect(listsTab).toBeFocused();
+  await expect(listsTab).toHaveAttribute("aria-selected", "true");
   const edgeSelect = page
     .getByTestId(networkAnalysisEdgeTestIdPattern())
     .first()

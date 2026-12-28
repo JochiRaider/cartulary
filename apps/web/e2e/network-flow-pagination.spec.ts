@@ -9,6 +9,7 @@ import { expect, test } from "./fixtures";
 import {
   importNetworkFlowCSV,
   openClaimedNetworkAnalysis,
+  openGraphLists,
 } from "./support/extensions/network_flow_activity/workspace";
 import { responseBarrier } from "./support/runtime/cleanup";
 import { TestClock } from "./support/runtime/testClock";
@@ -32,7 +33,7 @@ test("Network Analysis preserves committed pages and recovers expired-cursor res
     if (surface === "diagnostics")
       await page.getByTestId(networkAnalysisTestId("mode-rejected")).click();
     if (surface === "contributors") {
-      await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+      await openGraphLists(page);
       await page
         .getByTestId(networkAnalysisVertexTestIdPattern())
         .first()

@@ -314,6 +314,93 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.networkflow.regression.graph_drawing_arrangement",
+      "owner_id": "web.networkflow",
+      "family_id": "web.networkflow.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.networkflow.verification.extension_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/networkFlow/graphDrawing/graphDrawingArrangement.node.test.ts",
+        "titles": [
+          "Graph drawing arrangement arranges one result the same way each time, from any order of its objects, with no random source",
+          "Graph drawing arrangement computes the outcome of the layout package's own function, with exact and with approximated repulsion",
+          "Graph drawing arrangement gives every vertex one position for every bucket and sets unjoined vertices beside the joined ones"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.networkflow.regression.graph_drawing_model",
+      "owner_id": "web.networkflow",
+      "family_id": "web.networkflow.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.networkflow.verification.extension_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/networkFlow/graphDrawing/graphDrawingModel.node.test.ts",
+        "titles": [
+          "Graph drawing model draws the two orders of an unknown pair as one line without a direction and keeps directed edges apart",
+          "Graph drawing model gathers the edges of one direction and one pair of endpoints into a line and holds each object once",
+          "Graph drawing model holds a result at its bounds and no result over either"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.networkflow.regression.graph_drawing_presentations",
+      "owner_id": "web.networkflow",
+      "family_id": "web.networkflow.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.networkflow.verification.extension_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/networkFlow/explorationDrawing.test.tsx",
+        "titles": [
+          "Graph panel presentations selects a pressed vertex and a pressed line of one edge, and lists the edges of a line of several",
+          "Graph panel presentations shows the drawing first where one can be made, with the objects of the lists, and keeps the analyst's choice",
+          "Graph panel presentations shows the lists first where the browser cannot draw, states why under Drawing, and loads no drawing",
+          "Graph panel presentations states a stale graph and its recompute command above both presentations",
+          "Graph panel presentations states a stopped drawing, draws again on command, and returns to the drawing when it is restored",
+          "Graph panel presentations withholds the drawing of a result over its bound and states the counts and the bounds"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.networkflow.regression.network_analysis_entry_seed_admission_table_scop_1656cb7bb0",
       "owner_id": "web.networkflow",
       "family_id": "web.networkflow.regression",

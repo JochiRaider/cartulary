@@ -19,6 +19,7 @@ import {
   type NetworkFlowFixtureFields,
   networkFlowFixtureSetup,
   openClaimedNetworkAnalysis,
+  openGraphLists,
   openNetworkFlowIncident,
 } from "./support/extensions/network_flow_activity/workspace";
 import { currentLifecycle, lifecycleAction } from "./support/incidentLifecycle";
@@ -332,7 +333,7 @@ test("Network Analysis authors lossless typed queries and applies exact row and 
     displayName: "query-b",
     file: networkFlowMinimalCSV,
   });
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   await expect(
     page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
   ).toBeVisible();
@@ -495,7 +496,7 @@ test("Network Analysis links compatible targets and recovers exact committed req
   await dialog
     .getByRole("button", { name: "Done", exact: true })
     .press("Enter");
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   await page
     .getByTestId(networkAnalysisEdgeTestIdPattern())
     .first()
@@ -898,7 +899,7 @@ test("Network Analysis vertex selection uses stable graph identity", async ({
     displayName: "vertex-source",
     file: networkFlowMinimalCSV,
   });
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
 
   const vertex = page.getByTestId(networkAnalysisVertexTestIdPattern()).first();
   await expect(vertex).toBeVisible();
@@ -927,7 +928,7 @@ test("Network Analysis edge selection opens ordered contributor drawer", async (
     displayName: "contributors-b",
     file: networkFlowMinimalCSV,
   });
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   await page
     .getByTestId(networkAnalysisTestId("graph-scope"))
     .getByLabel("All active tables")
@@ -951,7 +952,7 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
     displayName: "saved-graph-source",
     file: networkFlowMinimalCSV,
   });
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   await expect(
     page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
   ).toBeVisible();
@@ -1105,7 +1106,7 @@ test("Network Analysis saved graphs recover denied replay and withdrawn read aut
     displayName: "recovery-source",
     file: networkFlowMinimalCSV,
   });
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   await expect(
     page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
   ).toBeVisible();
@@ -1288,7 +1289,7 @@ test("Network Analysis saved graphs fence deferred results and contributors acro
     displayName: "race-source",
     file: networkFlowMinimalCSV,
   });
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   await expect(
     page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
   ).toBeVisible();
@@ -1661,7 +1662,7 @@ test("Verify Network Analysis clears protected grid, inspector, graph, contribut
     displayName: "lifecycle-source",
     file: networkFlowMinimalCSV,
   });
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   const edge = page.getByTestId(networkAnalysisEdgeTestIdPattern()).first();
   await expect(edge).toBeVisible();
   await edge.getByRole("button", { name: /^Select edge/u }).click();
@@ -1783,7 +1784,7 @@ test("Verify claimed Network Analysis discovery, import, mapping approval, seman
     pages.getByRole("button", { name: "Next", exact: true }),
   ).toHaveCount(0);
   await expect(pages.getByText(/^Page \d+$/u)).toHaveCount(0);
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   const edge = page.getByTestId(networkAnalysisEdgeTestIdPattern()).first();
   await expect(edge).toBeVisible();
   await expect(page.getByText(/Query totals: 1 table · /u)).toBeVisible();
@@ -1873,7 +1874,7 @@ test("Network Analysis table dialogs review peer changes preserve graph context 
     if (request.url().endsWith("/network-flow/graphs/query"))
       graphRequests.push(request);
   });
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   const edge = page
     .getByTestId(networkAnalysisEdgeTestIdPattern())
     .first()
@@ -2079,7 +2080,7 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
       response.url().endsWith("/network-flow/graphs/query") &&
       response.status() === 200,
   );
-  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphLists(page);
   const graph = (await (await queryResponse).json()).data;
   await expectOneNetworkAnalysisPrimary(page, "Apply query");
   expect(graph.source_table_refs).toHaveLength(1);

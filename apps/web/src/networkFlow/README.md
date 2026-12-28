@@ -39,11 +39,33 @@ Measurement fixtures live in [measurement](../measurement/README.md).
 | File | Responsibility |
 | --- | --- |
 | [explorationContinuity.test.tsx](explorationContinuity.test.tsx) | Tests exploration selection retention, hidden-read pausing, and stale contributor rejection. |
+| [explorationDrawing.test.tsx](explorationDrawing.test.tsx) | Tests the panel's two presentations: which shows first, the kept choice and positions, the cases with no drawing, and selection from the drawing. |
 | [explorationFocus.test.tsx](explorationFocus.test.tsx) | Tests safe focus withdrawal on graph removal and superseded semantic focus intents. |
 | [explorationTestSupport.ts](explorationTestSupport.ts) | Deterministic graph exploration fixture for continuity and focus tests. |
 | [networkFlowExplorationNavigation.node.test.ts](networkFlowExplorationNavigation.node.test.ts) | Tests bucket transitions, off-page selection, and semantic reveal/close focus planning. |
 | [networkFlowExplorationNavigation.ts](networkFlowExplorationNavigation.ts) | Pure graph exploration indexing, vertex/edge pagination, selection, and focus plans. |
-| [NetworkFlowExplorationPanel.tsx](NetworkFlowExplorationPanel.tsx) | Graph exploration presentation for vertices, edges, semantic selection, and contributor pages. |
+| [NetworkFlowExplorationLists.tsx](NetworkFlowExplorationLists.tsx) | The Lists presentation: the vertex and edge tables of one object set, with their paging. |
+| [NetworkFlowExplorationPanel.tsx](NetworkFlowExplorationPanel.tsx) | Graph exploration presentation: the Drawing and Lists tabs, the cases with no drawing, semantic selection, a line's edges, and contributor pages. |
+
+The Drawing presentation (NF-REQ-054h, Design §13.1) is the
+`graphDrawing/` folder, the only place that imports the drawing and layout
+packages. The panel loads the drawing's surface when a drawing is first
+shown.
+
+| File | Responsibility |
+| --- | --- |
+| [graphDrawing/forceAtlas2Iterate.d.ts](graphDrawing/forceAtlas2Iterate.d.ts) | Types for the layout package's iteration function, which it publishes without them. |
+| [graphDrawing/graphDrawingArrangement.node.test.ts](graphDrawing/graphDrawingArrangement.node.test.ts) | Tests that a layout is repeatable, equals the package's own function, uses no random source, and places unjoined vertices. |
+| [graphDrawing/graphDrawingArrangement.ts](graphDrawing/graphDrawingArrangement.ts) | Pure layout input and output: the joined pairs of a whole result, start positions from order, and positions for every vertex. |
+| [graphDrawing/graphDrawingLayout.ts](graphDrawing/graphDrawingLayout.ts) | Starts the layout worker for one arrangement and ends it on completion, failure or stop. |
+| [graphDrawing/graphDrawingLayout.worker.ts](graphDrawing/graphDrawingLayout.worker.ts) | Module worker that runs the layout steps off the page's thread. |
+| [graphDrawing/graphDrawingLayoutSteps.ts](graphDrawing/graphDrawingLayoutSteps.ts) | The layout's settings by size and its fixed run of iterations over matrices it builds itself. |
+| [graphDrawing/graphDrawingModel.node.test.ts](graphDrawing/graphDrawingModel.node.test.ts) | Tests the grouping of edges into lines, line labels, and the drawing's bound. |
+| [graphDrawing/graphDrawingModel.ts](graphDrawing/graphDrawingModel.ts) | Pure drawing model of one object set: its vertices, its lines with the edges each stands for, and the bound. |
+| [graphDrawing/GraphDrawingPending.tsx](graphDrawing/GraphDrawingPending.tsx) | The marker shown while positions are computed. |
+| [graphDrawing/graphDrawingSession.ts](graphDrawing/graphDrawingSession.ts) | Session memory for the chosen presentation and for one result's positions, discarded when the result is replaced. |
+| [graphDrawing/graphDrawingSupport.ts](graphDrawing/graphDrawingSupport.ts) | Whether this browser gives the graphics context a drawing needs. |
+| [graphDrawing/GraphDrawingSurface.tsx](graphDrawing/GraphDrawingSurface.tsx) | The drawing itself: one canvas of marks at the result's positions, selection shown on marks, pointer and keyboard view movement, and context loss. |
 
 ## Indicator linking
 
@@ -74,6 +96,7 @@ Measurement fixtures live in [measurement](../measurement/README.md).
 | [networkFlowController.ts](networkFlowController.ts) | Pure Network Flow table selection and refresh/removal state reducer. |
 | [networkFlowErrors.node.test.ts](networkFlowErrors.node.test.ts) | Tests for structured Network Flow error preservation, safe messages, and lifecycle/access-loss classification. |
 | [networkFlowErrors.ts](networkFlowErrors.ts) | Feature-local authorization-loss classification shared by query controllers. |
+| [NetworkFlowViewTabs.tsx](NetworkFlowViewTabs.tsx) | The tab list shared by the workspace's view switches and the Graph panel's presentations. |
 | [networkFlowWorkspaceStatus.ts](networkFlowWorkspaceStatus.ts) | Derives Network Analysis workspace status from operation and query state. |
 | [useNetworkFlowCollaborationController.ts](useNetworkFlowCollaborationController.ts) | Owner invalidation/removal effects over the shared collaboration session. A removal gets no message here: the table controller's notice states it. |
 
