@@ -52,13 +52,12 @@ pinned (Q-8); the system package pin moved (Q-9).
 Open: Q-4 in section 6, and Q-13, which WS-15 raised. Q-1 and Q-2 were
 answered on 2026-12-28: slide text is stored as a tree, and no deck is
 converted or deleted, because none exists outside tests. WS-8 built
-that and is committed on the worktree branch
-`rb-authoring-ws8-text-form` as `8a5920047`, one commit above WS-15's
-`f2e547249`. Its unit AL-5 was adopted the same day and is on `main`
-as commit `c21a987b4`: Report Composition 2.11.0, one sentence and one
-clause of Core 04, one glossary cell and its Appendix J record
-(sections 7.14 and 12). `main`'s product does not meet that text until
-the branch merges (G-8, F-73 to F-76, D-53 to D-61, K-50 to K-53).
+that (`8a5920047`). Its unit AL-5 was adopted the same day and is on
+`main` as commit `c21a987b4`: Report Composition 2.11.0, one sentence
+and one clause of Core 04, one glossary cell and its Appendix J record
+(sections 7.14 and 12). WS-8 and WS-15 reached `main` on 2026-12-28 in
+the merge `5efa0f2a4`, so `main`'s product meets that text (G-8, F-73
+to F-76, D-53 to D-61, K-50 to K-53).
 Q-3, Q-10 and Q-11 were answered on 2026-12-27: the deck fonts
 gain four Noto fonts and a closing face, the kit draws without
 variation selectors, and the five files join the runtime's one font
@@ -67,9 +66,8 @@ AL-1b is adopted and applied (section 7.11). WS-3 is built, and raised
 Q-12, answered on 2026-12-27: the builder page sends the diagram frame
 its fonts by message. That is a step of its own, WS-15, and it waits on
 the Core 04 unit AL-13, adopted, applied and committed on `main` the
-same day (F-68, sections 7.13 and 8). WS-15 is built and committed on
-the worktree branch `rb-authoring-ws15-frame-fonts`, one commit above
-`7ba097344`; `main` has none of it until that branch merges (G-3, F-70
+same day (F-68, sections 7.13 and 8). WS-15 is built (`f2e547249`)
+and on `main` since the merge `5efa0f2a4` of 2026-12-28 (G-3, F-70
 to F-72, D-49 to D-52). Q-13 asks how a
 browser's kept copy of the frame document and of a font file is
 replaced after an upgrade (F-71).
@@ -1569,9 +1567,9 @@ fonts, where the text below names one.**
   letter draws the crossed box in a deck (D-45); the golden is a canvas
   capture (D-48). The frame document is 10,550,345 bytes for 6,755,592
   before (F-66, K-43).
-- **Follow-on (Q-12, WS-15). Built 2026-12-27 and committed on the
-  worktree branch `rb-authoring-ws15-frame-fonts`; `main` does not hold
-  it.** The builder page fetches each deck
+- **Follow-on (Q-12, WS-15). Built 2026-12-27, commit `f2e547249`; on
+  `main` since the merge `5efa0f2a4` of 2026-12-28.** The builder page
+  fetches each deck
   font file once, makes its own faces from the bytes and sends the frame
   the files of the sans family by message. The frame document then holds
   no font, and the build's own list of the frame's files goes (K-43,
@@ -2226,9 +2224,9 @@ and D-4 settle the grammar and undo. Built 2026-12-27 (WS-7): commit
   report builder, with none refreshed. No row compares all six decks
   with their drawings from before WS-8; the goldens are that
   comparison for the slides they show. AL-5 was adopted the same day
-  (section 7.14), so the build and the adopted text agree; `main` meets
-  neither until the branch merges (K-51). The text field keeps one
-  known limit (K-50).
+  (section 7.14), so the build and the adopted text agree, and both
+  are on `main` since the merge `5efa0f2a4` of 2026-12-28 (K-51). The
+  text field keeps one known limit (K-50).
 
 **G-9. Colored code (F-9). Needs AL-6; D-5 settles the language list.
 Follows G-8.**
@@ -4750,14 +4748,14 @@ Notes for the reader of the draft:
 | WS-5 Charts | G-5 | WS-1, AL-2 | DONE 2026-12-26, commit `5cb651729` on `rb-authoring-ws5-charts` above WS-2's commit, on `main` since the merge `0ce536b91`; it also repairs a browser row WS-2 left failing (F-23) |
 | WS-6 Diagram icons | G-6 | WS-1, WS-4, AL-3 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `baf9fa7de` on `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b` |
 | WS-7 Diagram text editor | G-7 | WS-4, AL-4 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `cd4625356` on `rb-authoring-ws7-diagram-text-editor`, above `baf9fa7de` |
-| WS-8 Text form | G-8 | Q-1 and Q-2, answered 2026-12-28; AL-5, adopted 2026-12-28 | Built 2026-12-28; committed on the worktree branch `rb-authoring-ws8-text-form`, one commit above WS-15, not merged |
+| WS-8 Text form | G-8 | Q-1 and Q-2, answered 2026-12-28; AL-5, adopted 2026-12-28 | DONE 2026-12-28, on `main` since the merge `5efa0f2a4`: commit `8a5920047` on `rb-authoring-ws8-text-form`, above `f2e547249` (G-8, section 12) |
 | WS-9 Colored code | G-9 | WS-4, WS-8, AL-6 | TODO |
 | WS-10 Visual text editing | G-10 | WS-2, WS-4, WS-8, AL-7 | TODO |
 | WS-11 Renderer PDF library | G-11 | WS-0, Q-6 | NOT PLANNED: Q-6 answered 2026-12-27, the renderer stays on `pdf-lib` 1.17.1 |
 | WS-12 Further diagram types | G-12 | WS-1, WS-5, AL-8 | DONE 2026-12-27, commit `ecfbc60d2` on `rb-authoring-ws12-diagram-types` above WS-5's commit, on `main` since the merge `0ce536b91` |
 | WS-13 Tables in slide text | G-13 | WS-8, WS-10, AL-9 | TODO |
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
-| WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | Built 2026-12-27; committed on the worktree branch `rb-authoring-ws15-frame-fonts`, not merged |
+| WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -4900,17 +4898,17 @@ image's contents, which is the reason to ask.
 | K-40. A failed run's runtime folder cannot be removed (F-55). | Every later run in the worktree prints `[RECOVERY-FAIL]` for `rb-q9-release-check-20261227a`. It holds no host admission and no Docker resource; six folders owned by user 65532 remain. | Waits on the maintainer: removing them needs that user's rights, through a container or `sudo`. `make test-run-recover` runs as the same user as the failed removal. |
 | K-41. The emoji selector sends a symbol to the analyst's machine (F-57). | After WS-3 the canvas shows ⚠️ in colour from the machine's emoji font while the PDF prints the deck's own glyph at another width. Emoji pickers write the selector for ⚠, ℹ, ❤ and keycaps. | Planned in WS-3 since Q-10 was answered on 2026-12-27: the kit draws without variation selectors while the stored text keeps them (G-3, AL-12). Nothing is built and no unit is drafted. A keycap written with the selector is examined there too. |
 | K-42. Generated reports draw with the five fonts (Q-11, F-59). | A report holding a character Liberation lacks changes: a symbol prints where a box prints today, and its line can be wider and wrap differently. A character no font holds prints the closing face's wider crossed box, and after it a variation selector prints a second box over the next letter; a report has no slide kit to draw without selectors. An Arabic letter draws as one unjoined glyph from Noto Sans Math. Reporting's `font_manifest_sha256` and font inventory change. | Accepted by the answer to Q-11 on 2026-12-27. Latin text measured unchanged under eight family lists. WS-3 reads Reporting's NLSpec, fixtures and pinned values before it builds (G-3). A copy of the closing face with empty glyphs for selectors would remove the second box; it is not planned. |
-| K-43. The frame document is larger (F-66). | The document is 10.6 MB for 6.8 MB before. From a loopback server the first diagram of a builder session comes about 110 ms later; every later one is unchanged. Over a slow link the download is the larger cost. | Held compressed, as hex digits, which is smaller than base64 of the files. Planned since 2026-12-27: Q-12 was answered "send by message", and WS-15 takes the fonts out of the document. Closed by WS-15, built 2026-12-27 and on `main` once its branch merges: the document holds no font and is 4.56 MB, and the frame is ready about 110 ms sooner than with its fonts inside (F-70). |
-| K-44. The frame's nine files are named twice (F-63, D-47). | A file added to the kit's list and not to the build's stops every diagram in the builder; the PDF is not affected. | The builder's browser rows draw diagrams and fail; the symbols row also fails on a file the frame never asks for. Planned since 2026-12-27: WS-15 leaves one list (Q-12). Closed by WS-15, built 2026-12-27 and on `main` once its branch merges: the build names no font file, and both sides take the frame's files from the kit's list (D-50). |
+| K-43. The frame document is larger (F-66). | The document is 10.6 MB for 6.8 MB before. From a loopback server the first diagram of a builder session comes about 110 ms later; every later one is unchanged. Over a slow link the download is the larger cost. | Held compressed, as hex digits, which is smaller than base64 of the files. Planned since 2026-12-27: Q-12 was answered "send by message", and WS-15 takes the fonts out of the document. Closed by WS-15, built 2026-12-27 and on `main` since the merge `5efa0f2a4` of 2026-12-28: the document holds no font and is 4.56 MB, and the frame is ready about 110 ms sooner than with its fonts inside (F-70). |
+| K-44. The frame's nine files are named twice (F-63, D-47). | A file added to the kit's list and not to the build's stops every diagram in the builder; the PDF is not affected. | The builder's browser rows draw diagrams and fail; the symbols row also fails on a file the frame never asks for. Planned since 2026-12-27: WS-15 leaves one list (Q-12). Closed by WS-15, built 2026-12-27 and on `main` since the merge `5efa0f2a4` of 2026-12-28: the build names no font file, and both sides take the frame's files from the kit's list (D-50). |
 | K-45. A zero-width joiner after a character no font holds prints a second box (F-62). | In text of a script the deck cannot print, a joiner adds a crossed box of no width over the next character, on the slide and in the PDF alike. | Not planned. The text is boxes either way, and a joiner belongs to the emoji sequences and scripts that need it. |
 | K-46. The builder loads eleven font files when it opens. | 6.2 MB of fonts for 2.3 MB before, fetched once per builder page. From a loopback server the faces load in 70 ms for 39 ms. Each file is fetched once only while the server's answer can be cached (F-67). | Accepted with Q-3. The files are static and the same for every deck. Since WS-15 the page reads each file once whatever the server's headers, and its faces, made from the bytes, load in 140 ms for 89 ms (F-70, D-52). |
 | K-47. The WS-3 branch is ahead of two adopted sentences. | Until AL-1a is adopted the Testing Harness NLSpec names the old font manifest digest, and until AL-12 Composition says text is shown as typed. | Closed 2026-12-27: both units are adopted and applied in the main checkout. WS-3 merged the same day. |
 | K-48. A Core 04 security sentence changes for a gain in size (Q-12). | The frame's input grows from a diagram's text to font files, which the browser parses inside the frame. | The files are the application's own, the frame's sandbox and policy do not change, and the page reads the same answer as before. AL-13 was adopted on 2026-12-27, before WS-15 builds. This reading is not a security assessment. |
 | K-49. A browser keeps the earlier build's frame document and fonts after an upgrade (F-71). | Diagrams in the builder are drawn by the earlier build's Mermaid, kit and fonts while the page and the PDF use the new build. A release rolled back to one from before WS-15 leaves a browser that kept the new frame document without diagrams in the builder, each refused after 30 s. | Open: Q-13. Older than this plan for the first effect; the second comes with WS-15 and arises only on a rollback. The new page with the earlier frame document was run and draws. |
 | K-50. Copied record text is read for marks when its block is next edited in the text field (F-76). | A `*` pair, backticks or a leading `- ` that came from a record becomes formatting at the analyst's first edit of that block. Unedited, the copy stays as its characters, on the slide and in the PDF. | Accepted until G-10, whose editing has no such field. The analyst guide says so, and AL-5's REQ-RC-109 states that an edit stores the content read from the field's whole text. |
-| K-51. The adopted text and `main`'s product differ until WS-8 merges. | When WS-8 was built its branch was ahead of Report Composition 2.10.0. Since AL-5's adoption on 2026-12-28 the text is Report Composition 2.11.0, and it is `main`'s product that is behind: it stores the `markdown` member under the earlier identifier. | Ends when WS-8 merges. The adoption record in Appendix J says so. |
+| K-51. The adopted text and `main`'s product differ until WS-8 merges. | When WS-8 was built its branch was ahead of Report Composition 2.10.0. Since AL-5's adoption on 2026-12-28 the text is Report Composition 2.11.0, and it is `main`'s product that is behind: it stores the `markdown` member under the earlier identifier. | Ended on 2026-12-28 with the merge `5efa0f2a4`: `main` stores the tree of text nodes. The adoption record in Appendix J describes the state at adoption. |
 | K-52. A deck stored in the v2 form does not open, and its export fails (F-75). | The deck's list entry stays; opening it shows the builder's refusal of the document; an export fails as a server fault. Nothing converts or removes the deck. | Accepted at the maintainer's word: no deck exists outside tests (Q-2). Read from the code, not run. A deployment that did hold one would need a migration, which needs its own authorization. |
-| K-53. `main` moved from `7ba097344` to `c21a987b4`, eight commits, while WS-15 and WS-8 were on their branches. | Other sessions' commits there add four packages to the lockfile and change Network Flow, workbook and reference pack client files; the last of the eight is this plan's adopted AL-5 text. Four files changed on both sides: `apps/web/e2e/report-builder.spec.ts`, `apps/web/vite.config.ts`, `tools/frontend_source_ownership.json` and the generated `tools/execution_topology_render_index.json`. | The merge of the two branches is a real merge: the first three files are joined by hand, the render index is regenerated, and the new packages are installed before the branch's rows run again. At the maintainer's word, with no run active in that checkout. |
+| K-53. `main` moved from `7ba097344` to `c21a987b4`, eight commits, while WS-15 and WS-8 were on their branches. | Other sessions' commits there add four packages to the lockfile and change Network Flow, workbook and reference pack client files; the last of the eight is this plan's adopted AL-5 text. Four files changed on both sides: `apps/web/e2e/report-builder.spec.ts`, `apps/web/vite.config.ts`, `tools/frontend_source_ownership.json` and the generated `tools/execution_topology_render_index.json`. | Done on 2026-12-28, merge `5efa0f2a4` (section 12). The render index was the one conflict and was regenerated. The other three files merged without conflict; both sides of each were read. The new packages were installed before the rows ran. |
 
 ## 11. Considered and not planned
 
@@ -6025,4 +6023,59 @@ lockfile holds 1.18.0.
   word the same day; it changes this tracker alone.
   Next, each at the maintainer's word: the merge of WS-15 and WS-8
   into `main` (K-53); Q-13. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-15 and WS-8 merged into `main`.** At the
+  maintainer's word ("Merge WS-15 and WS-8 into main, joining three
+  files by hand, with no run active there"). Merge commit `5efa0f2a4`,
+  with parents `c21a987b4`, `main`'s tip, and `79473fed0`, the tip of
+  `rb-authoring-ws8-text-form`. It was built in the worktree on the
+  branch `rb-authoring-merge-ws15-ws8`, and `main` was then
+  fast-forwarded to it. It brings 147 paths to `main`.
+  The join: the generated render index was the one conflict, and `make
+  generate` wrote it on the merged tree. The three files K-53 expected
+  to be joined by hand merged without conflict. Both sides of each
+  were read, and their changes sit in different places: `main`'s
+  notices plugin for worker builds and its five package names in the
+  notices test, against this plan's removal of the fonts from the
+  frame document and its text content. No file of `main`'s eight
+  commits reads a deck's text or the diagram frame. `main`'s lockfile
+  change needed `make bootstrap PART=node` and `PART=frontend` in the
+  worktree.
+  Checks on the merged tree, before the commit: the type checks of the
+  web app and of the browser tests; `make format`, which changed
+  nothing; `make source-check` with `CHECK=generated`, `catalog` and
+  `schema`; `make lint` with `CHECK=types`, `frontend`,
+  `frontend-boundary` and `scripts`; `make test-slice AFFECTED=check`
+  over the 147 paths, 1,941 rows passed, 183 of its 296 units run
+  fresh; `make test-slice OWNER=module.reportcomposition`, 110 rows
+  passed; `make browser-e2e SUITE=visual`, 57 rows passed with no
+  golden changed. Other sessions' runs were active on the host when
+  the first of these started.
+  The landing: the guards held, with `main` still at `c21a987b4`,
+  nothing staged, no run with the main checkout as its folder, and no
+  path the merge adds already present there. One of the 147 paths was
+  pending in the main checkout: the render index, with another
+  session's hashes for three inputs, the Hosts and Identities view
+  schemas and the Assessments row catalog. Its working copy there is
+  now the merge commit's copy with those three hashes carried over and
+  the digest recomputed by the generator's formula, which first
+  reproduced the stored digest of all three copies. Proofs after:
+  `main`'s tree is the merge commit's tree; the 146 other landed files
+  equal the commit; the main checkout's status listing is identical
+  before and after, 125 entries; its 111 other modified files are byte
+  for byte as before; and the render index's pending difference is
+  those three hashes and the digest.
+  Not done: `make check`, `make ci` and `make release-check` were not
+  run on the merged tree; the check rows outside the 1,941 read no
+  path the merge changes. No Make ran in the main checkout. Nothing is
+  pushed.
+  Afterwards the three sessions busy at that time were sent a notice,
+  for information only: that `main` had moved, what the merge brings,
+  and that the render index's working copy in the main checkout was
+  rewritten with its pending hashes kept.
+  This record is a commit of its own on the merge branch, above
+  `5efa0f2a4`. The maintainer asked the same day for it to be committed
+  and for `main` to be fast-forwarded to it; it changes this tracker
+  alone.
+  Next, at the maintainer's word: Q-13. Q-4 stays open.
   Checked with `make lint-markdown`.
