@@ -1,8 +1,9 @@
 // The deck's fonts. Faces are declared on the page, never in a slide's
 // shadow root: Chromium does not load faces declared inside a shadow root
 // (tracker §3.3). Every host draws from the same vendored files: the
-// renderer finds them in its font set, the builder fetches them from the web
-// build, and the diagram frame, which fetches nothing, is handed their bytes.
+// renderer finds them in its font set, the builder page reads each from the
+// web build once, and the diagram frame, which fetches nothing, is sent the
+// bytes the page read.
 
 export const deckFontFamily = "Liberation Sans";
 export const deckMonoFamily = "Liberation Mono";
@@ -10,10 +11,13 @@ export const deckMonoFamily = "Liberation Mono";
 export type DeckFontSource =
   // The files are installed: a face goes by its full and PostScript names.
   | { readonly kind: "local" }
-  // The fonts directory of the web build: a file is at `base/<path>`.
-  | { readonly kind: "url"; readonly base: string }
-  // The host holds the files: `file` returns the bytes of the one at `path`.
-  | { readonly kind: "bytes"; readonly file: (path: string) => ArrayBuffer };
+  // The host holds the files or reads them: `file` answers with the bytes
+  // of the one at `path`. It is asked for each file once, and only by a
+  // page that has font faces to declare.
+  | {
+      readonly kind: "bytes";
+      readonly file: (path: string) => ArrayBuffer | Promise<ArrayBuffer>;
+    };
 
 // One vendored file: its directory and name under the fonts directory, each
 // name written in full so the font manifest's check can prove this module
@@ -137,7 +141,7 @@ const deckFamilies: readonly string[] = [deckFontFamily, deckMonoFamily];
 const pathOf = (file: FontFile) => `${file.directory}/${file.file}`;
 
 // The files the given families draw from, each once, as paths under the
-// fonts directory: what a host that hands over bytes must hold.
+// fonts directory: what a host that hands over bytes is asked for.
 export function deckFontFiles(
   families: readonly string[] = deckFamilies,
 ): readonly string[] {
@@ -183,17 +187,21 @@ async function declareAndLoad(
     const view = document.defaultView;
     if (!view || typeof view.FontFace !== "function")
       throw new Error("no font faces");
+    // Every face of a file is made from the same bytes, never a copy.
     const bytes = new Map<string, ArrayBuffer>();
+    if (source.kind === "bytes")
+      await Promise.all(
+        deckFontFiles(families).map(async (path) => {
+          bytes.set(path, await source.file(path));
+        }),
+      );
     const sourceOf = (file: FontFile): string | ArrayBuffer => {
       if (source.kind === "local")
         return file.local
           .map((name) => `local(${JSON.stringify(name)})`)
           .join(", ");
-      const path = pathOf(file);
-      if (source.kind === "url")
-        return `url(${JSON.stringify(`${source.base}/${path}`)})`;
-      const held = bytes.get(path) ?? source.file(path);
-      bytes.set(path, held);
+      const held = bytes.get(pathOf(file));
+      if (!held) throw new Error("no font file");
       return held;
     };
     const faces: FontFace[] = [];

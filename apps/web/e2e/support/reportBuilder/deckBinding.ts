@@ -21,7 +21,7 @@ export function template(corpus: BuilderCorpus, id: Dataset, name: string) {
   assert(bindings?.images && bindings.sources, "Missing bindings for " + name);
   const doc = readDeckFile(
     corpus,
-    (id === "identity" ? "identity/decks/" : "shared/") + name + ".v2.json",
+    (id === "identity" ? "identity/decks/" : "shared/") + name + ".v3.json",
   );
   for (const { file, events } of Object.values(bindings.images)) {
     assert(

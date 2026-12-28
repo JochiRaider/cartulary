@@ -89,7 +89,7 @@ func blocksDeck(blocks []string) json.RawMessage {
 		slides = append(slides, fmt.Sprintf(`{"slide_id":"pictures%d","title":"Pictures %d","notes":"","rows":[{"height":null,"columns":[{"width":12,"blocks":[%s]}]}]}`,
 			number, number, strings.Join(blocks[start:min(start+30, len(blocks))], ",")))
 	}
-	return json.RawMessage(`{"schema_id":"cartulary.report_composition.v2","slides":[` + strings.Join(slides, ",") + `]}`)
+	return json.RawMessage(`{"schema_id":"cartulary.report_composition.v3","slides":[` + strings.Join(slides, ",") + `]}`)
 }
 
 // imageEvidence makes an available evidence record of incidentID whose file

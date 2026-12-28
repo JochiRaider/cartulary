@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.report_composition.v2",
+  "schema_id": "cartulary.report_composition.v3",
   "slides": [
     {
       "notes": "",
@@ -18,7 +18,19 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "Review 1",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "Review 1"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 }
@@ -49,7 +61,19 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "Review 2",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "Review 2"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 }
@@ -80,7 +104,19 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "Review 3",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "Review 3"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 }
@@ -111,7 +147,19 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "Review 4",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "Review 4"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 }
@@ -142,7 +190,19 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "Review 5",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "Review 5"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 }
@@ -173,7 +233,19 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "Review 6",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "Review 6"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 }

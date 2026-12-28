@@ -80,6 +80,26 @@ func validBlockText(value string) bool {
 	return true
 }
 
+// validInlineText is Table 4-C inline_text: block_text on one line, with at
+// least one scalar value. HT is its only control.
+func validInlineText(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, r := range value {
+		if unicode.IsControl(r) && r != '\t' {
+			return false
+		}
+	}
+	return true
+}
+
+// validItemText is the inline_text of a badge, a swatch or a strip segment:
+// at most 200 scalar values.
+func validItemText(value string) bool {
+	return validInlineText(value) && scalarCount(value) <= maxItemText
+}
+
 // validIdentifier is Reporting identifier (Reporting Table 8-A): 1 to 128
 // Unicode scalar values, no C0 or C1 control, no leading or trailing
 // whitespace, and no "/", "\" or "#".

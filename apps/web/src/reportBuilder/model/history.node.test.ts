@@ -4,7 +4,7 @@ import {
   addSlide,
   deleteSlide,
   setSlideTitle,
-  setTextMarkdown,
+  setTypedText,
 } from "./deckEdits";
 import type { Draft } from "./deckMerge";
 import {
@@ -13,6 +13,7 @@ import {
   deck,
   slide,
   text,
+  typedOf,
 } from "./deckModelTestSupport";
 import {
   emptyHistory,
@@ -29,12 +30,12 @@ const start: Draft = {
   title: "Deck",
   document: deck(slide("s_a", [text("b_a")]), slide("s_b", [text("b_b")])),
 };
-const typed = (draft: Draft, blockId: string, markdown: string): Draft => ({
+const typed = (draft: Draft, blockId: string, words: string): Draft => ({
   ...draft,
-  document: accepted(setTextMarkdown(draft.document, blockId, markdown)),
+  document: accepted(setTypedText(draft.document, blockId, words)),
 });
-const markdownOf = (document: DeckDocument, slideIndex: number) =>
-  document.slides[slideIndex]?.rows[0]?.columns[0]?.blocks[0]?.text?.markdown;
+const typedIn = (document: DeckDocument, slideIndex: number) =>
+  typedOf(document.slides[slideIndex]?.rows[0]?.columns[0]?.blocks[0]);
 
 /** Records each change as typing in `field` at the given times. */
 function typing(
@@ -56,10 +57,10 @@ describe("undo and redo", () => {
   it("undoes a change and redoes it", () => {
     const { history, draft } = typing(null, [0]);
     const undone = undo(history, draft, counterIds());
-    expect(undone?.ok && markdownOf(undone.draft.document, 0)).toBe("");
+    expect(undone?.ok && typedIn(undone.draft.document, 0)).toBe("");
     if (!undone?.ok) return;
     const redone = redo(undone.history, undone.draft, counterIds());
-    expect(redone?.ok && markdownOf(redone.draft.document, 0)).toBe("x");
+    expect(redone?.ok && typedIn(redone.draft.document, 0)).toBe("x");
     expect(
       redo(redone?.history ?? emptyHistory, draft, counterIds()),
     ).toBeNull();
@@ -74,33 +75,32 @@ describe("undo and redo", () => {
       if (!result?.ok) throw new Error("undo refused");
       ({ history, draft } = result);
     }
-    expect(markdownOf(draft.document, 0)).toBe("xxxxx");
+    expect(typedIn(draft.document, 0)).toBe("xxxxx");
     expect(undo(history, draft, counterIds())).toBeNull();
   });
 
   it("joins consecutive typing in one field into one step", () => {
-    const { history, draft } = typing("block:b_a:markdown", [0, 500, 1_000]);
+    const { history, draft } = typing("block:b_a:text", [0, 500, 1_000]);
     expect(history.past).toHaveLength(1);
     const undone = undo(history, draft, counterIds());
-    expect(undone?.ok && markdownOf(undone.draft.document, 0)).toBe("");
+    expect(undone?.ok && typedIn(undone.draft.document, 0)).toBe("");
   });
 
   it("starts a new step after a pause longer than the typing pause", () => {
-    const { history } = typing("block:b_a:markdown", [0, typingPause + 1]);
+    const { history } = typing("block:b_a:text", [0, typingPause + 1]);
     expect(history.past).toHaveLength(2);
   });
 
   it("joins a change that follows the typing in its field to that step after any pause, and only while that step is the last", () => {
-    const field = "block:b_a:markdown";
+    const field = "block:b_a:text";
     const { history, draft } = typing(field, [0]);
     const next = typed(draft, "b_a", "left");
     const joined = recordChange(history, draft, next, field, 60_000, true);
     expect(joined.past).toHaveLength(1);
     const undone = undo(joined, next, counterIds());
-    expect(undone?.ok && markdownOf(undone.draft.document, 0)).toBe("");
+    expect(undone?.ok && typedIn(undone.draft.document, 0)).toBe("");
     expect(
-      recordChange(history, draft, next, "block:b_b:markdown", 60_000, true)
-        .past,
+      recordChange(history, draft, next, "block:b_b:text", 60_000, true).past,
     ).toHaveLength(2);
     expect(
       recordChange(sealHistory(history), draft, next, field, 60_000, true).past,
@@ -108,18 +108,18 @@ describe("undo and redo", () => {
   });
 
   it("starts a new step when typing moves to another field", () => {
-    let { history, draft } = typing("block:b_a:markdown", [0]);
+    let { history, draft } = typing("block:b_a:text", [0]);
     const next = typed(draft, "b_b", "y");
-    history = recordChange(history, draft, next, "block:b_b:markdown", 10);
+    history = recordChange(history, draft, next, "block:b_b:text", 10);
     draft = next;
     expect(history.past).toHaveLength(2);
   });
 
   it("starts a new step after the history is sealed", () => {
-    const { history, draft } = typing("block:b_a:markdown", [0]);
+    const { history, draft } = typing("block:b_a:text", [0]);
     const next = typed(draft, "b_a", "xy");
     expect(
-      recordChange(sealHistory(history), draft, next, "block:b_a:markdown", 10)
+      recordChange(sealHistory(history), draft, next, "block:b_a:text", 10)
         .past,
     ).toHaveLength(2);
   });
@@ -148,8 +148,8 @@ describe("undo and redo", () => {
     const undone = undo(history, merged, counterIds());
     expect(undone?.ok).toBe(true);
     if (!undone?.ok) return;
-    expect(markdownOf(undone.draft.document, 0)).toBe("");
-    expect(markdownOf(undone.draft.document, 1)).toBe("theirs");
+    expect(typedIn(undone.draft.document, 0)).toBe("");
+    expect(typedIn(undone.draft.document, 1)).toBe("theirs");
   });
 
   it("undoes an added slide and a deleted slide by slide", () => {

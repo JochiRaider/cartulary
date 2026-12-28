@@ -193,7 +193,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -419,7 +419,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -459,7 +459,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -499,7 +499,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -539,7 +539,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -579,7 +579,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -619,7 +619,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -770,7 +770,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -810,7 +810,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -850,7 +850,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -890,7 +890,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -988,7 +988,7 @@
       "service_dependencies": [],
       "postgres_isolation": "none",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -1271,7 +1271,7 @@
           "block edits sets a block's step from 0 to 20 and its dimming, and a flowchart's box and arrow steps and dimmed boxes, each name in one reveal",
           "block edits sets alt text, a caption and a badge within their lengths",
           "block edits sets an image's crop with a positive size, or removes it",
-          "block edits sets text markdown up to 5,000 characters and its size",
+          "block edits sets typed text up to 5,000 characters and its size",
           "block edits sets up to 50 covers on an image and refuses the 51st",
           "row and column edits adds columns up to four with widths that stay whole and add up to 12",
           "row and column edits adds rows up to three and refuses a fourth",
@@ -1295,6 +1295,34 @@
           "whole-document admission leaves its input document unchanged",
           "whole-document admission refuses a document the server's structure check refuses",
           "whole-document admission refuses an edit that would take the canonical document past 4 MiB"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.deck_font_files_are_read_once",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/services/deckFontFiles.node.test.ts",
+        "titles": [
+          "deck font file reads requests each file once under the fonts directory, answers every read of it with the same bytes, and keeps a failure as the file's answer"
         ],
         "project_id": "node-unit"
       },
@@ -1650,34 +1678,6 @@
       "postgres_isolation": "none"
     },
     {
-      "row_id": "module.reportcomposition.frontend.diagram_frame_fonts_reach_the_frame_script_as_th_a469c8a167",
-      "owner_id": "module.reportcomposition",
-      "family_id": "module.reportcomposition.frontend",
-      "collaborator_ids": [
-        "web.application"
-      ],
-      "verification_ids": [
-        "module.reportcomposition.verification.browser_workflow"
-      ],
-      "runner": "vitest",
-      "selector": {
-        "file": "apps/web/src/reportBuilder/view/diagramFrameFonts.test.ts",
-        "titles": [
-          "diagram frame fonts hands the frame's script the bytes of each font file the build wrote into the document, once each, and names a file the document does not hold"
-        ],
-        "project_id": "browser-unit"
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
       "row_id": "module.reportcomposition.frontend.diagram_frame_is_sandboxed_admits_drawings_and_d_5bae855fb5",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.frontend",
@@ -1700,7 +1700,8 @@
           "diagram frame on the builder page keeps a fault the frame reported and answers it again without asking",
           "diagram frame on the builder page loads the frame document by URL in a sandbox that allows scripts only",
           "diagram frame on the builder page refuses a whole drawing when any of its SVGs fails the deck admission",
-          "diagram frame on the builder page removes the frame and stops listening when closed"
+          "diagram frame on the builder page removes the frame and stops listening when closed",
+          "diagram frame on the builder page sends a frame that becomes ready the deck font files it draws with, once and before any diagram, and asks a frame for nothing when a file cannot be read"
         ],
         "project_id": "browser-unit"
       },
@@ -1732,7 +1733,8 @@
           "diagram frame messages reads a drawing reply and a fault reply into fresh results",
           "diagram frame messages reads a flowchart's places as names and finite numbers only, and refuses malformed places, too many boxes or places on another type",
           "diagram frame messages refuses draw requests with a bad request number, block ID, text, positions, reveals or dimmed boxes",
-          "diagram frame messages refuses replies with an unknown type, reason or construct, too many drawings, mismatched reveal steps or a bad line"
+          "diagram frame messages refuses replies with an unknown type, reason or construct, too many drawings, mismatched reveal steps or a bad line",
+          "diagram frame messages writes the fonts message from the page's read of each file of the sans family and reads it back by path, and refuses one with a file missing or not bytes"
         ],
         "project_id": "node-unit"
       },
@@ -2624,7 +2626,7 @@
           "slide canvas names why a diagram is not drawn on its block, over the slide and never in it, to viewers and writers",
           "slide canvas offers Use the new file on an image withheld because its file was replaced, which keeps the crop and covers and names the new file",
           "slide canvas selects a block by click or by focus and Enter, outlines it, and Escape with no editor clears nothing",
-          "slide canvas selects a text block and edits its Markdown in place, keeping the text on Escape",
+          "slide canvas selects a text block and edits its text in place, keeping the text on Escape",
           "slide canvas shows crop handles on a writer's selected image once it is drawn and its grid is known",
           "slide canvas shows no crop handles to viewers, on an image not selected, or on a withheld image",
           "slide canvas shows no step controls for a slide without reveal steps",
@@ -2697,6 +2699,37 @@
           "slide image store tells subscribers when a kept result changes and not when a read returns the same result"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.slide_text_reads_typing_and_writes_it_back_ccc136282c",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/model/slideText.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "slide text keeps markup, template syntax, component syntax, addresses and malformed forms as typed characters",
+          "slide text reads typed paragraphs, emphasis, code, lists, badges, swatches and strips as the content a deck stores",
+          "slide text takes text that was not typed as its characters, and gives a block's characters as they are read",
+          "slide text writes stored content as the text that reads back to it"
+        ]
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",
@@ -3802,33 +3835,6 @@
       "postgres_isolation": "none"
     },
     {
-      "row_id": "module.reportcomposition.unit.slide_kit_text_format_draws_typed_characters_onl_374494be4f",
-      "owner_id": "module.reportcomposition",
-      "family_id": "module.reportcomposition.unit",
-      "collaborator_ids": [],
-      "verification_ids": [
-        "module.reportcomposition.verification.behavior_contract"
-      ],
-      "runner": "vitest",
-      "selector": {
-        "file": "packages/slide-kit/src/text.test.ts",
-        "titles": [
-          "slide kit text format keeps markup, template syntax, component syntax, addresses and malformed forms as typed characters",
-          "slide kit text format parses paragraphs, emphasis, code, lists, badges, swatches and strips"
-        ],
-        "project_id": "renderer-node"
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "standard",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
       "row_id": "module.reportcomposition.unit.views_and_codes",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.unit",
@@ -3894,7 +3900,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -3937,7 +3943,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -3980,7 +3986,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -4023,7 +4029,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {
@@ -4065,7 +4071,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v3"
+        "fixtures/report-builder/v4"
       ]
     },
     {

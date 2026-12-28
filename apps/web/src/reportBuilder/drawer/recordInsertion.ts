@@ -7,8 +7,11 @@
 
 import {
   deckLimits,
+  type InlineItem,
   type Source,
   scalarCount,
+  type TextNode,
+  textSize,
   validLineText,
   writableLabel,
 } from "@cartulary/slide-kit";
@@ -19,6 +22,7 @@ import type {
   RecordText,
 } from "../../services/incidentRecordCatalog";
 import { sha256Hex } from "../model/sha256";
+import { plainContent } from "../model/slideText";
 
 /** The drag data type the canvas recognizes while a panel drag is over it. */
 export const recordDragType = "application/x-cartulary-record";
@@ -48,8 +52,11 @@ export function recordName(record: IncidentRecord): string {
 }
 
 export interface RecordCopy {
-  /** The text block's text, or null when the record has nothing to copy. */
-  readonly markdown: string | null;
+  /**
+   * The text block's content, or null when the record has nothing to copy.
+   * Copied text is its characters: no character of a field is read as a mark.
+   */
+  readonly content: readonly TextNode[] | null;
   /** The fields the text was copied from. */
   readonly copied: readonly RecordText[];
 }
@@ -66,6 +73,25 @@ const lineText = (text: string) =>
   blockText(text)
     .replace(/[\n\t]/g, " ")
     .trim();
+// A run holds at least one character, so an empty field leaves none.
+const run = (kind: "plain" | "bold", text: string): InlineItem[] =>
+  text === "" ? [] : [{ kind, text }];
+const paragraph = (...items: InlineItem[]): TextNode[] =>
+  items.length === 0 ? [] : [{ kind: "paragraph", lines: [items] }];
+
+/**
+ * A record as one line: an event's time in bold before its synopsis, and
+ * otherwise the record's main text. Empty when the record has none.
+ */
+export function recordLine(record: IncidentRecord): InlineItem[] {
+  const { title } = record;
+  if (title === null) return [];
+  const words = lineText(title.text);
+  if (record.kind !== "event" || record.time === null)
+    return run("plain", words);
+  const time = run("bold", lineText(record.time.text));
+  return [...time, ...run("plain", time.length && words ? ` ${words}` : words)];
+}
 
 /**
  * The text a record puts in a text block: an event's time in bold before its
@@ -74,23 +100,24 @@ const lineText = (text: string) =>
  */
 export function recordCopy(record: IncidentRecord): RecordCopy {
   const { title } = record;
-  if (title === null) return { markdown: null, copied: [] };
-  const parts: string[] = [];
+  if (title === null) return { content: null, copied: [] };
+  const content: TextNode[] = [];
   const copied: RecordText[] = [title];
   if (record.kind === "event" && record.time !== null) {
-    parts.push(`**${lineText(record.time.text)}** ${lineText(title.text)}`);
+    content.push(...paragraph(...recordLine(record)));
     copied.push(record.time);
   } else if (record.kind === "note") {
-    parts.push(`**${lineText(title.text)}**`);
+    content.push(...paragraph(...run("bold", lineText(title.text))));
     if (record.body !== null) {
-      parts.push(blockText(record.body.text));
+      content.push(...plainContent(blockText(record.body.text)));
       copied.push(record.body);
     }
-  } else parts.push(blockText(title.text));
-  const markdown = parts.join("\n\n");
-  return scalarCount(markdown) > deckLimits.markdown
-    ? { markdown: null, copied: [] }
-    : { markdown, copied };
+  } else content.push(...plainContent(blockText(title.text)));
+  const size = textSize(content);
+  return size.characters > deckLimits.textCharacters ||
+    size.parts > deckLimits.textParts
+    ? { content: null, copied: [] }
+    : { content, copied };
 }
 
 /** A label as one writable line, or null when it cannot be one. */

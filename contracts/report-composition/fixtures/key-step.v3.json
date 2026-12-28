@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.report_composition.v2",
+  "schema_id": "cartulary.report_composition.v3",
   "slides": [
     {
       "notes": "",
@@ -18,7 +18,17 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[ACCESS PATH]{.navy}",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "navy",
+                            "text": "ACCESS PATH"
+                          }
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },
@@ -112,7 +122,17 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[ENDPOINT AND SERVER EVIDENCE]{.red}",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "red",
+                            "text": "ENDPOINT AND SERVER EVIDENCE"
+                          }
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },
@@ -221,7 +241,37 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[02 NOV]{.grey} :seg[03 NOV   /   HASH REUSE]{.red} :seg[04 NOV]{.grey} :seg[05 NOV]{.grey} :seg[06 NOV]{.grey} :seg[07 NOV   /   ENCRYPTION]{.red}",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "grey",
+                            "text": "02 NOV"
+                          },
+                          {
+                            "color": "red",
+                            "text": "03 NOV   /   HASH REUSE"
+                          },
+                          {
+                            "color": "grey",
+                            "text": "04 NOV"
+                          },
+                          {
+                            "color": "grey",
+                            "text": "05 NOV"
+                          },
+                          {
+                            "color": "grey",
+                            "text": "06 NOV"
+                          },
+                          {
+                            "color": "red",
+                            "text": "07 NOV   /   ENCRYPTION"
+                          }
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 }

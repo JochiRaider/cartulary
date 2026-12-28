@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.report_composition.v2",
+  "schema_id": "cartulary.report_composition.v3",
   "slides": [
     {
       "notes": "",
@@ -18,7 +18,17 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[01    /    RESPONDER VIEW]{.navy}",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "navy",
+                            "text": "01    /    RESPONDER VIEW"
+                          }
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },
@@ -54,7 +64,28 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[04 NOV    /    VPN RESPONSE]{.blue}\n**The transfer prompted action**",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "blue",
+                            "text": "04 NOV    /    VPN RESPONSE"
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "bold",
+                              "text": "The transfer prompted action"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "large"
                   }
                 },
@@ -68,7 +99,38 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "The SOC dismissed the location alert as travel. When a second alert showed **38 GB leaving the network**, the SOC asked IT to revoke access.\n\nIT ended the session. Responders believed the incident was over.",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "The SOC dismissed the location alert as travel. When a second alert showed "
+                            },
+                            {
+                              "kind": "bold",
+                              "text": "38 GB leaving the network"
+                            },
+                            {
+                              "kind": "plain",
+                              "text": ", the SOC asked IT to revoke access."
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "IT ended the session. Responders believed the incident was over."
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },
@@ -82,7 +144,17 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[03 NOV    /    SESSION REUSE]{.blue}",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "blue",
+                            "text": "03 NOV    /    SESSION REUSE"
+                          }
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },
@@ -133,7 +205,17 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[02    /    RECONSTRUCTED ACTIVITY]{.navy}",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "navy",
+                            "text": "02    /    RECONSTRUCTED ACTIVITY"
+                          }
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },
@@ -169,7 +251,28 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[04 NOV    /    PERSISTENT ACCESS]{.red}\n**Contact every 60 seconds**",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "red",
+                            "text": "04 NOV    /    PERSISTENT ACCESS"
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "bold",
+                              "text": "Contact every 60 seconds"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "large"
                   }
                 },
@@ -183,7 +286,30 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "While the SOC investigated the VPN alert, WS-114 contacted the command server and sent an admin hash to DC01.\n\nThe attacker returned through WS-114 and deployed ransomware.",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "While the SOC investigated the VPN alert, WS-114 contacted the command server and sent an admin hash to DC01."
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "The attacker returned through WS-114 and deployed ransomware."
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },
@@ -197,7 +323,17 @@
                   "sources": [],
                   "step": 1,
                   "text": {
-                    "markdown": ":seg[07 NOV    /    PROXY LOG FOUND]{.red}",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "red",
+                            "text": "07 NOV    /    PROXY LOG FOUND"
+                          }
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },

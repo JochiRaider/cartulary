@@ -72,9 +72,11 @@ import {
   setRowHeight,
   setSlideNotes,
   setSlideTitle,
-  setTextMarkdown,
+  setTypedText,
   textContent,
 } from "../model/deckEdits";
+import { sameJSON } from "../model/deckMerge";
+import { readTyped, writeTyped } from "../model/slideText";
 import {
   createSlideViewController,
   diagramDrawKey,
@@ -319,6 +321,12 @@ export function SlideEditor({
   >([]);
   const [scale, setScale] = useState(0);
   const [editing, setEditing] = useState<Editing | null>(null);
+  // What was typed in a text block's box. The box shows it for as long as
+  // it means the block's content, and the content's own text otherwise.
+  const [typed, setTyped] = useState<{
+    readonly id: string;
+    readonly text: string;
+  } | null>(null);
   const [chosen, setChosen] = useState<
     (ColumnPlace & { readonly slideId: string }) | null
   >(null);
@@ -1126,6 +1134,14 @@ export function SlideEditor({
       : slide.rows[editedPlace.row]?.columns[editedPlace.column]?.blocks[
           editedPlace.index
         ];
+  const editedText =
+    editedBlock?.kind !== "text"
+      ? ""
+      : typed !== null &&
+          typed.id === editedBlock.block_id &&
+          sameJSON(readTyped(typed.text), editedBlock.text.content)
+        ? typed.text
+        : writeTyped(editedBlock.text.content);
 
   return (
     <section
@@ -1326,17 +1342,29 @@ export function SlideEditor({
                         aria-label="Text"
                         className="rb-textarea rb-canvas-text-editor"
                         data-testid={reportBuilderTestId("canvas-text-editor")}
-                        onBlur={() => setEditing(null)}
+                        onBlur={() => {
+                          setEditing(null);
+                          setTyped(null);
+                        }}
                         onChange={(event) => {
                           markTypingAcknowledgement(
                             event.nativeEvent,
                             event.currentTarget,
-                            editedBlock.text.markdown,
+                            editedText,
                           );
                           const value = event.target.value;
-                          run((document) =>
-                            setTextMarkdown(document, id, value),
-                          );
+                          setTyped({ id, text: value });
+                          // Typing that means the same content, such as a
+                          // line break at the end, changes nothing stored.
+                          if (
+                            !sameJSON(
+                              readTyped(value),
+                              editedBlock.text.content,
+                            )
+                          )
+                            run((document) =>
+                              setTypedText(document, id, value),
+                            );
                         }}
                         onKeyDown={(event) =>
                           leaveEditor(
@@ -1345,7 +1373,7 @@ export function SlideEditor({
                           )
                         }
                         ref={textEditorRef}
-                        value={editedBlock.text.markdown}
+                        value={editedText}
                       />
                     ) : null}
                   </div>

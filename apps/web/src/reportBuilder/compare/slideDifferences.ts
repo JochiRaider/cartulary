@@ -7,6 +7,7 @@ import type { Block, Slide } from "@cartulary/slide-kit";
 
 import type { BlockPlace } from "../model/deckEdits";
 import { sameJSON } from "../model/deckMerge";
+import { contentCharacters } from "../model/slideText";
 import type { DifferenceUnit } from "./textDifference";
 
 /** Two texts to show with marks, and the unit their marks cover. */
@@ -53,16 +54,17 @@ function placed(slide: Slide): Placed[] {
 }
 
 function blockTexts(mine: Block, theirs: Block): ComparedTexts | null {
-  if (
-    mine.kind === "text" &&
-    theirs.kind === "text" &&
-    mine.text.markdown !== theirs.text.markdown
-  )
-    return {
-      unit: "words",
-      mine: mine.text.markdown,
-      theirs: theirs.text.markdown,
+  // A text block is compared by its characters as the slide shows them, so
+  // a marked word is a word of the text. Two versions that differ only in
+  // how the same characters are set have no words to mark.
+  if (mine.kind === "text" && theirs.kind === "text") {
+    const texts = {
+      unit: "words" as const,
+      mine: contentCharacters(mine.text.content),
+      theirs: contentCharacters(theirs.text.content),
     };
+    return texts.mine === texts.theirs ? null : texts;
+  }
   if (
     mine.kind === "diagram" &&
     theirs.kind === "diagram" &&

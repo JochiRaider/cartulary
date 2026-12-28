@@ -891,6 +891,29 @@ test("Symbols, arrows, emoji and a character no deck font holds draw from the de
     title: "Symbols",
     document: content,
   });
+  // The deck's eleven font files in the web build, and every request for
+  // one from here on, by the frame that made it.
+  const deckFontFiles = [
+    "adobe-notdef/AND-Regular.otf",
+    "liberation/LiberationMono-Bold.ttf",
+    "liberation/LiberationMono-Regular.ttf",
+    "liberation/LiberationSans-Bold.ttf",
+    "liberation/LiberationSans-BoldItalic.ttf",
+    "liberation/LiberationSans-Italic.ttf",
+    "liberation/LiberationSans-Regular.ttf",
+    "noto-emoji/NotoEmoji-wght.ttf",
+    "noto-sans-math/NotoSansMath-Regular.ttf",
+    "noto-sans-symbols-2/NotoSansSymbols2-Regular.ttf",
+    "noto-sans-symbols/NotoSansSymbols-Regular.ttf",
+  ];
+  const fontRequests: { file: string; byPage: boolean }[] = [];
+  page.on("request", (request) => {
+    const file = /\/assets\/fonts\/(.+\.(?:ttf|otf))$/.exec(
+      new URL(request.url()).pathname,
+    )?.[1];
+    if (file)
+      fontRequests.push({ file, byPage: request.frame() === page.mainFrame() });
+  });
   await enter(page, incidentId, deck);
   await selectSlide(page, "s_symbols");
   const canvas = slideOnCanvas(page);
@@ -954,8 +977,9 @@ test("Symbols, arrows, emoji and a character no deck font holds draw from the de
   await expectDeckFonts(canvas);
 
   // The frame that measured the diagram holds the sans family's nine files as
-  // 24 faces, read once from its own document, and gives the labels the
-  // widths the page gives them.
+  // 24 faces, made from the bytes the page sent it: its document holds its
+  // one script and no font. It gives the labels the widths the page gives
+  // them.
   const frame = page
     .frames()
     .find(
@@ -974,15 +998,82 @@ test("Symbols, arrows, emoji and a character no deck font holds draw from the de
   expect(
     await frame.evaluate(() => ({
       faces: [...document.fonts].map((face) => face.status),
-      kept: document.querySelectorAll("script[data-deck-font]").length,
+      scripts: document.scripts.length,
+      styles: document.querySelectorAll("style, link").length,
     })),
   ).toEqual({
     faces: Array.from({ length: 24 }, () => "loaded"),
-    kept: 0,
+    scripts: 1,
+    styles: 0,
   });
   const inFrame = await frame.evaluate(widthOf, measured);
   expect(inFrame).toBeGreaterThan(0);
   expect(inFrame).toBe(await page.evaluate(widthOf, measured));
+
+  // A frame draws nothing without the deck's fonts. A second frame is asked
+  // for a diagram before it is sent any file, and is then sent nine files
+  // that are no font. It refuses the diagram: it waited for its fonts, and
+  // it drew with no font of the machine.
+  const unfonted = await page.evaluate(
+    async ({ url, files }) => {
+      const element = document.createElement("iframe");
+      element.setAttribute("sandbox", "allow-scripts");
+      element.style.cssText = "position:fixed;width:0;height:0;border:0";
+      element.src = url;
+      const next = (accept: (data: unknown) => boolean) =>
+        new Promise<unknown>((resolve) => {
+          const listen = (event: MessageEvent) => {
+            if (event.source !== element.contentWindow || !accept(event.data))
+              return;
+            removeEventListener("message", listen);
+            resolve(event.data);
+          };
+          addEventListener("message", listen);
+        });
+      const ready = next((data) => data === "cartulary.diagram_frame.ready");
+      document.body.append(element);
+      await ready;
+      const answer = next(
+        (data) => (data as { request?: unknown } | null)?.request === 1,
+      );
+      element.contentWindow?.postMessage(
+        {
+          request: 1,
+          blockID: "b_unfonted",
+          body: {
+            mermaid: "flowchart LR\n  Mailbox --> Workstation",
+            positions: [],
+            reveals: [],
+            dimmed_boxes: [],
+          },
+        },
+        "*",
+      );
+      element.contentWindow?.postMessage(
+        {
+          fonts: Object.fromEntries(
+            files.map((file) => [file, new ArrayBuffer(16)]),
+          ),
+        },
+        "*",
+      );
+      const answered = await answer;
+      element.remove();
+      return answered;
+    },
+    {
+      url: "/assets/report-builder/diagram-frame.html",
+      files: deckFontFiles.filter((file) => !file.includes("Mono")),
+    },
+  );
+  expect(unfonted).toEqual({
+    request: 1,
+    result: {
+      ok: false,
+      fault: { reason: "diagram_conversion_refused", construct: null },
+    },
+    line: null,
+  });
 
   const frames = await present(page, content, [1], {
     pictures: true,
@@ -1002,6 +1093,14 @@ test("Symbols, arrows, emoji and a character no deck font holds draw from the de
     "NotoSansSymbols2-Regular",
   ]);
   await checkPdfAlignment(testInfo, "symbols", "slides", pdf, frames);
+
+  // The page read each of the deck's eleven font files once, for its own
+  // faces and for the frame's, and no frame asked for one.
+  expect(
+    fontRequests
+      .map(({ file, byPage }) => `${byPage ? "page" : "frame"} ${file}`)
+      .sort(),
+  ).toEqual(deckFontFiles.map((file) => `page ${file}`));
 });
 
 test("Copy slide and dim the rest preserves the original story map and dims every unselected part", async ({
@@ -1030,12 +1129,12 @@ test("A malformed seventh diagram names its slide and hostile text stays inert i
   test.setTimeout(300_000);
   const { cases } = expectations(corpus);
   const { incidentId } = await seedIncident(page, corpus, "story", {});
-  const broken = readDeckFile(corpus, "cases/broken-slide-7.v2.json");
+  const broken = readDeckFile(corpus, "cases/broken-slide-7.v3.json");
   const bad = await seedDeck(page, incidentId, {
     title: "Diagram review",
     document: broken,
   });
-  const literal = readDeckFile(corpus, "cases/hostile-text.v2.json");
+  const literal = readDeckFile(corpus, "cases/hostile-text.v3.json");
   const text = await seedDeck(page, incidentId, {
     title: "Text review",
     document: literal,
@@ -1115,7 +1214,7 @@ test("Viewers can present and download while only editors manage past exports af
   const { walkthrough: w } = expectations(corpus);
   const active = await seedDeck(owner, incidentId, {
     title: "Still active",
-    document: readDeckFile(corpus, "cases/hostile-text.v2.json"),
+    document: readDeckFile(corpus, "cases/hostile-text.v3.json"),
   });
   const login = async (role: "editor" | "viewer") => {
     const email = uniqueEmail("briefing-" + role),

@@ -13,6 +13,7 @@ import type {
 } from "@cartulary/slide-kit";
 import { deckSchemaID } from "@cartulary/slide-kit";
 import { blankSlide, type IdSource, withFreshIDs } from "./deckEdits";
+import { readTyped } from "./slideText";
 
 export const starterNames = [
   "full_map",
@@ -42,13 +43,11 @@ const common = (height: number | null) => ({
   dimmed: false,
   sources: [],
 });
-const text = (
-  markdown: string,
-  size: "small" | "normal" = "normal",
-): Block => ({
+// A starter's text is written as it would be typed in a text block's box.
+const text = (typed: string, size: "small" | "normal" = "normal"): Block => ({
   ...common(null),
   kind: "text",
-  text: { markdown, size },
+  text: { content: readTyped(typed), size },
   diagram: null,
   image: null,
 });

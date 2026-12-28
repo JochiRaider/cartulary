@@ -12,6 +12,7 @@ import type { ObservationClock } from "../../services/asyncObservation";
 import type { DeckResource } from "../../services/reportCompositionClient";
 import type { RecoveryStorage } from "../recoveryStorage";
 import type { EditResult, IdSource } from "./deckEdits";
+import { readTyped, writeTyped } from "./slideText";
 
 /** Predictable IDs: s_t1, b_t2, … */
 export function counterIds(): IdSource {
@@ -22,17 +23,22 @@ export function counterIds(): IdSource {
   };
 }
 
-export const text = (blockId: string, markdown = ""): Block => ({
+/** A text block whose content is what `typed` means in the canvas text box. */
+export const text = (blockId: string, typed = ""): Block => ({
   block_id: blockId,
   kind: "text",
   height: null,
   step: 0,
   dimmed: false,
   sources: [],
-  text: { markdown, size: "normal" },
+  text: { content: readTyped(typed), size: "normal" },
   diagram: null,
   image: null,
 });
+
+/** A text block's content as the canvas text box writes it. */
+export const typedOf = (block: Block | undefined) =>
+  block?.text ? writeTyped(block.text.content) : undefined;
 
 export const image = (blockId: string, evidenceRecordId: string): Block => ({
   block_id: blockId,

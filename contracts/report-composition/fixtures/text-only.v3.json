@@ -1,0 +1,276 @@
+{
+  "schema_id": "cartulary.report_composition.v3",
+  "slides": [
+    {
+      "notes": "Nothing on this slide is a diagram or an image.",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b_changed",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "blue",
+                            "text": "COMPLETED    /    ACCOUNTS"
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "bold",
+                              "text": "Account controls"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "items": [
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "Removed j.doe’s admin rights"
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "Reset "
+                              },
+                              {
+                                "kind": "bold",
+                                "text": "214 passwords"
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "Enabled number matching for MFA"
+                              }
+                            ],
+                            "marker": ""
+                          }
+                        ],
+                        "kind": "list",
+                        "ordered": false
+                      },
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "blue",
+                            "text": "COMPLETED    /    NETWORK"
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "bold",
+                              "text": "VPN access and IP blocking"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "items": [
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "Limited VPN access to managed laptops"
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "Blocked "
+                              },
+                              {
+                                "kind": "code",
+                                "text": "203.0.113.0/24"
+                              }
+                            ],
+                            "marker": ""
+                          }
+                        ],
+                        "kind": "list",
+                        "ordered": false
+                      },
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "navy",
+                            "text": "DETECTION    /    BEACON RULE"
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "code",
+                        "text": "rule beacon_60s:\n  same host, same domain, every 60 s, 6 h"
+                      }
+                    ],
+                    "size": "large"
+                  }
+                }
+              ],
+              "width": 6
+            },
+            {
+              "blocks": [
+                {
+                  "block_id": "b_next",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "red",
+                            "text": "OPEN    /    INVESTIGATION"
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "bold",
+                              "text": "Three items remain"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "items": [
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "Backup logs are missing for "
+                              },
+                              {
+                                "kind": "bold",
+                                "text": "3 November"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "."
+                              }
+                            ],
+                            "marker": "1."
+                          },
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "The cloud provider has not responded."
+                              }
+                            ],
+                            "marker": "2."
+                          },
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "Did "
+                              },
+                              {
+                                "kind": "italic",
+                                "text": "other"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": " laptops receive the email?"
+                              }
+                            ],
+                            "marker": "3."
+                          }
+                        ],
+                        "kind": "list",
+                        "ordered": true
+                      },
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "navy",
+                            "text": "REFERENCE    /    LITERAL TEXT"
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "bold",
+                              "text": "Shown as typed"
+                            }
+                          ],
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "<b>not bold</b> {{ notVue }}"
+                            }
+                          ],
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "https://example.invalid/report"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
+                    "size": "large"
+                  }
+                }
+              ],
+              "width": 6
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s_text",
+      "title": "Access changes and open questions"
+    }
+  ]
+}

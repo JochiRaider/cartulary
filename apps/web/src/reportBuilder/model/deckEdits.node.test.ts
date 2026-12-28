@@ -48,8 +48,9 @@ import {
   setRowHeight,
   setSlideNotes,
   setSlideTitle,
-  setTextMarkdown,
+  setTextContent,
   setTextSize,
+  setTypedText,
   textContent,
 } from "./deckEdits";
 import {
@@ -63,6 +64,7 @@ import {
   refused,
   slide,
   text,
+  typedOf,
 } from "./deckModelTestSupport";
 
 const evidence = "5b0c6f8e-2a41-4d7e-9f3a-0c1d2e3f4a51";
@@ -102,7 +104,7 @@ describe("slide edits", () => {
     const copy = document.slides[1];
     expect(copy?.slide_id).toBe("s_t1");
     expect(blocksOf(document, 1)).toEqual([[["b_t2", "b_t3"], ["b_t4"]]]);
-    expect(copy?.rows[0]?.columns[0]?.blocks[0]?.text?.markdown).toBe("first");
+    expect(typedOf(copy?.rows[0]?.columns[0]?.blocks[0])).toBe("first");
     expect(deckIDs(document).size).toBe(10);
   });
 
@@ -349,7 +351,9 @@ describe("block edits", () => {
         document,
         "s_one",
         { row: 0, column: 0, index: 1 },
-        textContent("x"),
+        textContent([
+          { kind: "paragraph", lines: [[{ kind: "plain", text: "x" }]] },
+        ]),
         ids,
       ),
     );
@@ -464,27 +468,79 @@ describe("block edits", () => {
     expect(refused(setBlockHeight(sample(), "b_a", 0)).kind).toBe("invalid");
   });
 
-  it("sets text markdown up to 5,000 characters and its size", () => {
-    const markdown = `- one\n\t- two\n${"€".repeat(deckLimits.markdown - 13)}`;
-    const document = accepted(setTextMarkdown(sample(), "b_a", markdown));
+  it("sets typed text up to 5,000 characters and its size", () => {
+    // The marks typed are no part of the text: the list's `- ` is not
+    // counted, and the tab and the second `- ` are characters of a line.
+    const filler = "€".repeat(deckLimits.textCharacters - 9);
+    const typed = `- one\n\t- two\n${filler}`;
+    const document = accepted(setTypedText(sample(), "b_a", typed));
     expect(document.slides[0]?.rows[0]?.columns[0]?.blocks[0]?.text).toEqual({
-      markdown,
+      content: [
+        {
+          kind: "list",
+          ordered: false,
+          items: [{ marker: "", content: [{ kind: "plain", text: "one" }] }],
+        },
+        {
+          kind: "paragraph",
+          lines: [
+            [{ kind: "plain", text: "\t- two" }],
+            [{ kind: "plain", text: filler }],
+          ],
+        },
+      ],
       size: "normal",
     });
-    expect(refused(setTextMarkdown(sample(), "b_a", `${markdown}x`))).toEqual({
+    expect(refused(setTypedText(sample(), "b_a", `${typed}x`))).toEqual({
       kind: "limit",
       message: "A text block holds at most 5,000 characters.",
     });
-    expect(refused(setTextMarkdown(sample(), "b_a", "a\u0000")).kind).toBe(
+    // A list item is two parts with its text, and the list one more.
+    const items = (count: number) => "- a\n".repeat(count).trimEnd();
+    const most = (deckLimits.textParts - 1) / 2;
+    expect(setTypedText(sample(), "b_a", items(Math.floor(most))).ok).toBe(
+      true,
+    );
+    expect(
+      refused(setTypedText(sample(), "b_a", items(Math.floor(most) + 1))),
+    ).toEqual({
+      kind: "limit",
+      message:
+        "A text block holds at most 2,000 lines, list items and runs of text.",
+    });
+    expect(refused(setTypedText(sample(), "b_a", "a\u0000")).kind).toBe(
       "invalid",
     );
+    expect(refused(setTypedText(sample(), "b_a", "a\rb")).kind).toBe("invalid");
+    expect(refused(setTypedText(sample(), "b_a", "a\ud800")).kind).toBe(
+      "invalid",
+    );
+    // Content that was not typed is stored as given, within the same limits.
+    const given = [
+      {
+        kind: "paragraph" as const,
+        lines: [[{ kind: "plain" as const, text: "**not bold**" }]],
+      },
+    ];
+    expect(
+      accepted(setTextContent(sample(), "b_a", given)).slides[0]?.rows[0]
+        ?.columns[0]?.blocks[0]?.text?.content,
+    ).toEqual(given);
+    expect(
+      refused(
+        setTextContent(sample(), "b_a", [
+          {
+            kind: "code",
+            text: "x".repeat(deckLimits.textCharacters + 1),
+          },
+        ]),
+      ).kind,
+    ).toBe("limit");
     expect(
       accepted(setTextSize(sample(), "b_a", "large")).slides[0]?.rows[0]
         ?.columns[0]?.blocks[0]?.text?.size,
     ).toBe("large");
-    expect(refused(setTextMarkdown(sample(), "b_img", "x")).kind).toBe(
-      "invalid",
-    );
+    expect(refused(setTypedText(sample(), "b_img", "x")).kind).toBe("invalid");
   });
 
   it("sets Mermaid text up to 64 KiB of UTF-8", () => {
@@ -775,7 +831,7 @@ describe("whole-document admission", () => {
       })),
     );
     expectServerAccepts(document);
-    const markdown = "€".repeat(deckLimits.markdown);
+    const typed = "€".repeat(deckLimits.textCharacters);
     let last: DeckDocument = document;
     let refusal = null;
     for (
@@ -783,10 +839,10 @@ describe("whole-document admission", () => {
       index < deckLimits.slides * 2 && refusal === null;
       index += 1
     ) {
-      const result = setTextMarkdown(
+      const result = setTypedText(
         document,
         `b_${Math.floor(index / 2)}_${index % 2}`,
-        markdown,
+        typed,
       );
       if (result.ok) document = result.document;
       else refusal = result.refusal;

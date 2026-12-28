@@ -17,6 +17,7 @@ availability live in [extensions](../extensions/README.md).
 | [clientTransactionId.ts](clientTransactionId.ts) | Secure prefixed client transaction ID generation using Web Crypto UUIDs or RFC 4122 v4 fallback formatting. |
 | [commonJobContract.ts](commonJobContract.ts) | Shared common-job validation, terminal-state classification, and non-regression checks. `commonJobFailureText` is what a failed Job says of itself in every panel that shows one: its summary's own message, as far as any server text is shown, and whether sending the request again can help. |
 | [httpTransport.ts](httpTransport.ts) | Same-origin JSON and multipart transport mechanics for credentials, CSRF, cancellation, parsing, optional runtime decoding, and sanitized contract failures. |
+| [deckFontFiles.ts](deckFontFiles.ts) | Reads the report deck's vendored font files from the web build, each requested once for a reader's life, for the builder page's faces and its diagram frame's. |
 | [evidenceImageCatalog.ts](evidenceImageCatalog.ts) | The incident's evidence as the report builder's screenshot picker lists it: Evidence view pages completed with preview metadata, checked page by page. |
 | [evidencePreviewClient.ts](evidencePreviewClient.ts) | Evidence preview handles for one record and their redemption into the file's bytes, with Evidence's refusal reasons. |
 | [incidentRecordCatalog.ts](incidentRecordCatalog.ts) | The incident's records as the report builder's Incident panel finds them: one workbook view per kind, searched with its text predicate and read back by ID with its record-ID predicate, with each copied field's text; refused pages are not shown. |
@@ -39,6 +40,7 @@ availability live in [extensions](../extensions/README.md).
 | --- | --- |
 | [browserApi.test.ts](browserApi.test.ts) | Tests for browser API base/path helpers and operation-contract public-error decoding. |
 | [clientTransactionId.node.test.ts](clientTransactionId.node.test.ts) | Tests that browser mutation IDs use secure entropy rather than clocks or insecure randomness, plus platform UUID use, secure-random fallback formatting, prefixes, and unavailable-crypto failure. |
+| [deckFontFiles.node.test.ts](deckFontFiles.node.test.ts) | Tests that a deck font file is requested once and answered with the same bytes, and that a failed read stays the file's answer. |
 | [evidenceImageCatalog.test.ts](evidenceImageCatalog.test.ts) | Tests view paging with metadata in order, empty pages, access refusals, and pages refused for another incident, repeated records, broken paging or mismatched metadata. |
 | [evidencePreviewClient.test.ts](evidencePreviewClient.test.ts) | Tests handle issue and redemption, refusal reasons, foreign records and links, and network failures. |
 | [incidentRecordCatalog.test.ts](incidentRecordCatalog.test.ts) | Tests text search per kind, unfiltered lists, reads by ID with the predicate's limit, and refused pages, sessions and incidents. |

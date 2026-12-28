@@ -88,9 +88,36 @@ func TestCompositionDocumentBounds_Unit(t *testing.T) {
 			slide.Notes = strings.Repeat("\U0001F4DD", n)
 			return boundDeck(slide)
 		}, 10000, "document.slides[0].notes"},
-		{"markdown", func(n int) Deck {
+		{"text characters in one run", func(n int) Deck {
 			return boundDeck(boundSlide("s", boundText("b", strings.Repeat("ß", n))))
-		}, 5000, firstBlock + ".text.markdown"},
+		}, 5000, firstBlock + ".text.content"},
+		{"text characters across every text and marker", func(n int) Deck {
+			// A marker, a badge, a code block and a segment count like a run.
+			block := boundText("b", "")
+			block.Text.Content = []TextNode{
+				List{Kind: TextNodeList, Ordered: true, Items: []ListItem{{Marker: "12.", Content: []InlineItem{
+					ColoredItem{Kind: InlineBadge, Text: "ab", Color: "red"},
+				}}}},
+				CodeBlock{Kind: TextNodeCode, Text: "\U0001F4DD\n"},
+				Strip{Kind: TextNodeStrip, Segments: []StripSegment{{Text: "abc", Color: "grey"}}},
+				Paragraph{Kind: TextNodeParagraph, Lines: [][]InlineItem{{Run{Kind: InlinePlain, Text: strings.Repeat("a", n-10)}}}},
+			}
+			return boundDeck(boundSlide("s", block))
+		}, 5000, firstBlock + ".text.content"},
+		{"text parts", func(n int) Deck {
+			// A list is one part and each of its items another; a paragraph
+			// is one part, its line a second and the line's run a third.
+			block := boundText("b", "")
+			items := make([]ListItem, n-4)
+			for i := range items {
+				items[i] = ListItem{Content: []InlineItem{}}
+			}
+			block.Text.Content = []TextNode{
+				List{Kind: TextNodeList, Items: items},
+				Paragraph{Kind: TextNodeParagraph, Lines: [][]InlineItem{{Run{Kind: InlinePlain, Text: "a"}}}},
+			}
+			return boundDeck(boundSlide("s", block))
+		}, 2000, firstBlock + ".text.content"},
 		{"diagram text in bytes", func(n int) Deck {
 			// 65,536 bytes are 32,768 two-byte scalar values.
 			mermaid := strings.Repeat("é", n/2) + strings.Repeat("a", n%2)
@@ -156,7 +183,7 @@ func TestCompositionDocumentBounds_Unit(t *testing.T) {
 
 	// A save checks structure before limits (REQ-RC-170): a malformed member
 	// after an excess is reported, not the excess.
-	deck := boundDeck(boundSlide("s", boundText("b", strings.Repeat("a", maxMarkdown+1))))
+	deck := boundDeck(boundSlide("s", boundText("b", strings.Repeat("a", maxTextCharacters+1))))
 	document := boundDecoded(t, deck).(map[string]any)
 	objectAt(t, document, "slides.0")["notes"] = nil
 	_, err := admitted(document)
@@ -222,8 +249,13 @@ func boundRow() Row {
 	return Row{Columns: []Column{{Width: 12, Blocks: []Block{}}}}
 }
 
-func boundText(id string, markdown string) Block {
-	return Block{BlockID: id, Kind: BlockKindText, Sources: []Source{}, Text: &TextBody{Markdown: markdown, Size: "normal"}}
+// boundText is a text block of one line of text, or of no text.
+func boundText(id string, line string) Block {
+	content := []TextNode{}
+	if line != "" {
+		content = append(content, Paragraph{Kind: TextNodeParagraph, Lines: [][]InlineItem{{Run{Kind: InlinePlain, Text: line}}}})
+	}
+	return Block{BlockID: id, Kind: BlockKindText, Sources: []Source{}, Text: &TextBody{Content: content, Size: "normal"}}
 }
 
 func boundDiagram(id string, mermaid string) Block {

@@ -11,13 +11,14 @@ import {
   editFlowchart,
   type Flowchart,
   type FlowchartEdit,
+  type ListItem,
   newArrowId,
   newBoxId,
   printFlowchart,
   readFlowchart,
   type Slide,
   type Source,
-  scalarCount,
+  textSize,
 } from "@cartulary/slide-kit";
 
 import {
@@ -28,6 +29,7 @@ import { sha256Hex } from "../model/sha256";
 import {
   labelLine,
   recordCopy,
+  recordLine,
   recordName,
   recordSources,
 } from "./recordInsertion";
@@ -199,22 +201,35 @@ export async function draftEventMap(
       });
   }
 
-  // The key: each event on its own numbered line, as the Incident panel
-  // inserts it as text, continuing in the next block past a block's limit.
-  const keys: { lines: string[]; sources: Source[] }[] = [];
+  // The key: each event as one numbered item, as the Incident panel copies
+  // it, continuing in the next block past a block's limit.
+  const keys: { items: ListItem[]; sources: Source[] }[] = [];
+  const fits = (items: readonly ListItem[]) => {
+    const size = textSize([{ kind: "list", ordered: true, items }]);
+    return (
+      size.characters <= deckLimits.textCharacters &&
+      size.parts <= deckLimits.textParts
+    );
+  };
   for (const [index, event] of ordered.entries()) {
     const copy = recordCopy(event);
-    const line = `${index + 1}. ${copy.markdown ?? recordName(event)}`;
+    const item: ListItem = {
+      marker: `${index + 1}.`,
+      content:
+        copy.content === null
+          ? [{ kind: "plain", text: recordName(event) }]
+          : recordLine(event),
+    };
     const entries = await recordSources(event.recordId, copy.copied, null);
     const last = keys.at(-1);
     if (
       last !== undefined &&
-      scalarCount([...last.lines, line].join("\n")) <= deckLimits.markdown &&
+      fits([...last.items, item]) &&
       last.sources.length + entries.length <= deckLimits.sources
     ) {
-      last.lines.push(line);
+      last.items.push(item);
       last.sources.push(...entries);
-    } else keys.push({ lines: [line], sources: [...entries] });
+    } else keys.push({ items: [item], sources: [...entries] });
   }
 
   const common = { height: null, step: 0, dimmed: false } as const;
@@ -261,7 +276,9 @@ export async function draftEventMap(
                 sources: key.sources,
                 kind: "text" as const,
                 text: {
-                  markdown: key.lines.join("\n"),
+                  content: [
+                    { kind: "list" as const, ordered: true, items: key.items },
+                  ],
                   size: "small" as const,
                 },
                 diagram: null,

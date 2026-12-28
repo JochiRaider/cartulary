@@ -10,7 +10,10 @@ const (
 	maxStep           = 20
 	maxSlideTitle     = 200   // scalar values
 	maxNotes          = 10000 // scalar values
-	maxMarkdown       = 5000  // scalar values
+	maxTextCharacters = 5000  // scalar values of a text block's text and markers
+	maxTextParts      = 2000  // text nodes, lines, list items, segments and inline items
+	maxItemText       = 200   // scalar values of a badge, a swatch or a strip segment
+	maxListMarker     = 16    // scalar values
 	maxMermaidBytes   = 64 * 1024
 	maxPositions      = 500
 	maxMarks          = 50
@@ -82,8 +85,15 @@ func blockLimits(block Block, path string) *rejection {
 	}
 	switch {
 	case block.Text != nil:
-		if scalarCount(block.Text.Markdown) > maxMarkdown {
-			return limitRejection(path+".text.markdown", maxMarkdown)
+		var count textCount
+		for _, node := range block.Text.Content {
+			node.size(&count)
+		}
+		if count.characters > maxTextCharacters {
+			return limitRejection(path+".text.content", maxTextCharacters)
+		}
+		if count.parts > maxTextParts {
+			return limitRejection(path+".text.content", maxTextParts)
 		}
 	case block.Diagram != nil:
 		diagramPath := path + ".diagram"
@@ -123,3 +133,46 @@ func markLimits(marks []Mark, path string) *rejection {
 	}
 	return nil
 }
+
+// textCount is what Table 13-A counts in a text block.
+type textCount struct {
+	characters int
+	parts      int
+}
+
+func (count *textCount) inline(items []InlineItem) {
+	count.parts += len(items)
+	for _, item := range items {
+		count.characters += item.characters()
+	}
+}
+
+func (node Paragraph) size(count *textCount) {
+	count.parts += 1 + len(node.Lines)
+	for _, line := range node.Lines {
+		count.inline(line)
+	}
+}
+
+func (node CodeBlock) size(count *textCount) {
+	count.parts++
+	count.characters += scalarCount(node.Text)
+}
+
+func (node List) size(count *textCount) {
+	count.parts += 1 + len(node.Items)
+	for _, item := range node.Items {
+		count.characters += scalarCount(item.Marker)
+		count.inline(item.Content)
+	}
+}
+
+func (node Strip) size(count *textCount) {
+	count.parts += 1 + len(node.Segments)
+	for _, segment := range node.Segments {
+		count.characters += scalarCount(segment.Text)
+	}
+}
+
+func (item Run) characters() int         { return scalarCount(item.Text) }
+func (item ColoredItem) characters() int { return scalarCount(item.Text) }

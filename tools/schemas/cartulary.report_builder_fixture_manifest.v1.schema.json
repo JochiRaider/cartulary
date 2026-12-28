@@ -124,7 +124,7 @@
         "properties": {
           "logical_path": {
             "type": "string",
-            "pattern": "^[a-z-]+[.]v2[.]json$",
+            "pattern": "^[a-z-]+[.]v[0-9]+[.]json$",
             "maxLength": 160
           },
           "size_bytes": {

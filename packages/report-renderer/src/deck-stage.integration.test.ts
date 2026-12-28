@@ -106,7 +106,7 @@ async function fixture(name: string): Promise<Record<string, unknown>> {
     await readFile(
       new URL(
         //cartulary:reads contracts/report-composition/fixtures
-        `../../../contracts/report-composition/fixtures/${name}.v2.json`,
+        `../../../contracts/report-composition/fixtures/${name}.v3.json`,
         import.meta.url,
       ),
       "utf8",
@@ -302,7 +302,7 @@ const everyIcon = [
 
 // A deck of one slide for each diagram text, the diagram filling the slide.
 const diagramDeck = (texts: readonly string[]) => ({
-  schema_id: "cartulary.report_composition.v2",
+  schema_id: "cartulary.report_composition.v3",
   slides: texts.map((mermaid, index) => ({
     notes: "",
     rows: [
@@ -339,9 +339,9 @@ const diagramDeck = (texts: readonly string[]) => ({
   })),
 });
 
-// A deck of one slide that holds one text block.
-const textDeck = (title: string, markdown: string) => ({
-  schema_id: "cartulary.report_composition.v2",
+// A deck of one slide that holds one text block of the given content.
+const textDeck = (title: string, content: readonly object[]) => ({
+  schema_id: "cartulary.report_composition.v3",
   slides: [
     {
       notes: "",
@@ -359,7 +359,7 @@ const textDeck = (title: string, markdown: string) => ({
                   kind: "text",
                   sources: [],
                   step: 0,
-                  text: { markdown, size: "normal" },
+                  text: { content, size: "normal" },
                 },
               ],
               width: 12,
@@ -670,10 +670,22 @@ describe("deck stage in the installed renderer", () => {
   it("exports symbols, arrows and emoji in every text style from the installation's own font files, a character no file holds from the file of boxes, and the same page with and without variation selectors", async () => {
     const kit = await installed();
     const symbols = "\u2713 \u21d2 \u2691 \u{1f525} \u2139";
-    const styles = (text: string) =>
-      [`- ${text}`, `- **${text}**`, `- *${text}*`, `- \`${text}\``].join("\n");
-    const fontsOf = async (title: string, markdown: string) => {
-      const deck = textDeck(title, markdown);
+    // A bulleted list that holds the text once in each style.
+    const styles = (text: string) => [
+      {
+        items: ["plain", "bold", "italic", "code"].map((kind) => ({
+          content: [{ kind, text }],
+          marker: "",
+        })),
+        kind: "list",
+        ordered: false,
+      },
+    ];
+    const line = (text: string) => [
+      { kind: "paragraph", lines: [[{ kind: "plain", text }]] },
+    ];
+    const fontsOf = async (title: string, content: readonly object[]) => {
+      const deck = textDeck(title, content);
       const { result, pdf } = await runStage(kit, request(kit, deck, "slides"));
       if (result.outcome !== "rendered" || !pdf)
         throw new Error(JSON.stringify(result.refusal));
@@ -703,11 +715,11 @@ describe("deck stage in the installed renderer", () => {
     expect(boxes.fonts).toEqual(["AND-Regular", ...liberation].sort());
     const typed = await fontsOf(
       "\u26a0\ufe0f Findings",
-      "\u26a0\ufe0f next \u2139\ufe0e \u6f22\ufe00x",
+      line("\u26a0\ufe0f next \u2139\ufe0e \u6f22\ufe00x"),
     );
     const plain = await fontsOf(
       "\u26a0 Findings",
-      "\u26a0 next \u2139 \u6f22x",
+      line("\u26a0 next \u2139 \u6f22x"),
     );
     expect(typed.pages).toEqual(plain.pages);
     expect(typed.fonts).toEqual(plain.fonts);

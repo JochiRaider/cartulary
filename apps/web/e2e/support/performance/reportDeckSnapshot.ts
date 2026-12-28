@@ -95,5 +95,13 @@ export async function prepareReportDeckSnapshot(page: Page) {
     !text.text
   )
     throw new Error("Report builder typing deck differs from its fixture");
-  return { incidentId, compositionId, initialText: text.text.markdown };
+  // The fixture's text is one bulleted list of plain items, which the
+  // builder's text box shows as one "- " line for each item.
+  const [list, ...others] = text.text.content;
+  if (list?.kind !== "list" || list.ordered || others.length > 0)
+    throw new Error("Report builder typing deck differs from its fixture");
+  const initialText = list.items
+    .map((item) => "- " + item.content.map((part) => part.text).join(""))
+    .join("\n");
+  return { incidentId, compositionId, initialText };
 }

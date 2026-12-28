@@ -14,8 +14,21 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
   deckFontAsset,
-  deckFontBase,
+  deckFontSource,
 } from "../test-support/deck-font-files.ts";
+import {
+  badge,
+  bold,
+  bullets,
+  code,
+  codeBlock,
+  italic,
+  numbered,
+  paragraph,
+  plain,
+  strip,
+  swatch,
+} from "../test-support/text.ts";
 import { ink, paper, slideText } from "./colors.ts";
 import { deckIconGlyphs, deckIconNames } from "./deck-icons.ts";
 import type { DiagramResult, MermaidEngine } from "./diagram.ts";
@@ -31,6 +44,7 @@ import type {
   ImageBlock,
   Slide,
   TextBlock,
+  TextNode,
 } from "./document.ts";
 import type { MermaidLayoutParts } from "./layout.ts";
 import {
@@ -75,7 +89,7 @@ globalThis.kit = {
   slide,
   fonts,
 };
-await fonts.installDeckFonts(document, { kind: "url", base: "${deckFontBase}" });
+await fonts.installDeckFonts(document, ${deckFontSource});
 document.body.dataset.ready = "true";
 </script>
 </body></html>`;
@@ -1512,8 +1526,8 @@ describe("slide kit drawing in Chromium", () => {
     const fixture = JSON.parse(
       await readFile(
         new URL(
-          //cartulary:reads contracts/report-composition/fixtures/full-map.v2.json
-          "../../../contracts/report-composition/fixtures/full-map.v2.json",
+          //cartulary:reads contracts/report-composition/fixtures/full-map.v3.json
+          "../../../contracts/report-composition/fixtures/full-map.v3.json",
           import.meta.url,
         ),
         "utf8",
@@ -1675,11 +1689,21 @@ describe("slide kit drawing in Chromium", () => {
       '<Tweet id="1" /> <v-click>later</v-click> <style>*{display:none}</style>',
       "[link](javascript:globalThis.ran=true) https://example.invalid/",
     ];
-    const markdown = [
-      ...hostile,
-      `- :badge[<b>1</b>]{.red} ${hostile[1]}`,
-      `**${hostile[0]}** \`${hostile[2]}\``,
-    ].join("\n");
+    // Every kind of text member holds markup: a line, a badge, a list item,
+    // a bold run, a code run, a marker, a code block and a strip segment.
+    const content: TextNode[] = [
+      paragraph(...hostile),
+      bullets([badge("<b>1</b>", "red"), plain(hostile[1] ?? "")]),
+      paragraph([bold(hostile[0] ?? ""), plain(" "), code(hostile[2] ?? "")]),
+      {
+        kind: "list",
+        ordered: true,
+        items: [{ marker: "<i>9.</i>", content: [italic("<u>slant</u>")] }],
+      },
+      codeBlock("<pre>{{ fenced }}</pre>"),
+      strip(["<s>seg</s>", "grey"]),
+      paragraph([swatch("<em>key</em>", "blue")]),
+    ];
     const slide: Slide = {
       slide_id: "s_hostile",
       title: hostile[3] ?? "",
@@ -1698,7 +1722,7 @@ describe("slide kit drawing in Chromium", () => {
                   dimmed: false,
                   height: null,
                   sources: [],
-                  text: { markdown, size: "normal" },
+                  text: { content, size: "normal" },
                   diagram: null,
                   image: null,
                 },
@@ -1807,7 +1831,15 @@ describe("slide kit drawing in Chromium", () => {
       expect(dialogs).toBe(0);
       expect(outside).toEqual([]);
       for (const line of hostile) expect(drawn.text).toContain(line);
-      expect(drawn.text).toContain("<b>1</b>");
+      for (const member of [
+        "<b>1</b>",
+        "<i>9.</i>",
+        "<u>slant</u>",
+        "<pre>{{ fenced }}</pre>",
+        "<s>seg</s>",
+        "<em>key</em>",
+      ])
+        expect(drawn.text).toContain(member);
       expect(drawn.text).not.toContain("Speaker notes");
       // An image's alternative text, caption, badge and label are characters
       // too, and its one picture is the kit's own copy of the bytes.
@@ -1824,7 +1856,9 @@ describe("slide kit drawing in Chromium", () => {
           "br",
           "span",
           "strong",
+          "em",
           "code",
+          "pre",
           "img",
           "svg",
         ]),
@@ -1853,10 +1887,9 @@ describe("slide kit drawing in Chromium", () => {
       height: null,
       sources: [],
       text: {
-        markdown: Array.from(
-          { length: lines },
-          (_, i) => `${i + 1}. Timed event`,
-        ).join("\n"),
+        content: [
+          numbered(1, ...Array.from({ length: lines }, () => "Timed event")),
+        ],
         size: "small",
       },
       diagram: null,
@@ -1927,7 +1960,7 @@ describe("slide kit drawing in Chromium", () => {
       dimmed,
       height: null,
       sources: [],
-      text: { markdown: block_id, size: "normal" },
+      text: { content: [paragraph(block_id)], size: "normal" },
       diagram: null,
       image: null,
     });
@@ -1981,7 +2014,7 @@ describe("slide kit drawing in Chromium", () => {
     const text = (
       block_id: string,
       step: number,
-      markdown: string,
+      ...content: TextNode[]
     ): TextBlock => ({
       block_id,
       kind: "text",
@@ -1989,7 +2022,7 @@ describe("slide kit drawing in Chromium", () => {
       dimmed: false,
       height: null,
       sources: [],
-      text: { markdown, size: "normal" },
+      text: { content, size: "normal" },
       diagram: null,
       image: null,
     });
@@ -2045,9 +2078,9 @@ describe("slide kit drawing in Chromium", () => {
             {
               width: 6,
               blocks: [
-                text("b_first", 0, "First"),
-                text("b_later", 1, "Later\n- one\n- two"),
-                text("b_last", 0, "Last"),
+                text("b_first", 0, paragraph("First")),
+                text("b_later", 1, paragraph("Later"), bullets("one", "two")),
+                text("b_last", 0, paragraph("Last")),
               ],
             },
             { width: 6, blocks: [picture] },
@@ -2156,32 +2189,35 @@ describe("slide kit drawing in Chromium", () => {
     // from each of the four files beyond Liberation, the last two from one.
     const symbols = "\u2713 \u21d2 \u2691 \u{1f525} \u2139";
     const picked = "\u26a0\ufe0f";
-    const markdown = [
-      `- ${symbols}`,
-      `- **${symbols}**`,
-      `- *${symbols}*`,
-      `- \`${symbols}\``,
-      // A Han character and an Arabic letter: no deck file draws either.
-      "- \u6f22 \u0633",
-      // A double bar: Liberation Sans holds it and Liberation Mono does not.
-      "- `\u6f22 \u2016`",
-      "- \u26a0\ufe0f next",
-      "- \u26a0 next",
-      "- \u6f22\ufe00x",
-      "- \u2139\ufe0e \u6f22\u{e0100}y",
-      // A warning sign as an emoji picker writes it, in every other place
-      // a text block draws text.
-      `- **${picked} bold** *${picked} slant* \`${picked} code\``,
-      `- :badge[${picked}]{.red} badge`,
-      "",
-      `Key :swatch[${picked} key]{.blue}`,
-      "",
-      `:seg[${picked} one]{.grey} :seg[two]{.red}`,
-      "",
-      "```",
-      `${picked} pre`,
-      "```",
-    ].join("\n");
+    const content: TextNode[] = [
+      bullets(
+        symbols,
+        [bold(symbols)],
+        [italic(symbols)],
+        [code(symbols)],
+        // A Han character and an Arabic letter: no deck file draws either.
+        "\u6f22 \u0633",
+        // A double bar: Liberation Sans holds it and Liberation Mono does not.
+        [code("\u6f22 \u2016")],
+        "\u26a0\ufe0f next",
+        "\u26a0 next",
+        "\u6f22\ufe00x",
+        "\u2139\ufe0e \u6f22\u{e0100}y",
+        // A warning sign as an emoji picker writes it, in every other place
+        // a text block draws text.
+        [
+          bold(`${picked} bold`),
+          plain(" "),
+          italic(`${picked} slant`),
+          plain(" "),
+          code(`${picked} code`),
+        ],
+        [badge(picked, "red"), plain("badge")],
+      ),
+      paragraph([plain("Key "), swatch(`${picked} key`, "blue")]),
+      strip([`${picked} one`, "grey"], ["two", "red"]),
+      codeBlock(`${picked} pre`),
+    ];
     // And in the three places an image block draws text.
     const picture: ImageBlock = {
       block_id: "b_shot",
@@ -2232,7 +2268,7 @@ describe("slide kit drawing in Chromium", () => {
                   dimmed: false,
                   height: null,
                   sources: [],
-                  text: { markdown, size: "normal" },
+                  text: { content, size: "normal" },
                   diagram: null,
                   image: null,
                 },
@@ -2387,7 +2423,7 @@ describe("slide kit drawing in Chromium", () => {
         );
       expect(texts.filter((text) => text === "\u26a0")).toHaveLength(2);
       // The slide was stored with selectors, and none is drawn anywhere.
-      expect(markdown).toMatch(/\p{Variation_Selector}/u);
+      expect(JSON.stringify(content)).toMatch(/\p{Variation_Selector}/u);
       expect(slide.title).toMatch(/\p{Variation_Selector}/u);
       for (const entry of drawn)
         expect(entry.text).not.toMatch(/\p{Variation_Selector}/u);

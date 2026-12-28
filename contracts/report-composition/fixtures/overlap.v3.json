@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.report_composition.v2",
+  "schema_id": "cartulary.report_composition.v3",
   "slides": [
     {
       "notes": "The domain activity includes reuse of an admin hash. The VPN cleanup ended at 18:00 on 4 November. Isolation began at 05:00 on 7 November, after encryption had started on the VM hosts.",
@@ -18,7 +18,25 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[02–07 NOV 2026    /    INCIDENT TIMELINE]{.navy} :seg[04 NOV   18:00    /    VPN CLEANUP ENDED]{.blue} :seg[07 NOV   05:00    /    ISOLATION STARTED]{.blue}",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "navy",
+                            "text": "02–07 NOV 2026    /    INCIDENT TIMELINE"
+                          },
+                          {
+                            "color": "blue",
+                            "text": "04 NOV   18:00    /    VPN CLEANUP ENDED"
+                          },
+                          {
+                            "color": "blue",
+                            "text": "07 NOV   05:00    /    ISOLATION STARTED"
+                          }
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },

@@ -57,7 +57,7 @@ async function fixture(name: string): Promise<string> {
   const text = await readFile(
     new URL(
       //cartulary:reads contracts/report-composition/fixtures
-      `../../../contracts/report-composition/fixtures/${name}.v2.json`,
+      `../../../contracts/report-composition/fixtures/${name}.v3.json`,
       import.meta.url,
     ),
     "utf8",
@@ -385,7 +385,7 @@ describe("deck stage admission", () => {
       { slideIndex: 0, step: 1 },
     ]);
     const invalidDocument = JSON.stringify({
-      schema_id: "cartulary.report_composition.v2",
+      schema_id: "cartulary.report_composition.v3",
       slides: [],
       notes: "",
     });

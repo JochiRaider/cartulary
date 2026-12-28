@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
   deckFontAsset,
-  deckFontBase,
+  deckFontSource,
 } from "../test-support/deck-font-files.ts";
 import type { DiagramResult } from "./diagram.ts";
 import type { Block, DiagramBody, Slide } from "./document.ts";
@@ -32,7 +32,7 @@ import * as dagre from "/mermaid/chunks/mermaid.esm/dagre-WMVPSHVI.mjs";
 import { createDiagramDrawer } from "/kit/diagram.ts";
 import { admitDeckSVG } from "/kit/admit-svg.ts";
 import { installDeckFonts } from "/kit/fonts.ts";
-await installDeckFonts(document, { kind: "url", base: "${deckFontBase}" });
+await installDeckFonts(document, ${deckFontSource});
 const drawer = createDiagramDrawer(document, mermaid, {
   clusterDb: common.clusterDb,
   createCommonLayoutRenderer: common.createCommonLayoutRenderer,
@@ -125,8 +125,8 @@ describe("deck SVG admission in Chromium", () => {
     const fixture = JSON.parse(
       await readFile(
         new URL(
-          //cartulary:reads contracts/report-composition/fixtures/full-map.v2.json
-          "../../../contracts/report-composition/fixtures/full-map.v2.json",
+          //cartulary:reads contracts/report-composition/fixtures/full-map.v3.json
+          "../../../contracts/report-composition/fixtures/full-map.v3.json",
           import.meta.url,
         ),
         "utf8",

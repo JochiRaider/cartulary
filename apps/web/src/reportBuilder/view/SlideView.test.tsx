@@ -40,7 +40,15 @@ const slide: Slide = {
               step: 2,
               dimmed: false,
               sources: [],
-              text: { markdown: "Second step", size: "normal" },
+              text: {
+                content: [
+                  {
+                    kind: "paragraph",
+                    lines: [[{ kind: "plain", text: "Second step" }]],
+                  },
+                ],
+                size: "normal",
+              },
               diagram: null,
               image: null,
             },

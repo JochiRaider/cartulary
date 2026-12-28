@@ -52,6 +52,7 @@ import { recordDragType } from "../drawer/recordInsertion";
 import type { DeckEdit } from "../model/DeckController";
 import type { BlockPlace } from "../model/deckEdits";
 import { counterIds } from "../model/deckModelTestSupport";
+import { readTyped } from "../model/slideText";
 import { createSlideImageStore } from "../view/slideImageStore";
 import type { SlideImage } from "../view/slideImages";
 import type { SlideViewContext } from "../view/slideViewContext";
@@ -78,14 +79,14 @@ vi.mock("../view/slideImages", async (importOriginal) => ({
 
 const incidentId = "10000000-0000-4000-8000-000000000001";
 
-const text = (blockId: string, markdown: string, step = 0): Block => ({
+const text = (blockId: string, typed: string, step = 0): Block => ({
   block_id: blockId,
   kind: "text",
   height: null,
   step,
   dimmed: false,
   sources: [],
-  text: { markdown, size: "normal" },
+  text: { content: readTyped(typed), size: "normal" },
   diagram: null,
   image: null,
 });
@@ -526,7 +527,7 @@ describe("slide canvas", () => {
     expect(button.style.height).toBe("26px");
   });
 
-  it("selects a text block and edits its Markdown in place, keeping the text on Escape", async () => {
+  it("selects a text block and edits its text in place, keeping the text on Escape", async () => {
     const user = userEvent.setup();
     const { state, slide } = renderEditor(findings());
     await drawn();
@@ -540,7 +541,32 @@ describe("slide canvas", () => {
     await user.type(editor, " **one**");
     expect(state.changes).toBe(8);
     const first = slide().rows[0]?.columns[0]?.blocks[0];
-    expect(first?.kind === "text" && first.text.markdown).toBe("First **one**");
+    // The marks typed say what is meant, and are no part of what is stored.
+    expect(first?.kind === "text" && first.text.content).toEqual([
+      {
+        kind: "paragraph",
+        lines: [
+          [
+            { kind: "plain", text: "First " },
+            { kind: "bold", text: "one" },
+          ],
+        ],
+      },
+    ]);
+    expect((editor as HTMLInputElement).value).toBe("First **one**");
+    // A line break at the end means the same content: the box keeps it and
+    // nothing stored changes, until a word follows it.
+    await user.type(editor, "{Enter}");
+    expect((editor as HTMLInputElement).value).toBe("First **one**\n");
+    expect(state.changes).toBe(8);
+    await user.type(editor, "- x");
+    expect(state.changes).toBe(11);
+    const listed = slide().rows[0]?.columns[0]?.blocks[0];
+    expect(listed?.kind === "text" && listed.text.content[1]).toEqual({
+      kind: "list",
+      ordered: false,
+      items: [{ marker: "", content: [{ kind: "plain", text: "x" }] }],
+    });
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("textbox", { name: "Text" })).toBeNull();
     expect(document.activeElement).toBe(select("b_1"));
@@ -1004,13 +1030,17 @@ describe("slide canvas", () => {
     expect(state.selections.at(-1)).toBe(added?.block_id);
     await user.click(screen.getByTestId(reportBuilderTestId("block-add-text")));
     const typed = slide().rows[0]?.columns[1]?.blocks[2];
-    expect(typed).toMatchObject({ kind: "text", text: { markdown: "" } });
+    expect(typed).toMatchObject({ kind: "text", text: { content: [] } });
     expect(state.selections.at(-1)).toBe(typed?.block_id);
     const editor = screen.getByRole("textbox", { name: "Text" });
     expect(document.activeElement).toBe(editor);
     await user.type(editor, "New");
     expect(slide().rows[0]?.columns[1]?.blocks[2]).toMatchObject({
-      text: { markdown: "New" },
+      text: {
+        content: [
+          { kind: "paragraph", lines: [[{ kind: "plain", text: "New" }]] },
+        ],
+      },
     });
     await user.click(
       screen.getByTestId(reportBuilderTestId("block-add-image")),

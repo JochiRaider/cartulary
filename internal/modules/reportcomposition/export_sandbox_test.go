@@ -38,7 +38,7 @@ func TestCompositionExportInstalledSandbox_Integration(t *testing.T) {
 		}
 		images := sandboxImages(t, deck)
 		for _, pages := range []string{exportPagesSlides, exportPagesSteps} {
-			t.Run(strings.TrimSuffix(shared.name, ".v2.json")+"/"+pages, func(t *testing.T) {
+			t.Run(strings.TrimSuffix(shared.name, ".v3.json")+"/"+pages, func(t *testing.T) {
 				first, err := renderDeck(t.Context(), runtime, document, deck, pages, images)
 				if err != nil {
 					t.Fatalf("export: %v", err)
@@ -46,7 +46,7 @@ func TestCompositionExportInstalledSandbox_Integration(t *testing.T) {
 				if first.PageCount != expectedPages(deck, pages) {
 					t.Fatalf("pages = %d, want %d", first.PageCount, expectedPages(deck, pages))
 				}
-				if pages == exportPagesSteps && shared.name != "text-only.v2.json" {
+				if pages == exportPagesSteps && shared.name != "text-only.v3.json" {
 					return
 				}
 				second, err := renderDeck(t.Context(), runtime, document, deck, pages, images)
@@ -85,13 +85,13 @@ func TestCompositionExportInstalledSandbox_Integration(t *testing.T) {
 func sevenSlideDeck(mermaid string) string {
 	slides := make([]string, 0, 7)
 	for number := 1; number <= 7; number++ {
-		blocks := fmt.Sprintf(`{"block_id":"words%d","kind":"text","height":null,"step":0,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"markdown":"Slide %d","size":"normal"}}`, number, number)
+		blocks := fmt.Sprintf(`{"block_id":"words%d","kind":"text","height":null,"step":0,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"content":[{"kind":"paragraph","lines":[[{"kind":"plain","text":"Slide %d"}]]}],"size":"normal"}}`, number, number)
 		if number == 7 {
 			blocks += `,{"block_id":"flow7","kind":"diagram","height":1,"step":0,"dimmed":false,"sources":[],"text":null,"image":null,"diagram":{"mermaid":"` + mermaid + `","dimmed_boxes":[],"positions":[],"reveals":[],"marks":[]}}`
 		}
 		slides = append(slides, fmt.Sprintf(`{"slide_id":"slide%d","title":"Slide %d","notes":"Not printed.","rows":[{"height":null,"columns":[{"width":12,"blocks":[%s]}]}]}`, number, number, blocks))
 	}
-	return `{"schema_id":"cartulary.report_composition.v2","slides":[` + strings.Join(slides, ",") + `]}`
+	return `{"schema_id":"cartulary.report_composition.v3","slides":[` + strings.Join(slides, ",") + `]}`
 }
 
 // sandboxImages stands in for REQ-RC-124's pixels: one deterministic PNG per

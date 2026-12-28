@@ -31,9 +31,54 @@ export type Deck = GetReportCompositionResponse["data"];
 type DeckExport =
   ListReportCompositionExportsResponse["data"]["exports"][number];
 
-export const deckSchemaId = "cartulary.report_composition.v2";
+export const deckSchemaId = "cartulary.report_composition.v3";
 
-export function textBlock(blockId: string, markdown: string): DeckBlock {
+export type TextNode = NonNullable<DeckBlock["text"]>["content"][number];
+type Paragraph = Extract<TextNode, { kind: "paragraph" }>;
+type Strip = Extract<TextNode, { kind: "strip" }>;
+type Line = Paragraph["lines"][number];
+type InlineItem = Line[number];
+
+// Text content as a deck stores it. Nothing here reads a mark out of text:
+// a string is a line or an item of plain characters.
+export const plain = (text: string): InlineItem => ({ kind: "plain", text });
+export const bold = (text: string): InlineItem => ({ kind: "bold", text });
+export const italic = (text: string): InlineItem => ({ kind: "italic", text });
+export const code = (text: string): InlineItem => ({ kind: "code", text });
+
+const line = (text: string | Line): Line =>
+  typeof text === "string" ? [plain(text)] : text;
+
+/** One paragraph of the given lines. */
+export const paragraph = (
+  first: string | Line,
+  ...rest: (string | Line)[]
+): TextNode => ({ kind: "paragraph", lines: [line(first), ...rest.map(line)] });
+
+/** One bulleted list of the given items. */
+export function bullets(
+  first: string | Line,
+  ...rest: (string | Line)[]
+): TextNode {
+  const item = (text: string | Line) => ({ marker: "", content: line(text) });
+  return {
+    kind: "list",
+    ordered: false,
+    items: [item(first), ...rest.map(item)],
+  };
+}
+
+/** One strip of one segment. */
+export const strip = (
+  text: string,
+  color: Strip["segments"][number]["color"],
+): TextNode => ({ kind: "strip", segments: [{ text, color }] });
+
+/** A text block; a string is a paragraph of one plain line. */
+export function textBlock(
+  blockId: string,
+  ...content: (string | TextNode)[]
+): DeckBlock {
   return {
     block_id: blockId,
     kind: "text",
@@ -41,7 +86,12 @@ export function textBlock(blockId: string, markdown: string): DeckBlock {
     step: 0,
     dimmed: false,
     sources: [],
-    text: { markdown, size: "normal" },
+    text: {
+      content: content.map((node) =>
+        typeof node === "string" ? paragraph(node) : node,
+      ),
+      size: "normal",
+    },
     diagram: null,
     image: null,
   };

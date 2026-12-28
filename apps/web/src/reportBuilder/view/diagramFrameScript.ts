@@ -3,14 +3,13 @@
 // frame document's one inline script (vite.config.ts); the application never
 // imports it. The frame is sandboxed without its own origin and its policy
 // admits no request, so Mermaid draws where nothing can be fetched and nothing
-// of the application can be read. It draws one diagram at a time for its
-// parent page with the slide kit's drawer, the same drawer the export page
-// uses, and the page admits every drawing again before showing it.
+// of the application can be read. Its document holds no font: its parent page
+// sends it the deck font files it draws with. It draws one diagram at a time
+// for its parent page with the slide kit's drawer, the same drawer the export
+// page uses, and the page admits every drawing again before showing it.
 
 import {
   createDiagramDrawer,
-  deckFontFamily,
-  deckFontFiles,
   diagramRenderID,
   drawnText,
   installDeckFonts,
@@ -29,37 +28,36 @@ import {
 import mermaid from "mermaid/dist/mermaid.esm.mjs";
 
 import { diagramErrorLine } from "./diagramErrorLine";
-import { deckFontBytes } from "./diagramFrameFonts";
 import {
   type DiagramFrameReply,
   type DiagramFrameRequest,
+  diagramFrameFontFamilies,
   diagramFrameReady,
+  readDiagramFrameFonts,
   readDiagramFrameRequest,
 } from "./diagramFrameProtocol";
 
-// The frame document holds the files of the deck's sans family. Each one
-// the kit draws that family from is read first; the kit then declares their
-// faces, and text is measured only once they have loaded.
-const families = [deckFontFamily];
-const fonts = Promise.all(
-  deckFontFiles(families).map(
-    async (path) => [path, await deckFontBytes(document, path)] as const,
-  ),
-).then((files) => {
-  const held = new Map(files);
-  return installDeckFonts(
+// The parent page sends the files of the frame's families once, after the
+// frame says it is ready. The kit declares their faces from those bytes, and
+// text is measured only once they have loaded: a diagram asked for earlier
+// waits for them. The first files sent are the frame's fonts for its life.
+let takeFontFiles!: (files: ReadonlyMap<string, ArrayBuffer>) => void;
+const fonts = new Promise<ReadonlyMap<string, ArrayBuffer>>((resolve) => {
+  takeFontFiles = resolve;
+}).then((files) =>
+  installDeckFonts(
     document,
     {
       kind: "bytes",
       file: (path) => {
-        const bytes = held.get(path);
-        if (!bytes) throw new Error(`The frame read no deck font file ${path}`);
+        const bytes = files.get(path);
+        if (!bytes) throw new Error(`The frame was sent no font file ${path}`);
         return bytes;
       },
     },
-    families,
-  );
-});
+    diagramFrameFontFamilies,
+  ),
+);
 // A drawing that waits for the fonts answers for their failure.
 fonts.catch(() => undefined);
 const drawer = createDiagramDrawer(document, mermaid, {
@@ -110,6 +108,11 @@ async function draw({
 let queue: Promise<unknown> = Promise.resolve();
 addEventListener("message", (event) => {
   if (event.source !== parent) return;
+  const files = readDiagramFrameFonts(event.data);
+  if (files) {
+    takeFontFiles(files);
+    return;
+  }
   const request = readDiagramFrameRequest(event.data);
   if (!request) return;
   // Answer only the origin that asked.

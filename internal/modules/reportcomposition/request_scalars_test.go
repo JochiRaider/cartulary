@@ -70,9 +70,9 @@ func TestCompositionRequestScalars_Unit(t *testing.T) {
 	}
 	// A document member is checked as §15 says: its own path in field, and a
 	// limit as a limit.
-	tooLong := testDeckWith(textBlockJSON("b1", 0, strings.Repeat("a", maxMarkdown+1)))
+	tooLong := testDeckWith(textBlockJSON("b1", 0, strings.Repeat("a", maxTextCharacters+1)))
 	for _, route := range []string{"create", "save"} {
-		expectRejection(t, route+" limit", decode(route, with(route, "document", decoded(t, tooLong))), CodeLimitExceeded, "document.slides[0].rows[0].columns[0].blocks[0].text.markdown")
+		expectRejection(t, route+" limit", decode(route, with(route, "document", decoded(t, tooLong))), CodeLimitExceeded, "document.slides[0].rows[0].columns[0].blocks[0].text.content")
 		expectRejection(t, route+" duplicate", decode(route, with(route, "document", decoded(t, testDeckWith(textBlockJSON("b1", 0, ""), textBlockJSON("b1", 0, ""))))),
 			CodeDuplicateID, "document.slides[0].rows[0].columns[0].blocks[1].block_id")
 	}
@@ -173,11 +173,11 @@ func TestCompositionRequestScalars_Unit(t *testing.T) {
 		full := mustAdmitDocument(t, testFullDeckJSON)
 		for _, form := range []struct{ name, route, body, normalized string }{
 			{"create-omitted", "create", `{"client_txn_id":"c-1 κλειδί ✓"}`, `{"client_txn_id":"c-1 κλειδί ✓","document_sha256":"` + empty.sha256 + `","title":""}`},
-			{"create-defaults-explicit", "create", `{"title":"","document":{"slides":[],"schema_id":"cartulary.report_composition.v2"},"client_txn_id":"c-1 κλειδί ✓"}`, `{"client_txn_id":"c-1 κλειδί ✓","document_sha256":"` + empty.sha256 + `","title":""}`},
+			{"create-defaults-explicit", "create", `{"title":"","document":{"slides":[],"schema_id":"cartulary.report_composition.v3"},"client_txn_id":"c-1 κλειδί ✓"}`, `{"client_txn_id":"c-1 κλειδί ✓","document_sha256":"` + empty.sha256 + `","title":""}`},
 			{"create-full", "create", `{"client_txn_id":"c-2","title":"Briefing é","document":` + testFullDeckJSON + `}`, `{"client_txn_id":"c-2","document_sha256":"` + full.sha256 + `","title":"Briefing é"}`},
 			{"save-title", "save", `{"client_txn_id":"s-1","base_draft_version":3,"title":""}`, `{"base_draft_version":3,"client_txn_id":"s-1","document_sha256":null,"title":""}`},
 			{"save-document", "save", `{"client_txn_id":"s-2","base_draft_version":9007199254740991,"document":` + testFullDeckJSON + `}`, `{"base_draft_version":9007199254740991,"client_txn_id":"s-2","document_sha256":"` + full.sha256 + `","title":null}`},
-			{"save-both", "save", `{"document":{"schema_id":"cartulary.report_composition.v2","slides":[]},"title":"T","base_draft_version":2,"client_txn_id":"s-3"}`, `{"base_draft_version":2,"client_txn_id":"s-3","document_sha256":"` + empty.sha256 + `","title":"T"}`},
+			{"save-both", "save", `{"document":{"schema_id":"cartulary.report_composition.v3","slides":[]},"title":"T","base_draft_version":2,"client_txn_id":"s-3"}`, `{"base_draft_version":2,"client_txn_id":"s-3","document_sha256":"` + empty.sha256 + `","title":"T"}`},
 			{"retire", "retire", `{"client_txn_id":"r-1","base_draft_version":7}`, `{"base_draft_version":7,"client_txn_id":"r-1"}`},
 		} {
 			normalized, err := routeBody(form.route, testMembers(form.body))

@@ -343,7 +343,12 @@ describe("deck change checks", () => {
     if (textEdit === null) throw new Error("no text update");
     const updated = accepted(textEdit(opened, () => ""));
     expect(block(updated, "b_host")).toMatchObject({
-      text: { markdown: "WS-115", size: "normal" },
+      text: {
+        content: [
+          { kind: "paragraph", lines: [[{ kind: "plain", text: "WS-115" }]] },
+        ],
+        size: "normal",
+      },
       sources: [await source(host, hostName, "WS-115")],
     });
 

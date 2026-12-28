@@ -1,0 +1,114 @@
+{
+  "schema_id": "cartulary.report_composition.v3",
+  "slides": [
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b_changed",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "<img src=\"https://example.invalid/report-builder-probe\">"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "<a href=\"https://example.invalid/report-builder-probe\">Open</a>"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "{{ 7 * 9 }}"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "<v-click>Reveal</v-click>"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "flowchart LR"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "A --> B"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "https://example.invalid/report-builder-probe"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s_text",
+      "title": "Literal text"
+    }
+  ]
+}

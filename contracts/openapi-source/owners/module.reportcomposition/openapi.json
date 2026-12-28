@@ -1611,14 +1611,233 @@
           "target"
         ]
       },
+      "CompositionRun": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "bold",
+              "italic",
+              "code"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000,
+            "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f]*$"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "description": "A run of characters and how it is set. No character is a mark."
+      },
+      "CompositionColoredItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "badge",
+              "swatch"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f]*$"
+          },
+          "color": {
+            "$ref": "#/components/schemas/CompositionColor"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "color"
+        ]
+      },
+      "CompositionInlineItem": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CompositionRun"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionColoredItem"
+          }
+        ]
+      },
+      "CompositionParagraph": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "paragraph"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/CompositionInlineItem"
+              },
+              "minItems": 1
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "kind",
+          "lines"
+        ]
+      },
+      "CompositionCodeBlock": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "code"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 5000,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ]
+      },
+      "CompositionListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "marker": {
+            "type": "string",
+            "maxLength": 16,
+            "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f]*$"
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompositionInlineItem"
+            }
+          }
+        },
+        "required": [
+          "marker",
+          "content"
+        ]
+      },
+      "CompositionList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "list"
+            ]
+          },
+          "ordered": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompositionListItem"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "kind",
+          "ordered",
+          "items"
+        ]
+      },
+      "CompositionStripSegment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f]*$"
+          },
+          "color": {
+            "$ref": "#/components/schemas/CompositionColor"
+          }
+        },
+        "required": [
+          "text",
+          "color"
+        ]
+      },
+      "CompositionStrip": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "strip"
+            ]
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompositionStripSegment"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "kind",
+          "segments"
+        ]
+      },
+      "CompositionTextNode": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CompositionParagraph"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionCodeBlock"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionList"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionStrip"
+          }
+        ]
+      },
       "CompositionTextBody": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "markdown": {
-            "type": "string",
-            "maxLength": 5000,
-            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$"
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompositionTextNode"
+            },
+            "maxItems": 2000
           },
           "size": {
             "type": "string",
@@ -1630,7 +1849,7 @@
           }
         },
         "required": [
-          "markdown",
+          "content",
           "size"
         ]
       },
@@ -1962,7 +2181,7 @@
         "additionalProperties": false,
         "properties": {
           "schema_id": {
-            "const": "cartulary.report_composition.v2"
+            "const": "cartulary.report_composition.v3"
           },
           "slides": {
             "type": "array",
@@ -1976,7 +2195,7 @@
           "schema_id",
           "slides"
         ],
-        "description": "cartulary.report_composition.v2: the deck document. Every member is required."
+        "description": "cartulary.report_composition.v3: the deck document. Every member is required."
       },
       "ReportCompositionCreateRequest": {
         "type": "object",

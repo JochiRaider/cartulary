@@ -27,10 +27,10 @@ import (
 
 // lifecycleDeck is a deck with a diagram, a text block on a later step and a
 // covered image (Tables 7-A to 7-H).
-const lifecycleDeck = `{"schema_id":"cartulary.report_composition.v2","slides":[{"slide_id":"s1","title":"What happened","notes":"Start here.","rows":[{"height":null,"columns":[
+const lifecycleDeck = `{"schema_id":"cartulary.report_composition.v3","slides":[{"slide_id":"s1","title":"What happened","notes":"Start here.","rows":[{"height":null,"columns":[
  {"width":8,"blocks":[{"block_id":"map","kind":"diagram","height":1,"step":0,"dimmed":false,"sources":[],"text":null,"image":null,
    "diagram":{"mermaid":"flowchart LR\n  A e1@--> B","dimmed_boxes":[],"positions":[{"box":"A","x":10,"y":20}],"reveals":[{"step":1,"boxes":["B"],"arrows":["e1"]}],"marks":[]}}]},
- {"width":4,"blocks":[{"block_id":"note","kind":"text","height":null,"step":1,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"markdown":"- **First** step","size":"small"}},
+ {"width":4,"blocks":[{"block_id":"note","kind":"text","height":null,"step":1,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"content":[{"kind":"list","ordered":false,"items":[{"marker":"","content":[{"kind":"bold","text":"First"},{"kind":"plain","text":" step"}]}]}],"size":"small"}},
    {"block_id":"shot","kind":"image","height":null,"step":0,"dimmed":false,"sources":[],"text":null,"diagram":null,
     "image":{"evidence_record_id":"5b0c6f8e-2a41-4d7e-9f3a-0c1d2e3f4a51","file_sha256":"21258b31e40b50267b8d5da89ad7e9f0260cf70a7b0f46c5d68f1e603850dab2","crop":null,"covers":[{"x":1,"y":2,"w":30,"h":4}],"badge":{"label":"1","color":"red"},"alt":"Console","caption":"","marks":[]}}]}]}]}]}`
 
@@ -165,10 +165,10 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	// conflict; an omitted member compares as its default.
 	denied(do("editor", http.MethodPost, collection, map[string]any{"client_txn_id": "create", "title": "Other", "document": json.RawMessage(lifecycleDeck)}), http.StatusConflict, "client_txn_conflict")
 	empty := data(do("editor", http.MethodPost, collection, map[string]any{"client_txn_id": "create-empty"}), http.StatusCreated)
-	if empty["title"] != "" || !reflect.DeepEqual(empty["document"], map[string]any{"schema_id": "cartulary.report_composition.v2", "slides": []any{}}) {
+	if empty["title"] != "" || !reflect.DeepEqual(empty["document"], map[string]any{"schema_id": "cartulary.report_composition.v3", "slides": []any{}}) {
 		t.Fatal("an empty create did not take the defaults", empty)
 	}
-	if replay := data(do("editor", http.MethodPost, collection, map[string]any{"client_txn_id": "create-empty", "title": "", "document": map[string]any{"slides": []any{}, "schema_id": "cartulary.report_composition.v2"}}), http.StatusCreated); !reflect.DeepEqual(replay, empty) {
+	if replay := data(do("editor", http.MethodPost, collection, map[string]any{"client_txn_id": "create-empty", "title": "", "document": map[string]any{"slides": []any{}, "schema_id": "cartulary.report_composition.v3"}}), http.StatusCreated); !reflect.DeepEqual(replay, empty) {
 		t.Fatal("explicit defaults did not replay the empty create", replay)
 	}
 	for _, role := range []string{"viewer", "editor", "reviewer", "admin"} {
@@ -205,7 +205,7 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	}
 	originalRename := renamed
 	// A document save; then one with both members.
-	saved := data(do("admin", http.MethodPatch, resource, map[string]any{"client_txn_id": "save", "base_draft_version": 2, "document": map[string]any{"schema_id": "cartulary.report_composition.v2", "slides": []any{}}}), http.StatusOK)
+	saved := data(do("admin", http.MethodPatch, resource, map[string]any{"client_txn_id": "save", "base_draft_version": 2, "document": map[string]any{"schema_id": "cartulary.report_composition.v3", "slides": []any{}}}), http.StatusOK)
 	if saved["draft_version"] != float64(3) || saved["title"] != "Briefing" || saved["document_sha256"] != empty["document_sha256"] || saved["updated_by_user_id"] == renamed["updated_by_user_id"] {
 		t.Fatal("a document save changed the wrong members", saved)
 	}
@@ -230,7 +230,7 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	for i := range 121 {
 		slides = append(slides, `{"slide_id":"s`+strconv.Itoa(i)+`","title":"","notes":"","rows":[{"height":null,"columns":[{"width":12,"blocks":[]}]}]}`)
 	}
-	overLimit := `{"schema_id":"cartulary.report_composition.v2","slides":[` + strings.Join(slides, ",") + `]}`
+	overLimit := `{"schema_id":"cartulary.report_composition.v3","slides":[` + strings.Join(slides, ",") + `]}`
 	for _, refused := range []struct {
 		name, method, url, body string
 		details                 map[string]any
@@ -241,8 +241,8 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 		{"neither title nor document", http.MethodPatch, resource, `{"client_txn_id":"bad","base_draft_version":4}`, codeOnly("composition_schema_invalid")},
 		{"null document", http.MethodPatch, resource, `{"client_txn_id":"bad","base_draft_version":4,"document":null}`, map[string]any{"code": "composition_schema_invalid", "field": "document"}},
 		{"title with a line feed", http.MethodPost, collection, `{"client_txn_id":"bad","title":"a\nb"}`, map[string]any{"code": "composition_schema_invalid", "field": "title"}},
-		{"omitted document member", http.MethodPost, collection, `{"client_txn_id":"bad","document":{"schema_id":"cartulary.report_composition.v2"}}`, map[string]any{"code": "composition_schema_invalid", "field": "document.slides"}},
-		{"duplicate slide", http.MethodPost, collection, `{"client_txn_id":"bad","document":{"schema_id":"cartulary.report_composition.v2","slides":[` + slides[0] + `,` + slides[0] + `]}}`, map[string]any{"code": "composition_duplicate_id", "field": "document.slides[1].slide_id"}},
+		{"omitted document member", http.MethodPost, collection, `{"client_txn_id":"bad","document":{"schema_id":"cartulary.report_composition.v3"}}`, map[string]any{"code": "composition_schema_invalid", "field": "document.slides"}},
+		{"duplicate slide", http.MethodPost, collection, `{"client_txn_id":"bad","document":{"schema_id":"cartulary.report_composition.v3","slides":[` + slides[0] + `,` + slides[0] + `]}}`, map[string]any{"code": "composition_duplicate_id", "field": "document.slides[1].slide_id"}},
 		{"slides over the limit", http.MethodPost, collection, `{"client_txn_id":"bad","document":` + overLimit + `}`, map[string]any{"code": "composition_limit_exceeded", "field": "document.slides", "limit": float64(120)}},
 		{"deep nesting", http.MethodPatch, resource, `{"client_txn_id":"bad","base_draft_version":4,"document":` + deep + `}`, map[string]any{"code": "composition_schema_invalid", "field": "document"}},
 		// REQ-RC-019d: U+0000 anywhere is refused first, naming its member.

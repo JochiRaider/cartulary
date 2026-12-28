@@ -49,8 +49,17 @@ that ships, and the `elkjs` text ships with a legal reading still owed
 the Go license texts ship as files in the image (Q-7); `gcc-16-base` is
 pinned (Q-8); the system package pin moved (Q-9).
 
-Open: Q-1, Q-2 and Q-4 in section 6, which the remaining workstreams
-wait on. Q-3, Q-10 and Q-11 were answered on 2026-12-27: the deck fonts
+Open: Q-4 in section 6, and Q-13, which WS-15 raised. Q-1 and Q-2 were
+answered on 2026-12-28: slide text is stored as a tree, and no deck is
+converted or deleted, because none exists outside tests. WS-8 built
+that and is committed on the worktree branch
+`rb-authoring-ws8-text-form` as `8a5920047`, one commit above WS-15's
+`f2e547249`. Its unit AL-5 was adopted the same day and is on `main`
+as commit `c21a987b4`: Report Composition 2.11.0, one sentence and one
+clause of Core 04, one glossary cell and its Appendix J record
+(sections 7.14 and 12). `main`'s product does not meet that text until
+the branch merges (G-8, F-73 to F-76, D-53 to D-61, K-50 to K-53).
+Q-3, Q-10 and Q-11 were answered on 2026-12-27: the deck fonts
 gain four Noto fonts and a closing face, the kit draws without
 variation selectors, and the five files join the runtime's one font
 set, so generated reports draw with them too (F-56, F-57, F-59, G-3).
@@ -58,7 +67,12 @@ AL-1b is adopted and applied (section 7.11). WS-3 is built, and raised
 Q-12, answered on 2026-12-27: the builder page sends the diagram frame
 its fonts by message. That is a step of its own, WS-15, and it waits on
 the Core 04 unit AL-13, adopted, applied and committed on `main` the
-same day (F-68, sections 7.13 and 8). WS-15 can be built.
+same day (F-68, sections 7.13 and 8). WS-15 is built and committed on
+the worktree branch `rb-authoring-ws15-frame-fonts`, one commit above
+`7ba097344`; `main` has none of it until that branch merges (G-3, F-70
+to F-72, D-49 to D-52). Q-13 asks how a
+browser's kept copy of the frame document and of a font file is
+replaced after an upgrade (F-71).
 
 This tracker plans thirteen improvements to the report builder and one to
 the renderer that prints its decks. Ten come from a library survey of
@@ -1088,7 +1102,8 @@ gap.
   downloaded 9.0 MB before WS-3. A proxy in front of the server that
   compresses would change these figures; none was examined. Not
   measured: the time to the first diagram with the fonts sent by
-  message.
+  message. F-70 holds that measurement, and F-71 qualifies the download
+  figures: they are a browser's first visit.
 - **F-69. The frame already receives more than a diagram's text.**
   Class: specification wording, found while drafting AL-13; not a
   product defect. Core 04 REQ-04-046e says "The frame receives a
@@ -1102,6 +1117,114 @@ gap.
   names nothing the frame receives. WS-3 read the sentence as a closed
   list (D-43), which is stricter than the product has been since that
   commit. Part AL-13b offers the exact sentence (section 7.13).
+- **F-70. With its fonts sent by message the frame is ready sooner and
+  the page's own faces load later.** Class: measurement, WS-15, made in
+  scratch on the web build of each tree. A page does what an open
+  builder does: it declares the kit's 38 faces, read from the kit's
+  module, opens the built frame document and asks it for two
+  flowcharts. Before, the faces name files by address and the frame
+  holds its fonts; after, the page reads eleven files once, makes its
+  faces from the bytes and sends the frame nine. Loopback server, the
+  pinned headless shell, a new browser context for each load, medians
+  of six rounds of three loads with the order alternated. One or two
+  other sessions' harness runs loaded the host throughout, so the
+  figures stand above F-66's and only each pair compares.
+
+  | With the headers the product sends | Before | After |
+  | --- | --- | --- |
+  | Frame document | 10,550,345 bytes | 4,557,276 bytes (1,289,831 with gzip) |
+  | Fonts and frame downloaded, first visit | 16,721,057 bytes | 10,727,988 bytes |
+  | Frame ready | 555 ms | 448 ms |
+  | First flowchart, asked to answered | 150 ms | 184 ms |
+  | Opening to first flowchart answered | 705 ms | 639 ms |
+  | Second flowchart | 24 ms | 24 ms |
+  | The page's 38 faces loaded | 89 ms | 140 ms |
+
+  Measured as for F-66, with `Cache-Control: no-store`: the frame is
+  ready in 510 ms for 635 ms, the first flowchart takes 212 ms for
+  192 ms, the opening to the first answer 733 ms for 816 ms, the page's
+  faces 128 ms for 100 ms, and a second flowchart 30 ms in both. With
+  those headers the earlier page downloads 37,009,465 bytes in 39
+  answers, one for each face (F-67); the new one downloads 10,727,988
+  in 12 whatever the headers. The first flowchart now includes making
+  the frame's 24 faces from the bytes, which the earlier frame did
+  before it said it was ready. The page's faces cost 30 to 50 ms more
+  because Chromium decodes a face made from bytes for each face, where
+  faces by address share one decoding of a file. Memory does not grow:
+  the browser's processes gain 155 MB in a session for 165 MB before
+  (proportional set size, medians of five). Not measured: the builder
+  itself, any browser but the pinned Chromium, and a slow link.
+- **F-71. A browser keeps the frame document and the font files for
+  years.** Class: finding on the server's static files, older than this
+  plan; met while timing WS-15. Not repaired. A scratch program served
+  the packaged web build as the product does (`http.FileServerFS` over
+  the archive, `internal/platform/httpapi`): each answer carries
+  `Last-Modified: Tue, 01 Jan 1980 00:00:00 GMT` and no `Cache-Control`,
+  and a request with `If-Modified-Since` of that time is answered 304.
+  The time is the fixed one the embedding tool writes for every entry of
+  every build (`tools/embedwebassets`). With those headers Chromium
+  treats a file as current for a tenth of its age, so some years: in
+  F-70's runs a second page in the same browser context asked for no
+  font file and not for the new frame document. It did download the
+  earlier, 10.5 MB frame document again; that context's cache is in
+  memory and held no entry of that size, and an ordinary profile's disk
+  cache was not tried. Files whose names carry a digest are not
+  affected. The frame document, the font files and `fonts.css` have
+  fixed names, so after an upgrade a browser that has opened the builder
+  before keeps the earlier build's frame, with its Mermaid, kit and
+  fonts, while the page and the PDF use the new build. Two mixed cases
+  were run for WS-15: the new page with the earlier frame document
+  draws, because that frame holds its fonts and leaves the fonts message
+  unread; an earlier page with the new frame document gets no answer,
+  because nothing sends that frame its fonts, and the page gives up
+  after its 30 s limit. The second arises only when a release is rolled
+  back. Q-13 asks how the kept copies are replaced.
+- **F-72. A frame that drew without waiting for its fonts passed every
+  row.** Class: test gap, found by a mutation during WS-15 and closed.
+  With the wait for the fonts taken out of the frame's script, the
+  symbols row still passed: faces made from bytes load in a few
+  milliseconds, before Mermaid has drawn. The row now opens a second
+  frame, asks it for a diagram before it has been sent any file, and
+  then sends it nine files that are no font. The frame must refuse the
+  diagram. The mutation, and one that draws after the faces failed to
+  load, now fail the row with a drawing where a refusal is expected.
+- **F-73. AL-5 need not be a major version.** Class: plan correction,
+  found by WS-8. The plan named AL-5 a major, since Extensions Table
+  14-B asks a contract major for a removed or changed required member
+  of a public schema. Composition 2.3.0 changed the deck document the
+  same way without one: "The v2 document and contract major `3` had not
+  been released, so the new members are part of them under a
+  pre-release cutover: a deck stored before 2.3.0 is not a supported
+  input". Contract major `3` is still not released: the 2.0.0 OpenAPI
+  release change set is open and WS-8 added to it. Put to the
+  maintainer on 2026-12-28, who answered "Yes, use a cut over". AL-5 is
+  drafted as a Composition minor that keeps contract major `3`.
+- **F-74. Core 04 and the domain glossary restate what AL-5 replaces.**
+  Class: specification restatement, found by the sweep before the
+  draft. Core 04 REQ-04-046d says Composition §8 "defines the small
+  Markdown subset that is interpreted", and AC-680 names "the contents
+  of `:badge`, `:swatch` and `:seg` items". The glossary row of "Deck"
+  in `docs/domain.md` names `cartulary.report_composition.v2`. They are
+  parts AL-5b and AL-5c. No other adopted document names the form of
+  slide text: Design §13.2 says only that text is edited in place, and
+  every other "Markdown" is Reporting's generated Slidev deck.
+- **F-75. The server serves a stored document without reading it.**
+  Class: behavior read from the code, not run. A read returns the
+  stored canonical bytes. The server decodes a document only when one
+  is saved and when an export starts (`decodeStoredDeck`). A deck
+  stored in the v2 form would therefore be served as stored; the kit
+  would refuse it and the builder would not open it; its export would
+  fail as a server fault. No such deck exists (Q-2), and no test
+  stores one.
+- **F-76. The text field reads all of its text at every edit.** Class:
+  known limit of the text field, by design until G-10. Text copied
+  from a record is stored and drawn as its characters. The text field
+  shows a block's content as text, and an edit stores the content read
+  from the field's whole text. So when an analyst edits a block that
+  holds copied text, a `*` pair or a line that starts with `- ` in the
+  copy becomes formatting at that edit. Before WS-8 the same characters
+  were misread at once, with no edit (F-8). The visual editing of G-10
+  has no such field and ends this (K-50).
 
 ## 5. Gap register
 
@@ -1446,7 +1569,9 @@ fonts, where the text below names one.**
   letter draws the crossed box in a deck (D-45); the golden is a canvas
   capture (D-48). The frame document is 10,550,345 bytes for 6,755,592
   before (F-66, K-43).
-- **Follow-on (Q-12, WS-15, TODO).** The builder page fetches each deck
+- **Follow-on (Q-12, WS-15). Built 2026-12-27 and committed on the
+  worktree branch `rb-authoring-ws15-frame-fonts`; `main` does not hold
+  it.** The builder page fetches each deck
   font file once, makes its own faces from the bytes and sends the frame
   the files of the sans family by message. The frame document then holds
   no font, and the build's own list of the frame's files goes (K-43,
@@ -1459,6 +1584,31 @@ fonts, where the text below names one.**
   drawing within 1 px; and the frame-ready and first-diagram times,
   measured as for F-66, are reported with the result. Trap: the frame's
   answer does not grow, and the page reads from it what it reads today.
+  - Result, by criterion. The built frame document is 4,557,276 bytes
+    and holds one script and no other block; the symbols browser row
+    reads that from the open frame and sees no font request by any
+    frame, and the row on the frame's network still passes. A diagram
+    asked for early waits in the frame for its faces, and a frame whose
+    files are no font refuses the diagram: the symbols row asks a second
+    frame before it sends such files (F-72). A file the page cannot read
+    rejects the slide's fonts with `deck_fonts_missing` and the frame is
+    asked for nothing; this is held by unit rows, and no browser row
+    withholds a file. A replacement frame is sent the same bytes again
+    (unit row), and the row that discards a frame draws on in a new one.
+    The symbols slide's PDF page matches its drawing within 1 px. The
+    times are in F-70. The frame's answer and the page's reading of it
+    are unchanged.
+  - Verification on the final tree: `make test-slice
+    OWNER=module.reportcomposition`, 110 rows; `make test-slice
+    AFFECTED=check` over the 25 changed paths, 908 rows; `make lint`
+    for `types`, `frontend`, `frontend-boundary` and `scripts` with the
+    cache off; `make source-check` for `generated`, `catalog` and
+    `schema`. `make browser-e2e SUITE=visual`, 57 rows on the committed
+    goldens with none refreshed, ran before the last change, which was
+    to a browser test. Eighteen small mutations of the changed sources
+    each fail a test: fourteen fail a unit test, run with Vitest
+    directly, and four fail the symbols row. Not run: `make check`,
+    `make ci`, `make release-check`.
 
 **G-4. Third-party notices (F-4). Built 2026-12-27 (WS-4): the reporting
 runtime and the web client carry their texts (commit `a7926e039`), and
@@ -2060,6 +2210,25 @@ and D-4 settle the grammar and undo. Built 2026-12-27 (WS-7): commit
   line starts is inserted and drawn as its characters; every tree the
   contract admits draws, and the server refuses every other; the six test
   decks draw as before within 1 px, apart from text that F-8 misdrew.
+- Result, 2026-12-28: built by WS-8 and committed on the worktree
+  branch `rb-authoring-ws8-text-form` (section 12). Against the
+  three conditions. First: a note whose body holds `*`, backticks, `- `
+  at a line start and `:badge[1]{.red}` is inserted in the browser row
+  of the Incident panel, saved as plain characters and shown as typed
+  on the slide; the unit test of record copies adds `1. ` at a line
+  start, a fence and a `:seg` line. Second: the kit's and the server's
+  rule tests refuse documents that break the tree's rules and its two
+  bounds, and eighteen mutations of those rules and of the builder's
+  reader each fail a test (section 12); the six shared decks hold
+  every node kind and every inline kind between them, and each of
+  their presentation steps matches its PDF page. Third: the visual
+  suite passes against the committed goldens, eleven of them of the
+  report builder, with none refreshed. No row compares all six decks
+  with their drawings from before WS-8; the goldens are that
+  comparison for the slides they show. AL-5 was adopted the same day
+  (section 7.14), so the build and the adopted text agree; `main` meets
+  neither until the branch merges (K-51). The text field keeps one
+  known limit (K-50).
 
 **G-9. Colored code (F-9). Needs AL-6; D-5 settles the language list.
 Follows G-8.**
@@ -2427,11 +2596,19 @@ D-13 settle the version and the marks.**
   Every writer would then have to escape, and one that forgot would bring
   F-8 back. Form B costs a new deck document version, with the contract,
   server validation and fixtures that follow.
+  **Answered 2026-12-28: form B.** The maintainer's words: "Form B,
+  there are no existing slide decks outside of tests. Do not worry about
+  creating a conversion mechanism, just implement the update". WS-8
+  built it the same day (G-8, section 12).
 - **Q-2. What happens to existing decks under form B?** Convert them once
   with the current parser, or delete them as the 00056 cutover did.
   Recommendation: delete if no deployment holds a deck anyone needs, since
   it needs no conversion code; otherwise convert. Either is a migration and
   needs explicit authorization.
+  **Answered 2026-12-28: neither.** By the same words no deck exists
+  outside tests, so none is converted and none is deleted. WS-8 holds no
+  conversion code and no migration (D-54). A deck stored in the v2 form
+  would not open (K-52).
 - **Q-3. May the deck fonts gain Noto Sans Symbols 2?** The font notice
   records a choice to leave Noto packs out. Recommendation: yes, for this
   one symbols font, 672 KB as measured. It repairs 25 of the 37 symbols
@@ -2596,6 +2773,27 @@ D-13 settle the version and the marks.**
   adoption before anything is built, and the build is WS-15 (G-3,
   section 8). The time to the first diagram this way is not measured;
   WS-15 measures it before its commit.
+- **Q-13. How is a browser's kept copy of the frame document and of a
+  font file replaced after an upgrade?** Raised by WS-15 (F-71). The
+  server answers every file of the web build with one fixed
+  `Last-Modified` and no `Cache-Control`, so Chromium keeps a file as
+  current for years and asks again only when its cache drops the file.
+  The frame document, the font files and `fonts.css` have fixed names.
+  A browser that opened the builder before an upgrade keeps drawing
+  diagrams in the earlier build's frame while the page and the PDF use
+  the new build, and a release rolled back to one from before WS-15
+  leaves such a browser without diagrams in the builder until its copy
+  goes. Asking again with `If-Modified-Since` would not help as the
+  server stands: the time is the same in every build, so the answer is
+  304. Two forms would close it: a name that carries the file's digest,
+  or an `ETag` taken from the digest the asset manifest holds, with
+  `Cache-Control: no-cache`. Either changes the server's static file
+  handling, and the first also the fixed path the frame's response
+  headers are registered under. The adopted text was not read for this
+  question. Recommendation: plan it as a step of its own; it matters
+  from the second release that holds the builder. Not examined: any
+  browser but the pinned Chromium, an ordinary profile's disk cache, and
+  a proxy in front of the server.
 
 ### 6.1 Settled by recommendation
 
@@ -2869,6 +3067,82 @@ changes it.
   builder captures and has no form for a PDF page; the browser row ties
   the PDF page to the slide within 1 px and reads its fonts by name,
   which is the check G-3's trap asks for.
+- **D-49.** WS-15: the page reads each deck font file once, in
+  `apps/web/src/services/deckFontFiles.ts`, because the web client's
+  requests live in `services`. A reader keeps each file's bytes, or its
+  failure, for its life. The kit no longer takes a source by address: a
+  host gives it installed names (the renderer) or bytes (the builder
+  page and the frame), and it asks a host for files only once it knows
+  the page has font faces to declare, so a page without them reads
+  nothing.
+- **D-50.** WS-15: the fonts reach a frame in one message, sent once
+  after the frame's ready message and before any diagram. The bytes are
+  copied to the frame, not handed over, because the page's own faces and
+  a replacement frame use them again. The frame sends no
+  acknowledgement, so its answer does not grow (G-3's trap); a diagram
+  asked for early waits in the frame for its faces. Both sides take the
+  frame's files from the kit's list for the sans family, which closes
+  K-44.
+- **D-51.** WS-15: a page that cannot read a file asks its frame for
+  nothing. The frame counts as not loaded, its diagrams are refused as
+  for a frame that never became ready, no new frame is opened, and the
+  slide reports `deck_fonts_missing` as before (D-42). A frame whose
+  faces do not load refuses each diagram, as before WS-15.
+- **D-52.** WS-15: the page's faces are made from the bytes, not from
+  blob addresses. Faces by blob address would share one decoding of a
+  file, and would need `blob:` in the application's `font-src`. The
+  measured cost of bytes is 30 to 50 ms at the builder's opening and no
+  added memory (F-70).
+- **D-53.** WS-8: a text block's `content` is an array of four kinds of
+  node, a paragraph, a code block, a list and a strip. A paragraph
+  holds lines of inline items; an inline item is a run of one kind
+  (`plain`, `bold`, `italic`, `code`) or a badge or a swatch. Nothing
+  nests further. A list item holds its `marker`, so a numbered list
+  keeps the numbers the analyst wrote, and a bulleted item's marker is
+  exactly empty. A badge that is an item's first inline item hangs in
+  the margin, as before. The shape holds what the Markdown subset drew
+  and no more: the six test decks draw as before.
+- **D-54.** WS-8: no conversion code, no migration and no reader of the
+  v2 form, at the maintainer's word (Q-2). The document identifier is
+  `cartulary.report_composition.v3`; the two route schema identifiers
+  are unchanged. The slide kit and the server refuse a v2 document as
+  any other unknown identifier.
+- **D-55.** WS-8: two bounds on a text block. 5,000 scalar values over
+  every `text` and `marker`, the old bound on the Markdown string. And
+  2,000 parts, counting each node, line, list item, strip segment and
+  inline item, so that a block of many empty or one-letter parts stays
+  small to draw. Both fail with `composition_limit_exceeded` on the
+  block's `text.content`, characters first. A broken rule of the tree
+  fails with `composition_schema_invalid` on the member at fault.
+- **D-56.** WS-8: the typed forms stay as the text field's way in, in
+  the builder alone (`reportBuilder/model/slideText.ts`), until G-10
+  replaces the field. The slide kit holds no parser: it draws stored
+  content, and its parser's tests moved to the builder with the
+  parser. Text that was not typed in that field, a record copy, an
+  event map's key and a starter slide, is built as content directly.
+- **D-57.** WS-8: typing that reads to the same content stores no
+  change, so a line break typed at the end of a block, or a mark
+  retyped, adds no undo step and no save.
+- **D-58.** WS-8: Compare and the conflict view mark words in a text
+  block's characters as the slide shows them. Two versions that differ
+  only in how the same characters are set have no words to mark.
+- **D-59.** WS-8: the shared test decks moved with the form. The
+  fixture corpus is revision 4 under `fixtures/report-builder/v4`
+  (manifest SHA-256 `d18ceb91cd93b1867f0b556fd11528ddcdd916729e4d59672c16ed341c75319d`),
+  and each deck file is named `.v3.json` for its document. The corpus
+  manifest schema's pattern for a shared deck's file name now admits
+  any document version, which loosens it and needs no new schema
+  identifier. The other thread's tracker
+  `report-builder-e2e-fixtures-tracker.md` names revision 3 and its
+  digest as its own record of that day, and is left as written.
+- **D-60.** WS-8: the open OpenAPI release change set `2.0.0` takes the
+  contract change: two entries replaced, for the document and the text
+  body, and ten added, for the node and inline schemas. Their
+  rationales name plan unit AL-5. Contract major `3` stays (F-73).
+- **D-61.** WS-8: the browser tests build and compare stored content
+  with small builders of their own (`e2e/support/reportBuilder/decks.ts`)
+  and import nothing from the application, so a fault in the
+  builder's reader cannot hide in a test's expectation.
 
 ## 7. Specification units
 
@@ -2887,7 +3161,7 @@ and applied the same day (section 7.10).
 | AL-2 | Composition NLSpec | REQ-RC-110 gains two types; Table 9-A gains their bounds; Table 16-A gains a scenario. A minor version. | None | G-5 | Adopted 2026-12-26 as Composition 2.7.0; section 7.2 |
 | AL-3 | Composition NLSpec, Core 04, Design §13.2 | Table 9-A's `icon` row becomes two rows with their real grounds; a new REQ-RC-119 holds the deck icon list and the rule that its glyphs ship with the hosts; Core 04 REQ-04-046d, AC-681 and AC-684 stop refusing a listed icon; the shape tool offers icons. A Composition minor and a Design minor. | None | G-6 | Adopted 2026-12-26 as Composition 2.8.0, Core 04, Design 0.19.0; section 7.3 |
 | AL-4 | Design §13.2 | The diagram text field shows line numbers, marks a known line in place and may offer suggestions. §12.1 needs no row. A Design minor. | None | G-7 | Adopted 2026-12-26 as Design 0.19.0; section 7.4 |
-| AL-5 | Composition NLSpec, Core restatements | Table 7-F1, REQ-RC-100 to REQ-RC-103, the limits of §13, the document identifier, and the insertion wording of REQ-RC-105 and REQ-RC-106. A major version. | Q-1, Q-2 | G-8 | Waiting |
+| AL-5 | Composition NLSpec, Core 04, `docs/domain.md` | AL-5a: the deck document becomes `cartulary.report_composition.v3`; Table 7-F1 holds `content`, with eight new tables for its nodes and inline items; REQ-RC-100 and REQ-RC-102 state how stored content is drawn; a new REQ-RC-109 keeps the typed forms for the builder's text field; REQ-RC-037, REQ-RC-105, Table 4-C, Table 13-A and Table 16-A gain a sentence or a row. AL-5b: one sentence of Core 04 REQ-04-046d and one clause of AC-680. AL-5c: one glossary cell. A Composition minor under a pre-release cutover, not the major this row first named (F-73). | Q-1 and Q-2, answered 2026-12-28 | G-8 | Adopted 2026-12-28 as drafted (section 7.14); on `main` as Report Composition 2.11.0, commit `c21a987b4` |
 | AL-6 | Composition NLSpec §8 | A code block's language, the closed list, and the rule that token colors carry no meaning. | AL-5 | G-9 | Waiting |
 | AL-7 | Design §13.2 | Text tools in the ribbon, their keyboard paths, and in-place editing that shows the text as it prints. | AL-5 | G-10 | Waiting |
 | AL-8 | Composition NLSpec | REQ-RC-110 gains three types (the plan's fishbone is Mermaid's `ishikawa`); Table 9-A gains their bounds; REQ-RC-112 gains the Sankey's link color; Table 16-A gains a scenario. Offered beside AL-2. A minor version. | None | G-12 | Adopted 2026-12-26 as Composition 2.9.0; section 7.5 |
@@ -4159,6 +4433,310 @@ Recheck before applying, 2026-12-27:
   script wrote. The two files are Markdown under `docs`, which no test
   or unit key reads.
 
+### 7.14 AL-5, the stored form of slide text (G-8)
+
+Drafted on 2026-12-28 by WS-8, which built form B of Q-1 at the
+maintainer's word. Adopted the same day as drafted, at the maintainer's
+word "Yes, adopt AL-5", and applied on `main` (commit `c21a987b4`)
+as Report Composition 2.11.0, one sentence of Core 04 REQ-04-046d, one
+clause of AC-680 and the identifier in the Deck row of Domain §11. The
+record is "Report builder authoring libraries AL-5" in Appendix J: four
+paragraphs in §J.1, one row in §J.2, and a later-records entry on the
+row of units SU-1 to SU-11 and SU-13 for the Core 04 and Domain
+passages. Below, `Now` is the text before adoption and `Proposed` the
+text now in the specification.
+
+The recheck before applying read Composition §7 and §13 whole and
+searched every adopted document, white space normalized, for the
+replaced words. The unit's words stood. Three adopted passages the
+draft had not cited were read beside it and agree: REQ-RC-019b requires
+every member of "Tables 7-A to 7-H", a range that holds the eight new
+tables; REQ-RC-150 gives a limit failure its `field` and `limit`, which
+the new bound of 2,000 parts uses; and REQ-RC-108's sentence on text
+"shown or drawn as the characters typed" keeps REQ-RC-109, REQ-RC-112
+and `RC-FIX-107` to refer to. Applying added two things that are the
+applier's and not the unit's: each new table's heading rows, copied
+from Table 7-F1, and the line breaks of the reworded Core 04 sentence.
+The deck document identifier now stands in eleven places of
+Composition: the ten it stood in, and the new version sentence.
+
+Why adopted text changes. Composition Table 7-F1 gives a text block one
+member of text, `markdown`, "in the §8 format", and REQ-RC-100 and
+REQ-RC-102 define that format: marks inside the stored string decide
+what is bold, a list, a badge or a strip. A character copied from an
+incident record is then read as a mark (F-8). WS-8 stores what the marks
+meant and keeps every character a character.
+
+Version class, decided by the maintainer on 2026-12-28 ("Yes, use a cut
+over"): a Composition minor that keeps contract major `3`, under the
+pre-release cutover that Composition 2.3.0 used (F-73). The plan had
+named this unit a major version. A major, with contract major `4` and a
+coordinated Extensions patch, is the form not taken, so this draft
+writes no Extensions text.
+
+The unit has three parts. AL-5a is Report Composition. AL-5b is two
+passages of Core 04 that restate what AL-5a replaces. AL-5c is one
+glossary cell of `docs/domain.md`. They are offered together: AL-5b and
+AL-5c alone would name things the adopted Composition text does not
+hold.
+
+#### AL-5a, Report Composition
+
+In §1, the version paragraph. Now:
+
+> Version 2.10.0 draws text without variation selectors (REQ-RC-108): a deck's
+> fonts hold one form of each character, so a selector is stored and not drawn; it
+> changes no member, route or error code.
+
+Proposed:
+
+> Version 2.10.0 draws text without variation selectors (REQ-RC-108): a deck's
+> fonts hold one form of each character, so a selector is stored and not drawn; it
+> changes no member, route or error code.
+> Version 2.11.0 stores a text block's content as paragraphs, code blocks,
+> lists and strips whose text members hold characters only (Tables 7-F1 to
+> 7-F1h, REQ-RC-100, REQ-RC-102 and REQ-RC-109), in the deck document
+> `cartulary.report_composition.v3`. Contract major `3` had still not been
+> released, so the new form replaces the `markdown` member under a
+> pre-release cutover: a deck stored as v2 is not a supported input, and
+> nothing converts or removes one, because no deployment holds a deck. It
+> changes no route or error code.
+
+The front matter's `document_version` becomes the next minor, `2.11.0`
+as the file stands; the apply script reads the number from the file.
+
+The document identifier. Each of the ten occurrences of
+`cartulary.report_composition.v2` becomes
+`cartulary.report_composition.v3`: in REQ-RC-001, REQ-RC-013, Table 4-A,
+Table 4-B, Table 6-B (the type and the default), Table 6-C, Table 6-G,
+REQ-RC-036 and Table 7-A. REQ-RC-036 stands for them. Now:
+
+> The deck document schema identifier MUST be `cartulary.report_composition.v2`.
+
+Proposed:
+
+> The deck document schema identifier MUST be `cartulary.report_composition.v3`.
+
+In Table 4-C, one new row after the row of `block_text`. Proposed:
+
+> | `inline_text` | A `block_text` of at least 1 scalar value without LF: one line of characters. HT is valid. |
+
+In §7, REQ-RC-037. Now:
+
+> The deck document and each of its objects MUST contain exactly the members of
+> Tables 7-A to 7-H. Unknown members are invalid. All members are required. A
+> member is `null` only where its table says it is nullable.
+
+Proposed:
+
+> The deck document and each of its objects MUST contain exactly the members of
+> Tables 7-A to 7-H. Unknown members are invalid. All members are required. A
+> member is `null` only where its table says it is nullable. A text node and an
+> inline item are read by `kind`: the object MUST contain exactly the members of
+> the table of its `kind` (Tables 7-F1a to 7-F1h), and any other `kind` is
+> invalid.
+
+In Table 7-F1, the first row. Now:
+
+> | `markdown` | `block_text` | No | 0 to 5,000 scalar values in the §8 format. |
+
+Proposed:
+
+> | `content` | array of text nodes | No | 0 or more nodes, drawn top to bottom. A node is a paragraph, a code block, a list or a strip, by its `kind` (Tables 7-F1a, 7-F1b, 7-F1c and 7-F1e). Table 13-A bounds the content, and a failure of either bound names `content`. |
+
+Eight new tables, placed after Table 7-F1 and before Table 7-F2, each
+with the heading row and the alignment row of Table 7-F1. Proposed:
+
+> **Table 7-F1a. Paragraph**
+>
+> | `kind` | string | No | Exact `paragraph`. |
+> | `lines` | array of lines | No | 1 or more lines, drawn with a line break between them. A line is an array of 1 or more inline items (Tables 7-F1g and 7-F1h). |
+>
+> **Table 7-F1b. Code Block**
+>
+> | `kind` | string | No | Exact `code`. |
+> | `text` | `block_text` | No | 0 or more scalar values, drawn in the mono face with its line ends and spaces kept. |
+>
+> **Table 7-F1c. List**
+>
+> | `kind` | string | No | Exact `list`. |
+> | `ordered` | boolean | No | True for a numbered list, false for a bulleted one. |
+> | `items` | array of Table 7-F1d | No | 1 or more items, top to bottom. |
+>
+> **Table 7-F1d. List Item**
+>
+> | `marker` | string | No | In a numbered list, an `inline_text` of 1 to 16 scalar values that is drawn before the item, such as `3.`. In a bulleted list, exactly `""`. |
+> | `content` | array of inline items | No | 0 or more inline items (Tables 7-F1g and 7-F1h). |
+>
+> **Table 7-F1e. Strip**
+>
+> | `kind` | string | No | Exact `strip`. |
+> | `segments` | array of Table 7-F1f | No | 1 or more segments, left to right. |
+>
+> **Table 7-F1f. Strip Segment**
+>
+> | `text` | `inline_text` | No | 1 to 200 scalar values. |
+> | `color` | `color` | No | The segment's color. |
+>
+> **Table 7-F1g. Run**
+>
+> | `kind` | string | No | `plain`, `bold`, `italic` or `code`. |
+> | `text` | `inline_text` | No | The run's characters. |
+>
+> **Table 7-F1h. Badge Or Swatch**
+>
+> | `kind` | string | No | `badge` or `swatch`. |
+> | `text` | `inline_text` | No | 1 to 200 scalar values. |
+> | `color` | `color` | No | Its color. |
+
+In §8, REQ-RC-100. Now:
+
+> Text blocks use a small part of Markdown: paragraphs separated by an empty line,
+> `**bold**`, `*italic*`, `` `inline code` ``, fenced code blocks between lines of
+> three backticks, bulleted lists of lines that start with `- `, numbered lists of
+> lines that start with a number, `.` and a space, and line breaks inside a
+> paragraph. Anything else is shown as the characters typed.
+
+Proposed:
+
+> A text block's `content` is drawn top to bottom. A paragraph draws its lines
+> with a line break between them. A code block draws its `text` in the mono
+> face, with its line ends and spaces kept. A list draws each item after a
+> bullet, or in a numbered list after the item's `marker`. A strip draws its
+> segments as equal parts of one row, such as a row of dates. A run draws its
+> `text` plain, bold, italic or as inline code, by its `kind`. Every `text` and
+> `marker` holds characters only: no character in one is read as a mark, as a
+> format or as the end of its member.
+
+In §8, REQ-RC-102, whole: its opening sentence, its list and its closing
+paragraph. Now:
+
+> Three inline items are recognized, each with a `color` from Table 4-C:
+>
+> - `:badge[label]{.color}` draws a badge: round when the label has one or two
+>   scalar values, a tag otherwise. A list item that starts with a badge hangs it
+>   in the margin.
+> - `:swatch[words]{.color}` draws a color sample followed by its words, for a key.
+> - A line made only of `:seg[words]{.color}` items, separated by spaces, draws a
+>   strip of equal segments, such as a row of dates.
+>
+> The bracketed text is 1 to 200 scalar values without `]` or LF. An item with an
+> unknown color or a malformed form is shown as the characters typed.
+
+Proposed:
+
+> A badge, a swatch and a strip segment each hold a `text` and a `color` from
+> Table 4-C. A badge is drawn round when its `text` has one or two scalar
+> values, and as a tag otherwise. A badge that is the first inline item of a
+> list item hangs in the margin, in place of the bullet or the marker. A swatch
+> draws a color sample followed by its `text`, for a key.
+
+One new requirement in §8, placed after REQ-RC-102's paragraph and
+before `**REQ-RC-103**`. The number 109 is free. Proposed:
+
+> **REQ-RC-109**
+> The builder's text field shows a text block's content as text and reads what
+> the analyst types there into content: paragraphs separated by an empty line,
+> `**bold**`, `*italic*`, `` `inline code` ``, a code block between lines of
+> three backticks, a bulleted list of lines that start with `- `, a numbered
+> list of lines that start with a number of at most 15 digits, `.` and a space,
+> and line breaks inside a paragraph. `:badge[label]{.color}` reads as a badge
+> and `:swatch[words]{.color}` as a swatch, and a line made only of
+> `:seg[words]{.color}` items, separated by spaces, reads as a strip; the
+> bracketed text is 1 to 200 scalar values without `]` or LF. Anything else,
+> an item with an unknown color or a malformed form among it, is read as the
+> characters typed. An edit in the field stores the content read from the
+> field's whole text. These forms belong to that field alone: the server and
+> the slide kit read no form out of a stored character.
+
+In §8, REQ-RC-105. Now:
+
+> The builder MAY copy text from the incident into a deck. A copy is ordinary deck
+> text: it MUST NOT change when the record changes.
+
+Proposed:
+
+> The builder MAY copy text from the incident into a deck. A copy is ordinary deck
+> text: it MUST NOT change when the record changes. The builder MUST store the
+> record's characters as characters: none is read as a form of REQ-RC-109.
+
+In Table 13-A, one row. Now:
+
+> | Text block | 5,000 scalar values |
+
+Proposed:
+
+> | Text block | 5,000 scalar values over every `text` and `marker`; 2,000 parts, counting each node, line, list item, strip segment and inline item |
+
+In Table 16-A, one new row after the row of `RC-FIX-128`. Proposed:
+
+> | `RC-FIX-129` | A record whose text holds `*`, backticks, `- ` at a line start and `:badge[x]{.red}`, copied into a text block; and documents whose text content breaks each rule of Tables 7-F1 to 7-F1h and each text bound of Table 13-A. | The copy is stored and drawn as its characters; each such document is refused, naming the member. |
+
+#### AL-5b, Core 04
+
+In REQ-04-046d, one sentence. Now:
+
+> Report Composition NLSpec 2.0.0 §8 defines the small Markdown subset that is
+> interpreted; a web address in deck text is shown as text, not as a link.
+
+Proposed:
+
+> Report Composition NLSpec 2.0.0 §8 defines the content a text block stores,
+> whose text members hold characters only, and the forms the builder's text
+> field reads from typing; a web address in deck text is shown as text, not as a
+> link.
+
+In AC-680, one clause. Now:
+
+> the contents of `:badge`, `:swatch` and `:seg` items,
+
+Proposed:
+
+> the text of badges, swatches and strip segments,
+
+#### AL-5c, the domain glossary
+
+In `docs/domain.md` §11, the row of "Deck" names the identifier among
+its technical names. Now:
+
+> `composition_id`, `draft_version`, `cartulary.report_composition.v2`, `/report-compositions`
+
+Proposed:
+
+> `composition_id`, `draft_version`, `cartulary.report_composition.v3`, `/report-compositions`
+
+Notes for the reader of the draft:
+
+- REQ-RC-109 keeps the typed forms as the text field's way in, until
+  visual text editing (G-10, AL-7) replaces that field. Its sentence "An
+  edit in the field stores the content read from the field's whole text"
+  states a known edge and does not hide it: text copied from a record is
+  stored and drawn as its characters, but when an analyst then edits
+  that block in the field, the field shows those characters and reads
+  them with the rest, so a copied `*` pair becomes italic at that edit
+  (K-50).
+- What the unit leaves as adopted: REQ-RC-101, REQ-RC-103, REQ-RC-104,
+  REQ-RC-106 and REQ-RC-108, whose words hold for stored characters, and
+  `RC-FIX-107`, whose text is "Shown as typed";
+  Table 16-B, where `RC-AC-TEXT-001` stands; the two route schema
+  identifiers of Table 4-B, which the cutover does not move; the
+  sentence of REQ-RC-143 that a key "lists each event on its own
+  numbered line", which a numbered list item still is; and the 2.3.0
+  sentence of §1, which is history.
+- No Design sentence changes. Design §13.2 says of slide text only that
+  "Text blocks, slide titles, and speaker notes MUST be edited in
+  place, with no edit dialog", and names no form.
+- Core 04 otherwise stands: REQ-04-046d's rule that HTML, Vue
+  expressions and Slidev components are "shown as the characters typed
+  and never interpreted" holds for stored characters, and the sentences
+  on the typing measurement (`perf.report_builder_typing_ack.v1`) and
+  on the 60-slide fixture name a text block and no form.
+- Every other document cites this one as "Report Composition NLSpec
+  2.0.0", and no version from 2.1.0 to 2.10.0 changed a citation. This
+  unit leaves them too, AL-5b's sentence among them.
+- The analyst guide describes the product as built and changed with
+  WS-8, not with this unit.
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -4172,14 +4750,14 @@ Recheck before applying, 2026-12-27:
 | WS-5 Charts | G-5 | WS-1, AL-2 | DONE 2026-12-26, commit `5cb651729` on `rb-authoring-ws5-charts` above WS-2's commit, on `main` since the merge `0ce536b91`; it also repairs a browser row WS-2 left failing (F-23) |
 | WS-6 Diagram icons | G-6 | WS-1, WS-4, AL-3 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `baf9fa7de` on `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b` |
 | WS-7 Diagram text editor | G-7 | WS-4, AL-4 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `cd4625356` on `rb-authoring-ws7-diagram-text-editor`, above `baf9fa7de` |
-| WS-8 Text form | G-8 | Q-1, Q-2, AL-5 | TODO |
+| WS-8 Text form | G-8 | Q-1 and Q-2, answered 2026-12-28; AL-5, adopted 2026-12-28 | Built 2026-12-28; committed on the worktree branch `rb-authoring-ws8-text-form`, one commit above WS-15, not merged |
 | WS-9 Colored code | G-9 | WS-4, WS-8, AL-6 | TODO |
 | WS-10 Visual text editing | G-10 | WS-2, WS-4, WS-8, AL-7 | TODO |
 | WS-11 Renderer PDF library | G-11 | WS-0, Q-6 | NOT PLANNED: Q-6 answered 2026-12-27, the renderer stays on `pdf-lib` 1.17.1 |
 | WS-12 Further diagram types | G-12 | WS-1, WS-5, AL-8 | DONE 2026-12-27, commit `ecfbc60d2` on `rb-authoring-ws12-diagram-types` above WS-5's commit, on `main` since the merge `0ce536b91` |
 | WS-13 Tables in slide text | G-13 | WS-8, WS-10, AL-9 | TODO |
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
-| WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | TODO |
+| WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | Built 2026-12-27; committed on the worktree branch `rb-authoring-ws15-frame-fonts`, not merged |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -4322,12 +4900,17 @@ image's contents, which is the reason to ask.
 | K-40. A failed run's runtime folder cannot be removed (F-55). | Every later run in the worktree prints `[RECOVERY-FAIL]` for `rb-q9-release-check-20261227a`. It holds no host admission and no Docker resource; six folders owned by user 65532 remain. | Waits on the maintainer: removing them needs that user's rights, through a container or `sudo`. `make test-run-recover` runs as the same user as the failed removal. |
 | K-41. The emoji selector sends a symbol to the analyst's machine (F-57). | After WS-3 the canvas shows ⚠️ in colour from the machine's emoji font while the PDF prints the deck's own glyph at another width. Emoji pickers write the selector for ⚠, ℹ, ❤ and keycaps. | Planned in WS-3 since Q-10 was answered on 2026-12-27: the kit draws without variation selectors while the stored text keeps them (G-3, AL-12). Nothing is built and no unit is drafted. A keycap written with the selector is examined there too. |
 | K-42. Generated reports draw with the five fonts (Q-11, F-59). | A report holding a character Liberation lacks changes: a symbol prints where a box prints today, and its line can be wider and wrap differently. A character no font holds prints the closing face's wider crossed box, and after it a variation selector prints a second box over the next letter; a report has no slide kit to draw without selectors. An Arabic letter draws as one unjoined glyph from Noto Sans Math. Reporting's `font_manifest_sha256` and font inventory change. | Accepted by the answer to Q-11 on 2026-12-27. Latin text measured unchanged under eight family lists. WS-3 reads Reporting's NLSpec, fixtures and pinned values before it builds (G-3). A copy of the closing face with empty glyphs for selectors would remove the second box; it is not planned. |
-| K-43. The frame document is larger (F-66). | The document is 10.6 MB for 6.8 MB before. From a loopback server the first diagram of a builder session comes about 110 ms later; every later one is unchanged. Over a slow link the download is the larger cost. | Held compressed, as hex digits, which is smaller than base64 of the files. Planned since 2026-12-27: Q-12 was answered "send by message", and WS-15 takes the fonts out of the document. |
-| K-44. The frame's nine files are named twice (F-63, D-47). | A file added to the kit's list and not to the build's stops every diagram in the builder; the PDF is not affected. | The builder's browser rows draw diagrams and fail; the symbols row also fails on a file the frame never asks for. Planned since 2026-12-27: WS-15 leaves one list (Q-12). |
+| K-43. The frame document is larger (F-66). | The document is 10.6 MB for 6.8 MB before. From a loopback server the first diagram of a builder session comes about 110 ms later; every later one is unchanged. Over a slow link the download is the larger cost. | Held compressed, as hex digits, which is smaller than base64 of the files. Planned since 2026-12-27: Q-12 was answered "send by message", and WS-15 takes the fonts out of the document. Closed by WS-15, built 2026-12-27 and on `main` once its branch merges: the document holds no font and is 4.56 MB, and the frame is ready about 110 ms sooner than with its fonts inside (F-70). |
+| K-44. The frame's nine files are named twice (F-63, D-47). | A file added to the kit's list and not to the build's stops every diagram in the builder; the PDF is not affected. | The builder's browser rows draw diagrams and fail; the symbols row also fails on a file the frame never asks for. Planned since 2026-12-27: WS-15 leaves one list (Q-12). Closed by WS-15, built 2026-12-27 and on `main` once its branch merges: the build names no font file, and both sides take the frame's files from the kit's list (D-50). |
 | K-45. A zero-width joiner after a character no font holds prints a second box (F-62). | In text of a script the deck cannot print, a joiner adds a crossed box of no width over the next character, on the slide and in the PDF alike. | Not planned. The text is boxes either way, and a joiner belongs to the emoji sequences and scripts that need it. |
-| K-46. The builder loads eleven font files when it opens. | 6.2 MB of fonts for 2.3 MB before, fetched once per builder page. From a loopback server the faces load in 70 ms for 39 ms. Each file is fetched once only while the server's answer can be cached (F-67). | Accepted with Q-3. The files are static and the same for every deck. |
+| K-46. The builder loads eleven font files when it opens. | 6.2 MB of fonts for 2.3 MB before, fetched once per builder page. From a loopback server the faces load in 70 ms for 39 ms. Each file is fetched once only while the server's answer can be cached (F-67). | Accepted with Q-3. The files are static and the same for every deck. Since WS-15 the page reads each file once whatever the server's headers, and its faces, made from the bytes, load in 140 ms for 89 ms (F-70, D-52). |
 | K-47. The WS-3 branch is ahead of two adopted sentences. | Until AL-1a is adopted the Testing Harness NLSpec names the old font manifest digest, and until AL-12 Composition says text is shown as typed. | Closed 2026-12-27: both units are adopted and applied in the main checkout. WS-3 merged the same day. |
 | K-48. A Core 04 security sentence changes for a gain in size (Q-12). | The frame's input grows from a diagram's text to font files, which the browser parses inside the frame. | The files are the application's own, the frame's sandbox and policy do not change, and the page reads the same answer as before. AL-13 was adopted on 2026-12-27, before WS-15 builds. This reading is not a security assessment. |
+| K-49. A browser keeps the earlier build's frame document and fonts after an upgrade (F-71). | Diagrams in the builder are drawn by the earlier build's Mermaid, kit and fonts while the page and the PDF use the new build. A release rolled back to one from before WS-15 leaves a browser that kept the new frame document without diagrams in the builder, each refused after 30 s. | Open: Q-13. Older than this plan for the first effect; the second comes with WS-15 and arises only on a rollback. The new page with the earlier frame document was run and draws. |
+| K-50. Copied record text is read for marks when its block is next edited in the text field (F-76). | A `*` pair, backticks or a leading `- ` that came from a record becomes formatting at the analyst's first edit of that block. Unedited, the copy stays as its characters, on the slide and in the PDF. | Accepted until G-10, whose editing has no such field. The analyst guide says so, and AL-5's REQ-RC-109 states that an edit stores the content read from the field's whole text. |
+| K-51. The adopted text and `main`'s product differ until WS-8 merges. | When WS-8 was built its branch was ahead of Report Composition 2.10.0. Since AL-5's adoption on 2026-12-28 the text is Report Composition 2.11.0, and it is `main`'s product that is behind: it stores the `markdown` member under the earlier identifier. | Ends when WS-8 merges. The adoption record in Appendix J says so. |
+| K-52. A deck stored in the v2 form does not open, and its export fails (F-75). | The deck's list entry stays; opening it shows the builder's refusal of the document; an export fails as a server fault. Nothing converts or removes the deck. | Accepted at the maintainer's word: no deck exists outside tests (Q-2). Read from the code, not run. A deployment that did hold one would need a migration, which needs its own authorization. |
+| K-53. `main` moved from `7ba097344` to `c21a987b4`, eight commits, while WS-15 and WS-8 were on their branches. | Other sessions' commits there add four packages to the lockfile and change Network Flow, workbook and reference pack client files; the last of the eight is this plan's adopted AL-5 text. Four files changed on both sides: `apps/web/e2e/report-builder.spec.ts`, `apps/web/vite.config.ts`, `tools/frontend_source_ownership.json` and the generated `tools/execution_topology_render_index.json`. | The merge of the two branches is a real merge: the first three files are joined by hand, the render index is regenerated, and the new packages are installed before the branch's rows run again. At the maintainer's word, with no run active in that checkout. |
 
 ## 11. Considered and not planned
 
@@ -5276,4 +5859,170 @@ lockfile holds 1.18.0.
   its fonts by message until WS-15 is built.
   Next, each at the maintainer's word: WS-15. Q-1, Q-2 and Q-4 stay
   open.
+  Checked with `make lint-markdown`.
+- **2026-12-27, WS-15 built.** At the maintainer's word ("WS-15: build
+  frame fonts by message in the separate worktree"). Built on the new
+  branch `rb-authoring-ws15-frame-fonts`, cut at `main`'s tip
+  `7ba097344` in the worktree. Nothing is committed.
+  Changed: the slide kit's font sources (installed names or bytes; the
+  source by address is gone); a reader of the deck font files in
+  `apps/web/src/services`; the frame's protocol, script and page side;
+  the builder's shared context; the web build, which no longer writes
+  fonts into the frame document or names its files; and the two files
+  that read fonts out of that document, which are removed. Tests: the
+  kit's font test and three kit test pages, four web test files, one new
+  one for the reader, and the symbols browser row. The catalog loses one
+  row, gains one, and two rows gain a title; the source ownership list
+  and three READMEs follow. 25 paths beside this tracker, one of them
+  regenerated.
+  Results, findings and decisions: G-3's follow-on, F-70 to F-72, D-49
+  to D-52, K-43, K-44, K-46 and K-49, Q-13.
+  Verification on the final tree: the owner slice, 110 rows; the
+  affected rows over the 25 paths, 908 rows; four lints with the cache
+  off and three source checks. The visual suite, 57 rows with no golden
+  refreshed, ran before the last change, which was to a browser test.
+  Eighteen mutations each fail a test. One further mutation changed
+  nothing a test could see and was dropped. A first form of one browser
+  mutation passed, which is F-72.
+  Not done: `make check`, `make ci` and `make release-check`; a commit;
+  anything on `main`. Not measured: the builder itself, an ordinary
+  browser profile, a slow link.
+  Next, each at the maintainer's word: the commit of WS-15 on its
+  branch; its merge into `main`; Q-13. Q-1, Q-2 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-27, WS-15 committed on its branch.** At the maintainer's
+  word ("commit ws15"). One commit on `rb-authoring-ws15-frame-fonts` in
+  the worktree holds the 25 paths of the step and this tracker. Before
+  committing, the affected rows (908) and the owner slice (110 rows) ran
+  again on the tree as it stood and passed with no cache miss, so the
+  tree is the one the earlier runs passed on. This entry does not name
+  the commit, which is the one that holds it.
+  Not done: nothing is pushed, and the branch is not merged. `make
+  check`, `make ci` and `make release-check` were not run for WS-15.
+  Next, each at the maintainer's word: the merge of WS-15 into `main`;
+  Q-13. Q-1, Q-2 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-8 built.** At the maintainer's word ("Form B, there
+  are no existing slide decks outside of tests. Do not worry about
+  creating a conversion mechanism, just implement the update"), which
+  answers Q-1 and Q-2. On the worktree branch
+  `rb-authoring-ws8-text-form`, cut at `f2e547249` (WS-15);
+  135 paths changed, none committed.
+  What changed. The contract: the OpenAPI source of the Composition
+  owner defines the text body's `content` and its ten node and inline
+  schemas, with the release change set's entries (D-60) and the
+  generated contract code. The server: the document's types, its
+  decoder's rules and its two text bounds (D-53, D-55). The slide kit:
+  it reads and checks the same tree and draws it, and holds no parser.
+  The builder: its edits, the text field's reader and writer of typed
+  forms, record copies, the event map's key, the starter slides, the
+  record check and the comparison (D-56 to D-58). The fixtures: corpus
+  revision 4 and its deck files (D-59). The tests of each, with the
+  catalog's rows for them: the Composition family holds 117 rows,
+  one removed for the kit's parser and one added for the builder's
+  reader. The guides beside the code, and the analyst guide's sentence
+  on copied text and its limits table.
+  Checks, all on the final tree. `make generate` and `make format`
+  pass. `make source-check` passes for `CHECK=schema`, `generated` and
+  `catalog`. The TypeScript compiler is clean over the web client and
+  over its browser tests. `make test-slice OWNER=module.reportcomposition`:
+  110 rows, all passed, the browser rows and the PDF comparisons
+  among them. `make test-slice AFFECTED=check` over the changed paths:
+  1797 rows, all passed. `make browser-e2e SUITE=visual`: 57
+  rows, all passed against the committed goldens; no golden changed.
+  `make lint` passes for `CHECK=go`, `types`, `frontend`,
+  `frontend-boundary`, `scripts` and `backend-boundary`.
+  Mutations, each restored from a copy afterwards. Eighteen in the
+  kit, the server and the builder, each failing a test: an empty run,
+  a line break in a run, an empty line, a marker on a bulleted item, an
+  unbounded badge, each of the two bounds in each place, an uncounted
+  marker, an empty marker left out of the stored bytes, typed `**` not
+  read, bold written back with one asterisk, copied text read for
+  marks, same-meaning typing stored, and an event map marker without
+  its period. One more in the browser: with copied text read for
+  marks, the Incident panel row fails on the note's first line. A
+  first form of one mutation, the order of a list item's members in
+  its Go type, survived because it cannot change anything: the stored
+  bytes are made from the decoded value with its members sorted.
+  Not done: nothing is committed, pushed or merged. `make check`,
+  `make ci` and `make release-check` were not run. A deck stored in the
+  v2 form was not tested, since none exists (K-52). AL-5 is drafted in
+  section 7.14 with its version class decided (F-73) and is not
+  adopted, so the branch is ahead of the adopted text (K-51).
+  Next, each at the maintainer's word: the adoption of AL-5; the
+  commit of WS-8 on its branch; the merge of WS-15 and WS-8 into
+  `main`, which joins files by hand (K-53); Q-13. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, AL-5 adopted and applied.** At the maintainer's word
+  ("Yes, adopt AL-5"), after the answer "Yes, use a cut over" on its
+  version class. Applied in the main checkout, uncommitted, with
+  `main` at `d2a394a3c`: Report Composition 2.11.0 (30 lines replaced
+  by 114), Core 04 (3 lines by 4), the Deck row of `docs/domain.md`,
+  and Appendix J (four paragraphs, one row and one later-records
+  entry, placed after another session's pending records). The words
+  came from section 7.14 by script. Proofs before writing: each
+  `Proposed` text occurs once in its file and no replaced `Now` text
+  remains; undoing every change gives the files as they were, the
+  other session's pending lines in Core 04 and Appendix J among them;
+  Core 04 equals its earlier text with the two passages replaced,
+  white space aside. After writing, each file equals its staged copy,
+  `make lint-markdown` passes there with no finding and changes no
+  file, and no adopted document holds the earlier identifier. The
+  recheck before applying changed no word (section 7.14).
+  Not done: nothing is committed. Core 04 and Appendix J in the main
+  checkout hold another session's pending lines too, so a commit of
+  the adopted text takes this unit's lines only. WS-8 is still
+  uncommitted on its branch and `main`'s product does not meet the
+  adopted text (K-51). AL-6, AL-7 and AL-9 no longer wait on AL-5 and
+  are not drafted.
+  Next, each at the maintainer's word: the commit of WS-8 on its
+  branch; the commit of the adopted text on `main`; the merge of WS-15
+  and WS-8 into `main` (K-53); Q-13. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-8 committed on its branch.** At the maintainer's
+  word ("Yes, commit WS-8"). One commit, `8a5920047`, on
+  `rb-authoring-ws8-text-form`, above `f2e547249`: 129 files as git
+  counts them, with 37 renames paired, this tracker and the analyst
+  guide among them. An earlier form of this entry said 135 paths,
+  which was the length of the list given to the affected run. Before
+  the commit the
+  affected rows (1,797) and the owner's rows (110) were run again on
+  the tree as it stood: all passed with no cache miss, so no source had
+  changed since the runs recorded above. The adopted text of AL-5 is
+  not in this commit: it is applied in the main checkout, uncommitted,
+  and this branch's copy of Report Composition is still 2.10.0 until
+  the branch meets `main`.
+  Not done: nothing is pushed, and the branch is not merged. `make
+  check`, `make ci` and `make release-check` were not run for WS-8.
+  Next, each at the maintainer's word: the commit of the adopted AL-5
+  text on `main`; the merge of WS-15 and WS-8 into `main` (K-53); Q-13.
+  Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, adopted AL-5 text committed on `main`.** At the
+  maintainer's word ("Yes, commit al-5 on main"). Commit `c21a987b4`,
+  above `63934c67e`: four files, Report Composition (30 lines replaced
+  by 114), Core 04 (3 by 4), the Deck row of `docs/domain.md`, and
+  Appendix J (the SU row's entry and 60 added lines).
+  Since the adoption another session had moved `main` one commit and
+  had added records to Appendix J's working file, some after this
+  unit's. So the commit was built, not taken from the working files:
+  each file is `main`'s committed text plus this unit's lines, placed
+  in the index only. Proofs before the commit: the change from the
+  committed text is line for line the change the adoption made; what
+  stays pending against the new commit (8 lines of Core 04, 655 of
+  Appendix J) holds no line of this unit; and `make lint-markdown`
+  passed on that exact tree, checked out in the worktree, with no
+  finding and the trace counts unchanged. After the commit: its tree is
+  the linted tree, the four working files are byte for byte as they
+  were, and Report Composition and `docs/domain.md` are clean there.
+  In the committed Appendix J this unit's record follows the last
+  committed record; the other session's pending records come before
+  and after it in the working file.
+  Not done: nothing is pushed. `main`'s product still stores the
+  earlier form (K-51). Section 7.14, which the Appendix J record names,
+  reaches `main` with the merge of this branch. This note is a commit
+  of its own on the branch, above `8a5920047`, made at the maintainer's
+  word the same day; it changes this tracker alone.
+  Next, each at the maintainer's word: the merge of WS-15 and WS-8
+  into `main` (K-53); Q-13. Q-4 stays open.
   Checked with `make lint-markdown`.

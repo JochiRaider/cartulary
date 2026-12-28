@@ -8062,10 +8062,10 @@
       "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
     },
     {
-      "fingerprint": "6e746a6769f160c881ba717460f86da5bbdc641748e4705865e485d6f256bfa1",
+      "fingerprint": "e207ede7822981548301c4f744ae2457260e82aea09fc442cee49b62eb605bff",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v3, which replaces cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
     },
     {
       "fingerprint": "ba3e26c136a44c5f958f1509df93716e2bd9775cb38b785ab67fcbf3b5db6959",
@@ -8140,10 +8140,10 @@
       "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
     },
     {
-      "fingerprint": "28beb1b06d8d57284b297991d803427e8bdd6a022b2b076e5ad4dcc57c8bf3b4",
+      "fingerprint": "5c466fc00c2e1ec141189ce2032c3d20c7fefc9c37ef38edb88f1770d207deea",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 2.0.0 (§7, Tables 7-A to 7-H, Table 13-A): publish the deck document cartulary.report_composition.v2: slides, rows and columns, text, diagram and image blocks, reveal steps, marks, hand-placed positions, covers and sources, with their limits."
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Table 7-F1, Table 13-A): a text block holds its content as paragraphs, code blocks, lists and strips whose text members are characters only, in place of one Markdown string."
     },
     {
       "fingerprint": "2cb4431781005505be809dbba7c059fbdbb2de1c5507c0b8fca7131b08ced102",
@@ -8660,6 +8660,66 @@
       "classification": "security_sensitive",
       "owner_id": "module.reportcomposition",
       "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the export start and delete routes change state; the export reads do not."
+    },
+    {
+      "fingerprint": "687d3c3fd2b0ed90af58b21c2bf4ec65295a05aa21194140f37aebbcc8b59429",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+    },
+    {
+      "fingerprint": "7a3b420788bf4c997f92076ab660f5190ec2c6378c4bae900fbf420a4063c5a1",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+    },
+    {
+      "fingerprint": "89ef7841028e14b3ba3998f5125d1a00b3bfede8be3db6bf680f25531e349148",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+    },
+    {
+      "fingerprint": "06f440998a792aad328ab3a3ae8272a70f19608ebd57c2958e01106b0d114128",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+    },
+    {
+      "fingerprint": "e33e1e00a04474c10e4aae1ffb4896ca3ca968998272110acd3d4db83c27f85c",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+    },
+    {
+      "fingerprint": "d1b0d084dcd5ef349f72a423ccaaae88fbeed99b174d2e3643a75d828faaf19c",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+    },
+    {
+      "fingerprint": "7879b1bd8b631544285aaf852c9fa816d71b37d2dd2e7a7c874658b5295af251",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+    },
+    {
+      "fingerprint": "fcaa60303c3cb08af33a5c2247ba994223635a7ccc399c551f1d768748c012e0",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+    },
+    {
+      "fingerprint": "fbad1ded2e42bdd88915e09e2713081d3414ea4beeb4f86810d701559e25de2f",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+    },
+    {
+      "fingerprint": "eecadbc4c1f1c965f799330860168353f6df82de0f4fb68033b006bd25979205",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
     }
   ]
 }

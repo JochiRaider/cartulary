@@ -57,6 +57,7 @@ import {
   typeMermaid,
 } from "./support/reportBuilder/builder";
 import {
+  bold,
   type Deck,
   deckSavePath,
   deckSchemaId,
@@ -65,6 +66,8 @@ import {
   itemAt,
   listDeckExports,
   oneRowSlide,
+  paragraph,
+  plain,
   readDeck,
   seedDeck,
   slideBlocks,
@@ -111,11 +114,11 @@ const slideTitles = (deck: Deck) =>
 const slideIds = (deck: Deck) =>
   deck.document.slides.map((slide) => slide.slide_id);
 
-/** The markdown of a text block of the deck. */
-const blockText = (deck: Deck, blockId: string) =>
+/** The content of a text block of the deck. */
+const blockContent = (deck: Deck, blockId: string) =>
   deck.document.slides
     .flatMap(slideBlocks)
-    .find((block) => block.block_id === blockId)?.text?.markdown;
+    .find((block) => block.block_id === blockId)?.text?.content;
 
 // Report builder Phase 6 exit 1 (design §13.2): a deck with diagrams, a
 // cropped screenshot and three columns exports one PDF page per slide, which
@@ -212,14 +215,14 @@ test("an analyst builds a five-slide deck with two diagrams, a cropped screensho
     itemAt(saved.document.slides, 4, "Slide").rows.map((row) =>
       row.columns.map((column) => ({
         width: column.width,
-        text: column.blocks.map((block) => block.text?.markdown),
+        text: column.blocks.map((block) => block.text?.content),
       })),
     ),
   ).toEqual([
     [
-      { width: 4, text: ["Contain"] },
-      { width: 4, text: ["Eradicate"] },
-      { width: 4, text: ["Recover"] },
+      { width: 4, text: [[paragraph("Contain")]] },
+      { width: 4, text: [[paragraph("Eradicate")]] },
+      { width: 4, text: [[paragraph("Recover")]] },
     ],
   ]);
 
@@ -365,8 +368,8 @@ test("an edit made while the connection is down shows Syncing, survives a reload
   ).toBeVisible();
   await expect(page.getByTestId(saveStateTestId())).toHaveText("Saved");
   expect(
-    blockText(await readDeck(page, incidentId, deckId), "summary_text"),
-  ).toBe("Initial summary");
+    blockContent(await readDeck(page, incidentId, deckId), "summary_text"),
+  ).toEqual([paragraph("Initial summary")]);
 
   // A reload restores the unsaved work from the tab, still waiting to save.
   await reopen();
@@ -377,15 +380,15 @@ test("an edit made while the connection is down shows Syncing, survives a reload
     .poll(() => refusedSaves, { timeout: 15_000 })
     .toBeGreaterThan(refusedBeforeReload);
   expect(
-    blockText(await readDeck(page, incidentId, deckId), "summary_text"),
-  ).toBe("Initial summary");
+    blockContent(await readDeck(page, incidentId, deckId), "summary_text"),
+  ).toEqual([paragraph("Initial summary")]);
 
   // The connection returns: the next attempt saves the work.
   await connectionDown.dispose();
   await expectSaveState(page, "saved", 60_000);
   expect(
-    blockText(await readDeck(page, incidentId, deckId), "summary_text"),
-  ).toBe(offline);
+    blockContent(await readDeck(page, incidentId, deckId), "summary_text"),
+  ).toEqual([paragraph(offline)]);
 
   // A reload while the save is on its way loses nothing either. The save is
   // held before it reaches the server, so only the tab holds the edit when
@@ -404,8 +407,8 @@ test("an edit made while the connection is down shows Syncing, survives a reload
   await expect(slideOnCanvas(page).getByText(interrupted)).toBeVisible();
   await expectSaveState(page, "saved", 30_000);
   expect(
-    blockText(await readDeck(page, incidentId, deckId), "summary_text"),
-  ).toBe(interrupted);
+    blockContent(await readDeck(page, incidentId, deckId), "summary_text"),
+  ).toEqual([paragraph(interrupted)]);
 });
 
 // Report builder Phase 6 exit 5 (Report Composition REQ-RC-140; design §13.2):
@@ -1569,6 +1572,10 @@ test("the Incident panel finds an event, a host and a note by search, inserts th
     "Report builder Incident panel",
   );
   const synopsis = "Password sprayed on WS-207";
+  const noteBody = [
+    "Isolate *WS-207* before nine.",
+    "- run `net user` and :badge[1]{.red} first",
+  ] as const;
   const event = await createViewRow(page, incidentId, timelineViewSchemaId, {
     client_txn_id: uniqueTxn("rb-incident-event"),
     "timeline.activity_utc_text": "2025-03-07T08:14:00Z",
@@ -1585,7 +1592,8 @@ test("the Incident panel finds an event, a host and a note by search, inserts th
   const note = await createViewRow(page, incidentId, notesViewSchemaId, {
     client_txn_id: uniqueTxn("rb-incident-note"),
     "note.title": "Containment call",
-    "note.body": "Isolate WS-207 before nine.",
+    // Characters the text field reads as marks: copied, they stay characters.
+    "note.body": noteBody.join("\n"),
   });
   const attached = await uploadScreenshot(page, incidentId, {
     title: "Spray log",
@@ -1675,6 +1683,9 @@ test("the Incident panel finds an event, a host and a note by search, inserts th
     .click();
   await menu.getByRole("menuitem", { name: "Add as text" }).click();
   await expect(slideOnCanvas(page).getByText("Containment call")).toBeVisible();
+  for (const line of noteBody)
+    await expect(slideOnCanvas(page).getByText(line)).toBeVisible();
+  await expect(slideOnCanvas(page).locator("em, code, pre")).toHaveCount(0);
 
   // The slide now holds an event's text: its screenshot is listed first.
   await kind.selectOption("screenshot");
@@ -1707,12 +1718,16 @@ test("the Incident panel finds an event, a host and a note by search, inserts th
       "Slide",
     ),
   );
-  const fromEvent = blocks.find((block) =>
-    block.text?.markdown.includes(synopsis),
+  const fromEvent = blocks.find(
+    (block) =>
+      block.text !== null &&
+      block.sources.some(
+        (source) => source.field === "timeline.activity_synopsis_text",
+      ),
   );
-  expect(fromEvent?.text?.markdown).toBe(
-    `**2025-03-07T08:14:00Z** ${synopsis}`,
-  );
+  expect(fromEvent?.text?.content).toEqual([
+    paragraph([bold("2025-03-07T08:14:00Z"), plain(` ${synopsis}`)]),
+  ]);
   expect(
     fromEvent?.sources.map((source) => [source.record_id, source.field]),
   ).toEqual(
@@ -1727,10 +1742,13 @@ test("the Incident panel finds an event, a host and a note by search, inserts th
   expect(synopsisSource?.text_sha256).toBe(
     sha256(new TextEncoder().encode(synopsis)),
   );
-  expect(blocks.map((block) => block.text?.markdown ?? null)).toEqual(
+  expect(blocks.map((block) => block.text?.content ?? null)).toEqual(
     expect.arrayContaining([
-      "WS-207",
-      "**Containment call**\n\nIsolate WS-207 before nine.",
+      [paragraph("WS-207")],
+      [
+        paragraph([bold("Containment call")]),
+        paragraph(noteBody[0], noteBody[1]),
+      ],
     ]),
   );
   expect(
@@ -1799,7 +1817,7 @@ test("text copied from a record that changes is offered when the deck opens, Kee
             width: 12,
             blocks: [
               {
-                ...textBlock("b_note", "**Scope**"),
+                ...textBlock("b_note", paragraph([bold("Scope")])),
                 sources: [
                   {
                     record_id: note.record_id,
@@ -1852,9 +1870,9 @@ test("text copied from a record that changes is offered when the deck opens, Kee
   await expect(marker("b_map")).toBeVisible();
   // Nothing on the slide changed: the copy stays until the analyst chooses.
   await expect(slideOnCanvas(page).getByText("WS-207")).toHaveCount(2);
-  expect(blockText(await readDeck(page, incidentId, deckId), "b_text")).toBe(
-    "WS-207",
-  );
+  expect(
+    blockContent(await readDeck(page, incidentId, deckId), "b_text"),
+  ).toEqual([paragraph("WS-207")]);
 
   // Keep mine on both: from the comparison the corner marker opens, and
   // from the ribbon.
@@ -1946,7 +1964,7 @@ test("text copied from a record that changes is offered when the deck opens, Kee
   await expect(changed("hosts")).toHaveCount(0);
   await expectSaveState(page, "saved", 30_000);
   let saved = await readDeck(page, incidentId, deckId);
-  expect(blockText(saved, "b_text")).toBe("WS-301");
+  expect(blockContent(saved, "b_text")).toEqual([paragraph("WS-301")]);
   const map = saved.document.slides
     .flatMap(slideBlocks)
     .find((block) => block.block_id === "b_map");
@@ -1980,7 +1998,7 @@ test("text copied from a record that changes is offered when the deck opens, Kee
   const kept = saved.document.slides
     .flatMap(slideBlocks)
     .find((block) => block.block_id === "b_note");
-  expect(kept?.text?.markdown).toBe("**Scope**");
+  expect(kept?.text?.content).toEqual([paragraph([bold("Scope")])]);
   expect(kept?.sources).toEqual([]);
 });
 

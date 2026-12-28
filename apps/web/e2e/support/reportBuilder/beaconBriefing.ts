@@ -3,7 +3,15 @@ import { paletteClassDef } from "@cartulary/slide-kit";
 import type { Page } from "@playwright/test";
 import type { BuilderCorpus } from "./corpus";
 import { digest } from "./deckBinding";
-import { deckSchemaId, diagramBlock, seedDeck, textBlock } from "./decks";
+import {
+  bold,
+  deckSchemaId,
+  diagramBlock,
+  paragraph,
+  seedDeck,
+  strip,
+  textBlock,
+} from "./decks";
 import { seedIncident } from "./incidentSeed";
 
 // One briefing slide from the same incident as the four-step investigation
@@ -44,13 +52,18 @@ export async function seedBeaconBriefing(page: Page, corpus: BuilderCorpus) {
     { box: "WS114", x: 440, y: 265 },
   ];
 
-  function milestone(event: string, heading: string, color: string) {
+  function milestone(
+    event: string,
+    heading: string,
+    color: "grey" | "red" | "navy",
+  ) {
     const synopsis =
       seed.rows.get(event)?.cells["timeline.activity_synopsis_text"]?.value;
     assert(typeof synopsis === "string");
     const block = textBlock(
       "event_" + event,
-      `:seg[${heading}]{.${color}}\n**${synopsis}**`,
+      strip(heading, color),
+      paragraph([bold(synopsis)]),
     );
     block.sources = [
       {

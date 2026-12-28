@@ -560,9 +560,9 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
       let edit: DeckEdit | null = null;
       if (choice === "keep") edit = keepMine(blockId, recordId, now);
       else if (now.state === "present") {
-        const { markdown, copied } = recordCopy(now.record);
+        const { content, copied } = recordCopy(now.record);
         const fresh =
-          markdown === null ? [] : await recordSources(recordId, copied, null);
+          content === null ? [] : await recordSources(recordId, copied, null);
         edit = updateFromRecord(block, now, fresh);
       }
       if (edit === null || change(edit) !== null) return;
@@ -820,8 +820,8 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
   /** A record's text in a new text block, with where it came from. */
   const insertText = useCallback(
     async (record: IncidentRecord, at: CanvasInsertion | null) => {
-      const { markdown, copied } = recordCopy(record);
-      if (at === null || markdown === null) return;
+      const { content, copied } = recordCopy(record);
+      if (at === null || content === null) return;
       const sources = await recordSources(record.recordId, copied, null);
       if (
         change((document, ids) =>
@@ -829,7 +829,7 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
             document,
             at.slideId,
             at.place,
-            textContent(markdown),
+            textContent(content),
             ids,
             sources,
           ),
@@ -1040,7 +1040,7 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
       onDrawingFirst = false,
     ): MenuItem[] => {
       const writable = state.current.writable;
-      const text = writable && recordCopy(record).markdown !== null;
+      const text = writable && recordCopy(record).content !== null;
       const labelled = writable && recordLabel(record) !== null;
       const drawn = labelled && drawing !== null;
       const textItem: MenuItem = {

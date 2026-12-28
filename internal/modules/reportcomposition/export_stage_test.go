@@ -19,9 +19,9 @@ import (
 // and a diagram whose reveal and mark reach step 3, the second with an image
 // whose mark is on step 1.
 func stageDeck() Deck {
-	return Deck{SchemaID: "cartulary.report_composition.v2", Slides: []Slide{
+	return Deck{SchemaID: "cartulary.report_composition.v3", Slides: []Slide{
 		{SlideID: "first", Rows: []Row{{Columns: []Column{{Blocks: []Block{
-			{BlockID: "words", Kind: BlockKindText, Step: 2, Text: &TextBody{Markdown: "x"}},
+			{BlockID: "words", Kind: BlockKindText, Step: 2, Text: &TextBody{Content: []TextNode{}}},
 			{BlockID: "map", Kind: BlockKindDiagram, Diagram: &DiagramBody{
 				Reveals: []Reveal{{Step: 1}}, Marks: []Mark{{Kind: MarkKindBox, Step: 3}},
 			}},

@@ -15,6 +15,7 @@ import {
   expectServerAccepts,
   slide,
   text,
+  typedOf,
 } from "./deckModelTestSupport";
 
 const titled = (each: Slide, title: string): Slide => ({ ...each, title });
@@ -155,7 +156,7 @@ describe("merging by slide", () => {
     expect(result.draft.document.slides[0]).toEqual(theirsA);
     expect(
       result.draft.document.slides[1]?.rows[0]?.columns[0]?.blocks.map(
-        (block) => [block.block_id, block.text?.markdown],
+        (block) => [block.block_id, typedOf(block)],
       ),
     ).toEqual([
       ["b_b", "b"],

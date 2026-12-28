@@ -2,7 +2,19 @@ import { readFile } from "node:fs/promises";
 
 import { describe, expect, it } from "vitest";
 
-import { deckBlocks, readDeckDocument } from "./document.ts";
+import {
+  badge,
+  bold,
+  bullets,
+  code,
+  codeBlock,
+  italic,
+  paragraph,
+  plain,
+  strip,
+  swatch,
+} from "../test-support/text.ts";
+import { deckBlocks, deckLimits, readDeckDocument } from "./document.ts";
 
 const decks = [
   "before-after",
@@ -17,7 +29,7 @@ async function fixture(name: string): Promise<string> {
   return readFile(
     new URL(
       //cartulary:reads contracts/report-composition/fixtures
-      `../../../contracts/report-composition/fixtures/${name}.v2.json`,
+      `../../../contracts/report-composition/fixtures/${name}.v3.json`,
       import.meta.url,
     ),
     "utf8",
@@ -27,7 +39,7 @@ async function fixture(name: string): Promise<string> {
 // A one-slide deck with a single text block; tests change one member.
 function textDeck() {
   return {
-    schema_id: "cartulary.report_composition.v2",
+    schema_id: "cartulary.report_composition.v3",
     slides: [
       {
         slide_id: "s_one",
@@ -47,7 +59,10 @@ function textDeck() {
                     dimmed: false,
                     height: null,
                     sources: [],
-                    text: { markdown: "Text", size: "normal" },
+                    text: {
+                      content: [paragraph("Text")] as unknown[],
+                      size: "normal",
+                    },
                     diagram: null,
                     image: null,
                   },
@@ -75,7 +90,7 @@ describe("slide kit deck document check", () => {
         throw new Error(
           `${name}: ${checked.details.code} ${checked.details.field}`,
         );
-      expect(checked.deck.schema_id).toBe("cartulary.report_composition.v2");
+      expect(checked.deck.schema_id).toBe("cartulary.report_composition.v3");
       expect(checked.deck.slides.length).toBeGreaterThan(0);
       for (const slide of checked.deck.slides)
         expect(deckBlocks(slide).length).toBeGreaterThan(0);
@@ -200,6 +215,303 @@ describe("slide kit deck document check", () => {
       code: "composition_limit_exceeded",
       limit: 120,
     });
+
+    // A text block's content (Tables 7-F1a to 7-F1h). Each refusal names the
+    // member the saved-document check names for the same content.
+    const text = "slides[0].rows[0].columns[0].blocks[0].text";
+    const withContent = (content: unknown) =>
+      changed((deck) => {
+        const block = deck.slides[0]?.rows[0]?.columns[0]?.blocks[0];
+        if (block) block.text.content = content as unknown[];
+      });
+    // Every node and inline item kind once.
+    const every = () =>
+      JSON.parse(
+        JSON.stringify([
+          paragraph(
+            [bold("First"), plain(" step\twith a tab")],
+            [italic("then"), code("*.log"), swatch("Compromised", "red")],
+          ),
+          codeBlock("rule beacon:\n\tevery 60 s"),
+          {
+            kind: "list",
+            ordered: true,
+            items: [
+              {
+                marker: "1.",
+                content: [badge("A", "navy"), plain("Phishing")],
+              },
+              { marker: "12.", content: [] },
+            ],
+          },
+          bullets("- **typed** marks stay characters"),
+          strip(["2 Nov", "grey"]),
+        ]),
+        // biome-ignore lint/suspicious/noExplicitAny: each case breaks one member of a valid tree.
+      ) as any[];
+    expect(readDeckDocument(withContent(every())).ok).toBe(true);
+    expect(readDeckDocument(withContent([])).ok).toBe(true);
+    expect(readDeckDocument(withContent([codeBlock("")])).ok).toBe(true);
+    const refusals: [
+      name: string,
+      // biome-ignore lint/suspicious/noExplicitAny: as above.
+      change: (content: any[]) => unknown,
+      field: string,
+    ][] = [
+      [
+        "run with DEL",
+        (c) => {
+          c[0].lines[0][0].text = "one\u007f";
+        },
+        "content[0].lines[0][0].text",
+      ],
+      [
+        "run with a line feed",
+        (c) => {
+          c[0].lines[0][0].text = "one\ntwo";
+        },
+        "content[0].lines[0][0].text",
+      ],
+      [
+        "empty run",
+        (c) => {
+          c[0].lines[0][0].text = "";
+        },
+        "content[0].lines[0][0].text",
+      ],
+      [
+        "run with a color",
+        (c) => {
+          c[0].lines[0][0].color = "red";
+        },
+        "content[0].lines[0][0].color",
+      ],
+      [
+        "another inline kind",
+        (c) => {
+          c[0].lines[0][0].kind = "link";
+        },
+        "content[0].lines[0][0].kind",
+      ],
+      [
+        "inline item without a kind",
+        (c) => {
+          delete c[0].lines[0][0].kind;
+        },
+        "content[0].lines[0][0].kind",
+      ],
+      [
+        "inline item that is no object",
+        (c) => {
+          c[0].lines[0][0] = "First";
+        },
+        "content[0].lines[0][0]",
+      ],
+      [
+        "swatch without a color",
+        (c) => {
+          delete c[0].lines[1][2].color;
+        },
+        "content[0].lines[1][2].color",
+      ],
+      [
+        "swatch of another color",
+        (c) => {
+          c[0].lines[1][2].color = "green";
+        },
+        "content[0].lines[1][2].color",
+      ],
+      [
+        "badge of 201 scalar values",
+        (c) => {
+          c[2].items[0].content[0].text = "\u{1f4dd}".repeat(201);
+        },
+        "content[2].items[0].content[0].text",
+      ],
+      [
+        "empty badge",
+        (c) => {
+          c[2].items[0].content[0].text = "";
+        },
+        "content[2].items[0].content[0].text",
+      ],
+      [
+        "another text node kind",
+        (c) => {
+          c[0].kind = "table";
+        },
+        "content[0].kind",
+      ],
+      [
+        "text node of another kind's members",
+        (c) => {
+          c[0].kind = "code";
+        },
+        "content[0].lines",
+      ],
+      [
+        "text node without a kind",
+        (c) => {
+          delete c[0].kind;
+        },
+        "content[0].kind",
+      ],
+      [
+        "text node that is no object",
+        (c) => {
+          c[0] = "First step";
+        },
+        "content[0]",
+      ],
+      ["content that is no array", () => "First step", "content"],
+      [
+        "paragraph without a line",
+        (c) => {
+          c[0].lines = [];
+        },
+        "content[0].lines",
+      ],
+      [
+        "empty line",
+        (c) => {
+          c[0].lines[1] = [];
+        },
+        "content[0].lines[1]",
+      ],
+      [
+        "line that is no array",
+        (c) => {
+          c[0].lines[1] = "then";
+        },
+        "content[0].lines[1]",
+      ],
+      [
+        "code text with a carriage return",
+        (c) => {
+          c[1].text = "one\r\ntwo";
+        },
+        "content[1].text",
+      ],
+      [
+        "list without an item",
+        (c) => {
+          c[2].items = [];
+        },
+        "content[2].items",
+      ],
+      [
+        "ordered that is no boolean",
+        (c) => {
+          c[2].ordered = "yes";
+        },
+        "content[2].ordered",
+      ],
+      [
+        "numbered item without a marker",
+        (c) => {
+          c[2].items[0].marker = "";
+        },
+        "content[2].items[0].marker",
+      ],
+      [
+        "marker of 17 scalar values",
+        (c) => {
+          c[2].items[1].marker = `${"1".repeat(16)}.`;
+        },
+        "content[2].items[1].marker",
+      ],
+      [
+        "marker with a line feed",
+        (c) => {
+          c[2].items[1].marker = "1\n.";
+        },
+        "content[2].items[1].marker",
+      ],
+      [
+        "bulleted item with a marker",
+        (c) => {
+          c[3].items[0].marker = "-";
+        },
+        "content[3].items[0].marker",
+      ],
+      [
+        "list item content that is no array",
+        (c) => {
+          c[3].items[0].content = null;
+        },
+        "content[3].items[0].content",
+      ],
+      [
+        "strip without a segment",
+        (c) => {
+          c[4].segments = [];
+        },
+        "content[4].segments",
+      ],
+      [
+        "empty segment",
+        (c) => {
+          c[4].segments[0].text = "";
+        },
+        "content[4].segments[0].text",
+      ],
+      [
+        "segment of another color",
+        (c) => {
+          c[4].segments[0].color = "green";
+        },
+        "content[4].segments[0].color",
+      ],
+    ];
+    for (const [name, change, field] of refusals) {
+      const content = every();
+      expect(failure(withContent(change(content) ?? content)), name).toEqual({
+        code: "composition_schema_invalid",
+        field: `${text}.${field}`,
+        limit: null,
+      });
+    }
+    // 5,000 scalar values over every text and marker, then 2,000 parts.
+    const filled = (characters: number) => [
+      {
+        kind: "list",
+        ordered: true,
+        items: [{ marker: "12.", content: [badge("ab", "red")] }],
+      },
+      codeBlock("\u{1f4dd}\n"),
+      strip(["abc", "grey"]),
+      paragraph("a".repeat(characters - 10)),
+    ];
+    const most = deckLimits.textCharacters;
+    expect(readDeckDocument(withContent(filled(most))).ok).toBe(true);
+    expect(failure(withContent(filled(most + 1)))).toEqual({
+      code: "composition_limit_exceeded",
+      field: `${text}.content`,
+      limit: most,
+    });
+    // A list is one part and each item another; a paragraph is one part,
+    // its line a second and the line's run a third.
+    const parted = (parts: number) => [
+      bullets(...Array.from({ length: parts - 4 }, () => "")),
+      paragraph("a"),
+    ];
+    expect(readDeckDocument(withContent(parted(deckLimits.textParts))).ok).toBe(
+      true,
+    );
+    expect(failure(withContent(parted(deckLimits.textParts + 1)))).toEqual({
+      code: "composition_limit_exceeded",
+      field: `${text}.content`,
+      limit: deckLimits.textParts,
+    });
+    // Both bounds passed: the characters are named.
+    expect(
+      failure(
+        withContent([
+          bullets(...Array.from({ length: deckLimits.textParts }, () => "abc")),
+        ]),
+      ).limit,
+    ).toBe(most);
+
     const canonical = JSON.stringify(textDeck());
     for (const text of [
       '{"schema_id":"a","schema_id":"b","slides":[]}',

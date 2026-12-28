@@ -13,7 +13,7 @@ import {
   deleteSlide,
   type EditResult,
   setSlideTitle,
-  setTextMarkdown,
+  setTypedText,
 } from "./deckEdits";
 import {
   accountId,
@@ -27,6 +27,7 @@ import {
   resource,
   slide,
   text,
+  typedOf,
 } from "./deckModelTestSupport";
 import { readRecovery, recoveryKey } from "./recovery";
 import { saveDelay } from "./savePolicy";
@@ -120,10 +121,10 @@ class FakeServer {
 
 const start = () =>
   deck(slide("s_a", [text("b_a", "a")]), slide("s_b", [text("b_b", "b")]));
-const slideMarkdown = (each: Slide | null | undefined) =>
-  each?.rows[0]?.columns[0]?.blocks[0]?.text?.markdown;
-const markdown = (document: DeckDocument | undefined, slideIndex: number) =>
-  slideMarkdown(document?.slides[slideIndex]);
+const slideTyped = (each: Slide | null | undefined) =>
+  typedOf(each?.rows[0]?.columns[0]?.blocks[0]);
+const typedIn = (document: DeckDocument | undefined, slideIndex: number) =>
+  slideTyped(document?.slides[slideIndex]);
 /** The server's document after another analyst's edit. */
 const elsewhere =
   (edit: (document: DeckDocument) => EditResult) =>
@@ -133,7 +134,7 @@ const elsewhere =
     return result.document;
   };
 const typeInto = (blockId: string, value: string) => (document: DeckDocument) =>
-  setTextMarkdown(document, blockId, value);
+  setTypedText(document, blockId, value);
 const key = recoveryKey(accountId, incidentId, compositionId);
 
 function setup(
@@ -198,7 +199,7 @@ describe("opening and saving", () => {
         document: expect.objectContaining({ schema_id: start().schema_id }),
       },
     ]);
-    expect(markdown(server.document, 0)).toBe("one two");
+    expect(typedIn(server.document, 0)).toBe("one two");
     expect(controller.getSnapshot()).toMatchObject({
       deck: { draftVersion: 2 },
       saveState: { label: "Saved" },
@@ -287,15 +288,15 @@ describe("conflicts", () => {
     const { controller, server, time } = await opened();
     controller.change(typeInto("b_a", "mine"));
     server.saveElsewhere(
-      elsewhere((document) => setTextMarkdown(document, "b_b", "theirs")),
+      elsewhere((document) => setTypedText(document, "b_b", "theirs")),
     );
     await time.advance(saveDelay);
     expect(server.saves.map((each) => each.base_draft_version)).toEqual([1, 2]);
     expect(server.saves[1]?.client_txn_id).toBe("txn-2");
-    expect([
-      markdown(server.document, 0),
-      markdown(server.document, 1),
-    ]).toEqual(["mine", "theirs"]);
+    expect([typedIn(server.document, 0), typedIn(server.document, 1)]).toEqual([
+      "mine",
+      "theirs",
+    ]);
     expect(controller.getSnapshot()).toMatchObject({
       deck: { draftVersion: 3 },
       saveState: { label: "Saved" },
@@ -307,19 +308,19 @@ describe("conflicts", () => {
     const { controller, server, time } = await opened();
     controller.change(typeInto("b_a", "mine"));
     server.saveElsewhere(
-      elsewhere((document) => setTextMarkdown(document, "b_a", "theirs")),
+      elsewhere((document) => setTypedText(document, "b_a", "theirs")),
     );
     await time.advance(saveDelay);
     const snapshot = controller.getSnapshot();
     expect(snapshot.saveState).toEqual({ label: "Conflict", unresolved: 1 });
-    expect(markdown(snapshot.deck?.document, 0)).toBe("theirs");
-    expect(slideMarkdown(snapshot.conflicts[0]?.mine)).toBe("mine");
+    expect(typedIn(snapshot.deck?.document, 0)).toBe("theirs");
+    expect(slideTyped(snapshot.conflicts[0]?.mine)).toBe("mine");
     expect(controller.change(typeInto("b_a", "edit"))).toMatchObject({
       kind: "conflicted",
     });
     expect(controller.keepMine("s_a")).toBeNull();
     await time.advance(saveDelay);
-    expect(markdown(server.document, 0)).toBe("mine");
+    expect(typedIn(server.document, 0)).toBe("mine");
     expect(controller.getSnapshot()).toMatchObject({
       saveState: { label: "Saved" },
       conflicts: [],
@@ -365,7 +366,7 @@ describe("conflicts", () => {
     const { controller, server, time } = await opened();
     controller.change(typeInto("b_a", "mine"));
     server.saveElsewhere(
-      elsewhere((document) => setTextMarkdown(document, "b_a", "theirs")),
+      elsewhere((document) => setTypedText(document, "b_a", "theirs")),
     );
     await time.advance(saveDelay);
     expect(controller.keepTheirs("s_a")).toBeNull();
@@ -373,7 +374,7 @@ describe("conflicts", () => {
       saveState: { label: "Saved" },
       conflicts: [],
     });
-    expect(markdown(server.document, 0)).toBe("theirs");
+    expect(typedIn(server.document, 0)).toBe("theirs");
   });
 });
 
@@ -392,11 +393,11 @@ describe("recovery across a reload", () => {
       status: "ready",
       saveState: { label: "Syncing" },
     });
-    expect(markdown(second.controller.getSnapshot().deck?.document, 0)).toBe(
+    expect(typedIn(second.controller.getSnapshot().deck?.document, 0)).toBe(
       "unsaved",
     );
     await second.time.advance(0);
-    expect(markdown(first.server.document, 0)).toBe("unsaved");
+    expect(typedIn(first.server.document, 0)).toBe("unsaved");
     expect(second.controller.getSnapshot().saveState).toEqual({
       label: "Saved",
     });
@@ -430,9 +431,7 @@ describe("recovery across a reload", () => {
     });
     other.controller.open();
     await other.time.advance(0);
-    expect(markdown(other.controller.getSnapshot().deck?.document, 0)).toBe(
-      "a",
-    );
+    expect(typedIn(other.controller.getSnapshot().deck?.document, 0)).toBe("a");
   });
 
   it("keeps working in the page when storage refuses the work", async () => {
@@ -442,7 +441,7 @@ describe("recovery across a reload", () => {
     controller.change(typeInto("b_a", "kept here"));
     expect(controller.getSnapshot().keptOnlyInPage).toBe(true);
     await time.advance(saveDelay);
-    expect(markdown(server.document, 0)).toBe("kept here");
+    expect(typedIn(server.document, 0)).toBe("kept here");
     expect(controller.getSnapshot()).toMatchObject({
       keptOnlyInPage: false,
       saveState: { label: "Saved" },
@@ -484,7 +483,7 @@ describe("announced changes", () => {
     expect(server.read).toHaveBeenCalledTimes(1);
     await time.advance(saveDelay);
     expect(server.document.slides[1]?.title).toBe("theirs");
-    expect(markdown(server.document, 0)).toBe("mine");
+    expect(typedIn(server.document, 0)).toBe("mine");
   });
 
   it("counts export changes for the export list", async () => {
@@ -510,7 +509,7 @@ describe("announced changes", () => {
       saveState: { label: "Conflict", unresolved: 0 },
       problem: { kind: "retired" },
     });
-    expect(markdown(controller.getSnapshot().deck?.document, 0)).toBe("late");
+    expect(typedIn(controller.getSnapshot().deck?.document, 0)).toBe("late");
     expect(controller.change(typeInto("b_a", "more"))).toMatchObject({
       kind: "read_only",
     });
@@ -534,7 +533,7 @@ describe("announced changes", () => {
     expect(readRecovery(storage.storage, key)?.local.document).toBeDefined();
     controller.resume(true);
     await time.advance(0);
-    expect(markdown(server.document, 0)).toBe("kept");
+    expect(typedIn(server.document, 0)).toBe("kept");
     expect(controller.getSnapshot().status).toBe("ready");
   });
 });
@@ -569,7 +568,7 @@ describe("access and roles", () => {
     controller.setWritable(true);
     await time.advance(0);
     expect(server.saves).toHaveLength(1);
-    expect(markdown(controller.getSnapshot().deck?.document, 0)).toBe("late");
+    expect(typedIn(controller.getSnapshot().deck?.document, 0)).toBe("late");
   });
 
   it("refuses edits and sends nothing for a viewer", async () => {
@@ -609,11 +608,11 @@ describe("undo and redo through the controller", () => {
     controller.change(typeInto("b_a", "ab"));
     await time.advance(saveDelay * 3);
     controller.change((document) => {
-      const result = setTextMarkdown(document, "b_a", "abc");
+      const result = setTypedText(document, "b_a", "abc");
       return result.ok ? { ...result, follows: true } : result;
     });
     expect(controller.undo()).toBeNull();
-    expect(markdown(controller.getSnapshot().deck?.document, 0)).toBe("a");
+    expect(typedIn(controller.getSnapshot().deck?.document, 0)).toBe("a");
     expect(controller.getSnapshot().canUndo).toBe(false);
   });
 

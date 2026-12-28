@@ -18,8 +18,8 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(empty.canonical) != `{"schema_id":"cartulary.report_composition.v2","slides":[]}` ||
-		empty.sha256 != "e7eb97d2caff76936e33aaf113749314493685f2cd9b7898e403ad7709a3d2da" {
+	if string(empty.canonical) != `{"schema_id":"cartulary.report_composition.v3","slides":[]}` ||
+		empty.sha256 != "25b63693b89d950cfcb72b0c1cad2e7c5c68ef44fc54f64573fdfb99815c63ae" {
 		t.Fatalf("empty deck = %s %s", empty.canonical, empty.sha256)
 	}
 
@@ -58,12 +58,12 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 // members in UTF-8 byte order, no insignificant whitespace, integers as
 // written, and only the escapes reporting_canonical_json_v1 makes.
 func TestCompositionCanonicalVectors_Unit(t *testing.T) {
-	const sent = `{"schema_id": "cartulary.report_composition.v2", "slides": [{"slide_id": "s-1",
+	const sent = `{"schema_id": "cartulary.report_composition.v3", "slides": [{"slide_id": "s-1",
 	  "title": "Say \"hi\" \\ <b> & é \/", "notes": "one\ttwo\nthree",
 	  "rows": [{"height": null, "columns": [{"width": 12, "blocks": [{"block_id": "B_1", "kind": "diagram", "height": 3,
 	  "step": 0, "dimmed": false, "sources": [], "text": null, "diagram": {"mermaid": "flowchart LR\n  A --> B",
 	  "dimmed_boxes": [], "positions": [{"box": "A", "x": -12, "y": 0}], "reveals": [], "marks": []}, "image": null}]}]}]}]}`
-	const want = "{\"schema_id\":\"cartulary.report_composition.v2\",\"slides\":[{\"notes\":\"one\\ttwo\\nthree\"," +
+	const want = "{\"schema_id\":\"cartulary.report_composition.v3\",\"slides\":[{\"notes\":\"one\\ttwo\\nthree\"," +
 		"\"rows\":[{\"columns\":[{\"blocks\":[{\"block_id\":\"B_1\",\"diagram\":{\"dimmed_boxes\":[],\"marks\":[],\"mermaid\":\"flowchart LR\\n  A --> B\"," +
 		"\"positions\":[{\"box\":\"A\",\"x\":-12,\"y\":0}],\"reveals\":[]},\"dimmed\":false,\"height\":3,\"image\":null,\"kind\":\"diagram\"," +
 		"\"sources\":[],\"step\":0,\"text\":null}],\"width\":12}],\"height\":null}],\"slide_id\":\"s-1\"," +
@@ -72,7 +72,7 @@ func TestCompositionCanonicalVectors_Unit(t *testing.T) {
 	if string(stored.canonical) != want {
 		t.Fatalf("canonical bytes:\n%s\nwant\n%s", stored.canonical, want)
 	}
-	if stored.sha256 != "4d4ef8739a26812539f85b8173bc2f9b7d7bd5e182f9a6c8560ef9066b8a4053" {
+	if stored.sha256 != "e72cdb40b417ad5b6329d28d8687b4c0dbc259f91ea072f4094c52c878281e08" {
 		t.Fatalf("digest = %s", stored.sha256)
 	}
 }

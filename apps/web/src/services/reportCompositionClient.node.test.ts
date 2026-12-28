@@ -22,7 +22,7 @@ const morePages = (next: string) => ({
 });
 
 const document = {
-  schema_id: "cartulary.report_composition.v2",
+  schema_id: "cartulary.report_composition.v3",
   slides: [
     {
       slide_id: "s_a",
@@ -42,7 +42,15 @@ const document = {
                   step: 0,
                   dimmed: false,
                   sources: [],
-                  text: { markdown: "a", size: "normal" },
+                  text: {
+                    content: [
+                      {
+                        kind: "paragraph",
+                        lines: [[{ kind: "plain", text: "a" }]],
+                      },
+                    ],
+                    size: "normal",
+                  },
                   diagram: null,
                   image: null,
                 },
@@ -266,7 +274,7 @@ describe("report composition client", () => {
             instance_path: "/data/document/slides/1/slide_id",
             operation_id: "getReportComposition",
             response_status: 200,
-            schema_id: "cartulary.report_composition.v2",
+            schema_id: "cartulary.report_composition.v3",
           },
         }),
       },
