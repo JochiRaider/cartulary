@@ -392,7 +392,8 @@ export class DeckController {
    * The deck's view closed. The last change goes now, without the pause that
    * follows typing, and saving goes on without a view until nothing is left
    * that can be sent; then `settled` is called, once. Work that needs the
-   * analyst, such as a slide both sides changed, stays in the tab's storage.
+   * analyst, such as a slide both sides changed, stays in the tab's storage;
+   * where the storage refused it, the deck does not settle and keeps it here.
    */
   leave(settled: () => void) {
     if (this.disposed) return;
@@ -504,10 +505,13 @@ export class DeckController {
     return this.unsaved() && !this.stopped();
   }
 
-  /** Reports a deck without a view as settled once nothing can be sent. */
+  /**
+   * Reports a deck without a view as settled once nothing can be sent and
+   * nothing is kept only here.
+   */
   private depart() {
     const settled = this.left;
-    if (settled === null || this.sendable()) return;
+    if (settled === null || this.sendable() || this.keptOnlyInPage) return;
     this.left = null;
     settled();
   }

@@ -26,7 +26,9 @@ sent; a view that returns before then gets the same controller. The decks follow
 the incident's retained authority (Core 03 REQ-03-100), not a mounted surface:
 they wait while access is in doubt, go on under the confirmed role, and send
 nothing once the authority retires. Work that needs the analyst, such as a slide
-both sides changed, stays in the tab's storage for the next view.
+both sides changed, stays in the tab's storage for the next view, or in the deck
+itself where the storage refused it. The app asks the browser for its warning
+while a record, or such a deck, holds work that closing the tab would lose.
 
 ## Files
 

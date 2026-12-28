@@ -574,8 +574,10 @@ the window is the workbook's own and does not change with the deck.
   incident, and it is sent again if the connection drops. A few changes wait in
   the browser tab until you open the deck there again: a slide another analyst
   also changed, and a change that could not be sent before you opened a
-  different incident. Do wait for **Deck Saved** before you close the tab
-  itself.
+  different incident.
+- **Closing the tab:** the browser asks before the tab closes or reloads while
+  any deck edit in it is unsaved. Stay on the page until the deck is saved:
+  closing the tab loses those edits. A reload keeps them.
 - **Losing the connection or reloading:** unsaved work stays in the browser
   tab and is sent when the deck can save again. Signing out, or another
   account signing in, removes it from the tab. A session that merely expires

@@ -1,7 +1,7 @@
 import type { DeckDocument } from "@cartulary/slide-kit";
 import { describe, expect, it, vi } from "vitest";
 import type { RetainedIncidentAuthority } from "../../shared/workbookShellContracts";
-import { clearBuilderRecovery } from "../recoveryStorage";
+import { clearBuilderRecovery, holdsUnsavedDecks } from "../recoveryStorage";
 import { setSlideTitle } from "./deckEdits";
 import {
   accountId,
@@ -57,7 +57,12 @@ async function opened() {
     server,
     time,
     kept: () => readRecovery(storage.storage, key),
+    refuseStorage: (refuse: boolean) => {
+      storage.state.refuseWrites = refuse;
+    },
     signOut: () => clearBuilderRecovery(storage.storage),
+    /** Whether closing the tab now would lose work. */
+    unsaved: () => holdsUnsavedDecks(storage.storage),
     authorize: (next: Authority) => {
       snapshot = next;
       for (const listener of [...listeners]) listener();
@@ -189,6 +194,45 @@ describe("leaving a deck", () => {
     expect(server.saves).toHaveLength(0);
     expect(titles(kept()?.local.document)).toEqual(["kept", ""]);
     expect(listeners.size).toBe(0);
+  });
+
+  it("counts as unsaved from the change until the save is stored, also without a view", async () => {
+    const { controller, decks, server, time, unsaved } = await opened();
+    expect(unsaved()).toBe(false);
+    server.faults.push("lose_before_commit");
+    controller.change(titled("s_a", "counted"));
+    expect(unsaved()).toBe(true);
+    decks.leave(compositionId);
+    await time.advance(0);
+    expect(server.saves).toHaveLength(1);
+    expect(unsaved()).toBe(true);
+    await time.advance(60_000);
+    expect(titles(server.document)).toEqual(["counted", ""]);
+    expect(unsaved()).toBe(false);
+  });
+
+  it("keeps a deck whose work the tab's storage refused until the analyst returns to it", async () => {
+    const { controller, decks, kept, refuseStorage, server, time, unsaved } =
+      await opened();
+    refuseStorage(true);
+    controller.change(titled("s_a", "mine"));
+    server.saveElsewhere((document) =>
+      deck(...document.slides.map((each) => ({ ...each, title: "theirs" }))),
+    );
+    decks.leave(compositionId);
+    await time.advance(0);
+    expect(kept()).toBeNull();
+    expect(unsaved()).toBe(true);
+    const again = decks.enter(compositionId);
+    expect(again).toBe(controller);
+    expect(
+      again.getSnapshot().conflicts.map((each) => each.mine?.title),
+    ).toEqual(["mine"]);
+    again.keepMine("s_a");
+    decks.leave(compositionId);
+    await time.advance(0);
+    expect(titles(server.document)).toEqual(["mine", "theirs"]);
+    expect(unsaved()).toBe(false);
   });
 
   it("drops the work with the tab's records when the account signs out", async () => {

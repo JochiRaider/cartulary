@@ -26,6 +26,7 @@ import {
   clearReportBuilderRecovery,
   ExportRecovery,
   ExportRecoveryContext,
+  hasUnsavedReportBuilderDecks,
 } from "../workbook/features/reportBuilderSession";
 import { WorkbookPreferencesPanel } from "../workbook/preferences/WorkbookPreferencesPanel";
 import { WorkbookMutationRuntimeRegistry } from "../workbook/runtime/WorkbookMutationRuntimeRegistry";
@@ -383,7 +384,8 @@ export function App({
         !workflowsRef.current?.membershipManagement.controller.hasDepartureWork() &&
         !workflowsRef.current?.metadata.controller.hasDepartureWork() &&
         !workflowsRef.current?.lifecycle.controller.hasDepartureWork() &&
-        !workflowsRef.current?.preferences.controller.hasDepartureWork()
+        !workflowsRef.current?.preferences.controller.hasDepartureWork() &&
+        !hasUnsavedReportBuilderDecks()
       )
         return;
       event.preventDefault();

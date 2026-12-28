@@ -423,6 +423,43 @@
       ]
     },
     {
+      "row_id": "module.reportcomposition.browser.closing_the_tab_warns_of_unsaved_decks",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_close_tab_warning"
+        ],
+        "titles": [
+          "closing or reloading the tab asks first while deck edits are unsaved, in the open deck and after going back to the decks, and does not ask once they are saved"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.reportcomposition.browser.deck_fonts_draw_symbols_and_boxes_alike_in_the_b_611f3a1245",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.browser",
@@ -1522,6 +1559,7 @@
       "selector": {
         "file": "apps/web/src/reportBuilder/model/recovery.node.test.ts",
         "titles": [
+          "recovery in the tab's session storage counts work as unsaved while a record keeps it, or while an open deck holds what storage refused",
           "recovery in the tab's session storage keys a record by account, incident and deck",
           "recovery in the tab's session storage reads back what it wrote, including an unanswered save",
           "recovery in the tab's session storage removes and ignores a record that does not hold up",
@@ -2369,8 +2407,10 @@
       "selector": {
         "file": "apps/web/src/reportBuilder/model/openDecks.node.test.ts",
         "titles": [
+          "leaving a deck counts as unsaved from the change until the save is stored, also without a view",
           "leaving a deck drops the work with the tab's records when the account signs out",
           "leaving a deck holds the work while access is in doubt and saves it once writing is confirmed",
+          "leaving a deck keeps a deck whose work the tab's storage refused until the analyst returns to it",
           "leaving a deck keeps the work in the tab when the confirmed role may not write",
           "leaving a deck lets a save already sent reach the server when the incident's authority retires, and sends nothing more",
           "leaving a deck merges with another analyst's save, and keeps a slide both changed in the tab for the analyst's pick",

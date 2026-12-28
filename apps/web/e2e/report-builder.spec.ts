@@ -509,6 +509,92 @@ test("an edit made just before leaving a deck is saved after going back to the d
   await expectSavedAfterLeaving("Written before leaving");
 });
 
+// Unsaved deck work lives in the tab only, so the browser is asked for its
+// warning while any waits, as for the workbook's own queued work (Core 03).
+test("closing or reloading the tab asks first while deck edits are unsaved, in the open deck and after going back to the decks, and does not ask once they are saved", async ({
+  testActorPage: page,
+}) => {
+  test.setTimeout(180_000);
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("RB-CLOSE"),
+    "Report builder edits when the tab closes",
+  );
+  const deckId = await seedDeck(page, incidentId, {
+    title: "Handover briefing",
+    document: {
+      schema_id: deckSchemaId,
+      slides: [
+        oneRowSlide("summary", "Summary", [
+          { width: 12, blocks: [textBlock("summary_text", "Initial summary")] },
+        ]),
+      ],
+    },
+  });
+  await openIncidentFromLanding(page, incidentId);
+  await openReportBuilder(page);
+  await openDeck(page, deckId);
+  const savePath = deckSavePath(incidentId, deckId);
+  const connectionDown = await installOwnedRoute(
+    page,
+    (url) => url.pathname === savePath,
+    async (route) => {
+      if (route.request().method() === "PATCH")
+        await route.abort("internetdisconnected");
+      else await route.fallback();
+    },
+  );
+  /** Tries to leave the page and stays when the browser asks. */
+  const expectAskedAndStay = async (leave: () => Promise<unknown>) => {
+    const asked = page.waitForEvent("dialog");
+    await leave();
+    const dialog = await asked;
+    expect(dialog.type()).toBe("beforeunload");
+    await dialog.dismiss();
+  };
+  const closeTab = () => page.close({ runBeforeUnload: true });
+  const reload = () =>
+    page.evaluate(() => {
+      setTimeout(() => window.location.reload(), 0);
+    });
+
+  await editTextBlock(page, "summary_text", "Written before closing the tab");
+  await expectAskedAndStay(closeTab);
+  await expect(
+    slideOnCanvas(page).getByText("Written before closing the tab"),
+  ).toBeVisible();
+  await expectAskedAndStay(reload);
+
+  // The deck still saves after its view closes, so the tab still asks.
+  await page.getByTestId(reportBuilderTestId("back")).click();
+  await expect(page.getByTestId(reportBuilderTestId("deck"))).toHaveCount(0);
+  await expectAskedAndStay(closeTab);
+
+  await connectionDown.dispose();
+  await expect
+    .poll(
+      async () =>
+        blockContent(await readDeck(page, incidentId, deckId), "summary_text"),
+      { timeout: 60_000 },
+    )
+    .toEqual([paragraph("Written before closing the tab")]);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+      ),
+    )
+    .toBe(true);
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.type());
+    void dialog.accept();
+  });
+  await page.reload();
+  await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+  expect(dialogs).toEqual([]);
+});
+
 // Report builder Phase 6 exit 5 (Report Composition REQ-RC-140; design §13.2):
 // saves merge by slide, and a slide changed in both places shows both
 // versions until the analyst keeps one.

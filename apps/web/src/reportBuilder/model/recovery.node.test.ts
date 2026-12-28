@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   browserSessionStorage,
   clearBuilderRecovery,
+  holdsUnsavedDecks,
+  registerOpenDecks,
 } from "../recoveryStorage";
 import {
   accountId,
@@ -143,6 +145,28 @@ describe("recovery in the tab's session storage", () => {
     writeRecovery(storage, recoveryKey("another-account", "i", "d"), record);
     clearBuilderRecovery(storage);
     expect([...entries.keys()]).toEqual(["cartulary.other"]);
+  });
+
+  it("counts work as unsaved while a record keeps it, or while an open deck holds what storage refused", () => {
+    const { storage, entries } = memoryStorage();
+    entries.set("cartulary.other", "kept");
+    expect(holdsUnsavedDecks(storage)).toBe(false);
+    expect(holdsUnsavedDecks(null)).toBe(false);
+    writeRecovery(storage, key, record);
+    expect(holdsUnsavedDecks(storage)).toBe(true);
+    removeRecovery(storage, key);
+    expect(holdsUnsavedDecks(storage)).toBe(false);
+    let refused = true;
+    const remove = registerOpenDecks({
+      drop: () => {},
+      onlyInPage: () => refused,
+    });
+    expect(holdsUnsavedDecks(null)).toBe(true);
+    refused = false;
+    expect(holdsUnsavedDecks(null)).toBe(false);
+    refused = true;
+    remove();
+    expect(holdsUnsavedDecks(null)).toBe(false);
   });
 
   it("uses the window's session storage, or none when the browser refuses it", () => {

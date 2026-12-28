@@ -11,7 +11,7 @@ import type {
   RetainedIncidentAuthority,
   WorkbookIncidentRole,
 } from "../../shared/workbookShellContracts";
-import { browserSessionStorage, onRecoveryCleared } from "../recoveryStorage";
+import { browserSessionStorage, registerOpenDecks } from "../recoveryStorage";
 import { DeckController, type DeckControllerOptions } from "./DeckController";
 
 const editingRoles: ReadonlySet<WorkbookIncidentRole> = new Set([
@@ -97,7 +97,13 @@ export class OpenDecks {
           for (const compositionId of [...this.decks.keys()])
             this.followAccess(compositionId);
       }),
-      onRecoveryCleared(releaseAll),
+      registerOpenDecks({
+        drop: releaseAll,
+        onlyInPage: () =>
+          [...this.decks.values()].some(
+            (controller) => controller.getSnapshot().keptOnlyInPage,
+          ),
+      }),
     ];
     return () => {
       for (const stop of stops) stop();

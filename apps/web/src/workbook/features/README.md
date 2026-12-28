@@ -32,7 +32,7 @@ Base surface registry.
 | [NetworkFlowFeature.tsx](NetworkFlowFeature.tsx) | Lazy Network Analysis presentation entrypoint. |
 | [NetworkFlowOperations.ts](NetworkFlowOperations.ts) | Workbook/app-facing persistent Network Flow operation ownership. |
 | [ReportBuilderFeature.tsx](ReportBuilderFeature.tsx) | Lazy Report builder presentation entrypoint. |
-| [reportBuilderSession.ts](reportBuilderSession.ts) | Removes the Report builder's unsaved work from the tab on sign-out or a change of account, without loading the builder. |
+| [reportBuilderSession.ts](reportBuilderSession.ts) | Removes the Report builder's unsaved work from the tab on sign-out or a change of account, and tells the app whether closing the tab would lose any, without loading the builder. |
 
 ## Tests
 
