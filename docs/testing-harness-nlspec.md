@@ -3291,10 +3291,13 @@ beside the installation directory. The build computes an input key over its
 own script and store, the launcher's store root, the renderer package's
 runtime sources without `node_modules`, tests or documentation, the lockfile,
 the Node, pnpm, bubblewrap and renderer package pins, the pinned system
-packages (TH-HARNESS-REQ-886), and the Node executable and Chromium headless
-shell directory it copies (amended 2026-12-01, G158: the namespace tool, the
-fonts and the libraries come from the pinned packages, not from the build
-host). A key record also holds the seal of the root it
+packages (TH-HARNESS-REQ-886), the vendored font manifest and the report
+deck's vendored faces, and the Node executable and Chromium headless shell
+directory it copies (amended 2026-12-01, G158: the namespace tool, the fonts
+and the libraries come from the pinned packages, not from the build host;
+amended 2026-12-27, AL-1: the report deck's vendored faces come from the
+repository's vendored files and are in the key). A key record also holds the
+seal of the root it
 names: a digest of every entry's path, mode, size, inode and modification and
 change times, taken when the root was sealed. When a key recorded under
 `build/report-renderer/keys` names an installation whose manifest still has
@@ -13735,9 +13738,10 @@ Retained results stay under `test-results-prune`
 Verified by: TH-HARNESS-AC-227
 
 **TH-HARNESS-REQ-886 — The reporting runtime's system files.**
-(Added 2026-12-01, G158, D123.) The namespace tool, the fonts, the loader and
-the shared libraries of the isolated reporting runtime MUST come from
-distribution packages pinned in `tools/toolchain_pins.json`
+(Added 2026-12-01, G158, D123; amended 2026-12-27, AL-1.) The namespace tool,
+the fonts other than the report deck's vendored faces, the loader and the
+shared libraries of the isolated reporting runtime MUST come from distribution
+packages pinned in `tools/toolchain_pins.json`
 (`reporting_runtime_system`): one snapshot date of the distribution's archive
 and, for each package, its version, its path in that archive, its size and
 its SHA-256. The build MUST NOT take any of them from the build host, so a
@@ -13754,6 +13758,13 @@ host package upgrade neither changes an installation nor makes one.
   installation names and no pinned package holds, and a pinned package from
   which nothing is copied are errors.
 - The build's input key holds the pin.
+
+(Added 2026-12-27, AL-1.) The report deck's vendored faces are the font files
+that the vendored font manifest lists for the report deck and that the pinned
+packages do not provide. Each MUST come from the repository's vendored file.
+The build MUST copy one only when its size and SHA-256 are those the manifest
+gives for it; a listed file of another size or digest is an error that names
+the file. The build's input key holds the manifest and every such file.
 
 A newer set of builds is a change of the pin, reviewed like any other.
 Verified by: TH-HARNESS-AC-228
@@ -14079,7 +14090,7 @@ expected behavior. Failure codes below are normalized wrapper codes.
 | TH-HARNESS-AC-225 | REQ-883, REQ-879 | Two synthetic runs whose units differ by cache outcome, by a producer's mode, and by time inside and outside the band, with a phase and a stage that moved and ones that did not, units only one run holds, differing environment facts, a run with no environment record, and more changed units than the report holds; a probe sequence with and without an `unchanged` probe, whose second run matches the warm-up, and whose second run executed a unit differently | The comparison validates, names each changed unit with its reasons, largest change first, lists only what moved, counts what it omits and the units of one run alone, and lists the environment facts that differ or says none were recorded; a changed cache outcome is no violation; the probe prints its consistency line, and a unit both runs executed differently fails the command with the comparison of those units | A comparison that reports a unit inside the band, treats a cache outcome as a violation, or exceeds the output budget fails; so does a probe that passes when its second run executed differently. |
 | TH-HARNESS-AC-226 | REQ-884 | The real producers against a synthetic engine under the native runtime: the image producer succeeding, losing its build, failing its cleanup, and dying before and after the build; the same inputs again, a changed binary, and a binary that names a module with no license file; the package producer with the built image, with none, with one of other inputs, and through each failure of creation and cleanup | The build names no attestation, one epoch and timestamp rewriting; the build tag alone is reserved, and settled by the producer or by native recovery; the same inputs with the image present build nothing, a changed binary builds again, the staged texts are those of the modules the binaries name, and a module with no license file fails the producer by name; the package producer builds and pulls nothing, packages the image the receipt names, and refuses a stale one before reserving anything | A package producer that builds, an image producer that rebuilds unchanged inputs, a build with an attestation, or a resource left unsettled fails. |
 | TH-HARNESS-AC-227 | REQ-885 | A list of recorded images with a fourth built and with one built again; an archive store of six archives, files of other names, a retained run that names the oldest, a run whose receipt cannot be read and a run with none; each container removal of the package producer and qualifications; a unit cache with a used and an unused record a month old, an old staging directory and a recent quarantine, collected twice within a day and once after it | The fourth image drops the oldest and the repeated one moves to the front; the store keeps the published archive, the newest three and the named one, and leaves other files; every container removal names its volumes; the cache removes the unused record and the old staging directory, keeps the used record and the recent quarantine, and does not look again within the day | A collector that removes a borrowed tag, an archive a retained run names or a file of another name, a container removed without its volumes, or a cache that removes a record a lookup just used fails. |
-| TH-HARNESS-AC-228 | REQ-886 | A pin of two packages built in a scratch directory, one holding a library behind a link and a link that leaves the tree; the same pin with an archive missing, an archive of another digest and a package nothing is copied from; a library name no package holds; the producer with an archive present, absent, altered and of a wrong digest at its source | The library resolves inside the extracted tree and the leaving link is refused; a missing or altered archive stops the build before anything is extracted; the unprovided library and the unused package are named; the producer requests nothing for the present archive, downloads the absent one, replaces the altered one and keeps nothing of the wrong digest | A file taken from the build host, an archive extracted without its digest, or an installation holding a library the pin does not provide fails. |
+| TH-HARNESS-AC-228 | REQ-886 | A pin of two packages built in a scratch directory, one holding a library behind a link and a link that leaves the tree; the same pin with an archive missing, an archive of another digest and a package nothing is copied from; a library name no package holds; the producer with an archive present, absent, altered and of a wrong digest at its source; a vendored deck face with the manifest's size and digest, and one with a changed byte | The library resolves inside the extracted tree and the leaving link is refused; a missing or altered archive stops the build before anything is extracted; the unprovided library and the unused package are named; the producer requests nothing for the present archive, downloads the absent one, replaces the altered one and keeps nothing of the wrong digest; the build copies the deck face that has the manifest's digest and stops at the changed one, naming it | A file taken from the build host, an archive extracted without its digest, a deck face copied without its manifest digest, or an installation holding a library the pin does not provide fails. |
 | TH-HARNESS-AC-229 | TH-HARNESS-REQ-417 | Each v4 key on a focused control; zoom 200; text spacing `wcag`, then `default`; `wcag` followed by a main-frame navigation; a v3 request | Each key reaches the focused control with exactly its named modifiers and a lowercase letter; zoom 200 is observed as CSS zoom 2; observed text spacing follows each action and returns to `default` after navigation; focus is unchanged by zoom and spacing. | The v3 request fails `invalid_request` before admission; no page mutation. |
 | TH-HARNESS-AC-230 | TH-HARNESS-REQ-417 | `hover` on a button, then a capture; `hold_writes` true, a cell edit, a snapshot, then `hold_writes` false; a hold left for 120 seconds; a hold followed by `authenticate`; a v4 request | The capture's context reports `hovering` and the button's computed style is its hover state; no write response reaches the page while held and each arrives unchanged and in order on release; the expired hold delivers and a capture taken afterwards reports `writes_held` false; `authenticate` ends the hold; focus is unchanged by `hover`. | The v4 request fails `invalid_request` before admission; no page mutation. |
 

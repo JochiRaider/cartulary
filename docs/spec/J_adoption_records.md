@@ -4246,6 +4246,31 @@ Replaced in Core 04 by AS-9, one clause of AC-186:
 > active mentions, links, assessments, and tags are repointed or
 > deterministically recreated in the same `change_set`;
 
+The maintainer's 2026-12-27 answer "Adopt AL-1b (Recommended)", given to the
+question whether to adopt AL-1b, adopts part AL-1b of unit AL-1, in section
+7.11 of the [report builder authoring libraries
+tracker](../handoffs/report-builder-authoring-libraries-tracker.md). The
+Testing Harness NLSpec carries no document version, and its changed passages
+are marked with the date and the unit. TH-HARNESS-REQ-886 excepts the report
+deck's vendored faces from its rule that the reporting runtime's fonts come
+from pinned distribution packages, and gains one paragraph on them: they are
+the font files that the vendored font manifest lists for the report deck and
+that the pinned packages do not provide, each comes from the repository's
+vendored file, the build copies one only with the size and SHA-256 the
+manifest gives for it, and the build's input key holds the manifest and every
+such file. The key sentence of TH-HARNESS-REQ-060 names the manifest and those
+faces, and TH-HARNESS-AC-228 gains one case, one result and one failure for
+them. The unit serves gap G-3 of the tracker. The maintainer's answers of the
+same day to its questions Q-3, Q-10 and Q-11 give the report deck four Noto
+fonts and a closing face and place the five in the reporting runtime's one
+font set, and the main component of the pinned snapshot names no package for
+two of them. The unit's other parts are not adopted: AL-1a, the font manifest
+digest of the visual renderer profile paragraph, waits for its value, and
+AL-1c was withdrawn when Q-11 was answered. No other requirement, criterion,
+identifier, trailer, schema or typed contract changes. At adoption the
+vendored font manifest lists six files for the report deck, all of which the
+pinned packages provide, so the build copies no vendored face.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -4447,6 +4472,7 @@ records are in §J.1 or in the document the row names.
 | Assessments iteration 2 AS-6 and AS-7 | 2026-12-27 | Maintainer answer "Both units", given to the question naming the two drafted units; one clause of AS-6 withheld by the pre-adoption recheck | Core 02 REQ-02-265, four sentences added to the paragraph on Assessment rows. AS-6: inverse application, including whole-row restore, establishes in its transaction that the retained subject is a record of the Assessment's incident of the retained `subject_type`; a subject that is absent, of another record type or of another incident rejects the inverse with `target_not_reversible`; a deleted subject remains admissible. AS-7: restoration keeps `created_at`, advances `updated_at` and changes neither `deleted_at` nor `deleted_by_user_id`. Withheld: the clause that the subject's typed source state is not evaluated. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-6 and AS-7. | Assessments subject after a merge AS-8, for the words removed from the first sentence of AS-6 and three sentences added to the paragraph |
 | Assessments subject after a merge AS-8 | 2026-12-27 | Maintainer instruction "Do step 1, then stop: A3-1: adopt AS-8; an Assessment offers no whole-row restore", given to the question whether to adopt unit AS-8 and start workstream A3-1 | Core 02 REQ-02-265, the paragraph on Assessment rows: the words "including whole-row restore," removed from the sentence on the retained subject, and three sentences added. Whole-row restore is not legal for an Assessment; history offers neither `row_restore` nor `revision_no` on an item of an Assessment; a `row_restore` request that names a retained revision of a live Assessment fails with `rollback_precondition_failed` and `reason_code=target_not_reversible`, and no mutation. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-8. | None |
 | Assessments subject after a merge AS-9 | 2026-12-27 | Maintainer instruction "Do step 2, then stop: A3-2: adopt AS-9; a merge carries every assessment of the loser", given to the question whether to adopt unit AS-9 and start workstream A3-2 | Core 02 REQ-02-066 and Core 01 REQ-01-191, third bullet of each, and Core 04 AC-186, one clause: "active assessments" becomes "assessments whether or not soft-deleted". Core 02 REQ-02-066, one paragraph added: a soft-deleted Assessment that a merge repoints stays soft-deleted and is active on the survivor once restored; after the merge commits no Assessment of the incident names the losing entity; the merge's whole-`change_set` rollback returns each repointed Assessment to the losing entity with its deletion state unchanged. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-9. | None |
+| Report builder authoring libraries AL-1b | 2026-12-27 | Maintainer answer "Adopt AL-1b (Recommended)" to the question whether to adopt the unit | Testing Harness NLSpec, which carries no document version: TH-HARNESS-REQ-886, one clause of the first sentence and one new paragraph, both marked with the date and AL-1; the key sentence of the report renderer paragraph of TH-HARNESS-REQ-060, one clause, its mark extended with the date and AL-1; TH-HARNESS-AC-228, one case, one result and one failure. The reporting runtime takes the report deck's vendored faces, the font files that the vendored font manifest lists for the report deck and that the pinned packages do not provide, from the repository's vendored files, each copied only with the manifest's size and SHA-256, and the build's input key holds the manifest and those files. Parts AL-1a and AL-1c of the unit are not adopted. No other requirement, criterion, identifier, trailer or typed contract changes. The record is the "adopts part AL-1b of unit AL-1" paragraph of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 
