@@ -58,7 +58,10 @@ as Core 01 REQ-01-722 and Core 04 AC-703, and is committed on `main`
 the merge `6a1bcda09` of the same day, so `main`'s product meets the
 requirement. Its measurements say what
 the check costs on a slow link (F-77 to F-83, D-62 to D-64, K-49 and
-K-54 to K-58).
+K-54 to K-58). K-54 was answered on 2026-12-28: the maintainer chose to
+examine an offer of HTTP/2 by the server, and to leave the fonts as
+they are. The examination is F-84 to F-88; its unit, AL-15, is not
+drafted, and nothing is built (D-65, D-66, K-59, WS-17).
 Q-1 and Q-2 were
 answered on 2026-12-28: slide text is stored as a tree, and no deck is
 converted or deleted, because none exists outside tests. WS-8 built
@@ -1353,6 +1356,109 @@ gap.
   document and the first static file it names, with `curl -f` over
   TLS 1.3 (`tools/release-evidence/check-standup-package-smoke.sh`);
   both stay `200` (read, not run).
+- **F-84. The product speaks HTTP/1.1 only, and a browser needs three
+  round trips to open each connection.** Class: fact older than this
+  plan, found on 2026-12-28 while K-54 was weighed. Read:
+  `httpruntime.Serve` wraps its listener with `tls.NewListener` and the
+  policy of `cryptography.TLSServer`, which names no application
+  protocol, and the pinned Go serves HTTP/2 only on a connection that
+  agreed `h2`. Run: a scratch test started the product's `Serve` with a
+  test identity, and a client that offers `h2` and `http/1.1` was
+  answered over HTTP/1.1. The policy also turns session tickets off and
+  admits P-256 and P-384 alone, as Core 04's transport row has it.
+  Measured in the pinned Chromium through a relay that adds latency
+  (F-85): the first connection is open after 153 ms at a round trip of
+  50 ms and after 454 ms at 150 ms, three round trips. My reading, not
+  captured: one for TCP and two for TLS, because the browser's first
+  key shares are for other curves and the server asks again. No adopted
+  sentence names the HTTP version; Core and the NLSpecs were searched
+  for HTTP/2, HTTP/1.1 and ALPN.
+- **F-85. In the product's transport the check before each use costs a
+  returning browser more than F-81 measured.** Class: measured cost of
+  AL-14a (K-54). Scratch run of 2026-12-28, not kept in the tree. A
+  scratch server answers the merged build's archive through the real
+  handler over TLS 1.3 with the product's policy (F-84), in five forms:
+  as before WS-16, as now, as now with `h2` offered, with the files the
+  bundler named marked as never changing, and both. A relay in front of
+  each form delays every flight by half the round trip in each
+  direction and the first one by a round trip more, for TCP; it adds no
+  loss and no limit on bandwidth. The pinned headless shell trusts the
+  scratch certificate by its key, opens the application, has all its
+  connections closed, and opens it again; six rounds, the order
+  rotated, medians. The load event, in milliseconds, as first visit and
+  return visit:
+
+  | Round trip | Before WS-16 | Now | HTTP/2 offered | Never-changing files | Both |
+  | --- | --- | --- | --- | --- | --- |
+  | 0 ms | 101, 84 | 97, 89 | 92, 88 | 104, 99 | 98, 87 |
+  | 50 ms | 566, 286 | 565, 557 | 337, 335 | 564, 347 | 348, 295 |
+  | 150 ms | 1,566, 684 | 1,568, 1,558 | 842, 833 | 1,567, 948 | 840, 798 |
+
+  The widest spread in a cell of the two slower rows is 65 ms. A first
+  visit takes 18 answers and 4,960,371 bytes in every form. A return
+  visit took one request before WS-16, for the root document. It now
+  takes that and 17 more, each answered `304`, over six connections;
+  over one connection with HTTP/2; and three checks with never-changing
+  files. The merged build asks for one file more at its opening than
+  F-81's. A builder session opened inside the application, with its
+  connections open, draws its first diagram on a return visit after
+  768 ms before WS-16, 1,047 now, 896 with HTTP/2 and 1,016 with
+  never-changing files at 150 ms, and after 724, 770, 770 and 774 at
+  50 ms. Not measured: loss, a limit on bandwidth, a real link, a
+  browser other than the pinned Chromium, a proxy in front of the
+  server, the screens behind the session check.
+- **F-86. What an offer of HTTP/2 touches.** Class: examination for
+  K-54's answer (D-65), 2026-12-28; read, and run in scratch where it
+  says so.
+  - One place: the server's TLS configuration gains the two protocol
+    names. `tlsPolicy()` also serves the clients (database, object
+    store, sign-in, telemetry), so the names belong to the server's
+    side alone. Run: the product's `Serve` and its listener gate, given
+    a configuration that offers `h2` and `http/1.1`, answered a client
+    that offers both over HTTP/2 and a client that offers HTTP/1.1
+    alone over HTTP/1.1.
+  - The collaboration session's WebSocket stays on HTTP/1.1. The
+    pinned Go 1.27.5 accepts no WebSocket over HTTP/2 unless a debug
+    setting turns that on (`net/http/internal/http2`, read). Run: in
+    the pinned Chromium a page served over HTTP/2 opened the product's
+    `ws.Accept` on its own origin over a second connection, HTTP/1.1,
+    and got its echo.
+  - **The server's one time limit does not apply to HTTP/2.** The
+    product sets `ReadHeaderTimeout` alone. Go's HTTP/2 server does not
+    read it (no use in its source); it reads `IdleTimeout`,
+    `ReadTimeout` and `WriteTimeout`, which the product leaves unset.
+    Run against the product's `Serve` with the limit at one second: a
+    connection that sent half an HTTP/1.1 header was closed after
+    1,000 ms; an HTTP/2 connection that sent a header frame without
+    its end, and one that sent the preface alone, were still open when
+    the test gave up after six seconds. An offer of HTTP/2 therefore
+    needs a limit of its own for a connection that stalls (K-59).
+  - Read, not run under HTTP/2: the attachment handler's write
+    deadline and the security guard's flush use
+    `http.ResponseController`, which Go's HTTP/2 writer implements. No
+    handler hijacks a connection but the WebSocket accept. No code
+    reads the connection's state or the request's protocol. Go allows
+    250 streams at once on a connection unless told otherwise.
+  - No test, script or browser file pins the HTTP version (searched).
+    The browser rows reach the server through the preview server's
+    proxy; what that speaks to the server was not read.
+- **F-87. Nothing in the build says which files the bundler named.**
+  Class: fact for K-54's second way, read on 2026-12-28. A row of the
+  client asset-set manifest holds a path, a length and a digest. The
+  web build writes no bundler manifest, and the tool that makes the
+  archive walks the build's folder. A name pattern cannot tell: two
+  font files with fixed names end as a bundler's name does. Marking a
+  file as never changing would so need a new member in the manifest
+  (Extensions EXT-REQ-220, its schema, the archive tool and the
+  loader) beside the change to REQ-01-722 and AC-703.
+- **F-88. Two roles use a face the root document does not preload.**
+  Class: fact for K-54's fonts, read on 2026-12-28. The design tokens
+  give Inter to the grid, buttons, headings and metadata, and the root
+  document preloads it. `compact-metadata` is IBM Plex Sans Condensed,
+  named in ten source files (the shared data table and the workbook's
+  forms among them), and `mono` is JetBrains Mono, named in thirteen.
+  Their regular weights are 63 KB and 92 KB. F-82's swap applies to
+  text in those two roles.
 
 ## 5. Gap register
 
@@ -3363,6 +3469,24 @@ changes it.
   `TestNewHandler_ServesEmbeddedRootAndAssets`, which goes through the
   product's handler and loader. The loader's test is renamed
   `TestStaticFileUsesArchiveWhenPresent` in its row.
+- **D-65.** K-54, the opening time. The maintainer's answer of
+  2026-12-28: "Examine HTTP/2". Recommended because it is the largest
+  gain for the smallest change: all checks share one connection, so a
+  return visit comes within one round trip of what it took before
+  WS-16, and a first visit, which WS-16 did not change, gets about 45
+  percent faster on a slow link (F-85). REQ-01-722 stays as adopted.
+  It is a change to the server's listener for every route, the API
+  included, so it is its own workstream, WS-17, outside the builder,
+  and it is not built before a unit says what the server offers and
+  how long it keeps a stalled HTTP/2 connection (AL-15, K-59). Not
+  chosen: never-changing files, alone or with HTTP/2 (F-87, section
+  11), and leaving the cost as it is.
+- **D-66.** K-54, the fonts. The maintainer's answer of 2026-12-28:
+  "Leave the fonts". Text in the two roles of F-88 shows in a fallback
+  face for one round trip at each load on a slow link, and for a frame
+  or two on a local network. Accepted. A preload of the two regular
+  weights would add 155 KB to every first visit, also on screens that
+  show neither face.
 
 ## 7. Specification units
 
@@ -3391,6 +3515,7 @@ and applied the same day (section 7.10).
 | AL-12 | Composition NLSpec | A new REQ-RC-108: a character with the Unicode property `Variation_Selector` is stored and not drawn, in slide text and in the text handed to Mermaid; Table 16-A gains a scenario. A minor version. | None | G-3 | Adopted as drafted and applied 2026-12-27; section 7.12 |
 | AL-13 | Core 04 | REQ-04-046e's sentence on what the frame receives names the deck font files the frame draws with (AL-13a) and, for each diagram, members of its block (AL-13b, second form; found on the way). AC-684 does not change. | None | G-3 (Q-12) | Adopted and applied 2026-12-27; section 7.13 |
 | AL-14 | Core 01 §1; Core 04 §9.1A | AL-14a: a new Core 01 requirement, REQ-01-722: every `2xx` and `304` answer for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` is answered `304`, and no `304` is given on a date. A new Core 04 criterion for it, AC-703. AL-14b: the root document carries `Cache-Control: no-cache`. | None since Q-13 was answered on 2026-12-28 | G-3 (Q-13) | Adopted 2026-12-28 in both parts and committed on `main`; section 7.15 |
+| AL-15 | Core 04, the transport; settled at drafting | The server offers HTTP/2 and HTTP/1.1 on its TLS listener; how long it keeps an HTTP/2 connection that stalls; a criterion for both. | None since K-54 was answered on 2026-12-28 | K-54 | To draft, at the maintainer's word (D-65, F-86, K-59) |
 
 ### 7.1 How the drafts are written and checked
 
@@ -5305,6 +5430,7 @@ On adoption (2026-12-28):
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
 | WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | DONE 2026-12-28, on `main` since the merge `6a1bcda09`: commit `4cd3a1874` on `rb-authoring-ws16-static-file-answers`, above `6fbf2418a` (G-3, F-79 to F-83, D-63, D-64, section 12) |
+| WS-17 HTTP/2 offer | K-54 | AL-15, not drafted | TODO. The server's listener, for every route: owner `platform.httpruntime`, outside the builder (D-65, F-84 to F-86) |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -5461,11 +5587,13 @@ image's contents, which is the reason to ask.
 | K-51. The adopted text and `main`'s product differ until WS-8 merges. | When WS-8 was built its branch was ahead of Report Composition 2.10.0. Since AL-5's adoption on 2026-12-28 the text is Report Composition 2.11.0, and it is `main`'s product that is behind: it stores the `markdown` member under the earlier identifier. | Ended on 2026-12-28 with the merge `5efa0f2a4`: `main` stores the tree of text nodes. The adoption record in Appendix J describes the state at adoption. |
 | K-52. A deck stored in the v2 form does not open, and its export fails (F-75). | The deck's list entry stays; opening it shows the builder's refusal of the document; an export fails as a server fault. Nothing converts or removes the deck. | Accepted at the maintainer's word: no deck exists outside tests (Q-2). Read from the code, not run. A deployment that did hold one would need a migration, which needs its own authorization. |
 | K-53. `main` moved from `7ba097344` to `c21a987b4`, eight commits, while WS-15 and WS-8 were on their branches. | Other sessions' commits there add four packages to the lockfile and change Network Flow, workbook and reference pack client files; the last of the eight is this plan's adopted AL-5 text. Four files changed on both sides: `apps/web/e2e/report-builder.spec.ts`, `apps/web/vite.config.ts`, `tools/frontend_source_ownership.json` and the generated `tools/execution_topology_render_index.json`. | Done on 2026-12-28, merge `5efa0f2a4` (section 12). The render index was the one conflict and was regenerated. The other three files merged without conflict; both sides of each were read. The new packages were installed before the rows ran. |
-| K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. Measured by WS-16 on 2026-12-28 (F-81, F-82). On loopback nothing changes. With 50 ms an answer a return visit opens the application in 253 ms where it took 131, and with 150 ms in 644 where it took 222, which is what a first visit takes; a builder session's first diagram comes 86 and 300 ms later. A line in a face the root document does not preload stands in the fallback face for one round trip at each load, where it stood for one or two frames. HTTP/2, TLS, a browser other than the pinned Chromium, a proxy in front of the server and the screens behind the session check are not examined. | Open, and the maintainer's to weigh. Two ways to lower the cost, neither planned: mark the files whose names carry a digest as never changing, which changes REQ-01-722 and needs the build to say which files those are (14 of the 16 at the application's opening are such scripts); and preload the faces the first screens use, or give the font files names that carry a digest, which was Q-13's second option. |
+| K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. Measured by WS-16 on 2026-12-28 (F-81, F-82). On loopback nothing changes. With 50 ms an answer a return visit opens the application in 253 ms where it took 131, and with 150 ms in 644 where it took 222, which is what a first visit takes; a builder session's first diagram comes 86 and 300 ms later. A line in a face the root document does not preload stands in the fallback face for one round trip at each load, where it stood for one or two frames. Measured again on 2026-12-28 in the product's transport, TLS 1.3 and HTTP/1.1 (F-84, F-85): at a round trip of 150 ms a return visit opens in 1,558 ms where it took 684, and at 50 ms in 557 where it took 286. A browser other than the pinned Chromium, a real link, a proxy in front of the server and the screens behind the session check are not examined. | Answered 2026-12-28 (D-65, D-66): the maintainer chose to examine an offer of HTTP/2 and to leave the fonts. Examined the same day (F-86). The cost stands until WS-17, which waits on AL-15. Never-changing files and font preloads are not planned (section 11). |
 | K-55. A browser that kept files from a build without AL-14a is not reached by it (F-78). | Such a browser keeps the earlier frame document, font files and `fonts.css` until its cache drops them, as today. The maintainer's answers of 2026-12-28 (no deck outside tests; the text form as a cutover before release) treat the builder as not released, and this plan knows of no released build. | WS-16 is built before the first release that holds the builder. If a released build already serves the files with fixed names, the maintainer decides whether their addresses change once; that is not planned. |
 | K-56. `main` moved after WS-16's branch point. | `main` is at `76f7a3ceb`, two commits above the branch point: `357f795a2` (other-surfaces WS-29 part B: 332 files, no Go file, two test family files and the render index among them) and a tracker of that thread. WS-16's branch is cut at `6fbf2418a`. The generated render index differs on both sides and is regenerated at the merge. | Closed 2026-12-28: merged as `6a1bcda09` at `76f7a3ceb`, with the render index regenerated. No file of WS-16 is in `main`'s two commits. |
 | K-57. The product's static file handler is proved without a browser row (F-83). | A fault that only a browser shows against the Go server would pass every row. The scratch runs of F-81 and F-82 and of the kept copy use the real handler and the built archive, and are not kept in the tree. | Open. A release check starts the image and asks for two files; it was not run for WS-16. |
 | K-58. `make frontend-fallow-static` reports an unused export on `main`. | `textLimit` in `apps/web/src/reportBuilder/model/deckEdits.ts` is exported and called only in its own file, since WS-8's commit `8a5920047`. Fallow runs in `ci` only, so `check` passes. Another session reported it on 2026-12-28; a search confirms it. | Open. WS-16 changes no web file and does not fix it; the fix is one word, at the maintainer's word. |
+| K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection is closed after five seconds. | Open. AL-15 names the limit, and WS-17 is not built without it. |
+| K-60. The other-surfaces thread's part C changes the builder's fields. | From that thread on 2026-12-28, uncommitted in its worktree: the classes `rb-input`, `rb-select` and `rb-textarea` go, fields become the control layer's `TextField`, `TextArea` and `Select`, the frontend lint rejects a native `input`, `select` or `textarea`, and the Mermaid field's frame moves to the layer (its G-72), which changes the golden `report-builder-diagram-drawer-linux.png`. | Open until part C is on `main`. WS-9 and WS-10 are reread against `main` before they start. |
 
 ## 11. Considered and not planned
 
@@ -5525,6 +5653,11 @@ From the second search, with licenses as the npm registry gives them:
 - `fast-diff` (Apache-2.0) in place of `diff`. It compares characters
   only, and its last release was in 2023.
 - Mermaid's remaining diagram types (D-9).
+- Answers that mark a file whose name carries a digest as never
+  changing (K-54, 2026-12-28). It changes REQ-01-722 and needs the
+  build's manifest to say which files those are (F-87), and it helps
+  neither a first visit nor the builder's fonts and frame (F-85).
+- A preload of further faces in the root document (D-66).
 
 Found while planning and left alone: `lucide-react` is the one runtime
 dependency of the web client declared with a range (`^1.18.0`); the
@@ -6841,4 +6974,29 @@ lockfile holds 1.18.0.
   and fast-forward main to it"): this one file, Markdown only.
   Next, at the maintainer's word: the decisions that K-54 and K-58
   name. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, K-54 answered; an offer of HTTP/2 examined.** At the
+  maintainer's word ("K-54: decide whether to lower the slow-link cost
+  (never-changing hashed files, font preloads)"). Before the question
+  the cost was measured in the product's own transport, which F-81
+  lacked (F-84, F-85). The maintainer's answers: "Examine HTTP/2" for
+  the opening time and "Leave the fonts" (D-65, D-66). The examination
+  followed in the same turn (F-86): reading of the server's listener,
+  its TLS policy and the pinned Go's HTTP/2 server, and three scratch
+  runs. The first is a test of the product's `Serve` with and without
+  the offer. The second is the timing of F-85. The third opens the
+  product's WebSocket accept from a page served over HTTP/2.
+  Everything ran through `go test -overlay` and the pinned headless
+  shell from files outside the tree; the scratch servers are stopped
+  and no file of the tree changed but this tracker.
+  Recorded: F-84 to F-88, D-65, D-66, K-54's row, K-59, the unit row
+  AL-15, the workstream row WS-17 and two entries in section 11. K-60
+  records what the other-surfaces thread told this one the same day
+  about its part C.
+  Not done: AL-15 is not drafted and nothing is built; `main`'s server
+  answers as after WS-16. This record is a commit of its own, and
+  `main` is fast-forwarded to it at the maintainer's word of the same
+  day.
+  Next, at the maintainer's word: draft AL-15; the decision that K-58
+  names. Q-4 stays open.
   Checked with `make lint-markdown`.
