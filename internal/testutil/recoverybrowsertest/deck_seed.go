@@ -82,56 +82,50 @@ func seedSourceDeck(ctx context.Context, client *http.Client, origin string, csr
 	}
 
 	const imageBlockID = "b_restored_image"
-	document := map[string]any{
-		"schema_id": reportcomposition.DocumentSchemaID,
-		"slides": []any{map[string]any{
-			"slide_id": "s_restored",
-			"title":    "Restored briefing",
-			"notes":    "",
-			"rows": []any{map[string]any{
-				"height": nil,
-				"columns": []any{
-					map[string]any{"width": 5, "blocks": []any{map[string]any{
-						"block_id": "b_restored_text",
-						"kind":     "text",
-						"height":   nil,
-						"step":     0,
-						"dimmed":   false,
-						"sources":  []any{},
-						"text":     map[string]any{"markdown": "One account entered a password.", "size": "normal"},
-						"diagram":  nil,
-						"image":    nil,
-					}}},
-					map[string]any{"width": 7, "blocks": []any{map[string]any{
-						"block_id": imageBlockID,
-						"kind":     "image",
-						"height":   nil,
-						"step":     0,
-						"dimmed":   false,
-						"sources":  []any{},
-						"text":     nil,
-						"diagram":  nil,
-						"image": map[string]any{
-							"evidence_record_id": recordID,
-							"file_sha256":        fileSHA256,
-							"crop":               nil,
-							"covers": []any{map[string]any{
-								"x": deckSecretArea.Min.X,
-								"y": deckSecretArea.Min.Y,
-								"w": deckSecretArea.Dx(),
-								"h": deckSecretArea.Dy(),
+	// The deck is written with the owner's document types, so a change to the
+	// stored form stops this fixture's build and not its request.
+	document := reportcomposition.Deck{
+		SchemaID: reportcomposition.DocumentSchemaID,
+		Slides: []reportcomposition.Slide{{
+			SlideID: "s_restored",
+			Title:   "Restored briefing",
+			Rows: []reportcomposition.Row{{Columns: []reportcomposition.Column{
+				{Width: 5, Blocks: []reportcomposition.Block{{
+					BlockID: "b_restored_text",
+					Kind:    reportcomposition.BlockKindText,
+					Sources: []reportcomposition.Source{},
+					Text: &reportcomposition.TextBody{
+						Content: []reportcomposition.TextNode{reportcomposition.Paragraph{
+							Kind: reportcomposition.TextNodeParagraph,
+							Lines: [][]reportcomposition.InlineItem{{
+								reportcomposition.Run{Kind: reportcomposition.InlinePlain, Text: "One account entered a password."},
 							}},
-							"badge":   nil,
-							"alt":     "The phishing login page",
-							"caption": "Captured before the backup",
-							"marks": []any{map[string]any{
-								"kind": "label", "step": 0, "color": "navy",
-								"x": 160, "y": 120, "w": 120, "h": 0, "text": "Login form",
-							}},
-						},
-					}}},
-				},
-			}},
+						}},
+						Size: "normal",
+					},
+				}}},
+				{Width: 7, Blocks: []reportcomposition.Block{{
+					BlockID: imageBlockID,
+					Kind:    reportcomposition.BlockKindImage,
+					Sources: []reportcomposition.Source{},
+					Image: &reportcomposition.ImageBody{
+						EvidenceRecordID: recordID,
+						FileSHA256:       fileSHA256,
+						Covers: []reportcomposition.Area{{
+							X: int64(deckSecretArea.Min.X),
+							Y: int64(deckSecretArea.Min.Y),
+							W: int64(deckSecretArea.Dx()),
+							H: int64(deckSecretArea.Dy()),
+						}},
+						Alt:     "The phishing login page",
+						Caption: "Captured before the backup",
+						Marks: []reportcomposition.Mark{{
+							Kind: reportcomposition.MarkKindLabel, Color: "navy",
+							X: 160, Y: 120, W: 120, Text: "Login form",
+						}},
+					},
+				}}},
+			}}},
 		}},
 	}
 	incidentPath := origin + "/api/v1/incidents/" + url.PathEscape(incidentID)
