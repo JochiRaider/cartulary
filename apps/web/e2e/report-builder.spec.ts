@@ -442,10 +442,13 @@ test("an edit made just before leaving a deck is saved after going back to the d
     await expect
       .poll(
         async () =>
-          blockText(await readDeck(page, incidentId, deckId), "summary_text"),
+          blockContent(
+            await readDeck(page, incidentId, deckId),
+            "summary_text",
+          ),
         { timeout: 15_000 },
       )
-      .toBe(text);
+      .toEqual([paragraph(text)]);
     await expect
       .poll(() =>
         page.evaluate(() =>
@@ -495,8 +498,8 @@ test("an edit made just before leaving a deck is saved after going back to the d
   await back.click();
   await expect.poll(() => lostSaves, { timeout: 15_000 }).toBeGreaterThan(1);
   expect(
-    blockText(await readDeck(page, incidentId, deckId), "summary_text"),
-  ).toBe("Written before another view");
+    blockContent(await readDeck(page, incidentId, deckId), "summary_text"),
+  ).toEqual([paragraph("Written before another view")]);
   await connectionDown.dispose();
   await expectSavedAfterLeaving("Written while offline");
 
