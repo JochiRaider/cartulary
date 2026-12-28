@@ -227,9 +227,11 @@ dead-code gate failing on `main` for an export of another thread. Part B
 was moved without a commit onto `main`'s tip as it moved. Its checks ran
 on `47703a6f0`, and it stands on `6fbf2418a`, a documentation commit of
 another thread above that. On "Commit the working tree changes with a sensible message."
-part B is one commit on the branch `ws29-part-a`, on `6fbf2418a`. `main`
-has not been moved to it: the word covered the commit. No other gap of the
-plan is built.
+part B is one commit on the branch `ws29-part-a`, on `6fbf2418a`. On
+"Land it" `main` is fast-forwarded to that commit, `357f795a2`, and the
+main checkout's pending work is kept as it was. On "Commit the record"
+the record of the landing is a commit of this tracker alone on the same
+branch. No other gap of the plan is built.
 
 ## 1. How the walk was done
 
@@ -8487,7 +8489,7 @@ The maintainer accepted all five as recommended ("Accept all five").
 | WS-26 Member names | G-49. | Unit OS-24. | A contract change that reaches every row read. The trace sizes it before the unit is drafted. | Eleven fields show names; the schema check holds. |
 | WS-27 Account and shell | G-50 to G-52, and G-69 to G-71. | G-41 for G-50. Unit OS-29, which one part of G-71 needed, is adopted. | A redesign of Memberships that loses a recovery state. Its recovery rows run unchanged. | The rows of the six gaps pass. |
 | WS-28 Network Analysis | G-53 to G-55. | D-17 for G-55. | The contract of G-55 has readers the plan did not trace. | The rows of the three gaps pass. |
-| WS-29 The layer's remaining native parts | Reread and rewritten 2026-12-27 (§10.23). Three parts, each its own commit. Part A is built on 2026-12-28 in the session worktree (§10.25) and is one commit on `ws29-part-a`, `63934c67e`, to which `main` was fast-forwarded. Part B is built on 2026-12-28 (§10.26, §10.27), but for the two conflict marks of G-57, and is one commit on `ws29-part-a` to which `main` has not been moved. A: G-67, then G-59; no paint changes. B: G-56 and G-57. C: G-72. G-58 is closed unbuilt. | D-27 to D-31 are accepted (§10.4). Before any part this tracker is committed and the session worktree is made. A: nothing else; G-68 is built. B: units OS-34 and OS-35 are adopted, so its menus and disclosures wait for no unit; form A of unit OS-33 is adopted on 2026-12-28 for the labels and legends, after both forms were rendered. C: part B; unit OS-30 is adopted. Before each part the other threads' trackers are read again. | `main` moves under it: 22 commits of other threads in a day, two of those threads working in the Report builder and Network Analysis. C converts 151 fields in four areas, and many goldens differ at once. One refresh each for G-56, G-57 and G-72, after every difference is reviewed. | A: the unit rows of G-67 fail before the change and pass after it; the type lint and the dead-code gate pass. B: no native `fieldset`, no menu outside the layer's part, no suppression of the native-element rule and, with D-29, no native `summary`. C: no native `select` or `textarea` outside the layer and, with D-28, no native `input`. |
+| WS-29 The layer's remaining native parts | Reread and rewritten 2026-12-27 (§10.23). Three parts, each its own commit. Part A is built on 2026-12-28 in the session worktree (§10.25) and is one commit on `ws29-part-a`, `63934c67e`, to which `main` was fast-forwarded. Part B is built on 2026-12-28 (§10.26, §10.27), but for the two conflict marks of G-57, and is commit `357f795a2`, landed on `main` by fast-forward on 2026-12-28. A: G-67, then G-59; no paint changes. B: G-56 and G-57. C: G-72. G-58 is closed unbuilt. | D-27 to D-31 are accepted (§10.4). Before any part this tracker is committed and the session worktree is made. A: nothing else; G-68 is built. B: units OS-34 and OS-35 are adopted, so its menus and disclosures wait for no unit; form A of unit OS-33 is adopted on 2026-12-28 for the labels and legends, after both forms were rendered. C: part B; unit OS-30 is adopted. Before each part the other threads' trackers are read again. | `main` moves under it: 22 commits of other threads in a day, two of those threads working in the Report builder and Network Analysis. C converts 151 fields in four areas, and many goldens differ at once. One refresh each for G-56, G-57 and G-72, after every difference is reviewed. | A: the unit rows of G-67 fail before the change and pass after it; the type lint and the dead-code gate pass. B: no native `fieldset`, no menu outside the layer's part, no suppression of the native-element rule and, with D-29, no native `summary`. C: no native `select` or `textarea` outside the layer and, with D-28, no native `input`. |
 | WS-30 Server and data | G-60 to G-62. | D-15, D-16, D-20; units OS-26 and OS-27. | A change to Recovery made without its specification read. G-62 starts with it. | The server tests of the three gaps pass. |
 | WS-31 Wording | G-63. | The gaps that add or remove strings: G-48, G-50, G-52, G-53, and G-69 to G-71. | A string accepted in a table and wrong in its place. The proposal names each string's site and state. | The accepted strings are applied and the rule covers the client. |
 | WS-32 Goldens and the review tool | G-64, G-65. | Units OS-23 and OS-28; D-19. G-64's replacement comes after every workstream that refreshes goldens. | A replace step that weakens the update's guarantee. With no names it behaves as today, and a harness row proves that. | No capture differs from the product in a region; a review lists no error of its own. |
@@ -8625,6 +8627,8 @@ OS-18).
 | 2026-12-28 | "Adopt form A". | Form A of unit OS-33 adopted and applied as drafted, in the main checkout's working tree and uncommitted there: Design 0.22.0, with the Compact metadata row of §6.2 replaced and one paragraph added at the end of §12.5, and the Appendix J record and ledger row "Other surfaces OS-33". Form B is not adopted. The recheck before applying found nothing new and the words stood; two readings are in the record. The unit adds no criterion, and no ledger row gains a later-records entry. `make lint-markdown` passes in the main checkout and changed no file there. `main` is `5efa0f2a4`. G-56 can start. |
 | 2026-12-28 | "Adopt form A", the build. | G-56 of WS-29 part B built in the session worktree on top of G-57, not committed (§10.27). No production file holds a native `fieldset` but the layer's own, and `noRestrictedElements` restricts the element; a seeded one fails the lint. 29 labels are `FieldLabel`, 86 wrap their text in the new `FieldLabelText`, and `labelBlockStyle` is deleted. Seven legends typed as a section heading are headings; six groups that drew a boundary are bounded, three of them after the review of the captures found the browser's frame gone. A browser check inside the page-wide control check compares each shown label and legend with the role; with the layer's rule off two rows fail. 184 goldens refreshed once on `47703a6f0`, after 51 were opened and the rest sorted by family. Two ordinary visual passes of 57 rows, the accessibility suite of 61 rows and the 740 affected rows pass. The dead-code gate fails on another thread's export (F-98). F-98 to F-100 recorded, not planned. `make lint-markdown` passes. |
 | 2026-12-28 | "Commit the working tree changes with a sensible message." | Part B of WS-29 is one commit on the branch `ws29-part-a`, the commit that holds this row: 332 files, namely 115 files under `apps/web/src`, three of `packages/ui-contracts`, seven browser test files, 198 changed goldens and one new with the golden manifest and the capture's registration, `biome.json`, two catalog files, the ownership list, the regenerated render index and this tracker. No specification file is in it. `main` had moved once more, to `6fbf2418a`, another thread's commit of five documentation files; the part was moved onto it and nothing was run again, because no test reads those files. The checks of §10.27 ran on `47703a6f0`. `make lint-markdown` passes. `main` is not moved to the commit: the maintainer's word covered the commit and not a landing. Design 0.21.0 and 0.22.0 stay uncommitted in the main checkout. |
+| 2026-12-28 | "Land it". | `main` is fast-forwarded to part B's commit, `357f795a2`. `main` was still at `6fbf2418a`, the commit's base, so nothing was moved and nothing was run again. A first attempt found another session's `make test-slice AFFECTED=check` active in the main checkout, waited five minutes and stopped with nothing written. The second waited under the harness's own workspace lock, tried every 15 seconds, and landed after ten minutes while it held the lock, so no run was active or could start during the fast-forward. The main checkout's pending render index differed from `main` in three input hashes, of the Hosts and Identities view schemas and the Assessments catalog, not in one line as the question had said; the commit changes none of those inputs, so all three are carried onto the commit's copy and the digest is recomputed by the generator's formula. Proofs: the tree of `main` is the committed tree; the 332 landed paths equal the commit; the status listing of the main checkout is identical before and after, 283 entries; the patch id of its pending changes outside the render index is the same; the pending difference of the render index is those three hashes and the digest. No Make ran in the main checkout, and the commit does not change the lockfile. Three sessions that were at work got a notice of the move, for information only. `make lint-markdown` passes. |
+| 2026-12-28 | "Commit the record". | The record of the landing is one commit on the branch `ws29-part-a`, the commit that holds this row: this tracker alone, with the "Land it" row, the status paragraph, the WS-29 row and "Where it stands" of §10.27 brought in line with the landing. `main` was still at `357f795a2`. The fast-forward of `main` to this commit was asked for in the same word; this row cannot say that it happened. `make lint-markdown` passes. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -13080,7 +13084,14 @@ accessibility spec and the affected set holds no accessibility row.
 - **Committed, 2026-12-28.** On the maintainer's
   "Commit the working tree changes with a sensible message." part B
   is one commit on the branch `ws29-part-a`, the commit that holds this
-  line, on `6fbf2418a`. `main` has not been moved to it.
+  line, on `6fbf2418a`. That word did not cover moving `main`.
+- **Landed, 2026-12-28.** On the maintainer's "Land it" `main` is
+  fast-forwarded to the commit, `357f795a2`. `main` had not moved since
+  the commit, so nothing was moved and nothing was run again. The main
+  checkout keeps its 283 pending entries: the same status listing, and
+  the same patch id of the pending changes outside the render index.
+  Its render index holds the commit's copy with the three input hashes
+  that were pending there, and the digest recomputed.
 - **In that commit:** part B whole, G-57 and
   G-56. 133 changed paths besides the goldens, one of them a file moved,
   with 198 changed goldens and one new. Among the 133: 115 files under
@@ -13098,8 +13109,8 @@ accessibility spec and the affected set holds no accessibility row.
   refreshed once. All four are met.
 - **Part B's criterion.** One point is not met, as §10.26 states: the two
   conflict marks keep their suppressions of the native-element rule.
-- **Open for the maintainer:** whether part B's commit is landed on
-  `main`; whether the seven section titles stay headings;
+- **Open for the maintainer:** whether the seven section titles stay
+  headings;
   whether the name of a reference field becomes its group's legend
   (F-99); which type names a group in a menu (F-100); the dead-code gate
   on `main` (F-98); and, from §10.26, the held `chip.conflict` part of
