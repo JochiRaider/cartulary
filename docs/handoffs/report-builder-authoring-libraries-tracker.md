@@ -49,7 +49,12 @@ that ships, and the `elkjs` text ships with a legal reading still owed
 the Go license texts ship as files in the image (Q-7); `gcc-16-base` is
 pinned (Q-8); the system package pin moved (Q-9).
 
-Open: Q-4 in section 6, and Q-13, which WS-15 raised. Q-1 and Q-2 were
+Open: Q-4 in section 6. Q-13, which WS-15 raised, was answered on
+2026-12-28: the server labels every file of the web build with its
+digest, and a browser checks before it uses a kept copy. The Core
+requirement for it is unit AL-14, drafted in section 7.15 and not
+adopted, and the build is WS-16 (F-77, F-78, D-62, K-49, K-54, K-55).
+Q-1 and Q-2 were
 answered on 2026-12-28: slide text is stored as a tree, and no deck is
 converted or deleted, because none exists outside tests. WS-8 built
 that (`8a5920047`). Its unit AL-5 was adopted the same day and is on
@@ -68,9 +73,9 @@ its fonts by message. That is a step of its own, WS-15, and it waits on
 the Core 04 unit AL-13, adopted, applied and committed on `main` the
 same day (F-68, sections 7.13 and 8). WS-15 is built (`f2e547249`)
 and on `main` since the merge `5efa0f2a4` of 2026-12-28 (G-3, F-70
-to F-72, D-49 to D-52). Q-13 asks how a
+to F-72, D-49 to D-52). Q-13 asked how a
 browser's kept copy of the frame document and of a font file is
-replaced after an upgrade (F-71).
+replaced after an upgrade (F-71); its answer is above.
 
 This tracker plans thirteen improvements to the report builder and one to
 the renderer that prints its decks. Ten come from a library survey of
@@ -1223,6 +1228,47 @@ gap.
   copy becomes formatting at that edit. Before WS-8 the same characters
   were misread at once, with no edit (F-8). The visual editing of G-10
   has no such field and ends this (K-50).
+- **F-77. The adopted text has no rule on how a browser may keep a file
+  of the web build.** Class: reading for Q-13 on 2026-12-28, of every
+  adopted document with white space normalized, of the server's handler
+  and of the web client built on the merged tree. Not run in a browser.
+  `Cache-Control`, `ETag` and the 304 answer appear in the adopted text
+  only for API routes and downloads, where each is fixed as `no-store`
+  or forbidden. No sentence covers the files under `/assets/`, and Core
+  04 REQ-04-046e does not name the frame's address. Extensions
+  EXT-REQ-220 gives every served static file a row with its `sha256` in
+  the client asset-set manifest, and the server checks each file
+  against its row when it starts, so a validator needs no new digest.
+  The handler is one place: `registerAssets` in
+  `internal/platform/httpapi/httpapi.go` passes every file to
+  `http.FileServerFS`, and wraps the frame document to add its two
+  security headers. No test of the server's handler and no browser
+  test asserts a caching header of a static file.
+  The root document is answered apart from them and without a
+  validator, so by Chromium's rule a browser fetches it at every load;
+  it names the scripts by digest. The built client holds 127 files
+  beside it: 53 whose names carry a digest (26 scripts, one stylesheet
+  and their 26 maps), 42 font files, and 32 other files with fixed
+  names, among them `fonts.css`, the frame document and the
+  third-party notices. Opening the application asks for 16 files (14
+  scripts, `fonts.css` and one font); the builder asks for 12 more
+  (eleven font files and the frame document, F-70).
+- **F-78. A server rule does not reach a copy a browser stored before
+  the rule.** Class: limit of Q-13's answer, found while AL-14 was
+  drafted on 2026-12-28. Reasoned from F-71's runs, the handler, the
+  `net/http` source of the pinned Go and RFC 9110; not run. A copy stored from a build without AL-14a carries
+  no entity tag and the fixed date. Chromium counts it as current for
+  years (F-71) and does not ask the server, so no header and no `304`
+  rule reaches it. When the browser does ask, it sends
+  `If-Modified-Since` with that date and nothing else. Every build
+  answers that `304` today (F-71), and Go's file handler goes on doing
+  so beside an entity tag, because it reads the date when the request
+  holds no `If-None-Match`. The copy would then be confirmed and
+  labelled with the new build's entity tag for good. AL-14a therefore
+  forbids a `304` without a matching entity tag and drops the date.
+  Only a changed address, or a fetch by the page that passes the
+  cache, replaces a copy that is already kept; Q-13's second option
+  was the first of these and was not chosen (K-55).
 
 ## 5. Gap register
 
@@ -1607,6 +1653,26 @@ fonts, where the text below names one.**
     each fail a test: fourteen fail a unit test, run with Vitest
     directly, and four fail the symbols row. Not run: `make check`,
     `make ci`, `make release-check`.
+- **Follow-on (Q-13, WS-16). Planned 2026-12-28; waits on AL-14a.** The
+  server answers every file of the web build with a validator taken
+  from the file's `sha256` in the client asset-set manifest, and with a
+  direction to check before a kept copy is used. A browser then asks at
+  each use. An unchanged file is answered 304 without a body, and a
+  changed frame document, font file or stylesheet arrives at the next
+  page load, after an upgrade and after a rollback (F-71, F-77, D-62,
+  K-49). Passes when: every file of the packaged build is answered with
+  that validator and that direction, and none with a date; a request
+  that carries the validator is answered 304 without a body, and one
+  that carries another, or a date alone, is answered with the file
+  (F-78); the frame document carries its two
+  security headers on both answers; a browser that holds the earlier
+  build's frame document and font files draws its next diagram with the
+  new build's, shown in a browser row or, where no row can hold two
+  builds, in a scratch run named as such; and the opening times of the
+  application and of the builder, with their request counts, measured
+  as for F-70 against today's, are reported with the result (K-54).
+  Trap: no file name, no entry of the font list and not the frame's
+  address changes.
 
 **G-4. Third-party notices (F-4). Built 2026-12-27 (WS-4): the reporting
 runtime and the web client carry their texts (commit `a7926e039`), and
@@ -2792,6 +2858,20 @@ D-13 settle the version and the marks.**
   from the second release that holds the builder. Not examined: any
   browser but the pinned Chromium, an ordinary profile's disk cache, and
   a proxy in front of the server.
+  **Answered 2026-12-28: ask before each use.** Asked after the adopted
+  text was read and the built client's files were counted (F-77). Three
+  other options stood beside it: a digest in the file names, leaving it
+  as it is, and measuring this form in scratch before deciding. The
+  server labels every file of the web build with the SHA-256 its
+  manifest holds and tells a browser to check before it uses a kept
+  copy (D-62). The adopted text has no rule on this, so a short Core
+  requirement is drafted as unit AL-14 for the maintainer's adoption
+  before anything is built, and the build is WS-16 (G-3, section 8).
+  What the checks cost in time is not measured; WS-16 measures it
+  before its commit (K-54). The three things named above as not
+  examined are still not examined. The unit is drafted in section
+  7.15. A limit found while it was drafted: the rule does not reach a
+  copy that a browser stored before it (F-78, K-55).
 
 ### 6.1 Settled by recommendation
 
@@ -3141,6 +3221,17 @@ changes it.
   with small builders of their own (`e2e/support/reportBuilder/decks.ts`)
   and import nothing from the application, so a fault in the
   builder's reader cannot hide in a test's expectation.
+- **D-62.** Q-13, for the draft of AL-14: one rule for every static
+  file of the web build, with no test of a file's name. The validator
+  is the file's `sha256` from the client asset-set manifest, which the
+  server has already checked against the bytes, and the direction is
+  to check before each reuse. A file whose name carries a digest is
+  checked too; marking such a file as never changing would need the
+  build to say which files those are, and nothing says so today
+  (K-54). The root document is no row of the manifest and gets no
+  validator (F-77). The draft offers one caching header for it as a
+  part of its own, AL-14b (section 7.15), because an upgrade reaches a
+  browser only through a current root document.
 
 ## 7. Specification units
 
@@ -3168,6 +3259,7 @@ and applied the same day (section 7.10).
 | AL-11 | Testing Harness NLSpec | TH-HARNESS-REQ-884's sentence on the image's inputs gains the license texts of the Go binaries, with a paragraph on how the producer stages them; TH-HARNESS-AC-226 gains their cases. | None | G-4 | Adopted 2026-12-27; section 7.10 |
 | AL-12 | Composition NLSpec | A new REQ-RC-108: a character with the Unicode property `Variation_Selector` is stored and not drawn, in slide text and in the text handed to Mermaid; Table 16-A gains a scenario. A minor version. | None | G-3 | Adopted as drafted and applied 2026-12-27; section 7.12 |
 | AL-13 | Core 04 | REQ-04-046e's sentence on what the frame receives names the deck font files the frame draws with (AL-13a) and, for each diagram, members of its block (AL-13b, second form; found on the way). AC-684 does not change. | None | G-3 (Q-12) | Adopted and applied 2026-12-27; section 7.13 |
+| AL-14 | Core 01 §1; Core 04 §9.1A | AL-14a: a new Core 01 requirement, the next free number (REQ-01-722 today): every `2xx` and `304` answer for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` is answered `304`, and no `304` is given on a date. A new Core 04 criterion for it (AC-703 today). AL-14b, offered only with it: the root document carries `Cache-Control: no-cache`. | None since Q-13 was answered on 2026-12-28 | G-3 (Q-13) | Drafted 2026-12-28, not adopted; section 7.15 |
 
 ### 7.1 How the drafts are written and checked
 
@@ -4735,6 +4827,277 @@ Notes for the reader of the draft:
 - The analyst guide describes the product as built and changed with
   WS-8, not with this unit.
 
+### 7.15 AL-14, how a static file of the packaged browser build is answered (G-3, Q-13)
+
+Drafted on 2026-12-28, after Q-13 was answered "Ask before each use
+(Recommended)". Not adopted. Two parts. AL-14a is one new requirement
+in Core 01 §1 and its criterion in Core 04 §9.1A. AL-14b is one
+paragraph more on the application's root document, found on the way and
+offered only with AL-14a. WS-16 waits on AL-14a and on nothing else of
+this unit.
+
+Why adopted text changes. No adopted sentence says how a browser keeps
+or checks a file of the web build (F-77). The server sends each one
+with one fixed date and no caching direction, so a browser treats a
+file with a fixed name as current for years (F-71). Q-13 chose a check
+before each use, with the file's digest as the validator.
+
+Read whole before drafting: Core 01 §1 and REQ-01-707; Core 04
+REQ-04-046e, REQ-04-056, REQ-04-078, REQ-04-112, AC-404, AC-658 and
+AC-684, and the opening of §9.1A; Extensions EXT-REQ-220; in the server,
+`registerAssets` and the root document's handler in
+`internal/platform/httpapi/httpapi.go`, the admission gate's wrapper,
+the server's test of the static file handler, and how
+`internal/platform/httpapi/webassets/webassets.go` loads a build and
+checks every file against its manifest row. Read in part: the embedding
+tool, for the lines that set an archive entry's time, and the web
+build's configuration, for the files it gives fixed names.
+
+The sweep, made before the words below were written. A script searched
+every tracked Markdown file under `docs` but the handoff trackers, the
+archive, the research notes and the UI digest, 37 files, with white
+space normalized, for `Cache-Control`, `no-cache`, a bare `no-store`,
+`ETag`, `Last-Modified`, `If-None-Match`, `If-Modified-Since`, `304`,
+a static file or asset, a browser asset, the packaged browser build,
+the asset-set manifest, "pages and assets", a kept copy and a browser
+or HTTP cache. It found:
+
+- Caching headers and validators are adopted only for API routes and
+  downloads. Core 01 REQ-01-144B and REQ-01-151.1 and Extensions
+  EXT-REQ-212 require `no-store` and forbid an entity tag and `304` on
+  their routes. Eleven further passages require `no-store` on a
+  streamed attachment or download: six in Core 01, three in Core 04,
+  one in Composition and one in Reporting. None of these routes serves
+  a static file.
+- Core 01 REQ-01-685 gives the bundle download "the quoted
+  `sha256:<digest>` ETag". It is the one entity tag the adopted text
+  defines, and this unit uses its form.
+- `Last-Modified`, `If-Modified-Since` and `no-cache` as an HTTP
+  direction occur in no adopted document. The Testing Harness NLSpec
+  holds `--no-cache` five times, each time as a flag of its build
+  producer.
+- Core 01 §1 holds the rule that the application serves its own
+  browser files, in a paragraph without an identifier, after
+  REQ-01-003. Core 04 REQ-04-112 repeats it for a stand-up package.
+  Neither says how a file is answered.
+- Core 01 REQ-01-707 says "The web application's pages and assets and
+  the health and readiness endpoints are outside it.", where "it" is
+  the public HTTP surface, every path under `/api`. So the rule below
+  adds no operation and uses no error envelope.
+- Extensions EXT-REQ-220 defines the client asset-set manifest: a row
+  with `logical_path`, `byte_length` and `sha256` for "every immutable
+  regular file that the packaged application can serve through its
+  static browser-asset mapping". It says a "browser-bootstrap response"
+  is not a static asset. It says nothing of how a file is answered and
+  does not change. Seven other Extensions requirements name the
+  browser assets, the packaged build or the manifest, for packaging,
+  startup order, limits and integrity: EXT-REQ-016, EXT-REQ-054,
+  EXT-REQ-146, EXT-REQ-168, EXT-REQ-179, EXT-REQ-184 and EXT-REQ-211.
+- Network Flow NF-REQ-199 and NF-REQ-212, and one passage before its
+  first requirement, say that a release installs or publishes the
+  server and the browser assets together. They are the adopted
+  sentences nearest this unit, and none says how a browser comes to
+  hold the new files. NF-REQ-006b lists the manifest's schema
+  identifier.
+- The Testing Harness NLSpec and one guide say "packaged browser" of
+  the test browser, not of the web build.
+- Composition RC-AC-SOURCE-001 and Core 04 AC-441 use "kept copy" and
+  "browser cache" for a deck's copied record text and for
+  administrative access. Neither is about a file of the web build.
+- Design, the domain document, Appendix J and the other appendices
+  hold none of these phrases.
+
+#### AL-14a, the answer for a static file
+
+One new requirement in Core 01 §1, placed after the paragraph quoted
+here and before the sentence "Microservice decomposition is out of
+scope for current conformance." The paragraph does not change. After:
+
+> For packaged deployments, the browser-facing UI responsibility in
+> REQ-01-002 MUST be satisfied by browser assets packaged with and
+> served by the application deployable. A production or package runtime
+> MUST NOT require a development frontend server, Vite runtime,
+> frontend source-tree checkout, `apps/web` runtime path,
+> `node_modules` runtime path, or a separate browser-UI deployable.
+
+The number 722 is the next free one in Core 01 today; the number is
+read from the file at adoption. Proposed:
+
+> **REQ-01-722 — Answers for static files of the packaged browser build**
+> A static file here is a file with a row in the packaged browser
+> build's client asset-set manifest (Extensions EXT-REQ-220). Every
+> `2xx` and `304` response for a static file MUST carry `ETag` with the
+> quoted value `sha256:<digest>`, where `<digest>` is the `sha256` of
+> the file's row, and `Cache-Control: no-cache`, and MUST NOT carry
+> `Last-Modified`. A `GET` or `HEAD` request whose `If-None-Match`
+> matches that entity tag (RFC 9110 §13.1.2) MUST receive `304` with no
+> body in place of the file. A request without such a match MUST NOT
+> receive `304`, and `If-Modified-Since` MUST NOT be evaluated: a date
+> does not tell one build's file from another's. The purpose: a browser
+> asks the server before it reuses a copy it stored under these
+> headers, and receives the file when its copy is another build's.
+> Profiles: base
+> Verified by: AC-703
+
+One new criterion in Core 04 §9.1A, placed at the end of that section,
+after AC-658, whose last sentence is quoted here, and before the
+heading of §9.1B. AC-658 does not change. After:
+
+> SHA-1 runs only in the WebSocket opening handshake, and no
+> reachable security operation uses MD5.
+
+The number 703 is the next free one in Core 04 today; the number is
+read from the file at adoption. Proposed:
+
+> - **AC-703**: For a static file of the packaged browser build, `GET`
+>   and `HEAD` answer `200` with `ETag` equal to the quoted `sha256:`
+>   digest of the file's row in the client asset-set manifest,
+>   `Cache-Control: no-cache` and no `Last-Modified`. The same request
+>   with that entity tag in `If-None-Match` answers `304` with the same
+>   two headers and no body. With another digest's entity tag in
+>   `If-None-Match`, and with `If-Modified-Since` alone at any date,
+>   `GET` answers `200` with the file.
+>   - Claim: `base`
+
+#### AL-14b, the root document
+
+Found on the way; no build waits on it. It is offered only with
+AL-14a, as one paragraph of the new requirement, placed after its
+sentence quoted here and before its `Profiles` line. After:
+
+> The purpose: a browser asks the server before it reuses a copy it
+> stored under these headers, and receives the file when its copy is
+> another build's.
+
+Proposed:
+
+> The browser-bootstrap response of Extensions EXT-REQ-220, which the
+> application answers at `/`, is not a static file. Every `200`
+> response that carries it MUST carry `Cache-Control: no-cache`, so
+> that a browser asks at each load for the document that names the
+> current build's files.
+
+With it the criterion of AL-14a gains one sentence at its end, before
+its `Claim` line. After:
+
+> With another digest's entity tag in `If-None-Match`, and with
+> `If-Modified-Since` alone at any date, `GET` answers `200` with the
+> file.
+
+Proposed:
+
+> `GET /` answers `200` with `Cache-Control: no-cache`.
+
+Notes for the reader of the draft:
+
+- What a browser does under AL-14a. It stores a file with its entity
+  tag and asks before each reuse. An unchanged file costs one request
+  that is answered without a body; a changed one arrives whole.
+  Opening the application asks about 16 files and the builder about 12
+  more (F-77). The time is not measured (K-54).
+- A limit this rule does not close (F-78). A copy that a browser
+  stored before a build with this rule carries no entity tag and the
+  fixed date, and the browser does not ask about it while it counts
+  the copy as current. No server rule reaches it. When such a browser
+  does ask, it sends the date alone, and the requirement's fourth
+  sentence gives it the file; today that request is answered `304` by
+  every build (F-71). So the rule belongs in the first released build that holds
+  the builder. `fonts.css` and the application's own font files are
+  older than the builder; whether a released build already serves them
+  is the maintainer's to say (K-55).
+- Why the date goes. The embedding tool gives every entry of the
+  build's archive one fixed time, and the server passes it on as
+  `Last-Modified`. No adopted sentence and no test reads a static
+  file's date. The archive keeps its entry time; the server stops
+  sending it.
+- Which answers the rule covers. The `2xx` and `304` answers for a
+  file with a manifest row; "in place of the file" keeps the `304`
+  sentence to a request the server would answer with the file. It
+  leaves as they are: the `503` of a closed admission gate, which the
+  server gives for a static file's address too; the `404` for an
+  address without a row; and the redirect of an address that is not in
+  clean form. What the server
+  answers for a directory's address under `/assets/` was not examined.
+- One rule for every file. A file whose name carries a digest is
+  checked too (D-62). Marking such a file as never changing needs the
+  build to say which files those are.
+- The diagram frame. Its document is a static file, so it gets the
+  entity tag and the direction. The server adds the frame's two
+  security headers before it answers, so a `304` carries them as a
+  `200` does; this draft read that in the handler and did not run it.
+  The requirement does not state it: Core 04 REQ-04-046e binds what the
+  frame's page is able to do under any answer, and WS-16's pass
+  criteria hold the two headers on both answers.
+- AL-14b's reason, cost and effect on D-62. The root document names
+  the build's scripts by digest, so an upgrade reaches a browser only
+  through a current root document. Today it is answered with no
+  validator and no caching direction; this draft read that in the
+  handler and in the `net/http` source of the pinned Go and did not
+  observe it.
+  Browsers fetch such a document at every load by their own rule, and
+  no adopted sentence or header says so. The paragraph makes it a
+  stated direction. The cost is one header. D-62 said the root
+  document stays as it is; with AL-14b it gains this one header and
+  still no validator.
+- Why Core 01 §1. It holds the rule that the application serves its
+  own browser files, which Extensions EXT-REQ-220 calls "the current
+  Core 01 packaged-browser boundary", and Core 01 holds the order in
+  which a request is admitted (REQ-01-707). Two other homes were weighed.
+  Core 04 REQ-04-046e is about the diagram frame alone. Extensions
+  EXT-REQ-220 defines the manifest, and a sentence there is an
+  Extensions version step with its pin in Network Flow.
+- Why Core 04 §9.1A. AC-404, the criterion of REQ-01-001 to
+  REQ-01-003, opens that section, whose criteria "provide direct
+  runtime-family verification for substantive base-profile behavior".
+- Trailer and Appendix F. The requirement is declared with its
+  trailer, `Profiles: base` and `Verified by:` its criterion. The
+  criterion carries a `Claim` line and no other, as every Core 04
+  criterion does. `make lint-markdown` writes the Appendix F rows from
+  the trailer; they are not written by hand.
+- Core 01 and Core 04 carry no version and no date marks, so adoption
+  adds none.
+- On adoption: the requirement and the criterion of AL-14a, with their
+  numbers read from the files, and AL-14b's paragraph and sentence if
+  it is adopted too; one §J.1 record and one §J.2 row. No
+  later-records entry: the unit replaces no adopted sentence.
+- With the build and not the adoption: the server's handler and its
+  tests.
+
+Checks made, each run before its line was written:
+
+- Quotes. A script reads this section's eight quoted blocks in order
+  and normalizes white space. Each of AL-14a's two `After` quotes
+  occurs once in its file, as committed on `main` at `3c813008d` and in
+  the main checkout's working copy, which holds another session's
+  pending edits to Core 01 and Core 04. Only the quoted paragraph
+  stands between REQ-01-003's trailer and the sentence on microservice
+  decomposition, and only AC-658's `Claim` line between its last
+  sentence and the heading of §9.1B. Each of AL-14b's two `After`
+  quotes is one sentence of AL-14a's proposed block. None of the four
+  proposed blocks stands in a specification file.
+- Numbers. In both copies the highest Core 01 requirement is
+  REQ-01-721 and the highest Core 04 criterion is AC-702.
+- Words. The four proposed blocks hold none of the patterns of Design
+  §2.1: `can`, `could`, `should`, lowercase `may`, `equivalent`,
+  `allowed`, "as needed", "as appropriate", "when available" and "when
+  space permits".
+- Citations. Each sentence this section quotes from Extensions
+  EXT-REQ-220, Core 01 REQ-01-685 and REQ-01-707 and the opening of
+  Core 04 §9.1A occurs once in its document.
+- Counts. The same script counts the `no-store` passages of the sweep
+  (eight in Core 01, two of them the route rules; three in Core 04;
+  one each in Composition and Reporting), the five `--no-cache` flags
+  of the Testing Harness NLSpec, and no `Last-Modified` or
+  `If-Modified-Since` in an adopted document.
+- Other threads. The handoff trackers in the main checkout were
+  searched for an entity tag, a static file and the server's handler.
+  Three others hold such words, for the bundle download, the object
+  store and the frame's security headers; none plans how a static file
+  is answered.
+- Not run. No request was sent to a server for this draft. What the
+  server answers today comes from F-71's runs and from reading the
+  handler.
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -4756,6 +5119,7 @@ Notes for the reader of the draft:
 | WS-13 Tables in slide text | G-13 | WS-8, WS-10, AL-9 | TODO |
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
+| WS-16 Static file validators | G-3 (Q-13) | AL-14a | TODO |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -4772,6 +5136,9 @@ other builder workstream.
 
 WS-15 follows from Q-12 and serves G-3's follow-on. It adds no package
 and no font.
+
+WS-16 follows from Q-13 and serves G-3's second follow-on. It changes
+the server's static file handler and adds no package.
 
 ### 8.1 WS-0, baseline and pins
 
@@ -4904,11 +5271,13 @@ image's contents, which is the reason to ask.
 | K-46. The builder loads eleven font files when it opens. | 6.2 MB of fonts for 2.3 MB before, fetched once per builder page. From a loopback server the faces load in 70 ms for 39 ms. Each file is fetched once only while the server's answer can be cached (F-67). | Accepted with Q-3. The files are static and the same for every deck. Since WS-15 the page reads each file once whatever the server's headers, and its faces, made from the bytes, load in 140 ms for 89 ms (F-70, D-52). |
 | K-47. The WS-3 branch is ahead of two adopted sentences. | Until AL-1a is adopted the Testing Harness NLSpec names the old font manifest digest, and until AL-12 Composition says text is shown as typed. | Closed 2026-12-27: both units are adopted and applied in the main checkout. WS-3 merged the same day. |
 | K-48. A Core 04 security sentence changes for a gain in size (Q-12). | The frame's input grows from a diagram's text to font files, which the browser parses inside the frame. | The files are the application's own, the frame's sandbox and policy do not change, and the page reads the same answer as before. AL-13 was adopted on 2026-12-27, before WS-15 builds. This reading is not a security assessment. |
-| K-49. A browser keeps the earlier build's frame document and fonts after an upgrade (F-71). | Diagrams in the builder are drawn by the earlier build's Mermaid, kit and fonts while the page and the PDF use the new build. A release rolled back to one from before WS-15 leaves a browser that kept the new frame document without diagrams in the builder, each refused after 30 s. | Open: Q-13. Older than this plan for the first effect; the second comes with WS-15 and arises only on a rollback. The new page with the earlier frame document was run and draws. |
+| K-49. A browser keeps the earlier build's frame document and fonts after an upgrade (F-71). | Diagrams in the builder are drawn by the earlier build's Mermaid, kit and fonts while the page and the PDF use the new build. A release rolled back to one from before WS-15 leaves a browser that kept the new frame document without diagrams in the builder, each refused after 30 s. | Planned since 2026-12-28: Q-13 was answered "ask before each use", so AL-14 and WS-16 close both effects. Older than this plan for the first effect; the second comes with WS-15 and arises only on a rollback. The new page with the earlier frame document was run and draws. |
 | K-50. Copied record text is read for marks when its block is next edited in the text field (F-76). | A `*` pair, backticks or a leading `- ` that came from a record becomes formatting at the analyst's first edit of that block. Unedited, the copy stays as its characters, on the slide and in the PDF. | Accepted until G-10, whose editing has no such field. The analyst guide says so, and AL-5's REQ-RC-109 states that an edit stores the content read from the field's whole text. |
 | K-51. The adopted text and `main`'s product differ until WS-8 merges. | When WS-8 was built its branch was ahead of Report Composition 2.10.0. Since AL-5's adoption on 2026-12-28 the text is Report Composition 2.11.0, and it is `main`'s product that is behind: it stores the `markdown` member under the earlier identifier. | Ended on 2026-12-28 with the merge `5efa0f2a4`: `main` stores the tree of text nodes. The adoption record in Appendix J describes the state at adoption. |
 | K-52. A deck stored in the v2 form does not open, and its export fails (F-75). | The deck's list entry stays; opening it shows the builder's refusal of the document; an export fails as a server fault. Nothing converts or removes the deck. | Accepted at the maintainer's word: no deck exists outside tests (Q-2). Read from the code, not run. A deployment that did hold one would need a migration, which needs its own authorization. |
 | K-53. `main` moved from `7ba097344` to `c21a987b4`, eight commits, while WS-15 and WS-8 were on their branches. | Other sessions' commits there add four packages to the lockfile and change Network Flow, workbook and reference pack client files; the last of the eight is this plan's adopted AL-5 text. Four files changed on both sides: `apps/web/e2e/report-builder.spec.ts`, `apps/web/vite.config.ts`, `tools/frontend_source_ownership.json` and the generated `tools/execution_topology_render_index.json`. | Done on 2026-12-28, merge `5efa0f2a4` (section 12). The render index was the one conflict and was regenerated. The other three files merged without conflict; both sides of each were read. The new packages were installed before the rows ran. |
+| K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. The time is not measured. A browser other than the pinned Chromium, an ordinary profile's disk cache and a proxy in front of the server are not examined. | WS-16 measures the opening times against today's before its commit and reports them. If the cost shows, the files whose names carry a digest could be marked as never changing; that needs the build to name them and is not planned. |
+| K-55. A browser that kept files from a build without AL-14a is not reached by it (F-78). | Such a browser keeps the earlier frame document, font files and `fonts.css` until its cache drops them, as today. The maintainer's answers of 2026-12-28 (no deck outside tests; the text form as a cutover before release) treat the builder as not released, and this plan knows of no released build. | WS-16 is built before the first release that holds the builder. If a released build already serves the files with fixed names, the maintainer decides whether their addresses change once; that is not planned. |
 
 ## 11. Considered and not planned
 
@@ -6078,4 +6447,47 @@ lockfile holds 1.18.0.
   and for `main` to be fast-forwarded to it; it changes this tracker
   alone.
   Next, at the maintainer's word: Q-13. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, Q-13 answered.** At the maintainer's word ("Q-13:
+  decide how a browser's kept frame document and fonts are replaced
+  after an upgrade"). Before asking, the adopted text was read for the
+  question, which the entry of Q-13 named as not done, with the
+  server's handler and the built client's files (F-77). Four options
+  were put: a check before each use, a digest in the file names,
+  leaving it as it is, and measuring the first form in scratch before
+  deciding. The maintainer chose the check before each use.
+  Recorded: the answer in Q-13 and in the opening status, F-77, D-62,
+  the second follow-on of G-3 with its pass criteria, unit AL-14 as to
+  draft, workstream WS-16, K-49's answer and the new K-54.
+  Not done: nothing is built and no project file but this tracker
+  changed. AL-14 is not drafted, and which Core document holds it is
+  for the draft to settle. No browser was run for this question. This
+  record reaches `main` with a commit of its own.
+  Next, each at the maintainer's word: the draft of AL-14 in this
+  tracker; its adoption; WS-16. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, AL-14 drafted.** At the maintainer's word ("WS-S:
+  draft AL-14, the Core requirement on how static files are answered,
+  in the tracker"). Section 7.15 holds it in two parts. AL-14a is a
+  new requirement in Core 01 §1 and its criterion in Core 04 §9.1A.
+  AL-14b is one paragraph on the root document, found on the way and
+  offered only with AL-14a.
+  Found while drafting. The home is Core 01, which holds the rule that
+  the application serves its own browser files; the plan had left the
+  document open. A `304` given on a date would confirm a copy of
+  another build, so the draft forbids it and drops the date. And the
+  rule does not reach a copy stored before it (F-78, K-55), which the
+  question put for Q-13 did not say.
+  Checks: the section's quote, number, citation, word and count
+  checks, listed at its end, all pass. No request was sent to a server.
+  `main` had moved from `20abdd5b2` to `3c813008d`, two commits of
+  another session on saving a deck when its view closes. Neither
+  touches this tracker or a file this draft read, and the branch
+  `rb-authoring-merge-ws15-ws8` was fast-forwarded to it before this
+  record was committed.
+  Not done: nothing is adopted or built. The unit row, the opening
+  status, Q-13, D-62, the second follow-on of G-3 and the row of WS-16
+  name the draft.
+  Next, each at the maintainer's word: the adoption of AL-14a, with or
+  without AL-14b; then WS-16. Q-4 stays open.
   Checked with `make lint-markdown`.
