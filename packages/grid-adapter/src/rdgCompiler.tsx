@@ -28,7 +28,6 @@ import type {
   GridEditorAdapter,
   GridEditorFocusTarget,
   GridRowGutter,
-  GridSemanticStateInput,
   GridSurfaceIdentity,
 } from "./core";
 import { gridNewRowGutterName, gridRowGutterLabel } from "./core";
@@ -38,6 +37,7 @@ import {
 } from "./domInteraction";
 import { bindGridEditorReveal } from "./editorReveal";
 import {
+  type GridAdapterSemanticState,
   type GridResolvedSemanticState,
   type GridSemanticMarker,
   gridCellStateClassNames,
@@ -79,7 +79,7 @@ type CompileGridColumnsInput<Row> = {
   readonly cellStateFor: (
     row: GridDataRow<Row>,
     column: GridColumn<Row>,
-  ) => GridSemanticStateInput;
+  ) => GridAdapterSemanticState;
   readonly editable: boolean;
   readonly isCellRangeSelected: (
     row: GridDataRow<Row>,
@@ -583,7 +583,7 @@ function SemanticGridEditor<Row>({
 }: {
   readonly retainEditorDraft: CompileGridColumnsInput<Row>["retainEditorDraft"];
   readonly adapter: GridEditorAdapter<Row>;
-  readonly baseState: GridSemanticStateInput;
+  readonly baseState: GridAdapterSemanticState;
   readonly rangeSelected: boolean;
   readonly editorSeed: {
     readonly activation: GridEditorActivation;

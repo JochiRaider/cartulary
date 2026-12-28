@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildWorkbookConflictResolutionPayload,
   collectionActionsAgainstSaved,
-  parseSameFieldConflict,
   parseSameFieldConflictFields,
+  parseSameFieldConflictPayload,
   workbookConflictEntry,
   workbookConflictResolutionClass,
 } from "./workbookConflictModel";
@@ -24,22 +24,13 @@ const validConflict = {
 };
 
 describe("workbookConflictModel", () => {
-  it("parses same-field conflict envelopes without optional metadata loss", () => {
-    expect(
-      parseSameFieldConflict({
-        error: {
-          code: "same_field_conflict",
-          conflict: validConflict,
-        },
-      }),
-    ).toEqual(validConflict);
+  it("parses same-field conflict payloads without optional metadata loss", () => {
+    expect(parseSameFieldConflictPayload(validConflict)).toEqual(validConflict);
   });
 
-  it("rejects missing, malformed, and incomplete conflict envelopes", () => {
-    expect(parseSameFieldConflict(null)).toBeNull();
-    expect(
-      parseSameFieldConflict({ error: { code: "validation_failed" } }),
-    ).toBeNull();
+  it("rejects missing, malformed, and incomplete conflict payloads", () => {
+    expect(parseSameFieldConflictPayload(null)).toBeNull();
+    expect(parseSameFieldConflictPayload("same_field_conflict")).toBeNull();
     for (const key of [
       "conflict_token",
       "record_id",
@@ -50,11 +41,7 @@ describe("workbookConflictModel", () => {
     ] as const) {
       const conflict = { ...validConflict };
       delete conflict[key];
-      expect(
-        parseSameFieldConflict({
-          error: { code: "same_field_conflict", conflict },
-        }),
-      ).toBeNull();
+      expect(parseSameFieldConflictPayload(conflict)).toBeNull();
     }
   });
 

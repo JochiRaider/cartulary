@@ -60,7 +60,7 @@ alone enters the retained mutation and exact-replay lifetime.
 | [timelineMentionOwnerFor.ts](timelineMentionOwnerFor.ts) | Resolves the Timeline mention-operation owner for a workbook mutation runtime. |
 | [TimelineMentionRecovery.tsx](TimelineMentionRecovery.tsx) | Separate entity-creation and mention-resolution recovery for retained operations. |
 | [TimelineSupersessionEditor.tsx](TimelineSupersessionEditor.tsx) | Timeline supersession reason authoring, replacement selection, and explicit confirmation. Cancel returns focus to the Supersede command. |
-| [useTimelineCandidates.ts](useTimelineCandidates.ts) | Paged Timeline replacement candidate reads with authority and request-lifetime fencing. |
+| [useTimelineCandidates.ts](useTimelineCandidates.ts) | Paged Timeline replacement candidate reads with authority and request-lifetime fencing. Each read carries the cursors of the pages before it, so the page position and `Previous` change only when a page is accepted. |
 | [useTimelineCaptureActions.ts](useTimelineCaptureActions.ts) | React binding for reviewed Timeline capture actions and retained operation state. A submission from the Inspector moves focus to the record's History (Core 03 REQ-03-283). |
 | [WorkbookTimelineCaptureActionOwner.ts](WorkbookTimelineCaptureActionOwner.ts) | Timeline review/supersession admission, captured attempts, acknowledgement, and reconciliation ownership. |
 | [WorkbookTimelineMentionOperationOwner.ts](WorkbookTimelineMentionOperationOwner.ts) | Owns mention resolution and optional Entity creation with independent attempts and receipts. |
@@ -72,6 +72,7 @@ alone enters the retained mutation and exact-replay lifetime.
 | [reconcileTimelineMentionReceipt.node.test.ts](reconcileTimelineMentionReceipt.node.test.ts) | Tests mention reconciliation against newer corrections, stale sources, and detached reads. |
 | [timelineMentionCandidates.test.tsx](timelineMentionCandidates.test.tsx) | Tests selected Entity identity, exact retry/restart, stale eligibility, focus continuity, authority and independently paged targets. |
 | [TimelineSupersessionEditor.test.tsx](TimelineSupersessionEditor.test.tsx) | Tests capture-action eligibility, authored reasons, frozen review, and optional replacement. |
+| [useTimelineCandidates.test.tsx](useTimelineCandidates.test.tsx) | Tests that a failed `Next`, a failed `Previous`, a retry and a denied read leave the page position and the earlier pages matching the rows shown. |
 | [WorkbookTimelineCaptureActionOwner.node.test.ts](WorkbookTimelineCaptureActionOwner.node.test.ts) | Tests synchronous capture reservation, preparation ordering, and renewed review for changed versions. |
 | [WorkbookTimelineMentionOperationOwner.node.test.ts](WorkbookTimelineMentionOperationOwner.node.test.ts) | Tests retained entity-creation receipts and independent mention-link recovery without duplicate creation. |
 

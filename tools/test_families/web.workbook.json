@@ -7231,6 +7231,36 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.workbook.regression.timeline_replacement_candidate_paging",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [
+        "module.timeline"
+      ],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/timeline/actions/useTimelineCandidates.test.tsx",
+        "titles": [
+          "Timeline replacement candidates keep the shown page and its earlier pages through a failed Next",
+          "Timeline replacement candidates keep the shown page and its earlier pages through a failed Previous",
+          "Timeline replacement candidates retry the read that failed and forget their pages when the read is denied"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.workbook.regression.timeline_review_notice_pending_and_retry_feedbac_8ccfa10010",
       "owner_id": "web.workbook",
       "family_id": "web.workbook.regression",
@@ -7544,7 +7574,7 @@
       "selector": {
         "file": "apps/web/src/workbook/runtime/workbookConflictModel.node.test.ts",
         "titles": [
-          "workbookConflictModel parses same-field conflict envelopes without optional metadata loss"
+          "workbookConflictModel parses same-field conflict payloads without optional metadata loss"
         ],
         "project_id": "node-unit"
       },
@@ -7596,7 +7626,7 @@
       "selector": {
         "file": "apps/web/src/workbook/runtime/workbookConflictModel.node.test.ts",
         "titles": [
-          "workbookConflictModel rejects missing, malformed, and incomplete conflict envelopes"
+          "workbookConflictModel rejects missing, malformed, and incomplete conflict payloads"
         ],
         "project_id": "node-unit"
       },

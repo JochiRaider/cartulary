@@ -198,8 +198,17 @@ on top of another session's uncommitted Design 0.20.0, so they cannot be
 committed apart from that session's edits without renumbering. On "Yes,
 commit the tracker alone so part a can start in a work tree" this tracker
 is one commit on `main`, alone; that commit's Design is 0.19.1 and holds
-neither unit. The session worktree of D-27 is not made. No other gap of
-the plan is built.
+neither unit. On "Start part A" the session worktree of D-27 is made and
+part A of WS-29 is built in it (§10.25): the supersession editor's
+candidate list keeps its pages with the page that is accepted (G-67), and
+the dead state of G-59 is removed, with F-83 and F-86. `main` moved under
+the part twice, and it stands on `d2a394a3c`. Ten goldens of one row were
+refreshed once. Two findings, F-94 and F-95, are recorded and not planned.
+On "Yes, commit part A on its branch ws29-part-a and fast-forward main to
+that commit, keeping the other session's pending render-index line in the
+main checkout" the part is one commit on that branch, and the same word
+asks that `main` be fast-forwarded to it. No other gap of the plan is
+built.
 
 ## 1. How the walk was done
 
@@ -6806,10 +6815,10 @@ three come from the reads of §10.1.
 | F-80 | **Timeline closes its Inspector on `Esc` pressed anywhere; the layout closes an adjacent inspector only on `Esc` pressed inside it.** | Found in WS-24, by reading. `useTimelineInspectorEscape` listens on the document and closes the Inspector on `Esc` from any target but a text control, without reading whether another handler took the key; the grid stops only an `Esc` that it owned (an editor or a range). The layout's own handler, which serves every surface and Timeline too, closes an adjacent inspector only when the key is pressed inside it. So on Timeline `Esc` in a plain grid cell beside the Inspector closes it, and since G-43 focus then goes to what opened the Inspector, as Core 03 REQ-03-220 says: another row's cell, which becomes the active cell, or the view bar's control. Before G-43 it stayed on the active cell. On the other surfaces the same key in a cell does nothing to the inspector. Not run in a browser row with another row's cell focused. | On Timeline a key pressed in the grid moves the analyst's place to another row or to the view bar. Two handlers answer one key by different rules. | Behaviour to decide: whether Timeline keeps its own handler. Not planned. |
 | F-81 | **A Timeline grid editor opened on a pending cell starts from the saved value.** | Found in WS-25, by reading; no row covers it. Since G-46 a cell whose inspector submission or Clear contents is in flight shows the submitted value under its pending marker. `useTimelineScalarRenderers.tsx` still gives the cell's editor the row's committed value (`committedValues[binding.key]`), and `TimelineScalarEditor` compares its draft against that value to decide whether there is a change. On Hosts, Identities and the generic surfaces the editor reads the value the cell shows. | For the time a write is in flight, opening the cell shows the old text where the cell showed the new one, and typing the submitted value back counts as a change. | Behaviour to decide: whether the editor starts from the shown value, or the cell refuses an editor while such a write is pending. Not planned. |
 | F-82 | **On the entity and generic surfaces a queued write's value is read from two places.** | Found in WS-25, by reading. `EntityWorkbookSurface.tsx` and `GenericWorkbookSurface.tsx` read the managed patch driver's `visibleEdit` first and the cell-write projection's submitted value second. For a queued editor write both hold the value: the driver sets a visible edit at admission, and the projection copies the queue fact's `submitted`. Timeline reads the projection alone. Not examined: which cases only the visible edit holds. One is known, a refused admission keeps a visible edit and has no queue fact. Whether a cell can show the saved value between the acceptance of a queued write and the read that follows it is not measured. | Two sources for one fact can disagree, and a change to one misses the other. | Duplication to trace before any removal. Not planned. |
-| F-83 | **The Timeline conflict adapter returns a handler that nothing reads.** | Found in WS-25 while tracing G-68, by text search. `useTimelineConflictProjectionAdapter.ts` builds `handleMutationConflict` (line 162) and returns it (line 191); no other file names it. It is the only production caller of `parseSameFieldConflict` in `workbookConflictModel.ts`, whose other callers are its unit tests. The dead-code gate does not see an unread member of a returned object. | A second parser of a conflict answer that no path reaches, kept in step by hand. | Removal, of the kind G-59 holds. Not planned. |
+| F-83 | **The Timeline conflict adapter returns a handler that nothing reads.** | Found in WS-25 while tracing G-68, by text search. `useTimelineConflictProjectionAdapter.ts` builds `handleMutationConflict` (line 162) and returns it (line 191); no other file names it. It is the only production caller of `parseSameFieldConflict` in `workbookConflictModel.ts`, whose other callers are its unit tests. The dead-code gate does not see an unread member of a returned object. | A second parser of a conflict answer that no path reaches, kept in step by hand. | Removal, of the kind G-59 holds. Joined G-59 by D-31 and removed in part A of WS-29 (§10.25), not committed. |
 | F-84 | **Two job messages that an analyst now reads describe the system, not the outcome.** | Found in WS-27 while building G-69, by reading the server's failure summaries. Since G-69 a failed job shows its summary's `message`. Most are plain (`Release render failed.`, `Reporting job timed out.`, `Import apply failed.`). Two are not: `Initiating actor is no longer authorized.` (`internal/modules/reporting/reporting_job_worker.go`) and `Job failed closed after exhausting durable handler attempts.` (`internal/platform/jobs/durable_persistence.go`). Not read: every other owner's summaries; the search covered the reporting, import and platform job packages. | An analyst is told about an actor and handler attempts where the account's access or a repeated failure is meant. | Wording on the server, with the strings of G-63. Server tests compare both messages. Not planned. |
 | F-85 | **After a change to a member on a later page the member list returns to its first page.** | Found in WS-27 by the browser row `module.incidents.browser.membership_management_live_pages`, on the real server: the read that follows a confirmed write is `refresh()`, which reads the first page (`incidentMembershipManagementController.ts`). The row has asserted `100 members.` after a save on the second page since before this iteration. So for such a member the card G-70 edits in is not on the page shown afterwards, and focus goes to the list. Not examined: whether a page position stays valid after a membership write. | A keyboard user who changes a member on a later page starts again from the first page, which is what G-70 removes for members on the page shown. | Behaviour to decide: the follow-up read keeps the position shown, where the server allows it. Not planned. |
-| F-86 | **Two tablists outside Network Analysis write their arrow keys by hand.** | Found in WS-28 while reading for G-54. `AccountSettingsDialog.tsx` and `WorkbookShellTopBar.tsx` each compute the next tab from the key in their own handler. The layer now has `tabListKeyTarget`, which the three tablists of Network Analysis use. The account dialog selects as the arrows move; the workbook's surface tabs move focus and select on Enter or Space, as Design's keyboard matrix says for them. Neither was changed. | Four copies of one rule became two. A change to the rule, such as passing over a disabled tab, would still be made in three places. | Structure: both take the function, and the workbook's tabs keep their manual selection. Not planned. |
+| F-86 | **Two tablists outside Network Analysis write their arrow keys by hand.** | Found in WS-28 while reading for G-54. `AccountSettingsDialog.tsx` and `WorkbookShellTopBar.tsx` each compute the next tab from the key in their own handler. The layer now has `tabListKeyTarget`, which the three tablists of Network Analysis use. The account dialog selects as the arrows move; the workbook's surface tabs move focus and select on Enter or Space, as Design's keyboard matrix says for them. Neither was changed. | Four copies of one rule became two. A change to the rule, such as passing over a disabled tab, would still be made in three places. | Structure: both take the function, and the workbook's tabs keep their manual selection. Joined G-59 by D-31 and built in part A of WS-29 (§10.25), not committed. |
 | F-87 | **The Deployment administration panel list and the users list mark their chosen entry with `aria-pressed`.** | Found in WS-28 by the search for `aria-pressed`. `LandingAdminLayout.tsx` draws the panels as menu items in a `nav`, each with `aria-controls` and `aria-pressed`. Design's sentence for the page says "A tablist MUST expose the panels in the table order below with visible focus state, active selected state, and accessible labels matching the panel names." `DeploymentUsersPanel.tsx` marks the selected user's row the same way, where Design §12.2 gives `menu_item.selected` the attribute `aria-selected=true`. From reading; not run, and I did not look for a later unit that changed the sentence. | Assistive technology announces a chosen panel and a chosen user as pressed buttons. The paint is right, because the layer paints a menu item for any of the four attributes. | Defect against Design, or a Design sentence to change: which is not examined. Not planned. |
 | F-88 | **A pointer that arrives on a timed confirmation does not hold it when the element it came from was removed.** | Found in WS-28 by a stress of the delete row (`ws28-stress-delete`, 12 repetitions under CPU load): repetition 4 lost the notice under a resting pointer, at a step WS-28 did not change. Traced on "Trace F-88 first" (§10.21). When the element under the pointer is removed, the browser sends the next pointer event no `mouseout`, only a `mouseover` whose related target is a surviving ancestor. React (19.2.5, read in source) ignores a `mouseover` whose related target it manages, so the notice's `onMouseEnter` never runs and its clock is not held. A forced-order probe showed it twice (`ws28-probe-hold-f`, `-g`): the notice left after its 5 s with the pointer on it, while the browser's own `mouseenter` did reach the status element. The failed repetition's trace fits: the move was sent at 60 ms while `Loading` showed, and the list returned at 63 ms, which removes the `Loading` section the pointer had rested on. That trace holds no pointer events, so the match is by order. | The row can fail a run under load: once in 12 stressed repetitions here. For an analyst the case needs the pointer's first event after such a removal to land on the message, which a hand-moved pointer seldom does. By the same rule a held message can miss the leave and stay; from source, not run. Both callers of `useTransientMessageController` are affected. | Fixed on "Fix the hold" (§10.22): the hook binds the message's element by one ref and takes the pointer's and the focus's holds from the browser's own events on it. |
 | F-89 | **A field group that goes unavailable disables its contents natively, also while one of them holds focus.** | Found on 2026-12-27 by the scan of §10.23 and by reading. 16 of the workbook's 49 native `fieldset` elements carry `disabled`, and so does one `FieldGroup` of the Report builder (`ExportPanel.tsx`). Three take it from an expression that is true while the form's own request runs: `NoteCreateForm.tsx:91`, `AnchoredEvidenceForm.tsx:109` and `IndicatorLifecycleWorkflow.tsx:188`. A disabled `fieldset` disables every field, choice and command inside it at once. Since unit OS-31, Design §12.2 says that a control which enters `disabled` while it holds keyboard focus stays focusable until focus departs. G-41 built that for the layer's commands one by one, and a group reaches its contents without the layer. Not rendered: in `NoteCreateForm.tsx` the commands stand outside the group, so only a field or a choice inside it can hold focus when it goes unavailable, and whether any form submits from one is not read. | The lost focus of F-32, by a path G-41 did not close. | Defect against Design by reading, not reproduced. With D-30 it is the last step of G-72; otherwise not planned. |
@@ -6817,6 +6826,8 @@ three come from the reads of §10.1.
 | F-91 | **The Mermaid text field is an instance of the text field family that no layer part can be the element of.** | Read on 2026-12-27. Since `cd4625356` (the Report builder authoring thread's WS-7) the drawer's diagram text is a CodeMirror view under `reportBuilder/editor/diagramText/`, and Design §13.2, adopted in `afffefe8c`, calls it "a multiline instance of the Text input/editor family of §12.1". Its frame is painted in `blockDrawerStyles.ts`: `surface-1`, a `hairline-strong` border and the focus ring on the library's focused class. Not compared with the `text_input` rows token by token, and not rendered. That thread's WS-10, not started, replaces the slide canvas's text box with a ProseMirror editor; that one is an editor on the canvas, which §12.1 keeps out of the family. | The criterion of G-72, no native field outside the part, passes while this field keeps a frame of its own. | Structure. Inside G-72, which now gives the field's rules as attributes a host can carry. The file is the other thread's. |
 | F-92 | **The Return control's options are a menu drawn as a disclosure.** | Read on 2026-12-27 while the disclosures were sorted (§10.24). In `WorkbookWorkPanel.tsx` a `details` holds one layer `MenuItem`, `Return and inspect`, placed absolutely under a summary whose label is the character "▾" (line 533). No element has the menu role. The component sets no handler for Escape or for a press outside; the item closes it by removing the `open` attribute. Not rendered and not driven, so what the shell's Escape ladder does with it is not known. | A keyboard or assistive-technology user meets a disclosure that looks like a menu and has none of a menu's keys. The menu part of G-57 does not reach it, because the search for the menu role does not find it. | Structure. Not planned. It would be a seventh surface of G-57's menu part. |
 | F-93 | **The compact type role is applied in part.** | Read on 2026-12-27 while unit OS-33 was drafted. Design §6.2 gives `{typography.compact-metadata}` five members, and its family is IBM Plex Sans Condensed, which the font bundle ships. Six production files take its size, weight or line height and leave the family inherited: `controlLayer.ts` (a legend and a field label), `shared/dataTable.ts` (a header cell), the Report builder's `drawerStyles.tsx`, `FileSubmission.tsx`, `NetworkFlowMappingPanel.tsx` and `WorkbookPresenceMarkers.tsx`. Three workbook inspector files apply the role whole. Not rendered. | §6.2 says typography uses the registry's roles. A role taken in part is an unnamed role of its own, and the same kind of caption has two faces across the client. | Structure, visible. Not planned. Unit OS-33 settles it for labels and legends only. |
+| F-94 | **The scalar key model's navigation half is reached by no key.** | Found on 2026-12-28 while the branches of G-59 were confirmed dead (§10.25), by reading. `onScalarEditorKeyDown` in `useTimelineKeyboardController.ts` returns for every arrow, `Home` and `End`, and handles Enter and Tab itself when `gridEditorDepartureChord` names them. `mapTimelineScalarEditorIntent` is asked only after that, and its navigation keys are those same arrows and chords. So for every key that reaches it, it answers `close_inspector` or `none`. Its `save` and `navigate` answers, the `restore_prior_grid_focus` intent (which nothing produces at all), `executeScalarSaveIntent` and the `navigate`, `save` and `restore_prior_grid_focus` cases of `executeScalarEditorIntent` are not reached, and neither is the controller's own `blank_row_commit_accepted` timing. The mark the performance contracts name is written in `useTimelineScalarRenderers.tsx`. The model's unit test still exercises the unreached answers. Not run: no probe counted the calls. | About 150 lines of key handling in two files that a reader keeps in step with the live path in the controller, and a unit test that passes on behaviour no analyst reaches. G-44 (Alt+Enter) names lines of this half as a place it changes. | Removal, of the kind G-59 holds. Not planned. If it goes, the model keeps Escape and the controller's handler loses its executor. |
+| F-95 | **A flag of the Timeline's saves is false at every producer.** | Found on 2026-12-28 while G-59's "by inference only" site was read (§10.25). `promoteToCommittedRowInspect` is set from one expression, `surface === "inspector" && snapshot.recordId === null`, in `queueCollectionSave` of `useTimelineMutationCommands.ts` (line 706). Every other producer passes `false`. The inspector's collection inputs are rendered only for a live subject, and a live subject has a record, so the expression is false there too. It is read in `timelineAcceptedMutationEffects.ts` and carried there through the mutation driver, the mutation owner, the row mutation coordinator and the controller ports. By reading; the inference that no draft row reaches the inspector's collection inputs was not tested. | A second way to open the inspector after a save that no path takes, carried through six files, and passed as `false` by five test files. | Removal, if the inference is proved at the build. Not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -6827,7 +6838,9 @@ a gap. F-81 to F-88 were found the same way in WS-25, WS-27 and WS-28.
 F-89 to F-91 come from the reread of WS-29 (§10.23): F-90 and F-91 lie
 inside G-57 and G-72, and F-89 joins G-72 by D-30, accepted on 2026-12-27.
 F-92 and F-93 come from the sort of the disclosures (§10.24) and from the
-drafting of unit OS-33 (§10.11); neither has a gap.
+drafting of unit OS-33 (§10.11); neither has a gap. F-94 and F-95 come from
+part A of WS-29 (§10.25), where the branches of G-59 were confirmed dead;
+neither has a gap.
 
 ### 10.3 Gap register
 
@@ -7323,6 +7336,10 @@ Visible. Needs unit OS-20.**
   the editor kept, and the move up on Shift+Enter in a multiline field, a
   single-line field and the new row; any text that names the key says
   Alt+Enter.
+- 2026-12-28 (§10.25): finding F-94 says no key reaches the `save` and
+  `navigate` answers of `timelineKeyboardIntentModel.ts`; Enter and Tab are
+  handled in the controller before the model is asked. The build reads
+  that finding first, so that the key is changed where it is handled.
 
 **G-45. A nested scrollport takes the movement of content that arrives in
 it (A9). Visible only in that a press is no longer lost. Needs unit
@@ -7879,8 +7896,6 @@ in WS-20. Reread 2026-12-27.**
   joined unit's context, which gave every field of the unit the surface of
   the last submission. The context no longer stores a surface. The
   branches are still confirmed dead at the build, one by one.
-
-#### Server and data (WS-30)
 - Reread, 2026-12-27, at `main@514e6a161` (§10.23). Every site stands.
   Three line numbers moved: `useTimelineMutationCommands.ts:706`,
   `reference-packs.visual.spec.ts:45` and `reference-pack.spec.ts:302`.
@@ -7888,6 +7903,17 @@ in WS-20. Reread 2026-12-27.**
   `timelineKeyboardIntentModel.ts` are also what G-44 changes once unit
   OS-20 is adopted; whichever is built second reads them again. With
   D-31, F-83 and F-86 join this gap.
+- Built, 2026-12-28 (§10.25), in the session worktree, in part A's commit,
+  with F-83 and F-86. One named site stays:
+  `useTimelineMutationCommands.ts:706` stands in the collection save, which
+  the inspector surface reaches, and is finding F-95. The type lint named
+  one more unread thing, the `destination` parameter of the discovery
+  service's `fail`, and it went with `failedRead`. Ten goldens show a
+  Reference packs count, not one. The scalar key model holds more
+  unreached code than the gap names; that is finding F-94 and is not
+  removed.
+
+#### Server and data (WS-30)
 
 **G-60. A member's missing object is a server fault, and `PUT` only updates
 (F-39). Needs D-15 and unit OS-26.**
@@ -8073,6 +8099,11 @@ Structure. Defect by reading. Reread 2026-12-27.**
   the read. It has no test file and one user,
   `TimelineSupersessionEditor.tsx`. The gap depends on nothing and is the
   first step of part A.
+- Built, 2026-12-28 (§10.25), in the session worktree, in part A's commit.
+  A read carries the cursors of the pages before it; the page keeps the
+  read that is shown and the read that was asked. The three unit titles
+  failed on the starting hook and pass on the changed one. The owning
+  clause states no bound, so none is added.
 
 **G-68. A joined write keeps each field's own place (F-68). Structure.
 Built 2026-12-27.**
@@ -8410,7 +8441,7 @@ The maintainer accepted all five as recommended ("Accept all five").
 | WS-26 Member names | G-49. | Unit OS-24. | A contract change that reaches every row read. The trace sizes it before the unit is drafted. | Eleven fields show names; the schema check holds. |
 | WS-27 Account and shell | G-50 to G-52, and G-69 to G-71. | G-41 for G-50. Unit OS-29, which one part of G-71 needed, is adopted. | A redesign of Memberships that loses a recovery state. Its recovery rows run unchanged. | The rows of the six gaps pass. |
 | WS-28 Network Analysis | G-53 to G-55. | D-17 for G-55. | The contract of G-55 has readers the plan did not trace. | The rows of the three gaps pass. |
-| WS-29 The layer's remaining native parts | Reread and rewritten 2026-12-27 (§10.23). Three parts, each its own commit. A: G-67, then G-59; no paint changes. B: G-56 and G-57. C: G-72. G-58 is closed unbuilt. | D-27 to D-31 are accepted (§10.4). Before any part this tracker is committed and the session worktree is made. A: nothing else; G-68 is built. B: units OS-34 and OS-35 are adopted, so its menus and disclosures wait for no unit; adoption of OS-33 for the labels and legends, after both of its forms are seen rendered. C: part B; unit OS-30 is adopted. Before each part the other threads' trackers are read again. | `main` moves under it: 22 commits of other threads in a day, two of those threads working in the Report builder and Network Analysis. C converts 151 fields in four areas, and many goldens differ at once. One refresh each for G-56, G-57 and G-72, after every difference is reviewed. | A: the unit rows of G-67 fail before the change and pass after it; the type lint and the dead-code gate pass. B: no native `fieldset`, no menu outside the layer's part, no suppression of the native-element rule and, with D-29, no native `summary`. C: no native `select` or `textarea` outside the layer and, with D-28, no native `input`. |
+| WS-29 The layer's remaining native parts | Reread and rewritten 2026-12-27 (§10.23). Three parts, each its own commit. Part A is built on 2026-12-28 in the session worktree (§10.25) and is one commit on `ws29-part-a`, which the maintainer asked to land on `main` by fast-forward. A: G-67, then G-59; no paint changes. B: G-56 and G-57. C: G-72. G-58 is closed unbuilt. | D-27 to D-31 are accepted (§10.4). Before any part this tracker is committed and the session worktree is made. A: nothing else; G-68 is built. B: units OS-34 and OS-35 are adopted, so its menus and disclosures wait for no unit; adoption of OS-33 for the labels and legends, after both of its forms are seen rendered. C: part B; unit OS-30 is adopted. Before each part the other threads' trackers are read again. | `main` moves under it: 22 commits of other threads in a day, two of those threads working in the Report builder and Network Analysis. C converts 151 fields in four areas, and many goldens differ at once. One refresh each for G-56, G-57 and G-72, after every difference is reviewed. | A: the unit rows of G-67 fail before the change and pass after it; the type lint and the dead-code gate pass. B: no native `fieldset`, no menu outside the layer's part, no suppression of the native-element rule and, with D-29, no native `summary`. C: no native `select` or `textarea` outside the layer and, with D-28, no native `input`. |
 | WS-30 Server and data | G-60 to G-62. | D-15, D-16, D-20; units OS-26 and OS-27. | A change to Recovery made without its specification read. G-62 starts with it. | The server tests of the three gaps pass. |
 | WS-31 Wording | G-63. | The gaps that add or remove strings: G-48, G-50, G-52, G-53, and G-69 to G-71. | A string accepted in a table and wrong in its place. The proposal names each string's site and state. | The accepted strings are applied and the rule covers the client. |
 | WS-32 Goldens and the review tool | G-64, G-65. | Units OS-23 and OS-28; D-19. G-64's replacement comes after every workstream that refreshes goldens. | A replace step that weakens the update's guarantee. With no names it behaves as today, and a harness row proves that. | No capture differs from the product in a region; a review lists no error of its own. |
@@ -8542,6 +8573,8 @@ OS-18).
 | 2026-12-27 | "Accept all five". | D-27 to D-31 are accepted as recommended (§10.4). The 37 disclosures are sorted in §10.24: 35 quiet, two secondary. Units OS-33 to OS-35 are drafted in §10.11 and not adopted; OS-33 has two forms, since the layer draws neither whole role today. Findings F-92 and F-93 are recorded and not planned. Only this tracker changed. Nothing was rendered or run but `make lint-markdown`. |
 | 2026-12-27 | "Yes, Adopt OS-34 and OS-35". | Both units are adopted and applied as drafted, under the Appendix J record "Other surfaces OS-34 and OS-35": one paragraph in Design §12.6, one in §12.1, criteria `D-AC-114` and `D-AC-115` in §18.5, and Design 0.21.0. The recheck before adoption read five adopted passages the drafts had not cited (§3.10, §12.6 with §13.2, §13.2 on the suggestion list, §8.3A, §3.2), and the words stood; the record gives each reading. Design, Appendix J and this tracker changed, all uncommitted; the first two sit on another session's uncommitted Design 0.20.0. Nothing was rendered or run but `make lint-markdown`. |
 | 2026-12-27 | "Yes, commit the tracker alone so part a can start in a work tree". | This tracker is one commit on `main`, the commit that holds this row, and the only file in it: the reread of WS-29 (§10.23), decisions D-27 to D-31, the sort of the disclosures (§10.24), the drafts of units OS-33 to OS-35, findings F-89 to F-93 and the adoption marks of OS-34 and OS-35. The adoption itself is not in the commit: Design 0.21.0 and its Appendix J record stay uncommitted in the checkout, on top of the other session's uncommitted Design 0.20.0, and at this commit Design is 0.19.1. The other session's edits and the untracked files of other sessions are left out. `make lint-markdown` passes on the working tree. Not pushed. The session worktree is not made by this step. |
+| 2026-12-28 | "Start part A". | Part A of WS-29 built in the session worktree `.claude/worktrees/ws29-part-a` (§10.25); nothing committed. G-67: a read of the supersession candidates carries its earlier cursors, and three unit titles fail before and pass after. G-59: `failedRead`, the scalar key path's inspector branches and grid tests, and the owner's `stale` cell input are removed; Reference packs' three counts agree with one. With D-31, F-83's unread conflict handler and its parser are removed and F-86's two tablists take `tabListKeyTarget`. One named site stays (`useTimelineMutationCommands.ts:706`, finding F-95), and the scalar key model's unreached navigation half is recorded as F-94 and not removed. `main` moved to `b3cce9846` during the build; the uncommitted part was moved onto it without a commit and its exit checks ran again there. On that base: format, types, the frontend lints, the dead-code gate and both source checks pass; 579 of 579 affected rows pass; the corrected Reference packs browser row and the account settings accessibility row pass; ten goldens of the Reference packs visual row were refreshed once, after the suite's baseline showed no other difference, and two ordinary visual passes follow. On the old base 70 browser rows that press the Timeline's keys pass, and 15 of 16 unit rows that only `ci` starts; the sixteenth is F-1 of the cross-owner residual gaps tracker, a failure of `main`. `make check`, `make ci` and `make release-check` did not run. `make lint-markdown` passes. |
+| 2026-12-28 | "Yes, commit part A on its branch ws29-part-a and fast-forward main to that commit, keeping the other session's pending render-index line in the main checkout". | Part A of WS-29 is one commit on the branch `ws29-part-a`, the commit that holds this row: 37 files, namely 19 product and test files, two browser tests, ten goldens with the golden manifest, the catalog file, the ownership list, the regenerated render index, one source guide and this tracker. No specification file is in it. Before the commit `main` had moved again, to `d2a394a3c` (another session's twelve Network Flow paths; the generated render index is the only file shared), so the uncommitted part was moved onto it as before and `make generate` ran. On that base the type lint, both frontend lints, the dead-code gate and both source checks pass, the affected rows run again (579 of 579 pass, `ws29a3-affected`), and so does the Reference packs visual row (2 of 2 rows pass, `ws29a3-visual-refpack`). The visual suite whole, the browser rows and the rows that only `ci` starts were not repeated there. The same word asks that `main` be fast-forwarded to this commit; in the main checkout the other session's pending hash of the Assessments catalog is carried onto this commit's render index and `input_digest` is recomputed by the generator's formula. `make lint-markdown` passes. Not pushed. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -11920,3 +11953,285 @@ summary's text; where the text is built, the cell says of what.
   and leave the unit's scope.
 - Nothing was rendered for the sort. The first conversion step of G-57
   captures one disclosure of each kind before the rest convert.
+
+### 10.25 WS-29 part A: the candidate list and the removals, 2026-12-28
+
+On the maintainer's "Start part A". Built in the session worktree of D-27,
+`.claude/worktrees/ws29-part-a` on branch `ws29-part-a`, made from
+`main@841a0602f` and bootstrapped there. `main` moved to `b3cce9846` during
+the build and to `d2a394a3c` before the commit, and the part was moved onto
+each. It is one commit on its branch, on `d2a394a3c`.
+
+#### What is built
+
+- **G-67, the candidate list.** A read of `useTimelineCandidates.ts` now
+  carries the cursors of the pages before it. The page keeps two of them:
+  the read whose rows are shown and the read last asked for. A page that
+  is accepted makes the asked read the shown one. A read that fails or is
+  superseded leaves the shown one alone. The page number, `Previous` and
+  whether the list is paged are derived from the shown read, and Retry
+  repeats the asked one. The two refs that were changed before the read are
+  gone.
+- **No bound.** The clause that owns these candidates is the
+  `timeline.supersede` row of Core 03's table of flows: "A paged read of the
+  Timeline base surface under its default query, independent of the working
+  query." It states no bound for the list, so none is added.
+- **G-59, `failedRead`.** The member is gone from the snapshot of
+  `WorkbookCandidateDiscovery.ts` with its four writes. The type lint then
+  named one more thing that only it had read, the `destination` parameter
+  of the private `fail` method, and that is gone too.
+- **G-59, Reference packs.** The three counts use `countNoun`. The panel
+  reads `1 pack key selected`, `1 pack key shown` and `1 selected key is
+  not in the rows shown:`. The two browser tests were corrected first; the
+  functional one now also reads the count of selected keys.
+- **G-59, the scalar key path.** Removed: the inspector return of
+  `mapTimelineScalarEditorIntent` with its three `surface === "grid"`
+  tests; the `surface` and `priorTimelineGridAnchor` inputs of that
+  function, which nothing then read; the unreachable Tab arm of its last
+  return; the grid test before a departure and the inspector test in
+  `inspectorCanClose` in `useTimelineKeyboardController.ts`; and the
+  inspector return of the blur handler in
+  `useTimelineInteractionComposition.ts`.
+- **G-59, the owner's `stale` input.** `GridSemanticStateInput` in
+  `packages/grid-adapter/src/core.ts` no longer has the member. The
+  adapter's own mark of a cell whose open editor was refused as
+  `stale_target` is a member of a new type, `GridAdapterSemanticState`, in
+  `semanticState.ts`, so an owner cannot pass it and the adapter still can.
+  The marker and its class stay. Two comments that spoke of an owner's
+  stale state are corrected, in `core.ts` and in `styles.css`.
+- **F-83.** `handleMutationConflict` is gone from
+  `useTimelineConflictProjectionAdapter.ts`, and with it
+  `parseSameFieldConflict` from `workbookConflictModel.ts`, which had no
+  other production caller.
+- **F-86.** The tablists of `AccountSettingsDialog.tsx` and
+  `WorkbookShellTopBar.tsx` take `tabListKeyTarget`. The account dialog
+  still selects as the arrows move. The workbook's surface tabs still move
+  focus only, and Enter or Space selects.
+
+#### How each removal was confirmed
+
+- **`failedRead`:** a text search of `apps/web` and `packages` finds no
+  reader of the snapshot's member. The other uses of the name are locals of
+  `useWorkbookEntityCandidates.ts`.
+- **The scalar key path:** `TimelineScalarEditor.tsx` holds the constant
+  `surface = "grid"` and is the only caller of the scalar key and blur
+  handlers; `useTimelineScalarRenderers.tsx` holds the same constant. The
+  `inspector` value enters only through `renderRelationshipEditor` of the
+  inspector's sections, for the collection inputs.
+- **Not removed: `useTimelineMutationCommands.ts:706`.** The plan named it
+  "by inference only". It stands in `queueCollectionSave`, not in a scalar
+  function, and the inspector surface reaches it. It is finding F-95.
+- **The owner's `stale`:** no file of `apps/web` passes the member to a
+  cell (D-21's trace, read again). After the split the type lint passes,
+  which no owner that passed it would.
+- **`handleMutationConflict`:** no other file names it.
+  `parseSameFieldConflict` was then named only by its unit tests.
+
+#### What changed for the analyst
+
+- **Supersession editor.** After a `Next` or a `Previous` that fails, the
+  page number and `Previous` still describe the rows shown. Before, the
+  number had already moved, and a failed `Previous` dropped a page from the
+  way back.
+- **Reference packs.** The three sentences agree with a count of one, and
+  `Clear selection` stands about 14 px further left beside the shorter
+  text.
+- Nothing else is visible. No paint changed.
+
+#### Tests
+
+- **Failing first, G-67.** A new file, `useTimelineCandidates.test.tsx`,
+  with three titles in a new row,
+  `web.workbook.regression.timeline_replacement_candidate_paging`. On the
+  starting hook all three failed (`ws29a-g67-red2`): after a failed `Next`
+  the position was not 2, after a failed `Previous` it was not 3, and
+  after a denied read the page number was not 1. On the changed hook they
+  pass (`ws29a-g67-green`).
+- **The first run of that row is not evidence.** It ran out of heap
+  (`ws29a-g67-red`) because the test made a new port on every render, which
+  restarts the list each time. The test now makes one port.
+- **The intent model's test.** Its first expectation passed the inspector
+  surface with Escape and expected nothing. It now pins what Escape does on
+  the path that remains: it closes the inspector when one can close, and is
+  left to the editor when none can. Three other expectations lose the two
+  inputs that are gone.
+- **The controller's test.** The block that called the handler with the
+  inspector surface is gone with the branch.
+- **The conflict model's tests.** The two titles that called
+  `parseSameFieldConflict` now call `parseSameFieldConflictPayload`, the
+  parser the transport and the error policy use, with the same cases less
+  the envelope. They are renamed from "envelopes" to "payloads" in the file
+  and in the catalog.
+- **The grid adapter's test.** The case that passed an owner's
+  `{ active: true, stale: true }` passes `{ active: true, findMatch:
+  "match" }`, and expects the description `Find match`. It still shows that
+  an owner's second state is described under the active one and that an
+  equal rerender changes no attribute.
+- **F-86 has no new check.** The keys give the same tabs as before. The
+  workbook's surface tabs are pressed by `WorkbookShellTopBar.test.tsx` and
+  the account dialog's by the accessibility row of account settings.
+
+#### `main` moved during the build
+
+- **What moved.** While the first checks ran, another session landed one
+  commit on `main` by fast-forward, `b3cce9846` ("Draw the Network Flow
+  graph of an exploration result"): 42 files, the lockfile among them.
+  Two of them are files of this part: `tools/frontend_source_ownership.json`
+  and the generated render index.
+- **What was done.** Nothing of the part was committed, so it was moved
+  without a commit: the change was saved as a patch, those two files were
+  put back to their committed content, the branch was fast-forwarded to
+  `b3cce9846`, the ownership line was added again, the frontend packages
+  were installed and `make generate` ran. The part is 24 changed files and
+  one new file on `b3cce9846`.
+- **Which checks are of which base.** The table says. The checks of the
+  part's exit ran again on `b3cce9846`. The 70 browser rows and the 16 unit
+  rows that only `ci` starts ran on `841a0602f` and were not repeated: the
+  commit between changes Network Analysis and no file those rows load from
+  this part.
+- **It moved again before the commit.** When the maintainer asked for the
+  commit and the landing, `main` stood at `d2a394a3c` ("Ask for no example
+  row references in the Network Flow graph view"): twelve paths, ten of
+  Network Analysis and its browser tests, its catalog file and the
+  generated render index. The render index is the only file the part
+  shares with it. The part moved the same way: the render index was put
+  back, the branch was fast-forwarded and `make generate` ran. No package
+  changed, so nothing was installed.
+- **What ran on `d2a394a3c`.** The part's exit: the lints, the dead-code
+  gate, both source checks and the affected rows, and the Reference packs
+  visual row with the refreshed goldens. The visual suite whole, the
+  browser rows and the rows that only `ci` starts were not repeated there.
+
+#### Goldens
+
+- **Ten captures differ, not one.** The plan expected "a golden that shows
+  a Reference packs count". The row
+  `web.design.visual.reference_pack_administration` takes ten captures that
+  show the selection summary, and all ten differ.
+- **Each difference is the three sentences.** In nine captures the
+  differing pixels lie in one band 561 px wide and 95 px high, the summary:
+  `1 pack key selected · 1 pack key shown`, with `Clear selection` about
+  14 px further left, and `…key is not in the rows shown:`. In the tenth,
+  `reference-pack-recovery-spacing`, they lie in the one line of the last
+  sentence. Three were looked at enlarged, golden above capture; the other
+  seven have the same band and the same count of differing pixels.
+- **Nothing else differs.** The suite's baseline ran on both bases. 56 of its
+  57 rows pass each time, and the ten errors of the failing row are all
+  pixel differences (`ws29a-visual-baseline`, `ws29a2-visual-baseline`).
+- **One refresh.** The goldens were copied, and
+  `make browser-e2e-visual-update` ran once, on `b3cce9846`
+  (`ws29a2-visual-update`). Compared by hash with the copy, these ten files
+  changed and no other; the manifest changed with them. Two ordinary passes
+  of the suite then pass, 57 rows each (`ws29a2-visual-pass-1`, `-2`).
+
+#### What ran
+
+All in the worktree, by public Make targets. "Old" is `841a0602f`, "new"
+is `b3cce9846` and "last" is `d2a394a3c`, the base of the commit.
+
+| Check | Base | Result |
+| --- | --- | --- |
+| G-67's row, before the change | Old | Fails on all three titles (`ws29a-g67-red2`) |
+| G-67's row and the supersession editor's row, after | Old | 2 pass (`ws29a-g67-green`) |
+| `make lint CHECK=types`, first run | Old | Named the unread `destination` parameter |
+| Format, types, `CHECK=frontend`, `CHECK=frontend-boundary`, the dead-code gate, `source-check` `CHECK=generated` and `CHECK=catalog` | Old | Pass |
+| Affected rows of the whole change | Old | 577 of 578 pass (`ws29a-affected-1`) |
+| The one failing row, alone | Old | Pass (`ws29a-bootstrap-row`) |
+| Reference packs browser row; account settings accessibility row | Old | 2 pass (`ws29a-browser-refpack`, `ws29a-browser-account`) |
+| 16 unit rows that only `ci` starts | Old | 15 pass; one is a known failure of `main` (`ws29a-ci-*`) |
+| 70 browser rows of seven files that press the Timeline's keys | Old | 70 pass (`ws29a-ci-module-timeline`, `-module-workbook`, `-web-design`) |
+| Visual suite, baseline | Old | 56 of 57 rows pass; the Reference packs row fails on its ten captures (`ws29a-visual-baseline`) |
+| Format, types, `CHECK=frontend`, `CHECK=frontend-boundary`, the dead-code gate, `source-check` `CHECK=generated` and `CHECK=catalog` | New | Pass |
+| Affected rows of the whole change | New | 579 of 579 pass (`ws29a2-affected`) |
+| Reference packs browser row; account settings accessibility row | New | 2 pass (`ws29a2-browser-refpack`, `ws29a2-browser-account`) |
+| Visual suite, baseline | New | 56 of 57 rows pass; the same ten captures differ (`ws29a2-visual-baseline`) |
+| Golden refresh, once | New | Ten goldens replaced (`ws29a2-visual-update`) |
+| Visual suite, two ordinary passes | New | 57 of 57 rows pass, twice (`ws29a2-visual-pass-1`, `-2`) |
+| Four rows that only `ci` starts: owner boundaries, generate drift and the two checker assurances of `web.architecture` | New | 4 pass (`ws29a2-ci-command-surface`, `ws29a2-ci-web-architecture`) |
+| `source-check` `CHECK=generated`, after the refresh | New | Pass |
+| `make lint-markdown` | New | Pass |
+| `make generate`, types, `CHECK=frontend`, `CHECK=frontend-boundary`, the dead-code gate, `source-check` `CHECK=generated` and `CHECK=catalog` | Last | Pass |
+| Affected rows of the whole change | Last | 579 of 579 pass (`ws29a3-affected`) |
+| Reference packs visual row, with the refreshed goldens | Last | 2 of 2 rows pass (`ws29a3-visual-refpack`) |
+| `make lint-markdown` | Last | Pass |
+
+- **The affected set's one failure is not of this change.** The row is
+  `app.server.process.required_bootstrap_failures_on_the_real_process_9dbfe1d620`,
+  a Go test of the real server process: `missing_bootstrap_path` "timed out
+  waiting for cmd/server exit". The change holds no Go file. The unit's
+  pressure samples peak at 97.7% of CPU time stalled: the worktree was
+  building its images for the first time, and three other sessions were
+  running Make. Alone the row passes.
+- **The one failing `ci` unit row is a failure of `main`.**
+  `module.workbook.frontend_unit.verify_active_view_schema_id_selects_inspector_c_82f9499272`
+  fails at `TimelineEvidencePanel.test.tsx:131`. It is F-1 of the
+  cross-owner residual gaps tracker: the test expects a focused command to
+  be disabled natively, which the layer's hold of WS-23 no longer does.
+  That thread has repaired the test, uncommitted in the main checkout. It
+  is not changed here.
+- **Why browser rows ran.** The affected set of `check` holds no browser
+  row. The removed branches stand in the handler every scalar key and blur
+  of the Timeline passes through, in the grid adapter's cell state and in
+  the workbook's surface tabs, and the unit rows mock the grid. So the rows
+  of `keyboard.spec.ts`, `timeline-workbook.spec.ts`,
+  `workbook-grid-autosave.spec.ts`, `workbook-inspector-edit.spec.ts`,
+  `timeline.a11y.spec.ts`, `workbook-editing.a11y.spec.ts` and
+  `workbook-shell.a11y.spec.ts` ran by row.
+- **No aggregate ran.** `make check`, `make ci` and `make release-check`
+  did not run, and of the browser suites only the visual one. `ci` counts
+  652 rows as affected beyond those of `check`. 92 of them ran
+  here: the 16 unit rows, 72 browser rows and four harness rows. The other
+  560 did not: 532 browser rows and 28 shell and Go rows of harness and
+  server owners. The counts are of the old base.
+
+#### Findings recorded, not planned
+
+Both were found while the branches of G-59 were confirmed, and both are in
+the table of §10.2. Neither is removed: each is larger than the gap names.
+
+- **F-94.** No key reaches the navigation half of the scalar key model.
+  The controller handles the arrows, `Home`, `End`, Enter and Tab before
+  the model is asked, so the model answers `close_inspector` or `none`, and
+  its `save` and `navigate` answers and their executor are not reached.
+  G-44 names this handling as a place it changes; it reads this finding
+  first.
+- **F-95.** `promoteToCommittedRowInspect` is false at every producer. The
+  one expression that could set it is the site the plan named "by
+  inference only". It stays, because the inference was not tested.
+
+#### Limits
+
+- **The scalar removal rests on reading and on rows that pass.** The
+  surface is a constant at both callers. No probe counted which branch a
+  key takes.
+- **F-86's `Home` and `End` in the account dialog** are pressed by no test.
+  The accessibility row presses its arrows, and the function's own rule is
+  covered by the tablists of Network Analysis.
+- **The load failure was not reproduced.** One row timed out once under
+  load and passed alone. Its wait is `exitDeadline` in
+  `internal/testutil/processtest`, another owner's.
+- **Nothing was looked at in a seeded session.** The captures of the
+  visual row are the only rendering that was seen.
+- **On the commit's base only the exit ran.** The 70 browser rows, the 16
+  unit rows that only `ci` starts, the four harness rows and the visual
+  suite whole are of an earlier base. The two commits between change
+  Network Analysis, its tests and its catalog; of this part's files they
+  touch the ownership list and generated files only.
+
+#### Where it stands
+
+- **Committed:** part A is one commit on `ws29-part-a`, on `d2a394a3c`,
+  the tip of `main` when it was made. It holds 36 changed files and one
+  new file: 19 product and test files, two browser tests, ten goldens
+  with their manifest, the catalog file, the ownership list, the
+  regenerated render index, one source guide and this tracker. It is not
+  pushed.
+- **The landing.** The maintainer's word asks that `main` be
+  fast-forwarded to that commit. The main checkout holds another
+  session's uncommitted edit to the generated render index, the hash of
+  the Assessments catalog. The landing carries that line onto this
+  commit's copy there and recomputes `input_digest` by the generator's
+  formula, as the landings of `b3cce9846` and `d2a394a3c` did. No other
+  pending file of that checkout is a file of this commit.
+- **Open after this part:** whether F-94 and F-95 are removed, and where.
+  Parts B and C are not started.

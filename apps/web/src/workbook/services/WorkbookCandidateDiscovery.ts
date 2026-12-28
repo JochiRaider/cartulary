@@ -30,7 +30,6 @@ export type WorkbookCandidateDiscoverySnapshot<T extends WorkbookCandidate> =
     concealed: boolean;
     unavailable: boolean;
     failure: WorkbookOperationFailure | null;
-    failedRead: Destination["direction"] | null;
     /** The command whose read is in flight, so its control can say so. */
     pendingRead: Destination["direction"] | "retry" | null;
   }>;
@@ -63,7 +62,6 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
       concealed: false,
       unavailable: false,
       failure: null,
-      failedRead: null,
       pendingRead: null,
     };
   }
@@ -133,7 +131,6 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
       pending: true,
       pendingRead: command,
       failure: null,
-      failedRead: null,
     });
     let settled = false;
     const current = () =>
@@ -170,7 +167,7 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
         return;
       }
       if (result.kind === "rejected") {
-        this.fail(result.failure, destination, authorityReported);
+        this.fail(result.failure, authorityReported);
         return;
       }
       const page = result.value;
@@ -189,13 +186,10 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
             (destination.direction === "next" &&
               this.history.some((item) => item.cursor === cursor))))
       ) {
-        this.fail(
-          {
-            kind: "invalid_contract",
-            message: "Candidate paging changed. Restart from First.",
-          },
-          destination,
-        );
+        this.fail({
+          kind: "invalid_contract",
+          message: "Candidate paging changed. Restart from First.",
+        });
         return;
       }
       if (destination.direction === "first") this.history = [];
@@ -217,28 +211,20 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
         pending: false,
         pendingRead: null,
         failure: null,
-        failedRead: null,
         unavailable: false,
       });
     } catch {
       if (current())
-        this.fail(
-          {
-            kind: "retryable",
-            message: "Candidates could not be loaded. Retry this read.",
-          },
-          destination,
-        );
+        this.fail({
+          kind: "retryable",
+          message: "Candidates could not be loaded. Retry this read.",
+        });
     } finally {
       settled = true;
       if (this.controller === controller) this.controller = null;
     }
   }
-  private fail(
-    failure: WorkbookOperationFailure,
-    destination: Destination,
-    authorityReported = false,
-  ) {
+  private fail(failure: WorkbookOperationFailure, authorityReported = false) {
     const lifecycle = workbookFailureLifecycle(failure);
     const concealed = lifecycle.kind === "authority_unavailable";
     const unavailable =
@@ -251,7 +237,6 @@ export class WorkbookCandidateDiscovery<T extends WorkbookCandidate> {
     }
     this.publish({
       failure,
-      failedRead: destination.direction,
       pending: false,
       pendingRead: null,
       concealed,

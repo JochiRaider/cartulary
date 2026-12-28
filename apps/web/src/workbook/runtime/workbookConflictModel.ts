@@ -400,22 +400,3 @@ export function parseSameFieldConflictPayload(
   }
   return parsed;
 }
-
-export function parseSameFieldConflict(
-  payload: unknown,
-): WorkbookSameFieldConflictPayload | null {
-  if (!payload || typeof payload !== "object" || !("error" in payload)) {
-    return null;
-  }
-  const error = payload.error;
-  if (
-    !error ||
-    typeof error !== "object" ||
-    !("code" in error) ||
-    error.code !== "same_field_conflict" ||
-    !("conflict" in error)
-  ) {
-    return null;
-  }
-  return parseSameFieldConflictPayload(error.conflict);
-}

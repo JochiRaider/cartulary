@@ -396,8 +396,17 @@ export function ReferencePackAdminPanel({
                 Refresh selected
               </Button>
               <span>
-                {state.selectedKeys.length} pack keys selected ·{" "}
-                {loadedKeys.size} pack keys shown
+                {countNoun(
+                  state.selectedKeys.length,
+                  "pack key selected",
+                  "pack keys selected",
+                )}{" "}
+                ·{" "}
+                {countNoun(
+                  loadedKeys.size,
+                  "pack key shown",
+                  "pack keys shown",
+                )}
               </span>
               <Button
                 tone="secondary"
@@ -415,7 +424,12 @@ export function ReferencePackAdminPanel({
             {hiddenKeys.length ? (
               <div>
                 <p>
-                  {hiddenKeys.length} selected keys are not in the rows shown:
+                  {countNoun(
+                    hiddenKeys.length,
+                    "selected key is",
+                    "selected keys are",
+                  )}{" "}
+                  not in the rows shown:
                 </p>
                 <ul style={listStyle}>
                   {hiddenKeys.map((key) => (

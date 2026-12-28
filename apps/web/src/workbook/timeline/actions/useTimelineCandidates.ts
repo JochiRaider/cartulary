@@ -4,17 +4,31 @@ import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { TimelineCandidatePort } from "./TimelineCandidatePort";
 import type { TimelineCaptureSubject } from "./timelineCaptureActionModel";
 
+/**
+ * A page read: its cursor, and the cursors of the pages before it, first page
+ * first. The earlier cursors travel with the read, so the list changes only
+ * when the page is accepted.
+ */
+type Read = Readonly<{
+  cursor: string | null;
+  earlier: readonly (string | null)[];
+}>;
 type Page = Readonly<{
   rows: readonly TimelineCaptureSubject[];
   state: "loading" | "ready" | "failed";
-  cursor: string | null;
+  /** Where the rows shown were read from. */
+  shown: Read;
+  /** The read last asked for: `shown` once it is accepted. Retry repeats it. */
+  asked: Read;
   nextCursor: string | null;
   error: string | null;
 }>;
+const first: Read = { cursor: null, earlier: [] };
 const empty: Page = {
   rows: [],
   state: "loading",
-  cursor: null,
+  shown: first,
+  asked: first,
   nextCursor: null,
   error: null,
 };
@@ -26,12 +40,10 @@ export function useTimelineCandidates(
 ) {
   const [page, setPage] = useState<Page>(empty);
   const request = useRef<AbortController | null>(null);
-  const previous = useRef<(string | null)[]>([]);
-  const paged = useRef(false);
   const latestScope = useRef(scopeKey);
   latestScope.current = scopeKey;
   const load = useCallback(
-    async (cursor: string | null) => {
+    async (read: Read) => {
       request.current?.abort();
       const controller = new AbortController();
       request.current = controller;
@@ -39,10 +51,15 @@ export function useTimelineCandidates(
         !controller.signal.aborted &&
         request.current === controller &&
         latestScope.current === scopeKey;
-      setPage((value) => ({ ...value, state: "loading", cursor, error: null }));
+      setPage((value) => ({
+        ...value,
+        state: "loading",
+        asked: read,
+        error: null,
+      }));
       try {
         const result = await boundedRead(
-          (signal) => port.page(cursor, signal),
+          (signal) => port.page(read.cursor, signal),
           controller.signal,
         );
         if (!current() || result.kind === "aborted") return;
@@ -58,18 +75,19 @@ export function useTimelineCandidates(
         }
         if (
           result.value.nextCursor !== null &&
-          previous.current.includes(result.value.nextCursor)
+          read.earlier.includes(result.value.nextCursor)
         )
           throw new Error("Repeated candidate cursor");
-        if (result.value.nextCursor !== null) paged.current = true;
         setPage({
           rows: result.value.rows,
-          cursor,
-          nextCursor: result.value.nextCursor,
           state: "ready",
+          shown: read,
+          asked: read,
+          nextCursor: result.value.nextCursor,
           error: null,
         });
       } catch {
+        // A failed read leaves the shown page and its earlier pages as they are.
         if (current())
           setPage((value) => ({
             ...value,
@@ -84,32 +102,38 @@ export function useTimelineCandidates(
     [port, scopeKey],
   );
   useEffect(() => {
-    previous.current = [];
-    paged.current = false;
     setPage(empty);
-    void load(null);
+    void load(first);
     return () => request.current?.abort();
   }, [load]);
+  const { earlier } = page.shown;
   return {
-    ...page,
-    canPrevious: previous.current.length > 0,
+    rows: page.rows,
+    state: page.state,
+    nextCursor: page.nextCursor,
+    error: page.error,
+    canPrevious: earlier.length > 0,
     /** The shown page, counted from 1. */
-    pageNumber: previous.current.length + 1,
+    pageNumber: earlier.length + 1,
     /**
      * Whether the result is known to have more than one page. It is a fact
-     * about the result, so it holds while another page is read.
+     * about the shown page, so it holds while another page is read.
      */
-    paged: paged.current,
-    retry: () => void load(page.cursor),
+    paged: earlier.length > 0 || page.nextCursor !== null,
+    retry: () => void load(page.asked),
     next: () => {
-      if (page.state === "ready" && page.nextCursor) {
-        previous.current.push(page.cursor);
-        void load(page.nextCursor);
-      }
+      if (page.state === "ready" && page.nextCursor)
+        void load({
+          cursor: page.nextCursor,
+          earlier: [...earlier, page.shown.cursor],
+        });
     },
     previous: () => {
-      if (page.state !== "loading" && previous.current.length)
-        void load(previous.current.pop() ?? null);
+      if (page.state !== "loading" && earlier.length)
+        void load({
+          cursor: earlier.at(-1) ?? null,
+          earlier: earlier.slice(0, -1),
+        });
     },
   };
 }

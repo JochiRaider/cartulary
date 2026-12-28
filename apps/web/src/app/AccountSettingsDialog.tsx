@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode, RefObject } from "react";
-import { Tab } from "../shared/controls/controls";
+import { Tab, tabListKeyTarget } from "../shared/controls/controls";
 import { PanelHeader } from "../shared/PanelHeader";
 import { AccountDialog } from "./AccountDialog";
 import type { AccountSettingsPanelToken } from "./landingAdminTypes";
@@ -50,17 +50,11 @@ export function AccountSettingsDialog({
                 aria-controls="account-settings-tabpanel"
                 tabIndex={panel === tab.token ? 0 : -1}
                 onKeyDown={(event) => {
-                  const index = tabs.findIndex((item) => item.token === panel);
-                  const next =
-                    event.key === "ArrowRight"
-                      ? (index + 1) % tabs.length
-                      : event.key === "ArrowLeft"
-                        ? (index + tabs.length - 1) % tabs.length
-                        : event.key === "Home"
-                          ? 0
-                          : event.key === "End"
-                            ? tabs.length - 1
-                            : null;
+                  const next = tabListKeyTarget(
+                    event.key,
+                    tabs.findIndex((item) => item.token === panel),
+                    tabs.map(() => true),
+                  );
                   const target = next === null ? undefined : tabs[next];
                   if (!target) return;
                   event.preventDefault();

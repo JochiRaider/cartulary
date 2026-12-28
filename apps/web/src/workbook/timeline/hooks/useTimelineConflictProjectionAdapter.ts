@@ -7,10 +7,7 @@ import {
 import type { SheetRef } from "../../../shared/sheetRef";
 import type { WorkbookOperationOutcome } from "../../mutations/workbookOperationOutcome";
 import type { WorkbookMutationRuntime } from "../../runtime/WorkbookMutationRuntime";
-import {
-  parseSameFieldConflict,
-  workbookConflictQueueKey,
-} from "../../runtime/workbookConflictModel";
+import { workbookConflictQueueKey } from "../../runtime/workbookConflictModel";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import type {
   LocalConflictState,
@@ -21,8 +18,6 @@ import type {
   TimelineRowStoreCommands,
 } from "../models/timelineControllerPorts";
 import {
-  type FocusFieldKey,
-  inputFocusKey,
   type TimelineScalarEditorSurface,
   timelineScalarBindingForField,
 } from "../models/timelineFieldRegistry";
@@ -159,25 +154,6 @@ export function useTimelineConflictProjectionAdapter({
     ],
   );
 
-  const handleMutationConflict = useCallback(
-    (
-      payload: unknown,
-      rowKey: string,
-      focusField: FocusFieldKey,
-      surface: TimelineScalarEditorSurface,
-    ) => {
-      const conflict = parseSameFieldConflict(payload);
-      if (conflict === null) return false;
-      registerSameFieldConflict(
-        conflict,
-        inputFocusKey(rowKey, focusField, surface),
-        surface,
-      );
-      return true;
-    },
-    [registerSameFieldConflict],
-  );
-
   const activeConflict = useMemo(
     () =>
       activeConflictKey === null
@@ -188,7 +164,6 @@ export function useTimelineConflictProjectionAdapter({
 
   return {
     commands: {
-      handleMutationConflict,
       registerSameFieldConflict,
     },
     snapshot: { activeConflict },

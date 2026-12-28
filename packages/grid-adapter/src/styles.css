@@ -612,8 +612,8 @@
 
 /* A row paints its cells: every cell inherits the row surface, so the hover
    and selected surfaces reach frozen cells too. The one grid pattern, a
-   completed range selection, composes over that surface. A pending or stale
-   row carries a marker in its gutter and no pattern. */
+   completed range selection, composes over that surface. A pending row
+   carries a marker in its gutter and no pattern. */
 .cartulary-grid .rdg-cell {
   background-image: var(--cartulary-grid-cell-image, none);
 }

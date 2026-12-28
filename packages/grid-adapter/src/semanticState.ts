@@ -28,10 +28,20 @@ export type GridResolvedSemanticState = {
   readonly stateIds: readonly string[];
 };
 
+/**
+ * A cell's state as the adapter holds it: what its owner supplies, and the
+ * one state only the adapter knows, a cell whose open editor was refused as a
+ * stale target. An owner has no stale cell; a stale block is the grid's data
+ * state.
+ */
+export type GridAdapterSemanticState = GridSemanticStateInput & {
+  readonly stale?: boolean | undefined;
+};
+
 export function mergeGridSemanticState(
   owner: GridSemanticStateInput | undefined,
-  adapter: GridSemanticStateInput,
-): GridSemanticStateInput {
+  adapter: GridAdapterSemanticState,
+): GridAdapterSemanticState {
   return {
     findMatch: owner?.findMatch ?? adapter.findMatch,
     active: owner?.active === true || adapter.active === true,
@@ -47,12 +57,12 @@ export function mergeGridSemanticState(
     readOnlyOrDerived:
       owner?.readOnlyOrDerived === true || adapter.readOnlyOrDerived === true,
     saved: owner?.saved !== false && adapter.saved !== false,
-    stale: owner?.stale === true || adapter.stale === true,
+    stale: adapter.stale === true,
   };
 }
 
 export function resolveGridSemanticState(
-  input: GridSemanticStateInput,
+  input: GridAdapterSemanticState,
   label: string,
 ): GridResolvedSemanticState {
   const invalid = input.invalid === false ? undefined : input.invalid;
@@ -174,7 +184,7 @@ function marker(
 }
 
 function resolveStateIds(
-  input: GridSemanticStateInput,
+  input: GridAdapterSemanticState,
   primary: GridSemanticPrimaryState,
 ): readonly string[] {
   const stateIds: string[] = [primary];

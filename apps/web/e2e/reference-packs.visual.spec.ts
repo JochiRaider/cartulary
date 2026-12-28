@@ -42,7 +42,7 @@ test("Capture Reference Pack catalog selection admission recovery and all job st
   await panel.getByRole("checkbox").first().check();
   await panel.getByLabel("Search reference packs").fill("process");
   await expect(
-    panel.getByText("1 selected keys are not in the rows shown:", {
+    panel.getByText("1 selected key is not in the rows shown:", {
       exact: true,
     }),
   ).toBeVisible();

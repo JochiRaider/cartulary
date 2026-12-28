@@ -298,8 +298,14 @@ test("supports synchronous exact actions with idempotent replay and retained sel
   await expect(rows.nth(2).getByRole("checkbox")).toBeChecked();
   await panel.getByLabel("Search reference packs").fill("process");
   await panel.getByLabel("Search reference packs").press("Enter");
+  // Both checked rows are versions of one pack, so one key is selected.
   await expect(
-    panel.getByText(/selected keys are not in the rows shown/i).first(),
+    panel.getByText("1 pack key selected", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText("1 selected key is not in the rows shown:", {
+      exact: true,
+    }),
   ).toBeVisible();
   await panel.getByRole("button", { name: "Clear filters" }).click();
   await expect(rows.nth(2).getByRole("checkbox")).toBeChecked();

@@ -109,8 +109,9 @@ export type GridStateValidation = {
 
 /**
  * Vendor-neutral semantic state supplied by workbook owners. The adapter adds
- * active-cell, bulk-selection, inspector, read-only, stale-query, and saved
- * defaults before compiling private RDG classes and accessibility attributes.
+ * active-cell, bulk-selection, inspector, read-only and saved defaults, and
+ * its own mark of a cell whose open editor was refused as stale, before
+ * compiling private RDG classes and accessibility attributes.
  */
 export type GridSemanticStateInput = {
   readonly findMatch?: "match" | "current" | undefined;
@@ -122,7 +123,6 @@ export type GridSemanticStateInput = {
   readonly pending?: boolean | undefined;
   readonly readOnlyOrDerived?: boolean | undefined;
   readonly saved?: boolean | undefined;
-  readonly stale?: boolean | undefined;
 };
 
 export type GridCellStateInput = GridSemanticStateInput;

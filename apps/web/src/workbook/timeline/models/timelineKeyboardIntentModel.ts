@@ -7,10 +7,7 @@ import {
   decideWorkbookApplicationShortcut,
   type WorkbookApplicationShortcutEvent,
 } from "../../policies/workbookApplicationShortcuts";
-import type {
-  RowValues,
-  TimelineScalarEditorSurface,
-} from "./timelineFieldRegistry";
+import type { RowValues } from "./timelineFieldRegistry";
 import type { WorkbookRow } from "./timelineRowModel";
 
 export type TimelineEditorKeyboardIntent =
@@ -85,16 +82,12 @@ export function mapTimelineScalarEditorIntent({
   focusField,
   hasCommittedAnchor,
   inspectorCanClose,
-  surface,
 }: {
   readonly event: TimelineKeyboardEvent;
   readonly focusField: keyof RowValues;
   readonly hasCommittedAnchor: boolean;
   readonly inspectorCanClose: boolean;
-  readonly priorTimelineGridAnchor: boolean;
-  readonly surface: TimelineScalarEditorSurface;
 }): TimelineEditorKeyboardIntent {
-  if (surface === "inspector") return noTimelineEditorIntent;
   const applicationShortcut = decideWorkbookApplicationShortcut(event, {
     capabilities: {
       closeInspector: hasCommittedAnchor && inspectorCanClose,
@@ -115,11 +108,7 @@ export function mapTimelineScalarEditorIntent({
   }
   const navigation = timelineEditorNavigationIntent(event);
   if (navigation === null) return noTimelineEditorIntent;
-  if (
-    surface === "grid" &&
-    navigation.shiftKey &&
-    navigation.key.startsWith("Arrow")
-  ) {
+  if (navigation.shiftKey && navigation.key.startsWith("Arrow")) {
     return {
       kind: "none",
       preventDefault: true,
@@ -134,9 +123,7 @@ export function mapTimelineScalarEditorIntent({
           preserveInputFocus: true,
           preventDefault: true,
           recordBlankRowTiming:
-            navigation.key === "Enter" &&
-            focusField === "activitySynopsisText" &&
-            surface === "grid",
+            navigation.key === "Enter" && focusField === "activitySynopsisText",
           stopPropagation: true,
         }
       : {
@@ -145,7 +132,7 @@ export function mapTimelineScalarEditorIntent({
           stopPropagation: true,
         };
   }
-  if (surface === "grid" && navigation.key === "Tab") {
+  if (navigation.key === "Tab") {
     return {
       kind: "save",
       navigateAfterSave: null,
@@ -155,7 +142,7 @@ export function mapTimelineScalarEditorIntent({
       stopPropagation: true,
     };
   }
-  return navigation.key === "Enter" || navigation.key === "Tab"
+  return navigation.key === "Enter"
     ? {
         kind: "save",
         navigateAfterSave: navigation,

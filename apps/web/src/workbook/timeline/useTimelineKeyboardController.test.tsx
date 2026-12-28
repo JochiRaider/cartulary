@@ -303,33 +303,6 @@ describe("useTimelineKeyboardController", () => {
     expect(unavailable.preventDefault).not.toHaveBeenCalled();
     expect(unavailable.stopPropagation).not.toHaveBeenCalled();
     expect(calls).toEqual([]);
-
-    const focusAnchor = {
-      fieldKey: summaryFieldKey,
-      recordId,
-      viewSchemaId: timelineViewSchemaId,
-    };
-    const inspectorController = controller({
-      workbookFocusAnchor: focusAnchor,
-    });
-    const escapeEvent = keyboardEvent({
-      currentTarget: input,
-      key: "Escape",
-    });
-    act(() =>
-      inspectorController.result.current.commands.onScalarEditorKeyDown(
-        escapeEvent,
-        "row-key",
-        "activitySynopsisText",
-        "inspector",
-        input.value,
-      ),
-    );
-    expect(escapeEvent.preventDefault).not.toHaveBeenCalled();
-    expect(escapeEvent.stopPropagation).not.toHaveBeenCalled();
-    expect(
-      inspectorController.mocks.restoreTimelineFocusAnchor,
-    ).not.toHaveBeenCalled();
   });
 
   it("rejects modified scalar departure with production draft navigation wired", () => {

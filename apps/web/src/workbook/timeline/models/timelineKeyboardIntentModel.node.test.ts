@@ -6,14 +6,26 @@ import {
 
 describe("Timeline keyboard intent mapping", () => {
   it("maps scalar navigation without performing focus or save effects", () => {
+    // Escape closes the inspector from a committed row's editor, and is left
+    // to the editor when there is none to close.
     expect(
       mapTimelineScalarEditorIntent({
         event: { key: "Escape" },
         focusField: "activitySynopsisText",
         hasCommittedAnchor: true,
         inspectorCanClose: true,
-        priorTimelineGridAnchor: true,
-        surface: "inspector",
+      }),
+    ).toEqual({
+      kind: "close_inspector",
+      preventDefault: true,
+      stopPropagation: true,
+    });
+    expect(
+      mapTimelineScalarEditorIntent({
+        event: { key: "Escape" },
+        focusField: "activitySynopsisText",
+        hasCommittedAnchor: true,
+        inspectorCanClose: false,
       }),
     ).toEqual({
       kind: "none",
@@ -26,8 +38,6 @@ describe("Timeline keyboard intent mapping", () => {
         focusField: "activitySynopsisText",
         hasCommittedAnchor: true,
         inspectorCanClose: false,
-        priorTimelineGridAnchor: false,
-        surface: "grid",
       }),
     ).toEqual({
       kind: "none",
@@ -40,8 +50,6 @@ describe("Timeline keyboard intent mapping", () => {
         focusField: "activitySynopsisText",
         hasCommittedAnchor: true,
         inspectorCanClose: false,
-        priorTimelineGridAnchor: false,
-        surface: "grid",
       }),
     ).toMatchObject({
       kind: "save",
@@ -56,8 +64,6 @@ describe("Timeline keyboard intent mapping", () => {
         focusField: "activitySynopsisText",
         hasCommittedAnchor: false,
         inspectorCanClose: false,
-        priorTimelineGridAnchor: false,
-        surface: "grid",
       }),
     ).toMatchObject({
       kind: "save",

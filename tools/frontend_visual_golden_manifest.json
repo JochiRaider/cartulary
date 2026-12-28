@@ -760,11 +760,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-cancel-requested-linux.png",
-      "sha256": "0cc2ed10c0d0fd3eda58b020a16341124bc0965a45fedd7279a25716c12f6629"
+      "sha256": "b3ca8bee9e377bab663ffa843e452444a9d4df992d9a509ee8b1a751e085e8cc"
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-canceled-linux.png",
-      "sha256": "854d2ff358d6fd20aa07cf6319ae674a57446a771e52ea4ab4973b4399d0b5f7"
+      "sha256": "207f1bfcd3197a96e8a148c23432827a3115e893eb46812979f0c6507bf3388f"
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-catalog-linux.png",
@@ -772,15 +772,15 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-failed-linux.png",
-      "sha256": "3ff0fa3d94d0e53b22c9dd9f7b8713bbfb9e7a8eded060ae9766f589be9b0d88"
+      "sha256": "a7ee3a9b50cc5f853b5d2756e1bb643412cb60ca67d76880567fcf4baa145b57"
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-observation-recovery-linux.png",
-      "sha256": "d265f3b531b23ce6ebba42d1f1baec98ed0c53782f12865e5170bd4b59e173e0"
+      "sha256": "22b4ad9f14b03475dd0bde35136e1b3ae37b6b8652e776443ee8e36a530d19ea"
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-queued-linux.png",
-      "sha256": "1b8b5cab80998586fa4a9e11dcbc6bf80dd78452b33faffdb885108c492b7d19"
+      "sha256": "68c3ea148fb6c98e92ac9ada8f0d59189509e17722b1981b3cd30d00e802ac9f"
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-recovery-short-linux.png",
@@ -788,7 +788,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-recovery-spacing-linux.png",
-      "sha256": "400594c3e09ab6468f9b05805a6cc443325e8f24c32e9d8b2ff366889ed3b71f"
+      "sha256": "0c6cfbc2b6e38098235db45eb7e1b2b6975bcfb4fa09503625ed59e62a927fc0"
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-recovery-zoom-linux.png",
@@ -796,19 +796,19 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-running-linux.png",
-      "sha256": "26ed85c4887f6f496f03674a286bbcd07704a758b23f8aeddcaa7da9c8a114c2"
+      "sha256": "414da557a7c0bba73d1412da0244f9dc3dba5e8edab063ef2f72da12161d022a"
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-selection-linux.png",
-      "sha256": "2f8390c3cddd2a4222ee15310eea14f0c1e4fb36eb01c23763d50603a9206f4a"
+      "sha256": "c20d1d5ef732f3674dc5af6b7dd732ac89653df9066bc51724a765be24569c57"
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-submitted-linux.png",
-      "sha256": "8682d8c0c0dc06c2008db368f51f3015cf76e79f676790b2c6b282a89ed8158a"
+      "sha256": "b5e54554c031401a90af7d3f804c362aaf99d8aa44c5c13de8097195af505192"
     },
     {
       "path": "apps/web/e2e/visual-goldens/reference-pack-succeeded-linux.png",
-      "sha256": "083d2f8b3747c759824621606169799c45d006391fd294a95624fcdc07827034"
+      "sha256": "b7cd16a389100df4682eee1b914d9db4b6b6f0d07702f78624a4682fe2b43cac"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-covered-table-linux.png",

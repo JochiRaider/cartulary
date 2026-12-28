@@ -14,7 +14,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button, MenuItem, Tab } from "../../shared/controls/controls";
+import {
+  Button,
+  MenuItem,
+  Tab,
+  tabListKeyTarget,
+} from "../../shared/controls/controls";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
 import { workbookFocusLandmarkId } from "../../shared/workbookFocusLandmarks";
 import type { WorkbookCollaborationSnapshot } from "../collaboration/WorkbookCollaborationCoordinator";
@@ -304,20 +309,13 @@ export function WorkbookShellTopBar({
                         event.shiftKey
                       )
                         return;
-                      const index =
-                        requiredBuiltInWorkbookSurfaceIds.indexOf(viewSchemaId);
-                      const count = requiredBuiltInWorkbookSurfaceIds.length;
-                      // Manual activation; wrapping and Home/End follow local roving precedent.
-                      const next =
-                        event.key === "ArrowRight"
-                          ? (index + 1) % count
-                          : event.key === "ArrowLeft"
-                            ? (index + count - 1) % count
-                            : event.key === "Home"
-                              ? 0
-                              : event.key === "End"
-                                ? count - 1
-                                : null;
+                      // Manual activation: the keys move focus, and Enter or
+                      // Space selects.
+                      const next = tabListKeyTarget(
+                        event.key,
+                        requiredBuiltInWorkbookSurfaceIds.indexOf(viewSchemaId),
+                        requiredBuiltInWorkbookSurfaceIds.map(() => true),
+                      );
                       if (next === null) return;
                       event.preventDefault();
                       event.stopPropagation();

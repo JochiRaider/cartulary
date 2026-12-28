@@ -286,7 +286,7 @@ export function useTimelineKeyboardController({
       );
       const fieldKey = binding?.fieldKey ?? focusField;
       const departure = gridEditorDepartureChord(event);
-      if (surface === "grid" && departure !== null) {
+      if (departure !== null) {
         event.preventDefault();
         event.stopPropagation();
         const navigation: GridNavigationIntent = {
@@ -324,13 +324,9 @@ export function useTimelineKeyboardController({
         focusField,
         hasCommittedAnchor: anchor !== null,
         inspectorCanClose:
-          surface === "inspector" ||
           selectedRowId !== null ||
           rowHistory.subject !== null ||
           rowHistory.phase !== "idle",
-        priorTimelineGridAnchor:
-          priorGridAnchor?.viewSchemaId === timelineViewSchemaId,
-        surface,
       });
       if (intent.preventDefault) event.preventDefault();
       if (intent.stopPropagation) event.stopPropagation();

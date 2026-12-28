@@ -2162,18 +2162,16 @@ describe("grid-adapter", () => {
     expect(cell("derived")?.getAttribute("aria-readonly")).toBe("true");
     expect(cell("undeclared")?.getAttribute("aria-readonly")).toBe("true");
 
-    view.rerender(grid("editable", { active: true, stale: true }));
+    view.rerender(grid("editable", { active: true, findMatch: "match" }));
     expect(cell("action")?.dataset.gridPrimaryState).toBe("active");
     expect(cell("action")?.getAttribute("aria-readonly")).toBe("false");
-    expect(cell("action")?.getAttribute("aria-description")).toBe(
-      "Stale Action; refresh required",
-    );
+    expect(cell("action")?.getAttribute("aria-description")).toBe("Find match");
 
     const actionCell = cell("action");
     if (!actionCell) throw new Error("Action cell is missing");
     const mutations = new MutationObserver(() => {});
     mutations.observe(actionCell, { attributes: true });
-    view.rerender(grid("editable", { active: true, stale: true }));
+    view.rerender(grid("editable", { active: true, findMatch: "match" }));
     expect(mutations.takeRecords()).toEqual([]);
     mutations.disconnect();
 
