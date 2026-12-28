@@ -583,6 +583,43 @@
       ]
     },
     {
+      "row_id": "module.reportcomposition.browser.leaving_a_deck_saves_its_last_edits",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_save_on_leaving"
+        ],
+        "titles": [
+          "an edit made just before leaving a deck is saved after going back to the decks, to another view or out of the incident, and a save lost on leaving is repeated without opening the deck"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.reportcomposition.browser.literal_content",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.browser",
@@ -2265,6 +2302,7 @@
           "open deck states conceals the deck when an announced change says access was lost and asks the host to confirm it",
           "open deck states offers Retry when the deck cannot be opened and reads it again",
           "open deck states reads again at once when the host ignores a report its authority already passed",
+          "open deck states saves the last edit when the deck is closed right after it, and shows the deck still being saved when it opens again",
           "open deck states says a deck that is gone is no longer available and goes back to decks",
           "open deck states says a retired deck without unsaved work was retired",
           "open deck states shows its own refusals near the canvas, and leaves the canvas's and drawer's refusals to them",
@@ -2304,6 +2342,42 @@
           "open deck presenting order names a slide's place as Slide n of total",
           "open deck slide list entries lists the deck's slides in order with their conflicts",
           "open deck slide list entries puts a slide the saved deck deleted at the place it would go back to"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.open_decks_save_after_their_view_closes",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/model/openDecks.node.test.ts",
+        "titles": [
+          "leaving a deck drops the work with the tab's records when the account signs out",
+          "leaving a deck holds the work while access is in doubt and saves it once writing is confirmed",
+          "leaving a deck keeps the work in the tab when the confirmed role may not write",
+          "leaving a deck lets a save already sent reach the server when the incident's authority retires, and sends nothing more",
+          "leaving a deck merges with another analyst's save, and keeps a slide both changed in the tab for the analyst's pick",
+          "leaving a deck repeats a lost save without a view, and gives a view that returns the deck still being saved",
+          "leaving a deck saves the last change at once, then lets the deck go",
+          "leaving a deck sends a change made while a save was on its way as soon as that save is answered",
+          "leaving a deck sends nothing for a deck with nothing unsaved"
         ],
         "project_id": "node-unit"
       },

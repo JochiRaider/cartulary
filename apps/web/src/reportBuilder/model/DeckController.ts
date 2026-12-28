@@ -8,7 +8,8 @@
 // same client_txn_id and body. On `composition_draft_version_conflict` the
 // deck is read and merged by slide against the base this browser last saw,
 // then saving continues from the merged draft. A slide or the title both sides
-// changed keeps the server's side in the deck until the analyst picks.
+// changed keeps the server's side in the deck until the analyst picks. A deck
+// whose view closed keeps saving until nothing is left to send (openDecks.ts).
 
 import type { DeckDocument } from "@cartulary/slide-kit";
 import {
@@ -192,6 +193,8 @@ export class DeckController {
   private epoch = 0;
   private cancelTimer = () => {};
   private cancelRequest = () => {};
+  /** Set while no view shows the deck; told once nothing is left to send. */
+  private left: (() => void) | null = null;
 
   constructor(options: DeckControllerOptions) {
     this.options = options;
@@ -231,7 +234,7 @@ export class DeckController {
     this.inFlight = record.inFlight;
     this.status = "ready";
     this.emit();
-    if (this.unsaved() && !this.stopped()) this.dispatch();
+    if (this.sendable()) this.dispatch();
     else this.read();
   }
 
@@ -374,7 +377,7 @@ export class DeckController {
     if (this.disposed || this.suspended || this.writable === writable) return;
     this.writable = writable;
     this.emit();
-    if (writable && this.unsaved() && !this.stopped()) this.dispatch();
+    if (writable && this.sendable()) this.dispatch();
   }
 
   /** Sends a waiting retry now, or opens again after a failed first read. */
@@ -385,7 +388,28 @@ export class DeckController {
     else this.dispatch();
   }
 
+  /**
+   * The deck's view closed. The last change goes now, without the pause that
+   * follows typing, and saving goes on without a view until nothing is left
+   * that can be sent; then `settled` is called, once. Work that needs the
+   * analyst, such as a slide both sides changed, stays in the tab's storage.
+   */
+  leave(settled: () => void) {
+    if (this.disposed) return;
+    this.left = settled;
+    if (this.sendable()) this.dispatch();
+    this.depart();
+  }
+
+  /** A view shows the deck again before its leaving settled. */
+  rejoin() {
+    this.left = null;
+  }
+
   dispose() {
+    // A save already sent is left to reach the server. Its answer is not
+    // heard; the tab's record repeats it under the same transaction.
+    if (this.inFlight !== null) this.cancelRequest = () => {};
     this.disposed = true;
     this.halt();
     this.listeners.clear();
@@ -475,18 +499,33 @@ export class DeckController {
     return this.retired || this.problem !== null || !this.writable;
   }
 
-  /** Starts the save timer for the last change. */
+  /** Whether work waits that can be sent without the analyst. */
+  private sendable() {
+    return this.unsaved() && !this.stopped();
+  }
+
+  /** Reports a deck without a view as settled once nothing can be sent. */
+  private depart() {
+    const settled = this.left;
+    if (settled === null || this.sendable()) return;
+    this.left = null;
+    settled();
+  }
+
+  /** Starts the save timer for the last change; nobody types without a view. */
   private schedule() {
     if (this.busy || this.suspended || this.stopped()) return;
     this.cancelTimer();
-    const wait = Math.max(0, this.lastChangeAt + saveDelay - this.clock.now());
+    const wait =
+      this.left === null
+        ? Math.max(0, this.lastChangeAt + saveDelay - this.clock.now())
+        : 0;
     this.cancelTimer = this.clock.schedule(() => this.dispatch(), wait);
   }
 
   /** With nothing to send, reads the deck when someone else changed it. */
   private settle() {
-    if (this.busy || this.suspended) return;
-    if (this.unsaved() && !this.stopped()) return;
+    if (this.busy || this.suspended || this.sendable()) return;
     if (this.remoteChanged || this.needsRead) this.read();
     else this.persist();
   }
@@ -680,7 +719,7 @@ export class DeckController {
     const merging = this.needsRead;
     this.needsRead = false;
     this.persist();
-    if (!this.unsaved() || this.stopped()) this.settle();
+    if (!this.sendable()) this.settle();
     // After a version conflict the merged draft goes at once.
     else if (merging) this.dispatch();
     else this.schedule();
@@ -795,5 +834,6 @@ export class DeckController {
     if (this.disposed) return;
     this.snapshot = this.build();
     for (const listener of this.listeners) listener();
+    this.depart();
   }
 }

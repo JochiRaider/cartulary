@@ -11,6 +11,7 @@ import type { SheetRef } from "../../shared/sheetRef";
 import type { WorkspaceStatusStrip } from "../../shared/WorkspaceStatusLine";
 import type {
   AuthorizationDenialReport,
+  RetainedIncidentAuthority,
   WorkbookIncidentRole,
 } from "../../shared/workbookShellContracts";
 import type {
@@ -58,9 +59,15 @@ type NetworkFlowWorkspaceProps = {
   readonly entrySeed: NetworkAnalysisSeedOfferPort;
 };
 
+type ReportBuilderOwnProps = {
+  /** Under which decks finish saving after the workspace closes. */
+  readonly retainedAuthority: RetainedIncidentAuthority;
+};
+
 type ExtensionWorkspaceRendererProps = {
   readonly shared: SharedWorkspaceProps;
   readonly networkFlow: NetworkFlowWorkspaceProps;
+  readonly reportBuilder: ReportBuilderOwnProps;
 };
 
 function extensionWorkspaceRegistryKey(
@@ -96,7 +103,7 @@ const extensionWorkspaceRenderers: Readonly<
     reportBuilderWorkspaceKey,
   )]: (props) => (
     <Suspense fallback={null}>
-      <LazyReportBuilderFeature {...props.shared} />
+      <LazyReportBuilderFeature {...props.shared} {...props.reportBuilder} />
     </Suspense>
   ),
 };

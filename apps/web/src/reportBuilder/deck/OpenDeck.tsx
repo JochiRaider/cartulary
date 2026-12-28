@@ -2,7 +2,7 @@ import { Button, FieldGroup } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { countNoun } from "../../shared/countNoun";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
-// An open deck (Design §13.2, tracker BW-6.5 and BW-6.10): one DeckController,
+// An open deck (Design §13.2, tracker BW-6.5 and BW-6.10): its DeckController,
 // and four regions around it, laid out so the slide has the room: a header
 // band with the deck's commands and one ribbon row of slide and canvas tools,
 // a rail of slide thumbnails in presentation order, the canvas with the
@@ -28,7 +28,7 @@ import {
   type IncidentRecord,
   recordReadLimit,
 } from "../../services/incidentRecordCatalog";
-import { type BuilderServices, everyDeck, useBuilder } from "../builderContext";
+import { everyDeck, useBuilder } from "../builderContext";
 import { ExportPanel } from "../drawer/ExportPanel";
 import {
   draftEventMap,
@@ -61,10 +61,10 @@ import {
   type MenuOrigin,
   useContextMenu,
 } from "../MenuButton";
-import {
+import type {
   DeckController,
-  type DeckEdit,
-  type DeckSnapshot,
+  DeckEdit,
+  DeckSnapshot,
 } from "../model/DeckController";
 import {
   addBlock,
@@ -81,13 +81,13 @@ import {
   setImageEvidence,
   textContent,
 } from "../model/deckEdits";
+import type { OpenDecks } from "../model/openDecks";
 import {
   type StarterName,
   starterLabels,
   starterNames,
   starterSlide,
 } from "../model/starters";
-import { browserSessionStorage } from "../recoveryStorage";
 import {
   type SlideViewReport,
   withheldImageMessages,
@@ -103,6 +103,8 @@ import { useRecordChecks } from "./useRecordChecks";
 
 export interface OpenDeckProps {
   readonly compositionId: string;
+  /** The incident's open decks; they save this one after its view closes. */
+  readonly decks: OpenDecks;
   /** Returns to the deck list. */
   readonly onClose: () => void;
 }
@@ -184,29 +186,15 @@ function isTextField(target: EventTarget | null) {
   return target instanceof HTMLInputElement && !nonTextInputs.has(target.type);
 }
 
-/** One controller per open deck, opened on mount and disposed on unmount. */
-function useDeckController(
-  services: BuilderServices,
-  compositionId: string,
-  latest: { readonly current: BuilderServices },
-  reportUncertain: () => void,
-) {
-  const { client, accountId, incidentId } = services;
+/** The deck's controller, borrowed for as long as this view shows the deck. */
+function useDeckController(decks: OpenDecks, compositionId: string) {
   const [controller, setController] = useState<DeckController | null>(null);
-  useEffect(() => {
-    const created = new DeckController({
-      client,
-      accountId,
-      incidentId,
-      compositionId,
-      writable: latest.current.writable,
-      storage: browserSessionStorage(),
-      onAccessUncertain: reportUncertain,
-    });
-    setController(created);
-    created.open();
-    return () => created.dispose();
-  }, [client, accountId, incidentId, compositionId, latest, reportUncertain]);
+  // Leaving sends the last edits. A layout effect does that before the shell
+  // of another incident can retire the authority they are sent under.
+  useLayoutEffect(() => {
+    setController(decks.enter(compositionId));
+    return () => decks.leave(compositionId);
+  }, [decks, compositionId]);
   const snapshot = useSyncExternalStore(
     controller?.subscribe ?? noSubscription,
     controller?.getSnapshot ?? openingSnapshot,
@@ -298,22 +286,11 @@ function DeckState({
   );
 }
 
-export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
+export function OpenDeck({ compositionId, decks, onClose }: OpenDeckProps) {
   const services = useBuilder();
   const latest = useRef(services);
   latest.current = services;
-  // Each report of doubtful access asks the access effect below to look
-  // again, also when the host ignores a report its authority already passed.
-  const [accessReports, setAccessReports] = useState(0);
-  const reportUncertain = useCallback(() => {
-    setAccessReports((count) => count + 1);
-  }, []);
-  const { controller, snapshot } = useDeckController(
-    services,
-    compositionId,
-    latest,
-    reportUncertain,
-  );
+  const { controller, snapshot } = useDeckController(decks, compositionId);
   const { announce, slideView } = services;
   const rootRef = useRef<HTMLElement>(null);
   const drawerRef = useRef<HTMLElement | null>(null);
@@ -426,21 +403,6 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
     target()?.focus();
   });
 
-  // Access (Core 03 REQ-03-100): the deck stops saving while the host
-  // confirms the incident's authority, and then takes the confirmed role.
-  // `resume` acts only on a suspended deck and `setWritable` only on a shown
-  // one, so each pass applies whichever the deck needs.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each report of doubtful access asks for another pass.
-  useEffect(() => {
-    if (controller === null) return;
-    if (services.accessSuspended) {
-      controller.suspend();
-      return;
-    }
-    controller.resume(services.writable);
-    controller.setWritable(services.writable);
-  }, [controller, services.accessSuspended, services.writable, accessReports]);
-
   // Announced changes; `*` asks every open deck to read again.
   useEffect(() => {
     if (controller === null) return;
@@ -451,16 +413,17 @@ export function OpenDeck({ compositionId, onClose }: OpenDeckProps) {
           ? { ...change, resourceId: compositionId }
           : change,
       );
-      // Access was lost: the host confirms it before the deck shows again.
+      // Access was lost: the host confirms it before the deck shows again,
+      // at once when it ignores a report its authority already passed.
       if (
         before !== "concealed" &&
         controller.getSnapshot().status === "concealed"
       ) {
         latest.current.onAuthorizationDenied();
-        reportUncertain();
+        decks.followAccess(compositionId);
       }
     });
-  }, [controller, services.onDeckChange, compositionId, reportUncertain]);
+  }, [controller, decks, services.onDeckChange, compositionId]);
 
   // Save state announcements (Design §14.2 save-state rows). Syncing and
   // Saved have their own polite region: sharing the actions' region, a save

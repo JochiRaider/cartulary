@@ -19,12 +19,27 @@ export function browserSessionStorage(): RecoveryStorage | null {
   }
 }
 
+const holders = new Set<() => void>();
+
+/**
+ * Registers decks open in the page: the unsaved work they hold goes when the
+ * records go. Returns the removal.
+ */
+export function onRecoveryCleared(drop: () => void): () => void {
+  holders.add(drop);
+  return () => {
+    holders.delete(drop);
+  };
+}
+
 /**
  * Removes every builder record, on sign-out or a change of account (Core 03
  * REQ-03-100). A lost session keeps them: they are keyed by account, so only
  * the same account can restore them after signing in again.
  */
 export function clearBuilderRecovery(storage: RecoveryStorage | null) {
+  // Open decks first, so none writes its record again.
+  for (const drop of [...holders]) drop();
   if (storage === null) return;
   try {
     const keys: string[] = [];

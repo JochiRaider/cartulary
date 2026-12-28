@@ -24,6 +24,7 @@ import { createReportCompositionClient } from "../services/reportCompositionClie
 import type { WorkspaceStatusStrip } from "../shared/WorkspaceStatusLine";
 import type {
   AuthorizationDenialReport,
+  RetainedIncidentAuthority,
   WorkbookIncidentRole,
 } from "../shared/workbookShellContracts";
 import {
@@ -42,6 +43,7 @@ import { OpenDeck } from "./deck/OpenDeck";
 import { applyImageEvent, interpretDeckEvent } from "./deckChanges";
 import { ExportRunsProvider } from "./drawer/ExportPanel";
 import { DeckList } from "./list/DeckList";
+import { openDecksOf, roleEditsDecks } from "./model/openDecks";
 import {
   type OpenSlideViewContext,
   openSlideViewContext,
@@ -63,13 +65,9 @@ export type ReportBuilderWorkspaceProps = {
   readonly onAuthorizationDenied: AuthorizationDenialReport;
   /** The shell is confirming the incident's authority (Core 03 REQ-03-100). */
   readonly authoritySuspended: boolean;
+  /** Under which open decks save, also after the workspace closes. */
+  readonly retainedAuthority: RetainedIncidentAuthority;
 };
-
-const writableRoles: ReadonlySet<WorkbookIncidentRole> = new Set([
-  "editor",
-  "reviewer",
-  "admin",
-]);
 
 /** Announced text; a repeated message is cleared first so it is read again. */
 function useAnnouncer() {
@@ -125,6 +123,7 @@ function ReportBuilderWorkspaceContent(props: ReportBuilderWorkspaceProps) {
     currentUserId,
     incidentId,
     onAuthorizationDenied,
+    retainedAuthority,
     workAreaFrame: WorkAreaFrame,
     statusStrip,
   } = props;
@@ -166,9 +165,7 @@ function ReportBuilderWorkspaceContent(props: ReportBuilderWorkspaceProps) {
         : {
             incidentId,
             accountId: currentUserId,
-            writable:
-              currentIncidentRole !== null &&
-              writableRoles.has(currentIncidentRole),
+            writable: roleEditsDecks(currentIncidentRole),
             accessSuspended: authoritySuspended,
             client,
             previews,
@@ -194,6 +191,18 @@ function ReportBuilderWorkspaceContent(props: ReportBuilderWorkspaceProps) {
       slideView,
     ],
   );
+  const decks = useMemo(
+    () =>
+      currentUserId === null
+        ? null
+        : openDecksOf({
+            authority: retainedAuthority,
+            apiBase,
+            accountId: currentUserId,
+            incidentId,
+          }),
+    [apiBase, currentUserId, incidentId, retainedAuthority],
+  );
   const openDeck = useCallback(
     (compositionId: string) => setView({ kind: "deck", compositionId }),
     [],
@@ -210,7 +219,7 @@ function ReportBuilderWorkspaceContent(props: ReportBuilderWorkspaceProps) {
     >
       <ReportBuilderStyles />
       <WorkAreaFrame>
-        {services === null ? (
+        {services === null || decks === null ? (
           <p data-testid={reportBuilderTestId("status")} role="status">
             Loading the report builder
           </p>
@@ -222,6 +231,7 @@ function ReportBuilderWorkspaceContent(props: ReportBuilderWorkspaceProps) {
               ) : (
                 <OpenDeck
                   compositionId={view.compositionId}
+                  decks={decks}
                   key={view.compositionId}
                   onClose={closeDeck}
                 />

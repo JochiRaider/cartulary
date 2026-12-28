@@ -11,6 +11,26 @@ export type WorkbookIncidentRole =
   | "admin"
   | "";
 
+/**
+ * An incident's authority for work that outlives the surface that began it
+ * (Core 03 REQ-03-100). The incident's retained runtime supplies one for its
+ * lifetime, so such work is sent under it whichever surface is mounted.
+ */
+export type RetainedIncidentAuthority = {
+  readonly getSnapshot: () => {
+    /**
+     * `suspended`: authorization is uncertain, so nothing is sent until an
+     * observation settles. `retired`: this authority never returns.
+     */
+    readonly phase: "current" | "suspended" | "retired";
+    /** The accepted role, or null before an observation or without access. */
+    readonly role: WorkbookIncidentRole | null;
+  };
+  /** Begins a request under the current authority; null refuses it. */
+  readonly begin: () => AuthorizationDenialReport | null;
+  readonly subscribe: (listener: () => void) => () => void;
+};
+
 /** Semantic authorization-recovery capability and outcomes shared by app and workbook owners. */
 export type AuthorizationRecoveryResult =
   | {

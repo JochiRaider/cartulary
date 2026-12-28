@@ -572,7 +572,21 @@ describe("WorkbookMutationRuntime", () => {
     runtime.setIncidentClosed(false);
     await runtime.incidentAuthority.refresh();
     expect(runtime.recordReadScope?.actorId).toBe("user-1");
+    // Extension work that outlives its workspace follows the same authority.
+    const retained = runtime.retainedAuthority;
+    const phases: string[] = [];
+    retained.subscribe(() => {
+      const { phase } = retained.getSnapshot();
+      if (phases.at(-1) !== phase) phases.push(phase);
+    });
+    expect(retained.getSnapshot()).toEqual({
+      phase: "current",
+      role: "editor",
+    });
+    const begun = retained.begin();
     runtime.ownerAuthority.reportUncertain(runtime.ownerAuthority.revision());
+    expect(retained.getSnapshot()).toEqual({ phase: "suspended", role: null });
+    expect(retained.begin()).toBeNull();
     runtime.ownerAuthority.reportUncertain(runtime.ownerAuthority.revision());
     expect(runtime.getSnapshot().authPaused).toBe(true);
     expect(
@@ -602,9 +616,18 @@ describe("WorkbookMutationRuntime", () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(runtime.getSnapshot().authPaused).toBe(false);
     expect(footer()).not.toContain("incident_authorization_uncertain");
+    expect(retained.getSnapshot()).toEqual({
+      phase: "current",
+      role: "editor",
+    });
+    // A denial of work begun before the check settled is obsolete.
+    expect(begun?.()).toBe("obsolete");
     // Concurrent reports share one authoritative read.
     expect(recover).toHaveBeenCalledTimes(2);
     runtime.invalidate({ kind: "runtime_disposed" });
+    expect(retained.getSnapshot()).toEqual({ phase: "retired", role: null });
+    expect(retained.begin()).toBeNull();
+    expect(phases).toEqual(["suspended", "current", "retired"]);
   });
 });
 

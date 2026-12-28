@@ -3,13 +3,15 @@
 [Report builder / parent](../README.md)
 
 An open deck (design §13.2, tracker BW-6.5 and BW-6.10). [OpenDeck.tsx](OpenDeck.tsx)
-holds one `DeckController` per open deck, opened on mount and disposed on
-unmount, and reads it with `useSyncExternalStore`. It passes announced deck
-changes to the controller, with a change for every deck (`*`) addressed to
-this one. The context's `accessSuspended` stops saving while the shell
-confirms the incident's authority (Core 03 REQ-03-100), and the deck resumes
-under the confirmed role when it clears, or at once when the shell drops a
-report as obsolete; a role change while the deck is shown applies at once.
+borrows the deck's `DeckController` from the incident's open decks
+([openDecks.ts](../model/openDecks.ts)) for as long as it is mounted, and reads
+it with `useSyncExternalStore`. Closing the view hands the controller back,
+which saves the last edits without it. The view passes announced deck changes to
+the controller, with a change for every deck (`*`) addressed to this one. The
+open decks follow the incident's authority themselves (Core 03 REQ-03-100):
+saving stops while the shell confirms access, and the deck resumes under the
+confirmed role, or at once when the shell drops a report as obsolete; a role
+change while the deck is shown applies at once.
 The canvas and the drawer show their own refused edits; the ribbon's end
 shows refusals of the deck's own actions until a change goes through.
 
@@ -49,7 +51,7 @@ counts, and slides while presenting.
 | [ConflictView.tsx](ConflictView.tsx) | Both versions of a conflicted slide side by side, with Keep mine and Keep theirs, the list of what differs between them, and both titles of a deck renamed on both sides. |
 | [DeckHeader.tsx](DeckHeader.tsx) | Back to decks, the title edited in place, the deck's save state, named `Deck` so it reads apart from the status strip's workbook label, with what awaits a pick, Undo, Redo and Present (announced as unavailable, never removed from the Tab order), and Export PDF or Past exports. Undo and Redo are icon buttons, named and tipped by their labels. |
 | [deckNavigation.ts](deckNavigation.ts) | The slide list's entries, with slides the saved deck deleted at their place; presenting's next and previous step; the announced slide position. |
-| [OpenDeck.tsx](OpenDeck.tsx) | The controller, the deck's states, the four regions and the ribbon, the drawer, focus return, keyboard undo and redo, the title pick, `Update` and `Keep mine` for changed records, Incident panel insertions with an arrow's other end picked from a menu, and announcements. |
+| [OpenDeck.tsx](OpenDeck.tsx) | The borrowed controller, the deck's states, the four regions and the ribbon, the drawer, focus return, keyboard undo and redo, the title pick, `Update` and `Keep mine` for changed records, Incident panel insertions with an arrow's other end picked from a menu, and announcements. |
 | [openDeckStyles.tsx](openDeckStyles.tsx) | The open deck's layout, ribbon, menus, thumbnail rail and presenting layer, from design tokens. A thumbnail is a picture part, so the control layer paints it at rest and under the pointer; this sheet keeps its layout, selected and focus rules. |
 | [recordChecks.ts](recordChecks.ts) | The change check when a deck opens: which records to read, by kind and at most 100 a request; which blocks' copies changed since the deck opened, with each text `Update` would change beside the text it would put; `Keep mine` and `Update` as deck edits, `Update` only where the text now has a place. |
 | [Presenting.tsx](Presenting.tsx) | Full screen presenting with step and slide keys and Escape, heard on the document for as long as it is shown, Tab kept on the slide, and one announcement per slide change. |
@@ -63,4 +65,4 @@ counts, and slides while presenting.
 | [deckNavigation.node.test.ts](deckNavigation.node.test.ts) | Entry order with deleted slides, steps across slides in both directions, and the position text. |
 | [ConflictView.test.tsx](ConflictView.test.tsx) | The list of what differs: its items in slide order, both texts, underlined and named runs, blocks named without marks, layout alone, and no list for a deleted slide. |
 | [recordChecks.node.test.ts](recordChecks.node.test.ts) | Reads by kind in 100s, offers only blocks whose copy changed since opening, `Update` only where the text has a place, and `Keep mine`, `Update` and Undo as edits. |
-| [OpenDeck.test.tsx](OpenDeck.test.tsx) | Each deck state, editor and viewer headers, rename in place, save-state labels and announcements, undo and redo, slide list actions with focus and announcements, conflicts and the title pick, the drawer and its focus return, following the selected block, screenshot insert and replace, change checks with their announcement, `Update` and `Keep mine`, drawing insertions with an arrow from the focused or dropped-on box, presenting keys and focus, announced changes and access returning. |
+| [OpenDeck.test.tsx](OpenDeck.test.tsx) | Each deck state, editor and viewer headers, rename in place, save-state labels and announcements, undo and redo, slide list actions with focus and announcements, conflicts and the title pick, the drawer and its focus return, following the selected block, screenshot insert and replace, change checks with their announcement, `Update` and `Keep mine`, drawing insertions with an arrow from the focused or dropped-on box, presenting keys and focus, announced changes, access returning, and the last edit saved when the view closes. |

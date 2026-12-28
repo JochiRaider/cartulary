@@ -1,11 +1,6 @@
 import type { DeckDocument, Slide } from "@cartulary/slide-kit";
 import { describe, expect, it, vi } from "vitest";
-import type {
-  DeckReadResult,
-  DeckResource,
-  DeckSaveRequest,
-  DeckSaveResult,
-} from "../../services/reportCompositionClient";
+import type { DeckSaveResult } from "../../services/reportCompositionClient";
 import { operationRejection } from "../../testing/fetchMockTestSupport";
 import { DeckController } from "./DeckController";
 import {
@@ -20,7 +15,6 @@ import {
   compositionId,
   counterIds,
   deck,
-  expectServerAccepts,
   incidentId,
   manualClock,
   memoryStorage,
@@ -29,95 +23,9 @@ import {
   text,
   typedOf,
 } from "./deckModelTestSupport";
+import { FakeDeckServer } from "./deckServerTestSupport";
 import { readRecovery, recoveryKey } from "./recovery";
 import { saveDelay } from "./savePolicy";
-
-type Fault =
-  | "lose_after_commit"
-  | "lose_before_commit"
-  | "error_500"
-  | "deny"
-  | "hang";
-
-/** The deck routes with Table 6-A2 save semantics and injectable faults. */
-class FakeServer {
-  version = 1;
-  title = "Deck";
-  document: DeckDocument;
-  retiredAt: string | null = null;
-  readonly faults: Fault[] = [];
-  readonly saves: DeckSaveRequest[] = [];
-  private readonly committed = new Map<string, DeckResource>();
-  constructor(document: DeckDocument) {
-    this.document = document;
-  }
-  resource(): DeckResource {
-    return resource(this.document, this.version, {
-      title: this.title,
-      retired_at: this.retiredAt,
-    });
-  }
-  /** Another analyst's save. */
-  saveElsewhere(change: (document: DeckDocument) => DeckDocument) {
-    this.document = change(this.document);
-    this.version += 1;
-  }
-  read = vi.fn(
-    async (): Promise<DeckReadResult> => ({
-      ok: true,
-      status: 200,
-      payload: this.resource(),
-    }),
-  );
-  save = vi.fn(
-    async (
-      _incident: string,
-      _composition: string,
-      request: DeckSaveRequest,
-    ): Promise<DeckSaveResult> => {
-      this.saves.push(structuredClone(request));
-      const fault = this.faults.shift();
-      if (fault === "hang") return new Promise<DeckSaveResult>(() => {});
-      if (fault === "lose_before_commit") throw new TypeError("network");
-      if (fault === "error_500")
-        return operationRejection({ code: "internal_error", status: 500 });
-      if (fault === "deny")
-        return operationRejection({
-          code: "authorization_denied",
-          status: 403,
-        });
-      const result = this.commit(request);
-      if (fault === "lose_after_commit") throw new TypeError("network");
-      return result;
-    },
-  );
-  private commit(request: DeckSaveRequest): DeckSaveResult {
-    const replay = this.committed.get(request.client_txn_id);
-    if (replay) return { ok: true, status: 200, payload: replay };
-    if (this.retiredAt !== null)
-      return operationRejection(
-        { code: "conflict", status: 409 },
-        { code: "composition_resource_retired" },
-      );
-    if (request.base_draft_version !== this.version)
-      return operationRejection(
-        { code: "conflict", status: 409 },
-        {
-          code: "composition_draft_version_conflict",
-          current_draft_version: this.version,
-        },
-      );
-    if (request.title !== undefined) this.title = request.title;
-    if (request.document !== undefined) {
-      expectServerAccepts(request.document);
-      this.document = request.document;
-    }
-    this.version += 1;
-    const stored = this.resource();
-    this.committed.set(request.client_txn_id, stored);
-    return { ok: true, status: 200, payload: stored };
-  }
-}
 
 const start = () =>
   deck(slide("s_a", [text("b_a", "a")]), slide("s_b", [text("b_b", "b")]));
@@ -139,13 +47,13 @@ const key = recoveryKey(accountId, incidentId, compositionId);
 
 function setup(
   options: {
-    server?: FakeServer;
+    server?: FakeDeckServer;
     storage?: ReturnType<typeof memoryStorage>;
     writable?: boolean;
     account?: string;
   } = {},
 ) {
-  const server = options.server ?? new FakeServer(start());
+  const server = options.server ?? new FakeDeckServer(start());
   const storage = options.storage ?? memoryStorage();
   const time = manualClock();
   let txn = 0;

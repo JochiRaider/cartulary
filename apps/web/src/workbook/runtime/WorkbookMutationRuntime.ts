@@ -1,6 +1,9 @@
 import { getViewContract } from "@cartulary/view-contracts";
 import { type SheetRef, sheetRefKey } from "../../shared/sheetRef";
-import type { AuthorizationRecoveryPort } from "../../shared/workbookShellContracts";
+import type {
+  AuthorizationRecoveryPort,
+  RetainedIncidentAuthority,
+} from "../../shared/workbookShellContracts";
 import { normalizeRecordMutationRow } from "../adapters/workbookRecordPatchTransport";
 import type { WorkbookAssessmentAuthoringOwner } from "../features/assessments/WorkbookAssessmentAuthoringOwner";
 import {
@@ -48,6 +51,7 @@ import {
   authorityPermitsWrites,
   type WorkbookMutationAuthority,
   type WorkbookOwnerAuthorityPort,
+  workspaceDenialReport,
 } from "../mutations/workbookMutationAuthority";
 import type { WorkbookOperationOutcome } from "../mutations/workbookOperationOutcome";
 import { WorkbookSessionNavigation } from "../navigation/WorkbookSessionNavigation";
@@ -296,6 +300,23 @@ export class WorkbookMutationRuntime {
       this.retired
         ? { kind: "cancelled" }
         : this.incidentAuthority.recover(input),
+  };
+
+  /** The authority under which an extension's work outlives its workspace. */
+  readonly retainedAuthority: RetainedIncidentAuthority = {
+    getSnapshot: () => ({
+      phase: this.retired
+        ? "retired"
+        : this.authoritySuspended
+          ? "suspended"
+          : "current",
+      role: this.acceptedAuthority?.role ?? null,
+    }),
+    begin: () =>
+      this.retired || this.authoritySuspended
+        ? null
+        : workspaceDenialReport(this.ownerAuthority),
+    subscribe: (listener) => this.subscribe(listener),
   };
 
   /** The application session's identity, one of the facts accepted authority composes. */

@@ -50,6 +50,7 @@ import {
   text,
   typedOf,
 } from "../model/deckModelTestSupport";
+import { OpenDecks } from "../model/openDecks";
 import { recoveryKey, writeRecovery } from "../model/recovery";
 import { readTyped } from "../model/slideText";
 import { OpenDeck } from "./OpenDeck";
@@ -216,10 +217,16 @@ function fakeClient(document: DeckDocument) {
       };
     },
   );
+  const stored = (): DeckSaveResult => ({
+    ok: true,
+    status: 200,
+    payload: resource(state.document, state.version, { title: state.title }),
+  });
   return {
     state,
     read,
     save,
+    stored,
     client: { read, save } as unknown as ReportCompositionClient,
   };
 }
@@ -252,7 +259,7 @@ function setup(
   // incident's authority until the test confirms it with renderAgain.
   let role = options.writable ?? true;
   const onAuthorizationDenied = vi.fn(() => {
-    if (!options.ignoresReports) view.rerender(tree(services(role, true)));
+    if (!options.ignoresReports) renderAgain(role, true);
   });
   const observedClient: ReportCompositionClient = {
     ...server.client,
@@ -262,6 +269,26 @@ function setup(
       return answer;
     },
   };
+  // The incident's retained authority, which open decks follow by themselves.
+  let suspended = false;
+  const followers = new Set<() => void>();
+  const decks = new OpenDecks({
+    accountId,
+    authority: {
+      getSnapshot: () => ({
+        phase: suspended ? "suspended" : "current",
+        role: role ? "editor" : "viewer",
+      }),
+      begin: () => null,
+      subscribe: (listener) => {
+        followers.add(listener);
+        return () => followers.delete(listener);
+      },
+    },
+    client: observedClient,
+    incidentId,
+    storage: window.sessionStorage,
+  });
   const { slideView } = builderServices({ previews });
   const services = (
     writable = options.writable ?? true,
@@ -285,20 +312,30 @@ function setup(
   });
   const tree = (value: BuilderServices) => (
     <BuilderContext.Provider value={value}>
-      <OpenDeck compositionId={compositionId} onClose={onClose} />
+      <OpenDeck compositionId={compositionId} decks={decks} onClose={onClose} />
     </BuilderContext.Provider>
   );
-  const view = render(tree(services()));
+  let view = render(tree(services()));
+  const renderAgain = (writable?: boolean, accessSuspended = false) => {
+    role = writable ?? role;
+    suspended = accessSuspended;
+    act(() => {
+      for (const each of [...followers]) each();
+    });
+    view.rerender(tree(services(role, accessSuspended)));
+  };
   return {
     server,
+    unmount: () => view.unmount(),
+    /** Shows the deck in a new view of the same incident. */
+    show: () => {
+      view = render(tree(services(role)));
+    },
     announce,
     onAuthorizationDenied,
     onClose,
     /** Renders the workspace again; `accessSuspended` while access is confirmed. */
-    renderAgain: (writable?: boolean, accessSuspended = false) => {
-      role = writable ?? role;
-      view.rerender(tree(services(writable, accessSuspended)));
-    },
+    renderAgain,
     emit: (change: Change) =>
       act(() => {
         for (const each of listeners) each(change);
@@ -499,6 +536,33 @@ describe("open deck states", () => {
     expect(context.onAuthorizationDenied).toHaveBeenCalledOnce();
     context.renderAgain(true);
     await screen.findByTestId(testId("header"));
+  });
+
+  it("saves the last edit when the deck is closed right after it, and shows the deck still being saved when it opens again", async () => {
+    const context = await opened();
+    let answer = () => {};
+    context.server.save.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve(context.server.stored());
+        }),
+    );
+    await setTitle("s_a", "Last words");
+    context.unmount();
+    expect(context.server.save).toHaveBeenCalledOnce();
+    expect(
+      context.server.save.mock.calls[0]?.[2].document?.slides[0]?.title,
+    ).toBe("Last words");
+    context.show();
+    expect(editor().slide.title).toBe("Last words");
+    expect(
+      screen.getByTestId(testId("save-state")).getAttribute("data-save-state"),
+    ).toBe("syncing");
+    // The deck was never read again: the view took back the open one.
+    expect(context.server.read).toHaveBeenCalledOnce();
+    context.unmount();
+    await act(async () => answer());
+    await vi.waitFor(() => expect(window.sessionStorage).toHaveLength(0));
   });
 
   it("takes a new role when the context's writable changes", async () => {

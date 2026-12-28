@@ -10,6 +10,7 @@ import {
   reportBuilderSlideTestId,
   reportBuilderTestId,
   saveStateTestId,
+  surfaceTabTestId,
   workbookShellReadyTestId,
 } from "@cartulary/ui-contracts";
 import {
@@ -21,6 +22,7 @@ import {
 import type { Frame, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  IncidentDirectory,
   openIncidentAsTrackedUser,
   openIncidentFromLanding,
 } from "./pages/incidentDirectory";
@@ -409,6 +411,99 @@ test("an edit made while the connection is down shows Syncing, survives a reload
   expect(
     blockContent(await readDeck(page, incidentId, deckId), "summary_text"),
   ).toEqual([paragraph(interrupted)]);
+});
+
+// Saving belongs to the incident's retained work, not to the open deck (Report
+// Composition REQ-RC-141; Core 03 REQ-03-100): an analyst who leaves before
+// the pause that follows typing ends still has the edit saved, and a save the
+// network lost is repeated while no deck is open.
+test("an edit made just before leaving a deck is saved after going back to the decks, to another view or out of the incident, and a save lost on leaving is repeated without opening the deck", async ({
+  testActorPage: page,
+}) => {
+  test.setTimeout(240_000);
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("RB-LEAVE"),
+    "Report builder edits before leaving",
+  );
+  const deckId = await seedDeck(page, incidentId, {
+    title: "Handover briefing",
+    document: {
+      schema_id: deckSchemaId,
+      slides: [
+        oneRowSlide("summary", "Summary", [
+          { width: 12, blocks: [textBlock("summary_text", "Initial summary")] },
+        ]),
+      ],
+    },
+  });
+  /** The deck is saved with the text, and the tab keeps no unsaved work. */
+  const expectSavedAfterLeaving = async (text: string) => {
+    await expect
+      .poll(
+        async () =>
+          blockText(await readDeck(page, incidentId, deckId), "summary_text"),
+        { timeout: 15_000 },
+      )
+      .toBe(text);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Object.keys(window.sessionStorage).filter((key) =>
+            key.startsWith("cartulary.report-builder.v1:"),
+          ),
+        ),
+      )
+      .toEqual([]);
+  };
+  const back = page.getByTestId(reportBuilderTestId("back"));
+  await openIncidentFromLanding(page, incidentId);
+  await openReportBuilder(page);
+
+  await openDeck(page, deckId);
+  await editTextBlock(page, "summary_text", "Written before going back");
+  await back.click();
+  await expect(page.getByTestId(reportBuilderTestId("deck"))).toHaveCount(0);
+  await expectSavedAfterLeaving("Written before going back");
+
+  await openDeck(page, deckId);
+  await editTextBlock(page, "summary_text", "Written before another view");
+  await page.getByTestId(surfaceTabTestId(timelineViewSchemaId)).click();
+  await expect(page.getByTestId(reportBuilderTestId("workspace"))).toHaveCount(
+    0,
+  );
+  await expectSavedAfterLeaving("Written before another view");
+
+  // The connection drops as the analyst leaves: the save goes again by itself.
+  await openReportBuilder(page);
+  await openDeck(page, deckId);
+  let lostSaves = 0;
+  const savePath = deckSavePath(incidentId, deckId);
+  const connectionDown = await installOwnedRoute(
+    page,
+    (url) => url.pathname === savePath,
+    async (route) => {
+      if (route.request().method() !== "PATCH") {
+        await route.fallback();
+        return;
+      }
+      lostSaves += 1;
+      await route.abort("internetdisconnected");
+    },
+  );
+  await editTextBlock(page, "summary_text", "Written while offline");
+  await back.click();
+  await expect.poll(() => lostSaves, { timeout: 15_000 }).toBeGreaterThan(1);
+  expect(
+    blockText(await readDeck(page, incidentId, deckId), "summary_text"),
+  ).toBe("Written before another view");
+  await connectionDown.dispose();
+  await expectSavedAfterLeaving("Written while offline");
+
+  await openDeck(page, deckId);
+  await editTextBlock(page, "summary_text", "Written before leaving");
+  await new IncidentDirectory(page).open();
+  await expectSavedAfterLeaving("Written before leaving");
 });
 
 // Report builder Phase 6 exit 5 (Report Composition REQ-RC-140; design §13.2):

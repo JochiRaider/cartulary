@@ -817,6 +817,9 @@ function WorkbookShellContent({
           importController: networkFlowImportController,
           entrySeed: workbench.workspaceSeeds(networkAnalysisRef),
         },
+        reportBuilder: {
+          retainedAuthority: mutationRuntime.retainedAuthority,
+        },
       }}
       sheetRef={snapshot.startupSheetRef}
       surface={facadeProps}
