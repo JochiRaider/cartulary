@@ -60,8 +60,13 @@ requirement. Its measurements say what
 the check costs on a slow link (F-77 to F-83, D-62 to D-64, K-49 and
 K-54 to K-58). K-54 was answered on 2026-12-28: the maintainer chose to
 examine an offer of HTTP/2 by the server, and to leave the fonts as
-they are. The examination is F-84 to F-88; its unit, AL-15, is not
-drafted, and nothing is built (D-65, D-66, K-59, WS-17).
+they are. The examination is F-84 to F-89; its unit, AL-15, is
+drafted in section 7.16 and not adopted, and nothing is built (D-65 to
+D-67, K-59, WS-17). A browser row of Recovery failed on `main` from
+WS-8's merge until 2026-12-28, in a fixture this plan did not update
+(F-90, K-61). The repair is commit `af5eb6585` (D-68), on `main` by
+fast-forward the same day; the row passes on that commit's tree, run
+in the worktree.
 Q-1 and Q-2 were
 answered on 2026-12-28: slide text is stored as a tree, and no deck is
 converted or deleted, because none exists outside tests. WS-8 built
@@ -1459,6 +1464,74 @@ gap.
   forms among them), and `mono` is JetBrains Mono, named in thirteen.
   Their regular weights are 63 KB and 92 KB. F-82's swap applies to
   text in those two roles.
+- **F-89. What an idle limit closes and what it leaves alone.** Class:
+  examination for AL-15, run on 2026-12-28; scratch, not kept in the
+  tree. The product's `Serve`, through an overlay copy of `runtime.go`
+  that passes one more setting to Go's server, the idle limit. The
+  listener offered `h2` and `http/1.1`, with the header limit at
+  1 second and the idle limit at 2 seconds.
+  - HTTP/2, the preface and settings and no request: `GOAWAY` with
+    `NO_ERROR` at 2,000 ms, closed at 3,000 ms. The same for a header
+    block that never ended (2,001 and 3,001 ms) and for one answered
+    request followed by nothing (`GOAWAY` naming that request at
+    2,001 ms, closed at 3,001 ms).
+  - HTTP/2, the preface without settings: closed at 2,003 ms, and at
+    2,001 ms with the idle limit at 15 seconds. Nothing sent at all:
+    closed at 10,008 ms, and at 10,017 ms with the idle limit at 15
+    seconds. Both are limits fixed in Go's source (read).
+  - A request answered after 4 seconds completed on both protocols,
+    and a WebSocket that was silent for 4 seconds carried its message
+    afterwards.
+  - HTTP/1.1: a connection that sent nothing was closed at 1,000 ms
+    and one that sent half a header at 1,001 ms, by the header limit.
+    One whose request had been answered was closed at 2,000 ms, by the
+    idle limit. Without an idle limit, as the product is today, such a
+    connection was still open when the test gave up after six seconds,
+    and Go sets no deadline for it (read).
+  - The listener's settings frame announces 250 concurrent streams and
+    does not hold the setting of the extended CONNECT protocol
+    (identifier 8).
+  - A client that offered one unknown protocol alone failed the
+    handshake with `no application protocol`. Against a listener that
+    offers none, as today, the same client was accepted with no
+    protocol selected. A client that offered no protocol was accepted
+    by the listener that offers the two.
+  - A stop request while an HTTP/2 request was in flight and a second
+    HTTP/2 connection was idle: the request completed, the idle
+    connection received `GOAWAY` at the stop and was closed a second
+    later, `Serve` returned without an error after 3,118 ms, and a
+    new connection was refused.
+- **F-90. The Recovery browser fixture still seeds a deck in the old
+  text form.** Class: defect left by WS-8, reported by the
+  other-surfaces thread on 2026-12-28, confirmed here by reading and
+  then by a run of the row on the unchanged tree (below). At
+  `075f6b9e3`, `internal/testutil/recoverybrowsertest/deck_seed.go`,
+  line 101, writes a text block with the members `markdown` and
+  `size`. Commit `8a5920047` made the stored form a tree and did not
+  change this file, which no later commit touched. That thread saw the
+  row `module.recovery.browser.a_harness_owned_browser_fixture_captures_a_retai_d8973973b0`
+  fail in a run of the functional browser suite: the server answered
+  the fixture's deck `400` `invalid_request` with details code
+  `composition_schema_invalid`. A search of `internal`, `cmd`,
+  `apps/web`, `packages` and `tools` for a `markdown` member finds no
+  other fixture in the old form. Run here on the unchanged tree at
+  `075f6b9e3`, the row fails as reported: the fixture stops at
+  `create source deck`, and the answer names the field
+  `document.slides[0].rows[0].columns[0].blocks[0].text.markdown`.
+  Why WS-8's runs passed: the catalog places the row `full`, outside
+  the check set, under the owner `module.recovery`, and WS-8 ran
+  `make test-slice AFFECTED=check` and
+  `make test-slice OWNER=module.reportcomposition`, which hold neither.
+  `make test-affected TARGET=ci` lists the row for any change, because
+  the row is keyed on the whole repository. Of 3,083 catalog rows, six
+  of other owners name `module.reportcomposition` as a collaborator,
+  and two of those six are placed `full`: this row and
+  `harness.browser.boundary_support.report_builder_fixture_admission`,
+  which passes. This file was the only Go file outside the module that
+  built a deck document. The fixture seeds the deck only when it is
+  given no incident bundle, so of the three rows of `restore.spec.ts`
+  only this one runs the seed; the two `ir_` rows do not. The repair
+  is D-68.
 
 ## 5. Gap register
 
@@ -3487,6 +3560,33 @@ changes it.
   or two on a local network. Accepted. A preload of the two regular
   weights would add 155 KB to every first visit, also on screens that
   show neither face.
+- **D-67.** AL-15's form (section 7.16). One requirement in Core 04
+  §12.3.5, beside the paragraph that puts application listeners under
+  the TLS policy, and one criterion in §9.1A. It holds the offer, the
+  WebSocket's protocol and one idle limit of 120 seconds for HTTP/2,
+  which closes every stalled case that K-59 names (F-89). The limits
+  of HTTP/1.1 are a second part, AL-15b: the setting that limits
+  HTTP/2 also ends an idle HTTP/1.1 connection, which the product
+  keeps without limit today, and the five-second header limit stands
+  in no adopted sentence. The value is fixed in the requirement, not a
+  key of the deployment configuration, and the server tracks no
+  connection itself; the section's notes give the reasons and what is
+  left to Go's defaults.
+- **D-68.** The repair of F-90 writes the fixture's deck with the
+  module's document types (`reportcomposition.Deck` down to
+  `Paragraph` and `Run`) in place of a `map[string]any`. The text
+  block is one paragraph of one plain run with the same characters,
+  and every other member keeps its value. A map with the member
+  renamed would have passed the row as well and failed the same way
+  at the next change of form: by request, in a row no check run
+  holds. With the types, a member that is renamed or removed stops the
+  fixture's build, which `lint_go_vet` in every check-affected run of
+  such a change reports. A member whose JSON name alone changes is
+  written under its new name without an edit here. The package
+  already imported `reportcomposition` for the schema identifier, so
+  no import boundary moves. Commit `af5eb6585`, one file, built on the
+  branch `rb-authoring-k61-recovery-fixture` and on `main` by
+  fast-forward the same day.
 
 ## 7. Specification units
 
@@ -3515,7 +3615,7 @@ and applied the same day (section 7.10).
 | AL-12 | Composition NLSpec | A new REQ-RC-108: a character with the Unicode property `Variation_Selector` is stored and not drawn, in slide text and in the text handed to Mermaid; Table 16-A gains a scenario. A minor version. | None | G-3 | Adopted as drafted and applied 2026-12-27; section 7.12 |
 | AL-13 | Core 04 | REQ-04-046e's sentence on what the frame receives names the deck font files the frame draws with (AL-13a) and, for each diagram, members of its block (AL-13b, second form; found on the way). AC-684 does not change. | None | G-3 (Q-12) | Adopted and applied 2026-12-27; section 7.13 |
 | AL-14 | Core 01 §1; Core 04 §9.1A | AL-14a: a new Core 01 requirement, REQ-01-722: every `2xx` and `304` answer for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` is answered `304`, and no `304` is given on a date. A new Core 04 criterion for it, AC-703. AL-14b: the root document carries `Cache-Control: no-cache`. | None since Q-13 was answered on 2026-12-28 | G-3 (Q-13) | Adopted 2026-12-28 in both parts and committed on `main`; section 7.15 |
-| AL-15 | Core 04, the transport; settled at drafting | The server offers HTTP/2 and HTTP/1.1 on its TLS listener; how long it keeps an HTTP/2 connection that stalls; a criterion for both. | None since K-54 was answered on 2026-12-28 | K-54 | To draft, at the maintainer's word (D-65, F-86, K-59) |
+| AL-15 | Core 04 §12.3.5; Core 04 §9.1A | AL-15a: a new Core 04 requirement, REQ-04-177: an application listener offers `h2` and `http/1.1`, a WebSocket opens over HTTP/1.1 only, and an HTTP/2 connection that has had no open request for 120 seconds receives `GOAWAY` and is closed. A new Core 04 criterion for it, AC-704. AL-15b: the limits of HTTP/1.1, 5 seconds for a request header and 120 seconds between requests. | None since K-54 was answered on 2026-12-28 | K-54 | Drafted 2026-12-28, not adopted; section 7.16 |
 
 ### 7.1 How the drafts are written and checked
 
@@ -5408,6 +5508,252 @@ On adoption (2026-12-28):
   still sends the fixed date and no entity tag. The text was committed
   later the same day (section 12).
 
+### 7.16 AL-15, the protocols and idle connections of application listeners (K-54)
+
+Drafted on 2026-12-28, after K-54 was answered "Examine HTTP/2
+(Recommended)" (D-65). Nothing here is adopted. AL-15a is one new
+requirement in Core 04 §12.3.5 and its criterion in §9.1A: what an
+application listener offers, and when it ends an HTTP/2 connection
+that carries no request. AL-15b is one paragraph more, for HTTP/1.1,
+and one sentence more in the criterion. It was found while the unit
+was drafted and is offered only with AL-15a. WS-17 builds what is
+adopted and is not started. Below, `After` is adopted text that the new
+text follows and that does not change, and `Proposed` is the offered
+text. Words outside those quotes are notes and are not offered.
+
+Why adopted text changes. No adopted sentence names the HTTP version
+an application listener speaks, or says how long it keeps a connection
+that carries no request (the sweep below). The product speaks HTTP/1.1
+only (F-84), which is why the check before each use costs a returning
+browser six connections of three round trips each (F-85). An offer of
+HTTP/2 alone would bring K-59: the listener's one time limit does not
+apply to an HTTP/2 connection (F-86).
+
+Read before drafting. Whole: Core 04 §12.3.5, REQ-04-146a and AC-604.
+In part: Core 04 REQ-04-163, for its first four paragraphs and the
+network transport row of its table, the denial-of-service row of §4.4,
+the head of the resource-limit registry in §12.3.1, and the end of
+AC-703; in the server, the options, the construction and the defaults
+of `internal/platform/httpruntime/runtime.go`, `TLSClient` and
+`TLSServer` in `internal/platform/cryptography/tls.go`, and `Accept`
+in `internal/platform/ws/ws.go`; in the pinned Go 1.27.5, the
+server's choice of protocols, its wait between two HTTP/1.1 requests
+and its timeout helpers in `net/http/server.go`, and in
+`net/http/internal/http2/server.go` the timers set when a connection
+starts, the idle, settings and shutdown messages of its loop, and what
+a stream's opening and closing do to the idle timer.
+
+The sweep, made before the words below were written. A script searched
+every tracked Markdown file under `docs` but the handoff trackers, the
+archive, the research notes and the UI digest, 37 files, with white
+space normalized. It found:
+
+- For `HTTP/2`, `HTTP/1.1`, a quoted `h2`, `ALPN`, an application-layer
+  protocol, protocol negotiation, an HTTP version, `HTTP/3` and `QUIC`:
+  two passages, neither about a listener. Core 01 REQ-01-277A says of
+  the collaboration WebSocket that "the protocol negotiates no
+  subprotocol". Core 04 REQ-04-153 says of PostgreSQL connections that
+  the contract "does not expose driver tuning or protocol negotiation
+  as application configuration".
+- For a header timeout, a slow client or request, an idle connection or
+  timeout, keep-alive, a connection limit or timeout, concurrent
+  connections or streams, and a request header near a time: one
+  passage, in Appendix E, on the 30-minute idle limit of a session. No
+  adopted sentence limits a connection.
+- For `TLS 1.3`: five passages. Core 04 holds three: the transport row
+  of REQ-04-163's table, AC-658 and REQ-04-153. The OpenTelemetry
+  NLSpec applies "Core 04 §1.3's TLS 1.3 policy" to its exporter. The
+  Testing Harness NLSpec says "application-facing listeners MUST
+  require TLS 1.3". None names an application protocol.
+- For a session ticket, session resumption, `0-RTT` and early data:
+  nothing.
+- For `network.protocol`: the OpenTelemetry NLSpec admits
+  `network.protocol.name` and `network.protocol.version` among its HTTP
+  attributes, the second as "Protocol version only". No file under
+  `internal` emits either, so the offer changes no telemetry.
+- Core 04 §12.3.5 holds the rule this unit extends, in a paragraph
+  without an identifier after REQ-04-110: "Application network
+  listeners, including inherited network listeners and the
+  proxy-to-application hop, MUST use the TLS policy in REQ-04-163."
+- Core 04 REQ-04-146a says that at a stop request "the process stops
+  admitting new HTTP connections and WebSocket upgrades". It does not
+  change; the fourth note below says what was run.
+- Core 04 AC-658 says "SHA-1 runs only in the WebSocket opening
+  handshake". That is the handshake of HTTP/1.1, and it keeps holding
+  because the unit keeps the WebSocket there.
+
+#### AL-15a, the offer and the idle limit of HTTP/2
+
+One new requirement in Core 04 §12.3.5, placed after the paragraph
+whose last sentence is quoted here and before the paragraph that
+begins "The Ubuntu guest and application image use the system PEM
+bundle". The paragraph does not change. After:
+
+> Private-key PEM is secret material and follows ordinary secret
+> redaction.
+
+The number 177 is the next free one in Core 04 today; the number is
+read from the file at adoption. Proposed:
+
+> **REQ-04-177 — Protocols and idle connections of application listeners**
+> An application network listener MUST offer `h2` and `http/1.1`, in
+> that order, through TLS application-layer protocol negotiation
+> (RFC 7301). It MUST serve HTTP/2 (RFC 9113) on a connection that
+> selects `h2`, and HTTP/1.1 on a connection that selects `http/1.1`
+> or negotiates no protocol. A WebSocket opens over HTTP/1.1 only: the
+> listener's HTTP/2 settings MUST NOT announce the extended CONNECT
+> protocol (RFC 8441). On an HTTP/2 connection a request is open from
+> the end of its header block until its response ends. When an HTTP/2
+> connection has had no open request for 120 seconds, counted from the
+> client's connection preface or from the end of its last open
+> request, the listener MUST send `GOAWAY` with `NO_ERROR` and close
+> the connection. A connection that selects `h2` and sends no
+> connection preface MUST be closed within 120 seconds of its
+> acceptance. The limit MUST NOT end an open request or an open
+> WebSocket.
+> Profiles: base
+> Verified by: AC-704
+
+One new criterion in Core 04 §9.1A, placed at the end of that section,
+after AC-703, whose last two sentences are quoted here, and before the
+heading of §9.1B. AC-703 does not change. After:
+
+> `GET` answers `200` with the file.
+> `GET /` answers `200` with `Cache-Control: no-cache`.
+
+The number 704 is the next free one in Core 04 today; the number is
+read from the file at adoption. Proposed:
+
+> - **AC-704**: An application listener's handshake selects `h2` for a
+>   client that offers `h2` and `http/1.1`, and the listener answers
+>   that client over HTTP/2. A client that offers `http/1.1` alone, or
+>   no protocol, is answered over HTTP/1.1. The listener's HTTP/2
+>   settings do not announce the extended CONNECT protocol, and a
+>   WebSocket opens over HTTP/1.1 on the same listener. An HTTP/2
+>   connection that sends its preface and settings and no request, one
+>   that begins a header block and never ends it, and one whose only
+>   request has been answered each receive `GOAWAY` with `NO_ERROR`
+>   when the idle limit of 120 seconds has passed, and are closed. A
+>   request that is answered later than the limit after it began
+>   completes, and a WebSocket that is silent for longer than the
+>   limit stays open.
+>   - Claim: `base`
+
+#### AL-15b, the limits of HTTP/1.1
+
+Found on the way. The listener closes an HTTP/1.1 connection whose
+request header is late after five seconds today, and no adopted
+sentence says so. The setting that gives HTTP/2 its idle limit is one
+setting for both protocols in Go, so WS-17 also ends an idle HTTP/1.1
+connection, which the product keeps without limit today (F-89). AL-15b
+writes both down. It is offered only with AL-15a, as one paragraph of
+the new requirement, placed after its sentence quoted here and before
+its `Profiles` line. After:
+
+> The limit MUST NOT end an open request or an open WebSocket.
+
+Proposed:
+
+> Over HTTP/1.1 the listener MUST close a connection whose first
+> request header is not complete 5 seconds after the TLS handshake,
+> and one whose later request header is not complete 5 seconds after
+> its first bytes. It MUST close a connection when 120 seconds pass
+> after a response without the first bytes of a further request.
+
+With it, the criterion gains one sentence, placed after its sentence
+quoted here and before its `Claim` line. After:
+
+> A request that is answered later than the limit after it began
+> completes, and a WebSocket that is silent for longer than the limit
+> stays open.
+
+Proposed:
+
+> Over HTTP/1.1, a connection that sends nothing and one that sends
+> half a request header are closed 5 seconds after the handshake, and
+> a connection whose request has been answered is closed when 120
+> seconds pass without a further request.
+
+#### Notes for the reader of the draft
+
+1. The value. 120 seconds is this draft's choice, and no measurement
+   fixes it. A shorter limit frees a stalled connection sooner. A
+   longer one spares a user who pauses that long the three round trips
+   of a new connection at the next action (F-84). At adoption the
+   maintainer names another value by saying so; the two parts use the
+   same number because Go has one setting.
+2. What the limit closes and leaves alone was run against the
+   product's `Serve` with the limit added through an overlay (F-89).
+   Every case of AC-704 and of AL-15b's sentence is among those runs
+   and the first run of F-86.
+3. What stays with the library and is not offered. Go closes an HTTP/2
+   connection that sends no preface after 10 seconds and one that
+   sends the preface without settings after 2 seconds; both are fixed
+   in its source, and both are inside the requirement's 120 seconds.
+   It closes one second after `GOAWAY` when the client has not. It
+   allows 250 requests at once on a connection, and the listener's
+   settings say so. The HTTP server sets no limit of its own by
+   connection or by address: a search of `internal` and `cmd` outside
+   tests found only the size of the database pool.
+4. Ordinary shutdown needs no new word. Run in scratch with the offer:
+   a stop request while an HTTP/2 request was in flight and a second
+   HTTP/2 connection was idle. The request completed, the idle
+   connection received `GOAWAY` at the stop and was closed one second
+   later, `Serve` returned without an error, and a new connection was
+   refused. The admission gate's `503` for new work was not run.
+5. Two changes come with the offer and are not in the proposed text.
+   A client that offers protocols and neither `h2` nor `http/1.1` now
+   fails the handshake, as RFC 7301 §3.2 requires; today the listener
+   ignores the offer and serves HTTP/1.1 (both run). And a client's
+   request on an idle HTTP/1.1 connection can meet the listener's
+   close of it. Browsers and Go's client send such a request again on
+   a new connection; under HTTP/2 `GOAWAY` names the last request the
+   listener took, so nothing is lost. Not run.
+6. Not covered, on either protocol, and the same as today: a request
+   body that stalls after its header, a header block left unfinished
+   while another request is open on the same HTTP/2 connection, and
+   the number of connections. Handlers own their bodies' limits.
+7. Not offered, and why. A key in the resource-limit registry
+   (REQ-04-079) for the idle limit: it would change the deployment
+   configuration contract for a value no operator has asked to set,
+   and the header limit is a constant today. A five-second limit for
+   an HTTP/2 connection that has not yet opened a request: Go has no
+   setting for it, so the server would track connections itself. An
+   idle limit for HTTP/2 alone: Go has one setting for both.
+8. With a proxy in front of the application, the browser's protocol is
+   the proxy's choice, and this requirement covers the hop from the
+   proxy to the application. The gain of F-85 is for a browser that
+   reaches the listener directly.
+9. What WS-17 would touch, as far as read: the server side of the TLS
+   policy, which gains the two names (the clients share `tlsPolicy()`
+   and stay as they are), and the listener's options, which gain the
+   idle limit beside the header limit. A test of AC-704 shortens the
+   limit through those options, as the existing tests shorten the
+   header limit, and asserts the product's value once. The browser
+   rows reach the server through the preview server's proxy; what
+   that offers was not read.
+
+Checks made, each run before its line was written:
+
+- A script read this section's eight quoted blocks, with white space
+  normalized. Each `After` of AL-15a occurs once in Core 04, as
+  committed on `main` and in the main checkout's working copy, where
+  another session's edits are pending. Each `After` of AL-15b is the
+  last sentence of AL-15a's requirement or criterion before its
+  trailer.
+- The numbers 177 and 704 are free in both copies. Nothing stands
+  between the first anchor's paragraph and the paragraph on the system
+  PEM bundle, and only AC-703's `Claim` line stands between the second
+  anchor and the heading of §9.1B.
+- No proposed block stands in a specification file, and the four hold
+  none of Design §2.1's patterns.
+- The sentences that the sweep's list quotes occur once each in the
+  documents named, and the script counted the sweep's patterns again
+  over the same 37 files with the results the list gives.
+- Three scratch runs against the product's `Serve`, one in F-86 and
+  two in F-89. Together they hold every case of AC-704 and of
+  AL-15b's sentence.
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -5430,7 +5776,7 @@ On adoption (2026-12-28):
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
 | WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | DONE 2026-12-28, on `main` since the merge `6a1bcda09`: commit `4cd3a1874` on `rb-authoring-ws16-static-file-answers`, above `6fbf2418a` (G-3, F-79 to F-83, D-63, D-64, section 12) |
-| WS-17 HTTP/2 offer | K-54 | AL-15, not drafted | TODO. The server's listener, for every route: owner `platform.httpruntime`, outside the builder (D-65, F-84 to F-86) |
+| WS-17 HTTP/2 offer | K-54 | AL-15, drafted and not adopted | TODO. The server's listener, for every route: owner `platform.httpruntime`, outside the builder (D-65, F-84 to F-86) |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -5529,6 +5875,13 @@ image's contents, which is the reason to ask.
 - A workstream that changes a builder, slide kit or renderer file runs
   `make test-slice OWNER=module.reportcomposition` as well as the affected
   selection, because that selection holds no browser row (F-23).
+- A workstream that changes a form other code sends or stores (the deck
+  document, a route's request or response) also reads
+  `make test-affected TARGET=ci` for its paths and runs the rows of other
+  owners placed outside the check set that name `module.reportcomposition`
+  as a collaborator, and searches Go and TypeScript fixtures outside the
+  module for the form's member names. The affected check selection and the
+  owner's slice hold none of those rows (F-90).
 
 ## 10. Risks
 
@@ -5592,8 +5945,9 @@ image's contents, which is the reason to ask.
 | K-56. `main` moved after WS-16's branch point. | `main` is at `76f7a3ceb`, two commits above the branch point: `357f795a2` (other-surfaces WS-29 part B: 332 files, no Go file, two test family files and the render index among them) and a tracker of that thread. WS-16's branch is cut at `6fbf2418a`. The generated render index differs on both sides and is regenerated at the merge. | Closed 2026-12-28: merged as `6a1bcda09` at `76f7a3ceb`, with the render index regenerated. No file of WS-16 is in `main`'s two commits. |
 | K-57. The product's static file handler is proved without a browser row (F-83). | A fault that only a browser shows against the Go server would pass every row. The scratch runs of F-81 and F-82 and of the kept copy use the real handler and the built archive, and are not kept in the tree. | Open. A release check starts the image and asks for two files; it was not run for WS-16. |
 | K-58. `make frontend-fallow-static` reports an unused export on `main`. | `textLimit` in `apps/web/src/reportBuilder/model/deckEdits.ts` is exported and called only in its own file, since WS-8's commit `8a5920047`. Fallow runs in `ci` only, so `check` passes. Another session reported it on 2026-12-28; a search confirms it. | Open. WS-16 changes no web file and does not fix it; the fix is one word, at the maintainer's word. |
-| K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection is closed after five seconds. | Open. AL-15 names the limit, and WS-17 is not built without it. |
+| K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection that has sent no complete request header is closed after five seconds. One whose request has been answered is kept without limit today (F-89). | Open. AL-15 is drafted and names the limit, 120 seconds (section 7.16, F-89); it is not adopted, and WS-17 is not built without it. |
 | K-60. The other-surfaces thread's part C changes the builder's fields. | From that thread on 2026-12-28, uncommitted in its worktree: the classes `rb-input`, `rb-select` and `rb-textarea` go, fields become the control layer's `TextField`, `TextArea` and `Select`, the frontend lint rejects a native `input`, `select` or `textarea`, and the Mermaid field's frame moves to the layer (its G-72), which changes the golden `report-builder-diagram-drawer-linux.png`. | Open until part C is on `main`. WS-9 and WS-10 are reread against `main` before they start. |
+| K-61. A browser row of Recovery failed on `main` from WS-8's merge until 2026-12-28 (F-90). | The fixture's deck was refused, so the row that captures a retained restore failed before its own assertions. The functional browser suite reported it; this plan's runs did not include the row. | Closed 2026-12-28: commit `af5eb6585` (D-68), on `main` by fast-forward the same day (section 12). The row fails on the tree before the commit and passes on the commit's tree, as do the package's own two rows and the 28 check rows the file reaches; the runs were in the worktree, not in the main checkout, which holds other sessions' pending work. The rule that keeps a later change of form from the same miss is in section 9. |
 
 ## 11. Considered and not planned
 
@@ -6999,4 +7353,87 @@ lockfile holds 1.18.0.
   day.
   Next, at the maintainer's word: draft AL-15; the decision that K-58
   names. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, AL-15 drafted.** At the maintainer's word ("WS-S:
+  draft AL-15, the HTTP/2 offer and the limit for a stalled
+  connection, in the tracker"). Section 7.16 holds the draft: AL-15a,
+  a new Core 04 requirement and its criterion, and AL-15b, the limits
+  of HTTP/1.1, offered only with it. Before the words were written,
+  the adopted documents were swept for the HTTP version and for any
+  limit on a connection, the pinned Go's timers were read, and two
+  scratch runs against the product's `Serve` showed what one idle
+  limit closes (F-89, D-67). The runs went through `go test -overlay`
+  from files outside the tree; no file of the tree changed but this
+  tracker.
+  Also recorded: F-90 and K-61. The other-surfaces thread reported
+  that Recovery's browser row fails on `main` in a fixture that WS-8
+  left in the old text form; the fixture was read here and is as
+  reported. It is not repaired.
+  Not done: nothing is adopted and nothing is built. This record is
+  committed with the next entry's, and `main` is fast-forwarded to that
+  commit, at the maintainer's word of the same day.
+  Next, at the maintainer's word: the repair of F-90 (the next entry);
+  adopt AL-15a, with or without AL-15b; the decision that K-58 names.
+  Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, F-90 repaired on its branch (K-61).** At the
+  maintainer's word ("K-61: repair the Recovery browser fixture's deck
+  text (WS-8's miss) on its own branch, proved by its row"). Branch
+  `rb-authoring-k61-recovery-fixture`, cut at `075f6b9e3` in the
+  worktree. One file changed,
+  `internal/testutil/recoverybrowsertest/deck_seed.go`: the deck is
+  written with the module's document types (D-68).
+  Runs, all in the worktree, with no other run on the host:
+  - Before the change,
+    `make test-slice OWNER=module.recovery ROWS=module.recovery.browser.a_harness_owned_browser_fixture_captures_a_retai_d8973973b0`
+    failed (run `k61-baseline-20261228-142736`): the fixture's deck was
+    answered `400` at `text.markdown`, as F-90 says.
+  - After it, the same command passed (run
+    `k61-row-20261228-142854`; 13 units).
+  - `make test-slice AFFECTED=check CHANGES=<the one path>`: 28 rows in
+    44 units, all passed (run `k61-affected-20261228-142854`), the Go
+    format, vet, staticcheck, gosec and backend module boundary
+    operations among them.
+  - The package's own rows, which sit outside the check set,
+    `harness.browser.unit.recovery_fixture_server_lifecycle` and
+    `harness.browser.integration.recovery_drop_observation`: both
+    passed (run `k61-package-20261228-143131`).
+  - `harness.browser.boundary_support.report_builder_fixture_admission`,
+    the one other row of another owner outside the check set that
+    names the module: passed (run `k61-admission-20261228-143207`).
+  Not run: the functional browser suite, `make check` and `make ci`.
+  Of the 29 rows that `make test-affected TARGET=ci` lists for the path
+  beyond the check set, three ran (this row and the package's two) and
+  26 did not: the two `ir_` rows of `restore.spec.ts`, which do not
+  seed the deck (F-90), and 24 harness rows of scripts and of other
+  packages. Only `restore.spec.ts` starts the fixture program
+  (`tools/recoverybrowserrestore`), so none of the 24 runs the changed
+  code. The admission row above is not among the 29; it was taken from
+  the catalog's collaborator lists.
+  Also recorded: why WS-8's runs did not hold the row (F-90), D-68, the
+  rule added to section 9 and K-61's row.
+  Committed the same day at the maintainer's word ("K-61: commit the
+  fixture repair on its branch in the worktree") as `af5eb6585`, the
+  one fixture file. Before the commit the row and the 28 check rows
+  were run again on the tree as it stood: all passed, the 28 from the
+  cache.
+  Merged the same day at the maintainer's word ("K-61: merge its
+  branch into main, with no run active there"). `main` was still at
+  `075f6b9e3`, so the merge is a fast-forward to `af5eb6585`: no merge
+  commit, nothing replayed and nothing rerun. The landing held the
+  harness's workspace lock, so no Make run was active in the main
+  checkout, and it went through on the first try. Proofs: the tree of
+  `main`'s HEAD is the tested commit's; the status listing of the main
+  checkout is the same before and after (318 entries of other
+  sessions); the patch id of their pending changes is the same; their
+  302 modified files are unchanged on disk; the landed file equals the
+  commit's. The commit's one path was not pending there.
+  No Make ran in the main checkout, so the row was not run there; it
+  was run in the worktree on the commit's tree.
+  This record and the record of AL-15's draft are one commit, apart
+  from `af5eb6585`, and `main` is fast-forwarded to it at the
+  maintainer's word of the same day ("Commit the tracker's AL-15 draft
+  and K-61 record, and fast-forward main to it").
+  Next, at the maintainer's word: adopt AL-15a, with or without
+  AL-15b; the decision that K-58 names. Q-4 stays open.
   Checked with `make lint-markdown`.
