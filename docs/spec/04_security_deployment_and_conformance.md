@@ -3401,6 +3401,24 @@ These criteria provide direct runtime-family verification for substantive base-p
   `GET` answers `200` with the file.
   `GET /` answers `200` with `Cache-Control: no-cache`.
   - Claim: `base`
+- **AC-704**: An application listener's handshake selects `h2` for a
+  client that offers `h2` and `http/1.1`, and the listener answers that
+  client over HTTP/2. A client that offers `http/1.1` alone, or no
+  protocol, is answered over HTTP/1.1. The listener's HTTP/2 settings do
+  not announce the extended CONNECT protocol, and a WebSocket opens over
+  HTTP/1.1 on the same listener. An HTTP/2 connection that sends its
+  preface and settings and no request, one that begins a header block
+  and never ends it, and one whose only request has been answered each
+  receive `GOAWAY` with `NO_ERROR` when the idle limit of 120 seconds
+  has passed, and are closed. A request that is answered later than the
+  limit after it began completes, and a WebSocket whose client answers
+  each ping stays open for longer than the limit. Over HTTP/1.1, a
+  connection that sends nothing and one that sends half a request header
+  are closed 5 seconds after the handshake. A connection whose request
+  has been answered, and on which no WebSocket is open, is closed when
+  120 seconds pass without a further request, and 5 seconds after it
+  sends half the header of a further request.
+  - Claim: `base`
 
 ### 9.1B Network Flow Activity Extension Profile criteria
 
@@ -5891,6 +5909,32 @@ open to a regular PEM file of at most 262144 bytes. The certificate chain and
 matching private key MUST be valid for server authentication under this policy.
 Only RSA keys of at least 2048 bits or P-256/P-384 ECDSA keys are accepted here.
 Private-key PEM is secret material and follows ordinary secret redaction.
+
+**REQ-04-177 — Protocols and idle connections of application listeners**
+An application network listener MUST offer `h2` and `http/1.1`, in
+that order, through TLS application-layer protocol negotiation
+(RFC 7301). It MUST serve HTTP/2 (RFC 9113) on a connection that
+selects `h2`, and HTTP/1.1 on a connection that selects `http/1.1`
+or negotiates no protocol. A WebSocket opens over HTTP/1.1 only: the
+listener's HTTP/2 settings MUST NOT announce the extended CONNECT
+protocol (RFC 8441). On an HTTP/2 connection a request is open from
+the end of its header block until its response ends. When an HTTP/2
+connection has had no open request for 120 seconds, counted from the
+client's connection preface or from the end of its last open
+request, the listener MUST send `GOAWAY` with `NO_ERROR` and close
+the connection. A connection that selects `h2` and sends no
+connection preface MUST be closed within 120 seconds of its
+acceptance. The limit MUST NOT end an open request or an open
+WebSocket.
+
+Over HTTP/1.1 the listener MUST close a connection whose first
+request header is not complete 5 seconds after the TLS handshake.
+After a response it MUST close a connection on which no WebSocket is
+open when 120 seconds pass without the first four bytes of a further
+request, and when the header of a further request is not complete 5
+seconds after those bytes.
+Profiles: base
+Verified by: AC-704
 
 The Ubuntu guest and application image use the system PEM bundle at
 `/etc/ssl/certs/ca-certificates.crt`, or the process-local standard

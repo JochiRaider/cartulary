@@ -5623,6 +5623,122 @@ finding, and it left Appendix F as it was. The paragraph the sentences join
 entered the NLSpec with commit `0a4708625` of 2026-11-10, which no ledger row
 names, so no row gains a later-records entry.
 
+The maintainer's 2026-12-28 instruction "WS-S: adopt AL-15a (HTTP/2 offer),
+with or without AL-15b (HTTP/1.1 limits)" adopts part AL-15a of unit AL-15, in
+section 7.16 of the [report builder authoring libraries
+tracker](../handoffs/report-builder-authoring-libraries-tracker.md). Asked
+whether AL-15b is adopted with it, and shown three passages that a recheck had
+changed since the draft, the maintainer answered "Both parts, corrected
+(Recommended)". The unit follows from risk K-54 of the tracker, the cost on a
+slow link of the check that Core 01 REQ-01-722 requires before each use of a
+static file, which the maintainer answered the same day with "Examine HTTP/2
+(Recommended)". The application's listener offers no application protocol and
+serves HTTP/1.1 alone, so a returning browser makes its checks over six
+connections of three round trips each. In a scratch run over the product's TLS
+policy, a return visit at a round trip of 150 ms reached the load event in
+1,558 ms, and in 833 ms with `h2` offered (the tracker's findings F-84 and
+F-85).
+
+AL-15a adds Core 04 REQ-04-177 in §12.3.5, after the paragraph on the
+application's certificate and key files, and Core 04 AC-704 at the end of
+§9.1A. An application network listener offers `h2` and `http/1.1`, in that
+order, through TLS application-layer protocol negotiation. It serves HTTP/2 on
+a connection that selects `h2`, and HTTP/1.1 on one that selects `http/1.1` or
+negotiates no protocol. A WebSocket opens over HTTP/1.1 only, and the
+listener's HTTP/2 settings do not announce the extended CONNECT protocol. An
+HTTP/2 connection that has had no open request for 120 seconds, counted from
+the client's connection preface or from the end of its last open request,
+receives `GOAWAY` with `NO_ERROR` and is closed, and one that selects `h2` and
+sends no preface is closed within 120 seconds of its acceptance. The limit ends
+no open request and no open WebSocket. The limit is adopted with the offer
+because the listener's one time limit, for a request header, does not apply to
+HTTP/2 in the pinned Go, so an offer alone would leave a stalled HTTP/2
+connection open without end (finding F-86). The 120 seconds are the draft's
+choice, which no measurement fixes; the question said so, and the maintainer
+named no other value.
+
+AL-15b adds one paragraph to REQ-04-177 and two sentences to AC-704, for
+HTTP/1.1. The listener closes a connection whose first request header is not
+complete 5 seconds after the TLS handshake. After a response it closes a
+connection on which no WebSocket is open when 120 seconds pass without the
+first four bytes of a further request, and when the header of a further request
+is not complete 5 seconds after those bytes. The part was found while the unit
+was drafted. The listener applies the 5 seconds today and no adopted sentence
+said so, and Go has one idle setting for both protocols, so the build of AL-15a
+also ends an idle HTTP/1.1 connection, which the product keeps without limit
+today (finding F-89).
+
+Three passages differ from the draft. The recheck made before the unit was
+applied changed them, and the question showed the maintainer the new words. The
+draft's criterion ended with a WebSocket that is silent for longer than the
+limit and stays open. Core 01 REQ-01-276 has the server consider a
+collaboration connection dead after 45 seconds without an inbound frame, and
+Core 04 AC-131 closes it then, so no WebSocket of the product stays open
+through 120 seconds of silence; AC-704 has "a WebSocket whose client answers
+each ping stays open for longer than the limit". The draft's HTTP/1.1 paragraph
+closed "a connection when 120 seconds pass after a response without the first
+bytes of a further request". A WebSocket's opening handshake ends with a
+response, and the connection then carries no further request, so the sentence
+now excepts a connection on which a WebSocket is open. The draft counted the 5
+seconds of a later request header from "its first bytes". Run in scratch on the
+day of adoption, against the listener's code with both limits shortened, a
+connection that sent two or three bytes of a further request was closed by the
+idle limit, and one that sent four bytes by the header limit counted from them,
+as the pinned Go's source has it. The paragraph says "the first four bytes".
+
+Read beside the unit before it was applied. Core 04 §12.3.5 already binds
+"Application network listeners, including inherited network listeners and the
+proxy-to-application hop" to the TLS policy of REQ-04-163, in a paragraph
+without an identifier, and REQ-04-177 takes its subject from that paragraph;
+the product opens one such listener, for both server profiles. Core 01
+REQ-01-533 and Core 04 REQ-04-078 speak of an HTTP listener and a WebSocket
+listener, and the Extensions NLSpec says of the `http` and `websocket` members
+of its listener activation plan that they "identify activation gates, not
+physical listeners"; REQ-04-177 binds the one network listener that carries
+both. Core 01 REQ-01-708 leaves a request that is not a valid opening handshake
+of RFC 6455 to the WebSocket transport, and REQ-04-163 admits SHA-1 for that
+handshake's response alone (AC-658); the handshake is an HTTP/1.1 exchange, and
+REQ-04-177 keeps the WebSocket there. REQ-04-163's network transport row does
+not change: the offer is an extension of the TLS 1.3 handshake and selects no
+suite, group or version. Core 04 REQ-04-146a, which stops admitting new
+connections at a stop request, does not change; finding F-89 holds what was run
+of a stop with the offer. The Testing Harness NLSpec's "application-facing
+listeners MUST require TLS 1.3" does not change. A search of the 37 tracked
+Markdown files under `docs` outside the handoff trackers, the archive, the
+research notes and the UI digest found no adopted sentence that rests on a
+feature HTTP/2 lacks: none names a `Connection`, `Upgrade`, `Keep-Alive`,
+`Transfer-Encoding` or `Sec-WebSocket` header, a `101` response, a hop-by-hop
+header or a reason phrase.
+
+Limits and effects stand beside the adoption. Two changes come with the offer
+and are in no adopted sentence. A client that offers application protocols and
+neither `h2` nor `http/1.1` fails the handshake, where today the listener
+ignores the offer and serves HTTP/1.1. And a client's request on an idle
+HTTP/1.1 connection can meet the listener's close of it. With a proxy in front
+of the application, the browser's protocol is the proxy's choice, and
+REQ-04-177 binds the hop from the proxy to the application. Neither protocol's
+limits cover a request body that stalls after its header, a header block left
+unfinished while another request is open on the same HTTP/2 connection, or the
+number of connections; these are as today. The two values are constants of the
+requirement, and no deployment-configuration key sets them. RFC 7301, RFC 9113
+and RFC 8441 are cited by number for the protocol negotiation, for HTTP/2 and
+for the extended CONNECT protocol; their text was not read again for this
+adoption, and what the pinned Go does was read in its source and run (findings
+F-86 and F-89). The product does not meet REQ-04-177 at adoption: its listener
+offers no application protocol and sets no idle limit, and it applies the 5
+seconds to a request header. Workstream WS-17 of the tracker builds the offer,
+the limit and the test of AC-704; it is not started.
+
+The unit adds one requirement, with the trailer `Profiles: base` and
+`Verified by: AC-704`, and one criterion with the claim `base`. It replaces no
+adopted sentence, so no ledger row gains a later-records entry. Core 04 carries
+no version, and no typed contract changes. In the main checkout, beside another
+session's pending text, the documentation lint counts 1646 requirements, 712
+criteria and 11711 requirement and criterion pairs, one more of each than
+before the unit, with no finding. It wrote the Appendix F rows that follow from
+the trailer and the claim: one new row in §F.4, one new row and the row of
+AC-231 in §F.5, and the seven claim rows of §F.6.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -5840,6 +5956,7 @@ records are in §J.1 or in the document the row names.
 | Cross-owner residual gaps WB-2 | 2026-12-28 | Maintainer instruction "Do step 1, then stop: Adopt unit WB-2 (the 404 for an unregistered view in the path), then change the five view-scoped routes" and answers "Reword the row (Recommended)" and "All six, as drafted (Recommended)" | Core 01 REQ-01-707 (WB-2a): two sentences added after the sentence on `uuid` parameters; a `view_schema_id` path parameter accepts only the identifier of a standardized current-profile view schema, and its not-found response is `404` `view_schema_not_found` with empty details on every operation that carries it, the discovery read included. Core 01 §3.3.6.2 (WB-2b): the row of `unknown_view_schema` in the `invalid_mutation_payload` table is narrowed to an identifier that the request body carries. Core 04 AC-617 (WB-2c): one line added on the five view-scoped routes. Core 01 §3.3.6.1 (WB-2d): the row of `view_schema_not_found` names any request path, names REQ-01-707 beside REQ-01-032 and gains AC-614 and AC-617. No requirement or acceptance-criterion identifier, heading, requirement or criterion trailer, typed contract or document version changes, and no code changes with the adoption; the typed contracts and the code follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name WB-2. | None |
 | Cross-owner residual gaps DB-1 | 2026-12-28 | Maintainer answers "Reworded, nine indexes (Recommended)", "Authorize one migration (Recommended)" and "Leave and record (Recommended)" | Core 01 §2.1A (DB-1): one sentence added to the foreign-key paragraph; source generation rejects a non-partial B-tree index without included columns whose keys are all plain columns in ascending order with nulls last and equal, in declared order, the key columns of a unique or primary-key constraint of the same table. Nine indexes of seven owners meet the sentence at head; one appended migration that drops them is authorized, and ten indexes that are a strict leading part of a longer index stay. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no code changes with the adoption; the migration and the generator rule follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name DB-1. | None |
 | Cross-owner residual gaps TH-1 | 2026-12-28 | Maintainer answer "State today's scope (Recommended)" to the question which form of the unit is adopted | Testing Harness NLSpec, which carries no document version: two sentences added to the second paragraph of the section "SQL architecture analysis completeness", the first marked with the date and TH-1. A `sql_table_access` rule that declares test grants binds the test-support files inside its scan scope, under those grants; a rule that declares none binds production source only; Go test files are outside every such rule. The drafted form, which bound Go test files, was not adopted: the checker's parser refuses 37 test files and does not resolve the SQL of 227 more. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no rule reports anything new; the checker's selection by declared test grants and exact-package test grants follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name TH-1. | None |
+| Report builder authoring libraries AL-15 | 2026-12-28 | Maintainer instruction "WS-S: adopt AL-15a (HTTP/2 offer), with or without AL-15b (HTTP/1.1 limits)", and the answer "Both parts, corrected (Recommended)" to the question whether AL-15b is adopted with it | Core 04 REQ-04-177, new, in §12.3.5 after the paragraph on the application's certificate and key files. Core 04 AC-704, new, at the end of §9.1A. AL-15a: an application network listener offers `h2` and `http/1.1` through TLS application-layer protocol negotiation and serves HTTP/2 or HTTP/1.1 as selected; a WebSocket opens over HTTP/1.1 only; an HTTP/2 connection with no open request for 120 seconds receives `GOAWAY` with `NO_ERROR` and is closed. AL-15b: over HTTP/1.1 a first request header has 5 seconds from the TLS handshake, and after a response a connection without an open WebSocket is closed when 120 seconds pass without the first four bytes of a further request, or when that request's header is not complete 5 seconds after them. Three passages differ from the draft in section 7.16 of the tracker, as the record says. Trailer `Profiles: base`, `Verified by: AC-704`; claim `base`. The listener does not meet REQ-04-177 at adoption; the tracker's workstream WS-17 builds it. The record is the "adopts part AL-15a" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

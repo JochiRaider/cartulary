@@ -60,9 +60,12 @@ requirement. Its measurements say what
 the check costs on a slow link (F-77 to F-83, D-62 to D-64, K-49 and
 K-54 to K-58). K-54 was answered on 2026-12-28: the maintainer chose to
 examine an offer of HTTP/2 by the server, and to leave the fonts as
-they are. The examination is F-84 to F-89; its unit, AL-15, is
-drafted in section 7.16 and not adopted, and nothing is built (D-65 to
-D-67, K-59, WS-17). A browser row of Recovery failed on `main` from
+they are. The examination is F-84 to F-89. Its unit, AL-15, was adopted
+on 2026-12-28 in both parts as Core 04 REQ-04-177 and AC-704, with
+three passages corrected by the recheck made before it was applied
+(section 7.16, F-91, F-92, D-69), and is committed on `main`. Nothing
+is built: WS-17 waits on no unit and is not started (D-65 to D-67,
+K-59). A browser row of Recovery failed on `main` from
 WS-8's merge until 2026-12-28, in a fixture this plan did not update
 (F-90, K-61). The repair is commit `af5eb6585` (D-68), on `main` by
 fast-forward the same day; the row passes on that commit's tree, run
@@ -1532,6 +1535,51 @@ gap.
   given no incident bundle, so of the three rows of `restore.spec.ts`
   only this one runs the seed; the two `ir_` rows do not. The repair
   is D-68.
+- **F-91. No WebSocket of the product stays open through 120 seconds
+  of silence.** Class: defect in AL-15's draft, found on 2026-12-28 by
+  the recheck made before the unit was applied; read. The draft's
+  criterion ended "a WebSocket that is silent for longer than the
+  limit stays open". Core 01 REQ-01-276 has the server consider a
+  collaboration connection dead after 45 seconds without an inbound
+  frame, and Core 04 AC-131 closes it then. The collaboration stream
+  is the product's only WebSocket, so the case could not be shown on
+  the product without breaking REQ-01-276. The scratch run of F-89
+  kept a WebSocket silent for twice its shortened limit through
+  `ws.Accept` alone, without the collaboration layer and its
+  heartbeat, which is why the case passed there. The draft's sweep
+  said "No adopted sentence limits a connection"; these two limit a
+  WebSocket by its heartbeat, and the sweep did not find them. The
+  adopted sentence names a WebSocket whose client answers each ping
+  (D-69).
+- **F-92. AL-15b's draft read as closing an open WebSocket, and
+  counted a later request header from the wrong byte.** Class: defect
+  in AL-15's draft, found on 2026-12-28 by the same recheck; read, and
+  run in scratch where it says so.
+  - The draft's paragraph closed "a connection when 120 seconds pass
+    after a response without the first bytes of a further request". A
+    WebSocket's opening handshake ends with a response, and the
+    connection then carries no further request. By its words the
+    sentence closed a WebSocket 120 seconds after it opened, against
+    the requirement's own "The limit MUST NOT end an open request or
+    an open WebSocket". Go does not do that: a connection handed to
+    the WebSocket has its deadlines cleared (`hijackLocked` in
+    `net/http/server.go`, read; F-89's silent WebSocket, run).
+  - The draft counted the 5 seconds of a later request header from
+    "its first bytes". Read in the pinned Go: between two requests the
+    server waits under the idle limit until four bytes can be read,
+    and only then sets the header limit. Run against the product's
+    `Serve` through F-89's overlay, with the header limit at 1 second
+    and the idle limit at 3 seconds, the first request answered and
+    the later bytes sent 500 ms after the answer. Two bytes, and three
+    bytes: closed 3,001 ms after the answer, by the idle limit. Four
+    bytes: answered `400` and closed 1,000 ms after them. Half a
+    header: closed 1,000 ms after it. Half a header sent 2,500 ms
+    after the answer: closed 1,000 ms after it, 3,501 ms after the
+    answer, so the header limit runs past the idle limit.
+  - The adopted paragraph excepts a connection on which a WebSocket is
+    open and says "the first four bytes"; the criterion gains the case
+    of half a later header (D-69). The scratch test is not in the
+    tree.
 
 ## 5. Gap register
 
@@ -3587,6 +3635,16 @@ changes it.
   no import boundary moves. Commit `af5eb6585`, one file, built on the
   branch `rb-authoring-k61-recovery-fixture` and on `main` by
   fast-forward the same day.
+- **D-69.** AL-15 is adopted in both parts, in a corrected form. The
+  maintainer's instruction of 2026-12-28 ("WS-S: adopt AL-15a (HTTP/2
+  offer), with or without AL-15b (HTTP/1.1 limits)") adopts AL-15a.
+  Asked whether AL-15b is adopted with it, and shown the three
+  passages that F-91 and F-92 changed, the maintainer answered "Both
+  parts, corrected (Recommended)". The limit stays 120 seconds: the
+  question named it as the draft's choice, and no other value was
+  given. The text is Core 04 REQ-04-177 in §12.3.5 and AC-704 at the
+  end of §9.1A, and its record is in Appendix J. WS-17 builds it and
+  waits on no unit.
 
 ## 7. Specification units
 
@@ -3615,7 +3673,7 @@ and applied the same day (section 7.10).
 | AL-12 | Composition NLSpec | A new REQ-RC-108: a character with the Unicode property `Variation_Selector` is stored and not drawn, in slide text and in the text handed to Mermaid; Table 16-A gains a scenario. A minor version. | None | G-3 | Adopted as drafted and applied 2026-12-27; section 7.12 |
 | AL-13 | Core 04 | REQ-04-046e's sentence on what the frame receives names the deck font files the frame draws with (AL-13a) and, for each diagram, members of its block (AL-13b, second form; found on the way). AC-684 does not change. | None | G-3 (Q-12) | Adopted and applied 2026-12-27; section 7.13 |
 | AL-14 | Core 01 §1; Core 04 §9.1A | AL-14a: a new Core 01 requirement, REQ-01-722: every `2xx` and `304` answer for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` is answered `304`, and no `304` is given on a date. A new Core 04 criterion for it, AC-703. AL-14b: the root document carries `Cache-Control: no-cache`. | None since Q-13 was answered on 2026-12-28 | G-3 (Q-13) | Adopted 2026-12-28 in both parts and committed on `main`; section 7.15 |
-| AL-15 | Core 04 §12.3.5; Core 04 §9.1A | AL-15a: a new Core 04 requirement, REQ-04-177: an application listener offers `h2` and `http/1.1`, a WebSocket opens over HTTP/1.1 only, and an HTTP/2 connection that has had no open request for 120 seconds receives `GOAWAY` and is closed. A new Core 04 criterion for it, AC-704. AL-15b: the limits of HTTP/1.1, 5 seconds for a request header and 120 seconds between requests. | None since K-54 was answered on 2026-12-28 | K-54 | Drafted 2026-12-28, not adopted; section 7.16 |
+| AL-15 | Core 04 §12.3.5; Core 04 §9.1A | AL-15a: a new Core 04 requirement, REQ-04-177: an application listener offers `h2` and `http/1.1`, a WebSocket opens over HTTP/1.1 only, and an HTTP/2 connection that has had no open request for 120 seconds receives `GOAWAY` and is closed. A new Core 04 criterion for it, AC-704. AL-15b: the limits of HTTP/1.1, 5 seconds for a request header and 120 seconds between requests. | None since K-54 was answered on 2026-12-28 | K-54 | Adopted 2026-12-28 in both parts, three passages corrected (D-69): Core 04 REQ-04-177 and AC-704. Committed on `main`; section 7.16 |
 
 ### 7.1 How the drafts are written and checked
 
@@ -5511,7 +5569,10 @@ On adoption (2026-12-28):
 ### 7.16 AL-15, the protocols and idle connections of application listeners (K-54)
 
 Drafted on 2026-12-28, after K-54 was answered "Examine HTTP/2
-(Recommended)" (D-65). Nothing here is adopted. AL-15a is one new
+(Recommended)" (D-65), and adopted the same day in both parts as Core
+04 REQ-04-177 and AC-704, with the three passages under "The form
+adopted on 2026-12-28" in place of the draft's (D-69). The rest of
+this section is the draft as it was offered. AL-15a is one new
 requirement in Core 04 §12.3.5 and its criterion in §9.1A: what an
 application listener offers, and when it ends an HTTP/2 connection
 that carries no request. AL-15b is one paragraph more, for HTTP/1.1,
@@ -5674,6 +5735,43 @@ Proposed:
 > a connection whose request has been answered is closed when 120
 > seconds pass without a further request.
 
+#### The form adopted on 2026-12-28
+
+The recheck made before the unit was applied changed three passages
+(F-91, F-92). The maintainer was shown them in the question whether
+AL-15b is adopted with AL-15a and answered "Both parts, corrected
+(Recommended)" (D-69). Every other word of both parts is adopted as
+drafted above, and the three passages above that these replace are not
+adopted. The last sentence of the criterion:
+
+> A request that is answered later than the limit after it began
+> completes, and a WebSocket whose client answers each ping stays open
+> for longer than the limit.
+
+AL-15b's paragraph of the requirement:
+
+> Over HTTP/1.1 the listener MUST close a connection whose first
+> request header is not complete 5 seconds after the TLS handshake.
+> After a response it MUST close a connection on which no WebSocket is
+> open when 120 seconds pass without the first four bytes of a further
+> request, and when the header of a further request is not complete 5
+> seconds after those bytes.
+
+AL-15b's sentences of the criterion:
+
+> Over HTTP/1.1, a connection that sends nothing and one that sends
+> half a request header are closed 5 seconds after the handshake. A
+> connection whose request has been answered, and on which no
+> WebSocket is open, is closed when 120 seconds pass without a further
+> request, and 5 seconds after it sends half the header of a further
+> request.
+
+The notes and checks below are the draft's. The second note's "every
+case" was true of the draft's words; of the adopted words, the case of
+a WebSocket kept open by its heartbeat for longer than the limit is
+not run (F-91). The checks made when the unit was applied are in the
+entry of the adoption in section 12.
+
 #### Notes for the reader of the draft
 
 1. The value. 120 seconds is this draft's choice, and no measurement
@@ -5776,7 +5874,7 @@ Checks made, each run before its line was written:
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
 | WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | DONE 2026-12-28, on `main` since the merge `6a1bcda09`: commit `4cd3a1874` on `rb-authoring-ws16-static-file-answers`, above `6fbf2418a` (G-3, F-79 to F-83, D-63, D-64, section 12) |
-| WS-17 HTTP/2 offer | K-54 | AL-15, drafted and not adopted | TODO. The server's listener, for every route: owner `platform.httpruntime`, outside the builder (D-65, F-84 to F-86) |
+| WS-17 HTTP/2 offer | K-54 | None since AL-15 was adopted on 2026-12-28 (D-69) | TODO, not started. Builds Core 04 REQ-04-177 and the test of AC-704 in the server's listener, for every route: owner `platform.httpruntime`, outside the builder (D-65, F-84 to F-86, F-89, F-92) |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -5945,7 +6043,7 @@ image's contents, which is the reason to ask.
 | K-56. `main` moved after WS-16's branch point. | `main` is at `76f7a3ceb`, two commits above the branch point: `357f795a2` (other-surfaces WS-29 part B: 332 files, no Go file, two test family files and the render index among them) and a tracker of that thread. WS-16's branch is cut at `6fbf2418a`. The generated render index differs on both sides and is regenerated at the merge. | Closed 2026-12-28: merged as `6a1bcda09` at `76f7a3ceb`, with the render index regenerated. No file of WS-16 is in `main`'s two commits. |
 | K-57. The product's static file handler is proved without a browser row (F-83). | A fault that only a browser shows against the Go server would pass every row. The scratch runs of F-81 and F-82 and of the kept copy use the real handler and the built archive, and are not kept in the tree. | Open. A release check starts the image and asks for two files; it was not run for WS-16. |
 | K-58. `make frontend-fallow-static` reports an unused export on `main`. | `textLimit` in `apps/web/src/reportBuilder/model/deckEdits.ts` is exported and called only in its own file, since WS-8's commit `8a5920047`. Fallow runs in `ci` only, so `check` passes. Another session reported it on 2026-12-28; a search confirms it. | Open. WS-16 changes no web file and does not fix it; the fix is one word, at the maintainer's word. |
-| K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection that has sent no complete request header is closed after five seconds. One whose request has been answered is kept without limit today (F-89). | Open. AL-15 is drafted and names the limit, 120 seconds (section 7.16, F-89); it is not adopted, and WS-17 is not built without it. |
+| K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection that has sent no complete request header is closed after five seconds. One whose request has been answered is kept without limit today (F-89). | Open until WS-17 is built. AL-15, adopted on 2026-12-28 as Core 04 REQ-04-177, names the limit, 120 seconds (section 7.16, F-89, D-69). The product offers no HTTP/2 today, so no such connection exists meanwhile. |
 | K-60. The other-surfaces thread's part C changes the builder's fields. | From that thread on 2026-12-28, uncommitted in its worktree: the classes `rb-input`, `rb-select` and `rb-textarea` go, fields become the control layer's `TextField`, `TextArea` and `Select`, the frontend lint rejects a native `input`, `select` or `textarea`, and the Mermaid field's frame moves to the layer (its G-72), which changes the golden `report-builder-diagram-drawer-linux.png`. | Open until part C is on `main`. WS-9 and WS-10 are reread against `main` before they start. |
 | K-61. A browser row of Recovery failed on `main` from WS-8's merge until 2026-12-28 (F-90). | The fixture's deck was refused, so the row that captures a retained restore failed before its own assertions. The functional browser suite reported it; this plan's runs did not include the row. | Closed 2026-12-28: commit `af5eb6585` (D-68), on `main` by fast-forward the same day (section 12). The row fails on the tree before the commit and passes on the commit's tree, as do the package's own two rows and the 28 check rows the file reaches; the runs were in the worktree, not in the main checkout, which holds other sessions' pending work. The rule that keeps a later change of form from the same miss is in section 9. |
 
@@ -7436,4 +7534,84 @@ lockfile holds 1.18.0.
   and K-61 record, and fast-forward main to it").
   Next, at the maintainer's word: adopt AL-15a, with or without
   AL-15b; the decision that K-58 names. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, AL-15 adopted in both parts, corrected.** At the
+  maintainer's word ("WS-S: adopt AL-15a (HTTP/2 offer), with or
+  without AL-15b (HTTP/1.1 limits)") and the answer "Both parts,
+  corrected (Recommended)" (D-69).
+  The recheck. The saved rules for applying a unit were read whole.
+  `main` moved twice during the step, to `c6d2a6e34` (Network Flow
+  graph drawing) and to `9ef245566` (the cross-owner residual gaps and
+  their twelve units). The worktree was fast-forwarded each time, and
+  after the second the draft's script passed again: 53 checks, each
+  anchor once in Core 04, the numbers 177 and 704 free. Neither commit
+  changes a line on listeners, protocols or idle connections in the
+  specification, or the listener's code. Read: every passage on
+  listeners in Core 00, 01, 03 and 04 and in the Extensions, Network
+  Flow, Reference Pack and Testing Harness NLSpecs (34 in Core 04, 24
+  in the harness text); REQ-04-163 through its table and its
+  paragraphs on sign-in and S3; REQ-04-146a and AC-604 whole; Core
+  01's collaboration contract from REQ-01-253 to REQ-01-276. A search
+  of the 37 adopted files of the draft's sweep found no sentence that
+  rests on a feature HTTP/2 lacks. The recheck found F-91 and F-92,
+  and one scratch run of five cases settled F-92's second point.
+  Applied by a script that reads the unit's words from section 7.16
+  and the numbers from the file. Trial in the worktree against the
+  committed text: Core 04 written alone, the lint run, its counts and
+  the Appendix F lines read, both files reverted. In the main
+  checkout: a baseline lint that changed no file (1645 requirements,
+  711 criteria, 11710 pairs, no finding); the text staged over the
+  working copies and written with no Make or harness program running
+  there; the lint again, exit 0, with 1646, 712 and 11711 and no
+  finding. Core 04 gains 44 lines: REQ-04-177 in §12.3.5 after the
+  paragraph on the certificate and key files, and AC-704 at the end
+  of §9.1A. Appendix J gains 117: the record at the end of §J.1 and
+  one ledger row, after another session's pending records. The lint
+  wrote Appendix F: two new rows and eight rewritten (the rows of
+  REQ-04-177 and AC-704, AC-231's row and the seven claim rows).
+  Proved after the lint: Core 04 and Appendix J equal the staged
+  results, Appendix F equals the trial's, and of the Markdown files
+  under `docs` in the main checkout only these three changed.
+  State. Uncommitted in the main checkout: Core 04, Appendix F and
+  this unit's lines of Appendix J, beside another session's pending
+  edits to Design, the Extensions and Network Flow NLSpecs, Core 00
+  and Appendix J. This tracker's changes are uncommitted in the
+  worktree, on the branch `rb-authoring-k61-recovery-fixture` at
+  `9ef245566`. Until both are committed, Appendix J's record names a
+  section 7.16 that `main`'s tracker holds without the adopted form.
+  Not done: nothing is built, so the product does not meet
+  REQ-04-177 (WS-17, not started); AC-704's case of a WebSocket kept
+  open by its heartbeat for longer than the limit is not run; the
+  three RFCs the requirement cites by number were not read again;
+  nothing is committed or pushed.
+  Next, at the maintainer's word: commit the adopted text on `main`,
+  this unit's lines only, with this tracker's note; WS-17; the
+  decision that K-58 names. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, adopted AL-15 text committed on `main`.** At the
+  maintainer's word ("Commit the adopted AL-15 text on main (this
+  unit's lines only) and the tracker's note of it"). One commit on
+  `main`, above `9ef245566`, holds four files: Core 04, Appendix J and
+  Appendix F, each as the committed text plus this unit's lines, and
+  this tracker with the note of the adoption and this entry.
+  The tree of the commit was built in the worktree: the apply script
+  ran over the committed text with the same words, and
+  `make lint-markdown` wrote Appendix F there. On that tree the lint
+  counts 1646 requirements, 712 criteria and 11711 pairs, with no
+  finding, as it does in the main checkout: the other session's
+  pending text there adds no requirement.
+  Proved by a script before the commit: Core 04 and Appendix J in the
+  commit are the committed text plus exactly the lines that the apply
+  added to the main checkout's working files; the lint changed the
+  same eighteen lines of Appendix F in both checkouts; Core 04 and
+  Appendix F in the commit equal the main checkout's working files,
+  which hold no other pending line; and against the commit, the main
+  checkout's Appendix J differs by the same 355 added and 2 removed
+  lines as it differed from `main` before the unit was applied. Those
+  are another session's records, and they stay pending. The commit is
+  made from the index, so no working file of the three changes.
+  Not done: nothing is pushed. The listener does not meet REQ-04-177,
+  and WS-17 is not started.
+  Next, at the maintainer's word: WS-17; the decision that K-58 names.
+  Q-4 stays open.
   Checked with `make lint-markdown`.
