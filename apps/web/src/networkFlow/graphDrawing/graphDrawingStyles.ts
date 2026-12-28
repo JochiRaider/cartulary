@@ -1,0 +1,201 @@
+import { cartularyDesignTokenVars } from "@cartulary/ui-contracts";
+import type { BaseEdgeState, BaseGraphState, BaseNodeState } from "sigma/types";
+import {
+  graphDrawingLabelPadding,
+  graphDrawingLabelTextSize,
+  graphDrawingRingReach,
+} from "./graphDrawingLabels";
+import type { GraphDrawingScale } from "./graphDrawingScale";
+
+const token = cartularyDesignTokenVars;
+
+/** What the drawing keeps for each mark, and what the styles read. */
+export type GraphDrawingVertexMark = {
+  x: number;
+  y: number;
+  /** Its flow count, and the diameter that count gives it, in CSS px. */
+  flowCount: number;
+  diameter: number;
+  label: string;
+};
+export type GraphDrawingLineMark = {
+  /** The width its row count gives it, in CSS px. */
+  width: number;
+  directed: boolean;
+};
+/** How a vertex's label is shown: not at all, or above the other labels. */
+export type GraphDrawingLabelState = "none" | "placed" | "pointed";
+export const graphDrawingVertexState = {
+  selected: false as boolean,
+  joined: false as boolean,
+  label: "none" as GraphDrawingLabelState,
+};
+export const graphDrawingLineState = {
+  selected: false as boolean,
+  joined: false as boolean,
+};
+/** Whether the drawing shows a selection, which mutes the marks not joined to it. */
+export const graphDrawingViewState = { selection: false as boolean };
+
+type VertexState = typeof graphDrawingVertexState & BaseNodeState;
+type LineState = typeof graphDrawingLineState & BaseEdgeState;
+type ViewState = typeof graphDrawingViewState & BaseGraphState;
+
+/**
+ * The order marks and labels are painted in, the first beneath the rest.
+ * Muted marks lie beneath every other mark, labels above the marks at rest,
+ * and the selected and the pointed-at vertex above the labels, so that no
+ * label covers a ring.
+ */
+export const graphDrawingLayers = [
+  "mutedEdges",
+  "mutedNodes",
+  "edges",
+  "topEdges",
+  "nodes",
+  "labels",
+  "pointedLabels",
+  "topNodes",
+] as const;
+
+const selectedLineExtra = 2;
+const ringWidth = 2;
+
+/**
+ * The library's sizes are not drawn sizes. It draws a line at half its size
+ * and a vertex one smoothing pixel of the screen short of twice its size; it
+ * places a ring and a label from the vertex's size, not from its drawn edge,
+ * and draws the ring a quarter pixel thinner than its border width. The
+ * browser rows measure what is drawn.
+ */
+export function graphDrawingSizes(pixelRatio: number) {
+  const smoothing = 0.5 / pixelRatio;
+  return {
+    line: (width: number) => 2 * width,
+    vertex: (diameter: number) => diameter / 2 + smoothing,
+    ringReach: graphDrawingRingReach - smoothing,
+    ringWidth: ringWidth + 0.25,
+  };
+}
+
+const metadata = {
+  size: Number.parseFloat(token["--ct-typography-metadata-fontSize"]),
+  weight: token["--ct-typography-metadata-fontWeight"],
+  family: token["--ct-typography-metadata-fontFamily"],
+};
+/** A label's font, as the browser's font loading and text measuring take it. */
+export const graphDrawingLabelFont = `${metadata.weight} ${metadata.size}px ${metadata.family}`;
+
+/**
+ * Every mark's appearance (Design §13.1) for one result's scale, as values
+ * of the mark and of its state. The library's own defaults are replaced
+ * whole: every color it is given is a token's.
+ */
+export function graphDrawingStyles(
+  scale: GraphDrawingScale,
+  pixelRatio: number,
+) {
+  const sizes = graphDrawingSizes(pixelRatio);
+  const ink = token["--ct-colors-ink"];
+  const surface = token["--ct-colors-surface-1"];
+  /** Neither selected nor joined to the selection the drawing shows. */
+  const muted = (
+    state: { readonly selected: boolean; readonly joined: boolean },
+    view: ViewState,
+  ) => view.selection && !state.selected && !state.joined;
+  const raised = (state: VertexState | LineState) =>
+    state.selected || state.isHovered;
+  return {
+    stage: { background: surface },
+    nodes: {
+      x: { attribute: "x" },
+      y: { attribute: "y" },
+      // The mark under the pointer changes color only, so that it does not
+      // move from under the pointer.
+      size: (
+        mark: GraphDrawingVertexMark,
+        state: VertexState,
+        view: ViewState,
+      ) => sizes.vertex(muted(state, view) ? scale.vertexLeast : mark.diameter),
+      color: (
+        _: GraphDrawingVertexMark,
+        state: VertexState,
+        view: ViewState,
+      ) =>
+        raised(state)
+          ? ink
+          : token[
+              muted(state, view)
+                ? "--ct-colors-ink-tertiary"
+                : "--ct-colors-ink-muted"
+            ],
+      depth: (
+        _: GraphDrawingVertexMark,
+        state: VertexState,
+        view: ViewState,
+      ) =>
+        raised(state)
+          ? ("topNodes" as const)
+          : muted(state, view)
+            ? ("mutedNodes" as const)
+            : ("nodes" as const),
+      label: { attribute: "label" },
+      labelVisibility: (_: GraphDrawingVertexMark, state: VertexState) =>
+        state.label === "none" ? ("hidden" as const) : ("visible" as const),
+      labelDepth: (_: GraphDrawingVertexMark, state: VertexState) =>
+        state.label === "pointed"
+          ? ("pointedLabels" as const)
+          : ("labels" as const),
+      labelPosition: "right" as const,
+      labelColor: ink,
+      labelSize: graphDrawingLabelTextSize,
+      labelFont: `${metadata.weight} ${metadata.family}`,
+      labelBackgroundColor: surface,
+      labelBackgroundPadding: graphDrawingLabelPadding,
+      // The ring of a selected vertex.
+      backdropVisibility: (_: GraphDrawingVertexMark, state: VertexState) =>
+        state.selected ? ("visible" as const) : ("hidden" as const),
+      backdropArea: "node" as const,
+      backdropColor: surface,
+      backdropBorderColor: ink,
+      backdropBorderWidth: sizes.ringWidth,
+      backdropPadding: sizes.ringReach,
+      backdropCornerRadius: 0,
+      backdropShadowBlur: 0,
+      backdropShadowColor: surface,
+    },
+    edges: {
+      size: (mark: GraphDrawingLineMark, state: LineState, view: ViewState) =>
+        sizes.line(
+          muted(state, view)
+            ? scale.lineLeast
+            : mark.width + (state.selected ? selectedLineExtra : 0),
+        ),
+      color: (_: GraphDrawingLineMark, state: LineState, view: ViewState) =>
+        raised(state)
+          ? ink
+          : token[
+              muted(state, view)
+                ? "--ct-colors-ink-tertiary"
+                : "--ct-colors-ink-subtle"
+            ],
+      // A faint line is painted in full while it is selected, pointed at or
+      // joined to the selection.
+      opacity: (_: GraphDrawingLineMark, state: LineState) =>
+        raised(state) || state.joined ? 1 : scale.lineOpacity,
+      head: (mark: GraphDrawingLineMark) =>
+        mark.directed ? ("arrow" as const) : ("none" as const),
+      // A line shows no label; the color the library would give one is
+      // replaced with the others.
+      labelColor: ink,
+      parallelPath: "curved",
+      selfLoopPath: "loop",
+      depth: (_: GraphDrawingLineMark, state: LineState, view: ViewState) =>
+        raised(state)
+          ? ("topEdges" as const)
+          : muted(state, view)
+            ? ("mutedEdges" as const)
+            : ("edges" as const),
+    },
+  };
+}

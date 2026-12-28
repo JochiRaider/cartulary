@@ -11,9 +11,14 @@ import { expectVisibleFocus } from "./support/accessibility/keyboard";
 import {
   type DrawnMarks,
   type DrawnPoint,
+  type DrawnVertex,
   drawnMarks,
   graphDrawingRegion,
+  pointAtDrawing,
+  pointerSpot,
   pressDrawing,
+  pressDrawingAt,
+  restPointer,
 } from "./support/extensions/network_flow_activity/drawing";
 import {
   importNetworkFlowCSV,
@@ -26,14 +31,21 @@ const drawingCode = /\/assets\/GraphDrawingSurface-[^/]+\.js$/u;
 const layoutWorker = /\/assets\/graphDrawingLayout\.worker-[^/]+\.js$/u;
 const header =
   "Start Time,End Time,Source IP,Destination IP,Source Port,Destination Port,Protocol,Bytes,Packets";
+const flowBetween = (
+  hour: number,
+  minute: number,
+  source: string,
+  destination: string,
+  port: number,
+) =>
+  `2026-07-10T0${hour}:${String(minute).padStart(2, "0")}:00Z,2026-07-10T0${hour}:${String(minute + 1).padStart(2, "0")}:00Z,${source},${destination},50000,${port},6,10,1`;
 const flow = (
   hour: number,
   minute: number,
   from: number,
   to: number,
   port: number,
-) =>
-  `2026-07-10T0${hour}:${String(minute).padStart(2, "0")}:00Z,2026-07-10T0${hour}:${String(minute + 1).padStart(2, "0")}:00Z,10.0.0.${from},10.0.0.${to},50000,${port},6,10,1`;
+) => flowBetween(hour, minute, `10.0.0.${from}`, `10.0.0.${to}`, port);
 
 /**
  * Four endpoints in a chain. 10.0.0.1 reaches 10.0.0.2 on two ports, so that
@@ -94,19 +106,80 @@ const near = (a: DrawnPoint, b: DrawnPoint, by: number) =>
   Math.hypot(a.x - b.x, a.y - b.y) <= by;
 const sameMarks = (a: DrawnMarks, b: DrawnMarks) =>
   a.vertices.length === b.vertices.length &&
-  a.selectedPixels === b.selectedPixels &&
   a.vertices.every((at, index) => {
     const other = b.vertices[index];
-    return other !== undefined && near(at, other, 0.75);
+    return (
+      other !== undefined &&
+      near(at, other, 0.75) &&
+      (at.ring === null) === (other.ring === null)
+    );
   });
+/** The vertex drawn at a point. */
+function vertexAt(marks: DrawnMarks, point: DrawnPoint): DrawnVertex {
+  const found = marks.vertices.find((vertex) => near(vertex, point, 3));
+  if (!found) throw new Error("No vertex is drawn at the point");
+  return found;
+}
+/** The vertex drawn with a ring, which is the selected one. */
+const ringed = (marks: DrawnMarks) =>
+  marks.vertices.find((vertex) => vertex.ring !== null);
+const allAtRest = (marks: DrawnMarks) =>
+  marks.vertices.every(
+    (vertex) => vertex.paint === "resting" && vertex.ring === null,
+  );
 
-/** The drawing once it shows `count` vertices and has stopped moving. */
-async function settledMarks(page: Page, count: number): Promise<DrawnMarks> {
-  let current = await drawnMarks(page);
+/**
+ * The sizes Design §13.1 gives the marks of a result that draws at most
+ * 1,000 lines, from the counts the server's result holds.
+ */
+function sizesOf(graph: Awaited<ReturnType<typeof openGraph>>["graph"]) {
+  const { vertices, edges } = graph.graph_projection_result;
+  const count = (properties: Record<string, unknown>) =>
+    Number(properties.flow_row_count);
+  const endpoint = new Map(
+    vertices.map((vertex) => [
+      vertex.vertex_id,
+      String(vertex.properties.endpoint_value),
+    ]),
+  );
+  const flows = new Map(
+    vertices.map((vertex) => [
+      String(vertex.properties.endpoint_value),
+      count(vertex.properties),
+    ]),
+  );
+  // Every edge of these rows runs from its source to its destination, so a
+  // line is the edges of one ordered pair of endpoints.
+  const rows = new Map<string, number>();
+  for (const edge of edges) {
+    const pair = `${endpoint.get(edge.src_vertex_id)} ${endpoint.get(edge.dst_vertex_id)}`;
+    rows.set(pair, (rows.get(pair) ?? 0) + count(edge.properties));
+  }
+  const greatestFlows = Math.max(...flows.values());
+  const greatestRows = Math.max(...rows.values());
+  return {
+    flows,
+    diameter: (of: string) =>
+      6 + 22 * Math.sqrt((flows.get(of) ?? 0) / greatestFlows),
+    width: (from: string, to: string) =>
+      1 + 5 * Math.sqrt((rows.get(`${from} ${to}`) ?? 0) / greatestRows),
+  };
+}
+
+/**
+ * The drawing once it shows `count` vertices and has stopped moving. With
+ * `least`, the vertices counted are those at least that many CSS px across.
+ */
+async function settledMarks(
+  page: Page,
+  count: number,
+  least?: number,
+): Promise<DrawnMarks> {
+  let current = await drawnMarks(page, [], least);
   await expect
     .poll(async () => {
       const previous = current;
-      current = await drawnMarks(page);
+      current = await drawnMarks(page, [], least);
       return current.vertices.length === count && sameMarks(previous, current);
     })
     .toBe(true);
@@ -125,8 +198,8 @@ async function pressVertex(page: Page, at: DrawnPoint): Promise<string> {
   await pressDrawing(page, at);
   await expect
     .poll(async () => {
-      const { selected } = await drawnMarks(page);
-      return selected !== null && near(selected, at, 3);
+      const selected = ringed(await drawnMarks(page));
+      return selected !== undefined && near(selected, at, 3);
     })
     .toBe(true);
   const named = /Selected: vertex (\S+)\. /u.exec(await description(page));
@@ -203,12 +276,10 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
   expect(assets.some((path) => drawingCode.test(path))).toBe(true);
   expect(graph.graph_projection_result.vertices).toHaveLength(4);
   expect(graph.graph_projection_result.edges).toHaveLength(4);
+  const sizes = sizesOf(graph);
   const resting = await settledMarks(page, 4);
-  expect(resting.selectedPixels).toBe(0);
+  expect(allAtRest(resting)).toBe(true);
   expect(resting.linePixels).toBeGreaterThan(0);
-  // A vertex is a filled circle 6 CSS px across.
-  expect(resting.vertexDiameter).toBeGreaterThan(5.5);
-  expect(resting.vertexDiameter).toBeLessThan(6.5);
   expect(await description(page)).toBe(
     "4 vertices and 4 edges drawn. Lists holds the same objects.",
   );
@@ -253,20 +324,29 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
   // The selection made in the drawing is the selection of the lists.
   await pressVertex(page, at(positions, "10.0.0.3"));
   // Its shape keeps its size and gains a ring 2 CSS px wide at a 2 CSS px gap.
-  const ringed = (await settledMarks(page, 4)).selectedVertex;
-  expect(ringed?.painted).toBeGreaterThan(9.4);
-  expect(ringed?.painted).toBeLessThan(10.6);
-  expect(ringed?.outer).toBeGreaterThanOrEqual(13);
-  expect(ringed?.outer).toBeLessThanOrEqual(15);
-  const third = graph.vertex_selectors.find(
+  const third = vertexAt(
+    await settledMarks(page, 4),
+    at(positions, "10.0.0.3"),
+  );
+  expect(third.paint).toBe("raised");
+  expect(Math.abs(third.diameter - sizes.diameter("10.0.0.3"))).toBeLessThan(
+    0.8,
+  );
+  expect(third.ring?.gap).toBeGreaterThan(1.3);
+  expect(third.ring?.gap).toBeLessThan(2.7);
+  expect(third.ring?.width).toBeGreaterThan(1.4);
+  expect(third.ring?.width).toBeLessThan(2.6);
+  const thirdVertex = graph.vertex_selectors.find(
     (entry) => entry.selector.endpoint_value === "10.0.0.3",
   );
-  if (!third) throw new Error("Missing server vertex");
+  if (!thirdVertex) throw new Error("Missing server vertex");
   await tab(page, "lists").click();
   await expect(region).toHaveCount(0);
   await expect(
     page
-      .getByTestId(networkAnalysisVertexTestId(third.selector.source_vertex_id))
+      .getByTestId(
+        networkAnalysisVertexTestId(thirdVertex.selector.source_vertex_id),
+      )
       .getByRole("button", { name: /^Select vertex/u }),
   ).toHaveAttribute("aria-pressed", "true");
 
@@ -287,38 +367,30 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
   await expect(region).toBeVisible();
   const withEdge = await settledMarks(page, 4);
   expect(await description(page)).toContain("Selected: edge ");
-  if (!withEdge.selected) throw new Error("The drawing shows no selection");
-  expect(
-    near(
-      withEdge.selected,
-      midpoint(at(positions, "10.0.0.3"), at(positions, "10.0.0.4")),
-      3,
-    ),
-  ).toBe(true);
   for (const [endpoint, point] of positions)
     expect(
       withEdge.vertices.some((mark) => near(mark, point, 1)),
       `${endpoint} kept its position`,
     ).toBe(true);
-  // A line is 1 CSS px wide, and the selected line 2 CSS px wider.
-  const [selectedWidth, restingWidth] = (
+  // The selected line is drawn raised and 2 CSS px wider than its row count
+  // makes it. A line the selection leaves out is 1 CSS px wide.
+  const drawn = (endpoint: string) =>
+    vertexAt(withEdge, at(positions, endpoint));
+  const [selectedLine, otherLine] = (
     await drawnMarks(page, [
-      {
-        from: at(positions, "10.0.0.3"),
-        to: at(positions, "10.0.0.4"),
-        selected: true,
-      },
-      {
-        from: at(positions, "10.0.0.2"),
-        to: at(positions, "10.0.0.3"),
-        selected: false,
-      },
+      { from: drawn("10.0.0.3"), to: drawn("10.0.0.4") },
+      { from: drawn("10.0.0.2"), to: drawn("10.0.0.3") },
     ])
-  ).lineWidths;
-  expect(selectedWidth).toBeGreaterThan(2.6);
-  expect(selectedWidth).toBeLessThan(3.4);
-  expect(restingWidth).toBeGreaterThan(0.8);
-  expect(restingWidth).toBeLessThan(1.2);
+  ).lines;
+  expect(selectedLine?.paint).toBe("raised");
+  expect(
+    Math.abs(
+      (selectedLine?.painted ?? 0) - (sizes.width("10.0.0.3", "10.0.0.4") + 2),
+    ),
+  ).toBeLessThan(0.5);
+  expect(otherLine?.paint).toBe("muted");
+  expect(otherLine?.painted).toBeGreaterThan(0.8);
+  expect(otherLine?.painted).toBeLessThan(1.2);
 
   // A line that stands for one edge selects that edge.
   const middleEdge = graph.edge_annotations.find(
@@ -360,15 +432,15 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
   expect(await description(page)).toContain("Selected: line ");
   // The line is drawn as selected while its edges are listed.
   const listed = await settledMarks(page, 4);
-  if (!listed.selected)
-    throw new Error("The listed line is not drawn selected");
-  expect(
-    near(
-      listed.selected,
-      midpoint(at(positions, "10.0.0.1"), at(positions, "10.0.0.2")),
-      3,
-    ),
-  ).toBe(true);
+  const [listedLine] = (
+    await drawnMarks(page, [
+      {
+        from: vertexAt(listed, at(positions, "10.0.0.1")),
+        to: vertexAt(listed, at(positions, "10.0.0.2")),
+      },
+    ])
+  ).lines;
+  expect(listedLine?.paint).toBe("raised");
   expect(requests).toHaveLength(issued);
 
   // Choosing a listed edge is that edge's selection.
@@ -392,10 +464,8 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
   const end = at(positions, "10.0.0.4");
   const inner = at(positions, "10.0.0.3");
   const rest = at(positions, "10.0.0.1");
-  const box = await region.boundingBox();
-  if (!box) throw new Error("The drawing's region has no box");
   const pressAt = async (point: DrawnPoint) => {
-    await page.mouse.click(box.x + point.x, box.y + point.y);
+    await pressDrawingAt(page, point);
     // Two frames: the panel has named the selection, and the library takes
     // the next press as a press of its own.
     await page.evaluate(
@@ -428,12 +498,14 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
     return answered / asked;
   };
   expect(await pressAt(rest)).toContain("vertex 10.0.0.1.");
-  // A vertex is 6 px across, so its hit area is a disc of radius 3 + 4.
+  // With the first vertex selected, the last is left out of the selection
+  // and is 6 px across, so its hit area is a disc of radius 3 + 4.
   const around = 11;
   const vertexArea =
     (await answering(end, around, "vertex 10.0.0.4.")) * Math.PI * around ** 2;
   const vertexReach = Math.sqrt(vertexArea / Math.PI) - 3;
-  // A line is 1 px wide, so its hit area is a band of half-width 0.5 + 4.
+  // The line to it is left out too and is 1 px wide, so its hit area is a
+  // band of half-width 0.5 + 4.
   expect(Math.hypot(end.x - inner.x, end.y - inner.y)).toBeGreaterThan(
     4 * around,
   );
@@ -457,7 +529,355 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
   await page.getByTestId(networkAnalysisTestId("contributor-close")).click();
   await expect(drawer).toHaveCount(0);
   await expect(region).toBeFocused();
-  expect((await settledMarks(page, 4)).selectedPixels).toBe(0);
+  expect(allAtRest(await settledMarks(page, 4))).toBe(true);
+});
+
+/**
+ * Six endpoints that each send to 10.0.0.1, in 36, 25, 16, 9, 4 and 1 flow
+ * rows, so every vertex has a flow count of its own and is known by its
+ * size, and every line a row count of its own.
+ */
+const starRows = [36, 25, 16, 9, 4, 1];
+const star = starRows.flatMap((rows, index) =>
+  Array.from({ length: rows }, (_, minute) =>
+    flow(0, minute, index + 2, 1, 443),
+  ),
+);
+
+test("Network Analysis sizes a drawing's marks by their counts, points its lines, labels its vertices and mutes what a selection leaves out", async ({
+  page,
+}) => {
+  const { graph } = await openGraph(page, "GNDRAWMARK", star);
+  const region = graphDrawingRegion(page);
+  await expect(region).toBeVisible();
+  const sizes = sizesOf(graph);
+  const hub = "10.0.0.1";
+  const leaves = starRows.map((_, index) => `10.0.0.${index + 2}`);
+  expect(sizes.flows).toEqual(
+    new Map<string, number>([
+      [hub, 91],
+      ...leaves.map((leaf, index): [string, number] => [
+        leaf,
+        starRows[index] ?? 0,
+      ]),
+    ]),
+  );
+  // The greatest count is the greatest size, and a quarter of a count is
+  // half of the span: a mark's area follows its count.
+  expect(sizes.diameter(hub)).toBe(28);
+  expect(sizes.width("10.0.0.2", hub)).toBe(6);
+  expect(sizes.width("10.0.0.5", hub)).toBe(3.5);
+  /** Each endpoint's vertex, the greatest flow count being the largest. */
+  const bySize = (marks: DrawnMarks, among: readonly string[]) => {
+    const largestFirst = [...marks.vertices].sort(
+      (a, b) => b.diameter - a.diameter,
+    );
+    return new Map(
+      among.map((endpoint, index) => {
+        const vertex = largestFirst[index];
+        if (!vertex) throw new Error(`No vertex is drawn for ${endpoint}`);
+        return [endpoint, vertex] as const;
+      }),
+    );
+  };
+  const drawn = (vertices: ReadonlyMap<string, DrawnVertex>, of: string) => {
+    const vertex = vertices.get(of);
+    if (!vertex) throw new Error(`No vertex is drawn for ${of}`);
+    return vertex;
+  };
+
+  // At rest every vertex has the diameter its flow count gives it.
+  const atRest = await settledMarks(page, 7);
+  expect(allAtRest(atRest)).toBe(true);
+  const resting = bySize(atRest, [hub, ...leaves]);
+  for (const [endpoint, vertex] of resting)
+    expect(
+      Math.abs(vertex.diameter - sizes.diameter(endpoint)),
+      `${endpoint} is ${vertex.diameter} across`,
+    ).toBeLessThan(0.8);
+  // The vertex of the greatest count shows its address before any other,
+  // and vertices this far apart nearly all show theirs.
+  expect(drawn(resting, hub).labelled).toBe(true);
+  expect(
+    atRest.vertices.filter((vertex) => vertex.labelled).length,
+  ).toBeGreaterThanOrEqual(4);
+
+  // Every line has the width its row count gives it, and an arrowhead at
+  // its second endpoint only. A label lies over the end of a line here and
+  // there; the lines are too many for it to lie over every end.
+  const toHub = (vertices: ReadonlyMap<string, DrawnVertex>) =>
+    leaves.map((leaf) => ({
+      from: drawn(vertices, leaf),
+      to: drawn(vertices, hub),
+    }));
+  const forward = (await drawnMarks(page, toHub(resting))).lines;
+  const backward = (
+    await drawnMarks(
+      page,
+      toHub(resting).map(({ from, to }) => ({ from: to, to: from })),
+    )
+  ).lines;
+  leaves.forEach((leaf, index) => {
+    const line = forward[index];
+    expect(line?.paint, leaf).toBe("resting");
+    expect(line?.strength, leaf).toBeGreaterThan(0.9);
+    expect(
+      Math.abs((line?.painted ?? 0) - sizes.width(leaf, hub)),
+      `${leaf}'s line is ${line?.painted} wide`,
+    ).toBeLessThan(0.5);
+  });
+  const heads = forward.flatMap((line) => line.head ?? []);
+  const tails = backward.flatMap((line) => line.head ?? []);
+  expect(heads.length).toBeGreaterThanOrEqual(2);
+  expect(tails.length).toBeGreaterThanOrEqual(2);
+  for (const head of heads) expect(head).toBeGreaterThan(1.6);
+  for (const tail of tails) expect(tail).toBeLessThan(1.3);
+
+  // The mark under the pointer is drawn raised, at the size it had.
+  const point = async (to: DrawnPoint) => {
+    await pointAtDrawing(page, to);
+    return await settledMarks(page, 7);
+  };
+  const least = drawn(resting, "10.0.0.7");
+  const pointed = vertexAt(await point(least), least);
+  expect(pointed.paint).toBe("raised");
+  expect(pointed.ring).toBeNull();
+  expect(pointed.labelled).toBe(true);
+  expect(Math.abs(pointed.diameter - least.diameter)).toBeLessThan(0.5);
+  const fourth = drawn(resting, "10.0.0.5");
+  const onLine = await point(midpoint(fourth, drawn(resting, hub)));
+  expect(allAtRest(onLine)).toBe(true);
+  const [pointedLine] = (
+    await drawnMarks(page, [
+      {
+        from: vertexAt(onLine, fourth),
+        to: vertexAt(onLine, drawn(resting, hub)),
+      },
+    ])
+  ).lines;
+  expect(pointedLine?.paint).toBe("raised");
+  expect(
+    Math.abs((pointedLine?.painted ?? 0) - sizes.width("10.0.0.5", hub)),
+  ).toBeLessThan(0.5);
+  // Both of that line's endpoints show their addresses.
+  expect(vertexAt(onLine, fourth).labelled).toBe(true);
+  expect(vertexAt(onLine, drawn(resting, hub)).labelled).toBe(true);
+  // Nothing stays raised once the pointer has left.
+  await restPointer(page);
+  await expect
+    .poll(async () => {
+      const marks = await drawnMarks(page, [
+        { from: fourth, to: drawn(resting, hub) },
+      ]);
+      return allAtRest(marks) && marks.lines[0]?.paint === "resting";
+    })
+    .toBe(true);
+
+  // A selected vertex keeps its size and gains its ring. Its line and the
+  // vertex at that line's other end keep their color and size; every other
+  // mark is muted, at the least diameter or width.
+  await pressDrawing(page, drawn(resting, "10.0.0.2"));
+  await expect(
+    page.getByTestId(networkAnalysisTestId("contributor-drawer")),
+  ).toBeVisible();
+  await expect
+    .poll(async () => ringed(await settledMarks(page, 7)) !== undefined)
+    .toBe(true);
+  const selected = await settledMarks(page, 7);
+  expect(await description(page)).toContain("Selected: vertex 10.0.0.2. ");
+  const raised = selected.vertices.filter((v) => v.paint === "raised");
+  const joined = selected.vertices.filter((v) => v.paint === "resting");
+  const muted = selected.vertices.filter((v) => v.paint === "muted");
+  expect([raised.length, joined.length, muted.length]).toEqual([1, 1, 5]);
+  const [chosen] = raised;
+  const [center] = joined;
+  if (!chosen || !center) throw new Error("No selection is drawn");
+  expect(chosen.ring).not.toBeNull();
+  expect(chosen.labelled).toBe(true);
+  expect(Math.abs(chosen.diameter - sizes.diameter("10.0.0.2"))).toBeLessThan(
+    0.8,
+  );
+  expect(Math.abs(center.diameter - sizes.diameter(hub))).toBeLessThan(0.8);
+  for (const vertex of muted) {
+    expect(vertex.diameter).toBeGreaterThan(5.4);
+    expect(vertex.diameter).toBeLessThan(6.8);
+  }
+  const [joinedLine, ...mutedLines] = (
+    await drawnMarks(page, [
+      { from: chosen, to: center },
+      ...muted.map((from) => ({ from, to: center })),
+    ])
+  ).lines;
+  expect(joinedLine?.paint).toBe("resting");
+  expect(
+    Math.abs((joinedLine?.painted ?? 0) - sizes.width("10.0.0.2", hub)),
+  ).toBeLessThan(0.5);
+  expect(mutedLines).toHaveLength(5);
+  for (const line of mutedLines) {
+    expect(line.paint).toBe("muted");
+    expect(line.painted).toBeGreaterThan(0.75);
+    expect(line.painted).toBeLessThan(1.25);
+  }
+});
+
+/**
+ * Two endpoints that each take one flow row from 500 others of their own,
+ * and fifty rows from the first to the second: 1,001 lines, one more than a
+ * drawing shows at full strength. The line between the two has the greatest
+ * row count, and the two have the greatest flow count.
+ */
+const twoHubs = [
+  ...Array.from({ length: 50 }, (_, minute) => flow(0, minute, 1, 2, 443)),
+  ...[1, 2].flatMap((hub) =>
+    Array.from({ length: 500 }, (_, index) =>
+      flowBetween(
+        1,
+        index % 59,
+        `10.${hub}.${Math.floor(index / 250)}.${(index % 250) + 1}`,
+        `10.0.0.${hub}`,
+        443,
+      ),
+    ),
+  ),
+];
+
+test("Network Analysis draws the lines of a drawing of more than 1,000 lines faint and thin, and whole where one is pointed at, selected or joined to the selection", async ({
+  page,
+}) => {
+  const { graph } = await openGraph(page, "GNDRAWFAINT", twoHubs);
+  expect(graph.graph_projection_result.vertices).toHaveLength(1002);
+  expect(graph.graph_projection_result.edges).toHaveLength(1001);
+  const region = graphDrawingRegion(page);
+  await expect(region).toBeVisible();
+  // Such a drawing's vertices run from 3 to 22 CSS px across. The two of
+  // the greatest count are the shapes at least half of that across: the
+  // others are under 4 CSS px, and a piece of the selected line that shows
+  // between two labels is 5.
+  const busiest = 11;
+  const hubs = async () => {
+    const marks = await settledMarks(page, 2, busiest);
+    const [first, second] = marks.vertices;
+    if (!first || !second) throw new Error("The two vertices are not drawn");
+    return { first, second };
+  };
+  const between = async () => {
+    const { first, second } = await hubs();
+    const [line] = (await drawnMarks(page, [{ from: first, to: second }]))
+      .lines;
+    if (!line) throw new Error("No line was read");
+    return { first, second, line };
+  };
+  // Its lines run from 1 to 3 CSS px wide at a quarter of their strength.
+  // The line of the greatest row count is 3 CSS px wide.
+  const width = (line: { painted: number; strength: number }) =>
+    line.painted / line.strength;
+  const atRest = await between();
+  for (const hub of [atRest.first, atRest.second]) {
+    expect(hub.paint).toBe("resting");
+    expect(Math.abs(hub.diameter - 22)).toBeLessThan(0.8);
+  }
+  expect(atRest.line.paint).toBe("resting");
+  expect(atRest.line.strength).toBeGreaterThan(0.2);
+  expect(atRest.line.strength).toBeLessThan(0.3);
+  expect(Math.abs(width(atRest.line) - 3)).toBeLessThan(0.5);
+
+  // A label hides no vertex as busy as its own. The leftmost vertex has
+  // others of its own count to its right, where its label would lie, so no
+  // text shows there at rest. The pointer on it is within reach of its
+  // closest neighbours too, and the library answers with one of them: that
+  // one is drawn raised, at its own size, with its label.
+  const smallest = 3;
+  const leastDiameter = 3 + 19 * Math.sqrt(1 / 550);
+  // How far from the pointer the center of the vertex that answers can be
+  // read: its drawn edge, its hit area beyond it, a cell of the picking
+  // image, and a pixel. The browser draws a canvas that lies at a fraction
+  // of a pixel on whole pixels, up to half of one from where the library
+  // takes the pointer to be, and a center is read to a quarter of one.
+  const reach = leastDiameter / 2 + 4 + pickingCell + 1;
+  const [outer] = (await drawnMarks(page, [], smallest)).vertices.filter(
+    (vertex) => vertex.paint === "resting",
+  );
+  if (!outer) throw new Error("No vertex is drawn");
+  expect(Math.abs(outer.diameter - leastDiameter)).toBeLessThan(0.6);
+  const spot = pointerSpot(outer);
+  const beside = async () =>
+    (await drawnMarks(page, [], smallest)).vertices.filter((vertex) =>
+      near(vertex, spot, reach),
+    );
+  expect((await beside()).some((vertex) => vertex.labelled)).toBe(false);
+  await pointAtDrawing(page, outer);
+  const underPointer = async () =>
+    (await beside()).find((vertex) => vertex.paint === "raised");
+  await expect.poll(async () => (await underPointer())?.labelled).toBe(true);
+  expect(
+    Math.abs(((await underPointer())?.diameter ?? 0) - leastDiameter),
+  ).toBeLessThan(0.6);
+  await restPointer(page);
+  await expect
+    .poll(async () =>
+      (await beside()).some(
+        (vertex) => vertex.paint === "raised" || vertex.labelled,
+      ),
+    )
+    .toBe(false);
+
+  // Pointed at, the line is drawn raised at its whole strength and its own
+  // width.
+  const middle = midpoint(atRest.first, atRest.second);
+  await pointAtDrawing(page, middle);
+  await expect.poll(async () => (await between()).line.paint).toBe("raised");
+  const pointed = await between();
+  expect(pointed.line.strength).toBeGreaterThan(0.9);
+  expect(Math.abs(width(pointed.line) - 3)).toBeLessThan(0.5);
+  expect(pointed.first.labelled).toBe(true);
+  expect(pointed.second.labelled).toBe(true);
+  await restPointer(page);
+  await expect
+    .poll(async () => (await between()).line.strength)
+    .toBeLessThan(0.3);
+
+  // Joined to a selected vertex, it keeps its color and width at its whole
+  // strength, and the vertex at its other end keeps its color and size.
+  await pressDrawing(page, atRest.first);
+  const drawer = page.getByTestId(networkAnalysisTestId("contributor-drawer"));
+  await expect(drawer).toBeVisible();
+  await expect
+    .poll(
+      async () => ringed(await settledMarks(page, 2, busiest)) !== undefined,
+    )
+    .toBe(true);
+  const joined = await between();
+  const [chosen, other] =
+    joined.first.ring === null
+      ? [joined.second, joined.first]
+      : [joined.first, joined.second];
+  expect(chosen.paint).toBe("raised");
+  expect(Math.abs(chosen.diameter - 22)).toBeLessThan(0.8);
+  expect(other.paint).toBe("resting");
+  expect(other.ring).toBeNull();
+  expect(Math.abs(other.diameter - 22)).toBeLessThan(0.8);
+  expect(joined.line.paint).toBe("resting");
+  expect(joined.line.strength).toBeGreaterThan(0.9);
+  expect(Math.abs(width(joined.line) - 3)).toBeLessThan(0.5);
+
+  // Selected, it is drawn raised, 2 CSS px wider, at its whole strength.
+  await pressDrawing(page, midpoint(joined.first, joined.second));
+  await expect.poll(async () => description(page)).toContain("Selected: edge ");
+  await expect.poll(async () => (await between()).line.paint).toBe("raised");
+  const selected = await between();
+  expect(selected.line.strength).toBeGreaterThan(0.9);
+  expect(Math.abs(width(selected.line) - 5)).toBeLessThan(0.5);
+  expect(selected.first.paint).toBe("resting");
+  expect(selected.second.paint).toBe("resting");
+
+  // With no selection it is faint again.
+  await page.getByTestId(networkAnalysisTestId("contributor-close")).click();
+  await expect(drawer).toHaveCount(0);
+  await restPointer(page);
+  await expect
+    .poll(async () => (await between()).line.strength)
+    .toBeLessThan(0.3);
+  expect((await between()).line.paint).toBe("resting");
 });
 
 test("Network Analysis keeps a drawing's positions across buckets, the Saved switch and a second layout", async ({
@@ -467,13 +887,14 @@ test("Network Analysis keeps a drawing's positions across buckets, the Saved swi
   page.on("worker", (worker) => workers.push(new URL(worker.url()).pathname));
   const layouts = () =>
     workers.filter((path) => layoutWorker.test(path)).length;
-  // 10.0.0.2 and 10.0.0.3 exchange flows in both hours; 10.0.0.1 is seen only
-  // in the first and 10.0.0.4 only in the third.
+  // 10.0.0.2 and 10.0.0.3 exchange flows in three of the four hours;
+  // 10.0.0.1 is seen only in the first and 10.0.0.4 only in the third.
   await openGraph(page, "GNDRAWTIME", [
     flow(0, 0, 1, 2, 443),
     flow(0, 2, 2, 3, 443),
     flow(2, 0, 2, 3, 443),
     flow(2, 2, 3, 4, 443),
+    flow(3, 0, 2, 3, 443),
   ]);
   const region = graphDrawingRegion(page);
   await expect(region).toBeVisible();
@@ -504,11 +925,11 @@ test("Network Analysis keeps a drawing's positions across buckets, the Saved swi
   // One layout serves every bucket of a temporal result.
   await page.getByLabel("Time buckets", { exact: true }).check();
   await page.getByLabel("Flow starts at or after").fill("2026-07-10T00:00:00Z");
-  await page.getByLabel("Flow starts before").fill("2026-07-10T03:00:00Z");
+  await page.getByLabel("Flow starts before").fill("2026-07-10T04:00:00Z");
   const response = page.waitForResponse((r) => graphRoute.test(r.url()));
   await page.getByTestId(networkAnalysisTestId("accepted-query-apply")).click();
   expect((await response).status()).toBe(200);
-  await expect(page.getByText("Bucket 1 of 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("Bucket 1 of 4", { exact: true })).toBeVisible();
   const firstBucket = await endpointPositions(page, 3, "closed");
   expect(layouts()).toBe(3);
   expect([...firstBucket.keys()].sort()).toEqual([
@@ -524,7 +945,7 @@ test("Network Analysis keeps a drawing's positions across buckets, the Saved swi
   ).toBeVisible();
   await expect(region).toHaveCount(0);
   await next.click();
-  await expect(page.getByText("Bucket 3 of 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("Bucket 3 of 4", { exact: true })).toBeVisible();
   await expect(region).toBeVisible();
   const thirdBucket = await endpointPositions(page, 3, "closed");
   expect([...thirdBucket.keys()].sort()).toEqual([
@@ -545,7 +966,7 @@ test("Network Analysis keeps a drawing's positions across buckets, the Saved swi
   await page
     .getByTestId(networkAnalysisTestId("graph-surface-explore"))
     .click();
-  await expect(page.getByText("Bucket 3 of 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("Bucket 3 of 4", { exact: true })).toBeVisible();
   await expect(region).toBeVisible();
   // The selection came back with the result, so the drawer is open.
   const returned = await endpointPositions(page, 3, "open");
@@ -554,6 +975,18 @@ test("Network Analysis keeps a drawing's positions across buckets, the Saved swi
       near(at(returned, endpoint), point, 1),
       `${endpoint} kept its position across the Saved switch`,
     ).toBe(true);
+  expect(layouts()).toBe(3);
+
+  // The next bucket draws 10.0.0.3 again on the same canvas, with nothing
+  // selected: a mark keeps nothing of the selection it had in another
+  // bucket.
+  await pressVertex(page, at(returned, "10.0.0.3"));
+  await next.click();
+  await expect(page.getByText("Bucket 4 of 4", { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId(networkAnalysisTestId("contributor-drawer")),
+  ).toHaveCount(0);
+  expect(allAtRest(await settledMarks(page, 2))).toBe(true);
   expect(layouts()).toBe(3);
   // Nothing of the drawing is kept in browser storage.
   expect(await stored()).toBe(storedBefore);
@@ -838,9 +1271,10 @@ test("a11y Network Analysis graph drawing is one tab stop whose keys move, zoom 
   await expect
     .poll(async () => {
       const marks = await drawnMarks(page);
+      const selected = ringed(marks);
       return (
-        marks.selected !== null &&
-        near(marks.selected, { x: marks.width / 2, y: marks.height / 2 }, 3)
+        selected !== undefined &&
+        near(selected, { x: marks.width / 2, y: marks.height / 2 }, 3)
       );
     })
     .toBe(true);

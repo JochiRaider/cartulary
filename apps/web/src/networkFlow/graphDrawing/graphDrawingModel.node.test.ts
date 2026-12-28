@@ -40,6 +40,22 @@ describe("Graph drawing model", () => {
     expect(model.lines.map((line) => line.edges.length).sort()).toEqual([
       2, 2, 3,
     ]);
+    // Each edge stands for one row, and a line for the rows of its edges.
+    expect(model.lines.map((line) => line.rowCount).sort()).toEqual([2, 2, 3]);
+    // A line's rows are its edges' rows summed, not its edges counted.
+    const ofFour = graphDrawingModel({
+      vertices: set.vertices,
+      edges: set.edges.map((edge) => ({
+        ...edge,
+        object: {
+          ...edge.object,
+          properties: { ...edge.object.properties, flow_row_count: 4 },
+        },
+      })),
+    });
+    expect(
+      ofFour.lines.map((line) => line.rowCount).sort((a, b) => a - b),
+    ).toEqual([8, 8, 12]);
     const drawn = model.lines.flatMap((line) => line.edges);
     expect(drawn).toHaveLength(set.edges.length);
     expect(new Set(drawn)).toEqual(new Set(set.edges));

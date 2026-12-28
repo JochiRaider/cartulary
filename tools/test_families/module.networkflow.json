@@ -1038,6 +1038,44 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.networkflow.browser_stateful.graph_drawing_faint_lines",
+      "owner_id": "module.networkflow",
+      "family_id": "module.networkflow.browser_stateful",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.graphprojection",
+        "web.networkflow"
+      ],
+      "verification_ids": [
+        "module.networkflow.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/network-flow-drawing.spec.ts",
+        "project_id": "chromium",
+        "stage": "stateful",
+        "scenario_ids": [
+          "network_flow_browser_stateful_graph_drawing_faint_lines"
+        ],
+        "titles": [
+          "Network Analysis draws the lines of a drawing of more than 1,000 lines faint and thin, and whole where one is pointed at, selected or joined to the selection"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.networkflow.browser_stateful.graph_drawing_layout_worker",
       "owner_id": "module.networkflow",
       "family_id": "module.networkflow.browser_stateful",
@@ -1059,6 +1097,44 @@
         ],
         "titles": [
           "Network Analysis arranges a drawing in a worker that leaves typing free and ends with the view"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.networkflow.browser_stateful.graph_drawing_marks",
+      "owner_id": "module.networkflow",
+      "family_id": "module.networkflow.browser_stateful",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.graphprojection",
+        "web.networkflow"
+      ],
+      "verification_ids": [
+        "module.networkflow.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/network-flow-drawing.spec.ts",
+        "project_id": "chromium",
+        "stage": "stateful",
+        "scenario_ids": [
+          "network_flow_browser_stateful_graph_drawing_marks"
+        ],
+        "titles": [
+          "Network Analysis sizes a drawing's marks by their counts, points its lines, labels its vertices and mutes what a selection leaves out"
         ]
       },
       "evidence_class": "browser",

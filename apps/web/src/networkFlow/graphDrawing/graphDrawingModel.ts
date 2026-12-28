@@ -23,6 +23,8 @@ export type GraphDrawingLine = {
   readonly secondLabel: string;
   readonly direction: ExplorationEdge["selector"]["direction_kind"];
   readonly edges: readonly ExplorationEdge[];
+  /** The sum of its edges' flow row counts. Nothing but the drawing reads it. */
+  readonly rowCount: number;
 };
 
 export type GraphDrawingModel = {
@@ -54,6 +56,13 @@ function lineEnds(edge: ExplorationEdge): LineEnds {
   };
 }
 
+/** A count a result gives for one of its objects, or zero where it gives none. */
+export function graphDrawingCount(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : 0;
+}
+
 const lineKey = (direction: string, ends: LineEnds) =>
   JSON.stringify([direction, ends.first, ends.second]);
 
@@ -72,15 +81,21 @@ export function graphDrawingModel(objects: {
 }): GraphDrawingModel {
   const lines = new Map<
     string,
-    Omit<GraphDrawingLine, "edges"> & { readonly edges: ExplorationEdge[] }
+    Omit<GraphDrawingLine, "edges" | "rowCount"> & {
+      readonly edges: ExplorationEdge[];
+      rowCount: number;
+    }
   >();
   for (const edge of objects.edges) {
     const ends = lineEnds(edge);
     const direction = edge.selector.direction_kind;
     const key = lineKey(direction, ends);
+    const rowCount = graphDrawingCount(edge.object.properties.flow_row_count);
     const line = lines.get(key);
-    if (line) line.edges.push(edge);
-    else lines.set(key, { key, direction, ...ends, edges: [edge] });
+    if (line) {
+      line.edges.push(edge);
+      line.rowCount += rowCount;
+    } else lines.set(key, { key, direction, ...ends, edges: [edge], rowCount });
   }
   return { vertices: objects.vertices, lines: [...lines.values()] };
 }

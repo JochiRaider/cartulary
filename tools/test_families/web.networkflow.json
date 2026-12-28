@@ -342,6 +342,37 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.networkflow.regression.graph_drawing_marks",
+      "owner_id": "web.networkflow",
+      "family_id": "web.networkflow.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.networkflow.verification.extension_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/networkFlow/graphDrawing/graphDrawingMarks.node.test.ts",
+        "titles": [
+          "Graph drawing marks as the library evaluates them mutes the marks not joined to a selection, raises the selected and the pointed-at, and keeps a faint line whole while it is either or joined",
+          "Graph drawing marks as the library evaluates them paints every state of a vertex and a line from the tokens, with every color-bearing default replaced",
+          "Graph drawing marks offers labels in descending flow count and draws each only where it covers no label already drawn and no vertex of at least its own flow count",
+          "Graph drawing marks picks out a selected vertex's lines and the vertices at their other ends, and a selected line's two endpoints",
+          "Graph drawing marks sizes a vertex and a line by the square root of its count's share of the result's greatest",
+          "Graph drawing marks takes the table's second row in every bucket once any one drawing holds more than 1,000 lines"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.networkflow.regression.graph_drawing_model",
       "owner_id": "web.networkflow",
       "family_id": "web.networkflow.regression",

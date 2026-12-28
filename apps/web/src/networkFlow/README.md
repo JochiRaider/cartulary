@@ -57,15 +57,20 @@ shown.
 | [graphDrawing/forceAtlas2Iterate.d.ts](graphDrawing/forceAtlas2Iterate.d.ts) | Types for the layout package's iteration function, which it publishes without them. |
 | [graphDrawing/graphDrawingArrangement.node.test.ts](graphDrawing/graphDrawingArrangement.node.test.ts) | Tests that a layout is repeatable, equals the package's own function, uses no random source, and places unjoined vertices. |
 | [graphDrawing/graphDrawingArrangement.ts](graphDrawing/graphDrawingArrangement.ts) | Pure layout input and output: the joined pairs of a whole result, start positions from order, and positions for every vertex. |
+| [graphDrawing/graphDrawingEmphasis.ts](graphDrawing/graphDrawingEmphasis.ts) | Pure selection emphasis: the selected mark of an object set and the marks joined to it. |
+| [graphDrawing/graphDrawingLabels.ts](graphDrawing/graphDrawingLabels.ts) | Pure label choice: the order vertices are offered a label in, a label's box, and which labels are drawn without covering one another. |
 | [graphDrawing/graphDrawingLayout.ts](graphDrawing/graphDrawingLayout.ts) | Starts the layout worker for one arrangement and ends it on completion, failure or stop. |
 | [graphDrawing/graphDrawingLayout.worker.ts](graphDrawing/graphDrawingLayout.worker.ts) | Module worker that runs the layout steps off the page's thread. |
 | [graphDrawing/graphDrawingLayoutSteps.ts](graphDrawing/graphDrawingLayoutSteps.ts) | The layout's settings by size and its fixed run of iterations over matrices it builds itself. |
-| [graphDrawing/graphDrawingModel.node.test.ts](graphDrawing/graphDrawingModel.node.test.ts) | Tests the grouping of edges into lines, line labels, and the drawing's bound. |
-| [graphDrawing/graphDrawingModel.ts](graphDrawing/graphDrawingModel.ts) | Pure drawing model of one object set: its vertices, its lines with the edges each stands for, and the bound. |
+| [graphDrawing/graphDrawingMarks.node.test.ts](graphDrawing/graphDrawingMarks.node.test.ts) | Tests sizes by count, the row of sizes for a large drawing, selection emphasis, label choice, and that the library is given token colors alone for every state of a mark. |
+| [graphDrawing/graphDrawingModel.node.test.ts](graphDrawing/graphDrawingModel.node.test.ts) | Tests the grouping of edges into lines, a line's row count, line labels, and the drawing's bound. |
+| [graphDrawing/graphDrawingModel.ts](graphDrawing/graphDrawingModel.ts) | Pure drawing model of one object set: its vertices, its lines with the edges and the row count each stands for, and the bound. |
 | [graphDrawing/GraphDrawingPending.tsx](graphDrawing/GraphDrawingPending.tsx) | The marker shown while positions are computed. |
+| [graphDrawing/graphDrawingScale.ts](graphDrawing/graphDrawingScale.ts) | Pure sizes of one accepted result: the row of Design's table it takes, its greatest counts, and a vertex's diameter and a line's width from a count. |
 | [graphDrawing/graphDrawingSession.ts](graphDrawing/graphDrawingSession.ts) | Session memory for the chosen presentation and for one result's positions, discarded when the result is replaced. |
+| [graphDrawing/graphDrawingStyles.ts](graphDrawing/graphDrawingStyles.ts) | What the library draws a vertex and a line as in each state: size, token color, layer, arrowhead, label and ring. Imports the library's types only. |
 | [graphDrawing/graphDrawingSupport.ts](graphDrawing/graphDrawingSupport.ts) | Whether this browser gives the graphics context a drawing needs. |
-| [graphDrawing/GraphDrawingSurface.tsx](graphDrawing/GraphDrawingSurface.tsx) | The drawing itself: one canvas of marks at the result's positions, selection shown on marks, pointer and keyboard view movement, and context loss. |
+| [graphDrawing/GraphDrawingSurface.tsx](graphDrawing/GraphDrawingSurface.tsx) | The drawing itself: one canvas of marks at the result's positions, the selected, joined and pointed-at marks, the labels that fit the view, pointer and keyboard view movement, and context loss. |
 
 ## Indicator linking
 

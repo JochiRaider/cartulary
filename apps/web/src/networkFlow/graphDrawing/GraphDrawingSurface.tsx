@@ -7,11 +7,13 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import Sigma from "sigma";
 import {
+  extremityArrow,
   layerFill,
   layerPlain,
   pathCurved,
@@ -21,22 +23,56 @@ import {
 } from "sigma/rendering";
 import type { CameraState } from "sigma/types";
 import { Button } from "../../shared/controls/controls";
+import type { ExplorationIndex } from "../networkFlowExplorationNavigation";
 import { GraphDrawingPending } from "./GraphDrawingPending";
 import {
   type GraphDrawingPositions,
   graphDrawingArrangement,
 } from "./graphDrawingArrangement";
+import {
+  type GraphDrawingEmphasis,
+  graphDrawingEmphasis,
+} from "./graphDrawingEmphasis";
+import {
+  type GraphDrawingLabelSite,
+  graphDrawingLabelMargin,
+  graphDrawingLabelOrder,
+  graphDrawingLabels,
+  graphDrawingLabelTextSize,
+  graphDrawingRingBox,
+} from "./graphDrawingLabels";
 import { arrangeGraphDrawing } from "./graphDrawingLayout";
-import type { GraphDrawingModel } from "./graphDrawingModel";
+import { type GraphDrawingModel, graphDrawingCount } from "./graphDrawingModel";
+import {
+  type GraphDrawingScale,
+  graphDrawingDiameter,
+  graphDrawingScale,
+  graphDrawingWidth,
+} from "./graphDrawingScale";
 import type { GraphDrawingMemory } from "./graphDrawingSession";
+import {
+  type GraphDrawingLabelState,
+  type GraphDrawingLineMark,
+  type GraphDrawingVertexMark,
+  graphDrawingLabelFont,
+  graphDrawingLayers,
+  graphDrawingLineState,
+  graphDrawingSizes,
+  graphDrawingStyles,
+  graphDrawingVertexState,
+  graphDrawingViewState,
+} from "./graphDrawingStyles";
 
-type DrawnGraph = Graph<{ x: number; y: number }>;
+type DrawnGraph = Graph<GraphDrawingVertexMark, GraphDrawingLineMark>;
 type DrawingSigma = ReturnType<typeof createDrawing>;
 
 export type GraphDrawingSurfaceProps = {
-  /** The accepted result: its identity, and all of it, which one layout serves. */
+  /**
+   * The accepted result: its identity, and all of it, which one layout and
+   * one scale of sizes serve.
+   */
   readonly identity: string;
-  readonly result: Parameters<typeof graphDrawingArrangement>[0];
+  readonly result: ExplorationIndex;
   /** The object set to draw: the result's, or its selected bucket's. */
   readonly model: GraphDrawingModel;
   readonly memory: GraphDrawingMemory;
@@ -66,6 +102,23 @@ export type GraphDrawingSurfaceProps = {
 export default function GraphDrawingSurface(props: GraphDrawingSurfaceProps) {
   const { identity, result, memory, onStopped } = props;
   const [positions, setPositions] = useState(() => memory.positions(identity));
+  // The library draws a label's glyphs once, from the font as it then is.
+  const [fontReady, setFontReady] = useState(() =>
+    document.fonts.check(graphDrawingLabelFont),
+  );
+  useEffect(() => {
+    if (fontReady) return;
+    let shown = true;
+    // A font that cannot be had leaves the labels in the next of its family.
+    const ready = () => {
+      if (shown) setFontReady(true);
+    };
+    document.fonts.load(graphDrawingLabelFont).then(ready, ready);
+    return () => {
+      shown = false;
+    };
+  }, [fontReady]);
+  const scale = useMemo(() => graphDrawingScale(result), [result]);
   const pending = positions === null;
   const input = useRef({ result, onStopped });
   input.current = { result, onStopped };
@@ -81,86 +134,49 @@ export default function GraphDrawingSurface(props: GraphDrawingSurfaceProps) {
     );
     return layout.stop;
   }, [identity, memory, pending]);
-  if (positions === null)
+  if (positions === null || !fontReady)
     return <GraphDrawingPending count={result.vertices.length} />;
-  return <GraphDrawingCanvas {...props} positions={positions} />;
+  return <GraphDrawingCanvas {...props} positions={positions} scale={scale} />;
 }
 
 const token = cartularyDesignTokenVars;
 const milliseconds = (value: string) => Number.parseFloat(value);
-/** Every mark is the least size of Design §13.1's table; counts size none yet. */
-const vertexDiameterCssPx = 6;
-const lineWidthCssPx = 1;
-const selectedLineExtraCssPx = 2;
-const ringWidthCssPx = 2;
-const ringGapCssPx = 2;
-/**
- * The library's sizes are not drawn sizes. It draws a line at half its size,
- * reaches half a picking padding beyond a mark, and draws a vertex one
- * smoothing pixel of the screen short of twice its size. The browser rows
- * measure what is drawn.
- */
-const lineSize = (widthCssPx: number) => 2 * widthCssPx;
-const vertexSize = (diameterCssPx: number) =>
-  diameterCssPx / 2 + 0.5 / window.devicePixelRatio;
-/** The ring is measured from the vertex's size, not from its drawn edge. */
-const ringReach = (beyondEdgeCssPx: number) =>
-  beyondEdgeCssPx - 0.5 / window.devicePixelRatio;
-/** The ring is drawn a quarter pixel thinner than its border width. */
-const ringSize = (widthCssPx: number) => widthCssPx + 0.25;
 /** A mark's hit area reaches 4 CSS px beyond its drawn edge. */
 const pickingPadding = 2 * 4;
 const zoomStep = 1.5;
 const moveShare = 1 / 8;
 
-/** One Sigma instance on one element, with the drawing's marks and input. */
-function createDrawing(graph: DrawnGraph, element: HTMLElement) {
+/**
+ * One Sigma instance on one element, with the marks of one result's scale
+ * and the drawing's input.
+ */
+function createDrawing(
+  graph: DrawnGraph,
+  element: HTMLElement,
+  scale: GraphDrawingScale,
+) {
   return new Sigma(graph, element, {
-    customNodeState: { selected: false as boolean },
-    customEdgeState: { selected: false as boolean },
+    customNodeState: graphDrawingVertexState,
+    customEdgeState: graphDrawingLineState,
+    customGraphState: graphDrawingViewState,
     primitives: {
-      nodes: { shapes: [sdfCircle()], layers: [layerFill()] },
+      depthLayers: [...graphDrawingLayers],
+      nodes: {
+        shapes: [sdfCircle()],
+        layers: [layerFill()],
+        label: { margin: graphDrawingLabelMargin },
+      },
       edges: {
         paths: [pathLine(), pathCurved(), pathLoop()],
+        // An arrowhead is five times as long and four times as wide as its
+        // line, the library's own proportions.
+        extremities: [extremityArrow()],
         layers: [layerPlain()],
         defaultHead: "none",
         defaultTail: "none",
       },
     },
-    styles: {
-      stage: { background: token["--ct-colors-surface-1"] },
-      // A value that changes with the selection is a function of the
-      // mark's state.
-      nodes: {
-        x: { attribute: "x" },
-        y: { attribute: "y" },
-        size: vertexSize(vertexDiameterCssPx),
-        color: (_, { selected }) =>
-          token[selected ? "--ct-colors-ink" : "--ct-colors-ink-muted"],
-        labelVisibility: "hidden",
-        depth: (_, { selected }) => (selected ? "topNodes" : "nodes"),
-        // The ring of a selected vertex.
-        backdropVisibility: (_, { selected }) =>
-          selected ? "visible" : "hidden",
-        backdropArea: "node",
-        backdropColor: token["--ct-colors-surface-1"],
-        backdropBorderColor: token["--ct-colors-ink"],
-        backdropBorderWidth: ringSize(ringWidthCssPx),
-        backdropPadding: ringReach(ringGapCssPx + ringWidthCssPx),
-        backdropCornerRadius: 0,
-        backdropShadowBlur: 0,
-        backdropShadowColor: token["--ct-colors-surface-1"],
-      },
-      edges: {
-        size: (_, { selected }) =>
-          lineSize(lineWidthCssPx + (selected ? selectedLineExtraCssPx : 0)),
-        color: (_, { selected }) =>
-          token[selected ? "--ct-colors-ink" : "--ct-colors-ink-subtle"],
-        parallelPath: "curved",
-        selfLoopPath: "loop",
-        depth: (_, { selected }) => (selected ? "topEdges" : "edges"),
-      },
-    },
+    styles: graphDrawingStyles(scale, window.devicePixelRatio),
     settings: {
       allowInvalidContainer: true,
       enableEdgeEvents: true,
@@ -173,7 +189,9 @@ function createDrawing(graph: DrawnGraph, element: HTMLElement) {
       // A mark keeps its size in CSS px at every zoom.
       itemSizesReference: "screen",
       zoomToSizeRatioFunction: () => 1,
-      minEdgeThickness: lineSize(lineWidthCssPx),
+      minEdgeThickness: graphDrawingSizes(window.devicePixelRatio).line(
+        scale.lineLeast,
+      ),
       nodePickingPadding: pickingPadding,
       edgePickingPadding: pickingPadding,
     },
@@ -198,29 +216,64 @@ function showMarks(
 }
 
 /**
- * The marks of one object set at the result's positions, or null when the
- * set cannot be drawn whole: a line ends at no vertex of the set, which a
- * result of the contract never holds. Each line is added under its own key,
- * so the graph library never draws a key at random.
+ * The marks of one object set at the result's positions and sizes, or null
+ * when the set cannot be drawn whole: a line ends at no vertex of the set,
+ * which a result of the contract never holds. Each line is added under its
+ * own key, so the graph library never draws a key at random.
  */
 function drawnGraph(
   model: GraphDrawingModel,
   positions: GraphDrawingPositions,
+  scale: GraphDrawingScale,
 ): DrawnGraph | null {
   const graph = noMarks();
   for (const vertex of model.vertices) {
     const at = positions.get(vertex.object.vertex_id);
     if (at === undefined) return null;
-    graph.addNode(vertex.object.vertex_id, { x: at.x, y: at.y });
+    const flowCount = graphDrawingCount(
+      vertex.object.properties.flow_row_count,
+    );
+    graph.addNode(vertex.object.vertex_id, {
+      x: at.x,
+      y: at.y,
+      flowCount,
+      diameter: graphDrawingDiameter(scale, flowCount),
+      label: vertex.label,
+    });
   }
   for (const line of model.lines) {
     if (!graph.hasNode(line.first) || !graph.hasNode(line.second)) return null;
+    const mark = {
+      width: graphDrawingWidth(scale, line.rowCount),
+      directed: line.directed,
+    };
     if (line.directed)
-      graph.addDirectedEdgeWithKey(line.key, line.first, line.second);
-    else graph.addUndirectedEdgeWithKey(line.key, line.first, line.second);
+      graph.addDirectedEdgeWithKey(line.key, line.first, line.second, mark);
+    else
+      graph.addUndirectedEdgeWithKey(line.key, line.first, line.second, mark);
   }
   return graph;
 }
+
+/** Measures a label's text as the browser sets it, once for each text. */
+function labelMeasure(): (text: string) => number {
+  const context = document.createElement("canvas").getContext("2d");
+  if (context) context.font = graphDrawingLabelFont;
+  const widths = new Map<string, number>();
+  return (text) => {
+    let width = widths.get(text);
+    if (width === undefined) {
+      // With no context to measure in, a text is taken at its widest.
+      width =
+        context?.measureText(text).width ??
+        text.length * graphDrawingLabelTextSize;
+      widths.set(text, width);
+    }
+    return width;
+  };
+}
+
+const noLabels: ReadonlyMap<string, GraphDrawingLabelState> = new Map();
 
 /** The extent of every position of the result, whichever bucket is drawn. */
 function positionsBox(positions: GraphDrawingPositions) {
@@ -271,6 +324,7 @@ function reducedMotion(): boolean {
 function GraphDrawingCanvas({
   model,
   positions,
+  scale,
   selectedVertex,
   selectedLine,
   description,
@@ -282,14 +336,29 @@ function GraphDrawingCanvas({
   onStopped,
   onRestored,
   onUnavailable,
-}: GraphDrawingSurfaceProps & { readonly positions: GraphDrawingPositions }) {
+}: GraphDrawingSurfaceProps & {
+  readonly positions: GraphDrawingPositions;
+  readonly scale: GraphDrawingScale;
+}) {
   const container = useRef<HTMLDivElement | null>(null);
   const drawing = useRef<{
     readonly sigma: DrawingSigma;
+    readonly measure: (text: string) => number;
     model: GraphDrawingModel;
     vertex: string | null;
     line: string | null;
     inView: boolean;
+    /** What the selection picks out of the marks shown, or null for nothing. */
+    emphasis: GraphDrawingEmphasis | null;
+    /** The marks the pointer last came onto and has not left. */
+    pointedVertex: string | null;
+    pointedLine: string | null;
+    /** The vertices in the order their labels are offered room. */
+    labelOrder: readonly string[];
+    /** The vertices whose labels are shown. */
+    labels: ReadonlyMap<string, GraphDrawingLabelState>;
+    /** The zoom and size the labels were chosen for; null to choose again. */
+    labelView: string | null;
   } | null>(null);
   const descriptionId = useId();
   const current = useRef({
@@ -342,27 +411,148 @@ function GraphDrawingCanvas({
       current.current.onSelectionInView(inView);
     }
   }).current;
-  /** Shows a selection on its marks. */
+  /**
+   * Takes the selection off the marks shown. The library keeps a mark's state
+   * for as long as marks of its key are shown, across object sets too.
+   */
+  const clearSelection = useRef(() => {
+    const held = drawing.current;
+    if (held === null) return;
+    const { sigma, emphasis } = held;
+    if (emphasis !== null) {
+      const off = { selected: false, joined: false };
+      sigma.setNodesState(
+        [...emphasis.joinedVertices].concat(emphasis.vertex ?? []),
+        off,
+      );
+      sigma.setEdgesState(
+        [...emphasis.joinedLines].concat(emphasis.line ?? []),
+        off,
+      );
+      sigma.setGraphState({ selection: false });
+    }
+    held.emphasis = null;
+    held.vertex = null;
+    held.line = null;
+    held.labelView = null;
+  }).current;
+  /** Shows a selection on its marks and on the marks joined to them. */
   const showSelection = useRef((vertex: string | null, line: string | null) => {
     const held = drawing.current;
     if (held === null) return;
-    const { sigma } = held;
-    const graph = sigma.getGraph();
-    if (held.vertex !== vertex) {
-      if (held.vertex !== null && graph.hasNode(held.vertex))
-        sigma.setNodeState(held.vertex, { selected: false });
-      if (vertex !== null && graph.hasNode(vertex))
-        sigma.setNodeState(vertex, { selected: true });
+    if (held.vertex !== vertex || held.line !== line) {
+      clearSelection();
+      const { sigma } = held;
+      const emphasis = graphDrawingEmphasis(held.model, vertex, line);
+      if (emphasis !== null) {
+        if (emphasis.vertex !== null)
+          sigma.setNodeState(emphasis.vertex, { selected: true });
+        if (emphasis.line !== null)
+          sigma.setEdgeState(emphasis.line, { selected: true });
+        sigma.setNodesState([...emphasis.joinedVertices], { joined: true });
+        sigma.setEdgesState([...emphasis.joinedLines], { joined: true });
+        sigma.setGraphState({ selection: true });
+      }
+      held.emphasis = emphasis;
       held.vertex = vertex;
-    }
-    if (held.line !== line) {
-      if (held.line !== null && graph.hasEdge(held.line))
-        sigma.setEdgeState(held.line, { selected: false });
-      if (line !== null && graph.hasEdge(line))
-        sigma.setEdgeState(line, { selected: true });
       held.line = line;
     }
     reportInView();
+  }).current;
+  /** Takes every label off, before the marks they belong to are replaced. */
+  const clearLabels = useRef(() => {
+    const held = drawing.current;
+    if (held === null) return;
+    held.sigma.setNodesState([...held.labels.keys()], { label: "none" });
+    held.labels = noLabels;
+    held.labelView = null;
+  }).current;
+  /**
+   * Chooses the labels for the frame just drawn, where its zoom, its size,
+   * its selection or the marks under the pointer differ from the frame the
+   * labels were last chosen for. Moving the view changes none of them.
+   */
+  const chooseLabels = useRef(() => {
+    const held = drawing.current;
+    if (held === null) return;
+    const { sigma, emphasis } = held;
+    const { width, height } = sigma.getDimensions();
+    const view = `${sigma.getCamera().getState().ratio} ${width} ${height}`;
+    if (held.labelView === view) return;
+    held.labelView = view;
+    const graph = sigma.getGraph();
+    const site = (key: string): GraphDrawingLabelSite | null => {
+      const shown = sigma.getNodeDisplayData(key);
+      if (shown === undefined) return null;
+      const { x, y } = sigma.framedGraphToViewport(shown);
+      const mark = graph.getNodeAttributes(key);
+      return {
+        key,
+        x,
+        y,
+        radius: shown.size,
+        flowCount: mark.flowCount,
+        textWidth: held.measure(mark.label),
+      };
+    };
+    const sites = (keys: readonly (string | null)[]) =>
+      keys.flatMap((key) => {
+        const found = key !== null && graph.hasNode(key) ? site(key) : null;
+        return found === null ? [] : [found];
+      });
+    const ends = (line: string | null) =>
+      line !== null && graph.hasEdge(line)
+        ? [graph.source(line), graph.target(line)]
+        : [];
+    // The library says which mark is under the pointer; a mark the pointer
+    // came onto may have been replaced since.
+    const pointedVertex =
+      held.pointedVertex !== null &&
+      graph.hasNode(held.pointedVertex) &&
+      sigma.getNodeState(held.pointedVertex).isHovered
+        ? held.pointedVertex
+        : null;
+    const pointedLine =
+      held.pointedLine !== null &&
+      graph.hasEdge(held.pointedLine) &&
+      sigma.getEdgeState(held.pointedLine).isHovered
+        ? held.pointedLine
+        : null;
+    const pointed = sites([pointedVertex, ...ends(pointedLine)]);
+    const selected = sites([
+      emphasis?.vertex ?? null,
+      ...ends(emphasis?.line ?? null),
+    ]);
+    const ring = sites([emphasis?.vertex ?? null]).map(graphDrawingRingBox);
+    const drawn = graphDrawingLabels(
+      [...selected, ...pointed],
+      sites(held.labelOrder),
+      ring,
+    );
+    const above = new Set(pointed.map(({ key }) => key));
+    const labels = new Map<string, GraphDrawingLabelState>();
+    for (const key of drawn)
+      labels.set(key, above.has(key) ? "pointed" : "placed");
+    const changed: Record<GraphDrawingLabelState, string[]> = {
+      none: [],
+      placed: [],
+      pointed: [],
+    };
+    for (const key of held.labels.keys())
+      if (!labels.has(key)) changed.none.push(key);
+    for (const [key, state] of labels)
+      if (held.labels.get(key) !== state) changed[state].push(key);
+    held.labels = labels;
+    for (const state of ["none", "placed", "pointed"] as const)
+      if (changed[state].length > 0)
+        sigma.setNodesState(changed[state], { label: state });
+  }).current;
+  /** Has the labels chosen again once the next frame is drawn. */
+  const staleLabels = useRef(() => {
+    const held = drawing.current;
+    if (held === null) return;
+    held.labelView = null;
+    held.sigma.scheduleRender();
   }).current;
 
   // Where the view is going while a move of its own is under way. A second
@@ -398,14 +588,14 @@ function GraphDrawingCanvas({
   useLayoutEffect(() => {
     const element = container.current;
     if (element === null) return;
-    const marks = drawnGraph(current.current.model, positions);
+    const marks = drawnGraph(current.current.model, positions, scale);
     if (marks === null) {
       current.current.onStopped();
       return;
     }
     let sigma: DrawingSigma;
     try {
-      sigma = createDrawing(noMarks(), element);
+      sigma = createDrawing(noMarks(), element, scale);
     } catch {
       // The browser gave no graphics context for the canvas.
       current.current.onUnavailable();
@@ -413,15 +603,41 @@ function GraphDrawingCanvas({
     }
     // The whole result frames every bucket, so a vertex keeps its place.
     showMarks(sigma, marks, positions);
-    drawing.current = {
+    const held = {
       sigma,
+      measure: labelMeasure(),
       model: current.current.model,
       vertex: null,
       line: null,
       inView: true,
+      emphasis: null,
+      pointedVertex: null as string | null,
+      pointedLine: null as string | null,
+      labelOrder: graphDrawingLabelOrder(current.current.model),
+      labels: noLabels,
+      labelView: null,
     };
+    drawing.current = held;
     sigma.on("clickNode", ({ node }) => current.current.onPressVertex(node));
     sigma.on("clickEdge", ({ edge }) => current.current.onPressLine(edge));
+    // The library paints the mark under the pointer; its label follows.
+    sigma.on("enterNode", ({ node }) => {
+      held.pointedVertex = node;
+      staleLabels();
+    });
+    sigma.on("leaveNode", ({ node }) => {
+      if (held.pointedVertex === node) held.pointedVertex = null;
+      staleLabels();
+    });
+    sigma.on("enterEdge", ({ edge }) => {
+      held.pointedLine = edge;
+      staleLabels();
+    });
+    sigma.on("leaveEdge", ({ edge }) => {
+      if (held.pointedLine === edge) held.pointedLine = null;
+      staleLabels();
+    });
+    sigma.on("afterRender", chooseLabels);
     sigma.on("webglContextLost", () => current.current.onStopped());
     sigma.on("webglContextRestored", () => current.current.onRestored());
     sigma.getCamera().on("updated", reportInView);
@@ -454,7 +670,16 @@ function GraphDrawingCanvas({
       drawing.current = null;
       sigma.kill();
     };
-  }, [positions, centerPort, moveView, reportInView, showSelection]);
+  }, [
+    positions,
+    scale,
+    centerPort,
+    moveView,
+    reportInView,
+    showSelection,
+    chooseLabels,
+    staleLabels,
+  ]);
 
   // Another object set of the same result, such as another bucket, replaces
   // the marks and keeps the canvas, the view and the positions.
@@ -462,18 +687,30 @@ function GraphDrawingCanvas({
     const held = drawing.current;
     if (held === null) return;
     if (held.model !== model) {
-      const marks = drawnGraph(model, positions);
+      const marks = drawnGraph(model, positions, scale);
       if (marks === null) {
         current.current.onStopped();
         return;
       }
+      clearSelection();
+      clearLabels();
       showMarks(held.sigma, marks, positions);
       held.model = model;
-      held.vertex = null;
-      held.line = null;
+      held.labelOrder = graphDrawingLabelOrder(model);
     }
     showSelection(selectedVertex, selectedLine);
-  }, [model, positions, selectedVertex, selectedLine, showSelection]);
+    staleLabels();
+  }, [
+    model,
+    positions,
+    scale,
+    selectedVertex,
+    selectedLine,
+    showSelection,
+    clearSelection,
+    clearLabels,
+    staleLabels,
+  ]);
 
   const fitView = () => moveView(() => ({ x: 0.5, y: 0.5, ratio: 1 }));
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
