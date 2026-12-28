@@ -1479,8 +1479,9 @@ Deck text is incident-authored content under REQ-04-053 CWE-79. In the deck
 title, slide titles, text blocks, speaker notes, and the words of images,
 badges and marks, HTML, Vue expressions and Slidev components MUST be shown as
 the characters typed and never interpreted. Report Composition NLSpec 2.0.0 §8
-defines the small Markdown subset that is interpreted; a web address in deck
-text is shown as text, not as a link.
+defines the content a text block stores, whose text members hold characters
+only, and the forms the builder's text field reads from typing; a web address in
+deck text is shown as text, not as a link.
 
 In a diagram label, HTML tags and Vue expressions MUST be drawn as the
 characters typed and never interpreted, as in text blocks; Mermaid's `<br>`
@@ -3626,7 +3627,7 @@ guarantees.
   - Claim: `snapshot_reporting`
 - **AC-680**: With `snapshot_reporting` claimed, a deck whose title, slide
   titles, text blocks, speaker notes, image `alt`, `caption` and `badge`, the
-  contents of `:badge`, `:swatch` and `:seg` items, and the labels of marks on
+  text of badges, swatches and strip segments, and the labels of marks on
   diagrams and images each hold `<script>`, `<img src=x onerror=...>`, a
   `javascript:` address, a Vue `{{ }}` expression and a Slidev component tag
   shows each as the characters typed in the builder's live view, in

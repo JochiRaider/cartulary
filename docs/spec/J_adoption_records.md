@@ -4423,6 +4423,64 @@ of invariant meanings of REQ-01-640:
 
 > The subject is a same-incident host or identity of the admitted type;
 
+The maintainer's 2026-12-28 instruction "Yes, adopt AL-5" adopts unit AL-5,
+parts AL-5a to AL-5c, in section 7.14 of the [report builder authoring
+libraries tracker](../handoffs/report-builder-authoring-libraries-tracker.md).
+The unit serves gap G-8 of the tracker. A text block stored one string in a
+small part of Markdown, so a character copied from an incident record was read
+as a mark. It now stores its content as paragraphs, code blocks, lists and
+strips, with runs, badges and swatches, and every text member holds characters
+only. The form is the maintainer's answer of the same day to the tracker's
+questions Q-1 and Q-2: "Form B, there are no existing slide decks outside of
+tests. Do not worry about creating a conversion mechanism, just implement the
+update".
+
+Report Composition 2.11.0 is a minor that keeps contract major `3` of
+`snapshot_reporting`, under a pre-release cutover as version 2.3.0 used. The
+tracker had named the unit a major, because Extensions Table 14-B asks a
+contract major for a changed required member of a public schema. Contract major
+`3` has not been released and its OpenAPI release change set is open. Asked the
+unit's version class, the maintainer answered "Yes, use a cut over". The deck
+document identifier moves to version 3 in its ten places: REQ-RC-001,
+REQ-RC-013, Table 4-A, Table 4-B, Table 6-B twice, Table 6-C, Table 6-G,
+REQ-RC-036 and Table 7-A. A deck stored in the earlier form is not a supported
+input, and nothing converts or removes one, because no deployment holds a deck.
+The two route schema identifiers of Table 4-B are unchanged.
+
+AL-5a changes Report Composition beyond the identifier: the front matter and
+one version sentence in §1; a new `inline_text` row in Table 4-C; one sentence
+added to REQ-RC-037, by which a text node and an inline item are read by
+`kind`; the first row of Table 7-F1, where `content` replaces `markdown`; eight
+new tables, 7-F1a to 7-F1h, for the paragraph, the code block, the list and its
+item, the strip and its segment, the run, and the badge or swatch; REQ-RC-100
+and REQ-RC-102, which now say how stored content is drawn; a new REQ-RC-109
+after REQ-RC-102, which keeps the typed forms for the builder's text field and
+for that field alone; one sentence added to REQ-RC-105, by which a copied
+record's characters are stored as characters; the text block row of Table 13-A,
+which gains a bound of 2,000 parts beside the 5,000 scalar values; and one row
+of Table 16-A (`RC-FIX-129`). AL-5b changes Core 04: the sentence of
+REQ-04-046d that named a Markdown subset now names the stored content and the
+text field's forms, and one clause of AC-680 names the text of badges, swatches
+and strip segments where it named three typed forms. AL-5c changes the
+identifier in the Deck row of Domain §11.
+
+A recheck before applying read Report Composition §7 and §13 whole and searched
+every adopted document for the replaced words; the unit's words stood. Read
+beside them: REQ-RC-019b requires every member of "Tables 7-A to 7-H", a range
+that holds the new tables; REQ-RC-150 gives a limit failure its `field` and
+`limit`, which the new bound uses; REQ-RC-108's sentence on text "shown or
+drawn as the characters typed" keeps REQ-RC-109, REQ-RC-112 and `RC-FIX-107` to
+refer to. REQ-RC-109 states a limit of the text field: an edit stores the
+content read from the field's whole text, so text copied from a record is read
+for typed forms when its block is next edited there. Design §13.2 names no
+form of slide text and is unchanged, and other documents keep citing this one
+as Report Composition NLSpec 2.0.0. No route, error code, route schema
+identifier, criterion identifier, trailer or Appendix F row changes; the deck
+document's typed contract changes with the build. At adoption the main line at
+commit `d2a394a3c` stores the earlier form and does not meet this text. The
+build, workstream WS-8 of the tracker, and section 7.14 are on the branch
+`rb-authoring-ws8-text-form`, uncommitted and not merged.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -4578,7 +4636,7 @@ records are in §J.1 or in the document the row names.
 | Report Composition 1.5.0 | 2026-12-15 | "SP-4 metadata list (Recommended)", "SP-9 outcome rows (Recommended)", "SP-11 no item defaults (Recommended)", "Adopt proposed values (Recommended)" for SP-10 and "Adopt all four (Recommended)" for SP-5 to SP-8; on 2026-12-16 "SP-14 into 1.5.0 (Recommended)" | Report Composition 1.5.0: §1 (SP-8), Table 4-B, the Table 6-A list row and REQ-RC-034a (SP-4), REQ-RC-019b, REQ-RC-049 and Tables 10-A, 10-D, 10-E, 10-G and 11-A (SP-11), REQ-RC-027 and Table 12-E (SP-5), REQ-RC-032 and Table 12-E (SP-6), REQ-RC-073c and `RC-FIX-020` (SP-7), Table 6-A2 (SP-9), REQ-RC-034b, Table 6-G1 and Table 12-E (SP-10), REQ-RC-019d (SP-14); §15 and §16 removed (SP-8). The record is the 2026-12-15 paragraph of §J.1 that names SP-4 to SP-11 and SP-14. | Report Composition 1.6.0, for REQ-RC-019b, REQ-RC-027, REQ-RC-034b and Tables 6-G1 and 12-E; Report builder units SU-1 to SU-11 and SU-13, which replace Report Composition 1.x whole |
 | Report Composition 1.6.0 | 2026-12-16 | "SP-17 retirement", "SP-15/16/18 output bound", "SP-19 client_txn_id" and "SP-20/21/22 text cleanup" | Report Composition 1.6.0: REQ-RC-026, REQ-RC-027, Tables 6-A, 6-A1 and 12-E and `RC-FIX-005` (SP-17); Table 6-G1 (SP-15); REQ-RC-034b (SP-16, SP-20); Tables 4-B, 6-A and 12-C, REQ-RC-072, REQ-RC-074, §13 and `RC-AC-VALID-003` (SP-18); Tables 4-C and 6-B to 6-F (SP-19); Table 4-C, REQ-RC-023, Tables 6-A, 6-A1, 6-A2, 6-I, 11-C, 12-A and 12-F and `RC-FIX-002` (SP-21); REQ-RC-019b (SP-22). The record is the 2026-12-16 paragraph of §J.1 that names SP-15 to SP-22. | Report builder units SU-1 to SU-11 and SU-13, which replace Report Composition 1.x whole |
 | Reporting 1.6.0 | 2026-12-16 | "Adopt as Reporting 1.6.0 (Recommended)" for SP-23 | Reporting 1.6.0: §1, the paragraph after REQ-RPT-027f and Table 23-F; Core 01: the `invalid_release_request` reason registry. The record is the 2026-12-16 paragraph of §J.1 that names SP-23. | Report builder units SU-1 to SU-11 and SU-13, for REQ-RPT-027f, Table 23-F's composition rows and Core 01's composition reason codes, all removed |
-| Report builder units SU-1 to SU-11 and SU-13 | 2026-12-16 | "All units (Recommended)" and "Adopt all six (Recommended)" | Report Composition 2.0.0 (the whole document); Reporting 2.0.0; Core 00 §4.2 and REQ-00-065; Core 01 REQ-01-033, REQ-01-234, REQ-01-238, REQ-01-247 to REQ-01-249, REQ-01-252A, REQ-01-267A, REQ-01-328a, REQ-01-369, REQ-01-378, REQ-01-386, REQ-01-395, REQ-01-465a, REQ-01-476 to REQ-01-479a, REQ-01-544, REQ-01-634, REQ-01-647, REQ-01-661, REQ-01-716, Tables 3.3.5-A, 17.1-A, 17.3-A and 17.3-B; Core 02 REQ-02-143a and the paragraph after REQ-02-143b; Core 03 REQ-03-287a and REQ-03-287b; Core 04 REQ-04-028, REQ-04-031, REQ-04-032, REQ-04-046a, REQ-04-046b, REQ-04-046d to REQ-04-046h, REQ-04-158, AC-056, AC-104, AC-106, AC-267 to AC-269, AC-542 and AC-678 to AC-692; Extensions 0.14.12 and 0.14.13; OpenTelemetry OTEL-REQ-142; Reference Pack 0.7.1; Domain; Design 0.8.0. The record is the 2026-12-16 paragraph of §J.1 that names SU-1 to SU-11. | Report builder unit SU-21, for the open-deck and drag keyboard-path paragraphs of Design §13.2; Report builder unit SU-12, for the diagram and screenshot picker paragraphs of Design §13.2, §8.5 rows 11 and 12, and REQ-RC-141; Other surfaces OS-1 and OS-6, second drafts, for the save-state sentence of Design §13.2; Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10, for Core 04 REQ-04-046d, AC-681 and AC-684 and the save-state paragraph of Design §13.2; Report builder authoring libraries AL-13, for the sentence of Core 04 REQ-04-046e on what the diagram frame receives |
+| Report builder units SU-1 to SU-11 and SU-13 | 2026-12-16 | "All units (Recommended)" and "Adopt all six (Recommended)" | Report Composition 2.0.0 (the whole document); Reporting 2.0.0; Core 00 §4.2 and REQ-00-065; Core 01 REQ-01-033, REQ-01-234, REQ-01-238, REQ-01-247 to REQ-01-249, REQ-01-252A, REQ-01-267A, REQ-01-328a, REQ-01-369, REQ-01-378, REQ-01-386, REQ-01-395, REQ-01-465a, REQ-01-476 to REQ-01-479a, REQ-01-544, REQ-01-634, REQ-01-647, REQ-01-661, REQ-01-716, Tables 3.3.5-A, 17.1-A, 17.3-A and 17.3-B; Core 02 REQ-02-143a and the paragraph after REQ-02-143b; Core 03 REQ-03-287a and REQ-03-287b; Core 04 REQ-04-028, REQ-04-031, REQ-04-032, REQ-04-046a, REQ-04-046b, REQ-04-046d to REQ-04-046h, REQ-04-158, AC-056, AC-104, AC-106, AC-267 to AC-269, AC-542 and AC-678 to AC-692; Extensions 0.14.12 and 0.14.13; OpenTelemetry OTEL-REQ-142; Reference Pack 0.7.1; Domain; Design 0.8.0. The record is the 2026-12-16 paragraph of §J.1 that names SU-1 to SU-11. | Report builder unit SU-21, for the open-deck and drag keyboard-path paragraphs of Design §13.2; Report builder unit SU-12, for the diagram and screenshot picker paragraphs of Design §13.2, §8.5 rows 11 and 12, and REQ-RC-141; Other surfaces OS-1 and OS-6, second drafts, for the save-state sentence of Design §13.2; Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10, for Core 04 REQ-04-046d, AC-681 and AC-684 and the save-state paragraph of Design §13.2; Report builder authoring libraries AL-13, for the sentence of Core 04 REQ-04-046e on what the diagram frame receives; Report builder authoring libraries AL-5, for one sentence of Core 04 REQ-04-046d, one clause of AC-680 and the identifier in the Deck row of Domain §11 |
 | Report builder unit SU-14 | 2026-12-16 | "Adopt SU-14 (Recommended)" | Core 01 REQ-01-478b, REQ-01-479, the `release_state_conflict` registry in §3.3.6.2 and the §17.3 tables; Reporting REQ-RPT-107b; Core 04 AC-679 |
 | Report builder unit SU-15 | 2026-12-17 | "Adopt all seven (Recommended)" | Report Composition Table 4-B, Table 7-F3, REQ-RC-123, §10.3 (REQ-RC-126), REQ-RC-131 and Table 9-A; Core 01 §17.3 (incident release list row); Core 04 AC-269 |
 | Report builder unit SU-16 | 2026-12-17 | "Adopt SU-16 (Recommended)" | Core 04 REQ-04-046e and AC-684 |
@@ -4628,6 +4686,7 @@ records are in §J.1 or in the document the row names.
 | Report builder authoring libraries AL-1a and AL-12 | 2026-12-27 | Maintainer instruction "adopt AL-1a (font manifest digest) and AL-12 (text drawn without variation selectors)", and the answer "As drafted (Recommended)" to the question how AL-12 is adopted | Testing Harness NLSpec, which carries no document version: the vendored-font manifest SHA-256 in the visual renderer profile paragraph of TH-HARNESS-REQ-255. Report Composition 2.10.0: front matter, §1, the new REQ-RC-108 in §8 and Table 16-A (`RC-FIX-128`). The font manifest lists five more families for the report deck; a character with the Unicode property `Variation_Selector` is stored as typed and not drawn, in slide text and in the text handed to Mermaid. Core 04 REQ-04-046d and AC-680 are unchanged. No route, deck document member, limit, error code, criterion, trailer or typed contract changes. The record is the "adopts part AL-1a of unit AL-1 and unit AL-12" paragraph of §J.1. | None |
 | Report builder authoring libraries AL-13 | 2026-12-27 | Maintainer instruction "adopt AL-13a (the font files), with or without AL-13b (the members already sent)", and the answer "Both, short form (Recommended)" to the question whether AL-13b is adopted with it | Core 04 REQ-04-046e, the sentence on what the diagram frame receives: the deck font files it draws with and, for each diagram, members of its block (Report Composition Tables 7-E and 7-F2), where it named a diagram's text. The first form of AL-13b, which listed five members, is not adopted. AC-684 and the requirement's trailer are unchanged. No requirement, criterion, identifier, route, schema or typed contract changes. | None |
 | Assessments bundle import AS-10 | 2026-12-27 | Maintainer answer "Adopt AS-10", given to the question whether to adopt unit AS-10 and start workstream A4-1 | Core 01 REQ-01-691: in the paragraph on Apply, the proof of a row's subject gains "not in state `merged`", and one sentence is added, that a subject in state `merged` is admissible for no row, soft-deleted or not; in the paragraph on Validate, the recheck of envelope and subject scope includes that no subject is in state `merged`. Core 01 REQ-01-640, the Assessments cell of the table of invariant meanings: the subject "is not merged". A merged subject selects the existing `assessments.subject_type_scope`. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-10. | None |
+| Report builder authoring libraries AL-5 | 2026-12-28 | Maintainer instruction "Yes, adopt AL-5", and the answer "Yes, use a cut over" to the question of the unit's version class | Report Composition 2.11.0: front matter, §1, the deck document identifier at version 3 in its ten places, Table 4-C (`inline_text`), REQ-RC-037, Table 7-F1 and the new Tables 7-F1a to 7-F1h, REQ-RC-100, REQ-RC-102, the new REQ-RC-109, REQ-RC-105, Table 13-A and Table 16-A (`RC-FIX-129`). Core 04 REQ-04-046d, one sentence, and AC-680, one clause. Domain §11, the identifier in the Deck row. A text block stores its content as paragraphs, code blocks, lists and strips whose text members hold characters only, and the typed forms belong to the builder's text field. Contract major `3` is kept under a pre-release cutover: a deck stored in the earlier form is not a supported input. No route, error code, route schema identifier, criterion identifier or trailer changes. The record is the "adopts unit AL-5" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

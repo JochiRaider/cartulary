@@ -3,7 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 2.10.0
+document_version: 2.11.0
 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
@@ -59,11 +59,19 @@ REQ-RC-112; it changes no member, route or error code.
 Version 2.10.0 draws text without variation selectors (REQ-RC-108): a deck's
 fonts hold one form of each character, so a selector is stored and not drawn; it
 changes no member, route or error code.
+Version 2.11.0 stores a text block's content as paragraphs, code blocks,
+lists and strips whose text members hold characters only (Tables 7-F1 to
+7-F1h, REQ-RC-100, REQ-RC-102 and REQ-RC-109), in the deck document
+`cartulary.report_composition.v3`. Contract major `3` had still not been
+released, so the new form replaces the `markdown` member under a
+pre-release cutover: a deck stored as v2 is not a supported input, and
+nothing converts or removes one, because no deployment holds a deck. It
+changes no route or error code.
 
 **REQ-RC-001**
 This NLSpec owns:
 
-- the deck document `cartulary.report_composition.v2` (§7) and its text, diagram
+- the deck document `cartulary.report_composition.v3` (§7) and its text, diagram
   and image members (§§8 to 10);
 - the deck resource, its saving and its retirement (§§5, 6, 12);
 - the route family under `/api/v1/incidents/{incident_id}/report-compositions`;
@@ -141,7 +149,7 @@ presentation of what happened, quickly, from the incident they already have.
 The analyst decides what the slides say and how they look.
 
 **REQ-RC-013**
-A deck MUST be data: one `cartulary.report_composition.v2` document, drawn by
+A deck MUST be data: one `cartulary.report_composition.v3` document, drawn by
 the slide kit in the builder and by the renderer for export (§§9, 11). The
 builder's drawing and the export's pages come from the same document, the same
 stylesheet and the same diagram profile.
@@ -176,7 +184,7 @@ The terms in Table 4-A have the meanings defined here inside this NLSpec.
 | --- | --- |
 | `deck` | An incident-scoped slide presentation. "Report composition" is its technical name in routes, schemas and storage. |
 | `deck resource` | The server resource that holds one deck's title, its current document and its `draft_version`. |
-| `deck document` | The `cartulary.report_composition.v2` value: the slides. |
+| `deck document` | The `cartulary.report_composition.v3` value: the slides. |
 | `slide` | One page of a deck: a title, notes and one to three rows. |
 | `row`, `column` | The slide's grid. A row holds one to four columns whose widths add up to 12. |
 | `block` | One item in a column: text, a diagram or an image. |
@@ -193,7 +201,7 @@ This revision defines the identifiers in Table 4-B. Each identifier MUST have th
 
 | Identifier | Kind | Owner section | Required use |
 | --- | --- | --- | --- |
-| `cartulary.report_composition.v2` | document schema | §7 | The deck document. |
+| `cartulary.report_composition.v3` | document schema | §7 | The deck document. |
 | `cartulary.report_composition_resource_view.v2` | route schema | §6 | A deck resource with its document. |
 | `cartulary.report_composition_list_item.v2` | route schema | §6 | A deck resource without its document. |
 | `cartulary.report_composition_export_view.v1` | route schema | §11 | One export. |
@@ -218,6 +226,7 @@ Route requests, route responses, deck documents and export documents MUST import
 | `color` | One of `red`, `blue`, `navy`, `grey`, `dashed`. Colors carry no meaning of their own. |
 | `line_text` | JSON string without Unicode controls (general category `Cc`: C0, U+007F and C1). Length is counted in Unicode scalar values. |
 | `block_text` | JSON string whose only controls are LF (U+000A) and HT (U+0009). CR is invalid; line ends are LF. Length is counted in Unicode scalar values. |
+| `inline_text` | A `block_text` of at least 1 scalar value without LF: one line of characters. HT is valid. |
 | `client_txn_id` | Nonblank JSON string of at most 128 UTF-8 bytes without Unicode controls (general category `Cc`). Its identity is exact. |
 
 **REQ-RC-019b**
@@ -378,7 +387,7 @@ its deck.
 | --- | --- | ---: | ---: | --- | --- |
 | `client_txn_id` | `client_txn_id` | Yes | No | None | Core 01 idempotency key. |
 | `title` | `line_text` | No | No | `""` | REQ-RC-022a. |
-| `document` | `cartulary.report_composition.v2` | No | No | `{"schema_id":"cartulary.report_composition.v2","slides":[]}` | The first document. A copy of another deck's document is valid. |
+| `document` | `cartulary.report_composition.v3` | No | No | `{"schema_id":"cartulary.report_composition.v3","slides":[]}` | The first document. A copy of another deck's document is valid. |
 
 **Table 6-C. Save Body**
 
@@ -387,7 +396,7 @@ its deck.
 | `client_txn_id` | `client_txn_id` | Yes | No | None | Core 01 idempotency key. |
 | `base_draft_version` | `positive_integer` | Yes | No | None | Must equal the current `draft_version`. |
 | `title` | `line_text` | No | No | No change | REQ-RC-022a. |
-| `document` | `cartulary.report_composition.v2` | No | No | No change | Replaces the whole document. |
+| `document` | `cartulary.report_composition.v3` | No | No | No change | Replaces the whole document. |
 
 A save body MUST contain `title`, `document` or both; a body with neither fails
 with `composition_schema_invalid`.
@@ -411,7 +420,7 @@ in Table 6-G.
 | `incident_id` | identifier | No | The deck's incident. |
 | `title` | `line_text` | No | REQ-RC-022a. |
 | `draft_version` | `positive_integer` | No | Current version. |
-| `document` | `cartulary.report_composition.v2` | No | Current document. |
+| `document` | `cartulary.report_composition.v3` | No | Current document. |
 | `document_sha256` | `sha256_hex` | No | REQ-RC-041 digest of `document`. |
 | `created_at` | timestamp | No | Creation time. |
 | `updated_at` | timestamp | No | Time of the last successful create, save or retire. |
@@ -425,18 +434,21 @@ exactly the Table 6-G members except `document`, with the same types and rules.
 # 7. Deck Document
 
 **REQ-RC-036**
-The deck document schema identifier MUST be `cartulary.report_composition.v2`.
+The deck document schema identifier MUST be `cartulary.report_composition.v3`.
 
 **REQ-RC-037**
 The deck document and each of its objects MUST contain exactly the members of
 Tables 7-A to 7-H. Unknown members are invalid. All members are required. A
-member is `null` only where its table says it is nullable.
+member is `null` only where its table says it is nullable. A text node and an
+inline item are read by `kind`: the object MUST contain exactly the members of
+the table of its `kind` (Tables 7-F1a to 7-F1h), and any other `kind` is
+invalid.
 
 **Table 7-A. Deck Document**
 
 | Member | Type | Nullable | Rule |
 | --- | --- | ---: | --- |
-| `schema_id` | string | No | Exact `cartulary.report_composition.v2`. |
+| `schema_id` | string | No | Exact `cartulary.report_composition.v3`. |
 | `slides` | array of Table 7-B | No | 0 to 120 slides, in presentation order. |
 
 **Table 7-B. Slide**
@@ -480,8 +492,66 @@ member is `null` only where its table says it is nullable.
 
 | Member | Type | Nullable | Rule |
 | --- | --- | ---: | --- |
-| `markdown` | `block_text` | No | 0 to 5,000 scalar values in the §8 format. |
+| `content` | array of text nodes | No | 0 or more nodes, drawn top to bottom. A node is a paragraph, a code block, a list or a strip, by its `kind` (Tables 7-F1a, 7-F1b, 7-F1c and 7-F1e). Table 13-A bounds the content, and a failure of either bound names `content`. |
 | `size` | string | No | `small`, `normal` or `large`. |
+
+**Table 7-F1a. Paragraph**
+
+| Member | Type | Nullable | Rule |
+| --- | --- | ---: | --- |
+| `kind` | string | No | Exact `paragraph`. |
+| `lines` | array of lines | No | 1 or more lines, drawn with a line break between them. A line is an array of 1 or more inline items (Tables 7-F1g and 7-F1h). |
+
+**Table 7-F1b. Code Block**
+
+| Member | Type | Nullable | Rule |
+| --- | --- | ---: | --- |
+| `kind` | string | No | Exact `code`. |
+| `text` | `block_text` | No | 0 or more scalar values, drawn in the mono face with its line ends and spaces kept. |
+
+**Table 7-F1c. List**
+
+| Member | Type | Nullable | Rule |
+| --- | --- | ---: | --- |
+| `kind` | string | No | Exact `list`. |
+| `ordered` | boolean | No | True for a numbered list, false for a bulleted one. |
+| `items` | array of Table 7-F1d | No | 1 or more items, top to bottom. |
+
+**Table 7-F1d. List Item**
+
+| Member | Type | Nullable | Rule |
+| --- | --- | ---: | --- |
+| `marker` | string | No | In a numbered list, an `inline_text` of 1 to 16 scalar values that is drawn before the item, such as `3.`. In a bulleted list, exactly `""`. |
+| `content` | array of inline items | No | 0 or more inline items (Tables 7-F1g and 7-F1h). |
+
+**Table 7-F1e. Strip**
+
+| Member | Type | Nullable | Rule |
+| --- | --- | ---: | --- |
+| `kind` | string | No | Exact `strip`. |
+| `segments` | array of Table 7-F1f | No | 1 or more segments, left to right. |
+
+**Table 7-F1f. Strip Segment**
+
+| Member | Type | Nullable | Rule |
+| --- | --- | ---: | --- |
+| `text` | `inline_text` | No | 1 to 200 scalar values. |
+| `color` | `color` | No | The segment's color. |
+
+**Table 7-F1g. Run**
+
+| Member | Type | Nullable | Rule |
+| --- | --- | ---: | --- |
+| `kind` | string | No | `plain`, `bold`, `italic` or `code`. |
+| `text` | `inline_text` | No | The run's characters. |
+
+**Table 7-F1h. Badge Or Swatch**
+
+| Member | Type | Nullable | Rule |
+| --- | --- | ---: | --- |
+| `kind` | string | No | `badge` or `swatch`. |
+| `text` | `inline_text` | No | 1 to 200 scalar values. |
+| `color` | `color` | No | Its color. |
 
 **Table 7-F2. Diagram Block Body**
 
@@ -551,11 +621,14 @@ MUST fail the request with `409`, `error.code='conflict'` and validation code
 # 8. Text
 
 **REQ-RC-100**
-Text blocks use a small part of Markdown: paragraphs separated by an empty line,
-`**bold**`, `*italic*`, `` `inline code` ``, fenced code blocks between lines of
-three backticks, bulleted lists of lines that start with `- `, numbered lists of
-lines that start with a number, `.` and a space, and line breaks inside a
-paragraph. Anything else is shown as the characters typed.
+A text block's `content` is drawn top to bottom. A paragraph draws its lines
+with a line break between them. A code block draws its `text` in the mono
+face, with its line ends and spaces kept. A list draws each item after a
+bullet, or in a numbered list after the item's `marker`. A strip draws its
+segments as equal parts of one row, such as a row of dates. A run draws its
+`text` plain, bold, italic or as inline code, by its `kind`. Every `text` and
+`marker` holds characters only: no character in one is read as a mark, as a
+format or as the end of its member.
 
 **REQ-RC-101**
 Text MUST NOT be interpreted as HTML, Vue, Slidev or Mermaid syntax, and web
@@ -563,17 +636,26 @@ addresses MUST be shown as text, never as links. Text is drawn only as text
 nodes.
 
 **REQ-RC-102**
-Three inline items are recognized, each with a `color` from Table 4-C:
+A badge, a swatch and a strip segment each hold a `text` and a `color` from
+Table 4-C. A badge is drawn round when its `text` has one or two scalar
+values, and as a tag otherwise. A badge that is the first inline item of a
+list item hangs in the margin, in place of the bullet or the marker. A swatch
+draws a color sample followed by its `text`, for a key.
 
-- `:badge[label]{.color}` draws a badge: round when the label has one or two
-  scalar values, a tag otherwise. A list item that starts with a badge hangs it
-  in the margin.
-- `:swatch[words]{.color}` draws a color sample followed by its words, for a key.
-- A line made only of `:seg[words]{.color}` items, separated by spaces, draws a
-  strip of equal segments, such as a row of dates.
-
-The bracketed text is 1 to 200 scalar values without `]` or LF. An item with an
-unknown color or a malformed form is shown as the characters typed.
+**REQ-RC-109**
+The builder's text field shows a text block's content as text and reads what
+the analyst types there into content: paragraphs separated by an empty line,
+`**bold**`, `*italic*`, `` `inline code` ``, a code block between lines of
+three backticks, a bulleted list of lines that start with `- `, a numbered
+list of lines that start with a number of at most 15 digits, `.` and a space,
+and line breaks inside a paragraph. `:badge[label]{.color}` reads as a badge
+and `:swatch[words]{.color}` as a swatch, and a line made only of
+`:seg[words]{.color}` items, separated by spaces, reads as a strip; the
+bracketed text is 1 to 200 scalar values without `]` or LF. Anything else,
+an item with an unknown color or a malformed form among it, is read as the
+characters typed. An edit in the field stores the content read from the
+field's whole text. These forms belong to that field alone: the server and
+the slide kit read no form out of a stored character.
 
 **REQ-RC-103**
 Slide titles, notes, captions, alt text, badge labels and mark labels are plain
@@ -594,7 +676,8 @@ slide's step count is its highest step plus one.
 
 **REQ-RC-105**
 The builder MAY copy text from the incident into a deck. A copy is ordinary deck
-text: it MUST NOT change when the record changes.
+text: it MUST NOT change when the record changes. The builder MUST store the
+record's characters as characters: none is read as a form of REQ-RC-109.
 
 **REQ-RC-106**
 A `sources` entry records where copied content came from: the record, the
@@ -1086,7 +1169,7 @@ carry `field` and `limit`; the canonical document bound carries `limit` only.
 | Blocks on a slide | 30 |
 | Steps on a slide | 20 (steps 0 to 20) |
 | Slide title; speaker notes | 200; 10,000 scalar values |
-| Text block | 5,000 scalar values |
+| Text block | 5,000 scalar values over every `text` and `marker`; 2,000 parts, counting each node, line, list item, strip segment and inline item |
 | Mermaid text in a diagram | 64 KiB of UTF-8 |
 | Positions in a diagram; dimmed boxes in a diagram; marks on a block; covers on an image; sources on a block | 500; 500; 50; 50; 200 |
 | Whole document, canonical | 4 MiB |
@@ -1209,6 +1292,7 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-FIX-126` | A flowchart whose boxes name icons of the deck icon list, laid out by ELK and with hand placement; a box that names an icon outside the list; a sequence participant with an `icon`. | The first two draw their glyphs with no request, export, and are byte-identical in two drawings. The others save and are not drawn, and the builder and a failed export name `icon`. |
 | `RC-FIX-127` | A quadrant chart, a Sankey diagram and a fishbone diagram, each at its Table 9-A bound and one past it. | At its bound each saves, draws and exports, two drawings are byte-identical, and the Sankey's drawing holds no gradient. One past it each saves and is not drawn, and the builder and a failed export name its construct. |
 | `RC-FIX-128` | A slide whose text and diagram labels hold symbols, an emoji written with a variation selector, and a character no deck font holds. | It saves with its selectors, draws without them and exports; the PDF page matches the builder's drawing within 1 px. |
+| `RC-FIX-129` | A record whose text holds `*`, backticks, `- ` at a line start and `:badge[x]{.red}`, copied into a text block; and documents whose text content breaks each rule of Tables 7-F1 to 7-F1h and each text bound of Table 13-A. | The copy is stored and drawn as its characters; each such document is refused, naming the member. |
 
 **Table 16-B. Acceptance Criteria**
 
