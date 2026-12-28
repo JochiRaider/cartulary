@@ -18,16 +18,18 @@ Diagrams are drawn only in the diagram frame (Core 04 REQ-04-046e): one
 `<iframe sandbox="allow-scripts">` per open builder, loaded by URL from
 `/assets/report-builder/diagram-frame.html`. The web build bundles
 [diagramFrameScript.ts](diagramFrameScript.ts) with the pinned Mermaid and the
-kit's drawer into that one self-contained document, with each font file of
-the deck's sans family inline once as data
-([diagramFrameFonts.ts](diagramFrameFonts.ts)) and a policy that admits only
-its own script by hash and no request, a font's among them
-(`apps/web/vite.config.ts`). A file is held compressed with gzip and written
-as hex digits: the build's files are read as text for words no browser file
-may hold, and hex digits spell none of them. The frame's script hands the
-files' bytes to the kit, which declares the faces. The build's list of those
-files is its own, because the build's configuration imports no source; the
-builder's browser test fails when it and the kit's list differ. The frame's response headers, its
+kit's drawer into that one self-contained document, under a policy that
+admits only its own script by hash and no request, a font's among them
+(`apps/web/vite.config.ts`). The document holds no font. The builder page
+reads each deck font file from the web build once
+([deckFontFiles.ts](../../services/deckFontFiles.ts)), declares its own
+faces from the bytes, and sends each frame that becomes ready the files of
+the deck's sans family by message, before any diagram
+([diagramFrameProtocol.ts](diagramFrameProtocol.ts)). The frame's script
+hands those bytes to the kit, which declares the faces, and a diagram asked
+for earlier waits until they have loaded. The slide kit names the files for
+both sides. A page that cannot read a file asks the frame for nothing, and
+its slides say that the deck's fonts are missing. The frame's response headers, its
 sandboxing policy among them, are authored once in that file; the build emits
 them beside the frame as `diagram-frame.headers.json`, and the preview server
 and the Go server (`internal/platform/httpapi`) send exactly that file's
@@ -108,16 +110,15 @@ drawing edits and reports `diagram_layout_failed`. See the
 | [SlideView.tsx](SlideView.tsx) | One slide at one step in a shadow root, scaled to fit its region at the slide's proportions; as the canvas it reports to its caller, as a thumbnail it draws once in view and pauses on changes. |
 | [diagramDrawingCache.ts](diagramDrawingCache.ts) | The drawings the frame made, by block, text, positions and reveals, least recently used dropped first. |
 | [diagramErrorLine.ts](diagramErrorLine.ts) | Maps the line Mermaid's parser names back to the line of the analyst's text. |
-| [diagramFrame.ts](diagramFrame.ts) | The page's side of the frame: the sandboxed iframe, message filtering, one request at a time, deck SVG admission and the drawings kept. |
-| [diagramFrameFonts.ts](diagramFrameFonts.ts) | The deck font files the frame's document holds as data: written by the build, read once by the frame's script. |
-| [diagramFrameProtocol.ts](diagramFrameProtocol.ts) | The frame's URL and its two messages, each rebuilt from known members on receipt. |
-| [diagramFrameScript.ts](diagramFrameScript.ts) | The frame's script: the kit's drawer with the pinned Mermaid, answering its parent only. Built into the frame document, never imported. |
+| [diagramFrame.ts](diagramFrame.ts) | The page's side of the frame: the sandboxed iframe, the font files sent to a frame that is ready, message filtering, one request at a time, deck SVG admission and the drawings kept. |
+| [diagramFrameProtocol.ts](diagramFrameProtocol.ts) | The frame's URL, the families it draws with and its three messages (fonts, request, reply), each rebuilt from known members on receipt. |
+| [diagramFrameScript.ts](diagramFrameScript.ts) | The frame's script: the kit's drawer with the pinned Mermaid and the fonts its parent sends, answering its parent only. Built into the frame document, never imported. |
 | [mermaidBuild.d.ts](mermaidBuild.d.ts) | Types for the pinned Mermaid build files the frame imports. |
 | [decodeImage.ts](decodeImage.ts) | Decode the stored image without color conversion. |
 | [verifiedSources.ts](verifiedSources.ts) | Shared verified files, crop grids and selected bitmap lifetime. |
 | [slideImageStore.ts](slideImageStore.ts) | The open builder's images: shared reads, kept results, change notices, dropping a withheld record's other images and the byte limit. |
 | [slideImages.ts](slideImages.ts) | One image block's preview, incident check, stored grid, crop and covers, as PNG bytes or a withheld reason. |
-| [slideViewContext.ts](slideViewContext.ts) | What an open builder shares: the frame, the deck fonts declared on the page, the preview client and the image store. |
+| [slideViewContext.ts](slideViewContext.ts) | What an open builder shares: the frame, the deck font files read once and the faces declared from them on the page, the preview client and the image store. |
 | [slideViewController.ts](slideViewController.ts) | Draws one slide at one step as the canvas or a thumbnail; diagram redraws, last good drawings, faults, image states, placeholders, an image's last pixels under its new covers while they are read, and the small-text report. |
 | [storedImage.ts](storedImage.ts) | PNG, JPEG and GIF type and grid from the bytes, and the file without its Exif data. |
 
@@ -128,11 +129,10 @@ drawing edits and reports `diagram_layout_failed`. See the
 | [SlideView.test.tsx](SlideView.test.tsx) | Shadow root drawing, fit scaling at 16:9, step changes, clearing on unmount, and thumbnails drawn once in view, without IntersectionObserver, after the pause and without reports. |
 | [diagramDrawingCache.node.test.ts](diagramDrawingCache.node.test.ts) | The key, least recently used eviction and forgetting texts. |
 | [diagramErrorLine.node.test.ts](diagramErrorLine.node.test.ts) | Line mapping over comment lines, leading blank lines, carriage returns and errors past the end. |
-| [diagramFrame.test.ts](diagramFrame.test.ts) | Sandbox and URL, ready handshake, one request at a time, message filtering, refusal of drawings the admission refuses, and drawings and faults answered again in order without the frame. |
-| [diagramFrameFonts.test.ts](diagramFrameFonts.test.ts) | Every byte of a font file reaches the frame's script, once, from text of hex digits only. |
-| [diagramFrameProtocol.node.test.ts](diagramFrameProtocol.node.test.ts) | Reading and refusing both messages. |
+| [diagramFrame.test.ts](diagramFrame.test.ts) | Sandbox and URL, ready handshake, the font files sent once to each frame before any diagram and nothing asked when one cannot be read, one request at a time, message filtering, refusal of drawings the admission refuses, and drawings and faults answered again in order without the frame. |
+| [diagramFrameProtocol.node.test.ts](diagramFrameProtocol.node.test.ts) | Writing the fonts message, and reading and refusing all three messages. |
 | [slideImageStore.node.test.ts](slideImageStore.node.test.ts) | Shared reads, fresh and unavailable reads, change notices, a withheld record's other images, stopping reads and the byte limit. |
 | [slideImages.test.ts](slideImages.test.ts) | Withheld reasons, incident check, crop and cover drawing and the decoded grid check. |
-| [slideViewContext.test.ts](slideViewContext.test.ts) | One frame and the deck fonts from the build's files when the builder opens, and an image store whose reads stop when it closes. |
+| [slideViewContext.test.ts](slideViewContext.test.ts) | One frame and the deck fonts from the build's files when the builder opens, each file read once for the page's faces and the frame's, no file read by a page that cannot declare faces, and an image store whose reads stop when it closes. |
 | [slideViewController.test.ts](slideViewController.test.ts) | Font wait, redraw pause, last good drawing with fault line, small text, image placeholders, retries, disposal, thumbnails taking and following the canvas's images, last pixels kept under new covers only for the same grid and never once their record is withheld, and those pixels taken from the last picture that had decoded. |
 | [storedImage.node.test.ts](storedImage.node.test.ts) | Grid reading, Exif removal and refused files. |

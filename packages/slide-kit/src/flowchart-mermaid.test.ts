@@ -12,7 +12,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   deckFontAsset,
-  deckFontBase,
+  deckFontSource,
 } from "../test-support/deck-font-files.ts";
 import {
   editKinds,
@@ -80,7 +80,7 @@ globalThis.kit = {
   flowModel,
   profile,
 };
-await fonts.installDeckFonts(document, { kind: "url", base: "${deckFontBase}" });
+await fonts.installDeckFonts(document, ${deckFontSource});
 document.body.dataset.ready = "true";
 </script>
 </body></html>`;

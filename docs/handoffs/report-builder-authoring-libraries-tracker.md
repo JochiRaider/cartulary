@@ -50,7 +50,7 @@ the Go license texts ship as files in the image (Q-7); `gcc-16-base` is
 pinned (Q-8); the system package pin moved (Q-9).
 
 Open: Q-1, Q-2 and Q-4 in section 6, which the remaining workstreams
-wait on. Q-3, Q-10 and Q-11 were answered on 2026-12-27: the deck fonts
+wait on, and Q-13, which WS-15 raised. Q-3, Q-10 and Q-11 were answered on 2026-12-27: the deck fonts
 gain four Noto fonts and a closing face, the kit draws without
 variation selectors, and the five files join the runtime's one font
 set, so generated reports draw with them too (F-56, F-57, F-59, G-3).
@@ -58,7 +58,12 @@ AL-1b is adopted and applied (section 7.11). WS-3 is built, and raised
 Q-12, answered on 2026-12-27: the builder page sends the diagram frame
 its fonts by message. That is a step of its own, WS-15, and it waits on
 the Core 04 unit AL-13, adopted, applied and committed on `main` the
-same day (F-68, sections 7.13 and 8). WS-15 can be built.
+same day (F-68, sections 7.13 and 8). WS-15 is built and committed on
+the worktree branch `rb-authoring-ws15-frame-fonts`, one commit above
+`7ba097344`; `main` has none of it until that branch merges (G-3, F-70
+to F-72, D-49 to D-52). Q-13 asks how a
+browser's kept copy of the frame document and of a font file is
+replaced after an upgrade (F-71).
 
 This tracker plans thirteen improvements to the report builder and one to
 the renderer that prints its decks. Ten come from a library survey of
@@ -1088,7 +1093,8 @@ gap.
   downloaded 9.0 MB before WS-3. A proxy in front of the server that
   compresses would change these figures; none was examined. Not
   measured: the time to the first diagram with the fonts sent by
-  message.
+  message. F-70 holds that measurement, and F-71 qualifies the download
+  figures: they are a browser's first visit.
 - **F-69. The frame already receives more than a diagram's text.**
   Class: specification wording, found while drafting AL-13; not a
   product defect. Core 04 REQ-04-046e says "The frame receives a
@@ -1102,6 +1108,77 @@ gap.
   names nothing the frame receives. WS-3 read the sentence as a closed
   list (D-43), which is stricter than the product has been since that
   commit. Part AL-13b offers the exact sentence (section 7.13).
+- **F-70. With its fonts sent by message the frame is ready sooner and
+  the page's own faces load later.** Class: measurement, WS-15, made in
+  scratch on the web build of each tree. A page does what an open
+  builder does: it declares the kit's 38 faces, read from the kit's
+  module, opens the built frame document and asks it for two
+  flowcharts. Before, the faces name files by address and the frame
+  holds its fonts; after, the page reads eleven files once, makes its
+  faces from the bytes and sends the frame nine. Loopback server, the
+  pinned headless shell, a new browser context for each load, medians
+  of six rounds of three loads with the order alternated. One or two
+  other sessions' harness runs loaded the host throughout, so the
+  figures stand above F-66's and only each pair compares.
+
+  | With the headers the product sends | Before | After |
+  | --- | --- | --- |
+  | Frame document | 10,550,345 bytes | 4,557,276 bytes (1,289,831 with gzip) |
+  | Fonts and frame downloaded, first visit | 16,721,057 bytes | 10,727,988 bytes |
+  | Frame ready | 555 ms | 448 ms |
+  | First flowchart, asked to answered | 150 ms | 184 ms |
+  | Opening to first flowchart answered | 705 ms | 639 ms |
+  | Second flowchart | 24 ms | 24 ms |
+  | The page's 38 faces loaded | 89 ms | 140 ms |
+
+  Measured as for F-66, with `Cache-Control: no-store`: the frame is
+  ready in 510 ms for 635 ms, the first flowchart takes 212 ms for
+  192 ms, the opening to the first answer 733 ms for 816 ms, the page's
+  faces 128 ms for 100 ms, and a second flowchart 30 ms in both. With
+  those headers the earlier page downloads 37,009,465 bytes in 39
+  answers, one for each face (F-67); the new one downloads 10,727,988
+  in 12 whatever the headers. The first flowchart now includes making
+  the frame's 24 faces from the bytes, which the earlier frame did
+  before it said it was ready. The page's faces cost 30 to 50 ms more
+  because Chromium decodes a face made from bytes for each face, where
+  faces by address share one decoding of a file. Memory does not grow:
+  the browser's processes gain 155 MB in a session for 165 MB before
+  (proportional set size, medians of five). Not measured: the builder
+  itself, any browser but the pinned Chromium, and a slow link.
+- **F-71. A browser keeps the frame document and the font files for
+  years.** Class: finding on the server's static files, older than this
+  plan; met while timing WS-15. Not repaired. A scratch program served
+  the packaged web build as the product does (`http.FileServerFS` over
+  the archive, `internal/platform/httpapi`): each answer carries
+  `Last-Modified: Tue, 01 Jan 1980 00:00:00 GMT` and no `Cache-Control`,
+  and a request with `If-Modified-Since` of that time is answered 304.
+  The time is the fixed one the embedding tool writes for every entry of
+  every build (`tools/embedwebassets`). With those headers Chromium
+  treats a file as current for a tenth of its age, so some years: in
+  F-70's runs a second page in the same browser context asked for no
+  font file and not for the new frame document. It did download the
+  earlier, 10.5 MB frame document again; that context's cache is in
+  memory and held no entry of that size, and an ordinary profile's disk
+  cache was not tried. Files whose names carry a digest are not
+  affected. The frame document, the font files and `fonts.css` have
+  fixed names, so after an upgrade a browser that has opened the builder
+  before keeps the earlier build's frame, with its Mermaid, kit and
+  fonts, while the page and the PDF use the new build. Two mixed cases
+  were run for WS-15: the new page with the earlier frame document
+  draws, because that frame holds its fonts and leaves the fonts message
+  unread; an earlier page with the new frame document gets no answer,
+  because nothing sends that frame its fonts, and the page gives up
+  after its 30 s limit. The second arises only when a release is rolled
+  back. Q-13 asks how the kept copies are replaced.
+- **F-72. A frame that drew without waiting for its fonts passed every
+  row.** Class: test gap, found by a mutation during WS-15 and closed.
+  With the wait for the fonts taken out of the frame's script, the
+  symbols row still passed: faces made from bytes load in a few
+  milliseconds, before Mermaid has drawn. The row now opens a second
+  frame, asks it for a diagram before it has been sent any file, and
+  then sends it nine files that are no font. The frame must refuse the
+  diagram. The mutation, and one that draws after the faces failed to
+  load, now fail the row with a drawing where a refusal is expected.
 
 ## 5. Gap register
 
@@ -1446,7 +1523,9 @@ fonts, where the text below names one.**
   letter draws the crossed box in a deck (D-45); the golden is a canvas
   capture (D-48). The frame document is 10,550,345 bytes for 6,755,592
   before (F-66, K-43).
-- **Follow-on (Q-12, WS-15, TODO).** The builder page fetches each deck
+- **Follow-on (Q-12, WS-15). Built 2026-12-27 and committed on the
+  worktree branch `rb-authoring-ws15-frame-fonts`; `main` does not hold
+  it.** The builder page fetches each deck
   font file once, makes its own faces from the bytes and sends the frame
   the files of the sans family by message. The frame document then holds
   no font, and the build's own list of the frame's files goes (K-43,
@@ -1459,6 +1538,31 @@ fonts, where the text below names one.**
   drawing within 1 px; and the frame-ready and first-diagram times,
   measured as for F-66, are reported with the result. Trap: the frame's
   answer does not grow, and the page reads from it what it reads today.
+  - Result, by criterion. The built frame document is 4,557,276 bytes
+    and holds one script and no other block; the symbols browser row
+    reads that from the open frame and sees no font request by any
+    frame, and the row on the frame's network still passes. A diagram
+    asked for early waits in the frame for its faces, and a frame whose
+    files are no font refuses the diagram: the symbols row asks a second
+    frame before it sends such files (F-72). A file the page cannot read
+    rejects the slide's fonts with `deck_fonts_missing` and the frame is
+    asked for nothing; this is held by unit rows, and no browser row
+    withholds a file. A replacement frame is sent the same bytes again
+    (unit row), and the row that discards a frame draws on in a new one.
+    The symbols slide's PDF page matches its drawing within 1 px. The
+    times are in F-70. The frame's answer and the page's reading of it
+    are unchanged.
+  - Verification on the final tree: `make test-slice
+    OWNER=module.reportcomposition`, 110 rows; `make test-slice
+    AFFECTED=check` over the 25 changed paths, 908 rows; `make lint`
+    for `types`, `frontend`, `frontend-boundary` and `scripts` with the
+    cache off; `make source-check` for `generated`, `catalog` and
+    `schema`. `make browser-e2e SUITE=visual`, 57 rows on the committed
+    goldens with none refreshed, ran before the last change, which was
+    to a browser test. Eighteen small mutations of the changed sources
+    each fail a test: fourteen fail a unit test, run with Vitest
+    directly, and four fail the symbols row. Not run: `make check`,
+    `make ci`, `make release-check`.
 
 **G-4. Third-party notices (F-4). Built 2026-12-27 (WS-4): the reporting
 runtime and the web client carry their texts (commit `a7926e039`), and
@@ -2596,6 +2700,27 @@ D-13 settle the version and the marks.**
   adoption before anything is built, and the build is WS-15 (G-3,
   section 8). The time to the first diagram this way is not measured;
   WS-15 measures it before its commit.
+- **Q-13. How is a browser's kept copy of the frame document and of a
+  font file replaced after an upgrade?** Raised by WS-15 (F-71). The
+  server answers every file of the web build with one fixed
+  `Last-Modified` and no `Cache-Control`, so Chromium keeps a file as
+  current for years and asks again only when its cache drops the file.
+  The frame document, the font files and `fonts.css` have fixed names.
+  A browser that opened the builder before an upgrade keeps drawing
+  diagrams in the earlier build's frame while the page and the PDF use
+  the new build, and a release rolled back to one from before WS-15
+  leaves such a browser without diagrams in the builder until its copy
+  goes. Asking again with `If-Modified-Since` would not help as the
+  server stands: the time is the same in every build, so the answer is
+  304. Two forms would close it: a name that carries the file's digest,
+  or an `ETag` taken from the digest the asset manifest holds, with
+  `Cache-Control: no-cache`. Either changes the server's static file
+  handling, and the first also the fixed path the frame's response
+  headers are registered under. The adopted text was not read for this
+  question. Recommendation: plan it as a step of its own; it matters
+  from the second release that holds the builder. Not examined: any
+  browser but the pinned Chromium, an ordinary profile's disk cache, and
+  a proxy in front of the server.
 
 ### 6.1 Settled by recommendation
 
@@ -2869,6 +2994,32 @@ changes it.
   builder captures and has no form for a PDF page; the browser row ties
   the PDF page to the slide within 1 px and reads its fonts by name,
   which is the check G-3's trap asks for.
+- **D-49.** WS-15: the page reads each deck font file once, in
+  `apps/web/src/services/deckFontFiles.ts`, because the web client's
+  requests live in `services`. A reader keeps each file's bytes, or its
+  failure, for its life. The kit no longer takes a source by address: a
+  host gives it installed names (the renderer) or bytes (the builder
+  page and the frame), and it asks a host for files only once it knows
+  the page has font faces to declare, so a page without them reads
+  nothing.
+- **D-50.** WS-15: the fonts reach a frame in one message, sent once
+  after the frame's ready message and before any diagram. The bytes are
+  copied to the frame, not handed over, because the page's own faces and
+  a replacement frame use them again. The frame sends no
+  acknowledgement, so its answer does not grow (G-3's trap); a diagram
+  asked for early waits in the frame for its faces. Both sides take the
+  frame's files from the kit's list for the sans family, which closes
+  K-44.
+- **D-51.** WS-15: a page that cannot read a file asks its frame for
+  nothing. The frame counts as not loaded, its diagrams are refused as
+  for a frame that never became ready, no new frame is opened, and the
+  slide reports `deck_fonts_missing` as before (D-42). A frame whose
+  faces do not load refuses each diagram, as before WS-15.
+- **D-52.** WS-15: the page's faces are made from the bytes, not from
+  blob addresses. Faces by blob address would share one decoding of a
+  file, and would need `blob:` in the application's `font-src`. The
+  measured cost of bytes is 30 to 50 ms at the builder's opening and no
+  added memory (F-70).
 
 ## 7. Specification units
 
@@ -4179,7 +4330,7 @@ Recheck before applying, 2026-12-27:
 | WS-12 Further diagram types | G-12 | WS-1, WS-5, AL-8 | DONE 2026-12-27, commit `ecfbc60d2` on `rb-authoring-ws12-diagram-types` above WS-5's commit, on `main` since the merge `0ce536b91` |
 | WS-13 Tables in slide text | G-13 | WS-8, WS-10, AL-9 | TODO |
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
-| WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | TODO |
+| WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | Built 2026-12-27; committed on the worktree branch `rb-authoring-ws15-frame-fonts`, not merged |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -4322,12 +4473,13 @@ image's contents, which is the reason to ask.
 | K-40. A failed run's runtime folder cannot be removed (F-55). | Every later run in the worktree prints `[RECOVERY-FAIL]` for `rb-q9-release-check-20261227a`. It holds no host admission and no Docker resource; six folders owned by user 65532 remain. | Waits on the maintainer: removing them needs that user's rights, through a container or `sudo`. `make test-run-recover` runs as the same user as the failed removal. |
 | K-41. The emoji selector sends a symbol to the analyst's machine (F-57). | After WS-3 the canvas shows ⚠️ in colour from the machine's emoji font while the PDF prints the deck's own glyph at another width. Emoji pickers write the selector for ⚠, ℹ, ❤ and keycaps. | Planned in WS-3 since Q-10 was answered on 2026-12-27: the kit draws without variation selectors while the stored text keeps them (G-3, AL-12). Nothing is built and no unit is drafted. A keycap written with the selector is examined there too. |
 | K-42. Generated reports draw with the five fonts (Q-11, F-59). | A report holding a character Liberation lacks changes: a symbol prints where a box prints today, and its line can be wider and wrap differently. A character no font holds prints the closing face's wider crossed box, and after it a variation selector prints a second box over the next letter; a report has no slide kit to draw without selectors. An Arabic letter draws as one unjoined glyph from Noto Sans Math. Reporting's `font_manifest_sha256` and font inventory change. | Accepted by the answer to Q-11 on 2026-12-27. Latin text measured unchanged under eight family lists. WS-3 reads Reporting's NLSpec, fixtures and pinned values before it builds (G-3). A copy of the closing face with empty glyphs for selectors would remove the second box; it is not planned. |
-| K-43. The frame document is larger (F-66). | The document is 10.6 MB for 6.8 MB before. From a loopback server the first diagram of a builder session comes about 110 ms later; every later one is unchanged. Over a slow link the download is the larger cost. | Held compressed, as hex digits, which is smaller than base64 of the files. Planned since 2026-12-27: Q-12 was answered "send by message", and WS-15 takes the fonts out of the document. |
-| K-44. The frame's nine files are named twice (F-63, D-47). | A file added to the kit's list and not to the build's stops every diagram in the builder; the PDF is not affected. | The builder's browser rows draw diagrams and fail; the symbols row also fails on a file the frame never asks for. Planned since 2026-12-27: WS-15 leaves one list (Q-12). |
+| K-43. The frame document is larger (F-66). | The document is 10.6 MB for 6.8 MB before. From a loopback server the first diagram of a builder session comes about 110 ms later; every later one is unchanged. Over a slow link the download is the larger cost. | Held compressed, as hex digits, which is smaller than base64 of the files. Planned since 2026-12-27: Q-12 was answered "send by message", and WS-15 takes the fonts out of the document. Closed by WS-15, built 2026-12-27 and on `main` once its branch merges: the document holds no font and is 4.56 MB, and the frame is ready about 110 ms sooner than with its fonts inside (F-70). |
+| K-44. The frame's nine files are named twice (F-63, D-47). | A file added to the kit's list and not to the build's stops every diagram in the builder; the PDF is not affected. | The builder's browser rows draw diagrams and fail; the symbols row also fails on a file the frame never asks for. Planned since 2026-12-27: WS-15 leaves one list (Q-12). Closed by WS-15, built 2026-12-27 and on `main` once its branch merges: the build names no font file, and both sides take the frame's files from the kit's list (D-50). |
 | K-45. A zero-width joiner after a character no font holds prints a second box (F-62). | In text of a script the deck cannot print, a joiner adds a crossed box of no width over the next character, on the slide and in the PDF alike. | Not planned. The text is boxes either way, and a joiner belongs to the emoji sequences and scripts that need it. |
-| K-46. The builder loads eleven font files when it opens. | 6.2 MB of fonts for 2.3 MB before, fetched once per builder page. From a loopback server the faces load in 70 ms for 39 ms. Each file is fetched once only while the server's answer can be cached (F-67). | Accepted with Q-3. The files are static and the same for every deck. |
+| K-46. The builder loads eleven font files when it opens. | 6.2 MB of fonts for 2.3 MB before, fetched once per builder page. From a loopback server the faces load in 70 ms for 39 ms. Each file is fetched once only while the server's answer can be cached (F-67). | Accepted with Q-3. The files are static and the same for every deck. Since WS-15 the page reads each file once whatever the server's headers, and its faces, made from the bytes, load in 140 ms for 89 ms (F-70, D-52). |
 | K-47. The WS-3 branch is ahead of two adopted sentences. | Until AL-1a is adopted the Testing Harness NLSpec names the old font manifest digest, and until AL-12 Composition says text is shown as typed. | Closed 2026-12-27: both units are adopted and applied in the main checkout. WS-3 merged the same day. |
 | K-48. A Core 04 security sentence changes for a gain in size (Q-12). | The frame's input grows from a diagram's text to font files, which the browser parses inside the frame. | The files are the application's own, the frame's sandbox and policy do not change, and the page reads the same answer as before. AL-13 was adopted on 2026-12-27, before WS-15 builds. This reading is not a security assessment. |
+| K-49. A browser keeps the earlier build's frame document and fonts after an upgrade (F-71). | Diagrams in the builder are drawn by the earlier build's Mermaid, kit and fonts while the page and the PDF use the new build. A release rolled back to one from before WS-15 leaves a browser that kept the new frame document without diagrams in the builder, each refused after 30 s. | Open: Q-13. Older than this plan for the first effect; the second comes with WS-15 and arises only on a rollback. The new page with the earlier frame document was run and draws. |
 
 ## 11. Considered and not planned
 
@@ -5276,4 +5428,46 @@ lockfile holds 1.18.0.
   its fonts by message until WS-15 is built.
   Next, each at the maintainer's word: WS-15. Q-1, Q-2 and Q-4 stay
   open.
+  Checked with `make lint-markdown`.
+- **2026-12-27, WS-15 built.** At the maintainer's word ("WS-15: build
+  frame fonts by message in the separate worktree"). Built on the new
+  branch `rb-authoring-ws15-frame-fonts`, cut at `main`'s tip
+  `7ba097344` in the worktree. Nothing is committed.
+  Changed: the slide kit's font sources (installed names or bytes; the
+  source by address is gone); a reader of the deck font files in
+  `apps/web/src/services`; the frame's protocol, script and page side;
+  the builder's shared context; the web build, which no longer writes
+  fonts into the frame document or names its files; and the two files
+  that read fonts out of that document, which are removed. Tests: the
+  kit's font test and three kit test pages, four web test files, one new
+  one for the reader, and the symbols browser row. The catalog loses one
+  row, gains one, and two rows gain a title; the source ownership list
+  and three READMEs follow. 25 paths beside this tracker, one of them
+  regenerated.
+  Results, findings and decisions: G-3's follow-on, F-70 to F-72, D-49
+  to D-52, K-43, K-44, K-46 and K-49, Q-13.
+  Verification on the final tree: the owner slice, 110 rows; the
+  affected rows over the 25 paths, 908 rows; four lints with the cache
+  off and three source checks. The visual suite, 57 rows with no golden
+  refreshed, ran before the last change, which was to a browser test.
+  Eighteen mutations each fail a test. One further mutation changed
+  nothing a test could see and was dropped. A first form of one browser
+  mutation passed, which is F-72.
+  Not done: `make check`, `make ci` and `make release-check`; a commit;
+  anything on `main`. Not measured: the builder itself, an ordinary
+  browser profile, a slow link.
+  Next, each at the maintainer's word: the commit of WS-15 on its
+  branch; its merge into `main`; Q-13. Q-1, Q-2 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-27, WS-15 committed on its branch.** At the maintainer's
+  word ("commit ws15"). One commit on `rb-authoring-ws15-frame-fonts` in
+  the worktree holds the 25 paths of the step and this tracker. Before
+  committing, the affected rows (908) and the owner slice (110 rows) ran
+  again on the tree as it stood and passed with no cache miss, so the
+  tree is the one the earlier runs passed on. This entry does not name
+  the commit, which is the one that holds it.
+  Not done: nothing is pushed, and the branch is not merged. `make
+  check`, `make ci` and `make release-check` were not run for WS-15.
+  Next, each at the maintainer's word: the merge of WS-15 into `main`;
+  Q-13. Q-1, Q-2 and Q-4 stay open.
   Checked with `make lint-markdown`.

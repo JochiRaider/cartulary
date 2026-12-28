@@ -4,9 +4,14 @@
 // it opens and closes it when it closes, so a page that never opens the
 // builder loads no Mermaid and declares no deck font, and no image outlives
 // the builder.
+//
+// Each deck font file is read from the web build once for the builder. The
+// page declares its faces from those bytes and sends the same bytes to each
+// diagram frame, which can fetch nothing.
 
 import { installDeckFonts } from "@cartulary/slide-kit";
 
+import { createDeckFontFileReader } from "../../services/deckFontFiles";
 import type { EvidencePreviewClient } from "../../services/evidencePreviewClient";
 import { type DiagramFrame, openDiagramFrame } from "./diagramFrame";
 import { createSlideImageStore, type SlideImageStore } from "./slideImageStore";
@@ -35,14 +40,15 @@ export function openSlideViewContext(input: {
   readonly incidentId: string;
   readonly previews: EvidencePreviewClient;
 }): OpenSlideViewContext {
-  const frame = openDiagramFrame(input.document);
+  const fontFile = createDeckFontFileReader(deckFontBase);
+  const frame = openDiagramFrame(input.document, fontFile);
   const images = createSlideImageStore({
     previews: input.previews,
     incidentId: input.incidentId,
   });
   const fonts = installDeckFonts(input.document, {
-    kind: "url",
-    base: deckFontBase,
+    kind: "bytes",
+    file: fontFile,
   });
   // Each view reads the outcome; the failure is theirs to report.
   fonts.catch(() => undefined);

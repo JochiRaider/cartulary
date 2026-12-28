@@ -1,4 +1,9 @@
-import { admitDeckSVG, type DiagramBody } from "@cartulary/slide-kit";
+import {
+  admitDeckSVG,
+  type DiagramBody,
+  deckFontFamily,
+  deckFontFiles,
+} from "@cartulary/slide-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { diagramFrameTimeout, openDiagramFrame } from "./diagramFrame";
@@ -16,17 +21,51 @@ const body: DiagramBody = {
 const passive =
   '<svg height="10" viewBox="0 0 10 10" width="10" xmlns="http://www.w3.org/2000/svg"><rect fill="#000000" height="10" width="10" x="0" y="0"/></svg>\n';
 
-function opened() {
-  const frame = openDiagramFrame(document);
+// The page's reads of the deck font files: each file is its own bytes.
+function fontReads() {
+  const files = new Map<string, ArrayBuffer>();
+  const file = vi.fn(async (path: string) => {
+    const bytes = files.get(path) ?? new ArrayBuffer(2);
+    files.set(path, bytes);
+    return bytes;
+  });
+  return { files, file };
+}
+
+// The fonts message a frame is sent: the sans family's nine files, each the
+// bytes the page read.
+const fontsMessage = (files: ReadonlyMap<string, ArrayBuffer>) => ({
+  fonts: Object.fromEntries(
+    deckFontFiles([deckFontFamily]).map((path) => [path, files.get(path)]),
+  ),
+});
+const isFonts = (message: unknown) =>
+  typeof message === "object" && message !== null && "fonts" in message;
+
+// What the page posts to a frame's window: its fonts, and then its requests.
+function posts(window: Window) {
+  const posted = vi.fn();
+  const fonts = vi.fn();
+  vi.spyOn(window, "postMessage").mockImplementation(((
+    message: unknown,
+    target: unknown,
+  ) => {
+    (isFonts(message) ? fonts : posted)(message, target);
+  }) as typeof window.postMessage);
+  return { posted, fonts };
+}
+
+function opened(reads = fontReads()) {
+  const frame = openDiagramFrame(document, reads.file);
   const element = document.querySelector("iframe");
   if (!element?.contentWindow) throw new Error("no frame window");
   const window = element.contentWindow;
-  const posted = vi.spyOn(window, "postMessage").mockImplementation(() => {});
+  const { posted, fonts } = posts(window);
   const send = (data: unknown, source: unknown = window, origin = "null") =>
     globalThis.window.dispatchEvent(
       new MessageEvent("message", { data, origin, source: source as Window }),
     );
-  return { frame, element, posted, send };
+  return { frame, element, posted, fonts, reads, send };
 }
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -136,6 +175,57 @@ describe("diagram frame on the builder page", () => {
     frame.close();
   });
 
+  it("sends a frame that becomes ready the deck font files it draws with, once and before any diagram, and asks a frame for nothing when a file cannot be read", async () => {
+    const { frame, posted, fonts, reads, send } = opened();
+    const order: string[] = [];
+    fonts.mockImplementation(() => order.push("fonts"));
+    posted.mockImplementation(() => order.push("request"));
+    const drawn = frame.draw("diagram-1", body);
+    await settled();
+    // Nothing is read for a frame that is not ready.
+    expect(reads.file).not.toHaveBeenCalled();
+    send(diagramFrameReady);
+    send(diagramFrameReady);
+    await settled();
+    expect(fonts.mock.calls).toEqual([[fontsMessage(reads.files), "*"]]);
+    expect(reads.files.size).toBe(9);
+    // The bytes the page read, not a copy of them.
+    const sent = fonts.mock.calls[0]?.[0] as {
+      fonts: Record<string, ArrayBuffer>;
+    };
+    for (const [path, bytes] of reads.files)
+      expect(sent.fonts[path]).toBe(bytes);
+    expect(order).toEqual(["fonts", "request"]);
+    send({
+      request: 1,
+      line: 2,
+      result: {
+        ok: false,
+        fault: { reason: "diagram_unparsable", construct: null },
+      },
+    });
+    expect((await drawn).line).toBe(2);
+    frame.close();
+    document.body.replaceChildren();
+
+    // One file cannot be read: the frame is sent nothing and asked nothing,
+    // every diagram is refused, and no other frame is opened for it.
+    const unread = fontReads();
+    unread.file.mockImplementation(async (path) => {
+      if (path.includes("NotoEmoji")) throw new Error("not read");
+      return new ArrayBuffer(2);
+    });
+    const failed = opened(unread);
+    failed.send(diagramFrameReady);
+    expect(await failed.frame.draw("diagram-1", body)).toEqual(refusedDrawing);
+    expect(await failed.frame.draw("diagram-2", body)).toEqual(refusedDrawing);
+    expect(failed.fonts).not.toHaveBeenCalled();
+    expect(failed.posted).not.toHaveBeenCalled();
+    expect(document.querySelectorAll("iframe")).toHaveLength(1);
+    expect(failed.element.isConnected).toBe(true);
+    failed.frame.close();
+  });
+
   it("ignores messages from another window, from an origin other than null, of another request or of the wrong shape", async () => {
     const { frame, send } = opened();
     send(diagramFrameReady);
@@ -209,7 +299,7 @@ describe("diagram frame on the builder page", () => {
   });
 
   it("discards a frame that loads again, refuses every text it was asked to draw, tells each view, never sends those texts again and draws on in a new frame", async () => {
-    const { frame, element, posted, send } = opened();
+    const { frame, element, posted, fonts, reads, send } = opened();
     element.dispatchEvent(new Event("load"));
     send(diagramFrameReady);
     const refusals = vi.fn();
@@ -265,13 +355,16 @@ describe("diagram frame on the builder page", () => {
     const replacement = document.querySelector("iframe");
     if (!replacement?.contentWindow) throw new Error("no new frame");
     expect(replacement).not.toBe(element);
-    const replacementPosted = vi
-      .spyOn(replacement.contentWindow, "postMessage")
-      .mockImplementation(() => {});
+    const replacementPosts = posts(replacement.contentWindow);
     send(diagramFrameReady, replacement.contentWindow);
     await settled();
-    expect(replacementPosted.mock.calls).toHaveLength(1);
-    expect(replacementPosted.mock.calls[0]?.[0]).toMatchObject({
+    // The new frame is sent the files again: the bytes the first was sent.
+    expect(fonts).toHaveBeenCalledTimes(1);
+    expect(replacementPosts.fonts.mock.calls).toEqual([
+      [fontsMessage(reads.files), "*"],
+    ]);
+    expect(replacementPosts.posted.mock.calls).toHaveLength(1);
+    expect(replacementPosts.posted.mock.calls[0]?.[0]).toMatchObject({
       request: 3,
       blockID: "diagram-2",
       body: { mermaid: body.mermaid },
@@ -307,9 +400,7 @@ describe("diagram frame on the builder page", () => {
       await vi.advanceTimersByTimeAsync(0);
       const replacement = document.querySelector("iframe");
       if (!replacement?.contentWindow) throw new Error("no new frame");
-      const posted = vi
-        .spyOn(replacement.contentWindow, "postMessage")
-        .mockImplementation(() => {});
+      const { posted } = posts(replacement.contentWindow);
       window.dispatchEvent(
         new MessageEvent("message", {
           data: diagramFrameReady,

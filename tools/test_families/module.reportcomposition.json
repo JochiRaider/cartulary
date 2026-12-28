@@ -1309,6 +1309,34 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.reportcomposition.frontend.deck_font_files_are_read_once",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/services/deckFontFiles.node.test.ts",
+        "titles": [
+          "deck font file reads requests each file once under the fonts directory, answers every read of it with the same bytes, and keeps a failure as the file's answer"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reportcomposition.frontend.deck_history_undoes_and_redoes_100_steps_by_slid_e25db44b91",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.frontend",
@@ -1650,34 +1678,6 @@
       "postgres_isolation": "none"
     },
     {
-      "row_id": "module.reportcomposition.frontend.diagram_frame_fonts_reach_the_frame_script_as_th_a469c8a167",
-      "owner_id": "module.reportcomposition",
-      "family_id": "module.reportcomposition.frontend",
-      "collaborator_ids": [
-        "web.application"
-      ],
-      "verification_ids": [
-        "module.reportcomposition.verification.browser_workflow"
-      ],
-      "runner": "vitest",
-      "selector": {
-        "file": "apps/web/src/reportBuilder/view/diagramFrameFonts.test.ts",
-        "titles": [
-          "diagram frame fonts hands the frame's script the bytes of each font file the build wrote into the document, once each, and names a file the document does not hold"
-        ],
-        "project_id": "browser-unit"
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
       "row_id": "module.reportcomposition.frontend.diagram_frame_is_sandboxed_admits_drawings_and_d_5bae855fb5",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.frontend",
@@ -1700,7 +1700,8 @@
           "diagram frame on the builder page keeps a fault the frame reported and answers it again without asking",
           "diagram frame on the builder page loads the frame document by URL in a sandbox that allows scripts only",
           "diagram frame on the builder page refuses a whole drawing when any of its SVGs fails the deck admission",
-          "diagram frame on the builder page removes the frame and stops listening when closed"
+          "diagram frame on the builder page removes the frame and stops listening when closed",
+          "diagram frame on the builder page sends a frame that becomes ready the deck font files it draws with, once and before any diagram, and asks a frame for nothing when a file cannot be read"
         ],
         "project_id": "browser-unit"
       },
@@ -1732,7 +1733,8 @@
           "diagram frame messages reads a drawing reply and a fault reply into fresh results",
           "diagram frame messages reads a flowchart's places as names and finite numbers only, and refuses malformed places, too many boxes or places on another type",
           "diagram frame messages refuses draw requests with a bad request number, block ID, text, positions, reveals or dimmed boxes",
-          "diagram frame messages refuses replies with an unknown type, reason or construct, too many drawings, mismatched reveal steps or a bad line"
+          "diagram frame messages refuses replies with an unknown type, reason or construct, too many drawings, mismatched reveal steps or a bad line",
+          "diagram frame messages writes the fonts message from the page's read of each file of the sans family and reads it back by path, and refuses one with a file missing or not bytes"
         ],
         "project_id": "node-unit"
       },

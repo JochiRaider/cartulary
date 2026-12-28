@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  diagramFrameFontFamilies,
+  diagramFrameFonts,
+  readDiagramFrameFonts,
   readDiagramFrameReply,
   readDiagramFrameRequest,
 } from "./diagramFrameProtocol";
@@ -13,7 +16,80 @@ const body = {
   marks: [],
 };
 
+// The files the slide kit draws the deck's sans family from.
+const sansFiles = [
+  "liberation/LiberationSans-Regular.ttf",
+  "noto-sans-symbols-2/NotoSansSymbols2-Regular.ttf",
+  "noto-sans-math/NotoSansMath-Regular.ttf",
+  "noto-sans-symbols/NotoSansSymbols-Regular.ttf",
+  "noto-emoji/NotoEmoji-wght.ttf",
+  "adobe-notdef/AND-Regular.otf",
+  "liberation/LiberationSans-Bold.ttf",
+  "liberation/LiberationSans-Italic.ttf",
+  "liberation/LiberationSans-BoldItalic.ttf",
+];
+
 describe("diagram frame messages", () => {
+  it("writes the fonts message from the page's read of each file of the sans family and reads it back by path, and refuses one with a file missing or not bytes", async () => {
+    expect(diagramFrameFontFamilies).toEqual(["Liberation Sans"]);
+    const read = new Map<string, ArrayBuffer>();
+    const message = await diagramFrameFonts(async (path) => {
+      expect(read.has(path)).toBe(false);
+      const bytes = new ArrayBuffer(read.size + 1);
+      read.set(path, bytes);
+      return bytes;
+    });
+    expect([...read.keys()]).toEqual(sansFiles);
+    expect(Object.keys(message)).toEqual(["fonts"]);
+    expect(Object.keys(message.fonts)).toEqual(sansFiles);
+    for (const path of sansFiles)
+      expect(message.fonts[path]).toBe(read.get(path));
+    // A file the page cannot read leaves no message to send.
+    await expect(
+      diagramFrameFonts(async (path) => {
+        if (path.includes("AND-Regular")) throw new Error("not read");
+        return new ArrayBuffer(1);
+      }),
+    ).rejects.toThrow("not read");
+
+    // The frame takes each file it draws with and leaves any other member.
+    const files = readDiagramFrameFonts({
+      ...message,
+      extra: "dropped",
+      fonts: {
+        ...message.fonts,
+        "liberation/LiberationMono-Regular.ttf": new ArrayBuffer(1),
+      },
+    });
+    expect([...(files ?? [])]).toEqual(
+      sansFiles.map((path) => [path, read.get(path)]),
+    );
+    const without = (path: string) =>
+      Object.fromEntries(
+        Object.entries(message.fonts).filter(([name]) => name !== path),
+      );
+    for (const bad of [
+      null,
+      "cartulary.diagram_frame.ready",
+      {},
+      { fonts: null },
+      { fonts: [] },
+      { fonts: without("noto-emoji/NotoEmoji-wght.ttf") },
+      { fonts: { ...message.fonts, "adobe-notdef/AND-Regular.otf": "AND" } },
+      {
+        fonts: {
+          ...message.fonts,
+          "liberation/LiberationSans-Bold.ttf": new Uint8Array(4),
+        },
+      },
+      // A draw request is not a fonts message, and a fonts message is no
+      // draw request.
+      { request: 1, blockID: "diagram-1", body },
+    ])
+      expect(readDiagramFrameFonts(bad)).toBeNull();
+    expect(readDiagramFrameRequest(message)).toBeNull();
+  });
+
   it("reads a draw request into a fresh body with known members only and no marks", () => {
     const sent = {
       request: 3,

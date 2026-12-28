@@ -6,6 +6,11 @@
 // window with the opaque origin "null", and passes every drawing through the
 // deck SVG admission (slide kit admit-svg.ts) before anything can show it.
 //
+// The frame's document holds no font and its policy admits no request, so
+// the page sends each frame that becomes ready the deck font files it draws
+// with, before any diagram. They are the bytes the page read for its own
+// faces. A page that cannot read them asks the frame for nothing.
+//
 // No browser mechanism stops a frame from navigating itself, so a frame that
 // loads a second time is discarded (REQ-04-046e) and later diagrams go to a
 // new frame. The page sees a navigation only when the new document loads,
@@ -34,6 +39,7 @@ import {
 import { createDiagramDrawingCache } from "./diagramDrawingCache";
 import {
   type DiagramFrameReply,
+  diagramFrameFonts,
   diagramFrameReady,
   diagramFrameURL,
   readDiagramFrameReply,
@@ -81,13 +87,18 @@ export const diagramFrameTimeout = 30_000;
 
 interface FrameInstance {
   readonly element: HTMLIFrameElement;
+  // Whether the frame became ready and was sent its fonts.
   readonly loaded: Promise<boolean>;
   // Every text this frame was asked to draw, refused if it navigates.
   readonly asked: Set<string>;
   discard(): void;
 }
 
-export function openDiagramFrame(document: Document): DiagramFrame {
+export function openDiagramFrame(
+  document: Document,
+  // Answers with the bytes of the deck font file at a path.
+  fontFile: (path: string) => Promise<ArrayBuffer>,
+): DiagramFrame {
   const view = document.defaultView;
   if (!view) throw new Error("diagram frame needs a window");
   const navigatedTexts = new Set<string>();
@@ -128,12 +139,24 @@ export function openDiagramFrame(document: Document): DiagramFrame {
       diagramFrameTimeout,
     );
     let loads = 0;
+    let ready = false;
     const listen = (event: MessageEvent) => {
       if (event.source !== element.contentWindow || event.origin !== "null")
         return;
       if (event.data === diagramFrameReady) {
+        // A frame is sent its fonts once, however often it says it is ready.
+        if (ready) return;
+        ready = true;
         view.clearTimeout(readyTimer);
-        becomeReady(true);
+        diagramFrameFonts(fontFile).then(
+          (fonts) => {
+            // The frame's origin is opaque, so no other target can name it.
+            // A frame discarded meanwhile has no window to send to.
+            element.contentWindow?.postMessage(fonts, "*");
+            becomeReady(true);
+          },
+          () => becomeReady(false),
+        );
         return;
       }
       const reply = readDiagramFrameReply(event.data);

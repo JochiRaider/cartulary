@@ -1,8 +1,10 @@
 // Messages between the builder page and its diagram frame (Core 04
-// REQ-04-046e). The page asks the frame to draw one diagram under a request
-// number; the frame answers with the slide kit's DiagramResult and, when the
-// text does not parse, the line Mermaid stopped at. Each side rebuilds what
-// it receives from known members only.
+// REQ-04-046e). The frame holds no font and can fetch none, so the page
+// first sends it the deck font files it draws with. The page then asks the
+// frame to draw one diagram under a request number; the frame answers with
+// the slide kit's DiagramResult and, when the text does not parse, the line
+// Mermaid stopped at. Each side rebuilds what it receives from known members
+// only.
 
 import {
   type DiagramBody,
@@ -14,6 +16,8 @@ import {
   type DrawnBox,
   type DrawnPoint,
   type DrawnRect,
+  deckFontFamily,
+  deckFontFiles,
   deckLimits,
   diagramConstructs,
   diagramReasons,
@@ -47,6 +51,16 @@ export interface DiagramFrameReply {
 
 // The frame's first message: its listener is in place.
 export const diagramFrameReady = "cartulary.diagram_frame.ready";
+
+// The frame draws every diagram with the deck's sans family.
+export const diagramFrameFontFamilies: readonly string[] = [deckFontFamily];
+
+// The page's first message to a frame that is ready: the bytes of each file
+// the slide kit draws the frame's families from, by the file's path under
+// the fonts directory.
+export interface DiagramFrameFonts {
+  readonly fonts: Readonly<Record<string, ArrayBuffer>>;
+}
 
 type Fields = Readonly<Record<string, unknown>>;
 const fields = (value: unknown): Fields | null =>
@@ -103,6 +117,34 @@ function readBody(value: unknown): DiagramBody | null {
     // Marks are drawn on the page; the frame never needs them.
     marks: [],
   };
+}
+
+// Written on the page, which reads each file through `file`.
+export async function diagramFrameFonts(
+  file: (path: string) => Promise<ArrayBuffer>,
+): Promise<DiagramFrameFonts> {
+  const files = await Promise.all(
+    deckFontFiles(diagramFrameFontFamilies).map(
+      async (path) => [path, await file(path)] as const,
+    ),
+  );
+  return { fonts: Object.fromEntries(files) };
+}
+
+// Read in the frame, from its parent: every file the frame draws with, or
+// nothing. Members the kit does not name are left behind.
+export function readDiagramFrameFonts(
+  data: unknown,
+): ReadonlyMap<string, ArrayBuffer> | null {
+  const sent = fields(fields(data)?.fonts);
+  if (!sent) return null;
+  const files = new Map<string, ArrayBuffer>();
+  for (const path of deckFontFiles(diagramFrameFontFamilies)) {
+    const bytes = sent[path];
+    if (!(bytes instanceof ArrayBuffer)) return null;
+    files.set(path, bytes);
+  }
+  return files;
 }
 
 // Read in the frame, from its parent.

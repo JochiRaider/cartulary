@@ -13,9 +13,12 @@ every character. A character no other file holds is therefore drawn the
 same in every host and never from a font of the machine. The mono family
 looks in Liberation Sans before it goes on. Noto Sans Math is kept from the
 Arabic block, whose letters it holds and cannot join. A host declares the
-faces once with `installDeckFonts`: the renderer by installed name, the
-builder from the web build's fonts directory, and the diagram frame from
-bytes its document holds. Every face is loaded before any text is measured.
+faces once with `installDeckFonts`: the renderer by installed name, and the
+builder page and its diagram frame from the files' bytes. The page reads
+each file from the web build's fonts directory once and sends the frame,
+which can fetch nothing, the files of the sans family. A host is asked for
+a file only by a page that has font faces to declare. Every face is loaded
+before any text is measured.
 A file added to the list must also be listed for the report deck in
 `apps/web/public/assets/fonts/FONT_MANIFEST.json`; the renderer's runtime
 build copies the manifest's files into its font set.

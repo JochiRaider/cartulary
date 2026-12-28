@@ -106,15 +106,25 @@ const expected = styles.flatMap(([family, weight, style, own]) =>
 describe("slide kit deck fonts", () => {
   it("declares for each style of the two families Liberation and then the symbol, mathematics, emoji and box files, the file looked in first declared last, all with the style's own weight and slant", async () => {
     const { document, declared, added } = page();
-    await installDeckFonts(document, { kind: "url", base: "/assets/fonts" });
+    // A host that reads its files answers later; each file is its own bytes.
+    const read = new Map<string | ArrayBuffer, string>();
+    await installDeckFonts(document, {
+      kind: "bytes",
+      file: async (path) => {
+        const bytes = new ArrayBuffer(1);
+        read.set(bytes, path);
+        return bytes;
+      },
+    });
     expect(
       declared.map(({ family, weight, style, source }) => ({
         family,
         weight,
         style,
-        file: /^url\("\/assets\/fonts\/(.+)"\)$/.exec(String(source))?.[1],
+        file: read.get(source),
       })),
     ).toEqual(expected);
+    expect(read.size).toBe(11);
     expect(added).toHaveLength(38);
     expect(new Set(declared.map((face) => face.display))).toEqual(
       new Set(["block"]),
@@ -123,7 +133,7 @@ describe("slide kit deck fonts", () => {
     // block, whose letters it cannot join.
     for (const face of declared)
       expect(face.range).toBe(
-        String(face.source).includes("NotoSansMath")
+        read.get(face.source)?.includes("NotoSansMath")
           ? "U+0-5FF, U+700-10FFFF"
           : undefined,
       );
@@ -158,7 +168,7 @@ describe("slide kit deck fonts", () => {
       expect(sources).toContain(`local("${names[0]}"), local("${names[1]}")`);
     expect(sources.size).toBe(11);
 
-    // The diagram frame holds the sans family's files and nothing else.
+    // The diagram frame is sent the sans family's files and nothing else.
     const handed = page();
     const asked: string[] = [];
     const held = new Map<string, ArrayBuffer>();
@@ -195,23 +205,48 @@ describe("slide kit deck fonts", () => {
     await expect(
       installDeckFonts(one.document, { kind: "local" }),
     ).rejects.toThrow("deck_fonts_missing");
-    for (const document of [
+    const without = () => [
       { defaultView: null, fonts: { add: () => undefined } },
       { defaultView: {}, fonts: { add: () => undefined } },
       { defaultView: page().document.defaultView },
+    ];
+    for (const document of [
+      ...without(),
       { defaultView: page().document.defaultView, fonts: [] },
     ])
       await expect(
         installDeckFonts(document as unknown as Document, { kind: "local" }),
       ).rejects.toThrow("deck_fonts_missing");
-    await expect(
-      installDeckFonts(page().document, {
-        kind: "bytes",
-        file: () => {
-          throw new Error("no such file");
-        },
-      }),
-    ).rejects.toThrow("deck_fonts_missing");
+    // A page with no window, no font faces or no font set asks its host for
+    // no file.
+    const asked: string[] = [];
+    for (const document of without())
+      await expect(
+        installDeckFonts(document as unknown as Document, {
+          kind: "bytes",
+          file: (path) => {
+            asked.push(path);
+            return new ArrayBuffer(1);
+          },
+        }),
+      ).rejects.toThrow("deck_fonts_missing");
+    expect(asked).toEqual([]);
+    // A file the host does not hold, or cannot read, fails every face.
+    for (const file of [
+      () => {
+        throw new Error("no such file");
+      },
+      (path: string) =>
+        path.includes("NotoEmoji")
+          ? Promise.reject(new Error("not read"))
+          : Promise.resolve(new ArrayBuffer(1)),
+    ]) {
+      const failed = page();
+      await expect(
+        installDeckFonts(failed.document, { kind: "bytes", file }),
+      ).rejects.toThrow("deck_fonts_missing");
+      expect(failed.added).toEqual([]);
+    }
 
     const twice = page();
     const first = installDeckFonts(twice.document, { kind: "local" });
