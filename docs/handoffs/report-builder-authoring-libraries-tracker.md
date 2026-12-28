@@ -55,7 +55,10 @@ gain four Noto fonts and a closing face, the kit draws without
 variation selectors, and the five files join the runtime's one font
 set, so generated reports draw with them too (F-56, F-57, F-59, G-3).
 AL-1b is adopted and applied (section 7.11). WS-3 is built, and raised
-Q-12: whether the diagram frame takes its fonts by message.
+Q-12, answered on 2026-12-27: the builder page sends the diagram frame
+its fonts by message. That is a step of its own, WS-15, and it waits on
+the Core 04 unit AL-13, adopted, applied and committed on `main` the
+same day (F-68, sections 7.13 and 8). WS-15 can be built.
 
 This tracker plans thirteen improvements to the report builder and one to
 the renderer that prints its decks. Ten come from a library survey of
@@ -1071,6 +1074,34 @@ gap.
   sends `Last-Modified`: the embedded web build's entries carry one
   fixed time. A page that fetched each file itself and made its faces
   from the bytes would not depend on that; Q-12 names that form.
+- **F-68. Without its fonts the frame document is 4,557,751 bytes.**
+  Class: measurement, made for Q-12 on the web build of `main`'s tree;
+  no project file changed. The built frame document is 10,550,345 bytes.
+  Its nine font blocks hold 5,991,646 characters; without them the
+  document is 4,557,751 bytes, 1,294,923 with gzip, for 6,755,592 before
+  WS-3. The nine files are 5,543,020 bytes and are among the eleven,
+  6,170,712 bytes, that the builder page fetches for its own canvas, so
+  a builder session that draws a diagram downloads them twice. A search
+  of `internal` and `cmd` found no code that compresses a response or
+  sets `Content-Encoding`, so such a session downloads 16.7 MB of fonts
+  and frame, would download 10.7 MB with the fonts sent by message, and
+  downloaded 9.0 MB before WS-3. A proxy in front of the server that
+  compresses would change these figures; none was examined. Not
+  measured: the time to the first diagram with the fonts sent by
+  message.
+- **F-69. The frame already receives more than a diagram's text.**
+  Class: specification wording, found while drafting AL-13; not a
+  product defect. Core 04 REQ-04-046e says "The frame receives a
+  diagram's text". The page's request to the frame carries the block's
+  `block_id` and four members of its body, `mermaid`, `positions`,
+  `reveals` and `dimmed_boxes` (`diagramFrame.ts`,
+  `diagramFrameProtocol.ts`). `marks` are not sent. The sentence and the
+  request's shape entered the repository in one commit, `ffcc13d71`, so
+  the history does not show which came first. The Appendix J record of
+  SU-12 says that unit let the frame return where it drew each box; it
+  names nothing the frame receives. WS-3 read the sentence as a closed
+  list (D-43), which is stricter than the product has been since that
+  commit. Part AL-13b offers the exact sentence (section 7.13).
 
 ## 5. Gap register
 
@@ -1415,6 +1446,19 @@ fonts, where the text below names one.**
   letter draws the crossed box in a deck (D-45); the golden is a canvas
   capture (D-48). The frame document is 10,550,345 bytes for 6,755,592
   before (F-66, K-43).
+- **Follow-on (Q-12, WS-15, TODO).** The builder page fetches each deck
+  font file once, makes its own faces from the bytes and sends the frame
+  the files of the sans family by message. The frame document then holds
+  no font, and the build's own list of the frame's files goes (K-43,
+  K-44). AL-13 is adopted. Passes when: the built frame document holds no
+  font block and the frame still starts no request; no diagram is drawn
+  before the frame's faces have loaded, and none with a font of the
+  analyst's machine; a file the page cannot fetch fails the slide as
+  today (D-42); a frame that replaces a discarded one is sent the files
+  again; the PDF page of the symbols slide still matches the builder's
+  drawing within 1 px; and the frame-ready and first-diagram times,
+  measured as for F-66, are reported with the result. Trap: the frame's
+  answer does not grow, and the page reads from it what it reads today.
 
 **G-4. Third-party notices (F-4). Built 2026-12-27 (WS-4): the reporting
 runtime and the web client carry their texts (commit `a7926e039`), and
@@ -2544,7 +2588,14 @@ D-13 settle the version and the marks.**
   gains the font files in a Core 04 unit; the frame's protocol gains a
   message and its failure path; and the frame can draw only once the
   page has fetched the files. Recommendation: yes, as a step of its own
-  after WS-3 merges. Open.
+  after WS-3 merges.
+  **Answered 2026-12-27: send by message.** Asked after a measurement of
+  the built files (F-68). Two other options stood beside it: keep the
+  fonts in the frame document, and measure a prototype in scratch first.
+  The Core 04 sentence is drafted as unit AL-13 for the maintainer's
+  adoption before anything is built, and the build is WS-15 (G-3,
+  section 8). The time to the first diagram this way is not measured;
+  WS-15 measures it before its commit.
 
 ### 6.1 Settled by recommendation
 
@@ -2844,6 +2895,7 @@ and applied the same day (section 7.10).
 | AL-10 | Design §13.2 | The changed-record paragraph gains a comparison in the block's controls, and the conflict sentence a list of what differs, both with marked words. A Design minor. | None | G-14 | Adopted 2026-12-26 as Design 0.19.0; section 7.6 |
 | AL-11 | Testing Harness NLSpec | TH-HARNESS-REQ-884's sentence on the image's inputs gains the license texts of the Go binaries, with a paragraph on how the producer stages them; TH-HARNESS-AC-226 gains their cases. | None | G-4 | Adopted 2026-12-27; section 7.10 |
 | AL-12 | Composition NLSpec | A new REQ-RC-108: a character with the Unicode property `Variation_Selector` is stored and not drawn, in slide text and in the text handed to Mermaid; Table 16-A gains a scenario. A minor version. | None | G-3 | Adopted as drafted and applied 2026-12-27; section 7.12 |
+| AL-13 | Core 04 | REQ-04-046e's sentence on what the frame receives names the deck font files the frame draws with (AL-13a) and, for each diagram, members of its block (AL-13b, second form; found on the way). AC-684 does not change. | None | G-3 (Q-12) | Adopted and applied 2026-12-27; section 7.13 |
 
 ### 7.1 How the drafts are written and checked
 
@@ -3936,6 +3988,177 @@ Notes for the reader of the draft:
 - No Design sentence changes: Design §13.2 says nothing of how a typed
   character is drawn.
 
+### 7.13 AL-13, what the diagram frame receives (G-3, Q-12)
+
+Drafted on 2026-12-27, after Q-12 was answered "Send by message
+(Recommended)". Adopted the same day: AL-13a, and AL-13b in its second
+form. Applied in the main checkout and committed on `main` that day. The
+record is "Report builder authoring libraries AL-13" in Appendix J: one
+paragraph in §J.1, one row in §J.2, and a later-records entry on the row
+of SU-1 to SU-11 and SU-13, which adopted REQ-04-046d to REQ-04-046h.
+Core 04 only: one sentence of REQ-04-046e, in two parts. WS-15 waited on
+AL-13a and on nothing else of this unit.
+
+Why adopted text changes. Core 04 REQ-04-046e says of the frame: "The
+frame receives a diagram's text and returns its drawing by message."
+WS-3 read that as a closed list and kept the fonts inside the frame
+document (D-43). Q-12 has the builder page hand the frame its font
+files, so the sentence gains them.
+
+Read whole before drafting: Core 04 REQ-04-046a to REQ-04-046h and
+AC-680 to AC-684, as committed on `main` at `a8fd2b111`; Composition
+REQ-RC-112, REQ-RC-119 and REQ-RC-141, Tables 7-E and 7-F2 and the row
+of `RC-AC-BUILDER-001`; the frame's script, its font reader and its
+protocol. Read in part: the passages of the Appendix J records of SU-12,
+SU-16 and SU-20 that name REQ-04-046e, and the page's side of the
+protocol where it makes the frame and posts a request.
+
+The sweep, made before the words below were written. Every Markdown file
+under `docs` on `main` but the handoff trackers and the archive, 55
+files, was searched with white space normalized for: "receives a
+diagram's text", "by message", "diagram frame", "sandboxed frame",
+"frame document", "frame's document", "frame's own document", a frame
+and a font in one sentence, and `postMessage`. It found:
+
+- Core 04 REQ-04-046e holds the sentence, once. No other adopted
+  sentence says what the frame receives.
+- The first sentence of REQ-04-046e and AC-684 name the frame's requests
+  and what its script reads, not its input. The sentence "The frame's
+  own document MUST NOT navigate the frame" is the only one that names
+  the frame's document.
+- Composition names the frame twice: REQ-RC-119, a listed icon is drawn
+  from glyph data that ships with the slide kit, and one item of
+  REQ-RC-141, diagrams are drawn in a sandboxed frame whose page cannot
+  make network requests. Neither says what the frame receives, and
+  neither changes.
+- Design, the Testing Harness NLSpec, Reporting, the domain document,
+  the guides and the other appendices hold none of these phrases for the
+  diagram frame.
+- Appendix J holds five history passages, which do not change.
+
+Part AL-13a, the font files. In Core 04 REQ-04-046e. Now:
+
+> The frame receives a diagram's text and returns its drawing by
+> message.
+
+Proposed:
+
+> The frame receives the deck font files it draws with and a diagram's
+> text, and returns the diagram's drawing, by message.
+
+Part AL-13b, the members the frame already receives. Found on the way
+(F-69); no build waits on it. It is offered only with AL-13a, so its
+`Now` is AL-13a's sentence. Now:
+
+> The frame receives the deck font files it draws with and a diagram's
+> text, and returns the diagram's drawing, by message.
+
+Proposed:
+
+> The frame receives the deck font files it draws with and, for each
+> diagram, its block's `block_id`, `mermaid`, `positions`, `reveals` and
+> `dimmed_boxes` (Report Composition NLSpec Tables 7-E and 7-F2), and
+> returns the diagram's drawing, by message.
+
+AL-13b, second form. Found by the recheck before applying, on
+2026-12-27, and offered beside the first. It names the diagram's block
+and not five of its members: the sentence then bounds what enters the
+frame to the fonts and that diagram's own block, and a member sent to
+the frame later changes no Core 04 text. Its `Now` is AL-13a's sentence
+too. Proposed:
+
+> The frame receives the deck font files it draws with and, for each
+> diagram, members of its block (Report Composition NLSpec Tables 7-E
+> and 7-F2), and returns the diagram's drawing, by message.
+
+The maintainer's step of 2026-12-27 ("adopt AL-13a (the font files),
+with or without AL-13b (the members already sent)") adopts AL-13a. Asked
+whether AL-13b is adopted with it, with three options (both in the short
+form, both as drafted, AL-13a only), the maintainer answered "Both,
+short form (Recommended)". The second form is adopted and the first is
+not.
+
+Notes for the reader of the draft:
+
+- What AL-13a lets happen: the application page hands the frame font
+  files. What stays as adopted: the frame's page starts no request, so
+  it fetches no font (the requirement's first sentence); what the frame
+  returns and what the page reads from its answer; and a deck's content
+  causes no request (REQ-04-046d).
+- Which files. "The deck font" is Composition's name for the font the
+  Mermaid profile draws with (REQ-RC-112). Today that is nine of the
+  builder's eleven font files (F-68). They are files of the web build,
+  served under `/assets/`, the same for every deck, incident and user,
+  and they hold nothing of an incident. The page makes its own faces
+  from the same bytes, so the frame is handed nothing that the page does
+  not read itself.
+- No MUST is added. The adopted sentence states what passes between the
+  page and the frame, and the draft keeps that form. The page sends the
+  bytes it made its own faces from, so the draft holds no rule on where
+  the files come from.
+- AC-684 does not change. Its diagrams draw text. A frame that asked for
+  a font fails "start no network request from the diagram frame" as
+  written, and a replacement frame that was sent no font fails "the next
+  diagram is drawn in a new frame".
+- AL-13b's cost and gain. It names five members of Composition's tables
+  in Core 04, so a member that is sent to the frame later changes Core
+  04 too. With it the sentence says what passes into the frame. Read as
+  a closed list, the adopted sentence has been narrower than the product
+  since the builder's first commit (F-69). `marks` are drawn by the page
+  and are not sent. The request's own number is part of the message, not
+  of the deck.
+- Core 04 carries no version and no date marks, so adoption adds none.
+  No trailer changes: the requirement keeps `Verified by: AC-684`.
+- On adoption: the replacement of AL-13a, and that of AL-13b if it is
+  adopted too; one §J.1 record and one §J.2 row. A later-records entry
+  goes on the ledger row that adopted the sentence, found when the unit
+  is applied. The rows of SU-12, SU-16 and SU-20 changed other sentences
+  of the requirement.
+- With the build and not the adoption: the README files of the builder's
+  view folder and of the slide kit, which describe the frame's fonts as
+  built.
+
+Checks made, each run before its line was written:
+
+- Quotes. A script reads this section's quoted blocks in order, four
+  when the unit was drafted and five with AL-13b's second form, and
+  normalizes white space. AL-13a's `Now` occurs once in Core 04 as
+  committed on `main` and once in the main checkout's working copy,
+  which holds another session's pending edits to Core 04; none of those
+  edits is in REQ-04-046e or AC-684. AL-13b's `Now` equals AL-13a's
+  `Proposed` word for word, and occurs in no file yet.
+- Words. The three `Proposed` blocks, the second form among them, hold
+  none of the patterns of Design §2.1: `can`, `could`, `should`, lowercase `may`, `equivalent`,
+  `allowed`, "as needed", "as appropriate", "when available" and "when
+  space permits".
+- The request's members were read in `diagramFrame.ts` and
+  `diagramFrameProtocol.ts`, and the block's and body's member names in
+  Composition Tables 7-E and 7-F2.
+
+Recheck before applying, 2026-12-27:
+
+- The quote and word checks were rerun and pass. The other session's
+  pending edits to Core 04 are still outside REQ-04-046e and AC-684.
+- It found AL-13b's second form. The first form is exact today and names
+  five members of another document's tables; the second states the same
+  bound without the list.
+- Core 04 cites Composition's tables with "2.0.0" elsewhere (Table 9-A,
+  Table 6-A) and cites REQ-RC-119, which is later than 2.0.0, with no
+  version. The unit's citation names no version, because `dimmed_boxes`
+  came with 2.3.0.
+- The request's `blockID` is checked as a `local_id` by the frame, which
+  is the type of `block_id` in Table 7-E.
+- Applied by a script that took the adopted sentence from this section,
+  staged Core 04 and Appendix J, and wrote them only once the working
+  files still equalled the staged originals. In Core 04 only the
+  sentence's words differ; the lines after it keep their layout and the
+  trailer is in place. The adopted sentence stands once, the earlier
+  sentence and the two forms not adopted are absent, and undoing each
+  change gives the text before.
+- Another session started a harness run in the main checkout while the
+  script wrote. The two files are Markdown under `docs`, which no test
+  or unit key reads.
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -3956,6 +4179,7 @@ Notes for the reader of the draft:
 | WS-12 Further diagram types | G-12 | WS-1, WS-5, AL-8 | DONE 2026-12-27, commit `ecfbc60d2` on `rb-authoring-ws12-diagram-types` above WS-5's commit, on `main` since the merge `0ce536b91` |
 | WS-13 Tables in slide text | G-13 | WS-8, WS-10, AL-9 | TODO |
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
+| WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | TODO |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -3969,6 +4193,9 @@ WS-11 is not planned: Q-6 kept the renderer on `pdf-lib` 1.17.1.
 WS-12 reuses WS-5's way of adding a type. WS-13 is the last of the text
 workstreams. WS-14 waits on WS-4 because it bundles a library, and on no
 other builder workstream.
+
+WS-15 follows from Q-12 and serves G-3's follow-on. It adds no package
+and no font.
 
 ### 8.1 WS-0, baseline and pins
 
@@ -4021,7 +4248,7 @@ with its figure. Section 3.3 holds the figures and section 12 the entry.
 
 ### 8.2 Exit criteria of the other workstreams
 
-Each of WS-1 to WS-14 exits when its gap's "Passes when" holds, its targeted
+Each of WS-1 to WS-15 exits when its gap's "Passes when" holds, its targeted
 rows pass, each new test fails under a mutation, and this tracker records
 the result. WS-S exits when every unit is adopted, dropped, or recorded as
 waiting on a named decision. WS-V runs the affected rows over the whole
@@ -4095,11 +4322,12 @@ image's contents, which is the reason to ask.
 | K-40. A failed run's runtime folder cannot be removed (F-55). | Every later run in the worktree prints `[RECOVERY-FAIL]` for `rb-q9-release-check-20261227a`. It holds no host admission and no Docker resource; six folders owned by user 65532 remain. | Waits on the maintainer: removing them needs that user's rights, through a container or `sudo`. `make test-run-recover` runs as the same user as the failed removal. |
 | K-41. The emoji selector sends a symbol to the analyst's machine (F-57). | After WS-3 the canvas shows ⚠️ in colour from the machine's emoji font while the PDF prints the deck's own glyph at another width. Emoji pickers write the selector for ⚠, ℹ, ❤ and keycaps. | Planned in WS-3 since Q-10 was answered on 2026-12-27: the kit draws without variation selectors while the stored text keeps them (G-3, AL-12). Nothing is built and no unit is drafted. A keycap written with the selector is examined there too. |
 | K-42. Generated reports draw with the five fonts (Q-11, F-59). | A report holding a character Liberation lacks changes: a symbol prints where a box prints today, and its line can be wider and wrap differently. A character no font holds prints the closing face's wider crossed box, and after it a variation selector prints a second box over the next letter; a report has no slide kit to draw without selectors. An Arabic letter draws as one unjoined glyph from Noto Sans Math. Reporting's `font_manifest_sha256` and font inventory change. | Accepted by the answer to Q-11 on 2026-12-27. Latin text measured unchanged under eight family lists. WS-3 reads Reporting's NLSpec, fixtures and pinned values before it builds (G-3). A copy of the closing face with empty glyphs for selectors would remove the second box; it is not planned. |
-| K-43. The frame document is larger (F-66). | The document is 10.6 MB for 6.8 MB before. From a loopback server the first diagram of a builder session comes about 110 ms later; every later one is unchanged. Over a slow link the download is the larger cost. | Held compressed, as hex digits, which is smaller than base64 of the files. Q-12 would take the fonts out of the document. |
-| K-44. The frame's nine files are named twice (F-63, D-47). | A file added to the kit's list and not to the build's stops every diagram in the builder; the PDF is not affected. | The builder's browser rows draw diagrams and fail; the symbols row also fails on a file the frame never asks for. Q-12 would leave one list. |
+| K-43. The frame document is larger (F-66). | The document is 10.6 MB for 6.8 MB before. From a loopback server the first diagram of a builder session comes about 110 ms later; every later one is unchanged. Over a slow link the download is the larger cost. | Held compressed, as hex digits, which is smaller than base64 of the files. Planned since 2026-12-27: Q-12 was answered "send by message", and WS-15 takes the fonts out of the document. |
+| K-44. The frame's nine files are named twice (F-63, D-47). | A file added to the kit's list and not to the build's stops every diagram in the builder; the PDF is not affected. | The builder's browser rows draw diagrams and fail; the symbols row also fails on a file the frame never asks for. Planned since 2026-12-27: WS-15 leaves one list (Q-12). |
 | K-45. A zero-width joiner after a character no font holds prints a second box (F-62). | In text of a script the deck cannot print, a joiner adds a crossed box of no width over the next character, on the slide and in the PDF alike. | Not planned. The text is boxes either way, and a joiner belongs to the emoji sequences and scripts that need it. |
 | K-46. The builder loads eleven font files when it opens. | 6.2 MB of fonts for 2.3 MB before, fetched once per builder page. From a loopback server the faces load in 70 ms for 39 ms. Each file is fetched once only while the server's answer can be cached (F-67). | Accepted with Q-3. The files are static and the same for every deck. |
 | K-47. The WS-3 branch is ahead of two adopted sentences. | Until AL-1a is adopted the Testing Harness NLSpec names the old font manifest digest, and until AL-12 Composition says text is shown as typed. | Closed 2026-12-27: both units are adopted and applied in the main checkout. WS-3 merged the same day. |
+| K-48. A Core 04 security sentence changes for a gain in size (Q-12). | The frame's input grows from a diagram's text to font files, which the browser parses inside the frame. | The files are the application's own, the frame's sandbox and policy do not change, and the page reads the same answer as before. AL-13 was adopted on 2026-12-27, before WS-15 builds. This reading is not a security assessment. |
 
 ## 11. Considered and not planned
 
@@ -4983,4 +5211,69 @@ lockfile holds 1.18.0.
   record follows AL-1b's; the other session's pending records sit before
   it in the working file and will be committed there.
   Next, each at the maintainer's word: Q-12; Q-1, Q-2 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-27, Q-12 answered.** At the maintainer's word ("Q-12: decide
+  whether the diagram frame takes its fonts by message"). Read first:
+  Q-12 with F-63, F-66, F-67, D-43, K-43 and K-44; Core 04 REQ-04-046e
+  and AC-684 as committed; the frame's script, its font reader and its
+  protocol. Measured first, on the built files: the frame document with
+  and without its font blocks, and whether the server compresses (F-68).
+  Asked with three options, the maintainer chose "Send by message
+  (Recommended)". Recorded: the answer under Q-12, F-68, G-3's follow-on
+  with its pass criteria, unit AL-13 as to draft, workstream WS-15, K-43
+  and K-44 as planned, and the new risk K-48.
+  Not done: AL-13 is not drafted and nothing is built. No project file
+  but this tracker changed, and it is uncommitted in the main checkout.
+  Next, each at the maintainer's word: draft AL-13; Q-1, Q-2 and Q-4
+  stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-27, AL-13 drafted.** At the maintainer's word ("WS-S: draft
+  AL-13, the Core 04 sentence on what the diagram frame receives, in the
+  tracker"). Section 7.13 holds the draft with its reading, its sweep
+  and its checks. The unit has two parts. AL-13a adds the deck font
+  files to the sentence, and WS-15 waits on it. AL-13b was found on the
+  way: the frame already receives a diagram block's identifier,
+  positions, reveals and dimmed boxes, which the adopted sentence does
+  not name (F-69). AC-684 and every other document stay as they are.
+  Not done: nothing is adopted and no specification file changed. This
+  tracker is uncommitted in the main checkout, with the record of Q-12.
+  Next, each at the maintainer's word: adopt AL-13a, with or without
+  AL-13b; then WS-15. Q-1, Q-2 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-27, AL-13 adopted and applied.** At the maintainer's word
+  ("WS-S: adopt AL-13a (the font files), with or without AL-13b (the
+  members already sent)"). The recheck before applying passed and found
+  a shorter form of AL-13b. Asked whether AL-13b is adopted too, with
+  both forms and AL-13a alone as options, the maintainer answered "Both,
+  short form (Recommended)". Applied in the main checkout, uncommitted:
+  one sentence of Core 04 REQ-04-046e, and in Appendix J one record
+  paragraph, one ledger row and a later-records entry on the row of SU-1
+  to SU-11 and SU-13. This plan's lines in Appendix J follow its
+  committed record of AL-1a and AL-12; the other session's pending
+  records are untouched. Section 7.13 holds the adopted words, the
+  recheck and the proofs.
+  Not done: nothing is committed. `main`'s product holds the fonts
+  inside the frame document, so it does not meet the sentence's first
+  clause until WS-15 is built. Another session's harness run was active
+  in the main checkout while the two Markdown files were written.
+  Next, each at the maintainer's word: WS-15; the commit of the adopted
+  text and this tracker on `main`. Q-1, Q-2 and Q-4 stay open.
+  Checked with `make lint-markdown`; the trace tool's counts are unchanged.
+- **2026-12-27, the adopted text of AL-13 committed on `main`.** At the
+  maintainer's word ("Commit the spec text"). One commit on `main` holds
+  Core 04, Appendix J and this tracker, with the records of Q-12, the
+  draft of AL-13 and its adoption. Core 04 and Appendix J also held
+  another session's pending lines, two changed lines and 235 added ones,
+  so the committed form of each was built from the committed text plus
+  this plan's lines alone and placed in the index without touching the
+  working file. Shown by script before committing: Core 04 gains three
+  lines for two, Appendix J gains 29 lines and changes one row, the
+  lines left pending in each equal the other session's exactly, and none
+  of them is in the commit. The commit waited until no run was active in
+  the main checkout. This entry does not name the commit, which is the
+  one that holds it.
+  Not done: nothing is pushed. `main`'s product does not send the frame
+  its fonts by message until WS-15 is built.
+  Next, each at the maintainer's word: WS-15. Q-1, Q-2 and Q-4 stay
+  open.
   Checked with `make lint-markdown`.

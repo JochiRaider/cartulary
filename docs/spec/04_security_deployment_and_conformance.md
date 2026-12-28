@@ -1519,8 +1519,9 @@ The report builder MUST draw each Mermaid diagram, in its live view and in
 presentation, inside a sandboxed frame whose page can start no network
 request to any origin, the application's included, other than a navigation
 of the frame itself, and can read none of the application's cookies, web
-storage or document. The frame receives a
-diagram's text and returns its drawing by message. With a flowchart's drawing the frame MAY also return the names of its boxes, groups and arrows and where each was drawn, in the drawing's units. The application page MUST read only names and finite numbers from that answer and MUST use them only to place its own editing controls over the drawing it shows and to check that the builder read the text as Mermaid did. The application page MUST
+storage or document. The frame receives the deck font files it draws with and,
+for each diagram, members of its block (Report Composition NLSpec Tables 7-E
+and 7-F2), and returns the diagram's drawing, by message. With a flowchart's drawing the frame MAY also return the names of its boxes, groups and arrows and where each was drawn, in the drawing's units. The application page MUST read only names and finite numbers from that answer and MUST use them only to place its own editing controls over the drawing it shows and to check that the builder read the text as Mermaid did. The application page MUST
 show only that drawing after the passive SVG conversion of Report Composition
 NLSpec 2.0.0 §9, never the frame's own output. The frame's own document MUST
 NOT navigate the frame. When the frame loads a second time, the application
