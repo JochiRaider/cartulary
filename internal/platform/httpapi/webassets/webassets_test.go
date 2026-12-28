@@ -3,9 +3,9 @@ package webassets_test
 import (
 	"archive/zip"
 	"bytes"
-	"errors"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi/webassets"
 	"github.com/JochiRaider/cartulary/internal/testutil/browserbuild"
+	"io"
 	"io/fs"
 	"strings"
 	"testing"
@@ -86,14 +86,18 @@ func TestReadIndexHTMLUsesArchiveWhenPresent(t *testing.T) {
 	if string(b.RootHTML()) != original {
 		t.Fatal("mutable bootstrap")
 	}
-	if _, err := fs.ReadFile(b.StaticFS(), "assets/app.js"); err != nil {
-		t.Fatal(err)
+	if _, ok := b.StaticFile("assets/app.js"); !ok {
+		t.Fatal("the build lost its static file")
 	}
 	if b.Contracts().ClientSupportJSON[0] != '{' {
 		t.Fatal("mutable contracts")
 	}
 }
-func TestStaticFSUsesArchiveWhenPresent(t *testing.T) {
+
+// A static file is a row of the client asset-set manifest, with the row's
+// digest and the archived bytes (Core 01 REQ-01-722). Nothing else in the
+// archive is one.
+func TestStaticFileUsesArchiveWhenPresent(t *testing.T) {
 	files := browserbuild.Files(t)
 	archiveBytes := files["assets/generated/web-assets.zip"].Data
 	archive, err := zip.NewReader(bytes.NewReader(archiveBytes), int64(len(archiveBytes)))
@@ -104,13 +108,26 @@ func TestStaticFSUsesArchiveWhenPresent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := fs.ReadFile(b.StaticFS(), "assets/app.js")
-	if err != nil || string(body) != "console.log('fixture');" {
-		t.Fatalf("static bytes: %q %v", body, err)
+	file, ok := b.StaticFile("assets/app.js")
+	if !ok {
+		t.Fatal("assets/app.js is no static file")
 	}
-	for _, name := range []string{"index.html", "client-bootstrap-template.json", "client-extension-support-registry.json"} {
-		if _, err := fs.ReadFile(b.StaticFS(), name); err == nil {
-			t.Fatalf("private metadata served: %s", name)
+	for range 2 { // every Open reads from the start
+		reader, err := file.Open()
+		if err != nil {
+			t.Fatalf("open the static file: %v", err)
+		}
+		body, err := io.ReadAll(reader)
+		if closeErr := reader.Close(); err != nil || closeErr != nil || string(body) != "console.log('fixture');" {
+			t.Fatalf("static bytes: %q %v %v", body, err, closeErr)
+		}
+		if file.LogicalPath != "assets/app.js" || file.ByteLength != int64(len(body)) || file.SHA256 != browserbuild.SHA(body) {
+			t.Fatalf("static file row: %q %d %q", file.LogicalPath, file.ByteLength, file.SHA256)
+		}
+	}
+	for _, name := range []string{"index.html", "client-bootstrap-template.json", "client-extension-support-registry.json", "assets", "assets/", "/assets/app.js", "assets/missing.js"} {
+		if _, ok := b.StaticFile(name); ok {
+			t.Fatalf("no static file, yet served: %s", name)
 		}
 	}
 	for _, name := range []string{
@@ -123,8 +140,8 @@ func TestStaticFSUsesArchiveWhenPresent(t *testing.T) {
 		if body, err := fs.ReadFile(archive, name); err != nil || len(body) == 0 {
 			t.Fatalf("private contract fixture missing: %s: %v", name, err)
 		}
-		if _, err := fs.ReadFile(b.StaticFS(), name); !errors.Is(err, fs.ErrNotExist) {
-			t.Fatalf("private contract accessible through static view: %s: %v", name, err)
+		if _, ok := b.StaticFile(name); ok {
+			t.Fatalf("private contract is a static file: %s", name)
 		}
 	}
 }

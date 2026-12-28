@@ -969,7 +969,7 @@
           "TestReadBrowserRootHTMLValidatesAndInjectsBuildBoundSupport",
           "TestReadIndexHTMLRejectsMissingFinalPackage",
           "TestReadIndexHTMLUsesArchiveWhenPresent",
-          "TestStaticFSUsesArchiveWhenPresent"
+          "TestStaticFileUsesArchiveWhenPresent"
         ]
       },
       "evidence_class": "unit",

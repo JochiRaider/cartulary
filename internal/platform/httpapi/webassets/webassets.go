@@ -62,22 +62,31 @@ type Contracts struct {
 
 // Build is an immutable, physically verified view of one packaged browser build.
 type Build struct {
-	archive   *zip.Reader
+	static    map[string]StaticFile
 	root      []byte
 	contracts Contracts
 }
 
 func (b *Build) RootHTML() []byte { return append([]byte(nil), b.root...) }
 
-type staticFiles struct{ archive *zip.Reader }
-
-func (s staticFiles) Open(name string) (fs.File, error) {
-	if name != "assets" && !strings.HasPrefix(name, "assets/") {
-		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
-	}
-	return s.archive.Open(name)
+// StaticFile is one file of the build that has a row in its client asset-set
+// manifest (Core 01 REQ-01-722). Load compared the archived bytes with that
+// row, so ByteLength and SHA256 describe exactly the bytes Open reads.
+type StaticFile struct {
+	LogicalPath string
+	ByteLength  int64
+	SHA256      string
+	// Open reads the file from its start.
+	Open func() (io.ReadCloser, error)
 }
-func (b *Build) StaticFS() fs.FS { return staticFiles{archive: b.archive} }
+
+// StaticFile returns the static file at a logical path such as
+// "assets/app.js". Nothing else in the build is one: not a contract, not a
+// directory, and not a name the manifest lacks.
+func (b *Build) StaticFile(logicalPath string) (StaticFile, bool) {
+	file, ok := b.static[logicalPath]
+	return file, ok
+}
 func (b *Build) Contracts() Contracts {
 	c := b.contracts
 	c.IntegrityJSON = append([]byte(nil), c.IntegrityJSON...)
@@ -103,7 +112,7 @@ func Load(files fs.FS) (*Build, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &Build{archive: archive}
+	b := &Build{}
 	for _, part := range []struct {
 		path  string
 		limit int
@@ -191,7 +200,8 @@ func Load(files fs.FS) (*Build, error) {
 	if template.SchemaID != "cartulary.client_bootstrap_template.v1" || strings.Count(template.HTML, "</head>") != 1 {
 		return nil, errors.New("browser bootstrap template is invalid")
 	}
-	if err := validateClientBuildContracts(archive, b.contracts); err != nil {
+	b.static, err = validateClientBuildContracts(archive, b.contracts)
+	if err != nil {
 		return nil, err
 	}
 	// JSON embedded in an HTML script element must escape HTML delimiters. This
@@ -212,26 +222,30 @@ func Load(files fs.FS) (*Build, error) {
 
 func digest(body []byte) string { sum := sha256.Sum256(body); return hex.EncodeToString(sum[:]) }
 
-func validateClientBuildContracts(archive *zip.Reader, contracts Contracts) error {
+// validateClientBuildContracts admits the build's manifest, archive and
+// support registry together, and returns the build's static files: one for
+// each manifest row, whose archived bytes it has compared with that row.
+func validateClientBuildContracts(archive *zip.Reader, contracts Contracts) (map[string]StaticFile, error) {
 	manifestBytes := contracts.AssetManifestJSON
 	var manifest clientAssetManifest
 	if err := decodeCanonicalJSON(manifestBytes, 16_777_216, &manifest); err != nil {
-		return fmt.Errorf("validate client asset manifest: %w", err)
+		return nil, fmt.Errorf("validate client asset manifest: %w", err)
 	}
 	if manifest.SchemaID != "cartulary.client_asset_set_manifest.v1" || len(manifest.Assets) == 0 || len(manifest.Assets) > 65_536 {
-		return errors.New("client asset manifest root is invalid")
+		return nil, errors.New("client asset manifest root is invalid")
 	}
 	archiveAssets := make(map[string]clientAssetManifestRow, len(archive.File))
+	archiveEntries := make(map[string]*zip.File, len(archive.File))
 	seenNames := map[string]bool{}
 	private := map[string]bool{"_contracts/client-asset-set-manifest.json": true, "_contracts/client-extension-support-registry.json": true, "_contracts/client-bootstrap-template.json": true, "_contracts/extension-registry-integrity.json": true, "_contracts/extension-registry-integrity.sha256": true}
 	for _, file := range archive.File {
 		if seenNames[file.Name] {
-			return errors.New("duplicate browser archive entry")
+			return nil, errors.New("duplicate browser archive entry")
 		}
 		seenNames[file.Name] = true
 		if private[file.Name] {
 			if !file.Mode().IsRegular() {
-				return errors.New("browser contract is not regular")
+				return nil, errors.New("browser contract is not regular")
 			}
 			continue
 		}
@@ -239,38 +253,41 @@ func validateClientBuildContracts(archive *zip.Reader, contracts Contracts) erro
 			continue
 		}
 		if !validLogicalPath(file.Name) || !strings.HasPrefix(file.Name, "assets/") || !file.Mode().IsRegular() || file.UncompressedSize64 > 1<<30 || len(archiveAssets) >= 65536 {
-			return fmt.Errorf("invalid archived client asset path %q", file.Name)
+			return nil, fmt.Errorf("invalid archived client asset path %q", file.Name)
 		}
 		if _, duplicate := archiveAssets[file.Name]; duplicate {
-			return fmt.Errorf("duplicate archived client asset %q", file.Name)
+			return nil, fmt.Errorf("duplicate archived client asset %q", file.Name)
 		}
 		reader, err := file.Open()
 		if err != nil {
-			return err
+			return nil, err
 		}
 		hash := sha256.New()
 		length, readErr := io.Copy(hash, io.LimitReader(reader, (1<<30)+1))
 		closeErr := reader.Close()
 		if readErr != nil {
-			return readErr
+			return nil, readErr
 		}
 		if closeErr != nil {
-			return closeErr
+			return nil, closeErr
 		}
 		if length > 1<<30 || uint64(length) != file.UncompressedSize64 {
-			return errors.New("client asset length mismatch")
+			return nil, errors.New("client asset length mismatch")
 		}
 		archiveAssets[file.Name] = clientAssetManifestRow{ByteLength: length, LogicalPath: file.Name, SHA256: hex.EncodeToString(hash.Sum(nil))}
+		archiveEntries[file.Name] = file
 	}
+	static := make(map[string]StaticFile, len(manifest.Assets))
 	previousPath := ""
 	for _, row := range manifest.Assets {
 		if !validLogicalPath(row.LogicalPath) || row.LogicalPath <= previousPath || row.ByteLength < 0 || row.ByteLength > 1_073_741_824 || !validSHA256(row.SHA256) {
-			return fmt.Errorf("invalid client asset manifest row %q", row.LogicalPath)
+			return nil, fmt.Errorf("invalid client asset manifest row %q", row.LogicalPath)
 		}
 		actual, ok := archiveAssets[row.LogicalPath]
 		if !ok || actual != row {
-			return fmt.Errorf("client asset manifest mismatch for %q", row.LogicalPath)
+			return nil, fmt.Errorf("client asset manifest mismatch for %q", row.LogicalPath)
 		}
+		static[row.LogicalPath] = StaticFile{LogicalPath: row.LogicalPath, ByteLength: row.ByteLength, SHA256: row.SHA256, Open: archiveEntries[row.LogicalPath].Open}
 		delete(archiveAssets, row.LogicalPath)
 		previousPath = row.LogicalPath
 	}
@@ -280,25 +297,25 @@ func validateClientBuildContracts(archive *zip.Reader, contracts Contracts) erro
 			paths = append(paths, assetPath)
 		}
 		sort.Strings(paths)
-		return fmt.Errorf("client asset manifest omits %q", paths[0])
+		return nil, fmt.Errorf("client asset manifest omits %q", paths[0])
 	}
 	manifestDigest := sha256.Sum256(manifestBytes)
 	registryBytes := contracts.ClientSupportJSON
 	var registry clientSupportRegistry
 	if err := decodeCanonicalJSON(registryBytes, 1<<20, &registry); err != nil {
-		return fmt.Errorf("validate client support registry: %w", err)
+		return nil, fmt.Errorf("validate client support registry: %w", err)
 	}
 	if registry.SchemaID != "cartulary.client_extension_support_registry.v1" || registry.ClientBuildClass != "standard" || registry.AssetSetSHA256 != hex.EncodeToString(manifestDigest[:]) || registry.ClientBuildID != "cartulary.web.standard.sha256:"+digest([]byte(registry.AssetSetSHA256+"\n"+digest(contracts.BootstrapTemplateJSON)+"\n")) || registry.Profiles == nil || len(registry.Profiles) > 256 {
-		return errors.New("client support registry root is invalid")
+		return nil, errors.New("client support registry root is invalid")
 	}
 	previousProfileID := ""
 	for _, profile := range registry.Profiles {
 		if !validToken(profile.ProfileID) || profile.ProfileID <= previousProfileID || len(profile.SupportedContractMajors) != 1 || profile.SupportedContractMajors[0] <= 0 || profile.WorkspaceKeys == nil || profile.CapabilityIDs == nil || len(profile.CapabilityIDs) != 0 || profile.PublicSchemaIDs == nil || !sortedUniqueStrings(profile.WorkspaceKeys, true) || !sortedUniqueStrings(profile.PublicSchemaIDs, false) {
-			return fmt.Errorf("invalid client support profile %q", profile.ProfileID)
+			return nil, fmt.Errorf("invalid client support profile %q", profile.ProfileID)
 		}
 		previousProfileID = profile.ProfileID
 	}
-	return nil
+	return static, nil
 }
 
 func decodeCanonicalJSON(data []byte, maximum int, destination any) error {

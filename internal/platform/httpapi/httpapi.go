@@ -6,8 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
+	"io"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -44,39 +45,133 @@ type diagramFrameHeaders struct {
 	ContentTypeOptions    string `json:"X-Content-Type-Options"`
 }
 
-// registerAssets serves the browser build's static files under /assets/, and
-// the diagram frame with the headers its build emitted. A build that holds the
-// frame without valid headers, or headers without the frame, is refused.
-func registerAssets(mux *http.ServeMux, staticFiles fs.FS) error {
-	files := http.StripPrefix("/", http.FileServerFS(staticFiles))
-	mux.Handle("/assets/", files)
-	headers, err := readDiagramFrameHeaders(staticFiles)
-	if err != nil || headers == nil {
+// staticFileSource is the browser build as this server answers it: its static
+// files, each with the digest of its manifest row.
+type staticFileSource interface {
+	StaticFile(logicalPath string) (webassets.StaticFile, bool)
+}
+
+// registerAssets answers the browser build's static files under /assets/, and
+// the diagram frame with the headers its build emitted. Any other address
+// under /assets/ is not found. A build that holds the frame without valid
+// headers, or headers without the frame, is refused.
+func registerAssets(mux *http.ServeMux, build staticFileSource) error {
+	frameHeaders, err := readDiagramFrameHeaders(build)
+	if err != nil {
 		return err
 	}
-	mux.Handle(diagramFramePath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", headers.ContentSecurityPolicy)
-		w.Header().Set("X-Content-Type-Options", headers.ContentTypeOptions)
-		files.ServeHTTP(w, r)
+	mux.Handle("/assets/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		file, ok := build.StaticFile(strings.TrimPrefix(r.URL.Path, "/"))
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		// A build that holds the frame holds its headers, or it was refused.
+		if r.URL.Path == diagramFramePath {
+			w.Header().Set("Content-Security-Policy", frameHeaders.ContentSecurityPolicy)
+			w.Header().Set("X-Content-Type-Options", frameHeaders.ContentTypeOptions)
+		}
+		serveStaticFile(w, r, file)
 	}))
 	return nil
 }
 
+// serveStaticFile answers one static file as Core 01 REQ-01-722 requires. Its
+// validator is the digest of its manifest row, and a browser is told to ask
+// before it reuses a copy. The file has no date: every build's files carry
+// the same one, so a date cannot tell one build's file from another's.
+// http.ServeContent answers a matching If-None-Match with 304 from the ETag
+// set here, and with the zero time it sends no Last-Modified and reads no
+// If-Modified-Since.
+func serveStaticFile(w http.ResponseWriter, r *http.Request, file webassets.StaticFile) {
+	w.Header().Set("ETag", `"sha256:`+file.SHA256+`"`)
+	w.Header().Set("Cache-Control", "no-cache")
+	content := &staticContent{file: file}
+	defer content.close()
+	http.ServeContent(w, r, path.Base(file.LogicalPath), time.Time{}, content)
+}
+
+// staticContent is a static file's bytes for http.ServeContent, which seeks to
+// learn a length and to answer a byte range. The build opens a file only from
+// its start, so a read behind the opened position opens the file again, and a
+// read ahead of it reads up to there first.
+type staticContent struct {
+	file   webassets.StaticFile
+	offset int64         // where the next Read starts
+	reader io.ReadCloser // the opened file, nil until the first Read
+	opened int64         // how far reader has read
+}
+
+func (c *staticContent) Seek(offset int64, whence int) (int64, error) {
+	switch whence {
+	case io.SeekStart:
+	case io.SeekCurrent:
+		offset += c.offset
+	case io.SeekEnd:
+		offset += c.file.ByteLength
+	default:
+		return 0, errors.New("static file: unknown seek origin")
+	}
+	if offset < 0 {
+		return 0, errors.New("static file: seek before the start")
+	}
+	c.offset = offset
+	return offset, nil
+}
+
+func (c *staticContent) Read(p []byte) (int, error) {
+	if c.offset >= c.file.ByteLength {
+		return 0, io.EOF
+	}
+	if c.reader == nil || c.opened > c.offset {
+		c.close()
+		reader, err := c.file.Open()
+		if err != nil {
+			return 0, err
+		}
+		c.reader, c.opened = reader, 0
+	}
+	if ahead := c.offset - c.opened; ahead > 0 {
+		skipped, err := io.CopyN(io.Discard, c.reader, ahead)
+		c.opened += skipped
+		if err != nil {
+			return 0, err
+		}
+	}
+	n, err := c.reader.Read(p)
+	c.offset += int64(n)
+	c.opened += int64(n)
+	return n, err
+}
+
+func (c *staticContent) close() {
+	if c.reader != nil {
+		_ = c.reader.Close()
+		c.reader = nil
+	}
+}
+
 // readDiagramFrameHeaders reads the frame's emitted headers; nil when the
 // build holds neither the frame nor its headers.
-func readDiagramFrameHeaders(staticFiles fs.FS) (*diagramFrameHeaders, error) {
-	_, frameErr := fs.Stat(staticFiles, strings.TrimPrefix(diagramFramePath, "/"))
-	body, headersErr := fs.ReadFile(staticFiles, diagramFrameHeadersPath)
-	frameMissing, headersMissing := errors.Is(frameErr, fs.ErrNotExist), errors.Is(headersErr, fs.ErrNotExist)
+func readDiagramFrameHeaders(build staticFileSource) (*diagramFrameHeaders, error) {
+	_, hasFrame := build.StaticFile(strings.TrimPrefix(diagramFramePath, "/"))
+	headersFile, hasHeaders := build.StaticFile(diagramFrameHeadersPath)
 	switch {
-	case frameMissing && headersMissing:
+	case !hasFrame && !hasHeaders:
 		return nil, nil
-	case frameMissing || headersMissing:
+	case !hasFrame || !hasHeaders:
 		return nil, errors.New("browser build: the diagram frame and its headers come together")
-	case frameErr != nil:
-		return nil, frameErr
-	case headersErr != nil:
-		return nil, headersErr
+	}
+	reader, err := headersFile.Open()
+	if err != nil {
+		return nil, err
+	}
+	body, err := io.ReadAll(reader)
+	if closeErr := reader.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return nil, err
 	}
 	var headers diagramFrameHeaders
 	decoder := json.NewDecoder(bytes.NewReader(body))
@@ -279,7 +374,6 @@ func NewHandler(options ...Options) (http.Handler, error) {
 	if len(rootHTML) == 0 {
 		return nil, fmt.Errorf("admitted browser build is required")
 	}
-	staticFiles := browser.StaticFS()
 	readiness := option.Dependencies.Readiness
 	if readiness == nil {
 		readiness = NewDependencyReadinessChecker(option.Dependencies.Postgres, option.Dependencies.ObjectStore)
@@ -292,7 +386,7 @@ func NewHandler(options ...Options) (http.Handler, error) {
 		}
 	}
 	mux := http.NewServeMux()
-	if err := registerAssets(mux, staticFiles); err != nil {
+	if err := registerAssets(mux, browser); err != nil {
 		return nil, err
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -302,6 +396,9 @@ func NewHandler(options ...Options) (http.Handler, error) {
 		}
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		// The root document names the current build's files, so a browser
+		// asks for it at each load (Core 01 REQ-01-722).
+		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(rootHTML))
 	})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {

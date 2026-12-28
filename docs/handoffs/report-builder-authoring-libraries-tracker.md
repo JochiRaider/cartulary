@@ -54,9 +54,12 @@ Open: Q-4 in section 6. Q-13, which WS-15 raised, was answered on
 digest, and a browser checks before it uses a kept copy. The Core
 requirement for it, unit AL-14, was adopted the same day in both parts
 as Core 01 REQ-01-722 and Core 04 AC-703, and is committed on `main`
-(section 7.15). The build is WS-16, not
-started, so the product does not meet the requirement yet (F-77, F-78,
-D-62, K-49, K-54, K-55).
+(section 7.15). WS-16 built it on 2026-12-28 in the worktree and
+committed it on the branch `rb-authoring-ws16-static-file-answers`, one
+commit above `6fbf2418a`. `main` does not hold that commit, so `main`'s
+product does not meet the requirement yet. Its measurements say what
+the check costs on a slow link (F-77 to F-83, D-62 to D-64, K-49 and
+K-54 to K-58).
 Q-1 and Q-2 were
 answered on 2026-12-28: slide text is stored as a tree, and no deck is
 converted or deleted, because none exists outside tests. WS-8 built
@@ -1272,6 +1275,85 @@ gap.
   Only a changed address, or a fetch by the page that passes the
   cache, replaces a copy that is already kept; Q-13's second option
   was the first of these and was not chosen (K-55).
+- **F-79. The server answered two files of the build with 500, and a
+  request for a part of any file with 416.** Class: defect older than
+  this plan, found by WS-16 on 2026-12-28 and closed by its build.
+  Observed: a scratch test asked `main`'s handler and the new one for
+  each of the 101 files of the worktree's built archive (22,566,971
+  bytes). `main`'s handler read a file through `http.FileServerFS` from
+  the archive, whose entries cannot seek. For a name without an
+  extension Go reads the first bytes to tell the type and then seeks
+  back, so `assets/fonts/liberation/LICENSE` and
+  `assets/fonts/adobe-notdef/LICENSE` were answered `500`. A `Range`
+  request for any file was answered `416`, beside `Accept-Ranges:
+  bytes`. Both handlers answer the other 99 files with the same status,
+  type, length and bytes. The type of a name with an extension comes
+  from the host's media type table, before and after. On this host
+  the desktop's table gives `.otf` an OpenDocument type. The newest
+  local release image holds `/etc/mime.types` and no desktop table
+  (its file list was read; the image was not run). WS-16 does not
+  change that.
+- **F-80. The server listed the build's folders.** Class: behaviour
+  older than this plan, found by the same comparison and closed by
+  WS-16. `GET /assets/` was answered `200` with a listing of 2,233
+  bytes, `/assets/fonts/` with one of 795 bytes and
+  `/assets/report-builder/` with one of 201 bytes. A listing is no row
+  of the manifest, so REQ-01-722 gives it no validator. The new handler
+  answers each of these `404`. No test, browser file or release script
+  asks for one (searched).
+- **F-81. The check before each use costs a returning browser as many
+  round trips as a first visit, without the bytes.** Class: measured
+  cost of AL-14a (K-54). Scratch run of 2026-12-28, as for F-70: the
+  pinned headless shell, a loopback server that answers the worktree's
+  built archive once as `main`'s handler does and once through the new
+  handler, HTTP/1.1 without TLS, a new browser context per round, the
+  order of the two alternated, medians of six rounds. The server waits
+  a set time before each answer to stand for a link's round trip.
+  Another session's browser run was active on the host; CPU pressure
+  was under 1 percent before and after.
+
+  | Wait per answer | Application, first visit (old, new) | Application, return visit (old, new) | Builder session, first visit (old, new) | Builder session, return visit (old, new) |
+  | --- | --- | --- | --- | --- |
+  | 0 ms | 74, 73 | 70, 71 | 698, 704 | 686, 709 |
+  | 50 ms | 256, 261 | 131, 253 | 854, 858 | 736, 822 |
+  | 150 ms | 653, 654 | 222, 644 | 902, 925 | 600, 900 |
+
+  The application's figure is the time to its load event in
+  milliseconds, with the first paint 22 to 32 ms later in every case.
+  The builder's is the time until its first diagram is drawn. Opening
+  the application takes 17 answers and 4,893,076 bytes on a first visit.
+  On a return visit `main`'s answers leave one request, for the root
+  document; the new ones leave that and 16 more, each answered `304`,
+  and 2,524 bytes either way. A builder session (eleven font files, the
+  frame document, two diagrams) takes 12 answers and 10,728,023 bytes on
+  a first visit; on a return visit none under `main`'s answers and 12
+  under the new ones, each `304`. Not measured: HTTP/2, TLS, a real
+  link, a browser other than the pinned Chromium.
+- **F-82. A line in a face the root document does not preload stands
+  in the fallback face for one round trip at each load.** Class:
+  measured effect of AL-14a with `font-display: swap` (K-54). Scratch
+  run of 2026-12-28 on the same server: a page of the application's
+  origin links `fonts.css` and shows one line in IBM Plex Sans
+  Condensed, and one in JetBrains Mono, and measures the line's width
+  at each frame; five rounds. On a return visit under `main`'s answers
+  the line stood in the fallback face for 18 to 32 ms at every wait.
+  Under the new answers it stood there for 19 to 33 ms at no wait,
+  65 ms at 50 ms an answer and 166 to 168 ms at 150 ms, the same as on
+  a first visit. The root document preloads Inter, the face of the
+  first screen. Its answer ended 77 to 360 ms before the first paint in
+  every case of F-81, and the layout shift recorded was the same
+  (0.0146) under both answers. The screens behind the session check
+  were not opened: the scratch server has no session.
+- **F-83. No browser row asks the Go server for a static file.**
+  Class: limit of the checks, read on 2026-12-28. The browser stack
+  hands the web build to the browser through `vite preview`
+  (`tools/harness/browser/start-web-e2e.sh`), and only the API reaches
+  the server. The affected set of WS-16's eight paths holds 1,043 Go
+  rows and 8 shell rows. The product's handler meets a browser only in
+  a released image. The release package smoke asks for the root
+  document and the first static file it names, with `curl -f` over
+  TLS 1.3 (`tools/release-evidence/check-standup-package-smoke.sh`);
+  both stay `200` (read, not run).
 
 ## 5. Gap register
 
@@ -1656,8 +1738,9 @@ fonts, where the text below names one.**
     each fail a test: fourteen fail a unit test, run with Vitest
     directly, and four fail the symbols row. Not run: `make check`,
     `make ci`, `make release-check`.
-- **Follow-on (Q-13, WS-16). Planned 2026-12-28. AL-14 was adopted the
-  same day in both parts, so it waits on the maintainer's word alone.** The
+- **Follow-on (Q-13, WS-16). Built 2026-12-28 in the worktree and
+  committed on `rb-authoring-ws16-static-file-answers`; `main` does not
+  hold it.** The
   server answers every file of the web build with a validator taken
   from the file's `sha256` in the client asset-set manifest, and with a
   direction to check before a kept copy is used. A browser then asks at
@@ -1680,6 +1763,24 @@ fonts, where the text below names one.**
   awaited (K-54).
   Trap: no file name, no entry of the font list and not the frame's
   address changes.
+  - Result (2026-12-28). Every file: the build answers through one
+    function (D-63), and a scratch comparison over the 101 files of the
+    built archive found each answered with the digest of its row, which
+    is the hash of the bytes sent, with the direction and without a
+    date. The `304` rule, the root document and the frame's headers on
+    both answers: asserted by the registered tests (D-64), and fifteen
+    one-line faults in the handler and the loader each fail one of
+    them. The kept copy: shown in a scratch run, because no browser row
+    asks this server for a file (F-83). A browser that held one build's
+    frame document, deck font and `fonts.css` was given the next
+    build's at its next load and drew its diagrams, and the first
+    build's again after the server moved back, in one browser and
+    across a restart with a profile on disk. Under `main`'s answers the
+    same browser asked for none of the three and kept the first
+    build's. Opening times and the fallback face: F-81 and F-82. No
+    file name, font list entry or address changed.
+  - Found on the way and closed: two files answered `500` and every
+    part request `416` (F-79); folder listings (F-80).
 
 **G-4. Third-party notices (F-4). Built 2026-12-27 (WS-4): the reporting
 runtime and the web client carry their texts (commit `a7926e039`), and
@@ -3240,6 +3341,30 @@ changes it.
   validator (F-77). The draft offers one caching header for it as a
   part of its own, AL-14b (section 7.15), because an upgrade reaches a
   browser only through a current root document.
+- **D-63.** WS-16: a static file is a row of the manifest, and the
+  server holds nothing else it could answer under `/assets/`. The
+  loaded build no longer offers a file system. It offers
+  `StaticFile(logicalPath)`, which gives the row's path, length and
+  digest with a way to open the bytes that `Load` compared with the
+  row. One function answers a static file: it sets the entity tag from
+  the row and the direction, and passes no date, so Go's `ServeContent`
+  answers a matching `If-None-Match` with `304` and never reads
+  `If-Modified-Since`. No guard strips a date or a listing; the handler
+  has neither. The frame's two headers are set in the same handler, so
+  they stand on `200` and on `304`. A small reader lets `ServeContent`
+  seek in an archived file by opening it again, which is what closed
+  F-79.
+- **D-64.** WS-16: the test of AC-703 is
+  `TestRegisterAssets_AnswersStaticFilesByManifestDigest`, in a row of
+  its own,
+  `platform.httpruntime.unit.static_files_are_answered_by_manifest_digest_and_2be63bab68`
+  (the id from `make author-test-row-id`). Its fixture gives each file
+  a digest that is not the hash of its bytes, so a server that computed
+  a validator of its own fails. The root document's direction and the
+  loaded build's entity tag are asserted in the registered
+  `TestNewHandler_ServesEmbeddedRootAndAssets`, which goes through the
+  product's handler and loader. The loader's test is renamed
+  `TestStaticFileUsesArchiveWhenPresent` in its row.
 
 ## 7. Specification units
 
@@ -5181,7 +5306,7 @@ On adoption (2026-12-28):
 | WS-13 Tables in slide text | G-13 | WS-8, WS-10, AL-9 | TODO |
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
-| WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | TODO |
+| WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | BUILT 2026-12-28 and committed on `rb-authoring-ws16-static-file-answers`, one commit above `6fbf2418a`; `main` does not hold it (G-3, F-79 to F-83, D-63, D-64, section 12) |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -5333,13 +5458,16 @@ image's contents, which is the reason to ask.
 | K-46. The builder loads eleven font files when it opens. | 6.2 MB of fonts for 2.3 MB before, fetched once per builder page. From a loopback server the faces load in 70 ms for 39 ms. Each file is fetched once only while the server's answer can be cached (F-67). | Accepted with Q-3. The files are static and the same for every deck. Since WS-15 the page reads each file once whatever the server's headers, and its faces, made from the bytes, load in 140 ms for 89 ms (F-70, D-52). |
 | K-47. The WS-3 branch is ahead of two adopted sentences. | Until AL-1a is adopted the Testing Harness NLSpec names the old font manifest digest, and until AL-12 Composition says text is shown as typed. | Closed 2026-12-27: both units are adopted and applied in the main checkout. WS-3 merged the same day. |
 | K-48. A Core 04 security sentence changes for a gain in size (Q-12). | The frame's input grows from a diagram's text to font files, which the browser parses inside the frame. | The files are the application's own, the frame's sandbox and policy do not change, and the page reads the same answer as before. AL-13 was adopted on 2026-12-27, before WS-15 builds. This reading is not a security assessment. |
-| K-49. A browser keeps the earlier build's frame document and fonts after an upgrade (F-71). | Diagrams in the builder are drawn by the earlier build's Mermaid, kit and fonts while the page and the PDF use the new build. A release rolled back to one from before WS-15 leaves a browser that kept the new frame document without diagrams in the builder, each refused after 30 s. | Planned since 2026-12-28: Q-13 was answered "ask before each use", so AL-14 and WS-16 close both effects. Older than this plan for the first effect; the second comes with WS-15 and arises only on a rollback. The new page with the earlier frame document was run and draws. |
+| K-49. A browser keeps the earlier build's frame document and fonts after an upgrade (F-71). | Diagrams in the builder are drawn by the earlier build's Mermaid, kit and fonts while the page and the PDF use the new build. A release rolled back to one from before WS-15 leaves a browser that kept the new frame document without diagrams in the builder, each refused after 30 s. | Closed once WS-16 is on `main`: it was built on 2026-12-28, and a scratch run shows both effects gone for a browser whose copy came from a build with AL-14a (G-3, section 12). K-55 keeps the copy from a build without it. Older than this plan for the first effect; the second comes with WS-15 and arises only on a rollback. The new page with the earlier frame document was run and draws. |
 | K-50. Copied record text is read for marks when its block is next edited in the text field (F-76). | A `*` pair, backticks or a leading `- ` that came from a record becomes formatting at the analyst's first edit of that block. Unedited, the copy stays as its characters, on the slide and in the PDF. | Accepted until G-10, whose editing has no such field. The analyst guide says so, and AL-5's REQ-RC-109 states that an edit stores the content read from the field's whole text. |
 | K-51. The adopted text and `main`'s product differ until WS-8 merges. | When WS-8 was built its branch was ahead of Report Composition 2.10.0. Since AL-5's adoption on 2026-12-28 the text is Report Composition 2.11.0, and it is `main`'s product that is behind: it stores the `markdown` member under the earlier identifier. | Ended on 2026-12-28 with the merge `5efa0f2a4`: `main` stores the tree of text nodes. The adoption record in Appendix J describes the state at adoption. |
 | K-52. A deck stored in the v2 form does not open, and its export fails (F-75). | The deck's list entry stays; opening it shows the builder's refusal of the document; an export fails as a server fault. Nothing converts or removes the deck. | Accepted at the maintainer's word: no deck exists outside tests (Q-2). Read from the code, not run. A deployment that did hold one would need a migration, which needs its own authorization. |
 | K-53. `main` moved from `7ba097344` to `c21a987b4`, eight commits, while WS-15 and WS-8 were on their branches. | Other sessions' commits there add four packages to the lockfile and change Network Flow, workbook and reference pack client files; the last of the eight is this plan's adopted AL-5 text. Four files changed on both sides: `apps/web/e2e/report-builder.spec.ts`, `apps/web/vite.config.ts`, `tools/frontend_source_ownership.json` and the generated `tools/execution_topology_render_index.json`. | Done on 2026-12-28, merge `5efa0f2a4` (section 12). The render index was the one conflict and was regenerated. The other three files merged without conflict; both sides of each were read. The new packages were installed before the rows ran. |
-| K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. The time is not measured. The application's fonts are declared with `font-display: swap`, so text can show in a fallback face until the answer for a font arrives; this was found on 2026-12-28 on the recheck before AL-14 was applied, and it is not observed. A browser other than the pinned Chromium, an ordinary profile's disk cache and a proxy in front of the server are not examined. | WS-16 measures the opening times against today's before its commit, looks for a fallback face at a load, and reports both. If the cost shows, the files whose names carry a digest could be marked as never changing; that needs the build to name them and is not planned. |
+| K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. Measured by WS-16 on 2026-12-28 (F-81, F-82). On loopback nothing changes. With 50 ms an answer a return visit opens the application in 253 ms where it took 131, and with 150 ms in 644 where it took 222, which is what a first visit takes; a builder session's first diagram comes 86 and 300 ms later. A line in a face the root document does not preload stands in the fallback face for one round trip at each load, where it stood for one or two frames. HTTP/2, TLS, a browser other than the pinned Chromium, a proxy in front of the server and the screens behind the session check are not examined. | Open, and the maintainer's to weigh. Two ways to lower the cost, neither planned: mark the files whose names carry a digest as never changing, which changes REQ-01-722 and needs the build to say which files those are (14 of the 16 at the application's opening are such scripts); and preload the faces the first screens use, or give the font files names that carry a digest, which was Q-13's second option. |
 | K-55. A browser that kept files from a build without AL-14a is not reached by it (F-78). | Such a browser keeps the earlier frame document, font files and `fonts.css` until its cache drops them, as today. The maintainer's answers of 2026-12-28 (no deck outside tests; the text form as a cutover before release) treat the builder as not released, and this plan knows of no released build. | WS-16 is built before the first release that holds the builder. If a released build already serves the files with fixed names, the maintainer decides whether their addresses change once; that is not planned. |
+| K-56. `main` moved after WS-16's branch point. | `main` is at `76f7a3ceb`, two commits above the branch point: `357f795a2` (other-surfaces WS-29 part B: 332 files, no Go file, two test family files and the render index among them) and a tracker of that thread. WS-16's branch is cut at `6fbf2418a`. The generated render index differs on both sides and is regenerated at the merge. | Open until WS-16 is merged. No file of WS-16 is in that commit. |
+| K-57. The product's static file handler is proved without a browser row (F-83). | A fault that only a browser shows against the Go server would pass every row. The scratch runs of F-81 and F-82 and of the kept copy use the real handler and the built archive, and are not kept in the tree. | Open. A release check starts the image and asks for two files; it was not run for WS-16. |
+| K-58. `make frontend-fallow-static` reports an unused export on `main`. | `textLimit` in `apps/web/src/reportBuilder/model/deckEdits.ts` is exported and called only in its own file, since WS-8's commit `8a5920047`. Fallow runs in `ci` only, so `check` passes. Another session reported it on 2026-12-28; a search confirms it. | Open. WS-16 changes no web file and does not fix it; the fix is one word, at the maintainer's word. |
 
 ## 11. Considered and not planned
 
@@ -6610,4 +6738,55 @@ lockfile holds 1.18.0.
   Not done: nothing is pushed. The server does not meet REQ-01-722, and
   WS-16 is not started.
   Next, at the maintainer's word: WS-16. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-16 built.** At the maintainer's word ("WS-16: build
+  the static file answers and the test of AC-703 in the separate
+  worktree"). In the worktree, on the new branch
+  `rb-authoring-ws16-static-file-answers`, cut at `6fbf2418a`, which is
+  the commit of the adopted AL-14 text; uncommitted.
+  Changed, eight files: `internal/platform/httpapi/httpapi.go`,
+  `webassets/webassets.go` beside it, their three test files, the two
+  test family files `platform.httpruntime.json` and
+  `harness.command_surface.json`, and the generated render index. The
+  design is D-63 and the tests are D-64. No dependency, no contract and
+  no web file changes.
+  Checks, all from the worktree's root: `make generate`;
+  `make source-check CHECK=generated` and `CHECK=schema`;
+  `make test-slice AFFECTED=check CHANGES=<the eight paths>`, 1,051 rows
+  (1,043 Go, 8 shell) in 244 units, passed twice, the second time on the
+  final tree with 24 units run again; `make test-slice
+  OWNER=platform.httpruntime`, 16 rows passed on the final tree. The
+  244 units hold the Go format, vet, staticcheck, gosec and module
+  boundary checks and the catalog check.
+  Fifteen one-line faults in the handler and the loader, run with
+  `go test` directly over the six registered tests: each fails at least
+  one. The first run caught fourteen. The fifteenth, a part read from
+  the wrong place, passed because the fixture's text repeated every 16
+  bytes; the fixture now differs at every place, and all fifteen fail.
+  Scratch runs, none kept in the tree: the comparison of F-79 and F-80
+  over the 101 files of the built archive; the timings of F-81; the
+  fallback face of F-82; and the kept copy of G-3's result, in which a
+  second build differs in the frame document, `fonts.css` and one deck
+  font.
+  Not run: `make check`, `make ci`, `make release-check`; no browser
+  row (F-83). Not done: nothing is committed, pushed or merged, so
+  `main`'s product still answers as before.
+  Open: the cost on a slow link (K-54), `main`'s move (K-56) and the
+  Fallow finding from WS-8 (K-58).
+  Next, at the maintainer's word: commit WS-16 on its branch; then merge
+  it into `main`. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-16 committed on its branch.** At the maintainer's
+  word ("WS-16: commit the static file answers on their branch in the
+  worktree"). One commit on `rb-authoring-ws16-static-file-answers`,
+  above `6fbf2418a`, holds nine files: the eight of the entry above and
+  this tracker. Before the commit the affected rows (1,051) and the
+  owner's rows (16) were run again on the tree as it stood: all passed
+  with no cache miss, so no source had changed since the runs recorded
+  above. `main` moved twice meanwhile, to `76f7a3ceb` (K-56); neither
+  commit touches a file of this one.
+  Not done: nothing is pushed or merged, so `main`'s product still
+  answers as before.
+  Next, at the maintainer's word: merge WS-16 into `main`; the
+  decisions that K-54 and K-58 name. Q-4 stays open.
   Checked with `make lint-markdown`.

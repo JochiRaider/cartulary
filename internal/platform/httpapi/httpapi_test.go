@@ -43,6 +43,11 @@ func TestNewHandler_ServesEmbeddedRootAndAssets(t *testing.T) {
 	if contentType := rootResponse.Header.Get("Content-Type"); !strings.Contains(contentType, "text/html") {
 		t.Fatalf("unexpected root content type: %q", contentType)
 	}
+	// The root document names the current build's files, so a browser is told
+	// to ask for it at each load (Core 01 REQ-01-722, Core 04 AC-703).
+	if direction := rootResponse.Header.Values("Cache-Control"); len(direction) != 1 || direction[0] != "no-cache" {
+		t.Fatalf("root Cache-Control = %q, want no-cache", direction)
+	}
 
 	rootBody, err := io.ReadAll(rootResponse.Body)
 	if err != nil {
@@ -54,7 +59,7 @@ func TestNewHandler_ServesEmbeddedRootAndAssets(t *testing.T) {
 
 	assetMatch := embeddedAssetPathPattern.FindSubmatch(rootBody)
 	if len(assetMatch) < 2 {
-		return
+		t.Fatalf("the root document names no static file: %q", rootBody)
 	}
 
 	assetRequest := httptest.NewRequest(http.MethodGet, string(assetMatch[1]), nil)
@@ -73,6 +78,14 @@ func TestNewHandler_ServesEmbeddedRootAndAssets(t *testing.T) {
 	}
 	if len(assetBody) == 0 {
 		t.Fatalf("expected non-empty asset body for %s", string(assetMatch[1]))
+	}
+	// The loaded build's static file is answered with the digest of its bytes,
+	// which is the digest of its manifest row.
+	if tag, want := assetResponse.Header.Get("ETag"), `"sha256:`+browserbuild.SHA(assetBody)+`"`; tag != want {
+		t.Fatalf("asset ETag for %s = %q, want %q", string(assetMatch[1]), tag, want)
+	}
+	if direction := assetResponse.Header.Get("Cache-Control"); direction != "no-cache" || assetResponse.Header.Get("Last-Modified") != "" {
+		t.Fatalf("asset %s: Cache-Control %q, Last-Modified %q", string(assetMatch[1]), direction, assetResponse.Header.Get("Last-Modified"))
 	}
 }
 
