@@ -15,6 +15,7 @@ import {
 } from "./diagram-checks.ts";
 import { type FlowchartPlaces, flowchartPlaces } from "./diagram-places.ts";
 import type { DiagramBody, Position } from "./document.ts";
+import { drawnText } from "./drawn-text.ts";
 import { misreadLine } from "./flowchart-model.ts";
 import { type MermaidLayoutParts, placedLayoutLoader } from "./layout.ts";
 import { deckMermaidProfile, placedLayoutName } from "./mermaid-profile.ts";
@@ -99,24 +100,26 @@ export function createDiagramDrawer(
     renderID: string,
     options: DiagramDrawOptions,
   ): Promise<DiagramResult> => {
-    const preamble = checkDiagramPreamble(body.mermaid);
+    // Mermaid reads the text as it is drawn; lines keep their numbers.
+    const text = drawnText(body.mermaid);
+    const preamble = checkDiagramPreamble(text);
     if (preamble) return { ok: false, fault: preamble };
     mermaid.initialize(deckMermaidProfile());
     let detected: string;
     try {
-      detected = mermaid.detectType(body.mermaid, deckMermaidProfile());
+      detected = mermaid.detectType(text, deckMermaidProfile());
     } catch {
       return fault("diagram_type_unsupported");
     }
     const type = allowedDiagramType(detected);
     if (!type) return fault("diagram_type_unsupported");
-    const keywords = checkDiagramKeywords(body.mermaid, type);
+    const keywords = checkDiagramKeywords(text, type);
     if (keywords) return { ok: false, fault: keywords };
     const placed = type === "flowchart" && body.positions.length > 0;
     mermaid.initialize(deckMermaidProfile({ placed }));
     let parsed: { type: string; db: unknown };
     try {
-      parsed = await mermaid.mermaidAPI.getDiagramFromText(body.mermaid);
+      parsed = await mermaid.mermaidAPI.getDiagramFromText(text);
     } catch {
       return fault("diagram_unparsable");
     }
@@ -132,7 +135,7 @@ export function createDiagramDrawer(
     let svg: string;
     positions = placed ? body.positions : [];
     try {
-      svg = (await mermaid.render(renderID, body.mermaid)).svg;
+      svg = (await mermaid.render(renderID, text)).svg;
     } catch {
       return fault("diagram_layout_failed");
     } finally {

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { Agent } from "node:https";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 
 import react from "@vitejs/plugin-react";
 import { type Plugin, build as viteBuild } from "vite";
@@ -9,7 +10,7 @@ import { defineConfig, defineProject } from "vitest/config";
 
 // The report builder's diagram frame (Core 04 REQ-04-046e): one
 // self-contained document holding its script, with the pinned Mermaid, and
-// the deck's Liberation Sans faces inline, under a policy that admits no
+// the files of the deck's sans family inline, under a policy that admits no
 // request. It is bundled apart from the application, so nothing of Mermaid
 // enters the application's bundle, and served at one path by the build, the
 // dev server and the preview server. With the frame's meta policy, the
@@ -23,16 +24,26 @@ const diagramFrameHeadersPath =
   "assets/report-builder/diagram-frame.headers.json";
 const diagramFrameHeaders = {
   "Content-Security-Policy":
-    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:",
+    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'",
   "X-Content-Type-Options": "nosniff",
 };
-const diagramFrameFaces = [
-  ["Regular", 400, "normal"],
-  ["Bold", 700, "normal"],
-  ["Italic", 400, "italic"],
-  ["BoldItalic", 700, "italic"],
-] as const;
-
+// The font files the frame's document holds, each once, under the fonts
+// directory: the files the slide kit draws the deck's sans family from
+// (packages/slide-kit/src/fonts.ts). Every test loads this file, so it
+// imports no source and names them itself. The frame's script asks for
+// each file the kit draws from and draws no diagram when one is not here;
+// the builder's browser test fails on one here that it never asks for.
+const diagramFrameFontFiles = [
+  "liberation/LiberationSans-Regular.ttf",
+  "liberation/LiberationSans-Bold.ttf",
+  "liberation/LiberationSans-Italic.ttf",
+  "liberation/LiberationSans-BoldItalic.ttf",
+  "noto-sans-symbols-2/NotoSansSymbols2-Regular.ttf",
+  "noto-sans-math/NotoSansMath-Regular.ttf",
+  "noto-sans-symbols/NotoSansSymbols-Regular.ttf",
+  "noto-emoji/NotoEmoji-wght.ttf",
+  "adobe-notdef/AND-Regular.otf",
+];
 // The chunks of Mermaid's bundled ESM build that define the deck's diagram
 // types (REQ-RC-110). The frame refuses every other type before Mermaid loads
 // it, so the frame carries no other type's chunk. A refused type that reached
@@ -135,22 +146,23 @@ async function diagramFrameDocument(): Promise<DiagramFrame> {
   // rest is read. "\x3C" is "<" wherever either can occur in the bundle.
   const script = chunk.code.replace(/<(\/script|!--)/gi, "\\x3C$1");
   const hash = createHash("sha256").update(script).digest("base64");
-  const faces = diagramFrameFaces
-    .map(([face, weight, style]) => {
-      const file = readFileSync(
-        path.resolve(
-          __dirname,
-          `public/assets/fonts/liberation/LiberationSans-${face}.ttf`,
-        ),
-      ).toString("base64");
-      return `@font-face { font-family: "Liberation Sans"; src: url("data:font/ttf;base64,${file}") format("truetype"); font-weight: ${weight}; font-style: ${style}; font-display: block; }`;
+  // Each file compressed with gzip and written as hex digits, in an element
+  // the browser never runs, named by its path; the frame's script reads
+  // them (diagramFrameFonts.ts, which says why hex) and the kit declares
+  // the faces.
+  const fonts = diagramFrameFontFiles
+    .map((file) => {
+      const held = gzipSync(
+        readFileSync(path.resolve(__dirname, "public/assets/fonts", file)),
+        { level: 9 },
+      ).toString("hex");
+      return `<script type="application/octet-stream" data-deck-font="${file}">${held}</script>`;
     })
     .join("\n");
   const html = `<!doctype html>
-<html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; font-src data:"><meta charset="utf-8"><title>Diagram frame</title>
-<style>
-${faces}
-</style></head><body><script>${script}</script></body></html>
+<html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'"><meta charset="utf-8"><title>Diagram frame</title>
+${fonts}
+</head><body><script>${script}</script></body></html>
 `;
   return { html, modules: Object.keys(chunk.modules) };
 }

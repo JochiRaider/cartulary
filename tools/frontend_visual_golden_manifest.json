@@ -851,6 +851,10 @@
       "sha256": "a23937f744dadf1b536727abe09dda6cbd1341b46a4ca77d7a1502bca018f4b3"
     },
     {
+      "path": "apps/web/e2e/visual-goldens/report-builder-symbols-linux.png",
+      "sha256": "ffcb8f4e5b7c073288fd1fbdda86739a7bea6f51da8e4fbada142ea93fcbd1f6"
+    },
+    {
       "path": "apps/web/e2e/visual-goldens/timeline-grid-active-edit-cell-linux.png",
       "sha256": "bc06bd02b9e9925c3b9e39901a1055a0c43dc0a8536abd7c400e9f8762f82141"
     },

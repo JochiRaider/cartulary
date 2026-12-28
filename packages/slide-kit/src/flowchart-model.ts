@@ -4,6 +4,7 @@
 // not what Mermaid draws, and the editor refuses the text from that line.
 
 import { deckIconOf } from "./deck-icons.ts";
+import { drawnText } from "./drawn-text.ts";
 import { type LabelType, shownLabel } from "./flowchart-label.ts";
 import { type PaletteClass, paletteClass } from "./flowchart-palette.ts";
 import {
@@ -137,10 +138,16 @@ export function flowchartModelFromDB(db: unknown): FlowchartModel {
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
+// A label is compared as it is drawn: Mermaid is handed the text without
+// variation selectors (drawn-text.ts), and the reader reads the stored text.
+// A name is compared as written, so a name that holds a selector is a line
+// the reader reads otherwise.
+const drawn = (label: string | null) =>
+  label === null ? null : drawnText(label);
 const boxFacts = (box: FlowModelBox | undefined) =>
   box && [
     box.id,
-    box.label,
+    drawn(box.label),
     box.labelWritten,
     box.shape,
     box.group,
@@ -154,7 +161,7 @@ const arrowFacts = (arrow: FlowModelArrow | undefined) =>
     arrow.id,
     arrow.from,
     arrow.to,
-    arrow.label,
+    drawn(arrow.label),
     arrow.line,
     arrow.head,
     arrow.bothEnds,
@@ -163,10 +170,16 @@ const arrowFacts = (arrow: FlowModelArrow | undefined) =>
     arrow.classes,
   ];
 const groupFacts = (group: FlowModelGroup | undefined) =>
-  group && [group.id, group.title, group.parent, group.direction, group.boxes];
+  group && [
+    group.id,
+    drawn(group.title),
+    group.parent,
+    group.direction,
+    group.boxes,
+  ];
 
 // The first line of a flowchart's text that the reader cannot read, or reads
-// otherwise than Mermaid's database of the same text; null when the reader
+// otherwise than Mermaid's database of the text as drawn; null when the reader
 // reads every line as Mermaid does. The drawing editor is offered only then
 // (Report Composition REQ-RC-141).
 export function misreadLine(text: string, db: unknown): number | null {

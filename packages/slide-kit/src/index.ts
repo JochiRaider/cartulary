@@ -9,6 +9,7 @@ export * from "./diagram.ts";
 export * from "./diagram-checks.ts";
 export * from "./diagram-places.ts";
 export * from "./document.ts";
+export * from "./drawn-text.ts";
 export * from "./flowchart-edit.ts";
 export * from "./flowchart-label.ts";
 export * from "./flowchart-model.ts";

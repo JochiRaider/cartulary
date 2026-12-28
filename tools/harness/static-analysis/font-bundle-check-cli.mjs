@@ -111,6 +111,46 @@ const expectedFontRoleMetadata = new Map([
       owner: "packages/slide-kit/src/fonts.ts",
     },
   ],
+  [
+    "Noto Sans Symbols 2",
+    {
+      roles: ["report-deck"],
+      status: "active_runtime",
+      owner: "packages/slide-kit/src/fonts.ts",
+    },
+  ],
+  [
+    "Noto Sans Math",
+    {
+      roles: ["report-deck"],
+      status: "active_runtime",
+      owner: "packages/slide-kit/src/fonts.ts",
+    },
+  ],
+  [
+    "Noto Sans Symbols",
+    {
+      roles: ["report-deck"],
+      status: "active_runtime",
+      owner: "packages/slide-kit/src/fonts.ts",
+    },
+  ],
+  [
+    "Noto Emoji",
+    {
+      roles: ["report-deck"],
+      status: "active_runtime",
+      owner: "packages/slide-kit/src/fonts.ts",
+    },
+  ],
+  [
+    "Adobe NotDef",
+    {
+      roles: ["report-deck"],
+      status: "active_runtime",
+      owner: "packages/slide-kit/src/fonts.ts",
+    },
+  ],
 ]);
 
 function usage() {

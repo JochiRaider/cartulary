@@ -6,6 +6,10 @@ import { fileURLToPath } from "node:url";
 import { type Browser, chromium, type Page } from "playwright-chromium";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import {
+  deckFontAsset,
+  deckFontBase,
+} from "../test-support/deck-font-files.ts";
 import type { DiagramResult } from "./diagram.ts";
 import type { Block, DiagramBody, Slide } from "./document.ts";
 
@@ -28,7 +32,7 @@ import * as dagre from "/mermaid/chunks/mermaid.esm/dagre-WMVPSHVI.mjs";
 import { createDiagramDrawer } from "/kit/diagram.ts";
 import { admitDeckSVG } from "/kit/admit-svg.ts";
 import { installDeckFonts } from "/kit/fonts.ts";
-await installDeckFonts(document, { kind: "local" });
+await installDeckFonts(document, { kind: "url", base: "${deckFontBase}" });
 const drawer = createDiagramDrawer(document, mermaid, {
   clusterDb: common.clusterDb,
   createCommonLayoutRenderer: common.createCommonLayoutRenderer,
@@ -53,6 +57,8 @@ async function asset(
   pathname: string,
 ): Promise<{ type: string; body: string | Buffer } | null> {
   if (pathname === "/") return { type: "text/html; charset=utf-8", body: page };
+  const font = await deckFontAsset(pathname);
+  if (font) return font;
   const kit = /^\/kit\/((?:generated\/)?[a-z-]+)\.ts$/.exec(pathname);
   if (kit?.[1] && !kit[1].endsWith(".test"))
     return {

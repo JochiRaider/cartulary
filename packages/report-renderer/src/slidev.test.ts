@@ -131,6 +131,59 @@ async function expectInstalledLicenses(root: URL) {
     "//   The MIT License (MIT) (for the icons listed above)",
   ])
     expect(glyphSource.split("\n")).toContain(line);
+  // The deck's vendored fonts are the font manifest's files, byte for byte,
+  // each family with its license text.
+  expect(notice).toContain(
+    "\n  vendored deck fonts: runtime/font-licenses/<family>/\n",
+  );
+  const manifest = JSON.parse(
+    await readFile(
+      new URL(
+        //cartulary:reads apps/web/public/assets/fonts/FONT_MANIFEST.json
+        "../../../apps/web/public/assets/fonts/FONT_MANIFEST.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  ) as {
+    families: {
+      directory: string;
+      role_ids: string[];
+      files: { path: string; sha256: string }[];
+    }[];
+  };
+  const vendored = manifest.families.filter(
+    (family) =>
+      family.role_ids.includes("report-deck") &&
+      family.directory !== "liberation",
+  );
+  expect(vendored.map((family) => family.directory).sort()).toEqual([
+    "adobe-notdef",
+    "noto-emoji",
+    "noto-sans-math",
+    "noto-sans-symbols",
+    "noto-sans-symbols-2",
+  ]);
+  for (const family of vendored) {
+    for (const file of family.files)
+      expect(
+        createHash("sha256")
+          .update(
+            await readFile(
+              new URL(`runtime/fonts/${path.basename(file.path)}`, root),
+            ),
+          )
+          .digest("hex"),
+        file.path,
+      ).toBe(file.sha256);
+    const texts = new URL(`runtime/font-licenses/${family.directory}/`, root);
+    const names = await readdir(texts);
+    expect(names, family.directory).toHaveLength(1);
+    expect(
+      await readFile(new URL(names[0] ?? "", texts), "utf8"),
+      family.directory,
+    ).toContain("SIL OPEN FONT LICENSE Version 1.1");
+  }
   const named = (kind: string) =>
     [...notice.matchAll(new RegExp(`^  ${kind} (\\S+) (\\S+): `, "gmu"))]
       .map((match) => `${match[1]} ${match[2]}`)

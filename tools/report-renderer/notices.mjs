@@ -21,6 +21,9 @@ export const systemCopyrightPath = (name) => `usr/share/doc/${name}/copyright`;
 // The slide kit's deck icon glyphs are copied from the Lucide icon family;
 // the file that holds them holds the family's license text.
 const deckIconGlyphsPath = "runtime/slide-kit/src/deck-icon-glyphs.ts";
+// A vendored deck font family's license text is installed under its
+// directory's name (deck-faces.mjs).
+export const deckFontLicenseRoot = "runtime/font-licenses";
 
 /**
  * The name a license published as Markdown is installed under: its own name
@@ -118,6 +121,7 @@ export function noticeText({ nodeVersion, packages, systemPackages }) {
     "  npm packages: runtime/renderer/node_modules/<package>/",
     `  system packages: ${systemCopyrightPath("<package>")}`,
     `  deck icon glyphs, from the Lucide icon family: ${deckIconGlyphsPath}`,
+    `  vendored deck fonts: ${deckFontLicenseRoot}/<family>/`,
   ];
   const withoutText = [
     ...packages.map((entry) => `  npm ${plain(entry.name, "a package")} ${plain(entry.version, `the version of ${entry.name}`)}: ${entry.license === null ? "declares no license" : `declares ${plain(entry.license, `the license of ${entry.name}`)}`}`),

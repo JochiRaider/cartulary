@@ -1,0 +1,16 @@
+{
+  "family": "Noto Sans Symbols 2",
+  "upstream": "https://github.com/notofonts/symbols",
+  "version_or_ref": "v2.008 (25b00f0d3f40873a005287514ba2a48558655314)",
+  "source_archive": "https://github.com/notofonts/symbols/releases/download/NotoSansSymbols2-v2.008/NotoSansSymbols2-v2.008.zip",
+  "license": "OFL-1.1",
+  "files": [
+    {
+      "path": "NotoSansSymbols2-Regular.ttf",
+      "sha256": "c4a0a80f0041ce4be81e2478faad22776d23edb98ae3f0d19bd37044820ecf9d",
+      "bytes": 671568
+    }
+  ],
+  "retrieved_at": "2026-12-27T19:45:00.000Z",
+  "retrieved_by": "Extracted NotoSansSymbols2/hinted/ttf/NotoSansSymbols2-Regular.ttf from the release archive; OFL.txt is the repository's file at the release tag"
+}

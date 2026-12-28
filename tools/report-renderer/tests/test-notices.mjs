@@ -110,6 +110,7 @@ test("the notice names where each text is and what has none", () => {
     "  npm packages: runtime/renderer/node_modules/<package>/",
     "  system packages: usr/share/doc/<package>/copyright",
     "  deck icon glyphs, from the Lucide icon family: runtime/slide-kit/src/deck-icon-glyphs.ts",
+    "  vendored deck fonts: runtime/font-licenses/<family>/",
     "",
   ].join("\n"));
   const text = noticeText({

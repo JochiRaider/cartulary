@@ -1,0 +1,16 @@
+{
+  "family": "Noto Emoji",
+  "upstream": "https://github.com/google/fonts/tree/b979dba422e445492b0eb9951ac52ee0b4d648c3/ofl/notoemoji",
+  "version_or_ref": "3.002 (google/fonts b979dba422e445492b0eb9951ac52ee0b4d648c3)",
+  "source_archive": "https://github.com/google/fonts/blob/b979dba422e445492b0eb9951ac52ee0b4d648c3/ofl/notoemoji/NotoEmoji%5Bwght%5D.ttf",
+  "license": "OFL-1.1",
+  "files": [
+    {
+      "path": "NotoEmoji-wght.ttf",
+      "sha256": "de6c18832938afc99caf132b39d6a30a19bac7f2e812e28db2535b4608d27551",
+      "bytes": 1982596
+    }
+  ],
+  "retrieved_at": "2026-12-27T19:45:00.000Z",
+  "retrieved_by": "Copied ofl/notoemoji/NotoEmoji[wght].ttf byte for byte under the name NotoEmoji-wght.ttf; OFL.txt is the file beside it at the same commit"
+}

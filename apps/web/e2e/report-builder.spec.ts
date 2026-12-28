@@ -885,7 +885,7 @@ test("the preview server and the application server send the diagram frame with 
   })();
   expect(emitted).toEqual({
     "Content-Security-Policy":
-      "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:",
+      "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'",
     "X-Content-Type-Options": "nosniff",
   });
   for (const origin of [webBase, apiBase]) {

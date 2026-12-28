@@ -23,6 +23,12 @@ since 2026-12-27, through the merge commit `0ce536b91` (section 12):
 With these every build the adopted units open is done. The Mermaid patch
 gained one hunk (D-17).
 
+WS-3, the five deck fonts and the rule that variation selectors are not
+drawn (G-3), is built and committed on the worktree branch
+`rb-authoring-ws3-symbols-font`, one commit above `a95e59b84`
+(section 12). It merges after AL-1a and AL-12 are adopted: AL-1a now has
+its value (section 7.11) and AL-12 is drafted (section 7.12).
+
 Specification: AL-2, AL-3, AL-4, AL-4a, AL-8, AL-10 and AL-11 are adopted.
 They are applied as Report Composition 2.7.0 to 2.9.0, Design 0.19.0 and
 0.19.1, three passages of Core 04 and one requirement of the Testing
@@ -44,9 +50,8 @@ wait on. Q-3, Q-10 and Q-11 were answered on 2026-12-27: the deck fonts
 gain four Noto fonts and a closing face, the kit draws without
 variation selectors, and the five files join the runtime's one font
 set, so generated reports draw with them too (F-56, F-57, F-59, G-3).
-AL-1b is adopted and applied (section 7.11), so WS-3 waits on nothing
-but the maintainer's word; AL-1a follows with its value before WS-3
-merges.
+AL-1b is adopted and applied (section 7.11). WS-3 is built, and raised
+Q-12: whether the diagram frame takes its fonts by message.
 
 This tracker plans thirteen improvements to the report builder and one to
 the renderer that prints its decks. Ten come from a library survey of
@@ -960,6 +965,108 @@ gap.
   - With the four Noto fonts and no closing face, nine of twelve change
     and the Han samples draw as today.
   - Two runs of the five-font form agree.
+- **F-60. The selector rule as built, and the adopted words it meets.**
+  Class: built behavior ahead of adopted text, WS-3. The kit's
+  `drawnText` leaves out every character with the Unicode property
+  `Variation_Selector`, 260 of them, in each of the ten places the kit
+  writes text into a slide (plain, bold, slanted and code text, a badge,
+  a key's words, a strip's segment, a code block, the slide's title, an
+  image's caption and a mark's label) and in the Mermaid text it hands
+  to the drawer and the frame. The stored text keeps them: saving, the
+  limits and the checks read what was typed. The flowchart model
+  compares a box's label, an arrow's label and a group's title as drawn,
+  and names as written. Composition REQ-RC-100, REQ-RC-102 and
+  REQ-RC-112 say text is "shown as the characters typed", so AL-12 is
+  drafted (section 7.12). A deck PDF names the digest of its stored
+  document, so two decks that differ only in selectors print different
+  files; their page content streams are the same bytes.
+- **F-61. How the five fonts reach the three hosts.** Class: design as
+  built, WS-3. One list in the kit's `fonts.ts` gives each style its
+  files in the order they are looked in: its Liberation file, Noto Sans
+  Symbols 2, Noto Sans Math, Noto Sans Symbols, Noto Emoji, Adobe
+  NotDef. That is 38 faces from eleven files, 24 of them the sans
+  family's from nine. A face declared later is looked in first (F-56),
+  so each list is added in reverse.
+  - The builder page takes the files by address from the web build's
+    fonts directory, the renderer by installed name from the runtime's
+    font set, and the frame from bytes its document holds (F-66).
+  - The mono family looks in Liberation Sans before the five: a double
+    bar is in Liberation Sans and not in Liberation Mono.
+  - Noto Sans Math is declared for every character but U+0600 to U+06FF.
+    It holds Arabic letters and cannot join them (F-59), so in a deck an
+    Arabic letter draws the crossed box. In a generated report the font
+    configuration picks the font, and the unjoined letter stays (K-42).
+  - The symbol fonts have one weight and no slant. In bold or slanted
+    text a symbol keeps its shape; only Noto Emoji, a variable font,
+    draws heavier in bold.
+  - Coverage read from the files in scratch: Greek, Cyrillic, Hebrew and
+    Vietnamese letters are in Liberation Sans. Thai, Devanagari, Han,
+    kana, Hangul, Armenian and Georgian are in no file and draw the
+    crossed box.
+- **F-62. A zero-width joiner after a character no font holds prints a
+  second box.** Class: measurement, made in scratch during WS-3 with the
+  renderer's Chromium and the runtime's fonts. After a character drawn
+  from the closing face, U+200D draws a second glyph from that face at
+  no width, as a variation selector did (F-56). A non-joiner, a
+  zero-width space, a word joiner and a soft hyphen there draw from
+  Liberation Sans and print nothing. An emoji sequence joined by U+200D
+  draws its parts from Noto Emoji, one glyph each. The rule of Q-10
+  covers selectors only, so the joiner case stays (K-45).
+- **F-63. The web build's configuration can import no source.** Class:
+  harness constraint met, WS-3. `apps/web/vite.config.ts` is a declared
+  read of every Vitest unit, and what it imports is in no unit's key and
+  outside the read boundary. A first form that imported the kit's list
+  of the frame's files failed the renderer row with `[READ-BOUNDARY]`.
+  The configuration therefore names the frame's nine files itself, and
+  the kit names them again (K-44).
+- **F-64. The installed-renderer test drew with the host's fonts.**
+  Class: test defect found and repaired, WS-3.
+  `deck-stage.integration.test.ts` starts the stage's Chromium in the
+  test's own process, outside the render sandbox, so it read the host's
+  font configuration. It passed before only because the host has
+  Liberation installed. With five fonts the host lacks, all six exports
+  failed `deck_fonts_missing`. The test now hands Chromium the
+  installation's own font configuration, with the installation's path in
+  place of the sandbox path, so it draws from the installed runtime's
+  fonts on any host.
+- **F-65. Chromium writes two of the five fonts into the PDF as Type
+  3.** Class: observation, WS-3. Noto Emoji, a variable font, and Adobe
+  NotDef, an OpenType file with CFF outlines, come out as Type 3 fonts,
+  which have no `BaseFont`; their names are in the font descriptor
+  (`NotoEmoji-Regular`, `AND-Regular`). Both test helpers that list a
+  PDF's fonts now read the descriptor too. The server's deck PDF reader
+  admits such a file: the browser row exports through the product's
+  route.
+- **F-66. Base64 in the frame document fails the built-bundle scan by
+  chance.** Class: defect found and repaired, WS-3. The frame can fetch
+  nothing, so its document holds the nine files of the sans family.
+  Written as base64, as `main` writes the four Liberation files, the
+  document was 11,948,626 bytes for 6,755,592 before, and
+  `harness.otel_conformance` failed: the scan of built browser files
+  (`contracts/otel/import_boundary.json`) found its pattern `otlp` once,
+  in font text. Base64 spells any four letters about once in a megabyte
+  when case is ignored, so `main` passes by the same chance. The frame
+  now holds each file compressed with gzip and written as hex digits. No
+  pattern of the scan can be spelled with hex digits, and the text is
+  5,991,646 characters for 7,390,704. The document is 10,550,345 bytes,
+  4,670,443 with gzip, for 6,755,592 and 2,335,899 before WS-3. From a
+  loopback server in the pinned headless shell, medians of six rounds:
+  the frame is ready in 443 ms for 373 ms before, and its first
+  flowchart then takes 138 ms for 102 ms. A second flowchart takes 23 ms
+  in both. The frame's script reads each file once, and a test holds the
+  text to hex digits.
+- **F-67. Faces that share a file share one fetch only when the answer
+  can be cached.** Class: measurement, made in scratch during WS-3; no
+  project file changed. The builder page declares 38 faces that name
+  eleven files by address, where it declared six faces of six files.
+  With the headers a plain file server sends for a file that has a
+  modification time, Chromium fetched each file once, 6,170,712 bytes
+  for 2,278,108 before, and the faces loaded in 70 ms for 39 ms. With no
+  `Last-Modified`, no `ETag` and no `Cache-Control` it fetched a file
+  once for every face that names it, 25.6 MB. The product's file server
+  sends `Last-Modified`: the embedded web build's entries carry one
+  fixed time. A page that fetched each file itself and made its faces
+  from the bytes would not depend on that; Q-12 names that form.
 
 ## 5. Gap register
 
@@ -1261,6 +1368,48 @@ fonts, where the text below names one.**
   and the case, result and failure TH-HARNESS-AC-228 gained. Until then
   the specification is ahead of the build, which copies no vendored
   face.
+- **Result (WS-3, 2026-12-27).** Built and committed on
+  `rb-authoring-ws3-symbols-font`. The five files are
+  vendored with their license texts and provenance files, listed for the
+  report deck in the font manifest, and declared by the slide kit for
+  the builder page, the diagram frame and the renderer (F-61). The kit
+  draws text without variation selectors and keeps them in the stored
+  text (F-60). The runtime build copies the five files from the vendored
+  tree with the checks of AL-1b. The criteria, each with what proved it:
+  - The symbols slide's PDF is set in nine fonts read by name from the
+    file, the five among them, and no glyph of a symbol comes from the
+    closing face: browser row `deck_fonts_draw_symbols_and_boxes_alike`
+    through the product's export route, and the installed renderer row.
+    The golden is a capture of the slide on the canvas,
+    `report-builder-symbols`, and the browser row holds the PDF page to
+    the slide within 1 px (D-48).
+  - The builder page and the frame report the faces loaded, and each
+    glyph is read from the font that drew it, on the canvas, in Present
+    and in the kit's own Chromium test. No glyph came from a font of the
+    machine.
+  - Every existing golden is unchanged: the 56 visual rows pass on the
+    committed goldens with the new manifest digest (a baseline run
+    before the new golden was written, then two plain runs of all 57
+    rows after it).
+  - The renderer installation passes with the new digest: row
+    `module.reporting.integration.renderer_slidev`, cache off.
+  - A character no deck font holds is drawn from the closing face on the
+    builder page, in a flowchart label drawn by the frame, and in the
+    PDF.
+  - `⚠️ next` and `⚠ next` draw the same glyphs at the same width, one
+    from Noto Sans Symbols 2 and five from Liberation Sans, and a deck
+    with selectors prints the page content of the same deck typed
+    without them.
+  - Bold, slanted and mono text were tried in every check above.
+  - Reporting's owner rows pass (56 rows). A report of Latin text was
+    measured for Q-11 (F-59) and not again.
+- Departures from the entry above: the faces are made with the FontFace
+  interface in every host, not CSS rules (D-42); the frame holds its
+  files compressed and as hex digits, not as data addresses (F-66,
+  D-43); Noto Sans Math is kept from the Arabic block, so an Arabic
+  letter draws the crossed box in a deck (D-45); the golden is a canvas
+  capture (D-48). The frame document is 10,550,345 bytes for 6,755,592
+  before (F-66, K-43).
 
 **G-4. Third-party notices (F-4). Built 2026-12-27 (WS-4): the reporting
 runtime and the web client carry their texts (commit `a7926e039`), and
@@ -2379,6 +2528,18 @@ D-13 settle the version and the marks.**
   therefore draws with the new fonts: symbols print, a line holding
   one can be wider, and a character no font holds prints the closing
   face's box, twice after a variation selector (K-42).
+- **Q-12. Does the diagram frame take its fonts by message from the
+  builder page?** Raised by WS-3 (F-66, D-43). The builder page loads
+  the same font files for its own canvas. If it handed their bytes to
+  the frame, the frame document would hold no font: about 4.6 MB, less
+  than before WS-3, with one list of files, no encoded file in the web
+  build, and one fetch of each file whatever the server's headers
+  (F-67). The cost: Core 04 REQ-04-046e says "The frame receives a
+  diagram's text and returns its drawing by message", so that sentence
+  gains the font files in a Core 04 unit; the frame's protocol gains a
+  message and its failure path; and the frame can draw only once the
+  page has fetched the files. Recommendation: yes, as a step of its own
+  after WS-3 merges. Open.
 
 ### 6.1 Settled by recommendation
 
@@ -2619,6 +2780,39 @@ changes it.
   in the text's own ink, never a color, and a marked run is a group
   with an accessible name, since the roles for inserted and deleted
   text take none (F-52).
+- **D-42.** The kit makes its faces with the FontFace interface in every
+  host. A face made from bytes has no CSS form, and one path now serves
+  the three sources (F-61). Declaring and loading are one step, and a
+  face that fails to load fails the slide with `deck_fonts_missing`, as
+  before.
+- **D-43.** The frame keeps its fonts in its own document, so Core 04
+  REQ-04-046e stands as adopted: the frame receives a diagram's text and
+  nothing else. Each file is compressed with gzip and written as hex
+  digits (F-66). `font-src data:` leaves the frame's policy, since bytes
+  handed to a face are no font request. Q-12 asks whether the builder
+  page should send the fonts by message instead.
+- **D-44.** The rule of Q-10 is written by the Unicode property, not as
+  a list of the sixteen selectors emoji pickers use. The property holds
+  240 more for Han variants and four Mongolian ones; no deck font holds
+  a variant form of any character, so none of them changes what the
+  deck's fonts draw (F-60, AL-12).
+- **D-45.** Noto Sans Math is not used for the Arabic block (F-61). A
+  crossed box says the deck has no shape for the letter; one unjoined
+  letter from a mathematics font would look like a drawing fault.
+- **D-46.** A vendored family's license text is installed at
+  `runtime/font-licenses/<family>/` and the runtime's notice names that
+  folder. Adobe NotDef's text is stored under the name `LICENSE`, as its
+  repository names it. The runtime build writes each face from the bytes
+  it checked against the manifest, so what is installed is what the
+  manifest names (AL-1b).
+- **D-47.** The build's configuration holds its own list of the frame's
+  nine files (F-63). A file missing from it stops every diagram, and the
+  browser row fails on one the frame never asks for.
+- **D-48.** The golden G-3 asks for is one capture of the symbols slide
+  on the canvas, `report-builder-symbols`. The visual suite compares
+  builder captures and has no form for a PDF page; the browser row ties
+  the PDF page to the slide within 1 px and reads its fonts by name,
+  which is the check G-3's trap asks for.
 
 ## 7. Specification units
 
@@ -2633,7 +2827,7 @@ and applied the same day (section 7.10).
 
 | Unit | Document | Change | Waits on | Serves | State |
 | --- | --- | --- | --- | --- | --- |
-| AL-1 | Testing Harness NLSpec | AL-1a: the font manifest digest in the visual renderer profile sentence. AL-1b: TH-HARNESS-REQ-886, the key sentence of TH-HARNESS-REQ-060 and TH-HARNESS-AC-228 admit the report deck's vendored faces as a font source. AL-1c, for Core 04, was withdrawn when Q-11 was answered. | AL-1a: the value, from WS-3 | G-3 | AL-1b adopted and applied 2026-12-27; AL-1a drafted; section 7.11 |
+| AL-1 | Testing Harness NLSpec | AL-1a: the font manifest digest in the visual renderer profile sentence. AL-1b: TH-HARNESS-REQ-886, the key sentence of TH-HARNESS-REQ-060 and TH-HARNESS-AC-228 admit the report deck's vendored faces as a font source. AL-1c, for Core 04, was withdrawn when Q-11 was answered. | AL-1a: the value, from WS-3 | G-3 | AL-1b adopted and applied 2026-12-27; AL-1a drafted, with its value since WS-3; section 7.11 |
 | AL-2 | Composition NLSpec | REQ-RC-110 gains two types; Table 9-A gains their bounds; Table 16-A gains a scenario. A minor version. | None | G-5 | Adopted 2026-12-26 as Composition 2.7.0; section 7.2 |
 | AL-3 | Composition NLSpec, Core 04, Design §13.2 | Table 9-A's `icon` row becomes two rows with their real grounds; a new REQ-RC-119 holds the deck icon list and the rule that its glyphs ship with the hosts; Core 04 REQ-04-046d, AC-681 and AC-684 stop refusing a listed icon; the shape tool offers icons. A Composition minor and a Design minor. | None | G-6 | Adopted 2026-12-26 as Composition 2.8.0, Core 04, Design 0.19.0; section 7.3 |
 | AL-4 | Design §13.2 | The diagram text field shows line numbers, marks a known line in place and may offer suggestions. §12.1 needs no row. A Design minor. | None | G-7 | Adopted 2026-12-26 as Design 0.19.0; section 7.4 |
@@ -2644,7 +2838,7 @@ and applied the same day (section 7.10).
 | AL-9 | Composition NLSpec, Design §13.2 | The text tree gains a table, with its bounds in Table 13-A; the ribbon gains the table actions and the keys that move between cells. Offered beside AL-5. | AL-5 | G-13 | Waiting |
 | AL-10 | Design §13.2 | The changed-record paragraph gains a comparison in the block's controls, and the conflict sentence a list of what differs, both with marked words. A Design minor. | None | G-14 | Adopted 2026-12-26 as Design 0.19.0; section 7.6 |
 | AL-11 | Testing Harness NLSpec | TH-HARNESS-REQ-884's sentence on the image's inputs gains the license texts of the Go binaries, with a paragraph on how the producer stages them; TH-HARNESS-AC-226 gains their cases. | None | G-4 | Adopted 2026-12-27; section 7.10 |
-| AL-12 | To be named by WS-3: Composition NLSpec or Design | Text is drawn without variation selectors while the stored text keeps them. Drafted only if WS-3 finds adopted text that says otherwise. | Q-10, answered 2026-12-27; WS-3's examination | G-3 | To examine |
+| AL-12 | Composition NLSpec | A new REQ-RC-108: a character with the Unicode property `Variation_Selector` is stored and not drawn, in slide text and in the text handed to Mermaid; Table 16-A gains a scenario. A minor version. | None | G-3 | Drafted 2026-12-27 by WS-3; section 7.12 |
 
 ### 7.1 How the drafts are written and checked
 
@@ -3460,10 +3654,12 @@ In TH-HARNESS-REQ-255, the visual renderer profile paragraph. Now:
 Proposed:
 
 > vendored-font manifest SHA-256
-> `the SHA-256 of FONT_MANIFEST.json as WS-3 commits it`
+> `d06aa13f0f2b469a962ec57435b135d1fa990a03ccd0d6e8a64ddcf06c7a53e9`
 
-The words between the marks stand for 64 hexadecimal characters that
-WS-3 fills in. The part is not adoptable before then.
+The value is the SHA-256 of `FONT_MANIFEST.json` as WS-3 built it, and
+`tools/frontend_visual_renderer_profile.json` on the WS-3 branch holds
+the same value. WS-3's commit holds the manifest with that digest. The
+part is adoptable from now.
 
 #### AL-1b, the vendored faces as a source
 
@@ -3642,6 +3838,84 @@ Found on the way, not changed: the TH-HARNESS-REQ-060 sentence lists the
 build's key inputs without the slide kit, which the build's key holds
 (`tools/report-renderer/build-runtime.mjs`).
 
+### 7.12 AL-12, variation selectors are stored and not drawn (G-3)
+
+Drafted on 2026-12-27 by WS-3, which built the rule Q-10 chose ("Add it,
+drop selectors"). Not adopted. The product on the WS-3 branch already
+draws this way, so the unit is adopted before WS-3 merges, with AL-1a.
+
+Why adopted text changes. Composition REQ-RC-100 ends "Anything else is
+shown as the characters typed.", REQ-RC-102 and REQ-RC-112 use the same
+words for a malformed item and for a tag in a label, and §9 hands a
+diagram's text to Mermaid. A variation selector is a character an
+analyst's emoji picker typed. The slide kit now leaves it out of what it
+draws and of the text it hands to Mermaid, and keeps it in the stored
+text (F-60). No other document states how a typed character is drawn:
+Design, Core 04 and Reporting were searched for it before the build.
+
+The unit is one requirement, one scenario row and one version sentence.
+It is a Composition minor, 2.10.0, by the reading section 7.1 gives for
+AL-2: it adds a drawing rule and changes no member, route, limit or
+error code. Composition 2.2.0 and 2.6.0 added drawing rules the same
+way. That class is this draft's reading.
+
+In §1, the version paragraph. Now:
+
+> Version 2.9.0 adds three diagram types, the quadrant chart, the Sankey and the
+> fishbone, with their bounds in Table 9-A and the Sankey's link color in
+> REQ-RC-112; it changes no member, route or error code.
+
+Proposed:
+
+> Version 2.9.0 adds three diagram types, the quadrant chart, the Sankey and the
+> fishbone, with their bounds in Table 9-A and the Sankey's link color in
+> REQ-RC-112; it changes no member, route or error code.
+> Version 2.10.0 draws text without variation selectors (REQ-RC-108): a
+> deck's fonts hold one form of each character, so a selector is stored
+> and not drawn; it changes no member, route or error code.
+
+The front matter's `document_version` becomes `2.10.0`.
+
+One new requirement in §8, placed after REQ-RC-103's paragraph and
+before `**REQ-RC-104**`. The number 108 is free. Proposed:
+
+> **REQ-RC-108**
+> A character with the Unicode property `Variation_Selector` is stored as
+> typed and MUST NOT be drawn. The builder and the renderer MUST draw
+> slide text, and MUST hand a diagram's text to Mermaid, as the stored
+> text without those characters and otherwise unchanged. Where this
+> NLSpec has text shown or drawn as the characters typed, it means those
+> characters without variation selectors. Saving and the limits of §13
+> read the stored text.
+
+In Table 16-A, one new row after the row of `RC-FIX-127`. Proposed:
+
+> | `RC-FIX-128` | A slide whose text and diagram labels hold symbols, an emoji written with a variation selector, and a character no deck font holds. | It saves with its selectors, draws without them and exports; the PDF page matches the builder's drawing within 1 px. |
+
+Notes for the reader of the draft:
+
+- The property is the rule's whole definition: 260 characters, the 16
+  selectors emoji pickers use (U+FE00 to U+FE0F), the 240 supplementary
+  ones for Han variants, and four Mongolian ones. No deck font holds a
+  variant form of any character, so none of them changes what the deck's
+  own fonts draw. Left in, each asks the browser for a form only a font
+  of the machine has (F-57), and after a character drawn as a crossed
+  box each prints a second box over the next letter (F-56).
+- What the unit does not cover: a zero-width joiner is drawn as typed.
+  After a character drawn as a crossed box it prints the same second
+  box (F-62, measured). A non-joiner, a zero-width space, a word joiner
+  and a soft hyphen there print nothing. A joiner belongs to the emoji
+  sequences and scripts that need it, so this draft leaves it in.
+- A flowchart box whose name, not its label, holds a selector is drawn,
+  and is not offered for editing as a drawing: the name Mermaid reads
+  and the name in the text differ. Names are identifiers an analyst
+  types by hand, so this is not expected in practice.
+- The scenario's 1 px pass condition holds on a machine with its own
+  emoji fonts only because the deck's last font draws a box for every
+  character (Q-10). The unit states the result, not the font.
+- No Design sentence changes: Design §13.2 says nothing of how a typed
+  character is drawn.
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -3650,7 +3924,7 @@ build's key inputs without the slide kit, which the build's key holds
 | WS-S Specification units | G-3, G-5 to G-10, G-12 to G-14 | The decision each unit waits on | DOING: AL-2, AL-3, AL-4, AL-8 and AL-10 adopted and applied 2026-12-26 (section 7.1), AL-4a after them (section 7.9), and AL-11 on 2026-12-27 (section 7.10); AL-1 waits on Q-3, AL-5 on Q-1 and Q-2, and AL-6, AL-7 and AL-9 on AL-5 |
 | WS-1 Diagram colors | G-1 | WS-0 | DONE 2026-12-26, commit `0fba5600a` on `rb-authoring-ws1-diagram-colors`, on `main` since the merge `0ce536b91`; its goldens were refreshed by WS-2 (K-18) |
 | WS-2 Ribbon icons | G-2 | WS-0 | DONE 2026-12-26, commit `eb6a79c08` on `rb-authoring-ws2-ribbon-icons` above WS-1's commit, on `main` since the merge `0ce536b91`; nine goldens refreshed |
-| WS-3 Symbols font | G-3 | WS-0, Q-3, Q-10, Q-11 and AL-1b, all met on 2026-12-27; AL-1a adopted before its merge | TODO |
+| WS-3 Symbols font | G-3 | WS-0, Q-3, Q-10, Q-11 and AL-1b, all met on 2026-12-27; AL-1a and AL-12 adopted before its merge | BUILT and committed 2026-12-27 on `rb-authoring-ws3-symbols-font` (G-3, section 12) |
 | WS-4 Third-party notices | G-4 | WS-0; AL-11 for the Go half | DONE 2026-12-27, on `main` since the merge `0ce536b91`: the reporting runtime and the web client carry their texts (commit `a7926e039` on `rb-authoring-ws12-diagram-types`, above WS-12's commit); the image holds the Go binaries' texts and `gcc-16-base` is pinned (commit `b98cc5a7b` on `rb-authoring-ws4-go-license-texts`, above it) |
 | WS-5 Charts | G-5 | WS-1, AL-2 | DONE 2026-12-26, commit `5cb651729` on `rb-authoring-ws5-charts` above WS-2's commit, on `main` since the merge `0ce536b91`; it also repairs a browser row WS-2 left failing (F-23) |
 | WS-6 Diagram icons | G-6 | WS-1, WS-4, AL-3 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `baf9fa7de` on `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b` |
@@ -3801,6 +4075,11 @@ image's contents, which is the reason to ask.
 | K-40. A failed run's runtime folder cannot be removed (F-55). | Every later run in the worktree prints `[RECOVERY-FAIL]` for `rb-q9-release-check-20261227a`. It holds no host admission and no Docker resource; six folders owned by user 65532 remain. | Waits on the maintainer: removing them needs that user's rights, through a container or `sudo`. `make test-run-recover` runs as the same user as the failed removal. |
 | K-41. The emoji selector sends a symbol to the analyst's machine (F-57). | After WS-3 the canvas shows ⚠️ in colour from the machine's emoji font while the PDF prints the deck's own glyph at another width. Emoji pickers write the selector for ⚠, ℹ, ❤ and keycaps. | Planned in WS-3 since Q-10 was answered on 2026-12-27: the kit draws without variation selectors while the stored text keeps them (G-3, AL-12). Nothing is built and no unit is drafted. A keycap written with the selector is examined there too. |
 | K-42. Generated reports draw with the five fonts (Q-11, F-59). | A report holding a character Liberation lacks changes: a symbol prints where a box prints today, and its line can be wider and wrap differently. A character no font holds prints the closing face's wider crossed box, and after it a variation selector prints a second box over the next letter; a report has no slide kit to draw without selectors. An Arabic letter draws as one unjoined glyph from Noto Sans Math. Reporting's `font_manifest_sha256` and font inventory change. | Accepted by the answer to Q-11 on 2026-12-27. Latin text measured unchanged under eight family lists. WS-3 reads Reporting's NLSpec, fixtures and pinned values before it builds (G-3). A copy of the closing face with empty glyphs for selectors would remove the second box; it is not planned. |
+| K-43. The frame document is larger (F-66). | The document is 10.6 MB for 6.8 MB before. From a loopback server the first diagram of a builder session comes about 110 ms later; every later one is unchanged. Over a slow link the download is the larger cost. | Held compressed, as hex digits, which is smaller than base64 of the files. Q-12 would take the fonts out of the document. |
+| K-44. The frame's nine files are named twice (F-63, D-47). | A file added to the kit's list and not to the build's stops every diagram in the builder; the PDF is not affected. | The builder's browser rows draw diagrams and fail; the symbols row also fails on a file the frame never asks for. Q-12 would leave one list. |
+| K-45. A zero-width joiner after a character no font holds prints a second box (F-62). | In text of a script the deck cannot print, a joiner adds a crossed box of no width over the next character, on the slide and in the PDF alike. | Not planned. The text is boxes either way, and a joiner belongs to the emoji sequences and scripts that need it. |
+| K-46. The builder loads eleven font files when it opens. | 6.2 MB of fonts for 2.3 MB before, fetched once per builder page. From a loopback server the faces load in 70 ms for 39 ms. Each file is fetched once only while the server's answer can be cached (F-67). | Accepted with Q-3. The files are static and the same for every deck. |
+| K-47. The WS-3 branch is ahead of two adopted sentences. | Until AL-1a is adopted the Testing Harness NLSpec names the old font manifest digest, and until AL-12 Composition says text is shown as typed. | Both units are drafted with their values and are adopted before WS-3 merges (sections 7.11 and 7.12). |
 
 ## 11. Considered and not planned
 
@@ -4553,4 +4832,69 @@ lockfile holds 1.18.0.
   commit, which is the one that holds it.
   Not done: nothing is pushed, and nothing is built.
   Next: WS-3 at the maintainer's word. Q-1, Q-2 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-27, WS-3 built.** At the maintainer's word ("WS-3: build the
+  five fonts and the selector rule in the separate worktree"). The host
+  reset once during the step, and it went on at the maintainer's word.
+  Built in the worktree on `rb-authoring-ws3-symbols-font`, above
+  `a95e59b84`: 63 paths, 37 changed and 26 added, 15 of the added ones
+  the five font folders. G-3 holds the result against each criterion;
+  F-60 to F-67, D-42 to D-48 and K-43 to K-47 hold what was found and
+  chosen; Q-12 is new. This tracker was edited in the worktree for this
+  step, so `main`'s copy does not hold this entry until WS-3 merges.
+  - Verification on the final tree, through Make in the worktree: `make
+    test-slice AFFECTED=check` over the 63 paths, 909 rows and 83 units;
+    `make test-slice OWNER=module.reportcomposition`, 110 rows; `make
+    test-slice OWNER=module.reporting`, 56 rows; the renderer row with
+    the cache off; `make browser-e2e SUITE=visual` twice, 57 rows each;
+    `make source-check` for generated files and schemas; `make lint` for
+    types, scripts and the frontend boundary; `make format`.
+  - Golden refresh record. Trigger: a vendored-font pin changed and its
+    rendered effect was reviewed. A baseline visual run passed all 56
+    existing rows on the committed goldens and failed only the new
+    capture, which had no golden. `make browser-e2e-visual-update` then
+    wrote one file, `report-builder-symbols-linux.png`, for row
+    `module.reportcomposition.visual.capture_a_slide_of_symbols_emoji_and_characters_c681862390`
+    (capture `visual.capture.0aab358130c988fbd4f8`, no registered
+    fixture); a comparison by digest of the 273 goldens before and after
+    found none changed. The picture was read: every symbol in the four
+    text styles, two crossed boxes, two identical warning lines and the
+    flowchart's labels. No viewport, zoom, mask, scroll rule or capture
+    scope changed. Validation runs: `20261228T015421Z-p600054` and
+    `20261228T015808Z-p627065`.
+  - Mutations, each restored by digest, 47 in all: 30 one-line changes
+    to the selector rule, the font order and the frame's reader each
+    fail a unit test, once the kit's drawing test was widened to all ten
+    places that write text (seven had passed); one more showed a check
+    that could never fire, which was taken out; twelve changes to the
+    runtime build's face module fail its tests; a changed byte in a
+    vendored font stops the runtime build, which names the file, and a
+    build that skips the copy or the license fails the renderer row; a
+    file missing from the build's list and one too many each fail the
+    symbols browser row at the intended check.
+  - Failed on the way and repaired: the renderer row on the read
+    boundary (F-63); the installed-renderer row on the host's fonts
+    (F-64); the first affected run on formatting and on the built-bundle
+    scan (F-66).
+  - Not done: `make check`, `make ci` and `make release-check`. Nothing
+    is committed. No browser but Chromium was tried. A report was not
+    generated with the new fonts (F-59 stands as measured). The times of
+    F-66 and F-67 are from a loopback server.
+  - Next, each at the maintainer's word: adopt AL-1a and AL-12; commit
+    WS-3 on its branch; Q-12; Q-1, Q-2 and Q-4 stay open.
+  - Checked with `make lint-markdown`.
+- **2026-12-27, WS-3 committed on its branch.** At the maintainer's word
+  ("WS-3: commit the five fonts and the selector rule on their branch in
+  the worktree"). One commit on `rb-authoring-ws3-symbols-font`, above
+  `a95e59b84`, holds the 63 paths of the step, this tracker among them.
+  Before committing, the paths were compared with the list the affected
+  run used, and that run was made again on the tree as it stood: 909
+  rows and 83 units pass with no cache miss, so the commit holds the
+  tree the runs passed on. The font manifest has the digest AL-1a names.
+  No run was active in the worktree. This entry does not name the
+  commit, which is the one that holds it.
+  Not done: nothing is pushed or merged, and `main` has none of it.
+  `make check` was not run.
+  Next, each at the maintainer's word: adopt AL-1a and AL-12; Q-12; the
+  merge; Q-1, Q-2 and Q-4 stay open.
   Checked with `make lint-markdown`.

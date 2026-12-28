@@ -56,6 +56,7 @@ import {
 } from "./support/reportBuilder/decks";
 import { copyAndDim } from "./support/reportBuilder/dimCopy";
 import { draftMap, seedMap } from "./support/reportBuilder/draftMap";
+import { drawnTexts, glyphsByFont } from "./support/reportBuilder/drawnFonts";
 import { expectations } from "./support/reportBuilder/expectations";
 import {
   seedIncident,
@@ -64,6 +65,7 @@ import {
 import {
   embeddedImage,
   isBlack,
+  pdfFontNames,
   pdfHeader,
   pdfPageCount,
   pdfPageTexts,
@@ -77,6 +79,7 @@ import {
 import { pdfRGBImages } from "./support/reportBuilder/pdfImages";
 import { expectPicture } from "./support/reportBuilder/pictures";
 import { replaceScreenshotFile } from "./support/reportBuilder/screenshots";
+import { symbols, symbolsDeck } from "./support/reportBuilder/symbolsDeck";
 import { apiBase } from "./support/runtime/configuration";
 import { uniqueEmail, uniqueTxn } from "./support/runtime/fixtureIdentity";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
@@ -869,6 +872,136 @@ test("A bar and line chart, a pie chart, a quadrant chart, a Sankey, a fishbone 
     for (const label of chart.labels)
       expect(printed[index], label).toContain(compact(label));
   await checkPdfAlignment(testInfo, "charts", "slides", pdf, frames);
+});
+
+// Report Composition REQ-RC-100 and REQ-RC-103, by RC-FIX-101's measure: a
+// slide of symbols, arrows, emoji and a character no deck font holds, in
+// text of every style and in a diagram, is drawn from the deck's own font
+// files in the builder and in Present, never from a font of the machine the
+// browser runs on, and its PDF page is set in the same fonts and matches
+// what Present drew within 1 px.
+test("Symbols, arrows, emoji and a character no deck font holds draw from the deck's own font files in the builder and in Present, in text and in a diagram, and the PDF page is set in those fonts and matches its slide within 1 px", async ({
+  testActorPage: page,
+  corpus,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const { incidentId } = await seedIncident(page, corpus, "story", {});
+  const content = symbolsDeck();
+  const deck = await seedDeck(page, incidentId, {
+    title: "Symbols",
+    document: content,
+  });
+  await enter(page, incidentId, deck);
+  await selectSlide(page, "s_symbols");
+  const canvas = slideOnCanvas(page);
+  await expect(canvas).toHaveAttribute("data-slide-state", "drawn");
+  await expect(canvas.locator(".diagram svg.drawing")).toHaveCount(1);
+
+  const beyond = {
+    "NotoSansSymbols2-Regular": 1,
+    "NotoSansMath-Regular": 1,
+    "NotoSansSymbols-Regular": 1,
+    "NotoEmoji-Regular": 2,
+  };
+  // What each drawing of the slide must show, in the builder and in Present.
+  const expectDeckFonts = async (slide: Locator) => {
+    const texts = await drawnTexts(page, slide);
+    expect(
+      texts.filter((text) => text.machineFonts.length > 0),
+      "text drawn from a font of the machine",
+    ).toEqual([]);
+    const of = (element: string, text: string) =>
+      texts
+        .filter((entry) => entry.element === element && entry.text === text)
+        .map((entry) => entry.fonts);
+    // The same four files draw the symbols in every style of text.
+    expect(of("span", symbols)).toEqual([{ ...beyond, LiberationSans: 4 }]);
+    expect(of("strong", symbols)).toEqual([
+      { ...beyond, "LiberationSans-Bold": 4 },
+    ]);
+    expect(of("em", symbols)).toEqual([
+      { ...beyond, "LiberationSans-Italic": 4 },
+    ]);
+    expect(of("code", symbols)).toEqual([{ ...beyond, LiberationMono: 4 }]);
+    // No file holds the two characters: each is the box of the last file.
+    expect(of("span", "\u6f22 \u0633")).toEqual([
+      { "AND-Regular": 2, LiberationSans: 1 },
+    ]);
+    // The selector is stored and not drawn: both lines are the same glyphs.
+    expect(of("span", "\u26a0 next")).toEqual([
+      { "NotoSansSymbols2-Regular": 1, LiberationSans: 5 },
+      { "NotoSansSymbols2-Regular": 1, LiberationSans: 5 },
+    ]);
+    // The diagram's labels: two signs, an arrow, an information sign and a
+    // box, and Liberation Sans for every letter.
+    const labels = glyphsByFont(texts.filter((text) => text.diagram));
+    expect(labels).toMatchObject({
+      "NotoSansSymbols2-Regular": 2,
+      "NotoSansMath-Regular": 1,
+      "NotoEmoji-Regular": 1,
+      "AND-Regular": 1,
+    });
+    expect(Object.keys(labels).sort()).toEqual([
+      "AND-Regular",
+      "LiberationSans",
+      "NotoEmoji-Regular",
+      "NotoSansMath-Regular",
+      "NotoSansSymbols2-Regular",
+    ]);
+    for (const text of texts)
+      expect(text.text).not.toMatch(/\p{Variation_Selector}/u);
+  };
+  await expectDeckFonts(canvas);
+
+  // The frame that measured the diagram holds the sans family's nine files as
+  // 24 faces, read once from its own document, and gives the labels the
+  // widths the page gives them.
+  const frame = page
+    .frames()
+    .find(
+      (candidate) =>
+        !candidate.isDetached() &&
+        candidate.url().endsWith("/assets/report-builder/diagram-frame.html"),
+    );
+  assert(frame, "The diagram frame is not open");
+  const measured = "\u26a0 Alert \u2713 \u2139 seen \u6f22 \u21d2 Note";
+  const widthOf = (text: string) => {
+    const context = document.createElement("canvas").getContext("2d");
+    if (!context) throw new Error("no canvas");
+    context.font = '16px "Liberation Sans"';
+    return context.measureText(text).width;
+  };
+  expect(
+    await frame.evaluate(() => ({
+      faces: [...document.fonts].map((face) => face.status),
+      kept: document.querySelectorAll("script[data-deck-font]").length,
+    })),
+  ).toEqual({
+    faces: Array.from({ length: 24 }, () => "loaded"),
+    kept: 0,
+  });
+  const inFrame = await frame.evaluate(widthOf, measured);
+  expect(inFrame).toBeGreaterThan(0);
+  expect(inFrame).toBe(await page.evaluate(widthOf, measured));
+
+  const frames = await present(page, content, [1], {
+    pictures: true,
+    each: (slide) => expectDeckFonts(slide),
+  });
+  const pdf = await printDeck(page, testInfo, incidentId, deck, "slides", 1);
+  // The page is set in the runtime's copies of the same files and no other.
+  expect(pdfFontNames(pdf)).toEqual([
+    "AND-Regular",
+    "LiberationMono",
+    "LiberationSans",
+    "LiberationSans-Bold",
+    "LiberationSans-Italic",
+    "NotoEmoji-Regular",
+    "NotoSansMath-Regular",
+    "NotoSansSymbols-Regular",
+    "NotoSansSymbols2-Regular",
+  ]);
+  await checkPdfAlignment(testInfo, "symbols", "slides", pdf, frames);
 });
 
 test("Copy slide and dim the rest preserves the original story map and dims every unselected part", async ({

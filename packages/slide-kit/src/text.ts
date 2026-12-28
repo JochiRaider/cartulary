@@ -4,6 +4,7 @@
 // characters typed. Anything the format does not recognize is plain text.
 
 import { type Color, colors, scalarCount } from "./document.ts";
+import { drawnText } from "./drawn-text.ts";
 
 export type Inline =
   | { readonly kind: "text"; readonly text: string }
@@ -234,7 +235,7 @@ export function drawBadge(
     "span",
     `badge c-${color}${scalarCount(label) > 2 ? " tag" : ""}`,
   );
-  badge.textContent = label;
+  badge.textContent = drawnText(label);
   return badge;
 }
 
@@ -246,13 +247,13 @@ function drawInline(
   for (const node of nodes) {
     switch (node.kind) {
       case "text":
-        parent.appendChild(document.createTextNode(node.text));
+        parent.appendChild(document.createTextNode(drawnText(node.text)));
         break;
       case "strong":
       case "em":
       case "code": {
         const tag = element(document, node.kind);
-        tag.textContent = node.text;
+        tag.textContent = drawnText(node.text);
         parent.appendChild(tag);
         break;
       }
@@ -262,7 +263,7 @@ function drawInline(
       case "swatch": {
         const swatch = element(document, "span", `swatch c-${node.color}`);
         swatch.appendChild(element(document, "span", "sample"));
-        swatch.appendChild(document.createTextNode(node.words));
+        swatch.appendChild(document.createTextNode(drawnText(node.words)));
         parent.appendChild(swatch);
         break;
       }
@@ -285,7 +286,7 @@ export function drawText(
       container.appendChild(paragraph);
     } else if (node.kind === "code") {
       const pre = element(document, "pre");
-      pre.textContent = node.text;
+      pre.textContent = drawnText(node.text);
       container.appendChild(pre);
     } else if (node.kind === "list") {
       const list = element(
@@ -316,7 +317,7 @@ export function drawText(
       const strip = element(document, "div", "strip");
       for (const segment of node.segments) {
         const part = element(document, "span", `seg c-${segment.color}`);
-        part.textContent = segment.words;
+        part.textContent = drawnText(segment.words);
         strip.appendChild(part);
       }
       container.appendChild(strip);

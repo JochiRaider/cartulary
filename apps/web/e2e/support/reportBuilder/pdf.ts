@@ -52,6 +52,31 @@ function plainObjects(text: string): Map<number, string> {
   return objects;
 }
 
+/**
+ * The fonts a PDF's text is set in, sorted, by the name each is embedded
+ * under without the prefix of its subset. Chromium writes some fonts as
+ * Type 3, which carry their name in the font descriptor only. A font
+ * written without a name fails, so none is missed unnoticed.
+ */
+export function pdfFontNames(bytes: Uint8Array): string[] {
+  const objects = plainObjects(Buffer.from(bytes).toString("latin1"));
+  const nameAfter = (key: string, object: string | undefined) =>
+    new RegExp(`/${key}\\s*/([^\\s/<>[\\]()]+)`).exec(object ?? "")?.[1];
+  const names = new Set<string>();
+  for (const object of objects.values()) {
+    if (!/\/Type\s*\/Font(?![A-Za-z0-9])/.test(object)) continue;
+    const descriptor = /\/FontDescriptor\s+(\d+)\s+\d+\s+R/.exec(object)?.[1];
+    const name =
+      nameAfter("BaseFont", object) ??
+      (descriptor === undefined
+        ? undefined
+        : nameAfter("FontName", objects.get(Number.parseInt(descriptor, 10))));
+    if (name === undefined) throw new Error("PDF font has no name");
+    names.add(name.replace(/^[A-Z]{6}\+/, ""));
+  }
+  return [...names].sort();
+}
+
 /** How many pixels of an RGB image have exactly `colour`. */
 export function pixelsOfColour(
   rgb: Buffer,

@@ -435,6 +435,8 @@
         "apps/web/src/reportBuilder/view/diagramErrorLine.ts",
         "apps/web/src/reportBuilder/view/diagramFrame.test.ts",
         "apps/web/src/reportBuilder/view/diagramFrame.ts",
+        "apps/web/src/reportBuilder/view/diagramFrameFonts.test.ts",
+        "apps/web/src/reportBuilder/view/diagramFrameFonts.ts",
         "apps/web/src/reportBuilder/view/diagramFrameProtocol.node.test.ts",
         "apps/web/src/reportBuilder/view/diagramFrameProtocol.ts",
         "apps/web/src/reportBuilder/view/diagramFrameScript.ts",

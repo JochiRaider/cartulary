@@ -11,6 +11,10 @@ import {
 } from "playwright-chromium";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  deckFontAsset,
+  deckFontBase,
+} from "../test-support/deck-font-files.ts";
+import {
   editKinds,
   editProblems,
   sampleEdit,
@@ -76,7 +80,7 @@ globalThis.kit = {
   flowModel,
   profile,
 };
-await fonts.installDeckFonts(document, { kind: "local" });
+await fonts.installDeckFonts(document, { kind: "url", base: "${deckFontBase}" });
 document.body.dataset.ready = "true";
 </script>
 </body></html>`;
@@ -96,6 +100,8 @@ async function asset(
   pathname: string,
 ): Promise<{ type: string; body: string | Buffer } | null> {
   if (pathname === "/") return { type: "text/html; charset=utf-8", body: page };
+  const font = await deckFontAsset(pathname);
+  if (font) return font;
   const kit = /^\/kit\/((?:generated\/)?[a-z-]+)\.ts$/.exec(pathname);
   if (kit?.[1] && !kit[1].endsWith(".test")) {
     const source = await readFile(

@@ -337,6 +337,111 @@
           "bytes": 308068
         }
       ]
+    },
+    {
+      "family": "Noto Sans Symbols 2",
+      "directory": "noto-sans-symbols-2",
+      "role": "report-deck",
+      "role_ids": [
+        "report-deck"
+      ],
+      "activation_status": "active_runtime",
+      "activation_owner": "packages/slide-kit/src/fonts.ts",
+      "active_by_default": false,
+      "license": "OFL-1.1",
+      "version_or_ref": "v2.008 (25b00f0d3f40873a005287514ba2a48558655314)",
+      "source": "https://github.com/notofonts/symbols/releases/download/NotoSansSymbols2-v2.008/NotoSansSymbols2-v2.008.zip",
+      "files": [
+        {
+          "path": "noto-sans-symbols-2/NotoSansSymbols2-Regular.ttf",
+          "sha256": "c4a0a80f0041ce4be81e2478faad22776d23edb98ae3f0d19bd37044820ecf9d",
+          "bytes": 671568
+        }
+      ]
+    },
+    {
+      "family": "Noto Sans Math",
+      "directory": "noto-sans-math",
+      "role": "report-deck",
+      "role_ids": [
+        "report-deck"
+      ],
+      "activation_status": "active_runtime",
+      "activation_owner": "packages/slide-kit/src/fonts.ts",
+      "active_by_default": false,
+      "license": "OFL-1.1",
+      "version_or_ref": "v3.000 (00e9941d95b2a355399a66f3990ffde6e4985676)",
+      "source": "https://github.com/notofonts/math/releases/download/NotoSansMath-v3.000/NotoSansMath-v3.000.zip",
+      "files": [
+        {
+          "path": "noto-sans-math/NotoSansMath-Regular.ttf",
+          "sha256": "d51afd5739c7ba6c44fcab35a88160e25dfb69a2d4ad0bd99533f8d894af1f96",
+          "bytes": 990564
+        }
+      ]
+    },
+    {
+      "family": "Noto Sans Symbols",
+      "directory": "noto-sans-symbols",
+      "role": "report-deck",
+      "role_ids": [
+        "report-deck"
+      ],
+      "activation_status": "active_runtime",
+      "activation_owner": "packages/slide-kit/src/fonts.ts",
+      "active_by_default": false,
+      "license": "OFL-1.1",
+      "version_or_ref": "v2.003 (b61fa7f86fb7d4163ee11d46d0977393f98d4f7a)",
+      "source": "https://github.com/notofonts/symbols/releases/download/NotoSansSymbols-v2.003/NotoSansSymbols-v2.003.zip",
+      "files": [
+        {
+          "path": "noto-sans-symbols/NotoSansSymbols-Regular.ttf",
+          "sha256": "d0e98e9a2c046594c5021437273943be7e79e0fd980fde125279e22302212595",
+          "bytes": 226980
+        }
+      ]
+    },
+    {
+      "family": "Noto Emoji",
+      "directory": "noto-emoji",
+      "role": "report-deck",
+      "role_ids": [
+        "report-deck"
+      ],
+      "activation_status": "active_runtime",
+      "activation_owner": "packages/slide-kit/src/fonts.ts",
+      "active_by_default": false,
+      "license": "OFL-1.1",
+      "version_or_ref": "3.002 (google/fonts b979dba422e445492b0eb9951ac52ee0b4d648c3)",
+      "source": "https://github.com/google/fonts/blob/b979dba422e445492b0eb9951ac52ee0b4d648c3/ofl/notoemoji/NotoEmoji%5Bwght%5D.ttf",
+      "files": [
+        {
+          "path": "noto-emoji/NotoEmoji-wght.ttf",
+          "sha256": "de6c18832938afc99caf132b39d6a30a19bac7f2e812e28db2535b4608d27551",
+          "bytes": 1982596
+        }
+      ]
+    },
+    {
+      "family": "Adobe NotDef",
+      "directory": "adobe-notdef",
+      "role": "report-deck",
+      "role_ids": [
+        "report-deck"
+      ],
+      "activation_status": "active_runtime",
+      "activation_owner": "packages/slide-kit/src/fonts.ts",
+      "active_by_default": false,
+      "license": "OFL-1.1",
+      "version_or_ref": "1.001 (c731c022f87fa1c6bbb82a796adfd6957b932d1d)",
+      "source": "https://github.com/adobe-fonts/adobe-notdef/blob/1.001/AND-Regular.otf",
+      "files": [
+        {
+          "path": "adobe-notdef/AND-Regular.otf",
+          "sha256": "494bfaeeea8993a8f6fc8d21d2a9f4c6036dc51fb6e4938ff6f34ce5ad9dd7f2",
+          "bytes": 20896
+        }
+      ]
     }
   ]
 }

@@ -12,6 +12,10 @@ import {
 } from "playwright-chromium";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import {
+  deckFontAsset,
+  deckFontBase,
+} from "../test-support/deck-font-files.ts";
 import { ink, paper, slideText } from "./colors.ts";
 import { deckIconGlyphs, deckIconNames } from "./deck-icons.ts";
 import type { DiagramResult, MermaidEngine } from "./diagram.ts";
@@ -38,8 +42,9 @@ import {
 
 // The kit runs in a Chromium page as the builder and the renderer run it:
 // its modules with their types stripped, the pinned Mermaid build and its
-// layout parts, and the deck fonts declared on the page. Every request the
-// page makes is answered here; anything else is recorded and refused.
+// layout parts, and the deck fonts declared on the page from the vendored
+// files. Every request the page makes is answered here; anything else is
+// recorded and refused.
 const origin = "http://slide-kit.test";
 const kitDirectory = path.dirname(fileURLToPath(import.meta.url));
 const mermaidEntry = createRequire(import.meta.url).resolve(
@@ -70,7 +75,7 @@ globalThis.kit = {
   slide,
   fonts,
 };
-await fonts.installDeckFonts(document, { kind: "local" });
+await fonts.installDeckFonts(document, { kind: "url", base: "${deckFontBase}" });
 document.body.dataset.ready = "true";
 </script>
 </body></html>`;
@@ -90,6 +95,8 @@ async function asset(
   pathname: string,
 ): Promise<{ type: string; body: string | Buffer } | null> {
   if (pathname === "/") return { type: "text/html; charset=utf-8", body: page };
+  const font = await deckFontAsset(pathname);
+  if (font) return font;
   const kit = /^\/kit\/((?:generated\/)?[a-z-]+)\.ts$/.exec(pathname);
   if (kit?.[1] && !kit[1].endsWith(".test")) {
     const source = await readFile(
@@ -2137,6 +2144,335 @@ describe("slide kit drawing in Chromium", () => {
       expect(markX).toBeCloseTo((imageX ?? 0) + 100 * scale, 1);
       expect(markY).toBeCloseTo(imageTop + 100 * scale, 1);
       expect(markWidth).toBeCloseTo(400 * scale, 1);
+      expect(outside).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("draws symbols, arrows, emoji and characters no font holds from the deck's own files in every text style, and draws no variation selector", async () => {
+    const { page, context, outside } = await openKit();
+    // A check mark, an arrow, a flag, a fire and an information sign: one
+    // from each of the four files beyond Liberation, the last two from one.
+    const symbols = "\u2713 \u21d2 \u2691 \u{1f525} \u2139";
+    const picked = "\u26a0\ufe0f";
+    const markdown = [
+      `- ${symbols}`,
+      `- **${symbols}**`,
+      `- *${symbols}*`,
+      `- \`${symbols}\``,
+      // A Han character and an Arabic letter: no deck file draws either.
+      "- \u6f22 \u0633",
+      // A double bar: Liberation Sans holds it and Liberation Mono does not.
+      "- `\u6f22 \u2016`",
+      "- \u26a0\ufe0f next",
+      "- \u26a0 next",
+      "- \u6f22\ufe00x",
+      "- \u2139\ufe0e \u6f22\u{e0100}y",
+      // A warning sign as an emoji picker writes it, in every other place
+      // a text block draws text.
+      `- **${picked} bold** *${picked} slant* \`${picked} code\``,
+      `- :badge[${picked}]{.red} badge`,
+      "",
+      `Key :swatch[${picked} key]{.blue}`,
+      "",
+      `:seg[${picked} one]{.grey} :seg[two]{.red}`,
+      "",
+      "```",
+      `${picked} pre`,
+      "```",
+    ].join("\n");
+    // And in the three places an image block draws text.
+    const picture: ImageBlock = {
+      block_id: "b_shot",
+      kind: "image",
+      step: 0,
+      dimmed: false,
+      height: null,
+      sources: [],
+      text: null,
+      diagram: null,
+      image: {
+        evidence_record_id: "evidence-1",
+        file_sha256: "0".repeat(64),
+        crop: null,
+        covers: [],
+        badge: { label: picked, color: "red" },
+        alt: "Alert export",
+        caption: `${picked} caption`,
+        marks: [
+          {
+            kind: "label",
+            step: 0,
+            color: "navy",
+            x: 600,
+            y: 200,
+            w: 300,
+            h: 0,
+            text: `${picked} label`,
+          },
+        ],
+      },
+    };
+    const slide: Slide = {
+      slide_id: "s_symbols",
+      title: "\u26a0\ufe0f \u2713 Findings",
+      notes: "",
+      rows: [
+        {
+          height: null,
+          columns: [
+            {
+              width: 8,
+              blocks: [
+                {
+                  block_id: "b_text",
+                  kind: "text",
+                  step: 0,
+                  dimmed: false,
+                  height: null,
+                  sources: [],
+                  text: { markdown, size: "normal" },
+                  diagram: null,
+                  image: null,
+                },
+              ],
+            },
+            { width: 4, blocks: [picture] },
+          ],
+        },
+      ],
+    };
+    try {
+      const bytes = png(1600, 400).toString("base64");
+      // Each element that holds text of its own, in document order.
+      const holders = await page.evaluate(
+        async ({ value, image }) => {
+          const global = globalThis as unknown as KitGlobal & {
+            holders: Element[];
+          };
+          const host = document.createElement("div");
+          host.style.cssText =
+            "position: absolute; left: 0; top: 0; width: 1280px; height: 720px;";
+          document.body.appendChild(host);
+          const root = host.attachShadow({ mode: "open" });
+          const result = global.kit.slide.drawSlide(root, value, 0, {
+            diagrams: new Map(),
+            images: new Map([
+              [
+                "b_shot",
+                Uint8Array.from(atob(image), (character) =>
+                  character.charCodeAt(0),
+                ),
+              ],
+            ]),
+          });
+          await result.ready;
+          await document.fonts.ready;
+          const ownText = (element: Element) =>
+            [...element.childNodes]
+              .filter((node) => node.nodeType === Node.TEXT_NODE)
+              .map((node) => node.nodeValue ?? "")
+              .join("");
+          global.holders = [...root.querySelectorAll("*")].filter(
+            (element) =>
+              element.localName !== "style" && ownText(element) !== "",
+          );
+          return global.holders.map((element) => ({
+            name: element.localName,
+            text: ownText(element),
+            width: element.getBoundingClientRect().width,
+          }));
+        },
+        { value: slide, image: bytes },
+      );
+      const session = await context.newCDPSession(page);
+      await session.send("DOM.enable");
+      await session.send("CSS.enable");
+      await session.send("DOM.getDocument", { depth: 0 });
+      // The font files Chromium drew each holder's own text from, with the
+      // number of glyphs from each.
+      const drawn: {
+        name: string;
+        text: string;
+        width: number;
+        fonts: Record<string, number>;
+      }[] = [];
+      for (const [index, holder] of holders.entries()) {
+        const { result } = await session.send("Runtime.evaluate", {
+          expression: `globalThis.holders[${index}]`,
+        });
+        const { nodeId } = await session.send("DOM.requestNode", {
+          objectId: result.objectId ?? "",
+        });
+        const { fonts } = await session.send("CSS.getPlatformFontsForNode", {
+          nodeId,
+        });
+        // Nothing is drawn from a font of the machine the page runs on.
+        expect(
+          fonts.filter((font) => !font.isCustomFont),
+          holder.text,
+        ).toEqual([]);
+        drawn.push({
+          ...holder,
+          fonts: Object.fromEntries(
+            fonts.map((font) => [font.postScriptName, font.glyphCount]),
+          ),
+        });
+      }
+      const beyond = {
+        "NotoSansSymbols2-Regular": 1,
+        "NotoSansMath-Regular": 1,
+        "NotoSansSymbols-Regular": 1,
+        "NotoEmoji-Regular": 2,
+      };
+      const of = (name: string, text: string) =>
+        drawn.filter((entry) => entry.name === name && entry.text === text);
+      // The same four files draw the symbols in every style; the spaces
+      // between them come from the style's own Liberation file.
+      expect(of("span", symbols).map((entry) => entry.fonts)).toEqual([
+        { ...beyond, LiberationSans: 4 },
+      ]);
+      expect(of("strong", symbols).map((entry) => entry.fonts)).toEqual([
+        { ...beyond, "LiberationSans-Bold": 4 },
+      ]);
+      expect(of("em", symbols).map((entry) => entry.fonts)).toEqual([
+        { ...beyond, "LiberationSans-Italic": 4 },
+      ]);
+      expect(of("code", symbols).map((entry) => entry.fonts)).toEqual([
+        { ...beyond, LiberationMono: 4 },
+      ]);
+      // A character no file holds is drawn from the file of boxes, an Arabic
+      // letter among them: the mathematics file holds it and is not asked.
+      expect(of("span", "\u6f22 \u0633").map((entry) => entry.fonts)).toEqual([
+        { "AND-Regular": 2, LiberationSans: 1 },
+      ]);
+      // Mono text looks in Liberation Sans before it looks further.
+      expect(of("code", "\u6f22 \u2016").map((entry) => entry.fonts)).toEqual([
+        { "AND-Regular": 1, LiberationMono: 1, LiberationSans: 1 },
+      ]);
+      // A character with a selector is drawn as the character alone: one
+      // glyph of the deck's file, the same width, and nothing over the next
+      // letter.
+      const warnings = of("span", "\u26a0 next");
+      expect(warnings.map((entry) => entry.fonts)).toEqual([
+        { "NotoSansSymbols2-Regular": 1, LiberationSans: 5 },
+        { "NotoSansSymbols2-Regular": 1, LiberationSans: 5 },
+      ]);
+      expect(warnings[0]?.width).toBe(warnings[1]?.width);
+      expect(of("span", "\u6f22x").map((entry) => entry.fonts)).toEqual([
+        { "AND-Regular": 1, LiberationSans: 1 },
+      ]);
+      expect(of("span", "\u2139 \u6f22y").map((entry) => entry.fonts)).toEqual([
+        { "NotoEmoji-Regular": 1, "AND-Regular": 1, LiberationSans: 2 },
+      ]);
+      const [title] = of("div", "\u26a0 \u2713 Findings");
+      expect(title?.fonts["NotoSansSymbols2-Regular"]).toBe(2);
+      // Every place that draws text drew the sign without its selector:
+      // bold, slanted and code text, a badge, a key's words, a strip's
+      // segment, a code block, and an image's badge, caption and label.
+      const texts = drawn.map((entry) => entry.text.trim());
+      for (const place of [
+        "bold",
+        "slant",
+        "code",
+        "key",
+        "one",
+        "pre",
+        "caption",
+        "label",
+      ])
+        expect(texts.filter((text) => text === `\u26a0 ${place}`)).toHaveLength(
+          1,
+        );
+      expect(texts.filter((text) => text === "\u26a0")).toHaveLength(2);
+      // The slide was stored with selectors, and none is drawn anywhere.
+      expect(markdown).toMatch(/\p{Variation_Selector}/u);
+      expect(slide.title).toMatch(/\p{Variation_Selector}/u);
+      for (const entry of drawn)
+        expect(entry.text).not.toMatch(/\p{Variation_Selector}/u);
+      expect(outside).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("draws a diagram from its text without variation selectors, to the bytes of the same text typed without them, and offers a flowchart for editing by drawing while only its labels hold one", async () => {
+    const { page, context, outside } = await openKit();
+    const body = (mermaid: string): DiagramBody => ({
+      mermaid,
+      positions: [],
+      reveals: [],
+      dimmed_boxes: [],
+      marks: [],
+    });
+    const flowchart = (warning: string, information: string, name = "a") =>
+      [
+        "flowchart LR",
+        `  ${name}["${warning} Alert"] -->|${information} seen| b["Note"]`,
+        `  subgraph g["${warning} Zone"]`,
+        "    b",
+        "  end",
+      ].join("\n");
+    const sequence = (warning: string) =>
+      [
+        "sequenceDiagram",
+        `  participant A as ${warning} Analyst`,
+        `  A->>A: ${warning} check`,
+      ].join("\n");
+    try {
+      const [typed, plain, named, sequenceTyped, sequencePlain] =
+        await page.evaluate(
+          async (list) => {
+            const { kit } = globalThis as unknown as KitGlobal;
+            const drawer = kit.diagram.createDiagramDrawer(
+              document,
+              kit.mermaid,
+              kit.layout,
+            );
+            const results: DiagramResult[] = [];
+            for (const item of list)
+              results.push(
+                await drawer.draw(item.body, "d_selectors", {
+                  places: item.places,
+                }),
+              );
+            return results;
+          },
+          [
+            {
+              body: body(flowchart("\u26a0\ufe0f", "\u2139\ufe0e")),
+              places: true,
+            },
+            { body: body(flowchart("\u26a0", "\u2139")), places: true },
+            // The box's name, not its label, holds the selector.
+            {
+              body: body(flowchart("\u26a0", "\u2139", "a\ufe00")),
+              places: true,
+            },
+            { body: body(sequence("\u26a0\ufe0f")), places: false },
+            { body: body(sequence("\u26a0")), places: false },
+          ],
+        );
+      if (!typed?.ok || !plain?.ok || !named?.ok)
+        throw new Error("a flowchart was not drawn");
+      if (!sequenceTyped?.ok || !sequencePlain?.ok)
+        throw new Error("a sequence diagram was not drawn");
+      expect(typed.svgs).toEqual(plain.svgs);
+      expect(sequenceTyped.svgs).toEqual(sequencePlain.svgs);
+      for (const svg of [...typed.svgs, ...sequenceTyped.svgs]) {
+        expect(svg).toContain("\u26a0");
+        expect(svg).not.toMatch(/\p{Variation_Selector}/u);
+      }
+      // The reader reads the stored labels as they are drawn, so both texts
+      // are offered for editing by drawing.
+      expect(typed.places).not.toBeNull();
+      expect(typed.misreadLine).toBeNull();
+      expect(plain.misreadLine).toBeNull();
+      // Mermaid drew the box under the name without the selector; the reader
+      // reads the name as stored, so that line is not offered for drawing.
+      expect(named.svgs).toEqual(plain.svgs);
+      expect(named.misreadLine).toBe(2);
       expect(outside).toEqual([]);
     } finally {
       await context.close();

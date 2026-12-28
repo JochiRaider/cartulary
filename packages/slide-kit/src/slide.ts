@@ -13,6 +13,7 @@ import type {
   Mark,
   Slide,
 } from "./document.ts";
+import { drawnText } from "./drawn-text.ts";
 import { deckFontFamily, deckMonoFamily } from "./fonts.ts";
 import { pngSize } from "./png.ts";
 import { drawBadge, drawText } from "./text.ts";
@@ -157,7 +158,7 @@ export function drawSlide(
   if (slide.title) {
     const title = document.createElement("div");
     title.className = "title";
-    title.textContent = slide.title;
+    title.textContent = drawnText(slide.title);
     page.appendChild(title);
   }
   const body = document.createElement("div");
@@ -316,7 +317,7 @@ function drawImageBlock(
   if (block.image.caption) {
     const caption = document.createElement("div");
     caption.className = "caption";
-    caption.textContent = block.image.caption;
+    caption.textContent = drawnText(block.image.caption);
     element.appendChild(caption);
   }
   const pending = assets.pendingImages?.get(block.block_id);
@@ -396,7 +397,7 @@ function drawMarks(document: Document, placement: Placement, step: number) {
       label.style.top = `${corner.y}px`;
       label.style.width = `${mark.w * scale}px`;
       if (mark.h > 0) label.style.height = `${mark.h * scale}px`;
-      label.textContent = mark.text;
+      label.textContent = drawnText(mark.text);
       placement.frame.appendChild(label);
       continue;
     }

@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 
 import { recordWork } from "../harness/runtime/unit-execution-record.mjs";
 import { restrictedExecutableInputRoots } from "../harness/test-catalog/restricted-input-boundary.mjs";
+import { assertDeckFace, deckFaceLicense, deckFacePath, deckFaces, fontManifestPath, fontsRoot } from "./deck-faces.mjs";
 import { collect, fileDigest, inventory, publishReceipt, recordKey, reusableInstallation, seal, sha } from "./installation-store.mjs";
 import { browserLicensePath, installedEntries, nodeLicensePath, noticePath, noticeText, packagesWithoutLicense, systemCopyrightPath } from "./notices.mjs";
 import { prepareSystemRoot, systemPackages } from "./system-packages.mjs";
@@ -14,7 +15,9 @@ import { prepareSystemRoot, systemPackages } from "./system-packages.mjs";
 // manager, discovers host libraries, or copies files from the application tree.
 // The build takes no system file from its host either: the namespace tool, the
 // fonts, the loader and the libraries come from the pinned system packages
-// (TH-HARNESS-REQ-886), which the producer acquires and names here.
+// (TH-HARNESS-REQ-886), which the producer acquires and names here. The one
+// exception is the report deck's vendored faces, which no pinned package
+// provides: they come from the repository's vendored files (deck-faces.mjs).
 const repository = process.cwd();
 if (process.platform !== "linux" || process.arch !== "x64") throw new Error("renderer installation requires linux/amd64");
 const pins = JSON.parse(await readFile("tools/toolchain_pins.json", "utf8"));
@@ -29,6 +32,13 @@ const sandbox = process.env.RENDER_SANDBOX_BIN;
 const sandboxRoot = process.env.RENDER_SANDBOX_ROOT;
 if (!sandbox || !/^[a-f0-9]{64}$/u.test(sandboxRoot ?? "")) throw new Error("the renderer installation needs the launcher from the artifact store; run it through harnessbuild produce report-renderer");
 const systemPins = systemPackages(pins);
+// The font files the pinned packages provide, by the name each is installed
+// under.
+const packagedFonts = ["Sans", "Serif", "Mono"].flatMap((family) => ["Regular", "Bold", "Italic", "BoldItalic"].map((style) => `Liberation${family}-${style}.ttf`));
+// The report deck's other faces, with each family's license file.
+const vendoredFaces = deckFaces(JSON.parse(await readFile(fontManifestPath, "utf8")), new Set(packagedFonts));
+const vendoredLicenses = [];
+for (const directory of [...new Set(vendoredFaces.map((face) => face.directory))]) vendoredLicenses.push(deckFaceLicense(directory, await readdir(path.join(fontsRoot, directory))));
 const systemArchives = process.env.RENDER_SYSTEM_PACKAGES;
 if (!systemArchives) throw new Error("the renderer installation needs the pinned system packages its producer acquires; run it through harnessbuild produce report-renderer");
 const output = path.join(repository, "build/report-renderer");
@@ -81,7 +91,8 @@ async function copySystemFile(source, destination) {
 // is a pure function of its inputs: this script and its store, the
 // confinement launcher's store root, the renderer package's and the slide
 // kit's runtime sources, the lockfile, the pins it reads, the pinned system
-// packages, and the Node executable and Chromium directory it copies. When
+// packages, the vendored font manifest with the deck's vendored faces, and
+// the Node executable and Chromium directory it copies. When
 // those inputs match a recorded key whose installation still has its seal,
 // the installation is reused instead of rebuilt (installation-store.mjs). The
 // producer passes the store's controls:
@@ -111,7 +122,11 @@ async function inputKey() {
   const material = [];
   const file = async (label, name) => material.push(`${label}\t${name}\t${await fileDigest(name)}`);
   for (const name of ["tools/report-renderer/build-runtime.mjs", "tools/report-renderer/installation-store.mjs",
-    "tools/report-renderer/notices.mjs", "tools/report-renderer/system-packages.mjs", "tools/harness/test-catalog/restricted-input-boundary.mjs", "pnpm-lock.yaml"]) await file("repository", name);
+    "tools/report-renderer/deck-faces.mjs", "tools/report-renderer/notices.mjs", "tools/report-renderer/system-packages.mjs", "tools/harness/test-catalog/restricted-input-boundary.mjs", "pnpm-lock.yaml"]) await file("repository", name);
+  // The vendored font manifest and every vendored face, with its license.
+  await file("font_manifest", fontManifestPath);
+  for (const face of vendoredFaces) await file("deck_face", `${fontsRoot}/${face.path}`);
+  for (const license of vendoredLicenses) await file("deck_face_license", `${fontsRoot}/${license.source}`);
   material.push(`pins\t${JSON.stringify({ node_version: pins.node_version, pnpm_version: pins.pnpm_version, bubblewrap_version: pins.bubblewrap_version, report_renderer: pins.report_renderer })}`);
   material.push(`render_sandbox_root\t${sandboxRoot}`);
   material.push(...await treeDigests("packages/report-renderer", "renderer_package", omitPackage));
@@ -202,12 +217,15 @@ try {
   await copySystemFile("/usr/bin/bwrap", "bin/bwrap");
 
   // The installed profile declares a closed local font set and configuration.
-  for (const family of ["Sans", "Serif", "Mono"]) {
-    for (const style of ["Regular", "Bold", "Italic", "BoldItalic"]) {
-      const name = `Liberation${family}-${style}.ttf`;
-      await copySystemFile(`/usr/share/fonts/truetype/liberation/${name}`, `runtime/fonts/${name}`);
-    }
+  for (const name of packagedFonts) await copySystemFile(`/usr/share/fonts/truetype/liberation/${name}`, deckFacePath(name));
+  // A vendored face is written from the bytes that were checked, so what is
+  // installed is what the manifest names.
+  for (const face of vendoredFaces) {
+    const data = await readFile(path.join(fontsRoot, face.path));
+    assertDeckFace(face, data);
+    await writeFile(path.join(root, deckFacePath(face.name)), data, { mode: 0o444, flag: "wx" });
   }
+  for (const license of vendoredLicenses) await copyRegular(path.join(fontsRoot, license.source), path.join(root, license.installed));
   await writeFile(path.join(root, "runtime/fonts/fonts.conf"), '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><dir>/runtime/fonts</dir><cachedir>/work/font-cache</cachedir><alias><family>sans-serif</family><prefer><family>Liberation Sans</family></prefer></alias><alias><family>serif</family><prefer><family>Liberation Serif</family></prefer></alias><alias><family>monospace</family><prefer><family>Liberation Mono</family></prefer></alias></fontconfig>\n');
 
   // Read ELF metadata; never execute ldd or the selected binary to discover its

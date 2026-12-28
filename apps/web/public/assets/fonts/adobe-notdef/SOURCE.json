@@ -1,0 +1,16 @@
+{
+  "family": "Adobe NotDef",
+  "upstream": "https://github.com/adobe-fonts/adobe-notdef",
+  "version_or_ref": "1.001 (c731c022f87fa1c6bbb82a796adfd6957b932d1d)",
+  "source_archive": "https://github.com/adobe-fonts/adobe-notdef/blob/1.001/AND-Regular.otf",
+  "license": "OFL-1.1",
+  "files": [
+    {
+      "path": "AND-Regular.otf",
+      "sha256": "494bfaeeea8993a8f6fc8d21d2a9f4c6036dc51fb6e4938ff6f34ce5ad9dd7f2",
+      "bytes": 20896
+    }
+  ],
+  "retrieved_at": "2026-12-27T19:45:00.000Z",
+  "retrieved_by": "Copied AND-Regular.otf byte for byte from the repository at tag 1.001; LICENSE is its LICENSE.md at that tag, byte for byte"
+}

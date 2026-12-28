@@ -423,6 +423,46 @@
       ]
     },
     {
+      "row_id": "module.reportcomposition.browser.deck_fonts_draw_symbols_and_boxes_alike_in_the_b_611f3a1245",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_symbol_pages"
+        ],
+        "titles": [
+          "Symbols, arrows, emoji and a character no deck font holds draw from the deck's own font files in the builder and in Present, in text and in a diagram, and the PDF page is set in those fonts and matches its slide within 1 px"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
       "row_id": "module.reportcomposition.browser.identity_briefing",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.browser",
@@ -1610,6 +1650,34 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.reportcomposition.frontend.diagram_frame_fonts_reach_the_frame_script_as_th_a469c8a167",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/view/diagramFrameFonts.test.ts",
+        "titles": [
+          "diagram frame fonts hands the frame's script the bytes of each font file the build wrote into the document, once each, and names a file the document does not hold"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reportcomposition.frontend.diagram_frame_is_sandboxed_admits_drawings_and_d_5bae855fb5",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.frontend",
@@ -2654,7 +2722,7 @@
       "selector": {
         "file": "apps/web/src/reportBuilder/view/slideViewContext.test.ts",
         "titles": [
-          "slide view context opens one sandboxed diagram frame and declares the deck faces from the build's Liberation files",
+          "slide view context opens one sandboxed diagram frame and declares the deck faces from the build's font files",
           "slide view context reads images through its preview client into a store that stops every read when the builder closes",
           "slide view context rejects its fonts with deck_fonts_missing when the deck faces are not declared"
         ],
@@ -3089,6 +3157,7 @@
           "deck stage in the installed renderer exports a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds, twice to the same PDF",
           "deck stage in the installed renderer exports a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds, twice to the same PDF",
           "deck stage in the installed renderer exports flowcharts whose boxes name deck icons, laid out by ELK, placed by hand and with every icon of the list, twice to the same PDF, which is not the PDF of the same boxes without icons",
+          "deck stage in the installed renderer exports symbols, arrows and emoji in every text style from the installation's own font files, a character no file holds from the file of boxes, and the same page with and without variation selectors",
           "deck stage in the installed renderer refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF",
           "deck stage in the installed renderer renders the six shared decks in both page modes with the expected pages, repeatably and with nothing unsafe"
         ],
@@ -3179,11 +3248,13 @@
         "titles": [
           "slide kit drawing in Chromium breaks a box label only where the analyst typed <br> and keeps an address on an arrow whole, so addresses and host names print whole",
           "slide kit drawing in Chromium draws a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds to the same bytes twice, and refuses each one past its bound by name",
+          "slide kit drawing in Chromium draws a diagram from its text without variation selectors, to the bytes of the same text typed without them, and offers a flowchart for editing by drawing while only its labels hold one",
           "slide kit drawing in Chromium draws a hand-placed flowchart to the same SVG bytes twice and keeps every box in place while reveals are hidden",
           "slide kit drawing in Chromium draws a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds to the same bytes twice, the Sankey without a gradient and with room for every node, and refuses each one past its bound by name",
           "slide kit drawing in Chromium draws each allowed diagram type and refuses other types and Table 9-A constructs before any request leaves the page",
           "slide kit drawing in Chromium draws flowchart boxes with listed icons under ELK and with hand placement to the same bytes twice from the kit's own glyphs and colors, reveals and dims an icon box as any box, and refuses an unlisted icon, a participant's icon and a size no browser draws",
           "slide kit drawing in Chromium draws slide text as characters so markup, template syntax and scripts run nothing",
+          "slide kit drawing in Chromium draws symbols, arrows, emoji and characters no font holds from the deck's own files in every text style, and draws no variation selector",
           "slide kit drawing in Chromium fades a dimmed block to 40% with everything drawn on it and leaves the other blocks whole",
           "slide kit drawing in Chromium fades dimmed boxes with every arrow they touch and every group they fill, and hides an arrow while either of its ends is hidden",
           "slide kit drawing in Chromium fits small text to the slide body across reveals without resizing short columns",
@@ -3526,6 +3597,34 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.reportcomposition.unit.slide_kit_deck_fonts_look_in_liberation_then_in_175d3e62eb",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/fonts.test.ts",
+        "titles": [
+          "slide kit deck fonts answers deck_fonts_missing when one file does not load or the page has no font faces, and declares a page's faces once however often it is asked",
+          "slide kit deck fonts declares for each style of the two families Liberation and then the symbol, mathematics, emoji and box files, the file looked in first declared last, all with the style's own weight and slant",
+          "slide kit deck fonts names an installed file by its full and PostScript names, and takes a file a host hands over as bytes once for every style that draws from it"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reportcomposition.unit.slide_kit_diagram_checks_allow_five_types_and_re_a189ecd12c",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.unit",
@@ -3544,6 +3643,32 @@
           "slide kit diagram checks refuse drawings over each Table 9-A size limit",
           "slide kit diagram checks refuse each Table 9-A construct by name before Mermaid draws",
           "slide kit diagram checks size a Sankey for its fullest column and color its nodes in the order the text names them"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.slide_kit_drawn_text_leaves_out_variation_select_b7cf828a33",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/drawn-text.test.ts",
+        "titles": [
+          "slide kit drawn text leaves out every variation selector and keeps every other character, joiners and line ends among them"
         ],
         "project_id": "renderer-node"
       },
@@ -3882,6 +4007,48 @@
         ],
         "titles": [
           "Capture the file replacement warning before adopting the new evidence"
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.visual.capture_a_slide_of_symbols_emoji_and_characters_c681862390",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_report_builder_symbols_capture"
+        ],
+        "titles": [
+          "Capture a slide of symbols, emoji and characters no deck font holds on the canvas"
         ]
       },
       "evidence_class": "visual",

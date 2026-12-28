@@ -1,11 +1,18 @@
 import { createHash } from "node:crypto";
-import { access, mkdtemp, readFile, rm } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { deflateSync } from "node:zlib";
 
-import { PDFDocument } from "pdf-lib";
+import {
+  decodePDFRawStream,
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+} from "pdf-lib";
 import { chromium, type Page } from "playwright-chromium";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -25,6 +32,33 @@ async function installed() {
   expect(receipt.schema_id).toBe("cartulary.reporting_runtime_receipt.v1");
   expect(receipt.root).toBe(`${receipt.manifest_sha256}.root`);
   const source = new URL(`${receipt.root}/runtime/renderer/src/`, installation);
+  // The stage's browser starts in this process, outside the installation's
+  // namespace, so it is given what the namespace gives it: the
+  // installation's font configuration, with its two paths as they are here.
+  // It then finds a font by name only among the installation's own files.
+  const fonts = new URL(`${receipt.root}/runtime/fonts/`, installation);
+  const configuration = await readFile(new URL("fonts.conf", fonts), "utf8");
+  const work = await mkdtemp(path.join(tmpdir(), "cartulary-deck-fonts-"));
+  const located = configuration
+    .replace(
+      "<dir>/runtime/fonts</dir>",
+      `<dir>${path.resolve(fonts.pathname)}</dir>`,
+    )
+    .replace(
+      "<cachedir>/work/font-cache</cachedir>",
+      `<cachedir>${path.join(work, "font-cache")}</cachedir>`,
+    );
+  expect(located).not.toContain("<dir>/runtime/fonts</dir>");
+  expect(located).not.toContain("/work/font-cache");
+  expect(located.split(work)).toHaveLength(2);
+  await writeFile(path.join(work, "fonts.conf"), located);
+  const fontConfiguration = process.env.FONTCONFIG_FILE;
+  process.env.FONTCONFIG_FILE = path.join(work, "fonts.conf");
+  onTestFinished(async () => {
+    if (fontConfiguration === undefined) delete process.env.FONTCONFIG_FILE;
+    else process.env.FONTCONFIG_FILE = fontConfiguration;
+    await rm(work, { recursive: true, force: true });
+  });
   // The kit sits beside the renderer, where its relative imports find it.
   await access(new URL("../../slide-kit/src/slide.ts", source));
   // An embedded native stage has no node_modules segment in argv[1].
@@ -305,6 +339,87 @@ const diagramDeck = (texts: readonly string[]) => ({
   })),
 });
 
+// A deck of one slide that holds one text block.
+const textDeck = (title: string, markdown: string) => ({
+  schema_id: "cartulary.report_composition.v2",
+  slides: [
+    {
+      notes: "",
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  block_id: "b_text",
+                  diagram: null,
+                  dimmed: false,
+                  height: 1,
+                  image: null,
+                  kind: "text",
+                  sources: [],
+                  step: 0,
+                  text: { markdown, size: "normal" },
+                },
+              ],
+              width: 12,
+            },
+          ],
+          height: 1,
+        },
+      ],
+      slide_id: "s_text",
+      title,
+    },
+  ],
+});
+
+// The fonts a PDF's text is set in, by the name each is embedded under
+// without the prefix of its subset. Chromium writes the glyphs of the
+// variable emoji file and of the file of boxes as Type 3 fonts, which carry
+// their name in the font descriptor only.
+function pdfFontNames(loaded: PDFDocument): string[] {
+  const names = new Set<string>();
+  for (const [, object] of loaded.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFDict)) continue;
+    if (object.get(PDFName.of("Type")) !== PDFName.of("Font")) continue;
+    const descriptor = object.lookupMaybe(
+      PDFName.of("FontDescriptor"),
+      PDFDict,
+    );
+    const name =
+      object.get(PDFName.of("BaseFont")) ??
+      descriptor?.get(PDFName.of("FontName")) ??
+      object.get(PDFName.of("Name"));
+    names.add(
+      name instanceof PDFName
+        ? name.decodeText().replace(/^[A-Z]{6}\+/, "")
+        : `unnamed ${String(object.get(PDFName.of("Subtype")))}`,
+    );
+  }
+  return [...names].sort();
+}
+
+// The digest of each page's drawing instructions, decoded.
+function pageContents(loaded: PDFDocument): string[] {
+  return loaded.getPages().map((page) => {
+    const contents = page.node.Contents();
+    const streams =
+      contents instanceof PDFArray
+        ? contents.asArray().map((entry) => loaded.context.lookup(entry))
+        : [contents];
+    return sha256(
+      Buffer.concat(
+        streams.map((stream) => {
+          if (!(stream instanceof PDFRawStream))
+            throw new Error("page content is not a stream");
+          return decodePDFRawStream(stream).decode();
+        }),
+      ),
+    );
+  });
+}
+
 async function loopbackPort(): Promise<number> {
   const listener = createServer();
   await new Promise<void>((resolve, reject) => {
@@ -545,6 +660,58 @@ describe("deck stage in the installed renderer", () => {
     const plain = await runStage(kit, request(kit, deckOf(false), "slides"));
     expect(plain.result.outcome).toBe("rendered");
     expect(plain.result.pdf_sha256).not.toBe(result.pdf_sha256);
+  }, 300_000);
+
+  // The installation's own font files set every character of a deck: the
+  // four files beyond Liberation in each text style, and the file of boxes
+  // only where no other file holds a character. A variation selector is
+  // stored and not drawn, so it changes nothing of the page. The PDF as a
+  // whole names the stored document's digest, which the selector changes.
+  it("exports symbols, arrows and emoji in every text style from the installation's own font files, a character no file holds from the file of boxes, and the same page with and without variation selectors", async () => {
+    const kit = await installed();
+    const symbols = "\u2713 \u21d2 \u2691 \u{1f525} \u2139";
+    const styles = (text: string) =>
+      [`- ${text}`, `- **${text}**`, `- *${text}*`, `- \`${text}\``].join("\n");
+    const fontsOf = async (title: string, markdown: string) => {
+      const deck = textDeck(title, markdown);
+      const { result, pdf } = await runStage(kit, request(kit, deck, "slides"));
+      if (result.outcome !== "rendered" || !pdf)
+        throw new Error(JSON.stringify(result.refusal));
+      const loaded = await PDFDocument.load(pdf, { updateMetadata: false });
+      expect(kit.pdf.pdfHoldsForbiddenName(loaded)).toBe(false);
+      return { fonts: pdfFontNames(loaded), pages: pageContents(loaded) };
+    };
+    const liberation = [
+      "LiberationMono",
+      "LiberationSans",
+      "LiberationSans-Bold",
+      "LiberationSans-Italic",
+    ];
+    const covered = await fontsOf("Findings", styles(symbols));
+    expect(covered.fonts).toEqual(
+      [
+        ...liberation,
+        "NotoEmoji-Regular",
+        "NotoSansMath-Regular",
+        "NotoSansSymbols-Regular",
+        "NotoSansSymbols2-Regular",
+      ].sort(),
+    );
+    // A Han character and an Arabic letter are set in the file of boxes,
+    // which no slide of covered characters uses.
+    const boxes = await fontsOf("Findings", styles("\u6f22 \u0633"));
+    expect(boxes.fonts).toEqual(["AND-Regular", ...liberation].sort());
+    const typed = await fontsOf(
+      "\u26a0\ufe0f Findings",
+      "\u26a0\ufe0f next \u2139\ufe0e \u6f22\ufe00x",
+    );
+    const plain = await fontsOf(
+      "\u26a0 Findings",
+      "\u26a0 next \u2139 \u6f22x",
+    );
+    expect(typed.pages).toEqual(plain.pages);
+    expect(typed.fonts).toEqual(plain.fonts);
+    expect(covered.pages).not.toEqual(boxes.pages);
   }, 300_000);
 
   it("refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF", async () => {

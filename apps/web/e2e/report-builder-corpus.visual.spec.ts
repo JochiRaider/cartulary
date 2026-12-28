@@ -18,12 +18,14 @@ import {
   type CorpusWorker,
   corpusFixture,
 } from "./support/reportBuilder/corpus";
+import { seedDeck } from "./support/reportBuilder/decks";
 import { copyAndDim } from "./support/reportBuilder/dimCopy";
 import { draftMap, seedMap } from "./support/reportBuilder/draftMap";
 import { expectations } from "./support/reportBuilder/expectations";
 import { seedIncident } from "./support/reportBuilder/incidentSeed";
 import { expectPicture } from "./support/reportBuilder/pictures";
 import { replaceScreenshotFile } from "./support/reportBuilder/screenshots";
+import { symbolsDeck } from "./support/reportBuilder/symbolsDeck";
 import { navigateVisualApplication } from "./support/runtime/applicationReadiness";
 import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test as base } from "./support/visual/fixtures";
@@ -125,4 +127,24 @@ test("Capture the story map copy with one workstation selected and the rest dimm
   });
   await ready(page);
   await assertViewportVisualRegression(page, "report-builder-dimmed-copy");
+});
+
+// The deck's own font files draw every character here, the crossed box for
+// one no file holds among them; the functional row reads the files by name.
+test("Capture a slide of symbols, emoji and characters no deck font holds on the canvas", async ({
+  page,
+  corpus,
+}) => {
+  const { incidentId } = await seedIncident(page, corpus, "story", {});
+  const deck = await seedDeck(page, incidentId, {
+    title: "Symbols",
+    document: symbolsDeck(),
+  });
+  await enterBuilder(page, incidentId, deck);
+  await selectSlide(page, "s_symbols");
+  await ready(page);
+  await expect(slideOnCanvas(page).locator(".diagram svg.drawing")).toHaveCount(
+    1,
+  );
+  await assertViewportVisualRegression(page, "report-builder-symbols");
 });

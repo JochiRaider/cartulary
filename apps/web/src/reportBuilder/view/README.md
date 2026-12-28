@@ -18,9 +18,16 @@ Diagrams are drawn only in the diagram frame (Core 04 REQ-04-046e): one
 `<iframe sandbox="allow-scripts">` per open builder, loaded by URL from
 `/assets/report-builder/diagram-frame.html`. The web build bundles
 [diagramFrameScript.ts](diagramFrameScript.ts) with the pinned Mermaid and the
-kit's drawer into that one self-contained document, with the deck's Liberation
-Sans faces inline and a policy that admits only its own script by hash and no
-request (`apps/web/vite.config.ts`). The frame's response headers, its
+kit's drawer into that one self-contained document, with each font file of
+the deck's sans family inline once as data
+([diagramFrameFonts.ts](diagramFrameFonts.ts)) and a policy that admits only
+its own script by hash and no request, a font's among them
+(`apps/web/vite.config.ts`). A file is held compressed with gzip and written
+as hex digits: the build's files are read as text for words no browser file
+may hold, and hex digits spell none of them. The frame's script hands the
+files' bytes to the kit, which declares the faces. The build's list of those
+files is its own, because the build's configuration imports no source; the
+builder's browser test fails when it and the kit's list differ. The frame's response headers, its
 sandboxing policy among them, are authored once in that file; the build emits
 them beside the frame as `diagram-frame.headers.json`, and the preview server
 and the Go server (`internal/platform/httpapi`) send exactly that file's
@@ -102,6 +109,7 @@ drawing edits and reports `diagram_layout_failed`. See the
 | [diagramDrawingCache.ts](diagramDrawingCache.ts) | The drawings the frame made, by block, text, positions and reveals, least recently used dropped first. |
 | [diagramErrorLine.ts](diagramErrorLine.ts) | Maps the line Mermaid's parser names back to the line of the analyst's text. |
 | [diagramFrame.ts](diagramFrame.ts) | The page's side of the frame: the sandboxed iframe, message filtering, one request at a time, deck SVG admission and the drawings kept. |
+| [diagramFrameFonts.ts](diagramFrameFonts.ts) | The deck font files the frame's document holds as data: written by the build, read once by the frame's script. |
 | [diagramFrameProtocol.ts](diagramFrameProtocol.ts) | The frame's URL and its two messages, each rebuilt from known members on receipt. |
 | [diagramFrameScript.ts](diagramFrameScript.ts) | The frame's script: the kit's drawer with the pinned Mermaid, answering its parent only. Built into the frame document, never imported. |
 | [mermaidBuild.d.ts](mermaidBuild.d.ts) | Types for the pinned Mermaid build files the frame imports. |
@@ -121,6 +129,7 @@ drawing edits and reports `diagram_layout_failed`. See the
 | [diagramDrawingCache.node.test.ts](diagramDrawingCache.node.test.ts) | The key, least recently used eviction and forgetting texts. |
 | [diagramErrorLine.node.test.ts](diagramErrorLine.node.test.ts) | Line mapping over comment lines, leading blank lines, carriage returns and errors past the end. |
 | [diagramFrame.test.ts](diagramFrame.test.ts) | Sandbox and URL, ready handshake, one request at a time, message filtering, refusal of drawings the admission refuses, and drawings and faults answered again in order without the frame. |
+| [diagramFrameFonts.test.ts](diagramFrameFonts.test.ts) | Every byte of a font file reaches the frame's script, once, from text of hex digits only. |
 | [diagramFrameProtocol.node.test.ts](diagramFrameProtocol.node.test.ts) | Reading and refusing both messages. |
 | [slideImageStore.node.test.ts](slideImageStore.node.test.ts) | Shared reads, fresh and unavailable reads, change notices, a withheld record's other images, stopping reads and the byte limit. |
 | [slideImages.test.ts](slideImages.test.ts) | Withheld reasons, incident check, crop and cover drawing and the decoded grid check. |

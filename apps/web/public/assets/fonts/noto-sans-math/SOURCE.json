@@ -1,0 +1,16 @@
+{
+  "family": "Noto Sans Math",
+  "upstream": "https://github.com/notofonts/math",
+  "version_or_ref": "v3.000 (00e9941d95b2a355399a66f3990ffde6e4985676)",
+  "source_archive": "https://github.com/notofonts/math/releases/download/NotoSansMath-v3.000/NotoSansMath-v3.000.zip",
+  "license": "OFL-1.1",
+  "files": [
+    {
+      "path": "NotoSansMath-Regular.ttf",
+      "sha256": "d51afd5739c7ba6c44fcab35a88160e25dfb69a2d4ad0bd99533f8d894af1f96",
+      "bytes": 990564
+    }
+  ],
+  "retrieved_at": "2026-12-27T19:45:00.000Z",
+  "retrieved_by": "Extracted NotoSansMath/hinted/ttf/NotoSansMath-Regular.ttf from the release archive; OFL.txt is the repository's file at the release tag"
+}

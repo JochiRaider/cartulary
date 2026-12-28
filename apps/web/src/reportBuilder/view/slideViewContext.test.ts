@@ -3,29 +3,33 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { openSlideViewContext } from "./slideViewContext";
 
 afterEach(() => {
+  Reflect.deleteProperty(window, "FontFace");
   Reflect.deleteProperty(document, "fonts");
   document.head.replaceChildren();
   document.body.replaceChildren();
 });
 
 describe("slide view context", () => {
-  it("opens one sandboxed diagram frame and declares the deck faces from the build's Liberation files", async () => {
-    // jsdom has no font loading: the six declared faces load at once.
-    const faces = [
-      "Liberation Sans",
-      "Liberation Sans",
-      "Liberation Sans",
-      "Liberation Sans",
-      "Liberation Mono",
-      "Liberation Mono",
-    ].map((family) => ({
-      family,
-      status: "loaded",
-      load: vi.fn(async () => {}),
-    }));
+  it("opens one sandboxed diagram frame and declares the deck faces from the build's font files", async () => {
+    // jsdom has no font loading: each declared face loads at once.
+    const declared: string[] = [];
+    class Face {
+      status = "loaded";
+      constructor(_family: string, source: string) {
+        declared.push(source);
+      }
+      async load() {
+        return this;
+      }
+    }
+    Object.defineProperty(window, "FontFace", {
+      configurable: true,
+      value: Face,
+    });
+    const added: unknown[] = [];
     Object.defineProperty(document, "fonts", {
       configurable: true,
-      value: faces,
+      value: { add: (face: unknown) => added.push(face) },
     });
     const previews = { issue: vi.fn(), read: vi.fn() };
     const context = openSlideViewContext({
@@ -39,17 +43,26 @@ describe("slide view context", () => {
     expect(
       document.querySelectorAll("iframe[sandbox='allow-scripts']"),
     ).toHaveLength(1);
-    const declared =
-      document.getElementById("cartulary-deck-fonts")?.textContent ?? "";
-    for (const file of [
-      "LiberationSans-Regular",
-      "LiberationSans-Bold",
-      "LiberationSans-Italic",
-      "LiberationSans-BoldItalic",
-      "LiberationMono-Regular",
-      "LiberationMono-Bold",
-    ])
-      expect(declared).toContain(`url("/assets/fonts/liberation/${file}.ttf")`);
+    // Every face of the two families comes from the web build's fonts
+    // directory: six Liberation files and the five beyond them.
+    expect(added).toHaveLength(38);
+    expect(new Set(declared)).toEqual(
+      new Set(
+        [
+          "liberation/LiberationSans-Regular.ttf",
+          "liberation/LiberationSans-Bold.ttf",
+          "liberation/LiberationSans-Italic.ttf",
+          "liberation/LiberationSans-BoldItalic.ttf",
+          "liberation/LiberationMono-Regular.ttf",
+          "liberation/LiberationMono-Bold.ttf",
+          "noto-sans-symbols-2/NotoSansSymbols2-Regular.ttf",
+          "noto-sans-math/NotoSansMath-Regular.ttf",
+          "noto-sans-symbols/NotoSansSymbols-Regular.ttf",
+          "noto-emoji/NotoEmoji-wght.ttf",
+          "adobe-notdef/AND-Regular.otf",
+        ].map((file) => `url("/assets/fonts/${file}")`),
+      ),
+    );
     context.close();
     expect(document.querySelector("iframe")).toBeNull();
   });

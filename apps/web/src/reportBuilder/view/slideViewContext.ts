@@ -11,9 +11,9 @@ import type { EvidencePreviewClient } from "../../services/evidencePreviewClient
 import { type DiagramFrame, openDiagramFrame } from "./diagramFrame";
 import { createSlideImageStore, type SlideImageStore } from "./slideImageStore";
 
-// The renderer's Liberation files, served with the web build (tracker §3.3:
+// The deck's vendored font files, served with the web build (tracker §3.3:
 // faces are declared on the page, never in a slide's shadow root).
-const deckFontBase = "/assets/fonts/liberation";
+const deckFontBase = "/assets/fonts";
 
 export interface SlideViewContext {
   // The deck's incident; images of any other incident are withheld.

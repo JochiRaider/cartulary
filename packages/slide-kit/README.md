@@ -5,6 +5,27 @@ drawing code. The host supplies fonts, approved images and the isolated
 Mermaid renderer. A pending image can carry an already masked overlap.
 Raw Evidence files never belong in the slide document.
 
+[The deck's fonts](src/fonts.ts) are two families, Liberation Sans and
+Liberation Mono. Each style of a family is several files under one name:
+Liberation first, then Noto Sans Symbols 2, Noto Sans Math, Noto Sans
+Symbols and Noto Emoji, and last Adobe NotDef, which draws a crossed box for
+every character. A character no other file holds is therefore drawn the
+same in every host and never from a font of the machine. The mono family
+looks in Liberation Sans before it goes on. Noto Sans Math is kept from the
+Arabic block, whose letters it holds and cannot join. A host declares the
+faces once with `installDeckFonts`: the renderer by installed name, the
+builder from the web build's fonts directory, and the diagram frame from
+bytes its document holds. Every face is loaded before any text is measured.
+A file added to the list must also be listed for the report deck in
+`apps/web/public/assets/fonts/FONT_MANIFEST.json`; the renderer's runtime
+build copies the manifest's files into its font set.
+
+[Drawn text](src/drawn-text.ts) leaves out variation selectors: a deck's
+fonts hold one form of a character, and a browser that honours a selector
+would take another form from a font of the machine. The stored text keeps
+them. Slide text and the text handed to Mermaid both pass through it, and
+the flowchart reader compares labels as drawn and names as stored.
+
 [Mermaid profiles](src/mermaid-profile.ts) select ELK for automatic flowcharts
 and state diagrams. The first hand placement selects `cartulary-placed`, the
 dagre-based layout in [diagram-places.ts](src/diagram-places.ts). Removing

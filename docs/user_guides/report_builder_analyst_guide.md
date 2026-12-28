@@ -109,6 +109,26 @@ the selected one. When you are editing a flowchart as a drawing, the boxes
 you have not selected are faded too, so the copy points the audience at part
 of the drawing. The original slide stays as it was.
 
+### Symbols and emoji
+
+Check marks, crosses, arrows, warning signs, mathematical signs and emoji can
+go anywhere a slide takes text: the title, text blocks, captions, labels and
+diagrams. A slide shows them the same way in the builder, in **Present** and
+in an exported PDF, because all three draw from the deck's own fonts and
+never from the fonts of your computer.
+
+- **Emoji are one colour.** An emoji is drawn as an outline in the colour of
+  the text around it, not as a colour picture.
+- **Emoji from a picker.** A picker usually adds an invisible mark after a
+  sign such as ⚠ to ask for its colour picture. The deck keeps the mark in
+  your text and draws the plain sign.
+- **A crossed box** stands for a character the deck has no shape for. Latin,
+  Greek, Cyrillic and Hebrew letters print. Chinese, Japanese, Korean,
+  Arabic, Thai and Devanagari text does not: each character shows as a
+  crossed box, on the slide and in the PDF alike.
+- **Bold, slanted and code text.** A symbol keeps its one shape in each.
+  Only an emoji is drawn heavier in bold text.
+
 ## 4. Diagrams
 
 A diagram block holds Mermaid text of one of these types: flowchart, sequence,

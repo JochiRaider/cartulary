@@ -3,7 +3,7 @@
 This notice records the font software vendored for deterministic Cartulary browser UI, visual validation, documentation rendering, and generated report surfaces. The checksum authority is `FONT_MANIFEST.json` in this directory.
 
 Retrieved: 2026-05-14T15:33:29.139Z
-Total vendored font bytes: 5896628
+Total vendored font bytes: 9789232
 
 | Family | Upstream | Version or ref | License | Vendored files |
 | --- | --- | --- | --- | --- |
@@ -15,6 +15,11 @@ Total vendored font bytes: 5896628
 | Atkinson Hyperlegible | https://github.com/googlefonts/atkinson-hyperlegible/tree/1cb311624b2ddf88e9e37873999d165a8cd28b46 | main 1cb311624b2ddf88e9e37873999d165a8cd28b46 | OFL-1.1 | `atkinson-hyperlegible/AtkinsonHyperlegible-Regular.woff2`<br>`atkinson-hyperlegible/AtkinsonHyperlegible-Italic.woff2`<br>`atkinson-hyperlegible/AtkinsonHyperlegible-Bold.woff2`<br>`atkinson-hyperlegible/AtkinsonHyperlegible-BoldItalic.woff2` |
 | IBM Plex Sans Condensed | https://github.com/IBM/plex/releases/download/%40ibm/plex-sans-condensed%402.0.0/ibm-plex-sans-condensed.zip | @ibm/plex-sans-condensed@2.0.0 (003d81ba2d9cfdd61ba39fdc60cc3dac44186a96) | OFL-1.1 | `ibm-plex-sans-condensed/IBMPlexSansCondensed-Regular.woff2`<br>`ibm-plex-sans-condensed/IBMPlexSansCondensed-SemiBold.woff2`<br>`ibm-plex-sans-condensed/IBMPlexSansCondensed-Bold.woff2` |
 | Liberation | https://github.com/liberationfonts/liberation-fonts | 2.1.5 (Ubuntu fonts-liberation 1:2.1.5-3build1) | OFL-1.1 | `liberation/LiberationSans-Regular.ttf`<br>`liberation/LiberationSans-Bold.ttf`<br>`liberation/LiberationSans-Italic.ttf`<br>`liberation/LiberationSans-BoldItalic.ttf`<br>`liberation/LiberationMono-Regular.ttf`<br>`liberation/LiberationMono-Bold.ttf` |
+| Noto Sans Symbols 2 | https://github.com/notofonts/symbols/releases/download/NotoSansSymbols2-v2.008/NotoSansSymbols2-v2.008.zip | v2.008 (25b00f0d3f40873a005287514ba2a48558655314) | OFL-1.1 | `noto-sans-symbols-2/NotoSansSymbols2-Regular.ttf` |
+| Noto Sans Math | https://github.com/notofonts/math/releases/download/NotoSansMath-v3.000/NotoSansMath-v3.000.zip | v3.000 (00e9941d95b2a355399a66f3990ffde6e4985676) | OFL-1.1 | `noto-sans-math/NotoSansMath-Regular.ttf` |
+| Noto Sans Symbols | https://github.com/notofonts/symbols/releases/download/NotoSansSymbols-v2.003/NotoSansSymbols-v2.003.zip | v2.003 (b61fa7f86fb7d4163ee11d46d0977393f98d4f7a) | OFL-1.1 | `noto-sans-symbols/NotoSansSymbols-Regular.ttf` |
+| Noto Emoji | https://github.com/google/fonts/blob/b979dba422e445492b0eb9951ac52ee0b4d648c3/ofl/notoemoji/NotoEmoji%5Bwght%5D.ttf | 3.002 (google/fonts b979dba422e445492b0eb9951ac52ee0b4d648c3) | OFL-1.1 | `noto-emoji/NotoEmoji-wght.ttf` |
+| Adobe NotDef | https://github.com/adobe-fonts/adobe-notdef/blob/1.001/AND-Regular.otf | 1.001 (c731c022f87fa1c6bbb82a796adfd6957b932d1d) | OFL-1.1 | `adobe-notdef/AND-Regular.otf` |
 
 ## Font Role Status
 
@@ -30,10 +35,20 @@ slide pages and the report renderer's deck page, so that slides measure and
 draw alike in the builder and in exported PDFs. `fonts.css` never references
 it.
 
+Noto Sans Symbols 2, Noto Sans Math, Noto Sans Symbols, Noto Emoji and Adobe
+NotDef are active only at run time for the `report-deck` role, beside
+Liberation. The slide kit declares them under the deck's two family names,
+after Liberation. The four Noto fonts draw the symbols, arrows and emoji that
+Liberation lacks; Noto Sans Math draws no Arabic letter. Adobe NotDef draws a
+crossed box for a character none of the others holds, so a slide shows in the
+builder what an exported PDF prints. The report renderer's runtime build
+copies the same five files into its font set, each checked against the size
+and SHA-256 in `FONT_MANIFEST.json`. `fonts.css` never references them.
+
 Source Serif 4 is staged/inactive for the `report-narrative` role. It is held for a future report preview or export visual-design task because the current frontend has no report-preview surface, and this revision does not change backend report output.
 
 The only implemented runtime theme target remains `dark_graphite`. Light mode is not implemented. High contrast is not implemented, and high contrast is not satisfied by selecting Atkinson Hyperlegible alone. Before Cartulary can claim high-contrast implementation completeness, owner-backed work must provide complete contrast tokens, contrast states, forced-color behavior where applicable, and tests for the relevant runtime surfaces.
 
 Atkinson Hyperlegible remains pinned to commit `1cb311624b2ddf88e9e37873999d165a8cd28b46`. The upstream repository had no release tags or GitHub releases when verified, and the archived main branch resolved to that commit, so the commit pin is intentional until an owner-approved provenance update changes the font bytes and manifest hashes.
 
-Each family directory includes the upstream license text and `SOURCE.json` provenance metadata. The current bundle intentionally excludes broad Noto script packs and Iosevka because no current Cartulary profile declares those script or dense technical-mode requirements.
+Each family directory includes the upstream license text and `SOURCE.json` provenance metadata. The bundle holds four Noto symbol fonts for the report deck and no Noto script pack, because no current Cartulary profile declares a script requirement. It excludes Iosevka because no profile declares a dense technical mode.

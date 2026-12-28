@@ -9,7 +9,11 @@
 
 import {
   createDiagramDrawer,
+  deckFontFamily,
+  deckFontFiles,
   diagramRenderID,
+  drawnText,
+  installDeckFonts,
   refusedStatementLine,
 } from "@cartulary/slide-kit";
 import {
@@ -25,6 +29,7 @@ import {
 import mermaid from "mermaid/dist/mermaid.esm.mjs";
 
 import { diagramErrorLine } from "./diagramErrorLine";
+import { deckFontBytes } from "./diagramFrameFonts";
 import {
   type DiagramFrameReply,
   type DiagramFrameRequest,
@@ -32,9 +37,31 @@ import {
   readDiagramFrameRequest,
 } from "./diagramFrameProtocol";
 
-// The frame document declares the deck's Liberation Sans faces; text is
-// measured only once they have loaded.
-const fonts = Promise.all([...document.fonts].map((face) => face.load()));
+// The frame document holds the files of the deck's sans family. Each one
+// the kit draws that family from is read first; the kit then declares their
+// faces, and text is measured only once they have loaded.
+const families = [deckFontFamily];
+const fonts = Promise.all(
+  deckFontFiles(families).map(
+    async (path) => [path, await deckFontBytes(document, path)] as const,
+  ),
+).then((files) => {
+  const held = new Map(files);
+  return installDeckFonts(
+    document,
+    {
+      kind: "bytes",
+      file: (path) => {
+        const bytes = held.get(path);
+        if (!bytes) throw new Error(`The frame read no deck font file ${path}`);
+        return bytes;
+      },
+    },
+    families,
+  );
+});
+// A drawing that waits for the fonts answers for their failure.
+fonts.catch(() => undefined);
 const drawer = createDiagramDrawer(document, mermaid, {
   clusterDb,
   createCommonLayoutRenderer,
@@ -57,14 +84,16 @@ async function draw({
     // The drawer says only that the text does not parse; parsing it again
     // with the same configuration yields Mermaid's error and its line. A
     // statement a text check refuses stands on a line the kit names.
+    // The drawer hands Mermaid the text as drawn, so the line is found in it.
+    const text = drawnText(body.mermaid);
     const line = result.ok
       ? null
       : result.fault.reason === "diagram_unparsable"
-        ? await mermaid.mermaidAPI.getDiagramFromText(body.mermaid).then(
+        ? await mermaid.mermaidAPI.getDiagramFromText(text).then(
             () => null,
-            (error: unknown) => diagramErrorLine(body.mermaid, error),
+            (error: unknown) => diagramErrorLine(text, error),
           )
-        : refusedStatementLine(body.mermaid, result.fault);
+        : refusedStatementLine(text, result.fault);
     return { request, result, line };
   } catch {
     return {
