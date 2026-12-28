@@ -6,7 +6,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button, FieldLabelText } from "../../../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextArea,
+} from "../../../shared/controls/controls";
 import { ListPaging } from "../../../shared/ListPaging";
 import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent";
 import { WorkbookInspectorFeatureCommandFocus } from "../../inspector/presentation/WorkbookInspectorCommandSubject";
@@ -336,7 +342,7 @@ export function TimelineSupersessionEditor({
         <>
           <label>
             <FieldLabelText>Reason for supersession</FieldLabelText>
-            <textarea
+            <TextArea
               ref={reasonInput}
               value={reason}
               aria-invalid={reason !== "" && normalized === null}
@@ -344,14 +350,7 @@ export function TimelineSupersessionEditor({
                 "reason",
                 target.recordId,
               )}
-              style={{
-                display: "block",
-                boxSizing: "border-box",
-                width: "100%",
-                font: "inherit",
-                color: "inherit",
-                background: "var(--ct-colors-surface-1)",
-              }}
+              style={fieldFillStyle}
               onChange={(event) => {
                 if (preparation.current) preparation.current.interacted = true;
                 setReason(event.target.value);
@@ -367,20 +366,14 @@ export function TimelineSupersessionEditor({
           ) : null}
           <label>
             <FieldLabelText>Replacement Timeline row (optional)</FieldLabelText>
-            <select
+            <Select
               ref={replacementSelect}
               value={selected?.recordId ?? ""}
               data-testid={timelineCaptureActionTestId(
                 "replacement",
                 target.recordId,
               )}
-              style={{
-                display: "block",
-                width: "100%",
-                font: "inherit",
-                color: "inherit",
-                background: "var(--ct-colors-surface-1)",
-              }}
+              style={fieldFillStyle}
               onChange={(event) => {
                 if (preparation.current) preparation.current.interacted = true;
                 setReplacement(
@@ -411,7 +404,7 @@ export function TimelineSupersessionEditor({
                     {row.captureState === "superseded" ? " (superseded)" : ""}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
           <p role="status">
             {candidates.state === "loading"

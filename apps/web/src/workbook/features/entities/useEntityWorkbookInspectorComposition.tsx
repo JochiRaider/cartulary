@@ -32,8 +32,10 @@ import {
   DisclosureSummary,
   FieldGroup,
   FieldLabelText,
+  fieldFillStyle,
   IconButton,
   InformationChip,
+  TextField,
 } from "../../../shared/controls/controls";
 import { Icon } from "../../../shared/controls/icons";
 import { countNoun } from "../../../shared/countNoun";
@@ -992,7 +994,7 @@ function EntityAliases(props: EntityDetailsProps) {
         row={props.selectedEntity.rawRow}
       />
       <div style={aliasAddRowStyle}>
-        <input
+        <TextField
           ref={(element) => {
             props.aliasInputRef.current = element;
             props.aliasEdit.controlRef.current = element;
@@ -1004,7 +1006,7 @@ function EntityAliases(props: EntityDetailsProps) {
           }
           aria-label="Alias text"
           maxLength={256}
-          style={inputStyle}
+          style={fieldFillStyle}
           value={props.aliasDraft}
           onChange={(event) => props.setAliasDraft(event.target.value)}
         />
@@ -1428,10 +1430,9 @@ function EntityMergePresentation({
           ) : null}
           <label style={labelStyle}>
             <FieldLabelText>Merge reason</FieldLabelText>
-            <input
+            <TextField
               data-testid={entityMergeControlTestId("reason")}
-              style={inputStyle}
-              type="text"
+              style={fieldFillStyle}
               value={reason}
               onChange={(event) => merge.commands.setReason(event.target.value)}
             />
@@ -1547,18 +1548,6 @@ const bodyStyle = {
   lineHeight: 1.5,
   color: "var(--ct-colors-ink-muted)",
 };
-const inputStyle = {
-  boxSizing: "border-box" as const,
-  display: "block",
-  minWidth: 0,
-  width: "100%",
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  border: "var(--ct-component-text-input-border)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  padding: "0.65rem 0.75rem",
-  font: "inherit",
-  color: "var(--ct-component-text-input-textColor)",
-};
 const mergeFieldsetStyle = {
   display: "grid",
   gap: "0.5rem",
@@ -1575,8 +1564,6 @@ const mergeActionsStyle = {
 const labelStyle = {
   display: "grid",
   gap: "0.4rem",
-  fontSize: "0.95rem",
-  color: "var(--ct-colors-ink-muted)",
 };
 const inspectorSectionStyle = {
   display: "grid",

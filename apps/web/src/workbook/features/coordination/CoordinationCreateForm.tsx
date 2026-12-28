@@ -8,10 +8,13 @@ import {
   Button,
   FieldGroup,
   FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextArea,
+  TextField,
 } from "../../../shared/controls/controls";
 import { WorkbookAuthoringReferenceControl } from "../../components/WorkbookAuthoringReferenceControl";
 import {
-  workbookFormInputStyle as fieldStyle,
   workbookFormFieldsStyle as groupStyle,
   workbookFormActionsStyle,
   workbookFormHeadingStyle,
@@ -162,12 +165,12 @@ export function CoordinationCreateForm({
                       {required ? " (required)" : ""}
                     </FieldLabelText>
                     {field.enumValues ? (
-                      <select
+                      <Select
                         data-create-required={required}
                         aria-required={required}
                         id={fieldId}
                         data-testid={genericCreateFieldTestId(key)}
-                        style={fieldStyle}
+                        style={fieldFillStyle}
                         value={value}
                         aria-invalid={!!error}
                         aria-describedby={
@@ -189,16 +192,16 @@ export function CoordinationCreateForm({
                             {v}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     ) : field.stringContractId === "multiline_body_v1" ||
                       key === "handoff.open_risk_refs" ? (
-                      <textarea
+                      <TextArea
                         data-create-required={required}
                         aria-required={required}
                         id={fieldId}
                         data-testid={genericCreateFieldTestId(key)}
                         rows={3}
-                        style={fieldStyle}
+                        style={fieldFillStyle}
                         value={value}
                         aria-invalid={!!error}
                         aria-describedby={
@@ -209,12 +212,12 @@ export function CoordinationCreateForm({
                         }
                       />
                     ) : (
-                      <input
+                      <TextField
                         data-create-required={required}
                         aria-required={required}
                         id={fieldId}
                         data-testid={genericCreateFieldTestId(key)}
-                        style={fieldStyle}
+                        style={fieldFillStyle}
                         value={value}
                         aria-invalid={!!error}
                         aria-describedby={

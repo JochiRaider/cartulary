@@ -495,9 +495,12 @@ ${root} .rb-canvas-notes {
   flex-direction: column;
 }
 
-/* Two lines while the slide has the analyst's attention; more while typing. */
+/* Two lines while the slide has the analyst's attention; more while typing.
+   The field's block padding is stated here because its height is computed
+   from it. */
 ${root} .rb-canvas-notes-text {
   min-block-size: 0;
+  padding-block: ${cssToken("--ct-spacing-xs")};
   block-size: calc(2lh + 2 * ${cssToken("--ct-spacing-xs")} + 2px);
   resize: none;
   transition: block-size 120ms ease-out;

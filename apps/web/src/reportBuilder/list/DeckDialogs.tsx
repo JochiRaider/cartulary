@@ -14,7 +14,14 @@ import {
   useState,
 } from "react";
 import type { DeckResource } from "../../services/reportCompositionClient";
-import { Button, FieldGroup, FieldLabel } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  FieldLabel,
+  Radio,
+  Select,
+  TextField,
+} from "../../shared/controls/controls";
 import { useBuilder } from "../builderContext";
 import { checkDeckTitle, randomIdSource } from "../model/deckEdits";
 import {
@@ -170,16 +177,14 @@ export function CreateDeckDialog({
           </h2>
           <div className="rb-deck-dialog__field">
             <FieldLabel htmlFor={`${id}-title`}>Title</FieldLabel>
-            <input
+            <TextField
               aria-describedby={problem === null ? undefined : problemId}
               aria-invalid={problem === null ? undefined : true}
-              className="rb-input"
               data-testid={reportBuilderTestId("deck-create-title")}
               id={`${id}-title`}
               onChange={(event) => setTitle(event.currentTarget.value)}
               readOnly={busy}
               ref={titleInput}
-              type="text"
               value={title}
             />
           </div>
@@ -187,13 +192,12 @@ export function CreateDeckDialog({
             <legend>Start with</legend>
             {startingPoints.map((point) => (
               <label key={point}>
-                <input
+                <Radio
                   checked={start === point}
                   data-testid={startTestIds[point]}
                   disabled={busy}
                   name={`${id}-start`}
                   onChange={() => setStart(point)}
-                  type="radio"
                   value={point}
                 />
                 {startLabels[point]}
@@ -202,8 +206,7 @@ export function CreateDeckDialog({
           </FieldGroup>
           <div className="rb-deck-dialog__field">
             <FieldLabel htmlFor={`${id}-starter`}>Starter</FieldLabel>
-            <select
-              className="rb-select"
+            <Select
               data-testid={reportBuilderTestId("deck-create-starter")}
               disabled={busy || start === "empty"}
               id={`${id}-starter`}
@@ -217,7 +220,7 @@ export function CreateDeckDialog({
                   {starterLabels[name]}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           {problem === null ? null : (
             <p className="rb-error" id={problemId} role="alert">

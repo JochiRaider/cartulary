@@ -1,14 +1,14 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
+import { type RefObject, useId, useLayoutEffect } from "react";
 import {
-  type CSSProperties,
-  type RefObject,
-  useId,
-  useLayoutEffect,
-} from "react";
-import { Button, FieldLabel } from "../../shared/controls/controls";
+  Button,
+  Checkbox,
+  FieldLabel,
+  fieldFillStyle,
+  TextArea,
+} from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
-import { workbookTypography } from "../components/workbookFormStyles";
 import { menuStyle } from "../components/workbookGridControlStyles";
 import type { WorkbookChromeMode } from "../layout/workbookResponsiveLayout";
 import {
@@ -124,7 +124,7 @@ export function WorkbookFindControl({
           <FieldLabel row="command" htmlFor={`${id}-input`}>
             Find in loaded rows
           </FieldLabel>
-          <textarea
+          <TextArea
             rows={1}
             ref={inputRef}
             id={`${id}-input`}
@@ -133,13 +133,7 @@ export function WorkbookFindControl({
             aria-describedby={`${id}-help ${id}-status`}
             value={snapshot.term}
             onChange={(event) => binding.changeTerm(event.currentTarget.value)}
-            style={{
-              ...findInputStyle,
-              boxSizing: "border-box",
-              resize: "vertical",
-              inlineSize: "100%",
-              minInlineSize: 0,
-            }}
+            style={{ ...fieldFillStyle, resize: "vertical" }}
           />
           <div
             style={{
@@ -150,8 +144,7 @@ export function WorkbookFindControl({
             }}
           >
             <label>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={snapshot.matchCase}
                 onChange={(event) =>
                   binding.changeCase(event.currentTarget.checked)
@@ -212,14 +205,3 @@ export function WorkbookFindControl({
     </div>
   );
 }
-
-// The term field sits among the Find commands and takes their box.
-const findInputStyle = {
-  ...workbookTypography("button"),
-  border: "1px solid transparent",
-  borderRadius: "var(--ct-component-button-quiet-rounded)",
-  background: "var(--ct-component-button-quiet-backgroundColor)",
-  color: "var(--ct-component-button-quiet-textColor)",
-  padding: "var(--ct-component-button-quiet-padding)",
-  minBlockSize: "var(--ct-component-button-quiet-minBlockSize)",
-} satisfies CSSProperties;

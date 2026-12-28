@@ -1,3 +1,4 @@
+import { cartularyChoiceAttributes } from "@cartulary/ui-contracts";
 import {
   type FocusEvent,
   type KeyboardEvent,
@@ -204,6 +205,7 @@ export function compileGridColumns<Row>({
           }
         >
           <input
+            {...cartularyChoiceAttributes("checkbox")}
             aria-label="Select all loaded records"
             checked={bulkSelection.allSelected}
             disabled={bulkSelection.selectableRecordCount === 0}
@@ -234,6 +236,7 @@ export function compileGridColumns<Row>({
             data-grid-field-key={gridSelectionColumnKey}
           >
             <input
+              {...cartularyChoiceAttributes("checkbox")}
               aria-label={presentation.label}
               aria-description={presentation.description}
               checked={bulkSelection.selectedRecordIds.has(

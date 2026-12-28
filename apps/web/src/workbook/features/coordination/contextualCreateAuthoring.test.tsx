@@ -380,11 +380,15 @@ describe("contextual Task and Decision authoring", () => {
     expect(screen.queryByDisplayValue("Retained")).toBeNull();
     act(() => owner.setAuthority(authority));
     expect(owner.getSnapshot().attachment).toBe(attachment);
-    expect(form().querySelector("fieldset")?.disabled).toBe(false);
+    expect(
+      form().querySelector("fieldset")?.getAttribute("aria-disabled"),
+    ).toBeNull();
     expect(document.activeElement).toBe(elsewhere);
     act(() => owner.suspend());
     act(() => owner.setAuthority({ ...authority, role: "viewer" }));
-    expect(form().querySelector("fieldset")?.disabled).toBe(true);
+    expect(
+      form().querySelector("fieldset")?.getAttribute("aria-disabled"),
+    ).toBe("true");
     expect(document.activeElement).toBe(elsewhere);
     // Resuming a detached draft is an explicit open, so focus follows it.
     act(() => owner.setAuthority(authority));
@@ -891,7 +895,9 @@ describe("contextual Task and Decision authoring", () => {
     fireEvent.click(screen.getByRole("button", { name: `Choose ${label}` }));
     await waitFor(() =>
       expect(
-        screen.getByRole("group", { name: label }).hasAttribute("disabled"),
+        screen
+          .getByRole("group", { name: label })
+          .hasAttribute("aria-disabled"),
       ).toBe(false),
     );
     expect(
@@ -1001,7 +1007,11 @@ describe("contextual Task and Decision authoring", () => {
       );
       expect(owner.getSnapshot().needsReview).toBe(true);
       act(() => owner.setAuthority({ ...authority, role: "viewer" }));
-      expect(rendered.container.querySelector("fieldset")?.disabled).toBe(true);
+      expect(
+        rendered.container
+          .querySelector("fieldset")
+          ?.getAttribute("aria-disabled"),
+      ).toBe("true");
       expect(owner.getSnapshot().draft?.values[input]).toBe(
         "Retained analyst input",
       );

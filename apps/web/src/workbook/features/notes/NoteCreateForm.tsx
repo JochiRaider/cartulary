@@ -7,9 +7,11 @@ import {
   Button,
   FieldGroup,
   FieldLabelText,
+  fieldFillStyle,
+  TextArea,
+  TextField,
 } from "../../../shared/controls/controls";
 import {
-  workbookFormInputStyle as fieldStyle,
   workbookFormActionsStyle,
   workbookFormFieldStackStyle,
   workbookFormFieldsStyle,
@@ -113,7 +115,7 @@ export function NoteCreateForm({
           >
             <FieldLabelText>{label}</FieldLabelText>
             {field === "note.title" ? (
-              <input
+              <TextField
                 ref={title}
                 id={`${id}-input-${field}`}
                 aria-label={label}
@@ -126,10 +128,10 @@ export function NoteCreateForm({
                 onChange={(event) =>
                   owner.update(field, event.currentTarget.value)
                 }
-                style={fieldStyle}
+                style={fieldFillStyle}
               />
             ) : (
-              <textarea
+              <TextArea
                 id={`${id}-input-${field}`}
                 aria-label={label}
                 data-testid={genericCreateFieldTestId(field)}
@@ -142,7 +144,7 @@ export function NoteCreateForm({
                 onChange={(event) =>
                   owner.update(field, event.currentTarget.value)
                 }
-                style={fieldStyle}
+                style={fieldFillStyle}
               />
             )}
             {state.errors[field] ? (

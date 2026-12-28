@@ -11,15 +11,16 @@ import type { NetworkFlowTable } from "../services/networkFlowContractAdapter";
 import { networkFlowQueryMetadata } from "../services/networkFlowContractAdapter";
 import {
   Button,
+  Checkbox,
   DisclosureSummary,
   FieldGroup,
+  Radio,
+  Select,
+  TextField,
 } from "../shared/controls/controls";
 import {
   NetworkFlowActionGroup,
-  NetworkFlowChoice,
   NetworkFlowField,
-  NetworkFlowSelect,
-  NetworkFlowTextInput,
 } from "./NetworkFlowControls";
 import {
   networkFlowColumnLabel,
@@ -241,7 +242,7 @@ export function NetworkFlowAcceptedQueryControls({
               }
             >
               {basic.slot === "endpoint" ? (
-                <NetworkFlowSelect
+                <Select
                   aria-label="Endpoint IP operator"
                   value={entry?.op ?? "eq"}
                   onChange={(e) => {
@@ -252,9 +253,9 @@ export function NetworkFlowAcceptedQueryControls({
                 >
                   <option value="eq">equals</option>
                   <option value="cidr_contains">in CIDR</option>
-                </NetworkFlowSelect>
+                </Select>
               ) : null}
-              <NetworkFlowTextInput
+              <TextField
                 id={"network-flow-query-" + basic.id}
                 aria-label={
                   basic.slot === "endpoint" ? "Endpoint IP value" : undefined
@@ -518,7 +519,7 @@ function PredicateEditor({
   return (
     <div className="network-flow-predicate-editor">
       <NetworkFlowField htmlFor={entry.id + "-field"} label="Field">
-        <NetworkFlowSelect
+        <Select
           id={entry.id + "-field"}
           value={entry.field}
           onChange={(e) => {
@@ -545,7 +546,7 @@ function PredicateEditor({
               {networkFlowColumnLabel(c.label_key)}
             </option>
           ))}
-        </NetworkFlowSelect>
+        </Select>
       </NetworkFlowField>
       <NetworkFlowField
         htmlFor={entry.id + "-op"}
@@ -553,7 +554,7 @@ function PredicateEditor({
         errorId={entry.id + "-op-error"}
         error={error("op")}
       >
-        <NetworkFlowSelect
+        <Select
           id={entry.id + "-op"}
           value={entry.op}
           aria-invalid={!!error("op")}
@@ -568,7 +569,7 @@ function PredicateEditor({
               {op === "range" ? "range" : op}
             </option>
           ))}
-        </NetworkFlowSelect>
+        </Select>
       </NetworkFlowField>
       <PredicateInput
         input={entry.input}
@@ -653,7 +654,7 @@ function QueryText({
       error={error}
       errorId={id + "-error"}
     >
-      <NetworkFlowTextInput
+      <TextField
         id={id}
         value={value}
         aria-invalid={!!error}
@@ -698,7 +699,7 @@ function QueryList({
               error={error("member-" + index)}
               errorId={id + "-" + index + "-error"}
             >
-              <NetworkFlowSelect
+              <Select
                 id={id + "-" + index}
                 value={member}
                 aria-invalid={!!error("member-" + index)}
@@ -721,7 +722,7 @@ function QueryList({
                     {c}
                   </option>
                 ))}
-              </NetworkFlowSelect>
+              </Select>
             </NetworkFlowField>
           ) : (
             <QueryText
@@ -930,9 +931,8 @@ export function NetworkFlowGraphQueryControls({
           ["active_table", "selected_tables", "all_active_tables"] as const
         ).map((mode) => (
           <label key={mode} htmlFor={"graph-scope-" + mode}>
-            <NetworkFlowChoice
+            <Radio
               id={"graph-scope-" + mode}
-              type="radio"
               name="network-flow-graph-scope"
               checked={draft.scopeMode === mode}
               aria-invalid={!!scopeError}
@@ -967,7 +967,7 @@ export function NetworkFlowGraphQueryControls({
               ),
             ].map((id) => (
               <label key={id} htmlFor={"graph-table-" + id}>
-                <NetworkFlowChoice
+                <Checkbox
                   id={"graph-table-" + id}
                   checked={draft.selectedTableIds.includes(id)}
                   onChange={(e) =>
@@ -990,9 +990,8 @@ export function NetworkFlowGraphQueryControls({
       <FieldGroup frame="bounded">
         <legend>Aggregation (Apply to query)</legend>
         <label htmlFor="graph-aggregation-default">
-          <NetworkFlowChoice
+          <Radio
             id="graph-aggregation-default"
-            type="radio"
             name="network-flow-aggregation"
             checked={draft.aggregation.mode === "default_flow_edge_v1"}
             onChange={() =>
@@ -1002,9 +1001,8 @@ export function NetworkFlowGraphQueryControls({
           Default flow edges
         </label>
         <label htmlFor="graph-aggregation-temporal">
-          <NetworkFlowChoice
+          <Radio
             id="graph-aggregation-temporal"
-            type="radio"
             name="network-flow-aggregation"
             checked={draft.aggregation.mode === "time_bucket_v1"}
             onChange={() =>
@@ -1018,7 +1016,7 @@ export function NetworkFlowGraphQueryControls({
             htmlFor="network-flow-bucket-width"
             label="Bucket width"
           >
-            <NetworkFlowSelect
+            <Select
               id="network-flow-bucket-width"
               value={draft.aggregation.bucket_width_seconds}
               onChange={(e) => {
@@ -1044,7 +1042,7 @@ export function NetworkFlowGraphQueryControls({
                             : "1 day"}
                 </option>
               ))}
-            </NetworkFlowSelect>
+            </Select>
           </NetworkFlowField>
         ) : null}
       </FieldGroup>

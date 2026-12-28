@@ -3,6 +3,7 @@ import {
   type ViewContract,
 } from "@cartulary/view-contracts";
 import { type ComponentProps, useContext, useSyncExternalStore } from "react";
+import { TextArea } from "../../../shared/controls/controls";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import { WorkbookAuthoringReferenceControl } from "../../components/WorkbookAuthoringReferenceControl";
 import { WorkbookReferenceContext } from "../../components/WorkbookReferenceControl";
@@ -50,8 +51,11 @@ export function OrdinaryCreateControl({
       : []);
   if (!owner.canAuthor())
     return (
-      <textarea
+      <TextArea
         aria-label={props.ariaLabel ?? `${props.field.label} retained draft`}
+        // The retained draft stands in a grid cell or in an inspector row
+        // and takes the box of either.
+        box="content"
         data-testid={props.testId}
         readOnly
         rows={1}

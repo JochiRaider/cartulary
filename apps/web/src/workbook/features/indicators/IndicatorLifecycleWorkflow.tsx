@@ -13,6 +13,10 @@ import {
   Button,
   FieldGroup,
   FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextArea,
+  TextField,
 } from "../../../shared/controls/controls";
 import { RecordTimestamp } from "../../../shared/listTimestamp";
 import {
@@ -21,7 +25,6 @@ import {
 } from "../../adapters/indicatorLifecycleProtocol";
 import {
   workbookFormFieldStackStyle as lifecycleField,
-  workbookFormInputStyle as lifecycleInput,
   workbookFormFieldsStyle as lifecycleStack,
   workbookFormPreservedTextStyle as lifecycleText,
 } from "../../components/workbookFormStyles";
@@ -197,8 +200,8 @@ function LifecycleContent({
             <legend>Append an interval for {subject.label}</legend>
             <label style={lifecycleField}>
               <FieldLabelText>State</FieldLabelText>
-              <select
-                style={lifecycleInput}
+              <Select
+                style={fieldFillStyle}
                 value={draft.values.state}
                 onChange={(event) =>
                   update({ ...draft.values, state: event.target.value })
@@ -211,7 +214,7 @@ function LifecycleContent({
                       : state.charAt(0).toUpperCase() + state.slice(1)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             {(
               [
@@ -236,9 +239,9 @@ function LifecycleContent({
                   >
                     <FieldLabelText>{label}</FieldLabelText>
                     {type === "textarea" ? (
-                      <textarea
+                      <TextArea
                         id={`${id}-${field}-input`}
-                        style={lifecycleInput}
+                        style={fieldFillStyle}
                         value={draft.values[field]}
                         aria-invalid={!!error}
                         aria-describedby={error ? errorId : undefined}
@@ -250,9 +253,9 @@ function LifecycleContent({
                         }
                       />
                     ) : (
-                      <input
+                      <TextField
                         id={`${id}-${field}-input`}
-                        style={lifecycleInput}
+                        style={fieldFillStyle}
                         type={type}
                         step={type === "datetime-local" ? "any" : undefined}
                         value={draft.values[field]}

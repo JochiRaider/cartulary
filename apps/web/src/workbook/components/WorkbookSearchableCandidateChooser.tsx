@@ -1,10 +1,12 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
 import { type CSSProperties, useEffect, useId, useState } from "react";
-import { FieldLabel, MenuItem } from "../../shared/controls/controls";
 import {
-  workbookFormInputStyle,
-  workbookTypography,
-} from "./workbookFormStyles";
+  FieldLabel,
+  fieldFillStyle,
+  MenuItem,
+  TextField,
+} from "../../shared/controls/controls";
+import { workbookTypography } from "./workbookFormStyles";
 
 /**
  * Controlled discovery presentation; requests, selection and authority stay
@@ -61,7 +63,7 @@ export function WorkbookSearchableCandidateChooser({
   return (
     <div>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <input
+      <TextField
         id={id}
         role="combobox"
         aria-autocomplete="list"
@@ -76,7 +78,7 @@ export function WorkbookSearchableCandidateChooser({
         autoComplete="off"
         disabled={disabled}
         data-testid={testId}
-        style={{ ...workbookFormInputStyle, inlineSize: "100%" }}
+        style={fieldFillStyle}
         value={search}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}

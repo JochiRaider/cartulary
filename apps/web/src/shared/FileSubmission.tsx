@@ -1,4 +1,3 @@
-import { cartularyFileChooserAttribute } from "@cartulary/ui-contracts";
 import {
   type CSSProperties,
   type RefObject,
@@ -6,7 +5,7 @@ import {
   useLayoutEffect,
   useState,
 } from "react";
-import { FieldLabel } from "./controls/controls";
+import { FieldLabel, FileInput } from "./controls/controls";
 
 /**
  * Choosing a file for a form whose command sends it (Design §12.5).
@@ -90,11 +89,9 @@ export function FileChooser({
     <div style={{ ...fieldStyle, ...style }}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <div style={chooserRowStyle}>
-        <input
-          {...{ [cartularyFileChooserAttribute]: "" }}
+        <FileInput
           id={id}
           ref={chooser}
-          type="file"
           accept={accept}
           disabled={disabled}
           data-testid={testId}

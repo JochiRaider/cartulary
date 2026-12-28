@@ -160,7 +160,7 @@ ${root} .rb-deck-title > [data-ct-control] {
   text-overflow: ellipsis;
 }
 
-${root} .rb-deck-title > .rb-input {
+${root} .rb-deck-title > [data-ct-field] {
   inline-size: 100%;
 }
 

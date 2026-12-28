@@ -1,6 +1,6 @@
 import { gridGroupingSelectTestId } from "@cartulary/ui-contracts";
 import { type RefObject, useEffect, useRef } from "react";
-import { FieldLabelText } from "../../shared/controls/controls";
+import { FieldLabelText, Select } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import {
   parseDeclaredGroupField,
@@ -8,10 +8,7 @@ import {
   type WorkbookGridQueryControlProjection,
 } from "../models/workbookGridQueryControls";
 import { visuallyHiddenStyle } from "../utils/workbookStyles";
-import {
-  immutableControlLabelStyle,
-  selectStyle,
-} from "./workbookGridControlStyles";
+import { immutableControlLabelStyle } from "./workbookGridControlStyles";
 
 export function WorkbookGroupControl({
   groupUnapplied,
@@ -59,7 +56,7 @@ export function WorkbookGroupControl({
       <FieldLabelText row="command" style={immutableControlLabelStyle}>
         Group:
       </FieldLabelText>
-      <select
+      <Select
         ref={triggerRef}
         aria-describedby={groupUnapplied ? statusId : undefined}
         aria-label="Group rows"
@@ -99,7 +96,7 @@ export function WorkbookGroupControl({
             {option.label}
           </option>
         ))}
-      </select>
+      </Select>
       {groupUnapplied ? (
         <span id={statusId} role="status" style={groupUnappliedStyle}>
           Unapplied
@@ -122,7 +119,6 @@ export function WorkbookGroupControl({
 // a set width cannot say both sizes: a basis takes the options' own width
 // where that is smaller, and a width is also the least size.
 const groupSelectStyle = {
-  ...selectStyle,
   inlineSize: "100%",
   minInlineSize: 0,
 };

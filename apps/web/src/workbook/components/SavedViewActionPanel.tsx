@@ -18,7 +18,10 @@ import { type RefObject, useRef, useState, useSyncExternalStore } from "react";
 import {
   Button,
   FieldLabelText,
+  fieldFillStyle,
   IconButton,
+  Select,
+  TextField,
 } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
@@ -221,16 +224,15 @@ export function SavedViewActionPanel({
               : `Saved view: ${selectedSavedView.display_name}`}
           </strong>
           <section aria-label="Saved view configuration" style={sectionStyle}>
-            <label style={panelLabelStyle}>
+            <label style={panelFieldStyle}>
               <FieldLabelText>Name</FieldLabelText>
-              <input
+              <TextField
                 ref={registerControl("name")}
                 aria-label="Saved view name"
                 aria-invalid={validation ? true : undefined}
                 aria-describedby={validation ? validationId : undefined}
                 data-testid={savedViewNameInputTestId(activeViewSchemaId)}
-                style={inputStyle}
-                type="text"
+                style={fieldFillStyle}
                 value={control.displayName}
                 onChange={(event) => {
                   dispatch({
@@ -246,13 +248,13 @@ export function SavedViewActionPanel({
                 {validation}
               </p>
             ) : null}
-            <label style={panelLabelStyle}>
+            <label style={panelFieldStyle}>
               <FieldLabelText>Scope</FieldLabelText>
-              <select
+              <Select
                 ref={registerControl("scope")}
                 aria-label="Saved view scope"
                 data-testid={savedViewScopeSelectTestId(activeViewSchemaId)}
-                style={inputStyle}
+                style={fieldFillStyle}
                 value={control.scope}
                 onChange={(event) => {
                   const scope = parseSavedViewEditableScope(
@@ -268,7 +270,7 @@ export function SavedViewActionPanel({
               >
                 <option value="private">Private</option>
                 <option value="shared">Shared</option>
-              </select>
+              </Select>
             </label>
           </section>
           <section aria-label="Save as new view" style={sectionStyle}>
@@ -466,19 +468,6 @@ export function SavedViewActionPanel({
     </div>
   );
 }
-
-const inputStyle = {
-  boxSizing: "border-box" as const,
-  display: "block",
-  minWidth: 0,
-  width: "100%",
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  border: "var(--ct-component-text-input-border)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  padding: "var(--ct-component-text-input-padding)",
-  font: "inherit",
-  color: "var(--ct-component-text-input-textColor)",
-};
 const actionPanelFrameStyle = {
   position: "relative" as const,
   display: "inline-flex",
@@ -514,10 +503,14 @@ const dangerSectionStyle = {
   borderBlockStart: "var(--ct-border-hairline)",
   paddingBlockStart: "var(--ct-spacing-xs)",
 };
-const panelLabelStyle = {
+// Layout only: a field under its name. The control layer types both.
+const panelFieldStyle = {
   margin: 0,
   display: "grid",
   gap: "var(--ct-spacing-xs)",
+};
+const panelLabelStyle = {
+  ...panelFieldStyle,
   color: "var(--ct-colors-ink-muted)",
   fontSize: "0.82rem",
 };

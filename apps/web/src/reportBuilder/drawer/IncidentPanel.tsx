@@ -1,4 +1,10 @@
-import { Button, FieldLabel } from "../../shared/controls/controls";
+import {
+  Button,
+  Checkbox,
+  FieldLabel,
+  Select,
+  TextField,
+} from "../../shared/controls/controls";
 import { countNoun } from "../../shared/countNoun";
 import { ListAppend } from "../../shared/ListAppend";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
@@ -185,8 +191,7 @@ export function IncidentPanel({
           <FieldLabel htmlFor={kindId} row="command">
             Find
           </FieldLabel>
-          <select
-            className="rb-select"
+          <Select
             data-testid={reportBuilderTestId("incident-kind")}
             id={kindId}
             value={kind}
@@ -199,11 +204,11 @@ export function IncidentPanel({
                 {panelKindNames[each]}
               </option>
             ))}
-          </select>
+          </Select>
         </span>
-        <input
+        <TextField
           aria-label={`Search ${panelKindNames[kind].toLowerCase()}`}
-          className="rb-input rb-incident-search"
+          className="rb-incident-search"
           data-testid={reportBuilderTestId("incident-search")}
           id={searchId}
           placeholder="Search"
@@ -523,13 +528,12 @@ function RecordRow({
   return (
     <>
       {selection !== null ? (
-        <input
+        <Checkbox
           aria-disabled={full ? true : undefined}
           aria-label={`Select ${name} for a map`}
           checked={checked}
           className="rb-record-check"
           data-testid={reportBuilderRecordTestId(record.recordId, "select")}
-          type="checkbox"
           onChange={() => selection.toggle(record.recordId)}
         />
       ) : null}

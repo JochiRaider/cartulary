@@ -1,8 +1,14 @@
 import { assessmentCreateControlTestId } from "@cartulary/ui-contracts";
 import type { ViewContract } from "@cartulary/view-contracts";
-import { Button, FieldLabelText } from "../../../shared/controls/controls";
 import {
-  workbookFormInputStyle as inputStyle,
+  Button,
+  FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextArea,
+  TextField,
+} from "../../../shared/controls/controls";
+import {
   workbookFormFieldStackStyle as labelStyle,
   workbookFormActionsStyle,
 } from "../../components/workbookFormStyles";
@@ -90,10 +96,10 @@ export function AssessmentAuthoringContent({
       </p>
       <label style={labelStyle}>
         <FieldLabelText>Subject type</FieldLabelText>
-        <select
+        <Select
           data-testid={assessmentCreateControlTestId("subject-type")}
           disabled={isSubmitting || !canCreate}
-          style={selectStyle}
+          style={fieldFillStyle}
           value={draft.subjectType}
           onChange={(event) => {
             const subjectType =
@@ -114,7 +120,7 @@ export function AssessmentAuthoringContent({
               {value}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <AssessmentSubjectPicker
         key={draft.subjectType}
@@ -126,10 +132,10 @@ export function AssessmentAuthoringContent({
       />
       <label style={labelStyle}>
         <FieldLabelText>State</FieldLabelText>
-        <select
+        <Select
           data-testid={assessmentCreateControlTestId("state")}
           disabled={isSubmitting || !canCreate}
-          style={selectStyle}
+          style={fieldFillStyle}
           value={draft.assessmentState}
           onChange={(event) =>
             creation.commands.updateDraft((current) => ({
@@ -143,14 +149,14 @@ export function AssessmentAuthoringContent({
               {value}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label style={labelStyle}>
         <FieldLabelText>Confidence</FieldLabelText>
-        <select
+        <Select
           data-testid={assessmentCreateControlTestId("confidence-band")}
           disabled={isSubmitting || !canCreate}
-          style={selectStyle}
+          style={fieldFillStyle}
           value={draft.confidenceBand}
           onChange={(event) => {
             const confidenceBand = isAssessmentConfidenceBand(
@@ -169,11 +175,11 @@ export function AssessmentAuthoringContent({
               {value}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label style={labelStyle}>
         <FieldLabelText>Rationale</FieldLabelText>
-        <textarea
+        <TextArea
           aria-invalid={!!creation.snapshot.errors.rationale}
           aria-describedby={
             creation.snapshot.errors.rationale
@@ -200,7 +206,7 @@ export function AssessmentAuthoringContent({
       </label>
       <label style={labelStyle}>
         <FieldLabelText>Assessed</FieldLabelText>
-        <input
+        <TextField
           aria-invalid={!!creation.snapshot.errors.assessedAt}
           aria-describedby={
             creation.snapshot.errors.assessedAt
@@ -210,8 +216,7 @@ export function AssessmentAuthoringContent({
           data-testid={assessmentCreateControlTestId("assessed-at")}
           disabled={isSubmitting || !canCreate}
           placeholder="RFC3339 timestamp"
-          style={inputStyle}
-          type="text"
+          style={fieldFillStyle}
           value={draft.assessedAt}
           onChange={(event) =>
             creation.commands.updateDraft((current) => ({
@@ -259,5 +264,4 @@ export function AssessmentAuthoringContent({
   );
 }
 
-const textareaStyle = { ...inputStyle, resize: "vertical" as const };
-const selectStyle = { ...inputStyle, appearance: "auto" as const };
+const textareaStyle = { ...fieldFillStyle, resize: "vertical" as const };

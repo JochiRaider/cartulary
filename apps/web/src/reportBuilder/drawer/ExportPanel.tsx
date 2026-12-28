@@ -25,7 +25,12 @@ import type {
   DeckExportPages,
 } from "../../services/reportCompositionClient";
 import { TabFileURLs } from "../../services/storedFileContent";
-import { Button, ButtonLink, FieldGroup } from "../../shared/controls/controls";
+import {
+  Button,
+  ButtonLink,
+  FieldGroup,
+  Radio,
+} from "../../shared/controls/controls";
 import { countNoun } from "../../shared/countNoun";
 import { ListAppend } from "../../shared/ListAppend";
 import { ListTimestamp, listTimestamp } from "../../shared/listTimestamp";
@@ -660,8 +665,7 @@ function ExportControls({
         <legend>Pages</legend>
         {(["slides", "steps"] as const).map((choice) => (
           <label key={choice}>
-            <input
-              type="radio"
+            <Radio
               name="report-builder-export-pages"
               checked={pages === choice}
               onChange={() => onPages(choice)}

@@ -19,13 +19,14 @@ import {
   Button,
   FieldGroup,
   FieldLabelText,
+  fieldFillStyle,
+  Select,
 } from "../../../shared/controls/controls";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import {
   workbookFormFieldStackStyle,
   workbookFormFieldsStyle,
   workbookFormHeadingStyle,
-  workbookFormInputStyle,
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
 import type { GenericSurfaceMutationController } from "../../hooks/useGenericSurfaceMutationController";
@@ -283,12 +284,12 @@ function GenericDetails(props: GenericDetailsProps) {
           <FieldGroup style={editRowStyle}>
             {field?.writeKind === "action_payload" &&
             genericCollectionSupportsRemove(field.fieldKey) ? (
-              <select
+              <Select
                 aria-label="Collection edit action"
                 data-testid={genericEditActionSelectTestId(
                   props.contract.viewSchemaId,
                 )}
-                style={selectStyle}
+                style={fieldFillStyle}
                 value={props.collectionMode}
                 onChange={(event) => {
                   props.setCollectionMode(
@@ -298,7 +299,7 @@ function GenericDetails(props: GenericDetailsProps) {
               >
                 <option value="add">Add</option>
                 <option value="remove">Remove</option>
-              </select>
+              </Select>
             ) : null}
             {field ? (
               <WorkbookInspectorEditControl
@@ -375,4 +376,3 @@ const draftInspectorFieldsStyle = {
   alignItems: "end",
 };
 const labelStyle = workbookFormFieldStackStyle;
-const selectStyle = { ...workbookFormInputStyle, appearance: "auto" as const };

@@ -6,10 +6,15 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Button, FieldLabelText } from "../../../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextArea,
+} from "../../../shared/controls/controls";
 import { ListAppend } from "../../../shared/ListAppend";
 import {
-  workbookFormInputStyle as inputStyle,
   workbookFormFieldsStyle as sectionStyle,
   workbookFormHeadingStyle,
 } from "../../components/workbookFormStyles";
@@ -201,11 +206,11 @@ export function DecisionSupersessionEditor({
       {targetProblem ? <p role="status">{targetProblem}</p> : null}
       <label>
         <FieldLabelText>Superseding Decision</FieldLabelText>
-        <select
+        <Select
           aria-label="Superseding Decision"
           data-testid={decisionSupersessionTestId("replacement")}
           value={replacementId}
-          style={inputStyle}
+          style={fieldFillStyle}
           onChange={(event) => {
             invalidateInputs();
             selectReplacement(event.target.value);
@@ -234,7 +239,7 @@ export function DecisionSupersessionEditor({
               </option>
             );
           })}
-        </select>
+        </Select>
       </label>
       <p role="status">
         {candidates.state === "loading"
@@ -283,13 +288,13 @@ export function DecisionSupersessionEditor({
       ) : null}
       <label>
         <FieldLabelText>Reason (required)</FieldLabelText>
-        <textarea
+        <TextArea
           ref={reasonElement}
           aria-label="Decision supersession reason"
           data-testid={decisionSupersessionTestId("reason")}
           aria-invalid={reason !== "" && normalized === null}
           value={reason}
-          style={inputStyle}
+          style={fieldFillStyle}
           onChange={(event) => {
             invalidateInputs();
             setReason(event.target.value);

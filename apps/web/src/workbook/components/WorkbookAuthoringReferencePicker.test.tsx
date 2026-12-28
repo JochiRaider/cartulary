@@ -1169,10 +1169,11 @@ describe("authoring candidate presentation", () => {
     });
     remove.focus();
     fireEvent.click(remove);
-    expect(screen.getByRole("group", { name: "Records" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    expect(
+      screen
+        .getByRole("group", { name: "Records" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
     expect(document.activeElement).toBe(
       screen.getByRole("group", { name: "Records selected references" }),
     );

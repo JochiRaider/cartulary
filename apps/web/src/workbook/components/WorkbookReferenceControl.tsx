@@ -3,6 +3,7 @@ import {
   type ReferenceFieldContract,
 } from "@cartulary/view-contracts";
 import {
+  type CSSProperties,
   createContext,
   type RefCallback,
   useContext,
@@ -18,6 +19,10 @@ import {
   Button,
   FieldGroup,
   FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextArea,
+  TextField,
 } from "../../shared/controls/controls";
 import { countNoun } from "../../shared/countNoun";
 import { ListPaging } from "../../shared/ListPaging";
@@ -228,30 +233,18 @@ export function WorkbookReferenceControl(props: Props) {
     onChange: (
       event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
     ) => props.onChange(event.currentTarget.value),
-    style: props.compact
-      ? {
-          ...fieldStyle,
-          position: "absolute" as const,
-          inset: 0,
-          height: "100%",
-          padding: "var(--cartulary-grid-cell-padding)",
-          paddingInlineEnd: "2.5em",
-          border: "none",
-          background: "transparent",
-        }
-      : fieldStyle,
+    // In a grid cell the control takes the cell's box (Design §12.1);
+    // elsewhere it is a field of the layer.
+    ...(props.compact
+      ? ({ box: "content", style: compactInputStyle } as const)
+      : ({ box: "field", style: fieldFillStyle } as const)),
   };
   return (
     <div style={{ minWidth: 0 }}>
       {props.field.kind === "direct" ? (
-        <input
-          {...inputProps}
-          type="text"
-          autoComplete="off"
-          spellCheck={false}
-        />
+        <TextField {...inputProps} autoComplete="off" spellCheck={false} />
       ) : (
-        <textarea {...inputProps} rows={2} />
+        <TextArea {...inputProps} rows={2} />
       )}
       <Button
         ref={trigger}
@@ -453,9 +446,9 @@ function ReferencePicker(
       {controller.surfaces().length > 1 ? (
         <label>
           <FieldLabelText>Reference surface</FieldLabelText>
-          <select
+          <Select
             aria-label="Reference surface"
-            style={fieldStyle}
+            style={fieldFillStyle}
             value={snapshot.surface ?? ""}
             onChange={(event) =>
               void controller.replace(event.currentTarget.value)
@@ -466,7 +459,7 @@ function ReferencePicker(
                 {getViewContract(view)?.title ?? view}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : null}
       {surface ? (
@@ -513,12 +506,12 @@ function ReferencePicker(
           ) : (
             <label>
               <FieldLabelText>{props.label}</FieldLabelText>
-              <select
+              <Select
                 ref={(element) => {
                   selector.current = element;
                 }}
                 aria-label={`${props.label} candidates`}
-                style={fieldStyle}
+                style={fieldFillStyle}
                 disabled={!snapshot.page.candidates.length}
                 size={Math.min(6, Math.max(2, snapshot.page.candidates.length))}
                 value={
@@ -543,7 +536,7 @@ function ReferencePicker(
                     {item.displayText} ({item.identity.id})
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           <p role="status">
@@ -654,12 +647,17 @@ function ReferencePicker(
     </div>
   );
 }
-const fieldStyle = {
+const compactInputStyle = {
+  boxSizing: "border-box",
+  position: "absolute",
+  inset: 0,
   width: "100%",
   minWidth: 0,
-  boxSizing: "border-box",
+  height: "100%",
+  padding: "var(--cartulary-grid-cell-padding)",
+  paddingInlineEnd: "2.5em",
+  border: "none",
+  background: "transparent",
   font: "inherit",
   color: "var(--ct-component-text-input-textColor)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  border: "var(--ct-component-text-input-border)",
-} as const;
+} satisfies CSSProperties;

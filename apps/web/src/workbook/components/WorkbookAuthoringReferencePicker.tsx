@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button, FieldLabelText } from "../../shared/controls/controls";
+import { Button, FieldLabelText, Select } from "../../shared/controls/controls";
 import { useWorkbookAuthoringInventory } from "../hooks/useWorkbookAuthoringInventory";
 import {
   candidatePagePending,
@@ -167,7 +167,7 @@ export function WorkbookAuthoringReferencePicker(
           <FieldLabelText>
             {props.surfaceLabel ?? "Reference surface"}
           </FieldLabelText>
-          <select
+          <Select
             aria-label={props.surfaceLabel ?? "Reference surface"}
             style={inputStyle}
             value={view ?? ""}
@@ -187,7 +187,7 @@ export function WorkbookAuthoringReferencePicker(
                 {getViewContract(id)?.title ?? id}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : null}
       {!inventory.membershipOnly &&

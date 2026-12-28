@@ -215,25 +215,9 @@ export function WorkbookRecoveryPanel({
           focus.current = event.target as HTMLElement;
         }}
         onBlurCapture={(event) => {
-          // Keep a live focus anchor when an invoked action disables itself.
-          if (
-            (!event.relatedTarget || event.relatedTarget === document.body) &&
-            event.target instanceof HTMLElement &&
-            event.target.matches(":disabled")
-          ) {
-            const retired = event.target;
-            // Let the detail owner select its own successor during this commit.
-            // The shell repairs only focus still stranded on the document.
-            queueMicrotask(() => {
-              if (
-                navigation.getSnapshot().open &&
-                focus.current === retired &&
-                document.activeElement === document.body
-              )
-                heading.current?.focus({ preventScroll: true });
-            });
-            return;
-          }
+          // No control here is natively disabled while it holds focus: the
+          // control layer keeps it focusable until focus departs. So a blur
+          // never comes from an action that disabled itself.
           if (
             event.relatedTarget &&
             event.relatedTarget !== document.body &&

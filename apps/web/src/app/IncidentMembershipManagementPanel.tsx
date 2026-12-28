@@ -19,7 +19,13 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { Button, FieldLabelText } from "../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextField,
+} from "../shared/controls/controls";
 import { countNoun } from "../shared/countNoun";
 import { ListPaging } from "../shared/ListPaging";
 import { ListTimestamp } from "../shared/listTimestamp";
@@ -60,11 +66,6 @@ export function IncidentMembershipManagementFeature({
     />
   );
 }
-const css = `
-[data-membership-management] :is(input,select,button):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-spacing-xs); }
-[data-membership-management] :is(input,select) { font: inherit; max-inline-size: 100%; }
-[data-membership-management] :is(input,select) { box-sizing: border-box; min-inline-size: 0; inline-size: 100%; }
-`;
 const stack: CSSProperties = {
   display: "grid",
   gap: "var(--ct-spacing-md)",
@@ -89,13 +90,6 @@ const text: CSSProperties = { margin: 0, overflowWrap: "anywhere" };
 const muted: CSSProperties = { ...text, color: "var(--ct-colors-ink-muted)" };
 const focusLost = () =>
   document.activeElement === document.body || document.activeElement === null;
-const inputStyle: CSSProperties = {
-  padding: "var(--ct-component-text-input-padding)",
-  border: "var(--ct-component-text-input-border)",
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  color: "var(--ct-component-text-input-textColor)",
-};
 export function IncidentMembershipManagementPanel({
   controller,
   density = "default",
@@ -245,7 +239,6 @@ export function IncidentMembershipManagementPanel({
         focusedInList.current = list.current?.contains(event.target) === true;
       }}
     >
-      <style>{css}</style>
       <header style={actions}>
         <h3 ref={heading} tabIndex={-1} style={text}>
           Incident memberships
@@ -503,13 +496,12 @@ function MembershipEditorForm({
       {editor.kind === "add" ? (
         <label style={stack}>
           <FieldLabelText>User email</FieldLabelText>
-          <input
-            type="text"
+          <TextField
             inputMode="email"
             autoComplete="off"
             spellCheck={false}
             data-testid={incidentMembershipEmailInputTestId()}
-            style={inputStyle}
+            style={fieldFillStyle}
             value={editor.email}
             aria-invalid={state.fieldError ? true : undefined}
             aria-describedby={
@@ -536,13 +528,13 @@ function MembershipEditorForm({
               ? "Role for added account"
               : `Role for ${label}`}
           </FieldLabelText>
-          <select
+          <Select
             data-testid={
               editor.kind === "add"
                 ? incidentMembershipRoleSelectTestId()
                 : incidentMembershipRoleInputTestId(editor.base?.user_id ?? "")
             }
-            style={inputStyle}
+            style={fieldFillStyle}
             value={editor.role}
             onChange={(event) => {
               const role = membershipRoles.find(
@@ -556,7 +548,7 @@ function MembershipEditorForm({
                 {role}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : null}
       {unchanged ? (

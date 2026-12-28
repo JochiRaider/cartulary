@@ -5,6 +5,14 @@ import {
 } from "@cartulary/ui-contracts";
 import type { ViewFieldContract } from "@cartulary/view-contracts";
 import type { CSSProperties, RefCallback } from "react";
+import {
+  Checkbox,
+  type ControlLayoutStyle,
+  fieldFillStyle,
+  Select,
+  TextArea,
+  TextField,
+} from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import type { GenericCollectionMode } from "../models/genericWorkbookModel";
 import {
@@ -16,7 +24,7 @@ import {
   type GenericMutationControlSurface,
   resolveGenericMutationControl,
 } from "./genericMutationControlModel";
-import { workbookFormInputStyle as inputStyle } from "./workbookFormStyles";
+import { workbookTypography } from "./workbookFormStyles";
 
 type GenericMutationControlRef = RefCallback<
   HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement
@@ -153,7 +161,7 @@ function GenericMultiSelectControl({
   >;
 }) {
   return (
-    <select
+    <Select
       disabled={disabled}
       aria-label={ariaLabel ?? descriptor.ariaLabel}
       aria-describedby={describedBy}
@@ -163,7 +171,7 @@ function GenericMultiSelectControl({
       multiple
       ref={focusTargetRef}
       size={descriptor.size}
-      style={descriptor.surface === "grid" ? gridListboxStyle : selectStyle}
+      {...fieldBox(descriptor.surface, fieldFillStyle, gridListboxStyle)}
       value={value ? value.split("\n") : []}
       onChange={(event) => {
         onChange(
@@ -178,7 +186,7 @@ function GenericMultiSelectControl({
           {option.label}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -208,18 +216,17 @@ function GenericSingleSelectControl({
   const inGrid = descriptor.surface === "grid";
   return (
     <>
-      <select
+      <Select
         disabled={disabled}
         aria-label={ariaLabel ?? descriptor.ariaLabel}
         aria-describedby={describedBy}
         aria-invalid={invalid}
         className={inGrid ? gridCellEditorControlClassName() : undefined}
         data-testid={testId}
+        dirty={dirty}
         id={id}
         ref={focusTargetRef}
-        style={
-          inGrid ? undefined : boxStyle(descriptor.surface, selectStyle, dirty)
-        }
+        {...fieldBox(descriptor.surface, fieldFillStyle)}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
@@ -234,7 +241,7 @@ function GenericSingleSelectControl({
             {option.label}
           </option>
         ))}
-      </select>
+      </Select>
       {inGrid ? (
         <Icon id="expand" className={gridCellEditorIndicatorClassName()} />
       ) : null}
@@ -260,7 +267,7 @@ function GenericBooleanControl({
   >;
 }) {
   return (
-    <input
+    <Checkbox
       disabled={disabled}
       aria-label={ariaLabel ?? descriptor.ariaLabel}
       aria-describedby={describedBy}
@@ -269,8 +276,7 @@ function GenericBooleanControl({
       data-testid={testId}
       id={id}
       ref={focusTargetRef}
-      style={descriptor.surface === "grid" ? gridCheckboxStyle : inputStyle}
-      type="checkbox"
+      style={descriptor.surface === "grid" ? gridCheckboxStyle : fieldFillStyle}
       onChange={(event) => onChange(event.target.checked ? "true" : "false")}
     />
   );
@@ -297,7 +303,7 @@ function GenericTextInputControl({
   >;
 }) {
   return (
-    <input
+    <TextField
       disabled={disabled && !readOnly}
       readOnly={readOnly}
       aria-label={ariaLabel ?? descriptor.ariaLabel}
@@ -311,12 +317,9 @@ function GenericTextInputControl({
         (descriptor.kind === "text" ? descriptor.placeholder : undefined)
       }
       className={gridEditorClassName(descriptor.surface)}
+      dirty={dirty}
       ref={focusTargetRef}
-      style={
-        descriptor.surface === "grid"
-          ? undefined
-          : boxStyle(descriptor.surface, inputStyle, dirty)
-      }
+      {...fieldBox(descriptor.surface, fieldFillStyle)}
       type={descriptor.kind === "number" ? descriptor.inputType : "text"}
       value={value}
       onChange={(event) => onChange(event.target.value)}
@@ -345,7 +348,7 @@ function GenericTextareaControl({
   >;
 }) {
   return (
-    <textarea
+    <TextArea
       disabled={disabled && !readOnly}
       readOnly={readOnly}
       aria-label={ariaLabel ?? descriptor.ariaLabel}
@@ -356,12 +359,9 @@ function GenericTextareaControl({
       placeholder={prompt}
       ref={focusTargetRef}
       className={gridEditorClassName(descriptor.surface)}
+      dirty={dirty}
       rows={descriptor.rows}
-      style={
-        descriptor.surface === "grid"
-          ? undefined
-          : boxStyle(descriptor.surface, textareaStyle, dirty)
-      }
+      {...fieldBox(descriptor.surface, textareaStyle)}
       // The control holds line feeds only; the value keeps every line ending
       // the edit did not change.
       value={textAreaText(value)}
@@ -378,9 +378,9 @@ function gridEditorClassName(surface: GenericMutationControlSurface) {
 }
 
 const textareaStyle = {
-  ...inputStyle,
+  ...fieldFillStyle,
   resize: "vertical",
-} satisfies CSSProperties;
+} satisfies ControlLayoutStyle;
 
 // A property row's one-line box is as tall as the field actions beside it,
 // so attaching the control leaves its row's height alone at any line height.
@@ -388,34 +388,30 @@ const propertyBoxStyle = {
   minBlockSize: cartularyDesignPresentation.inspector.fieldActionMinSizePx,
   paddingBlock: `max(1px, calc((${cartularyDesignPresentation.inspector.fieldActionMinSizePx}px - 1lh) / 2 - 1px))`,
   resize: "none",
-} satisfies CSSProperties;
+} satisfies ControlLayoutStyle;
 
-// Design's dirty text input: a dashed caution border, named by its group.
-const dirtyBoxStyle = {
-  border: "1px dashed var(--ct-colors-semantic-caution)",
-} satisfies CSSProperties;
-
-function boxStyle(
+// A grid-mode editor takes its box from the cell (Design §12.1), so the layer
+// paints nothing of it. Anywhere else the control is a field of the layer,
+// and a property row adds its one-line box.
+function fieldBox(
   surface: GenericMutationControlSurface,
-  base: CSSProperties,
-  dirty: boolean | undefined,
-): CSSProperties {
+  style: ControlLayoutStyle,
+  inGrid?: CSSProperties,
+) {
+  if (surface === "grid") return { box: "content", style: inGrid } as const;
   return {
-    ...base,
-    ...(surface === "property" ? propertyBoxStyle : {}),
-    ...(dirty ? dirtyBoxStyle : {}),
-  };
+    box: "field",
+    style: surface === "property" ? { ...style, ...propertyBoxStyle } : style,
+  } as const;
 }
-
-const selectStyle = {
-  ...inputStyle,
-  appearance: "auto",
-} satisfies CSSProperties;
 
 // A listbox or a checkbox fills its cell; it shows no line of text to hold
 // in place.
 const gridListboxStyle = {
-  ...inputStyle,
+  ...workbookTypography("ui"),
+  boxSizing: "border-box",
+  display: "block",
+  minWidth: 0,
   position: "absolute" as const,
   inset: 0,
   inlineSize: "100%",

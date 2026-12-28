@@ -94,6 +94,14 @@ describe("diagram text field", () => {
     expect(text.getAttribute("aria-multiline")).toBe("true");
     expect(text.getAttribute("aria-describedby")).toBe("message");
     expect(text.getAttribute("aria-invalid")).toBe("true");
+    // The control layer paints the frame around the library's view: the
+    // element that holds the view is the field's host (Design §13.2).
+    expect(text.closest("[data-ct-field]")?.getAttribute("data-ct-field")).toBe(
+      "host",
+    );
+    expect(text.closest(".cm-editor")?.parentElement).toBe(
+      text.closest("[data-ct-field]"),
+    );
     field.controls.setDescribed(false);
     await vi.waitFor(() =>
       expect(text.hasAttribute("aria-describedby")).toBe(false),

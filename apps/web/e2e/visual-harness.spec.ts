@@ -5,6 +5,7 @@ import type {
 } from "@cartulary/protocol-ts/http";
 import { scrollGridCellIntoView } from "@cartulary/test-utils/grid";
 import {
+  authTestId,
   gridScrollportSelector,
   incidentControlsScrollportTestId,
   rowCellTestId,
@@ -15,6 +16,7 @@ import { test as base, expect } from "./fixtures";
 import { openIncidentFromLanding } from "./pages/incidentDirectory";
 import {
   expectAllInteractiveControlsNamed,
+  expectDefaultControlBlockSize,
   expectNamedControl,
 } from "./support/accessibility/assertions";
 import {
@@ -718,11 +720,11 @@ test("accessibility observations require native names exact targets and failure-
   page,
 }) => {
   await page.setContent(`<html style="background: white"><body>
-    <label for="native">Native label</label><input id="native" />
-    <span id="label">Referenced label</span><input id="referenced" aria-labelledby="label" />
+    <label for="native" data-ct-field-label="field">Native label</label><input id="native" data-ct-field="content" />
+    <span id="label">Referenced label</span><input id="referenced" aria-labelledby="label" data-ct-field="content" />
     <button id="icon" aria-label="Save"><span aria-hidden="true">x</span></button>
     <button id="disabled" disabled>Disabled action</button>
-    <input id="placeholder" placeholder="Search hint" aria-label="Search records" />
+    <input id="placeholder" placeholder="Search hint" aria-label="Search records" data-ct-field="content" />
     <section style="background: black"><button id="focus" style="background: white; border: 0; color: black; outline: 2px solid white; outline-offset: 0">Focus</button></section>
     <button id="pointer-only" aria-hidden="true" tabindex="-1">Resize</button>
     <span data-generated-metadata="probe">original</span>
@@ -743,6 +745,76 @@ test("accessibility observations require native names exact targets and failure-
   await page.locator("#pointer-only").evaluate((element) => {
     element.tabIndex = -1;
   });
+  // The same check holds the control layer's rules for the page: the text
+  // of a field's label and the field itself are parts of the layer.
+  const withoutAttribute = async (
+    selector: string,
+    [attribute, value]: readonly [string, string],
+    finding: string,
+  ) => {
+    const target = page.locator(selector);
+    await expect(target).toHaveAttribute(attribute, value);
+    await target.evaluate(
+      (element, name) => element.removeAttribute(name),
+      attribute,
+    );
+    await expect(expectAllInteractiveControlsNamed(page)).rejects.toThrow(
+      finding,
+    );
+    await target.evaluate(
+      (element, [name, restored]) => element.setAttribute(name, restored),
+      [attribute, value] as const,
+    );
+  };
+  await withoutAttribute(
+    'label[for="native"]',
+    ["data-ct-field-label", "field"],
+    "field labels and legends on the control layer",
+  );
+  await withoutAttribute(
+    "#native",
+    ["data-ct-field", "content"],
+    "fields and choices on the control layer",
+  );
+  await expectAllInteractiveControlsNamed(page);
+  // The heights Design states for controls: 32 CSS px for a field of one
+  // line, 44 on the Authentication pages, and its rows for a select that
+  // lists its options.
+  const heights = async (markup: string, finding?: string) => {
+    await page.evaluate((inner) => {
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<div id="heights">${inner}</div>`,
+      );
+    }, markup);
+    if (finding === undefined) await expectDefaultControlBlockSize(page);
+    else
+      await expect(expectDefaultControlBlockSize(page)).rejects.toThrow(
+        finding,
+      );
+    await page.locator("#heights").evaluate((element) => element.remove());
+  };
+  const field = (blockSize: number) =>
+    `<input aria-label="Sized" data-ct-field="field" style="box-sizing: border-box; block-size: ${blockSize}px" />`;
+  const button = (tone: string, blockSize: number) =>
+    `<button data-ct-control="button" data-ct-tone="${tone}" style="box-sizing: border-box; padding: 0; block-size: ${blockSize}px">Sized</button>`;
+  const list = (style: string) =>
+    `<select aria-label="Listed" data-ct-field="field" size="3" style="${style}"><option>a</option><option>b</option><option>c</option></select>`;
+  const authentication = (inner: string) =>
+    `<main data-testid="${authTestId("shell")}">${inner}</main>`;
+  await heights(field(32) + button("primary", 32) + list(""));
+  await heights(field(30), "is 30px high, not 32px");
+  await heights(button("danger", 30), "is 30px high, under 32px");
+  await heights(
+    list("box-sizing: border-box; block-size: 32px"),
+    "lists 3 rows and shows fewer",
+  );
+  await heights(authentication(field(44) + button("secondary", 44)));
+  await heights(authentication(field(32)), "is 32px high, not 44px");
+  await heights(
+    authentication(button("primary", 40)),
+    "is 40px high, not 44px",
+  );
 
   await expect(page.locator("#placeholder")).not.toHaveAccessibleName(
     "Search hint",

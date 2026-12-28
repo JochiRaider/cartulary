@@ -102,6 +102,52 @@ export function cartularyFieldLabelAttributes(row: CartularyFieldLabelRow): {
 }
 
 /**
+ * A field is a text input, a multiline text field or a select that stands as
+ * a control of its own (Design §12.1). It names its box in this attribute.
+ * `field` is the family's box, which the layer paints from the `text_input`
+ * rows of §12.2. `content` is the box of an editor that takes it from what it
+ * edits, a grid cell's editor or an editor on the slide canvas: the layer
+ * names it and paints nothing.
+ */
+export const cartularyFieldAttribute = "data-ct-field";
+export type CartularyFieldBox = "field" | "content";
+/** Present while the field holds a change that is not saved: the dirty row. */
+const fieldDirtyAttribute = "data-ct-dirty";
+
+export function cartularyFieldAttributes(
+  box: CartularyFieldBox,
+  dirty: boolean,
+): {
+  readonly "data-ct-field": CartularyFieldBox;
+  readonly "data-ct-dirty": "" | undefined;
+} {
+  return { "data-ct-field": box, "data-ct-dirty": dirty ? "" : undefined };
+}
+
+/**
+ * A host holds a field that a library draws inside it, such as an editor
+ * view. The layer frames the host as a field at rest, focused and invalid, by
+ * what stands inside it, and the library lays the text out.
+ */
+export const cartularyFieldHostAttributes = {
+  "data-ct-field": "host",
+} as const;
+
+/**
+ * A choice is a checkbox or a radio button. Design §12.1 keeps both out of
+ * the field family and names no family for them, so the browser draws a
+ * choice and the layer adds its focus indicator only.
+ */
+export const cartularyChoiceAttribute = "data-ct-choice";
+export type CartularyChoiceKind = "checkbox" | "radio";
+
+export function cartularyChoiceAttributes(kind: CartularyChoiceKind): {
+  readonly "data-ct-choice": CartularyChoiceKind;
+} {
+  return { "data-ct-choice": kind };
+}
+
+/**
  * A file chooser is the native file input, which draws its own button and
  * the chosen file's name. It names itself in this attribute, and the layer
  * paints that button as a secondary button at rest and in every state.
@@ -618,9 +664,17 @@ function typography(role: "button" | "compact-metadata" | "ui") {
     .join("\n");
 }
 
+/**
+ * The block size of a default control (Design §8.3A). A padded button has it
+ * at least and a field of one line exactly, so the two stand level in a row
+ * whatever their type's line height makes of their text.
+ */
+const defaultControlBlockSize = "32px";
+
 function padded(tone: "primary" | "secondary" | "danger") {
   return `  padding: ${token(`--ct-component-button-${tone}-padding`)};
-  border-radius: ${token(`--ct-component-button-${tone}-rounded`)};`;
+  border-radius: ${token(`--ct-component-button-${tone}-rounded`)};
+  min-block-size: ${defaultControlBlockSize};`;
 }
 
 /**
@@ -729,6 +783,33 @@ ${typography("compact-metadata")}
 :where([${cartularyFieldLabelAttribute}="command"]) {
 ${typography("button")}
 }
+/* A field's box, and its type: the value of a field is default interface
+   text (Design §6.2). A field shrinks with its place. */
+:where([${cartularyFieldAttribute}="field"]) {
+  box-sizing: border-box;
+  margin: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: ${token("--ct-component-text-input-padding")};
+  border-radius: ${token("--ct-component-text-input-rounded")};
+${typography("ui")}
+}
+/* A field of one line is as high as a default control, whichever element
+   draws it: a text input's line and a select's own line differ. A multiline
+   field and a select that lists its options grow with their rows; a select
+   lists its options when it has the multiple attribute or a size above
+   one. */
+:where(input[${cartularyFieldAttribute}="field"], select[${cartularyFieldAttribute}="field"]:not([multiple]):not([size]), select[${cartularyFieldAttribute}="field"][size="1"]:not([multiple])) {
+  block-size: ${defaultControlBlockSize};
+}
+/* The host of a field that a library draws has the field's box alone. What
+   it holds stands a pixel inside the border, where the focused and the
+   invalid row draw their ring: content with a fill would cover it. */
+:where([${cartularyFieldAttribute}="host"]) {
+  box-sizing: border-box;
+  padding: 1px;
+  border-radius: ${token("--ct-component-text-input-rounded")};
+}
 /* A file chooser is as large as its button. The part that holds it shows the
    chosen file's name from the form's own state, so the input's text, which
    can differ from that state, is not drawn. */
@@ -775,6 +856,113 @@ if (secondaryButton === undefined)
 const fileChooser = `[${cartularyFileChooserAttribute}]`;
 const fileChooserButton = (state = "", pointer = "") =>
   `${fileChooser}${state}::file-selector-button${pointer}`;
+
+// The `text_input` rows of Design §12.2. A row whose border is two pixels
+// wide is drawn as the field's one-pixel border and a one-pixel ring inside
+// it in the same colour: a border that changed its width would move the
+// field's text by a pixel in that state.
+type FieldPaint = {
+  readonly background: string;
+  readonly color: string;
+  readonly border: string;
+  /** The colour of the ring that makes a one-pixel border two. */
+  readonly ring?: string;
+};
+const field = `[${cartularyFieldAttribute}="field"]`;
+const fieldRest = {
+  background: token("--ct-component-text-input-backgroundColor"),
+  color: token("--ct-component-text-input-textColor"),
+} as const;
+const fieldHost = `[${cartularyFieldAttribute}="host"]`;
+/**
+ * One row for a field in `state`, and for a host in `hostState` where a host
+ * can show the row: a host reads the state from what stands inside it.
+ */
+function fieldRule(
+  state: string,
+  row: FieldPaint,
+  more: readonly string[],
+  hostState?: string,
+) {
+  const paint = (selector: string) => `${selector} {
+  background-color: ${row.background};
+  color: ${row.color};
+  border: ${row.border};
+  box-shadow: ${row.ring === undefined ? "none" : `inset 0 0 0 1px ${row.ring}`};${more.map((line) => `\n  ${line}`).join("")}
+}`;
+  return [
+    paint(`${field}${state}`),
+    ...(hostState === undefined ? [] : [paint(`${fieldHost}${hostState}`)]),
+  ];
+}
+// Every state sets the same four properties and weighs the same, so the
+// order below is the rows' precedence, lowest first: default, read-only,
+// dirty, focused, invalid, disabled. A content box is named by no rule.
+const fieldRules = [
+  fieldRule(
+    "",
+    { ...fieldRest, border: token("--ct-component-text-input-border") },
+    [],
+    "",
+  ),
+  // A placeholder is read, so it takes the subtle ink at full strength.
+  `${field}::placeholder {
+  color: ${token("--ct-colors-ink-subtle")};
+  opacity: 1;
+}`,
+  fieldRule(
+    ':is([readonly], [aria-readonly="true"])',
+    {
+      background: token("--ct-colors-surface-2"),
+      color: token("--ct-colors-ink-muted"),
+      border: hairline,
+    },
+    [],
+  ),
+  fieldRule(
+    `[${fieldDirtyAttribute}]`,
+    {
+      ...fieldRest,
+      border: `1px dashed ${token("--ct-colors-semantic-caution")}`,
+    },
+    [],
+  ),
+  // The focus indicator stands outside the border, and stays on a field that
+  // is held unavailable or is invalid: those rows change the paint only.
+  fieldRule(
+    ":focus-visible",
+    {
+      ...fieldRest,
+      border: `1px solid ${token("--ct-colors-hairline-focus")}`,
+      ring: token("--ct-colors-hairline-focus"),
+    },
+    [
+      `outline: ${token("--ct-component-focus-ring-border")};`,
+      `outline-offset: ${token("--ct-component-focus-ring-offset")};`,
+    ],
+    ":focus-within",
+  ),
+  fieldRule(
+    '[aria-invalid="true"]',
+    {
+      background: fieldRest.background,
+      color: token("--ct-colors-ink"),
+      border: `1px solid ${token("--ct-colors-semantic-conflict")}`,
+      ring: token("--ct-colors-semantic-conflict"),
+    },
+    [],
+    ':has([aria-invalid="true"])',
+  ),
+  fieldRule(
+    disabled,
+    {
+      background: token("--ct-colors-surface-2"),
+      color: disabledInk,
+      border: hairline,
+    },
+    ["cursor: not-allowed;"],
+  ),
+].flat();
 
 const menuSurface = `[${cartularyMenuSurfaceAttribute}]`;
 const menuElevation = token("--ct-elevation-popover");
@@ -893,6 +1081,7 @@ const stateRules = [
   `${fileChooserButton(disabled)} {
   cursor: not-allowed;
 }`,
+  ...fieldRules,
   // A menu's surface (Design §12.2), and the band of an edge that cuts its
   // items. The band lies inside the box beside the surface's elevation, stays
   // at the edge while the items scroll and leaves the surface its colour.
@@ -913,7 +1102,7 @@ const stateRules = [
 }`,
   // The focus indicator is not among the transitioned properties, so it
   // appears at once.
-  `[data-ct-control]:focus-visible, ${fileChooser}:focus-visible {
+  `[data-ct-control]:focus-visible, ${fileChooser}:focus-visible, [${cartularyChoiceAttribute}]:focus-visible {
   outline: ${token("--ct-component-focus-ring-border")};
   outline-offset: ${token("--ct-component-focus-ring-offset")};
 }`,

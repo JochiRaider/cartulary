@@ -17,6 +17,10 @@ import {
   Button,
   DisclosureSummary,
   FieldLabel,
+  fieldFillStyle,
+  Select,
+  TextArea,
+  TextField,
 } from "../shared/controls/controls";
 import { notAppliedText } from "../shared/publicError";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
@@ -74,17 +78,7 @@ const card: CSSProperties = {
   borderRadius: "var(--ct-rounded-sm)",
   background: "var(--ct-colors-surface-2)",
 };
-const input: CSSProperties = {
-  padding: "var(--ct-component-text-input-padding)",
-  border: "var(--ct-component-text-input-border)",
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  color: "var(--ct-component-text-input-textColor)",
-};
 const css = `
-[data-incident-metadata] :is(input,select,textarea,button):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-spacing-xs); }
-[data-incident-metadata] :is(input,select,textarea) { font: inherit; max-inline-size: 100%; }
-[data-incident-metadata] :is(input,select,textarea) { box-sizing: border-box; min-inline-size: 0; inline-size: 100%; }
 [data-incident-metadata] [data-metadata-field] { padding: var(--metadata-cell-padding); }
 `;
 export function IncidentMetadataPanel({
@@ -270,7 +264,7 @@ export function IncidentMetadataPanel({
                   id: `metadata-${field}`,
                   "aria-invalid": error ? true : undefined,
                   "aria-describedby": `${hintId}${error ? ` ${errorId}` : ""}`,
-                  style: input,
+                  style: fieldFillStyle,
                   value: draft.values[field],
                 };
                 return (
@@ -283,7 +277,7 @@ export function IncidentMetadataPanel({
                       {metadataLabels[field]}
                     </FieldLabel>
                     {field === "description" ? (
-                      <textarea
+                      <TextArea
                         {...attributes}
                         rows={4}
                         onChange={(event) =>
@@ -291,7 +285,7 @@ export function IncidentMetadataPanel({
                         }
                       />
                     ) : field === "tlp" ? (
-                      <select
+                      <Select
                         {...attributes}
                         onChange={(event) =>
                           controller.change(field, event.target.value)
@@ -303,9 +297,9 @@ export function IncidentMetadataPanel({
                             {token}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     ) : (
-                      <input
+                      <TextField
                         {...attributes}
                         onChange={(event) =>
                           controller.change(field, event.target.value)

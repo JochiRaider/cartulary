@@ -1,6 +1,12 @@
 import { accountTestId } from "@cartulary/ui-contracts";
 import { useEffect, useMemo } from "react";
-import { Button, FieldLabelText } from "../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  fieldFillStyle,
+  Radio,
+  TextField,
+} from "../shared/controls/controls";
 import { notAppliedText, stillUnknownText } from "../shared/publicError";
 import {
   type AccountEditState,
@@ -21,7 +27,6 @@ import {
   errorTextStyle,
   fieldStackStyle,
   formGridStyle,
-  inputStyle,
   sectionEyebrowStyle,
   sectionTitleStyle,
   statusTextStyle,
@@ -54,8 +59,7 @@ export function AccountProfilePanel({
   );
   useEffect(() => commands.open(), [commands]);
   return (
-    <section className="cartulary-account-edit" style={surfacePanelStyle}>
-      <AccountEditFocus />
+    <section style={surfacePanelStyle}>
       <p style={sectionEyebrowStyle}>Profile</p>
       <h2 style={sectionTitleStyle}>Account profile</h2>
       <form
@@ -82,15 +86,10 @@ export function AccountProfilePanel({
         </div>
         <label htmlFor="account-profile-display-name" style={fieldStackStyle}>
           <FieldLabelText>Display name</FieldLabelText>
-          <input
+          <TextField
             data-testid={accountTestId("profile-display-name")}
             id="account-profile-display-name"
-            style={{
-              ...inputStyle,
-              minInlineSize: 0,
-              inlineSize: "100%",
-              boxSizing: "border-box",
-            }}
+            style={fieldFillStyle}
             value={state.draft ?? ""}
             disabled={state.saved === null}
             aria-invalid={state.fieldError !== null}
@@ -119,8 +118,7 @@ export function AccountAppearancePanel({
   );
   useEffect(() => commands.open(), [commands]);
   return (
-    <section className="cartulary-account-edit" style={surfacePanelStyle}>
-      <AccountEditFocus />
+    <section style={surfacePanelStyle}>
       <p style={sectionEyebrowStyle}>Appearance</p>
       <h2 style={sectionTitleStyle}>Density</h2>
       <form
@@ -158,8 +156,7 @@ export function AccountAppearancePanel({
                   fontWeight: state.draft === choice.value ? 700 : 400,
                 }}
               >
-                <input
-                  type="radio"
+                <Radio
                   name="account-density"
                   value={choice.value ?? "surface-default"}
                   checked={state.draft === choice.value}
@@ -371,11 +368,5 @@ function AccountEditFeedback({
     >
       {message.trim()}
     </p>
-  );
-}
-
-function AccountEditFocus() {
-  return (
-    <style>{`.cartulary-account-edit :where(input, button):focus-visible { outline: var(--ct-component-focus-ring-border); outline-offset: var(--ct-component-focus-ring-offset); }`}</style>
   );
 }

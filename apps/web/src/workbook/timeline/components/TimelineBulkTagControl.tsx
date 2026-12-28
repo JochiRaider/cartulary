@@ -5,7 +5,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../../../shared/controls/controls";
+import {
+  Button,
+  fieldFillStyle,
+  TextField,
+} from "../../../shared/controls/controls";
 import { useWorkbookCommand } from "../../commands/WorkbookCommands";
 import { blankTagLabel } from "../../models/workbookAuthoringValues";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
@@ -154,15 +158,14 @@ export function TimelineBulkTagControl({
         <span style={visuallyHiddenStyle}>
           Tag for selected Timeline records
         </span>
-        <input
+        <TextField
           ref={input}
           aria-describedby={message ? messageId : undefined}
           aria-invalid={localError ? true : undefined}
           placeholder="Tag selected"
-          type="text"
           value={draft.raw}
           readOnly={!binding.canAssign || !draft.canEdit}
-          style={inputStyle}
+          style={fieldFillStyle}
           onChange={(event) => {
             if (binding.authoring.update(event.target.value, draft.generation))
               setFeedback(null);
@@ -210,20 +213,6 @@ export function TimelineBulkTagControl({
   );
 }
 
-const controlStyle = {
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  border: "var(--ct-border-hairline)",
-  background: "var(--ct-colors-surface-1)",
-  color: "var(--ct-colors-ink)",
-  padding: "var(--ct-spacing-xs) var(--ct-spacing-sm)",
-  font: "inherit",
-  boxSizing: "border-box",
-} satisfies CSSProperties;
-const inputStyle = {
-  ...controlStyle,
-  inlineSize: "100%",
-  minInlineSize: 0,
-} satisfies CSSProperties;
 const labelStyle = {
   flex: "1 1 12ch",
   minInlineSize: 0,

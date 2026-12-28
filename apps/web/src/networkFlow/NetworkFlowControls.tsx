@@ -3,13 +3,7 @@ import {
   cartularyDesignTokenReference as token,
   workbookLayoutMetrics,
 } from "@cartulary/ui-contracts";
-import {
-  forwardRef,
-  type HTMLAttributes,
-  type InputHTMLAttributes,
-  type ReactNode,
-  type SelectHTMLAttributes,
-} from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { FieldLabel } from "../shared/controls/controls";
 
 export const networkFlowChromeRootClassName = "network-flow-chrome";
@@ -22,59 +16,6 @@ export const networkFlowChromeRootClassName = "network-flow-chrome";
  * second column to avoid the other.
  */
 export const networkFlowWorkspaceRows = { query: 5, workArea: 6 } as const;
-
-export const NetworkFlowTextInput = forwardRef<
-  HTMLInputElement,
-  InputHTMLAttributes<HTMLInputElement>
->(function NetworkFlowTextInput({ className, type = "text", ...props }, ref) {
-  return (
-    <input
-      {...props}
-      className={joinClassNames(
-        "network-flow-control network-flow-input",
-        className,
-      )}
-      data-network-flow-control="input"
-      ref={ref}
-      type={type}
-    />
-  );
-});
-
-export const NetworkFlowSelect = forwardRef<
-  HTMLSelectElement,
-  SelectHTMLAttributes<HTMLSelectElement>
->(function NetworkFlowSelect({ className, ...props }, ref) {
-  return (
-    <select
-      {...props}
-      className={joinClassNames(
-        "network-flow-control network-flow-select",
-        className,
-      )}
-      data-network-flow-control="select"
-      ref={ref}
-    />
-  );
-});
-
-export const NetworkFlowChoice = forwardRef<
-  HTMLInputElement,
-  InputHTMLAttributes<HTMLInputElement>
->(function NetworkFlowChoice({ className, type = "checkbox", ...props }, ref) {
-  return (
-    <input
-      {...props}
-      className={joinClassNames(
-        "network-flow-control network-flow-choice",
-        className,
-      )}
-      data-network-flow-control="choice"
-      ref={ref}
-      type={type}
-    />
-  );
-});
 
 export function NetworkFlowField({
   children,
@@ -151,12 +92,8 @@ export const networkFlowChromeCssText = `
   box-sizing: border-box;
 }
 
-.${networkFlowChromeRootClassName} .network-flow-control {
-  font: inherit;
-}
-
-/* The control layer paints buttons, tabs and list entries. These rules are
-   layout only: a control is as tall as the 32 px inputs beside it. */
+/* The control layer paints buttons, tabs, list entries and fields. These
+   rules are layout only: a command is at least 32 px tall. */
 .${networkFlowChromeRootClassName} :is([data-ct-control="button"], [data-ct-control="icon_button"], [data-ct-control="tab"]) {
   min-block-size: 32px;
   white-space: nowrap;
@@ -166,59 +103,14 @@ export const networkFlowChromeCssText = `
   min-inline-size: 32px;
 }
 
-.${networkFlowChromeRootClassName} .network-flow-input:focus-visible,
-.${networkFlowChromeRootClassName} .network-flow-select:focus-visible,
-.${networkFlowChromeRootClassName} .network-flow-choice:focus-visible {
-  outline: ${cssToken("--ct-component-focus-ring-border")};
-  outline-offset: ${cssToken("--ct-component-focus-ring-offset")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-input:disabled,
-.${networkFlowChromeRootClassName} .network-flow-select:disabled {
-  border-color: ${cssToken("--ct-colors-hairline")};
-  background: ${cssToken("--ct-colors-surface-2")};
-  color: ${cssToken("--ct-colors-ink-tertiary")};
-  cursor: not-allowed;
-}
-
-.${networkFlowChromeRootClassName} .network-flow-input,
-.${networkFlowChromeRootClassName} .network-flow-select {
-  min-block-size: 32px;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  border: ${cssToken("--ct-component-text-input-border")};
-  border-radius: ${cssToken("--ct-component-text-input-rounded")};
-  padding: ${cssToken("--ct-component-text-input-padding")};
-  background: ${cssToken("--ct-component-text-input-backgroundColor")};
-  color: ${cssToken("--ct-component-text-input-textColor")};
-  caret-color: ${cssToken("--ct-colors-accent")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-input::placeholder {
-  color: ${cssToken("--ct-colors-ink-tertiary")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-input[aria-invalid="true"],
-.${networkFlowChromeRootClassName} .network-flow-select[aria-invalid="true"] {
-  border-color: ${cssToken("--ct-colors-semantic-destructive")};
-  box-shadow: inset 3px 0 ${cssToken("--ct-colors-semantic-destructive")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-input:-webkit-autofill,
-.${networkFlowChromeRootClassName} .network-flow-input:-webkit-autofill:hover,
-.${networkFlowChromeRootClassName} .network-flow-input:-webkit-autofill:focus {
-  -webkit-text-fill-color: ${cssToken("--ct-component-text-input-textColor")};
-  caret-color: ${cssToken("--ct-colors-accent")};
-  box-shadow: 0 0 0 1000px ${cssToken("--ct-component-text-input-backgroundColor")} inset;
-}
-
-.${networkFlowChromeRootClassName} .network-flow-choice {
+/* The control layer names a choice and leaves its box to its owner. */
+.${networkFlowChromeRootClassName} [data-ct-choice] {
   inline-size: 16px;
   block-size: 16px;
   margin: 0;
 }
 
-.${networkFlowChromeRootClassName} .network-flow-choice:disabled {
+.${networkFlowChromeRootClassName} [data-ct-choice]:disabled {
   filter: grayscale(1);
   cursor: not-allowed;
 }

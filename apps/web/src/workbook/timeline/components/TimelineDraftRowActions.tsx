@@ -4,7 +4,7 @@ import {
   timelineDraftEvidenceFileInputTestId,
 } from "@cartulary/ui-contracts";
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from "react";
-import { IconButton } from "../../../shared/controls/controls";
+import { FileInput, IconButton } from "../../../shared/controls/controls";
 import { Icon } from "../../../shared/controls/icons";
 import { useEvidenceFilePicker } from "../../features/evidence/EvidenceAttachmentEntry";
 import type { TimelineFileSource } from "../../features/evidence/timelineFileOperation";
@@ -88,13 +88,12 @@ export function DraftRowCreateButton({
           >
             <Icon id="evidence_attach" size={12} />
           </IconButton>
-          <input
+          <FileInput
             ref={picker.input}
             aria-label="Attach evidence to draft timeline row"
             data-testid={timelineDraftEvidenceFileInputTestId()}
             disabled={row.pendingSignature !== null}
-            style={{ display: "none" }}
-            type="file"
+            hidden
             accept="image/*,.txt,.pdf,text/plain,application/pdf"
             onClick={picker.capture}
           />

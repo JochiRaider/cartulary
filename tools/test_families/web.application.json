@@ -1592,8 +1592,10 @@
         "titles": [
           "control layer components do not let a caller's attributes replace the family or tone",
           "control layer components draw a field group as a named fieldset with its frame and a label with its row's type",
+          "control layer components draw a field in either box, a choice and a file chooser as parts of the layer",
           "control layer components draw a menu on a surface that marks an edge cutting its items, keeps the focused item inside it and takes the room beside its control",
           "control layer components hold a control that becomes unavailable while focused until focus departs",
+          "control layer components hold a field or a choice that becomes unavailable while focused: focusable, unavailable and deaf to a change",
           "control layer components hold a pending command in place: busy, unavailable, a tab stop and deaf to activation",
           "control layer components move a tablist's keys over its available tabs",
           "control layer components name their family and tone, default to a plain button and keep the caller's layout"

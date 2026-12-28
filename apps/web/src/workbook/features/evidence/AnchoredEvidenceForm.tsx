@@ -8,6 +8,8 @@ import {
   Button,
   FieldGroup,
   FieldLabelText,
+  fieldFillStyle,
+  Select,
 } from "../../../shared/controls/controls";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import {
@@ -15,7 +17,6 @@ import {
   workbookFormFieldStackStyle,
   workbookFormFieldsStyle,
   workbookFormHeadingStyle,
-  workbookFormInputStyle,
   workbookFormMessageStyle,
 } from "../../components/workbookFormStyles";
 import { workbookInspectorCreateCommitLabel } from "../../inspector/presentation/workbookInspectorPresentationModel";
@@ -157,7 +158,7 @@ export function AnchoredEvidenceForm({
                   <label htmlFor={id} style={workbookFormFieldStackStyle}>
                     <FieldLabelText>{field.label}</FieldLabelText>
                     {field.fieldKey === "evidence.lifecycle_state" ? (
-                      <select
+                      <Select
                         id={id}
                         value={value}
                         aria-invalid={!!error}
@@ -169,7 +170,7 @@ export function AnchoredEvidenceForm({
                             event.currentTarget.value,
                           )
                         }
-                        style={workbookFormInputStyle}
+                        style={fieldFillStyle}
                       >
                         <option value="">Use server default (Requested)</option>
                         {metadataEvidenceStates.map((state) => (
@@ -179,7 +180,7 @@ export function AnchoredEvidenceForm({
                               : state[0]?.toUpperCase() + state.slice(1)}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     ) : (
                       <GenericMutationControl
                         id={id}

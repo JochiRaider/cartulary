@@ -7,7 +7,13 @@ import {
 } from "@cartulary/ui-contracts";
 import { useRef } from "react";
 import { publicErrorView } from "../services/browserApi";
-import { Button, FieldLabelText } from "../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextField,
+} from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import { dataTableClassName } from "../shared/dataTable";
 import { ListAppend } from "../shared/ListAppend";
@@ -33,8 +39,8 @@ import {
   incidentDirectoryStyle,
   incidentWorkspaceStyle,
   inlineStatusStyle,
-  inputStyle,
   monoMutedStyle,
+  searchInputIconStyle,
   searchInputShellStyle,
   searchInputStyle,
   sectionEyebrowStyle,
@@ -133,8 +139,10 @@ export function IncidentLanding({
             <label htmlFor="incident-filter" style={fieldStackStyle}>
               <FieldLabelText>Search visible incidents</FieldLabelText>
               <span style={searchInputShellStyle}>
-                <Icon id="search" />
-                <input
+                <span aria-hidden="true" style={searchInputIconStyle}>
+                  <Icon id="search" />
+                </span>
+                <TextField
                   id="incident-filter"
                   data-testid={incidentLandingTestId("search")}
                   style={searchInputStyle}
@@ -154,10 +162,10 @@ export function IncidentLanding({
             </label>
             <label htmlFor="incident-status-filter" style={fieldStackStyle}>
               <FieldLabelText>Status</FieldLabelText>
-              <select
+              <Select
                 id="incident-status-filter"
                 data-testid={incidentLandingTestId("status-filter")}
-                style={inputStyle}
+                style={fieldFillStyle}
                 value={incidentStatusFilter}
                 onChange={(event) => {
                   controller.changeStatus(
@@ -168,7 +176,7 @@ export function IncidentLanding({
                 <option value="all">All</option>
                 <option value="active">Active</option>
                 <option value="closed">Closed</option>
-              </select>
+              </Select>
             </label>
           </div>
 

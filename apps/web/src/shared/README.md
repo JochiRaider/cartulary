@@ -21,7 +21,7 @@ navigation uses semantic element refs without timers.
 | [dataTable.ts](dataTable.ts) | The one presentation of a table built from `table` elements: the class a table takes, the class of a cell that holds a technical value, and the rules, which the application mounts once. Cell text and a command in the same row share a baseline. A table adds layout only, such as a least width or fixed columns. |
 | [FileSubmission.tsx](FileSubmission.tsx) | Choosing a file for a form whose command sends it (Design §12.5). `useFileSubmission` holds whether a submission was refused for want of a file and returns the file or moves focus to the chooser; `FileChooser` draws the label, the native file input the control layer paints, the chosen file's name and the message. A form that opens the chooser and acts on the choice does not use it. |
 | [PanelHeader.tsx](PanelHeader.tsx) | The header of a panel that closes: the line that says what the panel belongs to, its title, and its one close control, an icon button named for the panel it closes (`Close incident controls`, `Close account settings`). The Controls drawer, the Account settings dialog, the two deployment-user dialogs and the New incident dialog take their header from it; its side inset is the body's. |
-| [controls/controls.tsx](controls/controls.tsx) | The control layer's components: `Button`, `IconButton`, `Tab`, `MenuItem`, `Chip`, `ButtonLink` and `DisclosureSummary`, and `InformationChip` for a chip that is read and not pressed, with `FieldGroup`, `FieldLabel` and `FieldLabelText` for a group of fields and a field's label, and the menu parts: `Menu` for a menu whose items lie on its own surface, and `MenuPanel` with `MenuItems` for a surface that holds menus beside text that is no item. No other production file sets `role="menu"`. A menu's owner places the surface, opens and closes it and moves focus in it; the surface paints, scrolls its items alone, bands an edge that cuts them and takes the room its owner names in `room` or gives as `style.maxBlockSize`. Each control names its family and tone; the stylesheet in `@cartulary/ui-contracts` paints it. Their `style` is typed as layout only. A `Tab` is chosen by `aria-selected` or `aria-current` and takes no `aria-pressed`; `tabListKeyTarget` gives the tab a tablist key moves to. |
+| [controls/controls.tsx](controls/controls.tsx) | The control layer's components: `Button`, `IconButton`, `Tab`, `MenuItem`, `Chip`, `ButtonLink` and `DisclosureSummary`, and `InformationChip` for a chip that is read and not pressed, with `FieldGroup`, `FieldLabel` and `FieldLabelText` for a group of fields and a field's label, `TextField`, `TextArea` and `Select` for a field, `Checkbox` and `Radio` for a choice, `FileInput` for the native file input, and the menu parts: `Menu` for a menu whose items lie on its own surface, and `MenuPanel` with `MenuItems` for a surface that holds menus beside text that is no item. No other production file sets `role="menu"`. A menu's owner places the surface, opens and closes it and moves focus in it; the surface paints, scrolls its items alone, bands an edge that cuts them and takes the room its owner names in `room` or gives as `style.maxBlockSize`. Each control names its family and tone; the stylesheet in `@cartulary/ui-contracts` paints it. Their `style` is typed as layout only. A `Tab` is chosen by `aria-selected` or `aria-current` and takes no `aria-pressed`; `tabListKeyTarget` gives the tab a tablist key moves to. |
 | [controls/menuRoom.ts](controls/menuRoom.ts) | What the layer's menu surface measures (Design §12.6): the room on the side of the control a menu opens from, up to the window's edge or the nearest ancestor that clips; which edges of the surface cut its items; and the scroll of the surface alone that brings the focused item inside it. Only `controls.tsx` imports it. |
 | [controls/icons.tsx](controls/icons.tsx) | The semantic icon map and its `Icon` component. It is the only importer of the icon package: a site names an icon by its meaning. |
 | [displayName.ts](displayName.ts) | Shared display-name validation. |
@@ -112,11 +112,55 @@ application mounts that stylesheet once, beside the theme's variables.
   not take the label's type. In a row of commands either takes
   `row="command"`, the commands' type. A class or style on these parts holds
   layout only. A `label` around a checkbox or a radio is not a field's label
-  and stays as it is.
-- **File choosers:** a native file input marked `data-ct-file-chooser` has
-  its button painted as a secondary button in every state and draws no text
-  of its own. Use `FileChooser` of [FileSubmission.tsx](FileSubmission.tsx),
-  which shows the chosen file's name beside it.
+  and stays as it is. `disabled` on a group makes every part of the layer
+  inside it unavailable, at any depth. The `fieldset` says `aria-disabled`
+  and is not natively disabled: a natively disabled one would disable the
+  part that holds keyboard focus too, and the browser would drop focus.
+- **Fields:** a single-line text field is a `TextField`, a multiline one a
+  `TextArea` and a native select a `Select`. The layer sets a field's box,
+  padding, radius and type and paints it from the `text_input` rows of
+  Design §12.2: at rest, read-only (`readOnly`), dirty (the `dirty` prop),
+  focused, invalid (`aria-invalid`) and disabled. Where two states hold at
+  once, the later one in that list paints. The two-pixel border of the
+  focused and the invalid row is a one-pixel border with a one-pixel ring
+  inside it, so no state moves the field's text. A field's `style` is layout
+  only; `fieldFillStyle` is the layout of a field that fills its row. A
+  caller says `disabled` and the layer writes `aria-disabled`: a field that
+  becomes unavailable while it holds keyboard focus stays focusable and
+  takes no change until focus departs.
+- **The default control's height:** the layer names one block size, 32 px,
+  the default control height of Design §8.3A. A `TextField` and a `Select`
+  that shows one value have it exactly, in every state, so the two are level
+  whichever element draws them (Design §12.5). A primary, secondary, ghost
+  or danger `Button` and the file chooser's button have it at least and grow
+  with a label that wraps (Design §12.4). A compact or quiet command keeps
+  the quiet command's least size, and a `TextArea` and a `Select` that lists
+  its options grow with their rows; a select lists its options when it has
+  `multiple` or a `size` above one. The rule has no specificity: a component
+  that states a size of its own replaces it. The sign-in pages state 44 px
+  for a field and for a primary or secondary button (Design §4.5), and a
+  grid cell sizes the commands inside it. The browser tests' page-wide
+  control check holds a page to those heights (`D-AC-116`): a shown field of
+  one line is 32 px, or 44 px inside the sign-in pages' shell; a shown
+  select that lists its options shows the rows its size names; and a shown
+  button that keeps the layer's padded box is at least 32 px.
+- **Editors that are not fields:** an editor that takes its box from what it
+  edits, a grid cell's editor or an editor on the slide canvas (Design
+  §12.1), says `box="content"`. The layer names it and paints nothing, so
+  its class and style are its owner's.
+- **A field another library draws:** the element that holds it spreads
+  `cartularyFieldHostAttributes`, and the layer frames that element as a
+  field at rest, with focus inside it and with an invalid control inside
+  it. The host has a pixel of padding, so what it holds does not cover the
+  ring. The Report builder's Mermaid text field is the one host.
+- **Choices:** a checkbox is a `Checkbox` and a radio button a `Radio`. The
+  browser draws both. The layer adds the focus indicator and the same hold,
+  and their style is their owner's.
+- **File choosers:** the native file input is `FileInput`. Shown, its button
+  is painted as a secondary button in every state and it draws no text of
+  its own; use `FileChooser` of [FileSubmission.tsx](FileSubmission.tsx),
+  which shows the chosen file's name beside it. With `hidden` it draws
+  nothing, and a command of its owner opens it.
 - **Menus:** a menu item draws no surface of its own at rest, so the element
   that holds the items paints it. For a menu that element is the layer's:
   `Menu` is a surface that is the menu, `MenuPanel` a surface that holds more
@@ -143,6 +187,13 @@ application mounts that stylesheet once, beside the theme's variables.
   page-wide control check (`expectAllInteractiveControlsNamed`) also fails
   on a `label` of a text field or a select whose text is outside the layer,
   and on a legend that does not take the layer's type.
+- **Native form elements:** the same rule rejects a native `input`, `select`
+  and `textarea`. A stylesheet written in source does not paint a field or
+  draw its focus indicator; a rule that lays fields out names them by
+  `[data-ct-field]` or by a class of its owner. The browser tests'
+  page-wide control check also fails on a shown `input`, `select` or
+  `textarea` the layer does not name, and on a field at rest that does not
+  paint the default row.
 - **Native summaries:** the same rule rejects a native `summary`. The command
   of a disclosure is `DisclosureSummary`: a button of the layer, quiet unless
   it stands in a bar of secondary commands, that keeps the browser's marker

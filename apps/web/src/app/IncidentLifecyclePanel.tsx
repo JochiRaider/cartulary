@@ -8,7 +8,12 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { Button, FieldLabelText } from "../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  fieldFillStyle,
+  TextArea,
+} from "../shared/controls/controls";
 import type { IncidentResource } from "../shared/incidentResource";
 import { stillUnknownText } from "../shared/publicError";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
@@ -77,10 +82,6 @@ const card: CSSProperties = {
   borderRadius: "var(--ct-rounded-sm)",
   background: "var(--ct-colors-surface-1)",
 };
-const css = `
-[data-incident-lifecycle] :is(button,textarea):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-spacing-xs); }
-[data-incident-lifecycle] textarea { font: inherit; max-inline-size: 100%; }
-`;
 export function IncidentLifecyclePanel({
   controller,
   density = "default",
@@ -160,7 +161,6 @@ export function IncidentLifecyclePanel({
         fontSize: `var(--ct-density-${density}-fontSize)`,
       }}
     >
-      <style>{css}</style>
       <h3 ref={heading} id={`${prefix}-heading`} tabIndex={-1} style={text}>
         Incident lifecycle
       </h3>
@@ -203,7 +203,7 @@ export function IncidentLifecyclePanel({
       </p>
       <label htmlFor={`${prefix}-reason`} style={stack}>
         <FieldLabelText>Reason</FieldLabelText>
-        <textarea
+        <TextArea
           id={`${prefix}-reason`}
           data-testid={incidentAdministrationTestId("lifecycle-reason")}
           rows={4}
@@ -213,17 +213,7 @@ export function IncidentLifecyclePanel({
           // who can act describes it, as it describes the commands.
           aria-describedby={`${admin ? "" : `${prefix}-disabled `}${prefix}-reason-help${state.fieldError ? ` ${prefix}-reason-error` : ""}`}
           aria-invalid={state.fieldError !== null}
-          style={{
-            boxSizing: "border-box",
-            width: "100%",
-            minWidth: 0,
-            resize: "vertical",
-            padding: "var(--ct-component-text-input-padding)",
-            border: "var(--ct-component-text-input-border)",
-            borderRadius: "var(--ct-component-text-input-rounded)",
-            background: "var(--ct-component-text-input-backgroundColor)",
-            color: "var(--ct-component-text-input-textColor)",
-          }}
+          style={{ ...fieldFillStyle, resize: "vertical" }}
           onChange={(event) => controller.changeReason(event.target.value)}
         />
       </label>

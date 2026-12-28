@@ -341,7 +341,7 @@ export function ImportAssistantFeature({
 }
 
 const importControlCss = `
-.workbook-import-assistant :is(button, input, select, textarea) {
+.workbook-import-assistant button {
   box-sizing: border-box;
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -353,9 +353,8 @@ const importControlCss = `
   padding: var(--ct-spacing-xs) var(--ct-spacing-sm);
 }
 .workbook-import-assistant button { justify-self: start; inline-size: fit-content; cursor: pointer; }
-.workbook-import-assistant :is(input, select, textarea) { background: var(--ct-colors-surface-1); }
-.workbook-import-assistant :is(button, input, select, textarea):disabled { opacity: 0.65; cursor: default; }
-.workbook-import-assistant :is(button, input, select, textarea, section[tabindex]):focus-visible {
+.workbook-import-assistant button:disabled { opacity: 0.65; cursor: default; }
+.workbook-import-assistant :is(button, section[tabindex]):focus-visible {
   outline: var(--ct-component-focus-ring-border);
   outline-offset: var(--ct-component-focus-ring-offset);
 }

@@ -15,6 +15,7 @@ import {
 } from "react";
 import {
   Button,
+  Checkbox,
   DisclosureSummary,
   IconButton,
 } from "../../shared/controls/controls";
@@ -435,8 +436,7 @@ function SavedValue({
       ) : null}
       {raw ? (
         <label>
-          <input
-            type="checkbox"
+          <Checkbox
             checked={wrap}
             onChange={(event) => setWrap(event.target.checked)}
           />

@@ -8,10 +8,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { FieldLabel } from "../../../shared/controls/controls";
+import {
+  FieldLabel,
+  fieldFillStyle,
+  Select,
+} from "../../../shared/controls/controls";
 import {
   workbookFormFieldStackStyle as observationField,
-  workbookFormInputStyle as observationInput,
   workbookFormFieldsStyle as observationStack,
 } from "../../components/workbookFormStyles";
 import {
@@ -214,9 +217,9 @@ function ObservationWorkflow({
         <>
           <div style={observationField}>
             <FieldLabel htmlFor={sourceFieldId}>Source field</FieldLabel>
-            <select
+            <Select
               id={sourceFieldId}
-              style={observationInput}
+              style={fieldFillStyle}
               value={field}
               disabled={createBusy}
               onChange={(event) => setField(event.target.value)}
@@ -226,7 +229,7 @@ function ObservationWorkflow({
                   {item.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           {source ? (
             <ObservationCaptureEditor

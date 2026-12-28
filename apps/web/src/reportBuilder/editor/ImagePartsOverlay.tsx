@@ -20,7 +20,7 @@ import {
   useState,
 } from "react";
 
-import { PicturePart } from "../../shared/controls/controls";
+import { PicturePart, TextField } from "../../shared/controls/controls";
 import type { Point, Rect } from "./canvasGeometry";
 import {
   arrowEnds,
@@ -449,9 +449,10 @@ export function ImagePartsOverlay({
         />
       )}
       {labelling !== null && labelMark !== undefined && labelRect !== null ? (
-        <input
+        <TextField
           aria-label="Label words"
-          className="rb-input rb-image-label-input"
+          box="content"
+          className="rb-image-label-input"
           data-testid={reportBuilderTestId("image-label-input")}
           onBlur={onEndLabel}
           onChange={(event) => onLabelText(event.target.value)}

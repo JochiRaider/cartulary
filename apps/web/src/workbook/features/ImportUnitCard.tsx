@@ -18,6 +18,10 @@ import {
   DisclosureSummary,
   FieldGroup,
   FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextArea,
+  TextField,
 } from "../../shared/controls/controls";
 import {
   ImportOperationNotice,
@@ -172,7 +176,7 @@ export function ImportUnitCard({
             <>
               <label style={{ display: "grid", minWidth: 0 }}>
                 <FieldLabelText>Target view</FieldLabelText>
-                <select
+                <Select
                   style={{ maxWidth: "100%" }}
                   disabled={!mutable || selected}
                   value={draft.targetViewSchemaId}
@@ -190,7 +194,7 @@ export function ImportUnitCard({
                       {t.contract.title}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <p style={{ margin: 0 }}>
                 Header matches are suggestions.{" "}
@@ -223,7 +227,7 @@ export function ImportUnitCard({
                             column.source_header_text ?? `Column ${ordinal}`,
                           )}
                         </FieldLabelText>
-                        <select
+                        <Select
                           style={{ maxWidth: "100%" }}
                           disabled={!mutable || selected}
                           aria-invalid={error ? true : undefined}
@@ -242,7 +246,7 @@ export function ImportUnitCard({
                               {field.label}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </label>
                       {error ? <span id={errorId}>{error}</span> : null}
                     </div>
@@ -292,13 +296,12 @@ export function ImportUnitCard({
           {!state.canWrite ? (
             <details>
               <DisclosureSummary>Copy local mapping draft</DisclosureSummary>
-              <textarea
+              <TextArea
                 aria-label={`Unit ${index + 1} local mapping draft`}
                 readOnly
                 value={JSON.stringify(draft, null, 2)}
                 style={{
-                  inlineSize: "100%",
-                  boxSizing: "border-box",
+                  ...fieldFillStyle,
                   minBlockSize: "6rem",
                 }}
               />
@@ -358,7 +361,7 @@ function OperatorRegionForm({
         {fields.map((field) => (
           <label key={field.key} style={{ minWidth: 0, display: "grid" }}>
             <FieldLabelText>{field.label}</FieldLabelText>
-            <input
+            <TextField
               type="number"
               min={1}
               step={1}

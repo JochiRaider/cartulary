@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { useId, useRef } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, FileInput } from "../../../shared/controls/controls";
 import {
   workbookGridActionLayoutStyle,
   workbookTypography,
@@ -81,10 +81,9 @@ export function EvidenceAttachmentEntry({
       >
         {compact ? "Attach" : "Attach file"}
       </Button>
-      <input
+      <FileInput
         ref={picker.input}
         hidden
-        type="file"
         data-testid={testId}
         disabled={disabled}
         aria-label={`Attach file to ${title}`}

@@ -10,7 +10,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button, FieldLabel } from "../../shared/controls/controls";
+import {
+  Button,
+  Checkbox,
+  FieldLabel,
+  TextField,
+} from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import type {
@@ -25,11 +30,7 @@ import type {
   WorkbookGridQueryCommand,
   WorkbookGridQueryControlProjection,
 } from "../models/workbookGridQueryControls";
-import {
-  fixedMenuFrameStyle,
-  inputStyle,
-  menuStyle,
-} from "./workbookGridControlStyles";
+import { fixedMenuFrameStyle, menuStyle } from "./workbookGridControlStyles";
 
 type ColumnFocusAction = "earlier" | "later" | "freeze" | "unfreeze";
 
@@ -308,8 +309,7 @@ export function WorkbookColumnsControl({
               {projection.columns.map((column) => (
                 <div key={column.fieldKey} style={columnRowStyle}>
                   <label style={{ minInlineSize: 0, overflowWrap: "anywhere" }}>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={!column.hidden}
                       onChange={(event) =>
                         onCommand({
@@ -599,15 +599,14 @@ function ColumnWidthPanel({
         {descriptor.overridden ? " · Custom width" : ""}
       </p>
       <FieldLabel htmlFor={id}>Width in CSS pixels</FieldLabel>
-      <input
+      <TextField
         ref={input}
         id={id}
         inputMode="numeric"
-        type="text"
         value={text}
         aria-invalid={error !== null}
         aria-describedby={error ? `${id}-error` : `${id}-range`}
-        style={{ ...inputStyle, inlineSize: "100%", minInlineSize: 0 }}
+        style={{ inlineSize: "100%", minInlineSize: 0 }}
         onChange={(event) => {
           draft.current = true;
           editRevision.current += 1;

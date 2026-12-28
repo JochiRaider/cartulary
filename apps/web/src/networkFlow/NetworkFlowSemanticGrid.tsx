@@ -34,9 +34,12 @@ import type {
   NetworkFlowSort,
   NetworkFlowTable,
 } from "../services/networkFlowContractAdapter";
-import { Button, DisclosureSummary } from "../shared/controls/controls";
+import {
+  Button,
+  Checkbox,
+  DisclosureSummary,
+} from "../shared/controls/controls";
 import { useWorkbookSecondaryPanel } from "../shared/WorkbookRecoveryBoundary";
-import { NetworkFlowChoice } from "./NetworkFlowControls";
 import type { NetworkFlowPageFeedback } from "./NetworkFlowQueryPagination";
 import {
   isNetworkFlowProtectedStateLoss,
@@ -869,7 +872,7 @@ function GridToolbar({
                   htmlFor={`network-flow-column-toggle-${column.field_key}`}
                   style={columnToggleStyle}
                 >
-                  <NetworkFlowChoice
+                  <Checkbox
                     checked={checked}
                     data-testid={networkAnalysisColumnActionTestId(
                       column.field_key,
@@ -877,7 +880,6 @@ function GridToolbar({
                     )}
                     disabled={checked && control.visibleFieldKeys.size === 1}
                     id={`network-flow-column-toggle-${column.field_key}`}
-                    type="checkbox"
                     onChange={(event) => {
                       control.setColumnVisible(
                         column.field_key,

@@ -4,7 +4,7 @@ import {
   publicErrorSummaryTestIds,
 } from "@cartulary/ui-contracts";
 import { publicErrorView } from "../services/browserApi";
-import { Button, FieldLabel } from "../shared/controls/controls";
+import { Button, FieldLabel, TextField } from "../shared/controls/controls";
 import { listTimestamp } from "../shared/listTimestamp";
 import {
   type AccountSecurityController,
@@ -113,7 +113,7 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
               <FieldLabel htmlFor="account-password-current">
                 Current password
               </FieldLabel>
-              <input
+              <TextField
                 data-testid={accountTestId("password-current")}
                 id="account-password-current"
                 autoComplete="current-password"
@@ -138,7 +138,7 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
               <FieldLabel htmlFor="account-password-next">
                 New password
               </FieldLabel>
-              <input
+              <TextField
                 data-testid={accountTestId("password-next")}
                 id="account-password-next"
                 autoComplete="new-password"
@@ -165,7 +165,7 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
                   <FieldLabel htmlFor="account-password-factor">
                     Current TOTP code
                   </FieldLabel>
-                  <input
+                  <TextField
                     data-testid={accountTestId("password-factor-code")}
                     id="account-password-factor"
                     autoComplete="one-time-code"
@@ -238,7 +238,7 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
                     <FieldLabel htmlFor="account-totp-current-password">
                       Current password
                     </FieldLabel>
-                    <input
+                    <TextField
                       data-testid={accountTestId("totp-current-password")}
                       id="account-totp-current-password"
                       autoComplete="current-password"
@@ -271,7 +271,7 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
                     <FieldLabel htmlFor="account-totp-current-factor">
                       Current TOTP code
                     </FieldLabel>
-                    <input
+                    <TextField
                       data-testid={accountTestId("totp-current-factor")}
                       id="account-totp-current-factor"
                       autoComplete="one-time-code"
@@ -348,7 +348,7 @@ export function AccountSecurityPanel(props: AccountSecurityPanelProps) {
                     <FieldLabel htmlFor="account-totp-complete-code">
                       {forms.completeCodeLabel}
                     </FieldLabel>
-                    <input
+                    <TextField
                       data-testid={accountTestId("totp-complete-code")}
                       id="account-totp-complete-code"
                       autoComplete="one-time-code"

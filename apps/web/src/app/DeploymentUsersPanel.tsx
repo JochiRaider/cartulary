@@ -7,10 +7,14 @@ import {
 import { publicErrorView } from "../services/browserApi";
 import {
   Button,
+  Checkbox,
   type ControlLayoutStyle,
   FieldLabel,
   FieldLabelText,
   MenuItem,
+  Radio,
+  Select,
+  TextField,
 } from "../shared/controls/controls";
 import { ListAppend } from "../shared/ListAppend";
 import { ListTimestamp } from "../shared/listTimestamp";
@@ -184,7 +188,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
             </p>
           ) : null}
           <FieldLabel htmlFor="admin-user-filter">Search users</FieldLabel>
-          <input
+          <TextField
             data-testid={deploymentAdminTestId("user-filter")}
             id="admin-user-filter"
             style={inputStyle}
@@ -202,7 +206,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
           <div style={checkboxRowStyle}>
             <label style={fieldCellStyle}>
               <FieldLabelText>Active</FieldLabelText>
-              <select
+              <Select
                 data-testid={deploymentAdminTestId("user-is-active-filter")}
                 style={inputStyle}
                 value={
@@ -222,11 +226,11 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                 <option value="all">All</option>
                 <option value="true">Active</option>
                 <option value="false">Disabled</option>
-              </select>
+              </Select>
             </label>
             <label style={fieldCellStyle}>
               <FieldLabelText>Deployment admin</FieldLabelText>
-              <select
+              <Select
                 data-testid={deploymentAdminTestId(
                   "user-is-deployment-admin-filter",
                 )}
@@ -248,7 +252,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                 <option value="all">All</option>
                 <option value="true">Admins</option>
                 <option value="false">Standard users</option>
-              </select>
+              </Select>
             </label>
           </div>
           <div
@@ -360,7 +364,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                   <div>
                     <label htmlFor="admin-patch-email" style={fieldCellStyle}>
                       <FieldLabelText>Email</FieldLabelText>
-                      <input
+                      <TextField
                         data-testid={deploymentAdminTestId("patch-email")}
                         id="admin-patch-email"
                         aria-invalid={fieldErrors.email ? true : undefined}
@@ -388,7 +392,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                       style={fieldCellStyle}
                     >
                       <FieldLabelText>Display name</FieldLabelText>
-                      <input
+                      <TextField
                         data-testid={deploymentAdminTestId(
                           "patch-display-name",
                         )}
@@ -420,9 +424,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                 </div>
                 <div style={checkboxRowStyle}>
                   <label style={checkboxLabelStyle}>
-                    <input
+                    <Checkbox
                       data-testid={deploymentAdminTestId("patch-mfa-required")}
-                      type="checkbox"
                       checked={values?.mfa_required ?? false}
                       onChange={(event) => {
                         commands.changeDraft(
@@ -434,9 +437,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                     MFA required
                   </label>
                   <label style={checkboxLabelStyle}>
-                    <input
+                    <Checkbox
                       data-testid={deploymentAdminTestId("patch-is-active")}
-                      type="checkbox"
                       checked={values?.is_active ?? false}
                       onChange={(event) => {
                         commands.changeDraft("is_active", event.target.checked);
@@ -445,11 +447,10 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                     Active
                   </label>
                   <label style={checkboxLabelStyle}>
-                    <input
+                    <Checkbox
                       data-testid={deploymentAdminTestId(
                         "patch-is-deployment-admin",
                       )}
-                      type="checkbox"
                       checked={values?.is_deployment_admin ?? false}
                       onChange={(event) => {
                         commands.changeDraft(
@@ -598,8 +599,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                         }
                       >
                         <span style={checkboxLabelStyle}>
-                          <input
-                            type="radio"
+                          <Radio
                             name="enterprise-auth-binding-target"
                             checked={
                               bindingDraft.target === binding.auth_binding_id
@@ -656,7 +656,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                         style={fieldCellStyle}
                       >
                         <FieldLabelText>Provider key</FieldLabelText>
-                        <input
+                        <TextField
                           id="admin-enterprise-provider-key"
                           aria-invalid={
                             fieldErrors.providerKey ? true : undefined
@@ -689,7 +689,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                       style={fieldCellStyle}
                     >
                       <FieldLabelText>Provider subject</FieldLabelText>
-                      <input
+                      <TextField
                         id="admin-enterprise-provider-subject"
                         disabled={!canSubmitTargetAction}
                         style={inputStyle}
@@ -704,7 +704,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                       style={fieldCellStyle}
                     >
                       <FieldLabelText>New provider subject</FieldLabelText>
-                      <input
+                      <TextField
                         id="admin-enterprise-new-subject"
                         disabled={
                           !canSubmitTargetAction || bindingDraft.target === ""
@@ -724,7 +724,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                       style={fieldCellStyle}
                     >
                       <FieldLabelText>Reason</FieldLabelText>
-                      <input
+                      <TextField
                         id="admin-enterprise-binding-reason"
                         style={inputStyle}
                         value={bindingDraft.reason}
@@ -872,7 +872,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                 <div>
                   <label htmlFor="admin-create-email" style={fieldCellStyle}>
                     <FieldLabelText>Email</FieldLabelText>
-                    <input
+                    <TextField
                       data-testid={deploymentAdminTestId("create-email")}
                       id="admin-create-email"
                       aria-invalid={fieldErrors.createEmail ? true : undefined}
@@ -901,7 +901,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                     style={fieldCellStyle}
                   >
                     <FieldLabelText>Display name</FieldLabelText>
-                    <input
+                    <TextField
                       data-testid={deploymentAdminTestId("create-display-name")}
                       id="admin-create-display-name"
                       aria-invalid={
@@ -932,7 +932,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                 <div>
                   <label htmlFor="admin-create-password" style={fieldCellStyle}>
                     <FieldLabelText>Initial password</FieldLabelText>
-                    <input
+                    <TextField
                       data-testid={deploymentAdminTestId("create-password")}
                       id="admin-create-password"
                       aria-invalid={
@@ -961,9 +961,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
               </div>
               <div style={checkboxRowStyle}>
                 <label style={checkboxLabelStyle}>
-                  <input
+                  <Checkbox
                     data-testid={deploymentAdminTestId("create-mfa-required")}
-                    type="checkbox"
                     disabled={targetOperationPending}
                     checked={create.mfaRequired}
                     onChange={(event) => {
@@ -976,11 +975,10 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                   MFA required
                 </label>
                 <label style={checkboxLabelStyle}>
-                  <input
+                  <Checkbox
                     data-testid={deploymentAdminTestId(
                       "create-is-deployment-admin",
                     )}
-                    type="checkbox"
                     disabled={targetOperationPending}
                     checked={create.admin}
                     onChange={(event) => {
@@ -1044,7 +1042,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                   <div>
                     <label htmlFor="admin-new-password" style={fieldCellStyle}>
                       <FieldLabelText>New password</FieldLabelText>
-                      <input
+                      <TextField
                         data-testid={deploymentAdminTestId("new-password")}
                         id="admin-new-password"
                         aria-invalid={fieldErrors.password ? true : undefined}
@@ -1070,7 +1068,7 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
                 ) : null}
                 <label htmlFor="admin-reason" style={fieldCellStyle}>
                   <FieldLabelText>Reason</FieldLabelText>
-                  <input
+                  <TextField
                     data-testid={deploymentAdminTestId("reason")}
                     id="admin-reason"
                     style={inputStyle}

@@ -1,8 +1,13 @@
 import type { AriaAttributes, RefCallback } from "react";
-import { FieldGroup, FieldLabelText } from "../../shared/controls/controls";
+import {
+  Checkbox,
+  FieldGroup,
+  FieldLabelText,
+  Select,
+} from "../../shared/controls/controls";
 import { emptyBooleanFilterOperand } from "../models/workbookBooleanFilterOperand";
 import type { FilterDraft } from "../models/workbookQuery";
-import { inputStyle, stackedLabelStyle } from "./workbookGridControlStyles";
+import { stackedFieldStyle } from "./workbookGridControlStyles";
 
 /** Native controls project typed choices; changing them never applies a query. */
 export function WorkbookBooleanFilterOperand({
@@ -28,14 +33,14 @@ export function WorkbookBooleanFilterOperand({
     onChange({ ...draft, valueType: "boolean", booleanOperand: next });
   if (draft.operandKind === "value")
     return (
-      <label style={stackedLabelStyle}>
+      <label style={stackedFieldStyle}>
         <FieldLabelText>Value</FieldLabelText>
-        <select
+        <Select
           ref={registerItem?.("value")}
           aria-label={valueLabel}
           data-testid={valueTestId}
           {...feedback}
-          style={{ ...inputStyle, minInlineSize: 0, inlineSize: "100%" }}
+          style={{ minInlineSize: 0, inlineSize: "100%" }}
           value={
             typeof operand.value === "boolean" ? String(operand.value) : ""
           }
@@ -51,7 +56,7 @@ export function WorkbookBooleanFilterOperand({
           <option value="">Choose a value</option>
           <option value="true">true</option>
           <option value="false">false</option>
-        </select>
+        </Select>
       </label>
     );
   return (
@@ -66,8 +71,7 @@ export function WorkbookBooleanFilterOperand({
             gap: "var(--ct-spacing-xs)",
           }}
         >
-          <input
-            type="checkbox"
+          <Checkbox
             ref={registerItem?.(`boolean_choice:${value}`)}
             {...feedback}
             checked={

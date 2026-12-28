@@ -1,8 +1,11 @@
 import { type AriaAttributes, type RefCallback, useId, useState } from "react";
 import {
   Button,
+  Checkbox,
   FieldGroup,
   FieldLabelText,
+  Select,
+  TextField,
 } from "../../shared/controls/controls";
 import {
   type EqualityFilterDraft,
@@ -12,7 +15,7 @@ import {
 } from "../models/workbookEnumFilterOperand";
 import type { FilterDraftControl } from "../models/workbookQuery";
 import { WorkbookLiteralSetFilterOperand } from "./WorkbookLiteralSetFilterOperand";
-import { inputStyle, stackedLabelStyle } from "./workbookGridControlStyles";
+import { stackedFieldStyle } from "./workbookGridControlStyles";
 
 /** Presentation disclosure is scoped; all operands remain in FilterDraft. */
 export function useEnumLiteralDisclosure(
@@ -62,14 +65,14 @@ export function WorkbookEnumFilterOperand({
   return (
     <>
       {draft.operandKind === "value" ? (
-        <label style={stackedLabelStyle}>
+        <label style={stackedFieldStyle}>
           <FieldLabelText>Value</FieldLabelText>
-          <select
+          <Select
             ref={registerItem?.("value")}
             aria-label={valueLabel}
             data-testid={valueTestId}
             {...feedback}
-            style={{ ...inputStyle, minInlineSize: 0, inlineSize: "100%" }}
+            style={{ minInlineSize: 0, inlineSize: "100%" }}
             value={choices.includes(draft.value) ? draft.value : ""}
             onChange={(event) =>
               onChange({
@@ -89,7 +92,7 @@ export function WorkbookEnumFilterOperand({
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : (
         <FieldGroup frame="bounded" style={{ padding: "var(--ct-spacing-xs)" }}>
@@ -104,8 +107,7 @@ export function WorkbookEnumFilterOperand({
                 overflowWrap: "anywhere",
               }}
             >
-              <input
-                type="checkbox"
+              <Checkbox
                 ref={registerItem?.(`enum_choice:${value}`)}
                 {...feedback}
                 checked={members.includes(value)}
@@ -143,13 +145,13 @@ export function WorkbookEnumFilterOperand({
           }}
         >
           {draft.operandKind === "value" ? (
-            <label style={stackedLabelStyle}>
+            <label style={stackedFieldStyle}>
               <FieldLabelText>Literal value</FieldLabelText>
-              <input
+              <TextField
                 ref={registerItem?.("enum_literal")}
                 aria-label={`${valueLabel} literal`}
                 {...feedback}
-                style={{ ...inputStyle, minInlineSize: 0, inlineSize: "100%" }}
+                style={{ minInlineSize: 0, inlineSize: "100%" }}
                 value={draft.value}
                 onChange={(event) =>
                   onChange({

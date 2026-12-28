@@ -24,7 +24,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { FieldGroup, PicturePart } from "../../shared/controls/controls";
+import {
+  FieldGroup,
+  PicturePart,
+  TextField,
+} from "../../shared/controls/controls";
 import type { Point, Rect } from "./canvasGeometry";
 import {
   type DrawingControl,
@@ -445,9 +449,10 @@ export function DrawingOverlay({
         </svg>
       )}
       {labelling === null || labelled === undefined ? null : (
-        <input
+        <TextField
           aria-label={`Label of ${name(labelling.part)}`}
-          className="rb-input rb-drawing-label-input"
+          box="content"
+          className="rb-drawing-label-input"
           data-testid={reportBuilderTestId("drawing-label-input")}
           onBlur={onEndLabel}
           onChange={(event) => onLabelText(event.target.value)}

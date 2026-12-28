@@ -19,6 +19,7 @@ import { useExtensionAvailabilityController } from "../extensions/ExtensionAvail
 import {
   Button,
   FieldGroup,
+  FileInput,
   IconButton,
   Tab,
 } from "../shared/controls/controls";
@@ -656,12 +657,11 @@ function NetworkAnalysisWorkspaceContent({
             >
               <Icon id="refresh" />
             </IconButton>
-            <input
+            <FileInput
               ref={fileInputRef}
               accept=".csv,text/csv"
               data-testid={networkAnalysisTestId("import-input")}
               hidden
-              type="file"
               onChange={importController.handleImportChange}
             />
             {/* The view's primary command is its next step: applying the

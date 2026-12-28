@@ -7,6 +7,7 @@ import {
   timelineCollectionInputTestId,
 } from "@cartulary/ui-contracts";
 import {
+  type CSSProperties,
   type KeyboardEvent,
   useCallback,
   useLayoutEffect,
@@ -17,12 +18,15 @@ import {
 import {
   Chip,
   FieldGroup,
+  fieldFillStyle,
   InformationChip,
+  TextField,
 } from "../../../shared/controls/controls";
 import {
   WorkbookRelationshipChip,
   workbookRelationshipChipBaseStyle,
 } from "../../components/WorkbookRelationshipChip";
+import { workbookTypography } from "../../components/workbookFormStyles";
 import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent";
 import { WorkbookExplicitPatchRecovery } from "../../inspector/WorkbookExplicitPatchRecovery";
 import { useWorkbookInspectorReadingPositionOwner } from "../../layout/workbookInspectorReadingPosition";
@@ -50,10 +54,7 @@ import type {
   TimelineCollectionSave,
   TimelineEntityIndex,
 } from "./TimelineWorkbookRendererTypes";
-import {
-  emptyInspectorRelationshipStyle,
-  inputStyle,
-} from "./TimelineWorkbookStyles";
+import { emptyInspectorRelationshipStyle } from "./TimelineWorkbookStyles";
 
 type TimelineCollectionCellProps = {
   readonly editorDraftRegistry: TimelineEditorDraftRegistry;
@@ -637,7 +638,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
         </span>
       ) : null}
       {isInputActive ? (
-        <input
+        <TextField
           aria-label={
             isInspector
               ? `${addLabel} for ${row.values.activitySynopsisText.trim() || "the selected Timeline record"}`
@@ -658,14 +659,14 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
           className={
             wholeCellInput ? gridCellEditorControlClassName() : undefined
           }
-          style={
-            wholeCellInput
-              ? undefined
-              : isInspector
-                ? inputStyle
-                : collectionCellInputStyle
-          }
-          type="text"
+          // In the grid the input takes its box from the cell (Design
+          // §12.1); in the inspector it is a field of the layer.
+          {...(isInspector
+            ? ({ box: "field", style: fieldFillStyle } as const)
+            : ({
+                box: "content",
+                style: wholeCellInput ? undefined : collectionCellInputStyle,
+              } as const))}
           defaultValue={draft}
           onCompositionStart={(event) => {
             composing.current = true;
@@ -780,16 +781,21 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
 const noopSubscribe = () => () => {};
 
 const gridCellInputStyle = {
-  ...inputStyle,
+  ...workbookTypography("ui"),
+  boxSizing: "border-box",
+  display: "block",
+  minWidth: 0,
+  width: "100%",
   minHeight: 0,
   minBlockSize: 0,
-  borderColor: "transparent",
+  border: "1px solid transparent",
+  borderRadius: "var(--ct-component-text-input-rounded)",
   background: "transparent",
   padding: "var(--cartulary-grid-cell-padding)",
   color: "var(--ct-colors-ink)",
   fontSize: "var(--cartulary-grid-font-size)",
   lineHeight: "var(--cartulary-grid-line-height)",
-};
+} satisfies CSSProperties;
 const relationshipItemsWrapStyle = {
   display: "flex",
   alignItems: "center",
@@ -866,7 +872,7 @@ const collectionCellInputStyle = {
   blockSize: "100%",
   paddingBlock: 0,
   paddingInline: "0.1rem",
-};
+} satisfies CSSProperties;
 // Layout only: the count is set in the row's own type size.
 const collectionOverflowButtonStyle = {
   flex: "0 0 auto",

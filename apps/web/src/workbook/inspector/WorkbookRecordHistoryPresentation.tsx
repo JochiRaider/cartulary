@@ -561,7 +561,7 @@ const actionsStyle = {
 } satisfies CSSProperties;
 
 const emptyStateStyle = {
-  color: "var(--ct-colors-ink-tertiary)",
+  color: "var(--ct-colors-ink-subtle)",
   margin: 0,
 } satisfies CSSProperties;
 

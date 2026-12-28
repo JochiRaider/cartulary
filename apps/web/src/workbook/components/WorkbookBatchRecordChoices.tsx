@@ -1,11 +1,15 @@
 import { useMemo, useRef, useState } from "react";
-import { Button, FieldLabelText } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  fieldFillStyle,
+  TextField,
+} from "../../shared/controls/controls";
 import { countNoun } from "../../shared/countNoun";
 import { indexPaging, ListPaging } from "../../shared/ListPaging";
 import { WorkbookInspectorTechnicalDetails } from "../inspector/presentation/WorkbookInspectorFeedback";
 import { timelineViewSchemaId } from "../models/workbookSurfaceRegistry";
 import type { WorkbookBatchReceipt } from "../runtime/workbookBatchOperation";
-import { inputStyle } from "./workbookGridControlStyles";
 
 export type BatchReviewRecord = {
   readonly recordId: string;
@@ -72,18 +76,13 @@ export function WorkbookBatchRecordChoices({
       </p>
       <label>
         <FieldLabelText>Find a returned record</FieldLabelText>
-        <input
+        <TextField
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
             setPage(0);
           }}
-          style={{
-            ...inputStyle,
-            inlineSize: "100%",
-            minInlineSize: 0,
-            boxSizing: "border-box",
-          }}
+          style={fieldFillStyle}
         />
       </label>
       <p role="status">

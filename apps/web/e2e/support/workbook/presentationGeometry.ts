@@ -332,7 +332,7 @@ export async function expectNetworkAnalysisChromeGeometry(
       const strip = document.querySelector<HTMLElement>(statusStripSelector);
       const controls = Array.from(
         workspace.querySelectorAll<HTMLElement>(
-          ":is([data-network-flow-control], [data-ct-control]):not([hidden])",
+          ":is([data-ct-field], [data-ct-choice], [data-ct-control]):not([hidden])",
         ),
       ).filter((control) => control.getClientRects().length > 0);
       const popover = workspace.querySelector<HTMLElement>(

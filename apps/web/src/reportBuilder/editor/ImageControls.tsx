@@ -6,7 +6,13 @@ import {
 } from "@cartulary/slide-kit";
 import { reportBuilderTestId } from "@cartulary/ui-contracts";
 import { useId, useState } from "react";
-import { Button, FieldGroup, FieldLabel } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldGroup,
+  FieldLabel,
+  Select,
+  TextField,
+} from "../../shared/controls/controls";
 import { useBuilder } from "../builderContext";
 import type { DeckEdit } from "../model/DeckController";
 import {
@@ -134,37 +140,32 @@ function ImageWords({ block, edit }: ImageControlsProps) {
     <>
       <div className="rb-block-field">
         <FieldLabel htmlFor={`${id}-alt`}>Alt text</FieldLabel>
-        <input
-          className="rb-input"
+        <TextField
           id={`${id}-alt`}
           onChange={(event) =>
             edit((document) =>
               setImageAlt(document, blockId, event.target.value),
             )
           }
-          type="text"
           value={alt}
         />
       </div>
       <div className="rb-block-field">
         <FieldLabel htmlFor={`${id}-caption`}>Caption</FieldLabel>
-        <input
-          className="rb-input"
+        <TextField
           id={`${id}-caption`}
           onChange={(event) =>
             edit((document) =>
               setImageCaption(document, blockId, event.target.value),
             )
           }
-          type="text"
           value={caption}
         />
       </div>
       <div className="rb-block-pair">
         <div className="rb-block-field">
           <FieldLabel htmlFor={`${id}-badge`}>Badge</FieldLabel>
-          <input
-            className="rb-input"
+          <TextField
             id={`${id}-badge`}
             onChange={(event) => {
               const label = event.target.value;
@@ -176,14 +177,12 @@ function ImageWords({ block, edit }: ImageControlsProps) {
                 ),
               );
             }}
-            type="text"
             value={badge?.label ?? ""}
           />
         </div>
         <div className="rb-block-field">
           <FieldLabel htmlFor={`${id}-badge-color`}>Badge color</FieldLabel>
-          <select
-            className="rb-select"
+          <Select
             id={`${id}-badge-color`}
             onChange={(event) => {
               const next = event.target.value as Color;
@@ -203,7 +202,7 @@ function ImageWords({ block, edit }: ImageControlsProps) {
                 {colorNames[option]}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
     </>

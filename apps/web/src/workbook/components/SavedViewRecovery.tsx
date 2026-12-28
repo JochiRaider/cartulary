@@ -2,8 +2,11 @@ import { requireViewContract } from "@cartulary/view-contracts";
 import { type RefCallback, useState } from "react";
 import {
   Button,
+  Checkbox,
   DisclosureSummary,
   FieldLabelText,
+  fieldFillStyle,
+  TextField,
 } from "../../shared/controls/controls";
 import { workbookQueryStateFromSavedViewQueryJson } from "../models/workbookQuery";
 import { canMutateSavedView } from "../models/workbookSavedViews";
@@ -190,9 +193,9 @@ export function SavedViewRecovery({
             </p>
           ) : null}
           {attempt.kind !== "delete" ? (
-            <label style={textStyle}>
+            <label>
               <FieldLabelText>Name for reviewed request</FieldLabelText>
-              <input
+              <TextField
                 ref={registerItem("recovery_name")}
                 aria-label="Name for reviewed saved-view request"
                 aria-invalid={nameError ? true : undefined}
@@ -204,7 +207,7 @@ export function SavedViewRecovery({
                     event.currentTarget.value,
                   )
                 }
-                style={inputStyle}
+                style={fieldFillStyle}
               />
             </label>
           ) : null}
@@ -239,9 +242,8 @@ export function SavedViewRecovery({
             <>
               {uncertainCreate ? (
                 <label style={textStyle}>
-                  <input
+                  <Checkbox
                     ref={registerItem("confirm_create")}
-                    type="checkbox"
                     checked={confirmedAttempt === attempt.id}
                     onChange={(event) =>
                       setConfirmedAttempt(
@@ -366,17 +368,6 @@ const sectionStyle = {
 const recoveryActionLayoutStyle = {
   justifyContent: "flex-start",
   textAlign: "start" as const,
-};
-const inputStyle = {
-  display: "block",
-  boxSizing: "border-box" as const,
-  width: "100%",
-  border: "var(--ct-component-text-input-border)",
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  color: "var(--ct-component-text-input-textColor)",
-  padding: "var(--ct-component-text-input-padding)",
-  font: "inherit",
 };
 
 function problemLabel(

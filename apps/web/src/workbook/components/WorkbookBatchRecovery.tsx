@@ -6,7 +6,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Button, FieldLabelText } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  TextArea,
+} from "../../shared/controls/controls";
 import {
   useWorkbookRecoveryNavigation,
   useWorkbookRecoverySource,
@@ -27,7 +31,6 @@ import { workbookBatchOutcome } from "../runtime/workbookBatchOutcome";
 import { workbookBatchRecoveryItems } from "../runtime/workbookBatchRecoveryItems";
 import type { WorkbookStatusAction } from "../utils/workbookStatusSecondary";
 import { WorkbookBatchRecordChoices } from "./WorkbookBatchRecordChoices";
-import { inputStyle } from "./workbookGridControlStyles";
 
 type BatchRetryPresentation = {
   readonly batchId: string;
@@ -297,13 +300,12 @@ export function WorkbookBatchRecovery({
                     style={{ display: "grid", gap: "var(--ct-spacing-xs)" }}
                   >
                     <FieldLabelText>Original input</FieldLabelText>
-                    <textarea
+                    <TextArea
                       ref={originalInputRef}
                       readOnly
                       aria-label="Original batch input"
                       value={outcome.originalInput}
                       style={{
-                        ...inputStyle,
                         maxInlineSize: "100%",
                         minInlineSize: 0,
                       }}

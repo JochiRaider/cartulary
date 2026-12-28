@@ -34,11 +34,7 @@ export const workbookReferenceIdentityStyle = {
 // rest, hover, pressed, loading and disabled states of every button.
 export const workbookShellStateStyles = `
 .cartulary-shell .workbook-query-summary:empty { display: none; }
-.cartulary-shell :is(summary, select):focus-visible {
-  outline: var(--ct-component-focus-ring-border);
-  outline-offset: var(--ct-component-focus-ring-offset);
-}
-.cartulary-shell :is([data-workbook-multi-candidates], [data-workbook-single-candidates]) input:focus-visible {
+.cartulary-shell summary:focus-visible {
   outline: var(--ct-component-focus-ring-border);
   outline-offset: var(--ct-component-focus-ring-offset);
 }
@@ -49,18 +45,6 @@ export const workbookShellStateStyles = `
 `;
 
 // Form controls share authored component states; grid sizing remains with the grid.
-export const workbookFormInputStyle = {
-  ...workbookTypography("ui"),
-  boxSizing: "border-box",
-  display: "block",
-  minWidth: 0,
-  width: "100%",
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  border: "var(--ct-component-text-input-border)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  padding: "var(--ct-component-text-input-padding)",
-  color: "var(--ct-component-text-input-textColor)",
-} satisfies CSSProperties;
 export const workbookFormFieldStackStyle = {
   ...workbookTypography("ui"),
   overflowWrap: "anywhere",

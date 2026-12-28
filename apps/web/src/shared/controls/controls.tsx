@@ -1,13 +1,18 @@
 import {
+  type CartularyChoiceKind,
   type CartularyControlFamily,
   type CartularyControlSize,
   type CartularyControlTone,
+  type CartularyFieldBox,
   type CartularyFieldGroupFrame,
   type CartularyFieldLabelRow,
   type CartularyPicturePartKind,
+  cartularyChoiceAttributes,
   cartularyControlAttributes,
+  cartularyFieldAttributes,
   cartularyFieldGroupAttributes,
   cartularyFieldLabelAttributes,
+  cartularyFileChooserAttribute,
   cartularyInformationChipAttributes,
   cartularyMenuSurfaceAttributes,
   cartularyPicturePartAttributes,
@@ -15,11 +20,14 @@ import {
 import {
   type ComponentProps,
   type CSSProperties,
+  createContext,
   type FocusEvent,
+  type FocusEventHandler,
   type MouseEvent,
   type Ref,
   type RefObject,
   useCallback,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -66,7 +74,14 @@ export type ControlLayoutStyle = CSSProperties & {
 };
 
 type LayerProps<
-  Element extends "a" | "button" | "fieldset" | "label" | "span" | "summary",
+  Element extends
+    | "a"
+    | "button"
+    | "fieldset"
+    | "input"
+    | "label"
+    | "span"
+    | "summary",
 > = Omit<ComponentProps<Element>, "style"> & {
   readonly style?: ControlLayoutStyle | undefined;
 };
@@ -95,6 +110,21 @@ type CommandProps = NativeButtonProps & {
 };
 
 /** An unavailable control hears no activation: neither its handler nor its form. */
+/**
+ * True inside a field group that is unavailable. A natively disabled
+ * `fieldset` disables everything inside it at once, the control that holds
+ * keyboard focus included, and the browser then drops focus. So the group
+ * tells the layer's parts instead, and each is unavailable by its own rule
+ * (Design §12.2): the one that holds focus stays focusable until focus
+ * departs.
+ */
+const GroupUnavailable = createContext(false);
+
+/** Whether a part is unavailable: by its own word, or by its group's. */
+function useUnavailable(own: boolean) {
+  return useContext(GroupUnavailable) || own;
+}
+
 function ignoreActivation(event: MouseEvent<HTMLButtonElement>) {
   event.preventDefault();
 }
@@ -148,7 +178,7 @@ export function useHoldsFocus<Control extends HTMLElement>() {
  * control reads `:disabled` to learn whether it can take focus.
  */
 function ControlButton<Family extends CartularyControlFamily>({
-  disabled = false,
+  disabled: own = false,
   family,
   onBlur,
   onClick,
@@ -163,6 +193,7 @@ function ControlButton<Family extends CartularyControlFamily>({
   readonly size?: CartularyControlSize | undefined;
   readonly tone: CartularyControlTone<Family>;
 }) {
+  const disabled = useUnavailable(own);
   const [focused, focus] = useHoldsFocus<HTMLButtonElement>();
   const unavailable = disabled || pending;
   const held = unavailable && (pending || focused);
@@ -229,12 +260,18 @@ export function IconButton({
  * shows which part is chosen or focused.
  */
 export function PicturePart({
+  disabled: own = false,
   kind,
   type = "button",
   ...props
 }: NativeButtonProps & { readonly kind: CartularyPicturePartKind }) {
   return (
-    <button {...props} {...cartularyPicturePartAttributes(kind)} type={type} />
+    <button
+      {...props}
+      {...cartularyPicturePartAttributes(kind)}
+      type={type}
+      disabled={useUnavailable(own)}
+    />
   );
 }
 
@@ -433,14 +470,28 @@ export function DisclosureSummary({
  * A group of fields under one name: a `fieldset` whose box, boundary and
  * legend type come from the layer. Name it with a `legend` child or an
  * `aria-label`. `bounded` draws the group's boundary.
+ *
+ * `disabled` makes every part of the layer inside the group unavailable, at
+ * any depth. The `fieldset` itself says `aria-disabled` and is not natively
+ * disabled, so the part that holds keyboard focus keeps it by its own rule.
  */
 export function FieldGroup({
+  disabled: own = false,
   frame = "plain",
   ...props
 }: LayerProps<"fieldset"> & {
   readonly frame?: CartularyFieldGroupFrame | undefined;
 }) {
-  return <fieldset {...props} {...cartularyFieldGroupAttributes(frame)} />;
+  const unavailable = useUnavailable(own);
+  return (
+    <GroupUnavailable value={unavailable}>
+      <fieldset
+        {...props}
+        {...cartularyFieldGroupAttributes(frame)}
+        aria-disabled={unavailable || undefined}
+      />
+    </GroupUnavailable>
+  );
 }
 
 /**
@@ -469,4 +520,280 @@ export function FieldLabelText({
   readonly row?: CartularyFieldLabelRow | undefined;
 }) {
   return <span {...props} {...cartularyFieldLabelAttributes(row)} />;
+}
+
+type FieldElement = "input" | "select" | "textarea";
+
+/**
+ * A field's box and the style that goes with it. `content` is for an editor
+ * that takes its box from what it edits: a grid cell's editor or an editor on
+ * the slide canvas (Design §12.1). The layer paints nothing of it, so its
+ * style is its owner's. The layer paints a `field`, so that style is layout.
+ */
+type FieldBoxProps = {
+  readonly [Box in CartularyFieldBox]: Box extends "content"
+    ? {
+        readonly box: Box;
+        readonly style?: CSSProperties | undefined;
+      }
+    : {
+        readonly box?: Box | undefined;
+        readonly style?: ControlLayoutStyle | undefined;
+      };
+}[CartularyFieldBox];
+
+/**
+ * What a field adds to its native element. `dirty` says that the field holds
+ * a change that is not saved. A caller says `disabled`; the layer writes the
+ * unavailable state.
+ */
+type FieldProps<
+  Element extends FieldElement,
+  Left extends string = never,
+> = Omit<ComponentProps<Element>, "aria-disabled" | "style" | Left> & {
+  readonly "aria-disabled"?: never;
+  readonly dirty?: boolean | undefined;
+} & FieldBoxProps;
+
+/**
+ * The layout of a field that fills the inline size of its place. A field is
+ * otherwise as wide as the browser makes it, and it shrinks with its place.
+ */
+export const fieldFillStyle = {
+  display: "block",
+  inlineSize: "100%",
+} satisfies ControlLayoutStyle;
+
+/** A held field or choice hears no change. */
+function ignoreChange() {}
+
+/**
+ * The hold of a field, a choice or a file chooser: one that becomes
+ * unavailable while it holds keyboard focus stays focusable until focus
+ * departs, as a command does (Design §12.2). The part then blocks every
+ * change itself, since the browser no longer does.
+ */
+function useHeldWhileFocused<Control extends HTMLElement>(
+  disabled: boolean,
+  onBlur: FocusEventHandler<Control> | undefined,
+  onFocus: FocusEventHandler<Control> | undefined,
+) {
+  const [focused, focus] = useHoldsFocus<Control>();
+  return {
+    held: disabled && focused,
+    handlers: {
+      onBlur(event: FocusEvent<Control>) {
+        focus.onBlur(event);
+        onBlur?.(event);
+      },
+      onFocus(event: FocusEvent<Control>) {
+        focus.onFocus(event);
+        onFocus?.(event);
+      },
+    },
+  };
+}
+
+/** The kinds of `input` that edit one line of text. */
+type TextFieldType =
+  | "date"
+  | "datetime-local"
+  | "email"
+  | "number"
+  | "password"
+  | "search"
+  | "tel"
+  | "text"
+  | "time"
+  | "url";
+
+/**
+ * A single-line text field. The layer paints it in its six states: at rest,
+ * focused, invalid by `aria-invalid`, read-only by `readOnly`, dirty and
+ * disabled. A held field is read-only until focus departs.
+ */
+export function TextField({
+  box = "field",
+  dirty = false,
+  disabled: own = false,
+  onBlur,
+  onChange,
+  onFocus,
+  readOnly = false,
+  type = "text",
+  ...props
+}: FieldProps<"input", "type"> & {
+  readonly type?: TextFieldType | undefined;
+}) {
+  const disabled = useUnavailable(own);
+  const hold = useHeldWhileFocused<HTMLInputElement>(disabled, onBlur, onFocus);
+  return (
+    <input
+      {...props}
+      {...cartularyFieldAttributes(box, dirty)}
+      {...hold.handlers}
+      type={type}
+      aria-disabled={disabled || undefined}
+      disabled={disabled && !hold.held}
+      readOnly={readOnly || hold.held}
+      onChange={hold.held ? ignoreChange : onChange}
+    />
+  );
+}
+
+/** A multiline text field. Its states are the text field's. */
+export function TextArea({
+  box = "field",
+  dirty = false,
+  disabled: own = false,
+  onBlur,
+  onChange,
+  onFocus,
+  readOnly = false,
+  ...props
+}: FieldProps<"textarea">) {
+  const disabled = useUnavailable(own);
+  const hold = useHeldWhileFocused<HTMLTextAreaElement>(
+    disabled,
+    onBlur,
+    onFocus,
+  );
+  return (
+    <textarea
+      {...props}
+      {...cartularyFieldAttributes(box, dirty)}
+      {...hold.handlers}
+      aria-disabled={disabled || undefined}
+      disabled={disabled && !hold.held}
+      readOnly={readOnly || hold.held}
+      onChange={hold.held ? ignoreChange : onChange}
+    />
+  );
+}
+
+/**
+ * A native select. Its states are the text field's, but for read-only, which
+ * a select does not have. A held select opens no list and takes no key but
+ * the ones that leave it.
+ */
+export function Select({
+  box = "field",
+  dirty = false,
+  disabled: own = false,
+  onBlur,
+  onChange,
+  onFocus,
+  onKeyDown,
+  onMouseDown,
+  ...props
+}: FieldProps<"select">) {
+  const disabled = useUnavailable(own);
+  const hold = useHeldWhileFocused<HTMLSelectElement>(
+    disabled,
+    onBlur,
+    onFocus,
+  );
+  return (
+    <select
+      {...props}
+      {...cartularyFieldAttributes(box, dirty)}
+      {...hold.handlers}
+      aria-disabled={disabled || undefined}
+      disabled={disabled && !hold.held}
+      onChange={hold.held ? ignoreChange : onChange}
+      onKeyDown={(event) => {
+        if (hold.held && event.key !== "Tab" && event.key !== "Escape")
+          event.preventDefault();
+        onKeyDown?.(event);
+      }}
+      onMouseDown={(event) => {
+        if (hold.held) event.preventDefault();
+        onMouseDown?.(event);
+      }}
+    />
+  );
+}
+
+/**
+ * A choice names itself to the layer, which draws its focus indicator and
+ * nothing else, so its style is its owner's. An owner that keeps an
+ * unavailable choice a tab stop says so with `aria-disabled` and leaves
+ * `disabled` out.
+ */
+type ChoiceProps = Omit<ComponentProps<"input">, "type">;
+
+function Choice({
+  disabled: own = false,
+  kind,
+  onBlur,
+  onChange,
+  onClick,
+  onFocus,
+  ...props
+}: ChoiceProps & { readonly kind: CartularyChoiceKind }) {
+  const disabled = useUnavailable(own);
+  const hold = useHeldWhileFocused<HTMLInputElement>(disabled, onBlur, onFocus);
+  return (
+    <input
+      aria-disabled={disabled || undefined}
+      {...props}
+      {...cartularyChoiceAttributes(kind)}
+      {...hold.handlers}
+      type={kind}
+      disabled={disabled && !hold.held}
+      onChange={hold.held ? ignoreChange : onChange}
+      onClick={
+        hold.held
+          ? (event) => {
+              event.preventDefault();
+            }
+          : onClick
+      }
+    />
+  );
+}
+
+/** A checkbox. The browser draws it. */
+export function Checkbox(props: ChoiceProps) {
+  return <Choice {...props} kind="checkbox" />;
+}
+
+/** A radio button. The browser draws it. */
+export function Radio(props: ChoiceProps) {
+  return <Choice {...props} kind="radio" />;
+}
+
+/**
+ * The native file input. Shown, the layer draws its button as a secondary
+ * button (Design §12.5). With `hidden` it draws nothing, and a command of
+ * its owner opens it.
+ */
+export function FileInput({
+  disabled: own = false,
+  onBlur,
+  onClick,
+  onFocus,
+  ...props
+}: Omit<LayerProps<"input">, "aria-disabled" | "type"> & {
+  readonly "aria-disabled"?: never;
+}) {
+  const disabled = useUnavailable(own);
+  const hold = useHeldWhileFocused<HTMLInputElement>(disabled, onBlur, onFocus);
+  return (
+    <input
+      {...props}
+      {...{ [cartularyFileChooserAttribute]: "" }}
+      {...hold.handlers}
+      type="file"
+      aria-disabled={disabled || undefined}
+      disabled={disabled && !hold.held}
+      onClick={
+        hold.held
+          ? (event) => {
+              event.preventDefault();
+            }
+          : onClick
+      }
+    />
+  );
 }

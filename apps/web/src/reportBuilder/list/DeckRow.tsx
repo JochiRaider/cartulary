@@ -5,7 +5,7 @@
 import { reportBuilderDeckTestId } from "@cartulary/ui-contracts";
 import { type KeyboardEvent, useEffect, useId, useRef } from "react";
 import type { DeckListItem } from "../../services/reportCompositionClient";
-import { Button } from "../../shared/controls/controls";
+import { Button, TextField } from "../../shared/controls/controls";
 import { ListTimestamp } from "../../shared/listTimestamp";
 import { focusKey, focusTarget } from "../focusTargets";
 import { shownTitle } from "./deckListRequests";
@@ -149,16 +149,14 @@ function RenameEditor(props: {
         if (!rename.busy) props.onCommit();
       }}
     >
-      <input
+      <TextField
         aria-describedby={rename.problem === null ? undefined : problemId}
         aria-invalid={rename.problem === null ? undefined : true}
         aria-label="Deck title"
-        className="rb-input"
         data-testid={reportBuilderDeckTestId(deckId, "rename-input")}
         onChange={(event) => props.onDraft(event.currentTarget.value)}
         readOnly={rename.busy}
         ref={input}
-        type="text"
         value={rename.draft}
       />
       <Button

@@ -253,14 +253,9 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
         [data-inspector-layout="adjacent"] [data-inspector-overlay-hint] {
           display: none;
         }
-        [data-inspector-state] :is(button,input,select,textarea,summary,[tabindex]):focus-visible {
+        [data-inspector-state] :is(button,summary,[tabindex]):focus-visible {
           outline: var(--ct-component-focus-ring-border);
           outline-offset: var(--ct-component-focus-ring-offset);
-        }
-        [data-inspector-state] :is(input,select,textarea):disabled {
-          color: var(--ct-colors-ink-subtle) !important;
-          background: var(--ct-colors-surface-3) !important;
-          cursor: not-allowed;
         }
         [data-inspector-state] [data-ct-control="button"] {
           white-space: normal;

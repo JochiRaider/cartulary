@@ -6,7 +6,13 @@ import {
 } from "@cartulary/ui-contracts";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { formatAuditJSON } from "../shared/auditReadValues";
-import { Button, FieldLabel } from "../shared/controls/controls";
+import {
+  Button,
+  FieldLabel,
+  fieldFillStyle,
+  Select,
+  TextField,
+} from "../shared/controls/controls";
 import { ListPaging } from "../shared/ListPaging";
 import { ListTimestamp, listTimestamp } from "../shared/listTimestamp";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
@@ -30,7 +36,6 @@ import {
   auditDetailsStyle,
   auditFieldErrorStyle,
   auditFormGridStyle,
-  auditInputStyle,
   auditMetadataGridStyle,
   auditTextStyle,
   auditValueStyle,
@@ -53,8 +58,6 @@ const actionLabels = new Map([
   ["membership_role_changed", "Membership role changed"],
 ]);
 const auditCss = `
-[data-membership-audit] :is(input,select,button):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-spacing-xs); }
-[data-membership-audit] :is(input,select) { font: inherit; }
 [data-membership-audit] .ma-event { padding: var(--ma-cell-padding); }
 `;
 
@@ -221,7 +224,7 @@ export function IncidentMembershipAuditPanel({
                 const props = {
                   id,
                   value: state.inputs[field],
-                  style: auditInputStyle,
+                  style: fieldFillStyle,
                   "aria-invalid": error ? true : undefined,
                   "aria-describedby":
                     [
@@ -239,7 +242,7 @@ export function IncidentMembershipAuditPanel({
                       {labels[field]}
                     </FieldLabel>
                     {field === "action_code" || field === "target_kind" ? (
-                      <select {...props}>
+                      <Select {...props}>
                         <option value="">
                           {field === "action_code"
                             ? "Any action"
@@ -253,11 +256,10 @@ export function IncidentMembershipAuditPanel({
                             {value}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     ) : (
-                      <input
+                      <TextField
                         {...props}
-                        type="text"
                         autoComplete="off"
                         spellCheck={false}
                       />

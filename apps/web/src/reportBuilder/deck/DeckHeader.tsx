@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button, IconButton } from "../../shared/controls/controls";
+import { Button, IconButton, TextField } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { countNoun } from "../../shared/countNoun";
 import { focusKey, focusTarget } from "../focusTargets";
@@ -93,10 +93,9 @@ function DeckTitle({
   return (
     <h2 className="rb-deck-title">
       {editing ? (
-        <input
+        <TextField
           ref={inputRef}
           aria-label="Deck title"
-          className="rb-input"
           data-testid={reportBuilderTestId("title-input")}
           value={draft}
           onBlur={() => leave(false)}

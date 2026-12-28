@@ -5,10 +5,14 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { FieldGroup, FieldLabel } from "../../../shared/controls/controls";
+import {
+  FieldGroup,
+  FieldLabel,
+  fieldFillStyle,
+  Select,
+} from "../../../shared/controls/controls";
 import {
   workbookFormFieldStackStyle as observationField,
-  workbookFormInputStyle as observationInput,
   workbookFormFieldsStyle as observationStack,
   workbookFormPreservedTextStyle as observationText,
 } from "../../components/workbookFormStyles";
@@ -87,9 +91,9 @@ export function ObservationTargetPicker({
       <legend>{label}</legend>
       <div style={observationField}>
         <FieldLabel htmlFor={typeId}>Indicator type</FieldLabel>
-        <select
+        <Select
           id={typeId}
-          style={observationInput}
+          style={fieldFillStyle}
           value={type}
           onChange={(event) => setType(event.target.value)}
         >
@@ -99,13 +103,13 @@ export function ObservationTargetPicker({
               {value}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div style={observationField}>
         <FieldLabel htmlFor={targetId}>Existing Indicator</FieldLabel>
-        <select
+        <Select
           id={targetId}
-          style={observationInput}
+          style={fieldFillStyle}
           value={selected?.recordId ?? ""}
           onChange={(event) =>
             onChange(
@@ -120,7 +124,7 @@ export function ObservationTargetPicker({
               {item.label} · {item.type}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {selected ? (
         <p style={observationText}>

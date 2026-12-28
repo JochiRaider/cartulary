@@ -38,8 +38,7 @@ const actionsStyle = {
   alignItems: "center",
 } as const;
 const localStyles = `
-[data-incident-import] :is(button,input):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-component-focus-ring-offset); }
-[data-incident-import] input { box-sizing: border-box; min-width: 0; max-width: 100%; }
+[data-incident-import] [data-ct-file-chooser] { box-sizing: border-box; min-width: 0; max-width: 100%; }
 [data-incident-import], [data-incident-import] :is(section,form) { min-width: 0; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 [data-incident-import] progress { appearance: none; box-sizing: border-box; height: var(--ct-spacing-sm); border: var(--ct-border-hairline); border-radius: var(--ct-rounded-pill); background: var(--ct-colors-surface-3); }
 [data-incident-import] progress:indeterminate { background: repeating-linear-gradient(135deg, var(--ct-colors-accent) 0, var(--ct-colors-accent) var(--ct-spacing-xs), var(--ct-colors-surface-3) var(--ct-spacing-xs), var(--ct-colors-surface-3) var(--ct-spacing-sm)); }

@@ -1,6 +1,6 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
 import type { Ref } from "react";
-import { FieldGroup } from "../../shared/controls/controls";
+import { Checkbox, FieldGroup } from "../../shared/controls/controls";
 import { workbookTypography } from "./workbookFormStyles";
 
 /** Presentation only: each native activation names one identity and its new state. */
@@ -65,9 +65,8 @@ export function WorkbookMultiCandidatePicker({
               ...workbookTypography("ui"),
             }}
           >
-            <input
+            <Checkbox
               ref={candidate.key === firstEnabled ? focusTargetRef : undefined}
-              type="checkbox"
               value={candidate.key}
               checked={selectedKeys.includes(candidate.key)}
               disabled={disabled || candidate.disabled}

@@ -10,12 +10,15 @@ import {
   networkFlowMappingMetadata,
   networkFlowTimestampMetadata,
 } from "../services/networkFlowContractAdapter";
-import { Button } from "../shared/controls/controls";
+import {
+  Button,
+  Select,
+  TextArea,
+  TextField,
+} from "../shared/controls/controls";
 import {
   NetworkFlowActionGroup,
   NetworkFlowField,
-  NetworkFlowSelect,
-  NetworkFlowTextInput,
 } from "./NetworkFlowControls";
 import type { NetworkFlowImportController } from "./NetworkFlowImportController";
 import type { NetworkFlowImportDiscovery } from "./networkFlowImportModel";
@@ -336,11 +339,10 @@ export function NetworkFlowMappingPanel({
                 htmlFor="network-flow-copy-draft"
                 label="Kept mapping draft (copy only)"
               >
-                <textarea
+                <TextArea
                   id="network-flow-copy-draft"
                   readOnly
                   value={JSON.stringify(state.draft, null, 2)}
-                  className="network-flow-control network-flow-input"
                   rows={5}
                 />
               </NetworkFlowField>
@@ -426,7 +428,7 @@ function NetworkFlowMappingEditor({
           htmlFor="network-flow-mapping-profile"
           label="Source profile"
         >
-          <NetworkFlowSelect
+          <Select
             data-testid={networkAnalysisTestId("mapping-profile")}
             disabled={working}
             id="network-flow-mapping-profile"
@@ -458,13 +460,13 @@ function NetworkFlowMappingEditor({
                   {profile.display_name}
                 </option>
               ))}
-          </NetworkFlowSelect>
+          </Select>
         </NetworkFlowField>
         <NetworkFlowField
           htmlFor="network-flow-mapping-display-name"
           label="Table display name (optional)"
         >
-          <NetworkFlowTextInput
+          <TextField
             data-testid={networkAnalysisTestId("mapping-display-name")}
             readOnly={working}
             id="network-flow-mapping-display-name"
@@ -482,7 +484,7 @@ function NetworkFlowMappingEditor({
           htmlFor="network-flow-mapping-timestamp-mode"
           label="Timestamp interpretation"
         >
-          <NetworkFlowSelect
+          <Select
             data-testid={networkAnalysisTestId("mapping-timestamp-mode")}
             disabled={working}
             id="network-flow-mapping-timestamp-mode"
@@ -502,13 +504,13 @@ function NetworkFlowMappingEditor({
                   : humanize(mode)}
               </option>
             ))}
-          </NetworkFlowSelect>
+          </Select>
         </NetworkFlowField>
         <NetworkFlowField
           htmlFor="network-flow-mapping-unknown-policy"
           label="Unknown-column policy"
         >
-          <NetworkFlowSelect
+          <Select
             data-testid={networkAnalysisTestId("mapping-unknown-policy")}
             disabled={working}
             id="network-flow-mapping-unknown-policy"
@@ -526,14 +528,14 @@ function NetworkFlowMappingEditor({
                 {humanize(policy)}
               </option>
             ))}
-          </NetworkFlowSelect>
+          </Select>
         </NetworkFlowField>
         {draft.timestampMode === "rfc3339" ? (
           <NetworkFlowField
             htmlFor="network-flow-mapping-timezone"
             label="Source timezone (blank for offset-bearing timestamps)"
           >
-            <NetworkFlowTextInput
+            <TextField
               data-testid={networkAnalysisTestId("mapping-timezone")}
               disabled={working}
               id="network-flow-mapping-timezone"
@@ -639,7 +641,7 @@ function NetworkFlowMappingEditor({
                 error={columnIssues.map((issue) => issue.message).join(" ")}
                 errorId={`network-flow-mapping-error-${column.source_column_ordinal}`}
               >
-                <NetworkFlowSelect
+                <Select
                   aria-label={`Target for ${sourceColumnLabel(column)}`}
                   aria-invalid={columnIssues.length > 0}
                   aria-describedby={
@@ -672,7 +674,7 @@ function NetworkFlowMappingEditor({
                       </option>
                     ),
                   )}
-                </NetworkFlowSelect>
+                </Select>
                 {draft.unresolvedAliasCollisionOrdinals.includes(
                   column.source_column_ordinal,
                 ) ? (
@@ -742,7 +744,7 @@ function NetFlowUptimeSettings({
         htmlFor="network-flow-export-time-mode"
         label="Export-time interpretation"
       >
-        <NetworkFlowSelect
+        <Select
           disabled={disabled}
           id="network-flow-export-time-mode"
           value={draft.netflowExportTimeMode}
@@ -759,7 +761,7 @@ function NetFlowUptimeSettings({
               {humanize(mode)}
             </option>
           ))}
-        </NetworkFlowSelect>
+        </Select>
       </NetworkFlowField>
       <ColumnOrdinalSelect
         disabled={disabled}
@@ -795,7 +797,7 @@ function ColumnOrdinalSelect({
     .replaceAll(/[^a-z0-9]+/gu, "-")}`;
   return (
     <NetworkFlowField htmlFor={controlId} label={label}>
-      <NetworkFlowSelect
+      <Select
         disabled={disabled}
         id={controlId}
         value={value ?? ""}
@@ -816,7 +818,7 @@ function ColumnOrdinalSelect({
             {sourceColumnLabel(column)}
           </option>
         ))}
-      </NetworkFlowSelect>
+      </Select>
     </NetworkFlowField>
   );
 }

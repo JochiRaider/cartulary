@@ -3,6 +3,7 @@ import {
   Button,
   FieldLabelText,
   IconButton,
+  TextField,
 } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import { normalizeTotpCode, useAuthentication } from "./useAuthentication";
@@ -170,7 +171,7 @@ export function AuthGateway(props: AuthGatewayProps) {
                     htmlFor="auth-bootstrap-complete-code"
                   >
                     <FieldLabelText>Authenticator code</FieldLabelText>
-                    <input
+                    <TextField
                       ref={bootstrapCompleteCodeRef}
                       aria-describedby={
                         state.fieldErrors.bootstrapCompleteCode
@@ -188,7 +189,6 @@ export function AuthGateway(props: AuthGatewayProps) {
                       inputMode="numeric"
                       maxLength={6}
                       pattern="[0-9]*"
-                      type="text"
                       value={state.flow.kind === "setup" ? state.flow.code : ""}
                       onChange={(event) => {
                         commands.dispatch({
@@ -247,7 +247,7 @@ export function AuthGateway(props: AuthGatewayProps) {
                 htmlFor="auth-login-username"
               >
                 <FieldLabelText>Email</FieldLabelText>
-                <input
+                <TextField
                   ref={usernameRef}
                   aria-describedby={
                     state.fieldErrors.username
@@ -287,7 +287,7 @@ export function AuthGateway(props: AuthGatewayProps) {
                   Password
                 </FieldLabelText>
                 <span className="cartulary-auth-password-control">
-                  <input
+                  <TextField
                     ref={passwordRef}
                     aria-describedby={
                       state.fieldErrors.password
@@ -345,7 +345,7 @@ export function AuthGateway(props: AuthGatewayProps) {
                     htmlFor="auth-login-totp-code"
                   >
                     <FieldLabelText>Authenticator code</FieldLabelText>
-                    <input
+                    <TextField
                       ref={totpCodeRef}
                       aria-describedby={
                         state.fieldErrors.totpCode
@@ -361,7 +361,6 @@ export function AuthGateway(props: AuthGatewayProps) {
                       inputMode="numeric"
                       maxLength={6}
                       pattern="[0-9]*"
-                      type="text"
                       value={state.flow.kind === "mfa" ? state.flow.code : ""}
                       onChange={(event) => {
                         commands.dispatch({
@@ -593,27 +592,11 @@ const authGatewayStyleText = `
 .cartulary-auth-field {
   display: grid;
   gap: 7px;
-  color: var(--ct-colors-ink-muted);
-  font-size: 13px;
-  font-weight: 600;
 }
 
-.cartulary-auth-field input {
-  box-sizing: border-box;
+.cartulary-auth-field [data-ct-field] {
   width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 9px 10px;
-  border-radius: var(--ct-rounded-sm);
-  border: var(--ct-border-hairline);
-  background: var(--ct-colors-surface-1);
-  color: var(--ct-colors-ink);
-  font: inherit;
-  font-weight: 400;
-}
-
-.cartulary-auth-field input[aria-invalid="true"] {
-  border: 2px solid var(--ct-colors-semantic-conflict);
+  block-size: 44px;
 }
 
 .cartulary-auth-password-control {
@@ -621,7 +604,7 @@ const authGatewayStyleText = `
   display: block;
 }
 
-.cartulary-auth-password-control input {
+.cartulary-auth-password-control [data-ct-field] {
   padding-inline-end: 46px;
 }
 

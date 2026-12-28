@@ -49,9 +49,10 @@ ${root} [data-ct-control="button"]:not([data-ct-tone="quiet"]) {
   min-block-size: 32px;
 }
 
-${root} .rb-input,
-${root} .rb-textarea,
-${root} .rb-select {
+/* The control layer paints the builder's fields. An editor on the slide
+   canvas is not one (Design §12.1): it takes its box from the slide, on these
+   rules and the canvas's own. */
+${root} :is(.rb-canvas-title-input, .rb-canvas-text-editor, .rb-drawing-label-input, .rb-image-label-input) {
   font: inherit;
   color: ${cssToken("--ct-colors-ink")};
   background: ${cssToken("--ct-colors-surface-1")};
@@ -61,14 +62,12 @@ ${root} .rb-select {
   min-block-size: 32px;
 }
 
-${root} .rb-textarea {
+${root} .rb-canvas-text-editor {
   resize: vertical;
   font-family: ${cssToken("--ct-typography-ui-fontFamily")};
 }
 
-${root} .rb-input:focus-visible,
-${root} .rb-textarea:focus-visible,
-${root} .rb-select:focus-visible,
+${root} :is(.rb-canvas-title-input, .rb-canvas-text-editor, .rb-drawing-label-input, .rb-image-label-input):focus-visible,
 ${root} [tabindex]:focus-visible {
   outline: ${cssToken("--ct-component-focus-ring-border")};
   outline-offset: ${cssToken("--ct-component-focus-ring-offset")};

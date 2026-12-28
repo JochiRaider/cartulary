@@ -120,7 +120,7 @@ ${root} .rb-deck-row__rename {
   min-inline-size: 0;
 }
 
-${root} .rb-deck-row__rename .rb-input {
+${root} .rb-deck-row__rename [data-ct-field] {
   flex: 1 1 16rem;
   min-inline-size: 0;
 }

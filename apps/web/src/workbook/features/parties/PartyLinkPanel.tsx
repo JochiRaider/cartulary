@@ -1,10 +1,15 @@
 import { coordinationWorkflowTestId } from "@cartulary/ui-contracts";
-import { Button, FieldLabelText } from "../../../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  fieldFillStyle,
+  Select,
+} from "../../../shared/controls/controls";
 import { WorkbookInspectorPublicError } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { workbookInspectorErrorPresentation } from "../../inspector/workbookInspectorErrorModel";
 import { PartyLinkControls } from "./PartyLinkControls";
 import { PartyPatchFeedback } from "./PartyLinkRecovery";
-import { partyInputStyle, partyStackStyle } from "./partyLinkStyles";
+import { partyStackStyle } from "./partyLinkStyles";
 import type { useGenericPartyLinkWorkflow } from "./useGenericPartyLinkWorkflow";
 import { usePartyControlFocusHandoff } from "./usePartyControlFocus";
 
@@ -33,8 +38,8 @@ export function PartyLinkPanel({
     <div style={partyStackStyle}>
       <label style={partyStackStyle}>
         <FieldLabelText>Party link field</FieldLabelText>
-        <select
-          style={partyInputStyle}
+        <Select
+          style={fieldFillStyle}
           aria-label="Party link field"
           data-testid={coordinationWorkflowTestId("party-pair")}
           value={pair.key}
@@ -45,7 +50,7 @@ export function PartyLinkPanel({
               {pair.label}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <PartyLinkControls
         key={scopeKey}

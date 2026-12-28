@@ -290,11 +290,15 @@ describe("Note authoring", () => {
     expect(screen.queryByDisplayValue("Retained")).toBeNull();
     act(() => owner.setAuthority(authority));
     expect(owner.getSnapshot().attachment).toBe(token);
-    expect(form().querySelector("fieldset")?.disabled).toBe(false);
+    expect(
+      form().querySelector("fieldset")?.getAttribute("aria-disabled"),
+    ).toBeNull();
     expect(document.activeElement).toBe(elsewhere);
     act(() => owner.suspend());
     act(() => owner.setAuthority({ ...authority, role: "viewer" }));
-    expect(form().querySelector("fieldset")?.disabled).toBe(true);
+    expect(
+      form().querySelector("fieldset")?.getAttribute("aria-disabled"),
+    ).toBe("true");
     expect(document.activeElement).toBe(elsewhere);
     // Resuming a detached draft is an explicit open, so focus follows it.
     act(() => owner.setAuthority(authority));

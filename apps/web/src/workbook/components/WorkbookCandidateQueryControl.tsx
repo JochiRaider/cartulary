@@ -4,6 +4,8 @@ import {
   Button,
   DisclosureSummary,
   FieldLabelText,
+  Select,
+  TextField,
 } from "../../shared/controls/controls";
 import { isBooleanEqualityFilter } from "../models/workbookBooleanFilterOperand";
 import { enumFilterChoices } from "../models/workbookEnumFilterOperand";
@@ -30,7 +32,7 @@ import {
   WorkbookEnumFilterOperand,
 } from "./WorkbookEnumFilterOperand";
 import { WorkbookLiteralSetFilterOperand } from "./WorkbookLiteralSetFilterOperand";
-import { inputStyle, stackedLabelStyle } from "./workbookGridControlStyles";
+import { inputStyle, stackedFieldStyle } from "./workbookGridControlStyles";
 
 /** Query edits are local until explicitly applied; no discovery on keystrokes. */
 export function WorkbookCandidateQueryControl({
@@ -65,9 +67,9 @@ export function WorkbookCandidateQueryControl({
       <div
         style={{ display: "grid", gap: "var(--ct-spacing-xs)", minWidth: 0 }}
       >
-        <label style={stackedLabelStyle}>
+        <label style={stackedFieldStyle}>
           <FieldLabelText>Order</FieldLabelText>
-          <select
+          <Select
             aria-label={`${label} order`}
             style={inputStyle}
             value={
@@ -103,13 +105,13 @@ export function WorkbookCandidateQueryControl({
                 </option>
               )),
             )}
-          </select>
+          </Select>
         </label>
         {contract.filterFields.length ? (
           <>
-            <label style={stackedLabelStyle}>
+            <label style={stackedFieldStyle}>
               <FieldLabelText>Filter field</FieldLabelText>
-              <select
+              <Select
                 aria-label={`${label} filter field`}
                 {...feedbackFor("field")}
                 style={inputStyle}
@@ -127,11 +129,11 @@ export function WorkbookCandidateQueryControl({
                     </option>
                   ),
                 )}
-              </select>
+              </Select>
             </label>
-            <label style={stackedLabelStyle}>
+            <label style={stackedFieldStyle}>
               <FieldLabelText>Match</FieldLabelText>
-              <select
+              <Select
                 aria-label={`${label} filter operator`}
                 {...feedbackFor("operator")}
                 style={inputStyle}
@@ -151,7 +153,7 @@ export function WorkbookCandidateQueryControl({
                     {operatorLabels[op] ?? op}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <Operand
               enumChoices={enumChoices}
@@ -268,9 +270,9 @@ function Operand({
     change: (value: string) => void,
     control: FilterDraftControl = "value",
   ) => (
-    <label style={stackedLabelStyle}>
+    <label style={stackedFieldStyle}>
       <FieldLabelText>{name}</FieldLabelText>
-      <input
+      <TextField
         {...feedbackFor(control)}
         placeholder={isDate ? "YYYY-MM-DD" : undefined}
         aria-label={`${label} filter ${name.toLowerCase()}`}
@@ -283,9 +285,9 @@ function Operand({
   if (draft.op === "range")
     return (
       <>
-        <label style={stackedLabelStyle}>
+        <label style={stackedFieldStyle}>
           <FieldLabelText>Lower bound</FieldLabelText>
-          <select
+          <Select
             aria-label={`${label} lower bound`}
             {...feedbackFor("lower_kind")}
             style={inputStyle}
@@ -299,7 +301,7 @@ function Operand({
           >
             <option value="gte">At or after</option>
             <option value="gt">After</option>
-          </select>
+          </Select>
         </label>
         {text(
           "From",
@@ -307,9 +309,9 @@ function Operand({
           (lowerValue) => onChange({ ...draft, lowerValue }),
           "lower_value",
         )}
-        <label style={stackedLabelStyle}>
+        <label style={stackedFieldStyle}>
           <FieldLabelText>Upper bound</FieldLabelText>
-          <select
+          <Select
             aria-label={`${label} upper bound`}
             {...feedbackFor("upper_kind")}
             style={inputStyle}
@@ -323,7 +325,7 @@ function Operand({
           >
             <option value="lte">At or before</option>
             <option value="lt">Before</option>
-          </select>
+          </Select>
         </label>
         {text(
           "To",
@@ -336,9 +338,9 @@ function Operand({
   if (draft.op === "eq")
     return (
       <>
-        <label style={stackedLabelStyle}>
+        <label style={stackedFieldStyle}>
           <FieldLabelText>Value matching</FieldLabelText>
-          <select
+          <Select
             aria-label={`${label} equality operand`}
             {...(draft.operandKind === "null" ? feedbackFor("value") : {})}
             style={inputStyle}
@@ -357,7 +359,7 @@ function Operand({
             <option value="value">One value</option>
             <option value="values">Any of these values</option>
             <option value="null">Empty</option>
-          </select>
+          </Select>
         </label>
         {isBoolean ? (
           <div ref={booleanControls}>

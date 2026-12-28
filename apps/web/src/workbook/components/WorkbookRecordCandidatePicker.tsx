@@ -1,6 +1,6 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
 import { type Ref, useId } from "react";
-import { FieldGroup } from "../../shared/controls/controls";
+import { FieldGroup, Radio } from "../../shared/controls/controls";
 import {
   workbookReferenceIdentityStyle,
   workbookTypography,
@@ -73,11 +73,10 @@ export function WorkbookRecordCandidatePicker({
               ...workbookTypography("ui"),
             }}
           >
-            <input
+            <Radio
               ref={
                 candidate.recordId === firstEnabled ? focusTargetRef : undefined
               }
-              type="radio"
               name={name}
               value={candidate.recordId}
               checked={selectedRecordId === candidate.recordId}

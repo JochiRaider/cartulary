@@ -1,5 +1,6 @@
 // biome-ignore lint/correctness/noUndeclaredDependencies: the workspace root pins the browser accessibility engine used by the Make-owned harness.
 import AxeBuilder from "@axe-core/playwright";
+import { authTestId } from "@cartulary/ui-contracts";
 import { expect, type Locator, type Page } from "@playwright/test";
 
 export async function expectNamedControl(
@@ -80,6 +81,196 @@ export async function expectAllInteractiveControlsNamed(page: Page) {
     .analyze();
   expect(audit.violations).toEqual([]);
   await expectFieldNamesOnControlLayer(page);
+  await expectFieldsOnControlLayer(page);
+  await expectDefaultControlBlockSize(page);
+}
+
+/**
+ * The heights Design states for controls (`D-AC-116`). A button that keeps
+ * a padded component's padding is at least 32 CSS px high (§12.4). A field
+ * of one line is 32 CSS px high, and a select that lists its options shows
+ * the rows its size names (§12.5). On the Authentication pages a field of
+ * one line and a primary or secondary button are 44 CSS px high (§4.5).
+ */
+export async function expectDefaultControlBlockSize(page: Page) {
+  const findings = await page.evaluate((authenticationShell) => {
+    const shown = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return (
+        box.width > 1 &&
+        box.height > 1 &&
+        style.visibility !== "hidden" &&
+        style.display !== "none"
+      );
+    };
+    const named = (element: Element) =>
+      `${element.tagName.toLowerCase()} "${(
+        element.getAttribute("aria-label") ??
+        (element instanceof HTMLInputElement ||
+        element instanceof HTMLSelectElement
+          ? element.labels?.[0]?.textContent
+          : element.textContent) ??
+        element.id
+      )
+        .trim()
+        .slice(0, 40)}"`;
+    const onAuthenticationPage = (element: Element) =>
+      element.closest(`[data-testid="${authenticationShell}"]`) !== null;
+    const found: string[] = [];
+    for (const element of document.querySelectorAll(
+      'input[data-ct-field="field"], select[data-ct-field="field"]',
+    )) {
+      if (!shown(element)) continue;
+      // A select lists its options when it has `multiple` or a `size`
+      // above one, and a browser shows four rows of one without a size.
+      if (
+        element instanceof HTMLSelectElement &&
+        (element.multiple || element.size > 1)
+      ) {
+        const rows = element.size > 0 ? element.size : 4;
+        const row = element.options[0]?.getBoundingClientRect().height ?? 0;
+        if (row > 0 && element.clientHeight + 1 < rows * row)
+          found.push(`${named(element)} lists ${rows} rows and shows fewer`);
+        continue;
+      }
+      const expected = onAuthenticationPage(element) ? "44px" : "32px";
+      const { blockSize } = getComputedStyle(element);
+      if (blockSize !== expected)
+        found.push(`${named(element)} is ${blockSize} high, not ${expected}`);
+    }
+    // The block padding the layer gives a button of this tone. A command
+    // with a box of its own, as one inside a grid cell has, states another.
+    const paddedBeside = (element: Element) => {
+      const tone = element.getAttribute("data-ct-tone");
+      const probe = document.createElement("span");
+      probe.style.padding = `var(--ct-component-button-${tone === "ghost" ? "secondary" : tone}-padding)`;
+      element.after(probe);
+      const { paddingBlockStart, paddingBlockEnd } = getComputedStyle(probe);
+      probe.remove();
+      return [paddingBlockStart, paddingBlockEnd].join(" ");
+    };
+    for (const element of document.querySelectorAll(
+      '[data-ct-control="button"]:is([data-ct-tone="primary"], [data-ct-tone="secondary"], [data-ct-tone="ghost"], [data-ct-tone="danger"])',
+    )) {
+      if (!shown(element)) continue;
+      const { blockSize, paddingBlockStart, paddingBlockEnd } =
+        getComputedStyle(element);
+      const tone = element.getAttribute("data-ct-tone");
+      if (
+        onAuthenticationPage(element) &&
+        (tone === "primary" || tone === "secondary")
+      ) {
+        if (blockSize !== "44px")
+          found.push(`${named(element)} is ${blockSize} high, not 44px`);
+        continue;
+      }
+      if (
+        element.getAttribute("data-ct-size") !== "compact" &&
+        [paddingBlockStart, paddingBlockEnd].join(" ") ===
+          paddedBeside(element) &&
+        !(Number.parseFloat(blockSize) >= 32)
+      )
+        found.push(`${named(element)} is ${blockSize} high, under 32px`);
+    }
+    return found;
+  }, authTestId("shell"));
+  expect(findings, "controls at the heights Design states").toEqual([]);
+}
+
+/**
+ * A text field, a multiline field and a select are parts of the control
+ * layer (Design §12.1), and so are a checkbox, a radio button and a file
+ * chooser. A field of the layer that is in none of its other states paints
+ * the `text_input` default row of Design §12.2 in the default interface
+ * type: no stylesheet of a surface repaints it. An editor that takes its box
+ * from a grid cell or the slide canvas is named by the layer and not
+ * compared.
+ */
+export async function expectFieldsOnControlLayer(page: Page) {
+  const findings = await page.evaluate(() => {
+    const shown = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return (
+        box.width > 1 &&
+        box.height > 1 &&
+        style.visibility !== "hidden" &&
+        style.display !== "none"
+      );
+    };
+    const sides = ["Top", "Right", "Bottom", "Left"] as const;
+    const properties = [
+      "backgroundColor",
+      "color",
+      "fontFamily",
+      "fontSize",
+      ...sides.flatMap((side) =>
+        (["Color", "Style", "Width"] as const).map(
+          (part) => `border${side}${part}` as const,
+        ),
+      ),
+    ] as const;
+    // What an element that states the default row draws beside the field.
+    const expectedBeside = (element: Element) => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor =
+        "var(--ct-component-text-input-backgroundColor)";
+      probe.style.color = "var(--ct-component-text-input-textColor)";
+      probe.style.border = "var(--ct-component-text-input-border)";
+      probe.style.fontFamily = "var(--ct-typography-ui-fontFamily)";
+      probe.style.fontSize = "var(--ct-typography-ui-fontSize)";
+      element.after(probe);
+      const style = getComputedStyle(probe);
+      const expected = Object.fromEntries(
+        properties.map((property) => [property, style[property]]),
+      );
+      probe.remove();
+      return expected;
+    };
+    const named = (
+      element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
+    ) =>
+      `${element.tagName.toLowerCase()} "${(
+        element.getAttribute("aria-label") ??
+        element.labels?.[0]?.textContent ??
+        element.id
+      )
+        .trim()
+        .slice(0, 40)}"`;
+    const found: string[] = [];
+    for (const element of document.querySelectorAll<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >("input, select, textarea")) {
+      const type = element instanceof HTMLInputElement ? element.type : "";
+      if (type === "hidden" || !shown(element)) continue;
+      const attribute =
+        type === "checkbox" || type === "radio"
+          ? "data-ct-choice"
+          : type === "file"
+            ? "data-ct-file-chooser"
+            : "data-ct-field";
+      if (!element.hasAttribute(attribute)) {
+        found.push(`${named(element)} is outside the control layer`);
+        continue;
+      }
+      if (
+        element.getAttribute("data-ct-field") !== "field" ||
+        element.matches(
+          ':focus, :disabled, [aria-disabled="true"], [aria-invalid="true"], [readonly], [aria-readonly="true"], [data-ct-dirty]',
+        )
+      )
+        continue;
+      const style = getComputedStyle(element);
+      for (const [property, value] of Object.entries(expectedBeside(element)))
+        if (style[property as (typeof properties)[number]] !== value)
+          found.push(
+            `${named(element)} ${property}: ${style[property as (typeof properties)[number]]}, not ${value}`,
+          );
+    }
+    return found;
+  });
+  expect(findings, "fields and choices on the control layer").toEqual([]);
 }
 
 /**

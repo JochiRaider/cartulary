@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   type CartularyControlFamily,
+  cartularyChoiceAttributes,
   cartularyControlAttributes,
   cartularyControlLayerCssText,
   cartularyControlTones,
   cartularyDesignTokenVars,
+  cartularyFieldAttributes,
+  cartularyFieldHostAttributes,
   cartularyInformationChipAttributes,
   cartularyPicturePartAttributes,
   cartularyPicturePartKinds,
@@ -362,8 +365,187 @@ describe("Cartulary control layer", () => {
     );
     expect(painted(chooser(off))).toEqual(painted(`${button}${off}`));
     expect(css).toContain(
-      "[data-ct-control]:focus-visible, [data-ct-file-chooser]:focus-visible {",
+      "[data-ct-control]:focus-visible, [data-ct-file-chooser]:focus-visible, [data-ct-choice]:focus-visible {",
     );
+  });
+
+  it("paints a field in its six states in the matrix's order of precedence and leaves a content box unpainted", () => {
+    const field = '[data-ct-field="field"]';
+    const paintOf = (selector: string) =>
+      declared(selector).filter((line) =>
+        /^(?:background-color|color|border|box-shadow):/u.test(line),
+      );
+    const ring = (color: string) => `box-shadow: inset 0 0 0 1px ${color};`;
+    // Design §12.2, the `text_input` rows. A row that names a two-pixel
+    // border is drawn as the field's one-pixel border and a one-pixel ring
+    // inside it in the same colour, so no state moves the field's text.
+    const rows = [
+      [
+        field,
+        [
+          "background-color: var(--ct-component-text-input-backgroundColor);",
+          "color: var(--ct-component-text-input-textColor);",
+          "border: var(--ct-component-text-input-border);",
+          "box-shadow: none;",
+        ],
+      ],
+      [
+        `${field}:is([readonly], [aria-readonly="true"])`,
+        [
+          "background-color: var(--ct-colors-surface-2);",
+          "color: var(--ct-colors-ink-muted);",
+          "border: var(--ct-border-hairline);",
+          "box-shadow: none;",
+        ],
+      ],
+      [
+        `${field}[data-ct-dirty]`,
+        [
+          "background-color: var(--ct-component-text-input-backgroundColor);",
+          "color: var(--ct-component-text-input-textColor);",
+          "border: 1px dashed var(--ct-colors-semantic-caution);",
+          "box-shadow: none;",
+        ],
+      ],
+      [
+        `${field}:focus-visible`,
+        [
+          "background-color: var(--ct-component-text-input-backgroundColor);",
+          "color: var(--ct-component-text-input-textColor);",
+          "border: 1px solid var(--ct-colors-hairline-focus);",
+          ring("var(--ct-colors-hairline-focus)"),
+        ],
+      ],
+      [
+        `${field}[aria-invalid="true"]`,
+        [
+          "background-color: var(--ct-component-text-input-backgroundColor);",
+          "color: var(--ct-colors-ink);",
+          "border: 1px solid var(--ct-colors-semantic-conflict);",
+          ring("var(--ct-colors-semantic-conflict)"),
+        ],
+      ],
+      [
+        `${field}:is(:disabled, [aria-disabled="true"])`,
+        [
+          "background-color: var(--ct-colors-surface-2);",
+          "color: var(--ct-colors-ink-subtle);",
+          "border: var(--ct-border-hairline);",
+          "box-shadow: none;",
+        ],
+      ],
+    ] as const;
+    for (const [selector, paint] of rows)
+      expect(paintOf(selector), selector).toEqual(paint);
+    // Later wins at equal weight, so the rows stand in rising precedence:
+    // default, read-only, dirty, focused, invalid, disabled.
+    const order = rows.map(([selector]) =>
+      rulesOf.findIndex((rule) => rule.selector === selector),
+    );
+    expect(order).toEqual([...order].sort((left, right) => left - right));
+    // Every state weighs the same, so the order alone decides.
+    expect(new Set(order).size).toBe(rows.length);
+
+    // A field's value is read in every state, a disabled one included
+    // (Design §14.3), and so is its placeholder at rest.
+    const shown = (lines: readonly string[], property: string) =>
+      resolved(
+        lines
+          .find((line) => line.startsWith(`${property}: `))
+          ?.slice(property.length + 2, -1) ?? "",
+      ) ?? "";
+    for (const [selector, paint] of rows)
+      expect(
+        contrast(shown(paint, "color"), shown(paint, "background-color")),
+        `${selector} text`,
+      ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrast(
+        shown(declared(`${field}::placeholder`), "color"),
+        shown(rows[0][1], "background-color"),
+      ),
+      "placeholder",
+    ).toBeGreaterThanOrEqual(4.5);
+
+    // A field that is held unavailable still shows where focus is.
+    expect(declared(`${field}:focus-visible`)).toContain(
+      "outline: var(--ct-component-focus-ring-border);",
+    );
+    expect(declared(`${field}:is(:disabled, [aria-disabled="true"])`)).toEqual(
+      expect.arrayContaining(["cursor: not-allowed;"]),
+    );
+    // A host holds a field that a library draws. It takes the rows it can
+    // show, by what stands inside it, at the same places in the order, and
+    // the library lays its text out: the host has a box and no padding.
+    const host = '[data-ct-field="host"]';
+    const hosted = [
+      [field, host],
+      [`${field}:focus-visible`, `${host}:focus-within`],
+      [`${field}[aria-invalid="true"]`, `${host}:has([aria-invalid="true"])`],
+    ] as const;
+    for (const [of, at] of hosted) expect(paintOf(at), at).toEqual(paintOf(of));
+    const hostOrder = hosted.map(([, at]) =>
+      rulesOf.findIndex((rule) => rule.selector === at),
+    );
+    expect(hostOrder).toEqual(
+      [...hostOrder].sort((left, right) => left - right),
+    );
+    expect(declared(`${host}:focus-within`)).toContain(
+      "outline: var(--ct-component-focus-ring-border);",
+    );
+    // What it holds stands clear of the ring inside the border.
+    expect(declared(`:where(${host})`)).toEqual([
+      "box-sizing: border-box;",
+      "padding: 1px;",
+      "border-radius: var(--ct-component-text-input-rounded);",
+    ]);
+    expect(cartularyFieldHostAttributes).toEqual({ "data-ct-field": "host" });
+
+    // The row's motion is none: a field has no transition.
+    for (const rule of rulesOf)
+      if (rule.selector.includes("data-ct-field="))
+        expect(rule.body.join(" "), rule.selector).not.toContain("transition");
+    // A placeholder is read, so it takes the subtle ink at full strength.
+    expect(declared(`${field}::placeholder`)).toEqual([
+      "color: var(--ct-colors-ink-subtle);",
+      "opacity: 1;",
+    ]);
+    // The field's box and type, at no specificity.
+    const box = declared(`:where(${field})`);
+    expect(box).toEqual(
+      expect.arrayContaining([
+        "box-sizing: border-box;",
+        "margin: 0;",
+        "padding: var(--ct-component-text-input-padding);",
+        "border-radius: var(--ct-component-text-input-rounded);",
+        "font-family: var(--ct-typography-ui-fontFamily);",
+        "font-size: var(--ct-typography-ui-fontSize);",
+        "font-weight: var(--ct-typography-ui-fontWeight);",
+        "line-height: var(--ct-typography-ui-lineHeight);",
+        "letter-spacing: var(--ct-typography-ui-letterSpacing);",
+      ]),
+    );
+    // A content box takes its box from what it edits: no rule names it, and
+    // no rule reaches a field by its attribute alone.
+    expect(css).not.toContain('data-ct-field="content"');
+    expect(css).not.toMatch(/\[data-ct-field\](?!-)/u);
+    // The browser draws a choice. The layer names it once, in the rule that
+    // draws the focus indicator of every part.
+    expect(css.match(/data-ct-choice/gu)).toHaveLength(1);
+    expect(css).toContain(
+      "[data-ct-choice]:focus-visible {\n  outline: var(--ct-component-focus-ring-border);",
+    );
+    expect(cartularyFieldAttributes("field", false)).toEqual({
+      "data-ct-field": "field",
+      "data-ct-dirty": undefined,
+    });
+    expect(cartularyFieldAttributes("content", true)).toEqual({
+      "data-ct-field": "content",
+      "data-ct-dirty": "",
+    });
+    expect(cartularyChoiceAttributes("radio")).toEqual({
+      "data-ct-choice": "radio",
+    });
   });
 
   it("paints a menu's surface, scrolls its items inside it and bands an edge that cuts them", () => {
@@ -391,6 +573,50 @@ describe("Cartulary control layer", () => {
       expect(shadow.match(/inset /gu) ?? [], edges).toHaveLength(bands);
       expect(shadow, edges).toMatch(/, var\(--ct-elevation-popover\);$/u);
     }
+  });
+
+  it("holds a one-line field and a padded button to the default control's block size", () => {
+    // A default control is 32 pixels high (Design §8.3A). A field of one
+    // line has that block size exactly, whatever element draws it. A select
+    // lists its options, and is not of one line, when it has `multiple` or a
+    // `size` above one (Design §12.5).
+    const oneLine =
+      ':where(input[data-ct-field="field"], select[data-ct-field="field"]:not([multiple]):not([size]), select[data-ct-field="field"][size="1"]:not([multiple]))';
+    expect(declared(oneLine)).toEqual(["block-size: 32px;"]);
+    // A padded button has it at least, and a label that wraps makes it
+    // higher. The file chooser's button is a secondary button.
+    const padded = [
+      ':where([data-ct-control="button"][data-ct-tone="primary"])',
+      ':where([data-ct-control="button"]:is([data-ct-tone="secondary"], [data-ct-tone="ghost"]))',
+      ':where([data-ct-control="button"][data-ct-tone="danger"])',
+    ];
+    for (const rule of [
+      ...padded,
+      ":where([data-ct-file-chooser])::file-selector-button",
+    ])
+      expect(declared(rule), rule).toContain("min-block-size: 32px;");
+    // A compact command keeps the quiet command's box: its rule weighs the
+    // same as a padded button's and stands after it.
+    const compact =
+      ':where([data-ct-control="button"][data-ct-tone="quiet"], [data-ct-control="button"][data-ct-size="compact"], [data-ct-control="icon_button"])';
+    expect(declared(compact)).toContain(
+      "min-block-size: var(--ct-component-button-quiet-minBlockSize);",
+    );
+    const at = (rule: string) =>
+      rulesOf.findIndex((found) => found.selector === rule);
+    for (const rule of padded) expect(at(rule), rule).toBeLessThan(at(compact));
+    // No other part takes the default control's size: a multiline field, a
+    // select that lists its options, a content box and a host keep theirs.
+    const sized = rulesOf
+      .filter((rule) => rule.body.some((line) => line.endsWith(": 32px;")))
+      .map((rule) => rule.selector);
+    expect(sized.sort()).toEqual(
+      [
+        oneLine,
+        ...padded,
+        ":where([data-ct-file-chooser])::file-selector-button",
+      ].sort(),
+    );
   });
 
   it("keeps the browser's marker on the command of a disclosure", () => {

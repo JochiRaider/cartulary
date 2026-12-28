@@ -25,7 +25,7 @@ mutation state in [runtime](../runtime/README.md), and geometry in
 | [useFilterDraftFeedback.ts](useFilterDraftFeedback.ts) | How a filter form states what its draft still needs, for this dialog and the candidate query form: a neutral hint until the analyst edits the operand of the chosen field and operator, the same text as an error with `aria-invalid` after. |
 | [WorkbookGridControls.test.tsx](WorkbookGridControls.test.tsx) | Tests filter-chip editing and roving keyboard navigation in active query controls. |
 | [WorkbookGridControls.tsx](WorkbookGridControls.tsx) | Active-surface query-control composition over one transient reducer and semantic command port. |
-| [workbookGridControlStyles.ts](workbookGridControlStyles.ts) | Shared workbook query/menu control frames, labels, inputs, and styles. |
+| [workbookGridControlStyles.ts](workbookGridControlStyles.ts) | Shared workbook query/menu control frames, labels and the least widths of a bar's fields. The control layer paints the fields. |
 | [workbookUserIntent.ts](workbookUserIntent.ts) | Capture-phase listener for newer user intent, to which pending focus continuation yields: focus, key, pointer, text input, wheel and touch. Scroll events are not intent (Design §8.3A), because the inspector's reading position, clamps and reveals scroll without the user. |
 | [WorkbookGroupControl.tsx](WorkbookGroupControl.tsx) | Exact contract-declared grouping selector. |
 | [WorkbookShellViewBarControls.tsx](WorkbookShellViewBarControls.tsx) | Stateless query-to-view-bar binding shared by the shell and Timeline fixture; shell-only Saved View, preset, subject and visibility composition. |

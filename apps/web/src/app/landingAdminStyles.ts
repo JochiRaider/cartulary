@@ -4,6 +4,7 @@ import type {
   ControlLayoutStyle,
   MenuSurfaceStyle,
 } from "../shared/controls/controls";
+import { fieldFillStyle } from "../shared/controls/controls";
 
 // Reuse the validated design-owned compact bound for the audit layout only.
 const auditCompactBound = `${workbookLayoutMetrics(0).compactMinWidthCssPx}px`;
@@ -353,47 +354,33 @@ export const fieldStackStyle = {
   minWidth: 0,
 } satisfies CSSProperties;
 
+// The search field holds its icon: the field is the layer's, and the icon
+// stands in the room its start padding leaves.
 export const searchInputShellStyle: CSSProperties = {
+  position: "relative",
+  display: "block",
+};
+
+export const searchInputIconStyle: CSSProperties = {
+  position: "absolute",
+  insetBlock: 0,
+  insetInlineStart: "0.6rem",
   display: "grid",
-  gridTemplateColumns: "1rem minmax(0, 1fr)",
-  gap: "0.55rem",
   alignItems: "center",
-  padding: "0.72rem 0.85rem",
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  border: "var(--ct-component-text-input-border)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  // The search icon's ink.
   color: "var(--ct-colors-ink-muted)",
+  pointerEvents: "none",
 };
 
-export const searchInputStyle: CSSProperties = {
-  minWidth: 0,
-  width: "100%",
-  border: "none",
-  outline: "none",
-  padding: 0,
-  background: "transparent",
-  color: "var(--ct-component-text-input-textColor)",
-};
+export const searchInputStyle = {
+  ...fieldFillStyle,
+  paddingInlineStart: "2rem",
+} satisfies ControlLayoutStyle;
 
-export const inputStyle: CSSProperties = {
-  boxSizing: "border-box",
-  width: "100%",
-  maxWidth: "100%",
-  minWidth: 0,
-  padding: "var(--ct-component-text-input-padding)",
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  border: "var(--ct-component-text-input-border)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  color: "var(--ct-component-text-input-textColor)",
-  fontSize: "0.92rem",
-};
-
-export const textAreaStyle: CSSProperties = {
-  ...inputStyle,
-  minHeight: "6rem",
+export const textAreaStyle = {
+  ...fieldFillStyle,
+  minBlockSize: "6rem",
   resize: "vertical",
-};
+} satisfies ControlLayoutStyle;
 
 export const formGridStyle: CSSProperties = {
   display: "grid",
@@ -575,12 +562,6 @@ export const auditFormGridStyle: CSSProperties = {
 export const auditMetadataGridStyle: CSSProperties = {
   ...auditFormGridStyle,
   margin: 0,
-};
-export const auditInputStyle: CSSProperties = {
-  ...inputStyle,
-  boxSizing: "border-box",
-  minInlineSize: 0,
-  maxInlineSize: "100%",
 };
 /** The audit tables share their width among their columns. */
 export const auditTableLayoutStyle: CSSProperties = { tableLayout: "fixed" };

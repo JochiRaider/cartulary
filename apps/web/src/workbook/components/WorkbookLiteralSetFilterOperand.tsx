@@ -4,13 +4,20 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import { Button, FieldLabelText } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  TextArea,
+} from "../../shared/controls/controls";
 import {
   appendFilterDraftMember,
   type FilterDraftControl,
   type FilterDraftMember,
 } from "../models/workbookQuery";
-import { inputStyle, stackedLabelStyle } from "./workbookGridControlStyles";
+import {
+  stackedFieldStyle,
+  stackedLabelStyle,
+} from "./workbookGridControlStyles";
 
 /** Only presentation and pending focus live here; raw members belong to FilterDraft. */
 export function WorkbookLiteralSetFilterOperand({
@@ -64,9 +71,9 @@ export function WorkbookLiteralSetFilterOperand({
             minInlineSize: 0,
           }}
         >
-          <label style={{ ...stackedLabelStyle, flex: 1, minInlineSize: 0 }}>
+          <label style={{ ...stackedFieldStyle, flex: 1, minInlineSize: 0 }}>
             <FieldLabelText>Value {index + 1}</FieldLabelText>
-            <textarea
+            <TextArea
               rows={1}
               ref={(element) => {
                 if (element) inputs.current.set(member.id, element);
@@ -78,7 +85,6 @@ export function WorkbookLiteralSetFilterOperand({
               data-testid={index === 0 ? valueTestId : undefined}
               placeholder={placeholder}
               style={{
-                ...inputStyle,
                 minInlineSize: 0,
                 inlineSize: "100%",
                 resize: "vertical",

@@ -231,7 +231,36 @@ part B is one commit on the branch `ws29-part-a`, on `6fbf2418a`. On
 "Land it" `main` is fast-forwarded to that commit, `357f795a2`, and the
 main checkout's pending work is kept as it was. On "Commit the record"
 the record of the landing is a commit of this tracker alone on the same
-branch. No other gap of the plan is built.
+branch. On "Start part C" G-72 is built in the same worktree (§10.28).
+The layer has a part for a text field, a multiline
+field, a select, a checkbox, a radio and a file input, and 203 parts
+stand where 179 native form elements and 27 uses of Network Analysis's
+wrappers stood; the lint rule restricts `input`, `select` and `textarea`.
+A field group tells its parts when it is unavailable (D-30), and one arm
+of F-78 is removed (D-31). 164 goldens were refreshed once, and 34 pass
+while they differ from the product. Seven findings, F-101 to F-107, are
+recorded and not planned; F-106 is a text field and a select of one row
+that differ in height by 1 px or 2 px. `main` moved to `075f6b9e3` while the part
+was built, and the part was moved onto it without a commit. On "Same as
+commands" and "Both 32 px" a field of one line is 32 px and a padded
+button at least 32 px, by one constant of the layer, in the same worktree
+(§10.29); F-106 is settled in the product. 187 goldens
+were refreshed once, and 49 pass while they differ from the product. On
+"Adopt with form A" unit OS-36 is adopted with form A and applied in the
+main checkout's working tree, not committed: Design is 0.24.0 with
+`D-AC-116` (§10.30). Two of its parts are adopted in corrected words the
+maintainer chose. The recheck also found the built rule cutting a
+single-choice list to one row. In the same worktree the rule is
+corrected, the sign-in pages state 44 px as a block size, and the
+page-wide check is exact to the criterion. F-108 is settled; F-109 and
+F-110 are recorded and not planned. On "Commit part C and the height work on ws29-part-a"
+part C, the height rule and the step that followed the adoption are one
+commit on the branch. On "Rebase and land" that commit is replayed onto
+`main`'s tip, `8f0d08aa6`, and rechecked there, and the fast-forward of
+`main` to it is asked for with the same answer (§10.31). One finding of
+that recheck, F-111, is another thread's. Design 0.21.0, 0.22.0 and
+0.24.0 with their Appendix J records stay uncommitted in the main
+checkout. No other gap of the plan is built.
 
 ## 1. How the walk was done
 
@@ -6856,6 +6885,17 @@ three come from the reads of §10.1.
 | F-98 | **The dead-code gate fails on `main` for an export this part does not touch.** | Found on 2026-12-28 when the gate ran for G-56 (§10.27). `make frontend-fallow-static` exits 2 with one blocking finding, `unused_exports: apps/web/src/reportBuilder/model/deckEdits.ts (textLimit)` (`20261228T144235Z-p171770`). The function is exported at line 900 of that file and called only at its line 920. The export came with `8a5920047`, "Store slide text as a tree of characters", a commit of the Report builder's thread. The gate fails the same way on `47703a6f0` (`20261228T154051Z-p603442`). Part B changes no line of the file. The gate is a `ci` row (TH-HARNESS-REQ-070), so `make check` does not show it. | `make ci` fails on `main` until the function loses its `export` or gains a reader. Any part that runs the gate meets this finding first. | Dead code: one keyword, in the Report builder thread's file. Not fixed here; not planned. |
 | F-99 | **The name of a reference field in an authoring form is plain text beside compact labels.** | Seen on 2026-12-28 in the captures reviewed for G-56 (§10.27): `Review Owner` and `Blocked Tasks` in `coordination-status-review-authoring`, `Incoming Owner` in `ordinary-reference-authoring`. `WorkbookAuthoringReferenceControl.tsx` draws the name as a `span` inside a `FieldGroup` that an `aria-label` names. It is 14 px at weight 400 in the primary ink. The labels of the text fields and the selects of the same form take the compact role since G-56. Design §12.5 states the type of the label of a text field or a select and of the legend of a group of fields; this name is neither element, so no sentence covers it. By reading and by the two captures. | One form names its fields in two types, and the larger falls on the fields that hold references. | Structure: the name is the group's `legend`, which the layer types. Not planned. |
 | F-100 | **The names of a menu's groups are drawn three ways.** | Read on 2026-12-28 while the Sort menu's capture was reviewed for G-56 (§10.27). Design §6.2 gives the section heading role to "Inspector sections, dialog headings, grouped menus". `More views` draws its group names as legends with an inline style: the metadata role in uppercase in the subtle ink (`systemViewSwitcherGroupLabelStyle`). The Sort menu's `Applied sorts` and `Add sort` are legends with no style. They drew the menu's 14 px text; since G-56 made their field sets `FieldGroup`, they take the layer's legend type, the compact role in the muted ink. The Filters overlay, a dialog, heads `Applied filters` and `More applied query` with `strong`. The browser check of G-56 compares no legend inside a menu. By reading and by the capture `workbook-view-bar-ordered-maximum-sort`. | Two menus of the workbook name their groups differently, and neither as Design's table states. G-56 changed how the Sort menu's two names look without a rule that names them. | Design and structure: one rule in the layer for a group's name in a menu, once the maintainer says which type it is. Not planned. |
+| F-101 | **The bars row reads a command's colour while it changes.** | Found on 2026-12-28 in the functional suite run for G-72 (§10.28, `ws29c-suite-functional-1`). `workbook-bars.spec.ts`, in "The incident bar shows lifecycle and presence as metadata and Work, Recovery and Commands in one quiet tone", waits for `Commands` to be enabled and reads its computed colour at once. A command of the layer goes from the disabled ink to its rest ink over `{motion.duration-fast}`. The run read `rgb(193, 204, 217)`, four fifths of the way from the subtle ink `rgb(148, 163, 184)` to the muted ink `rgb(203, 213, 225)`. The row passes alone (`ws29c-bars-tone-1`). The test is WS-H's; part C changes no command's paint. | A functional row of the workbook fails some runs for a reason of its own. | Test defect, timing. Not planned: the read waits for the paint to settle, or compares with motion off. |
+| F-102 | **The restore row fails on `main` in its Go fixture.** | Found on 2026-12-28 in the same run. `internal/testutil/recoverybrowsertest/deck_seed.go:101` creates its deck with a text block as `{"markdown": …, "size": "normal"}`. The server answers 400 `invalid_request` with `composition_schema_invalid` for `document.slides[0].rows[0].columns[0].blocks[0].text.markdown`. Commit `8a5920047`, "Store slide text as a tree of characters", of another thread changed that shape and not this file; `main@b41aeec4b` holds the same file, and the main checkout has no pending edit of it. The row is `module.recovery.browser.a_harness_owned_browser_fixture_captures_a_retai_d8973973b0`, in the functional browser suite and in no affected set of a web change. The Report builder authoring thread was told and answers that the break is its own, from its WS-8, recorded there as F-90 and K-61, and that the repair waits for the maintainer's word. | `restore.spec.ts` cannot run on `main`: restore of a workbook, a built-in query and a deck is unproved in a browser. | Another thread's fixture. Not planned here. **Repaired on `main` on 2026-12-28 at `af5eb6585`, by that thread's message; the worktree of §10.29 stands on a base without it, and the row fails there for this reason alone.** |
+| F-103 | **Two scoped rules still paint commands of the layer.** | Read on 2026-12-28 by a scan of the stylesheets written in source, while the field rules were removed for G-72 (§10.28). `ImportAssistantFeature.tsx` states `.workbook-import-assistant button { font: inherit; color: var(--ct-colors-ink); … }` and `button:disabled { opacity: 0.65; cursor: default; }`. `WorkbookPreferencesPanel.tsx` states `[data-workbook-preferences] button[aria-disabled="true"] { color: var(--ct-colors-ink-muted); cursor: not-allowed; }`. Each names a native `button` under its own root, so it reaches the layer's buttons there with more weight than a `:where()` rule and, for the ink, against the layer's state rules. Not rendered and not measured. | A command in the import assistant or the preferences panel can differ from the same command elsewhere, in ink and in its disabled look, and the type of `ControlLayoutStyle` cannot see a stylesheet. | Legacy paint beside the layer. Not planned: the rules go, after a look at what each still changes. |
+| F-104 | **The workbook shell states the focus ring a second time, on `:focus`.** | Read on 2026-12-28 for G-72 (§10.28). `AppRoot.tsx` states `.cartulary-shell :where(button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])):focus { outline: var(--ct-component-focus-ring-border); … }`. The layer draws the same ring on `:focus-visible` for its controls, fields, choices and file choosers. Inside the workbook shell a control therefore shows the ring after a pointer press as well, and outside it does not. The rule weighs nothing, so any rule of the layer wins where both speak; they differ only where the layer is silent, on `:focus` without `:focus-visible`. Left as it is: whether a pressed control shows the ring is not a field's question. | One control shows the ring after a press in the workbook and not in the shell's panels or the Report builder. | Design question, then one rule. Not planned. |
+| F-105 | **Three places pull focus back after the analyst presses a blank place.** | Checked on 2026-12-28 with D-31, once no part of the layer is natively disabled while it holds focus (§10.28). `SavedViewBrowser.tsx`, `useReferencePackAdmin.ts` and `useRegisteredOverlayNavigation.ts` each move focus when the control they follow is natively disabled and focus is on the document. A browser no longer puts focus there by itself. The analyst still can: a press on a place that takes no focus, while the followed control is unavailable, moves focus to the document; the control then stops being held and is natively disabled, and the next commit sends focus to the fallback. By reading; not reproduced. | Focus moves to a control the analyst did not choose, after a press that chose none. | Behaviour question. Not planned: each arm goes if a press on a blank place should leave focus where it fell. |
+| F-106 | **A text field and a select of one row differ in height by 1 px or 2 px, and neither is a command's height.** | Measured on 2026-12-28 in the captures of G-72 (§10.28). The layer gives a field its padding, its border and `{typography.ui}` and no block size. A text field is then 34.3 px tall by its rules (14 px at 1.45, 12 px of padding, 2 px of border), drawn as 34 or 35 rows of pixels, and a select is 33 px, because the browser lays a select's value out on its own line height. In `membership-audit-loading` the two stand side by side: 35 rows and 33 rows; in `metadata-dirty` a text field is 34 rows and a select 33. Before part C the same pair was 32 px and 34 px, by that panel's own style, so the difference is as old as the forms and changed side. 20 captures show such a pair. In a row of commands a select of the layer is 1 px taller than the select that stood there before part C: the Report builder's ribbon is 1 px taller under its `Row height` select, and its lower hairline moved from 113 px to 114 px from the top in `report-builder-open-deck`. Design names a field's padding, radius and border and no height. | Two fields of one row end at different lines, and a field in a row of commands sets that row's height. | Design question, then one rule of the layer. Not planned: a field takes one block size whatever element draws it; whether that is the command's 32 px or the text field's 34.3 px is the maintainer's. **Settled in the product on 2026-12-28 by D-32 and D-33 (§10.29): both are 32 px, and so is a padded button at least. Unit OS-36 is drafted for Design. Corrected the same day: this row had given a compact command 32 px; a compact command is 28 px and a padded button was 31.6 px.** |
+| F-107 | **The operator backup row allows one second between two clocks.** | Found on 2026-12-28 in the affected rows of G-72 on `075f6b9e3` (§10.28, `ws29c-affected-4`). `TestCanonicalOperatorBackupCreate_Process` of `internal/modules/recovery/operatortest/operator_process_test.go` replays `backup create` under its operation id and requires the replay's start and completion to lie within one second of the first result's. Its own comment says the two come from different clocks: the first result from the command's, the replay from the journal, which the application's clock wrote. The run had the first start at 18:42:50.054 and the journal's at 18:42:51.221, 1.167 s apart, and failed with "backup create replay changed its result". 746 other rows passed in that run, another session's browser run shared the host, and the row passes alone on the same tree (`ws29c-recovery-row-1`). It passed in the same affected set on `76f7a3ceb` (`ws29c-affected-2`). Part C changes no Go file. | `module.recovery.process.canonical_operator_process_evidence_maps_the_imp_9808fdd4e9` fails some runs under load for a reason of its own. | Test defect, timing, of the recovery module's owner. Not planned here. |
+| F-108 | **The Authentication pages size their fields and their action by a stylesheet of their own, and Design does not say so.** | Found on 2026-12-28 by the page-wide check of §10.29, which failed on the sign-in page before it was refined: "input "Email" is 44px high". `apps/web/src/app/AuthGateway.tsx` gives `.cartulary-auth-field [data-ct-field]` and `.cartulary-auth-action` each `min-height: 44px`, and the action its own padding, radius and line height. The fields and the action are level there at 44 px. Design states a height for a control once, 32 px for the dock (§8.3A), and has no sentence on these pages' controls. With the layer's block size on a field, the pages' least height still wins, and the browser now centres a field's text in a box of stated height: the text of a field that shows a value sits up to one row of pixels lower, in four of the twelve captures of these pages. | A rule of §12.5 that says 32 px is untrue of these pages unless Design names them or the pages change. | **Settled 2026-12-28 by form A of OS-36**, on "Adopt with form A": Design §4.5 states 44 px for these pages' fields of one line and their primary and secondary buttons. The pages' rule states the fields' size as a block size, and the page-wide check requires 44 px inside the pages' shell (§10.30). |
+| F-109 | **Under text spacing a padded button is higher than a field of one line.** | Measured on 2026-12-28 in the captures of §10.29. With the line height of 1.5 that the text-spacing checks set, a padded button's label is 19.5 px and the button 35.5 px, drawn as 36 rows; a field of one line stays 32 px, and its text stays whole inside it. `reference-pack-recovery-spacing` shows the pair. Before the rule the field was 35 px there, so the two differed by one row. | With enlarged line spacing a field and the button beside it are 4 px apart in height. At default settings they are equal. | Follows from D-33: a button grows with its label and a field of one line does not. Not planned. A row that aligns its controls by their centres or lower edges shows no step. |
+| F-110 | **A field of one line is 4 px higher than the compact commands beside it.** | Read on 2026-12-28 in the captures of §10.29. A compact command and a quiet command take 28 px from `{components.button-quiet.minBlockSize}`. The view bar's `Group` select and the Report builder ribbon's `Row height` select stand in rows of such commands and are 32 px. Each row centres its controls. The layer has one size of field and Design names none. | In those two rows a select is higher than the commands around it, as the ribbon's was before part C. | Design question. Not planned: a compact field would be a second size of the family, for the maintainer to want or not. |
+| F-111 | **The dead-code gate reports a second unused export on `main`.** | Found on 2026-12-28 on `main`'s tip, `8f0d08aa6`, when the gate ran on the replayed commit of part C (§10.31). `apps/web/src/networkFlow/graphDrawing/graphDrawingScale.ts` exports `graphDrawingFaintAbove`, which only that file reads; the export came with `c6d2a6e34`. With `textLimit` (F-98) the gate's summary lists two findings there (`20261228T221458Z-p3887602`). This plan changes neither file. | The gate, which `ci` runs, fails on `main` for a second reason. | The Network Flow graph drawing thread's, and its tracker owns it. By its message of 2026-12-28 the export is removed in its worktree with its WS-4, built and not committed. Not changed here. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -6869,7 +6909,11 @@ F-92 and F-93 come from the sort of the disclosures (§10.24) and from the
 drafting of unit OS-33 (§10.11); neither has a gap. F-94 and F-95 come from
 part A of WS-29 (§10.25), where the branches of G-59 were confirmed dead;
 neither has a gap. F-96 and F-97 come from G-57 of part B (§10.26), and
-F-98 to F-100 from G-56 (§10.27); none has a gap.
+F-98 to F-100 from G-56 (§10.27); none has a gap. F-101 to F-107 come
+from G-72 of part C (§10.28): from its suites, from the removal of the
+field rules and from the review of its captures; none has a gap. F-108 to
+F-110 come from the height of a default control (§10.29), and F-111 from
+the dead-code gate on `main`'s tip (§10.31); none has a gap.
 
 ### 10.3 Gap register
 
@@ -8403,6 +8447,15 @@ needs D-28.**
     only the field or the message inside them: `stackedLabelStyle` on 15,
     the sign-in's `.cartulary-auth-field` on four, `panelLabelStyle` on
     two, and five more. They go when the fields take the layer's type.
+  - **Built, 2026-12-28** (§10.28), in the session worktree, and not
+    committed when this was written. 203 parts stand where 179 native
+    form elements and 27 uses of Network Analysis's wrappers stood. The
+    lint rule restricts `input`, `select` and `textarea`. A field group
+    tells its parts when it is unavailable (D-30); one arm of F-78 is
+    removed and three stay (D-31, F-105). The criteria are met in
+    `apps/web/src`; the grid adapter's two selection checkboxes stay
+    native with the layer's attribute. 164 goldens were refreshed once.
+    A field has no stated height (F-106).
 
 ### 10.4 Decisions for the maintainer
 
@@ -8455,6 +8508,15 @@ The maintainer accepted all five as recommended ("Accept all five").
 - D-31 needs no unit. F-83 and F-86 are in G-59, and the cases of F-78 follow
   G-72.
 
+**Decided, 2026-12-28.** D-32 and D-33 are the maintainer's answers to two
+questions put after part C: "Same as commands", to the question that closed
+§10.28, and "Both 32 px", to one put before the rule was built (§10.29).
+
+- D-32 and D-33 needed a unit: Design stated a control's height for the dock
+  alone (§8.3A). Unit OS-36 of §10.11 was drafted for them and is adopted with
+  form A on 2026-12-28 (§10.30). The rule was built ahead of it, as the label
+  rule of G-56 was built on the day form A of OS-33 was adopted.
+
 | ID | Question | Recommendation | If declined |
 | --- | --- | --- | --- |
 | D-14 | Do the rules of the units get criteria in Design §18 (G-66)? | Yes, one unit. | The rules stay outside a design-conformance claim, and G-66 is dropped. |
@@ -8475,6 +8537,8 @@ The maintainer accepted all five as recommended ("Accept all five").
 | D-29 | Do all 37 disclosures take the layer's part (G-57, F-90)? | Yes, and the rule then restricts `summary`. First each is read against what Design says of its place, and the sort is put to the maintainer with the paint each kind takes; unit OS-35 states it. No site converts before that. | Only the three that paint themselves convert. 34 keep the browser's default, and the rule cannot restrict the element. |
 | D-30 | Does a group's unavailable state join G-72 (F-89)? | Yes, as its last step: the group tells the layer's parts inside it, and each keeps focus by the rule of unit OS-31. The step starts with a check that makes a field or a choice lose focus when its group goes unavailable, and closes unbuilt if none does. It needs D-28, since a native choice cannot be told. | F-89 stays recorded, and groups keep the native attribute. |
 | D-31 | Do F-83 and F-86 join G-59, and F-78 the end of G-72? | Yes. F-83 is a handler nothing reads and F-86 a key rule written by hand beside the layer's function, both of the kind G-59 holds; the workbook's surface tabs keep selecting on Enter or Space. The cases of F-78 can be proved dead only once no field or choice is disabled natively while it holds focus, so each is checked after G-72 and removed, or kept with its reason. | The three stay recorded and not planned. |
+| D-32 | What height does a field of one line have (F-106)? | **Decided 2026-12-28, "Same as commands".** A text field of one line and a select that shows one value take the height of a command, by one rule of the layer. | The layer keeps stating no height: a text field stays 34.3 px and a select 33 px. |
+| D-33 | A padded button is 31.6 px by its tokens and draws as 31 or 32 rows. Is it held to 32 px with the field? | **Decided 2026-12-28, "Both 32 px".** One constant: a field of one line is 32 px and a padded button at least 32 px. A compact command keeps 28 px. One golden refresh covers both. | A field of one line is 32 px and buttons stay 31.6 px; in one row the two end up to one row of pixels apart. |
 
 ### 10.5 Workstreams
 
@@ -8489,7 +8553,7 @@ The maintainer accepted all five as recommended ("Accept all five").
 | WS-26 Member names | G-49. | Unit OS-24. | A contract change that reaches every row read. The trace sizes it before the unit is drafted. | Eleven fields show names; the schema check holds. |
 | WS-27 Account and shell | G-50 to G-52, and G-69 to G-71. | G-41 for G-50. Unit OS-29, which one part of G-71 needed, is adopted. | A redesign of Memberships that loses a recovery state. Its recovery rows run unchanged. | The rows of the six gaps pass. |
 | WS-28 Network Analysis | G-53 to G-55. | D-17 for G-55. | The contract of G-55 has readers the plan did not trace. | The rows of the three gaps pass. |
-| WS-29 The layer's remaining native parts | Reread and rewritten 2026-12-27 (§10.23). Three parts, each its own commit. Part A is built on 2026-12-28 in the session worktree (§10.25) and is one commit on `ws29-part-a`, `63934c67e`, to which `main` was fast-forwarded. Part B is built on 2026-12-28 (§10.26, §10.27), but for the two conflict marks of G-57, and is commit `357f795a2`, landed on `main` by fast-forward on 2026-12-28. A: G-67, then G-59; no paint changes. B: G-56 and G-57. C: G-72. G-58 is closed unbuilt. | D-27 to D-31 are accepted (§10.4). Before any part this tracker is committed and the session worktree is made. A: nothing else; G-68 is built. B: units OS-34 and OS-35 are adopted, so its menus and disclosures wait for no unit; form A of unit OS-33 is adopted on 2026-12-28 for the labels and legends, after both forms were rendered. C: part B; unit OS-30 is adopted. Before each part the other threads' trackers are read again. | `main` moves under it: 22 commits of other threads in a day, two of those threads working in the Report builder and Network Analysis. C converts 151 fields in four areas, and many goldens differ at once. One refresh each for G-56, G-57 and G-72, after every difference is reviewed. | A: the unit rows of G-67 fail before the change and pass after it; the type lint and the dead-code gate pass. B: no native `fieldset`, no menu outside the layer's part, no suppression of the native-element rule and, with D-29, no native `summary`. C: no native `select` or `textarea` outside the layer and, with D-28, no native `input`. |
+| WS-29 The layer's remaining native parts | Reread and rewritten 2026-12-27 (§10.23). Three parts, each its own commit. Part A is built on 2026-12-28 in the session worktree (§10.25) and is one commit on `ws29-part-a`, `63934c67e`, to which `main` was fast-forwarded. Part B is built on 2026-12-28 (§10.26, §10.27), but for the two conflict marks of G-57, and is commit `357f795a2`, landed on `main` by fast-forward on 2026-12-28. Part C is built on 2026-12-28 (§10.28) and was not committed when its record was written. A: G-67, then G-59; no paint changes. B: G-56 and G-57. C: G-72. G-58 is closed unbuilt. | D-27 to D-31 are accepted (§10.4). Before any part this tracker is committed and the session worktree is made. A: nothing else; G-68 is built. B: units OS-34 and OS-35 are adopted, so its menus and disclosures wait for no unit; form A of unit OS-33 is adopted on 2026-12-28 for the labels and legends, after both forms were rendered. C: part B; unit OS-30 is adopted. Before each part the other threads' trackers are read again. | `main` moves under it: 22 commits of other threads in a day, two of those threads working in the Report builder and Network Analysis. C converts 151 fields in four areas, and many goldens differ at once. One refresh each for G-56, G-57 and G-72, after every difference is reviewed. | A: the unit rows of G-67 fail before the change and pass after it; the type lint and the dead-code gate pass. B: no native `fieldset`, no menu outside the layer's part, no suppression of the native-element rule and, with D-29, no native `summary`. C: no native `select` or `textarea` outside the layer and, with D-28, no native `input`. |
 | WS-30 Server and data | G-60 to G-62. | D-15, D-16, D-20; units OS-26 and OS-27. | A change to Recovery made without its specification read. G-62 starts with it. | The server tests of the three gaps pass. |
 | WS-31 Wording | G-63. | The gaps that add or remove strings: G-48, G-50, G-52, G-53, and G-69 to G-71. | A string accepted in a table and wrong in its place. The proposal names each string's site and state. | The accepted strings are applied and the rule covers the client. |
 | WS-32 Goldens and the review tool | G-64, G-65. | Units OS-23 and OS-28; D-19. G-64's replacement comes after every workstream that refreshes goldens. | A replace step that weakens the update's guarantee. With no names it behaves as today, and a harness row proves that. | No capture differs from the product in a region; a review lists no error of its own. |
@@ -8629,6 +8693,11 @@ OS-18).
 | 2026-12-28 | "Commit the working tree changes with a sensible message." | Part B of WS-29 is one commit on the branch `ws29-part-a`, the commit that holds this row: 332 files, namely 115 files under `apps/web/src`, three of `packages/ui-contracts`, seven browser test files, 198 changed goldens and one new with the golden manifest and the capture's registration, `biome.json`, two catalog files, the ownership list, the regenerated render index and this tracker. No specification file is in it. `main` had moved once more, to `6fbf2418a`, another thread's commit of five documentation files; the part was moved onto it and nothing was run again, because no test reads those files. The checks of §10.27 ran on `47703a6f0`. `make lint-markdown` passes. `main` is not moved to the commit: the maintainer's word covered the commit and not a landing. Design 0.21.0 and 0.22.0 stay uncommitted in the main checkout. |
 | 2026-12-28 | "Land it". | `main` is fast-forwarded to part B's commit, `357f795a2`. `main` was still at `6fbf2418a`, the commit's base, so nothing was moved and nothing was run again. A first attempt found another session's `make test-slice AFFECTED=check` active in the main checkout, waited five minutes and stopped with nothing written. The second waited under the harness's own workspace lock, tried every 15 seconds, and landed after ten minutes while it held the lock, so no run was active or could start during the fast-forward. The main checkout's pending render index differed from `main` in three input hashes, of the Hosts and Identities view schemas and the Assessments catalog, not in one line as the question had said; the commit changes none of those inputs, so all three are carried onto the commit's copy and the digest is recomputed by the generator's formula. Proofs: the tree of `main` is the committed tree; the 332 landed paths equal the commit; the status listing of the main checkout is identical before and after, 283 entries; the patch id of its pending changes outside the render index is the same; the pending difference of the render index is those three hashes and the digest. No Make ran in the main checkout, and the commit does not change the lockfile. Three sessions that were at work got a notice of the move, for information only. `make lint-markdown` passes. |
 | 2026-12-28 | "Commit the record". | The record of the landing is one commit on the branch `ws29-part-a`, the commit that holds this row: this tracker alone, with the "Land it" row, the status paragraph, the WS-29 row and "Where it stands" of §10.27 brought in line with the landing. `main` was still at `357f795a2`. The fast-forward of `main` to this commit was asked for in the same word; this row cannot say that it happened. `make lint-markdown` passes. |
+| 2026-12-28 | "Start part C". | G-72 is built in the session worktree and is not committed (§10.28). The control layer has parts for a text field, a multiline field, a select, a checkbox, a radio and a file input, painted from the `text_input` rows of Design §12.2 in the matrix's precedence, with a content box and a host for a field a library draws. 203 parts stand where 179 native form elements and 27 uses of Network Analysis's wrappers stood; the wrappers, the Report builder's three field classes and the local field styles are deleted; `noRestrictedElements` restricts `input`, `select` and `textarea`. A field group says `aria-disabled` and tells its parts through a context, after a browser row showed a focused field losing focus (D-30); the recovery panel's arm for a blur from a disabled control is removed and three arms stay (D-31, F-105). A page-wide browser check compares every shown field with the default row. The harness's own test of the page-wide checks, which part B had left failing on `main`, is repaired. Accessibility and stateful suites pass; the functional suite passes but for that test, the bars row (F-101) and the restore row (F-102). The captures were sorted pixel by pixel from a probed run and 45 were opened; 164 goldens were refreshed once (`ws29c-visual-update-1`), with two ordinary passes, one on each base. 34 goldens pass while they differ, 28 of them in earlier records. `main` moved to `075f6b9e3`; the part was moved onto it without a commit, and the lints, source checks, affected rows and the second visual pass ran there. One Go row of the recovery module failed once under load (F-107). Findings F-101 to F-107 are recorded and not planned. `make lint-markdown` passes. |
+| 2026-12-28 | "Same as commands", then "Both 32 px". | §10.29. D-32 and D-33 (§10.4). One constant of the control layer, 32 px: a text field of one line and a select that shows one value have it exactly, and a primary, secondary, ghost or danger button and the file chooser's button at least. A compact or quiet command keeps 28 px. No file of an area changed. A new title of the stylesheet row and a page-wide check in the accessibility support fail before the rule and under a mutation. Accessibility 61 of 61, stateful 64 of 64, functional 470 of 471 (F-102, repaired on `main` since), affected rows 632 of 632. 187 goldens refreshed once after every difference was sorted and 45 captures opened; two ordinary visual passes, 57 of 57 each; 49 goldens pass while they differ (G-64). Unit OS-36 is drafted for Design §12.4, §12.5 and §3.6, with two forms for the Authentication pages, and not adopted. Findings F-108 to F-110 are recorded and not planned. In the worktree on `075f6b9e3`, with part C, not committed; `main` was at `9bdfac310` then and is at `c6d2a6e34` since 21:14 UTC, three commits past the base (§10.29). |
+| 2026-12-28 | "Adopt with form A", then "The corrected one" twice. | §10.30. Unit OS-36 adopted with form A and applied in the main checkout's working tree, uncommitted: Design 0.24.0, one paragraph each in §4.5, §12.4 and §12.5, two registry rows in §3.6, `D-AC-116`, and the Appendix J record and ledger row "Other surfaces OS-36" with a later-records entry on the row "§1.1". The recheck before applying found the criterion contradicting form A, and form A's sentence naming one action where the pages hold seven buttons; both corrected texts were put to the maintainer and chosen. It also found the built rule cutting the reference picker's single-choice list to one row. In the worktree, not committed: the rule leaves a select with a `size` above one to its rows; the sign-in pages state 44 px as a block size; the page-wide check requires 32 px, 44 px inside the sign-in shell and the rows of a select that lists its options, with no allowance for a form. Each check failed first or with its change off. The accessibility suite of 61 rows, one visual pass of 57 rows, 107 affected rows and the four rows that open the list pass. `make lint-markdown` passes in both checkouts. `main` is `8f0d08aa6`. |
+| 2026-12-28 | "Commit part C and the height work on ws29-part-a". | Part C of WS-29 (G-72, §10.28), the height of a default control (D-32, D-33, §10.29) and the step that followed the adoption of OS-36 (§10.30) are one commit on the branch `ws29-part-a`, on `075f6b9e3`, the commit that holds this row: 345 files, namely 115 under `apps/web/src`, three of `packages/ui-contracts`, one of `packages/grid-adapter`, seven browser test files, 212 changed goldens with the golden manifest, `biome.json`, three catalog files, the regenerated render index and this tracker. No specification file and no Go file is in it. `source-check` `CHECK=generated` and `CHECK=catalog` passed before it; nothing else was run again, since no source file changed after the checks of §10.30. `make lint-markdown` passes. `main`, at `8f0d08aa6`, is not moved to the commit: the maintainer's word covered the commit and not a landing, and the branch moves onto `main`'s tip before it lands. Design 0.21.0, 0.22.0 and 0.24.0 stay uncommitted in the main checkout. |
+| 2026-12-28 | "Rebase and land". | §10.31. The commit of the row above is replayed onto `main`'s tip, `8f0d08aa6`, five commits and 331 paths past its base. Only the generated render index conflicted, and `make generate` wrote it again; on the other 344 paths the change is the same as before. On the new base: format, types, the two frontend lints and both source checks pass; the affected rows of `check` for the commit's 345 paths (748), the accessibility suite (61), the visual suite (57, no golden changed), the functional suite (471) and the stateful suite (66) pass. The dead-code gate fails there on two findings of other threads, F-98 and the new F-111. `make lint-markdown` passes. The fast-forward of `main` to the replayed commit, which holds this row, is asked for by the same answer and follows it; its proofs are recorded after it. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -8650,7 +8719,11 @@ reread of WS-29 on 2026-12-27 (§10.23). On "Accept all five" of that day
 they are drafted below. On "Yes, Adopt OS-34 and OS-35" of that day those
 two are adopted and applied, under the Appendix J record "Other surfaces
 OS-34 and OS-35". On "Adopt form A" of 2026-12-28 form A of OS-33 is adopted
-and applied, under the Appendix J record "Other surfaces OS-33".
+and applied, under the Appendix J record "Other surfaces OS-33". One more,
+OS-36, was drafted on 2026-12-28 on the maintainer's "Same as commands" and
+"Both 32 px" (§10.29). On "Adopt with form A" of that day it is adopted with
+form A and applied, two of its parts in corrected words the maintainer chose,
+under the Appendix J record "Other surfaces OS-36" (§10.30).
 
 | Unit | Source | Target | State |
 | --- | --- | --- | --- |
@@ -8679,6 +8752,7 @@ and applied, under the Appendix J record "Other surfaces OS-33".
 | OS-33 | A4, G-56 | Design §6.2 and §12.5 | Drafted 2026-12-27 in two forms. Form A adopted and applied 2026-12-28 (Design 0.22.0). The type and the ink of a field's label and of a group's legend. Gates the deletion of `labelBlockStyle`. |
 | OS-34 | A4, G-57 | Design §12.6 and §18.5 | Adopted 2026-12-27, as drafted (`D-AC-114`). A menu taller than its room stays inside the window and scrolls inside its surface, the rule `shared/menuRoom.ts` follows for two menus since G-25. The part's room rule on the other three surfaces waits for no unit. |
 | OS-35 | A4, D-29 | Design §12.1 and §18.5 | Adopted 2026-12-27, as drafted (`D-AC-115`). The command of a native disclosure is a quiet button, or a secondary one in a bar that holds secondary commands, and keeps the browser's marker. The conversion of the 37 waits for no unit. |
+| OS-36 | D-32, D-33, F-106, F-108 | Design §12.4, §12.5, §3.6, §4.5 and §18.5 | Drafted 2026-12-28 with two forms of one part. Adopted with form A and applied 2026-12-28 (Design 0.24.0, `D-AC-116`), the criterion and form A's sentence in corrected words. The height of a padded button, of a field of one line and of the Authentication pages' controls. |
 
 Checks common to every drafted unit: each passage it changes was read
 whole; Core 01, Core 03, Core 04, Design and the harness specification were
@@ -9910,6 +9984,176 @@ What the checks found:
   admits is; it is no icon of that family and has no row in the registry of
   §3.11. A reader who counts it as an icon would want an exception named in
   §3.10, and the unit names none.
+
+#### OS-36. Design §12.4, §12.5 and §3.6: the height of a default control
+
+Drafted 2026-12-28 on the maintainer's "Same as commands" and "Both 32 px"
+(D-32, D-33), after the rule was built and measured (§10.29), in four parts
+and, for the Authentication pages, two forms of a fifth. **Adopted with form A
+and applied 2026-12-28** on the maintainer's "Adopt with form A": Design is
+0.24.0 and the criterion is `D-AC-116`, under the Appendix J record "Other
+surfaces OS-36". Parts a, b and c are adopted as drafted. Part d and form A of
+part e are adopted in corrected words: the recheck before applying found a
+fault in each, both corrected texts were put to the maintainer, and the answer
+to each was "The corrected one (Recommended)" (§10.30). Form B is not adopted.
+Design and Appendix J carry the adoption in the main checkout's working tree,
+uncommitted, on top of Design 0.20.0 to 0.23.0, which are uncommitted there
+too.
+
+**Part a, §12.4.** After the paragraph that begins "Design contract. Primary
+buttons MUST use `{components.button-primary}`.", insert:
+
+> Design contract. A button that keeps the padding of
+> `{components.button-primary}`, `{components.button-secondary}` or
+> `{components.button-danger}` is at least 32 pixels high, the default control
+> height of §8.3A, wherever it stands. It grows with the lines of its label.
+
+**Part b, §12.5.** After the section's last paragraph, which ends "uses
+`{typography.button}`, as those commands do.", insert:
+
+> Design contract. A single-line text field and a native select that shows one
+> value are 32 pixels high, the default control height of §8.3A, in every state
+> of §12.2. A multiline text field and a native select that lists its options
+> take their block size from their rows.
+
+**Part c, §3.6.** Now:
+
+```text
+| `literal.workbench.dock.control` | `32px` | §§8.3A, 12.4 | Default dock control height. | Product control rhythm independent of row density. |
+```
+
+Proposed:
+
+```text
+| `literal.workbench.dock.control` | `32px` | §§8.3A, 12.4, 12.5 | Default control height: a dock control, a padded button, and a single-line text field or select. | Product control rhythm independent of row density. |
+```
+
+**Part d, §18.5.** Adopted as `D-AC-116`, in corrected words:
+
+```text
+| `D-AC-116` | §4.5, §12.4 and §12.5 | Control height test | On every page the accessibility suite names controls on, each shown button that keeps a padded component's padding is at least 32 CSS px high. Outside the Authentication pages each shown single-line text field and each shown select of one value is 32 CSS px high; on them each shown single-line text field and each shown primary or secondary button is 44 CSS px high. | A text field and a select of one row with different block sizes, a padded button under 32 CSS px, or a field or a primary or secondary button of an Authentication page that is not 44 CSS px high. |
+```
+
+As drafted and offered it read:
+
+```text
+| `D-AC-…` | §12.4 and §12.5 | Control height test | On every page the accessibility suite names controls on, each shown single-line text field and each shown select of one value is 32 CSS px high, and each shown button that keeps a padded component's padding is at least 32 CSS px high. | A text field and a select of one row with different block sizes, or a padded button under 32 CSS px. |
+```
+
+The draft said 32 CSS px of every page. Form A makes the Authentication
+pages' fields 44, so the draft contradicted the form it was adopted with.
+
+**Part e, the Authentication pages.** Drafted in two forms. Form A is adopted,
+in corrected words.
+
+- **Form A, adopted: the pages keep 44 pixels, and Design says so.** After the
+  paragraph of §4.5 that begins "Design contract. Authentication, Account
+  security and Users MUST provide one live announcement source", inserted:
+
+  > Design contract. On the Authentication pages a single-line text field and a
+  > primary or secondary button are 44 pixels high, and §12.5's 32 pixels does
+  > not apply to them.
+
+  As drafted and offered the sentence said "a single-line text field and the
+  page's action are 44 pixels high". A sign-in page holds more than one
+  button: the pages' source holds seven of the pages' class, each primary or
+  secondary, and the pages' stylesheet sizes all of them.
+
+  Added to the registry of §3.6:
+
+  ```text
+  | `literal.authentication.control` | `44px` | §4.5 | Control height of the Authentication pages. | Product choice for the pages that precede a session. |
+  ```
+
+  The product changed in one line: the pages' own rule states the fields'
+  size as a block size, where it stated a least height (§10.30).
+- **Form B, not adopted: the pages take 32 pixels.** No sentence would have
+  been added. The product would have changed: the two least heights of 44 px
+  and the action's own padding and line height would have left the pages'
+  own stylesheet, since that padding alone would make the action 37.6 px
+  beside a field of 32 px, and the twelve Authentication goldens would have
+  changed.
+
+What the checks found when the unit was drafted, with what adoption added
+at the end:
+
+- **Design stated one control height then, for the dock.** §8.3A:
+  "default dock controls are 32 pixels high". §12.4: "Default dock controls
+  use §8.3A’s 32-pixel height; 28 pixels remains only the dense field-action
+  minimum." The dock is the auxiliary dock of §7.3. The unit changes neither
+  sentence. Parts a and b give the same 32 pixels to a padded button in any
+  place and to a field of one line, and part c says so in the registry.
+- **Part a is keyed to padding because Design names no size of button.**
+  §12.1 lists variants and §12.2 their states. `compact` is a density mode
+  in Design (§3.9) and an adjective in §12.4 ("compact save and management
+  commands"), not a size of control. In the product a compact command takes
+  `{components.button-quiet}`'s padding and least size, and a command inside
+  a grid cell has no block padding, so neither keeps a padded component's
+  padding and part a does not reach them. §12.4's quiet paragraph keeps its
+  28 pixels for them.
+- **Part b needs no exception for the two editors.** §12.1 says which
+  controls are text fields and ends: "Two editors are not instances and take
+  their box from the content they edit: a grid-mode cell editor under §3.9,
+  and an editor on the slide canvas under §13.2." Part b uses §12.1's names,
+  so it does not reach them, and §3.9's "MUST NOT add fixed inner minimum
+  heights" stands.
+- **§3.6 requires the literal to be registered**, and it is:
+  `literal.workbench.dock.control`. Part c widens its sections and its
+  purpose and keeps its name; no file outside `docs/` reads the name, by a
+  search of tracked files on 2026-12-28.
+- **§12.5 has no sentence on a field's size.** The section was read whole.
+  Its paragraph on the inspector's compact property rows names the control
+  and no height; the one compact editor in the captures is a multiline
+  field of one row, 28 px, which part b leaves to its rows.
+- **§14's text-spacing checks.** With a line height of 1.5 a padded button
+  is 35.5 px and a field of one line 32 px, and the field's text is whole
+  (F-109). Part a's "It grows with the lines of its label" and part b's "in
+  every state" say what is drawn.
+- **Every specification document was searched**, white space normalized,
+  for a stated size of 24, 28, 32 or 44 pixels and for a control's, a
+  field's or a button's height. Beyond the Design passages above, the token
+  `{components.button-quiet.minBlockSize}`, the query strip's chip targets
+  of §8.3 and §14.1's "The 28px field-action minimum is a product choice",
+  nothing states a control's height. 44 pixels is stated nowhere.
+- **The product meets parts a and b today** on every page the accessibility
+  suite names controls on, by the page-wide check of §10.29, with one
+  exception that part e settles: the Authentication pages (F-108).
+- **Part e.** Design has no sentence on those pages' controls; "Authentication"
+  is named with "Account security and Users" in §4.5, which is where form A
+  puts its sentence. Form A adds a literal, so it adds a registry row.
+  44 px is the figure of the pages' own stylesheet; its reason is not
+  written down anywhere I read, and the registry row's last cell is my
+  wording.
+- **The anchors and the row of part c** each occur once in Design as it
+  stands in the main checkout's working tree. That is 0.23.0 since
+  2026-12-28: another thread's unit GD-4, of §13.1, stands above 0.22.0
+  there, uncommitted, and touches no passage of this unit. At `main`'s tip
+  the anchor of part b is absent: it is the paragraph that form A of OS-33
+  added, which is adopted and uncommitted there. No proposed text holds an
+  excluded pattern of §2.1. Both by `check_units.py` in the session's
+  scratch folder, run on 2026-12-28.
+- **The criterion's number** is the next free one at adoption: Design's
+  last was `D-AC-115` in the working tree, on another session's uncommitted
+  `D-AC-113`. At adoption it is `D-AC-116`.
+- **Version.** The unit adds two contracts and changes a registry row, and
+  form A adds a third contract and a row. At adoption Design held 0.23.0
+  and became 0.24.0, with its sentence in the version list and an Appendix
+  J record.
+- **At adoption, 2026-12-28.** The unit was read again against Design
+  0.23.0 and against the product before a line was written (§10.30).
+  - Part d contradicted form A, and form A named one action where the
+    pages hold seven buttons. Both were corrected on the maintainer's
+    answers, as said above.
+  - Part b's "a native select that shows one value" was not what the
+    product's rule named. The rule took every select that is not
+    `multiple`, and so cut the single-choice candidates list of a
+    reference field, which lists its options by a `size` of 2 to 6, to
+    one row. The rule is corrected in the worktree. The words stood.
+  - The row of part c entered Design with 0.6.0, which the ledger row
+    "§1.1" adopted. That row gained a later-records entry.
+  - Every anchor and the row of part c still occurred once, the adopted
+    words hold no excluded pattern of §2.1, and no tracked file outside
+    `docs/` names either registry id.
 
 ### 10.12 WS-20: the baseline, 2026-12-26
 
@@ -13116,3 +13360,1310 @@ accessibility spec and the affected set holds no accessibility row.
   on `main` (F-98); and, from §10.26, the held `chip.conflict` part of
   OS-17, a unit for the menu surface's paint, and F-92, F-96 and F-97.
 - **Not started:** part C, G-72.
+
+### 10.28 WS-29 part C, G-72: fields, choices and file inputs, 2026-12-28
+
+On the maintainer's "Start part C". Built in the session worktree
+`.claude/worktrees/ws29-part-a`, on branch `ws29-part-a`, on `76f7a3ceb`,
+the commit of the landing record (§10.27). `main` moved to `075f6b9e3`
+while the part was built, by four commits of the Report builder authoring
+thread: two for the Go server's static files and two of documentation.
+They share one file with the part, the generated render index. The
+refresh and the first visual pass were on `76f7a3ceb`. The part was then
+moved onto `075f6b9e3` without a commit, and the checks named for that
+base below ran there. Part C was not committed when this record was
+written; "Where it stands" says what became of it. G-72 is built. Six of
+its seven criteria are met, and one is met in the application and not in
+the grid adapter's package.
+
+#### What is built
+
+- **The layer's rules for a field.** `controlLayer.ts` names a field by
+  `data-ct-field` with one of three values. `field` is a text field, a
+  multiline field or a select that stands as a control of its own: the
+  layer sets its box, its padding (`6px 8px`, the component's token), its
+  radius and its type, `{typography.ui}`, and paints it from the six
+  `text_input` rows of Design §12.2. `content` is an editor that takes its
+  box from what it edits (Design §12.1): the layer names it and has no
+  rule for it. `host` is an element that holds a field another library
+  draws: the layer frames it at rest, with focus inside it and with an
+  invalid control inside it. A dirty field says `data-ct-dirty`.
+- **A choice.** A checkbox and a radio say `data-ct-choice`. The browser
+  draws both; the layer's one rule for them is the shared focus indicator.
+- **The parts.** `controls.tsx` has `TextField`, `TextArea`, `Select`,
+  `Checkbox`, `Radio` and `FileInput`, and `fieldFillStyle`, the layout of
+  a field that fills its row. A caller says `disabled`; the part writes
+  `aria-disabled` and holds a field or a choice that is focused when it
+  becomes unavailable: a text field is read-only, a select and a choice
+  refuse the change, and each is natively disabled once focus departs.
+  This is the hold of unit OS-31, which G-41 built for commands.
+- **The conversion.** Production source held 179 native form elements
+  outside the layer: 98 `input`, 56 `select` and 25 `textarea`. With the
+  27 uses of Network Analysis's wrappers they are 203 parts now: 77
+  `TextField`, 67 `Select`, 25 `TextArea`, 20 `Checkbox`, 10 `Radio` and
+  4 `FileInput`. By area: the workbook 99 sites, the shell and `shared`
+  53, Network Analysis 29, the Report builder 22. The native elements
+  left are the layer's own five. The sites were rewritten with the
+  TypeScript parser.
+- **What went.** Network Analysis's `NetworkFlowTextInput`,
+  `NetworkFlowSelect` and `NetworkFlowChoice` and the scoped rules that
+  painted them, 120 lines of `NetworkFlowControls.tsx`. The Report
+  builder's classes `rb-input`, `rb-select` and `rb-textarea`, from 18
+  class attributes and their paint rule. The local field styles of the
+  workbook and the shell: their paddings, borders, backgrounds, inks and
+  sizes. The scoped focus rules for fields in the sign-in form, the
+  mention dialog and Network Analysis.
+- **Editors that are not fields.** Ten sites take `box="content"`: the
+  grid's scalar editor and whole-cell collection editor, the reference
+  control and the generic mutation control where they edit in a cell, the
+  read-only copy of a retained draft, the conflict resolver's hidden
+  machine-readable text, and the Report builder's four canvas editors
+  (a slide's title, a text block, a drawing's label and an image part's
+  label). The four keep their look by rules that name their own classes.
+- **The Mermaid text field (F-91).** The `div` that holds the editor
+  library's view in `DiagramTextField.tsx` is the one field host. The
+  layer draws its hairline, its ring with focus inside and its invalid
+  row; the library's own focus outline is switched off there, and the
+  field stays 160 px to 24rem tall. `diagramTextView.ts` is untouched.
+- **The grid adapter's two selection checkboxes** say `data-ct-choice`
+  through `cartularyChoiceAttributes`. They stay native elements: the
+  package cannot import the application's parts.
+- **A group's unavailable state (D-30, F-89).** `FieldGroup` takes
+  `disabled`, says `aria-disabled` on its `fieldset` and no longer
+  disables it natively. It tells the layer's parts inside it, at any
+  depth, through a context; each part is unavailable by its own rule, so
+  the one that holds keyboard focus keeps it. A picture part reads the
+  same context and is natively disabled as before. 17 of the 74 groups
+  can go unavailable.
+- **The lint rule.** `noRestrictedElements` in `biome.json` restricts
+  `input`, `select` and `textarea` beside `button`, `summary` and
+  `fieldset`, with the layer's file as its one exemption.
+  `noLabelWithoutControl` knows the six parts as controls.
+- **The page-wide check.** `expectFieldsOnControlLayer` in the browser
+  tests' accessibility support runs inside
+  `expectAllInteractiveControlsNamed`. It fails on a shown `input`,
+  `select` or `textarea` that the layer does not name, and on a field at
+  rest whose background, ink, border or type is not the default row's,
+  read from a probe element beside it.
+- **Leftovers of G-56.** A `label` that holds its field carries no ink or
+  size of its own: `stackedFieldStyle` and `panelFieldStyle` are the
+  layout halves of `stackedLabelStyle` and `panelLabelStyle`, which keep
+  the ink and size for plain text only. One style keeps both,
+  `groupControlStyle`, because an icon and a status beside its select
+  inherit them.
+- **F-65's third site.** The empty line of a record's history is in the
+  subtle ink.
+- **The cases of F-78 (D-31).** The recovery panel's arm that put focus
+  on its heading after a blur from a natively disabled control is
+  removed: no part of the layer is natively disabled while it holds
+  focus, so no blur comes from one. The Columns panel's three reads of
+  `disabled` choose where focus goes and stay. Three other arms stay
+  (F-105).
+- **The harness's own test of the page-wide checks** draws its page with
+  the layer's attributes. Part B had left it failing ("What the plan had
+  wrong").
+
+#### Decisions taken in the build
+
+Each is the builder's, and each can be overturned without another.
+
+- **No state moves a field's text.** Design gives the focused and the
+  invalid row a two-pixel border. The layer draws a one-pixel border and a
+  one-pixel ring inside it in the same colour, so the box keeps its size.
+  The alternative is a border that grows and moves the value by a pixel.
+- **The matrix's precedence is the order of the rules.** Each state rule
+  sets background, ink, border and ring whole, and the rules stand in the
+  order of the matrix's precedence column: rest, read-only, dirty, focused,
+  invalid, disabled. Where two hold, the later paints whole; no rule mixes
+  two rows.
+- **A field's value is in `{typography.ui}`,** 14 px. Design names no role
+  for it. Fields had 13 px to 16 px before.
+- **One padding.** Every field takes the token's `6px 8px`. Four keep an
+  edge of their own, each for something drawn inside it: the inspector
+  property row's computed block padding, the landing search field's
+  start, the password field's end, and the speaker notes' block padding.
+- **Read-only is `readonly` or `aria-readonly`.** A placeholder is in the
+  subtle ink. A field has no transition.
+- **A held select** prevents the press and every key but Tab and Escape,
+  and its change handler is replaced while it is held. A held text field
+  is `readOnly`.
+- **The native file input's part is `FileInput`.** `FileChooser` is the
+  name of the part in `FileSubmission.tsx` that shows the chosen file.
+- **The workbook's Find term and the incident directory's search** are
+  fields of the layer. Each was a borderless input in a framed row. In the
+  directory the icon now stands inside the field.
+- **Network Analysis's fields take the layer's height,** about 34 px,
+  beside commands of 32 px. Its 32 px floor for a field, its accent caret,
+  its three-pixel invalid band and its autofill rules are gone. A choice
+  there keeps 16 px by 16 px, by a rule that names `[data-ct-choice]`.
+- **The speaker notes are a field of the layer.** Design places them below
+  the canvas, not on it. The four canvas editors are content boxes.
+- **The Mermaid host is the wrapper, not the library's element.** A rule
+  of the layer and the library's own focus outline weigh the same on the
+  library's element, so the order of two stylesheets would decide. The
+  host has a pixel of padding, so the gutter's fill does not cover the
+  ring. A host has no read-only, dirty or disabled row: nothing uses one.
+- **A group tells its parts by a context.** The alternatives were a
+  `disabled` on every part inside each of the 17 groups, or an `inert`
+  group, which would also drop focus.
+
+#### What the plan had wrong
+
+- **"C converts 151 fields."** Production source held 179 native form
+  elements outside the layer, and 27 uses of Network Analysis's wrappers.
+  They are 203 parts.
+- **"The Mermaid field takes the field's rules as attributes a host can
+  carry."** The host is the wrapper in `DiagramTextField.tsx`, not the
+  editor library's element, and `diagramTextView.ts` is untouched: on the
+  library's element a rule of the layer and the library's own focus
+  outline weigh the same.
+- **"No form element is native outside the layer."** Two are: the grid
+  adapter's selection checkboxes. The package cannot import the
+  application's parts, so they carry the layer's attribute and stay
+  native.
+- **"The cases of F-78 are checked after it and removed."** One arm went.
+  Three stay reachable by a pointer press on a blank place (F-105), and
+  the Columns panel's three reads of `disabled` choose where focus goes
+  and are no such arm.
+- **Nothing was said of a field's height.** Each area had set its own. The
+  layer sets none, and a text field and a select of one row differ by
+  1 px or 2 px (F-106).
+- **Part B left a failing row on `main`.** Its page-wide label check runs
+  inside `expectAllInteractiveControlsNamed`, and the harness's own test
+  of that function draws a page with a native label. The functional
+  suite, which holds that row, did not run in part B (§10.27, "Limits").
+  It fails on `main@357f795a2` and after; part C's tree repairs it.
+
+#### What changed for the analyst
+
+- **A field's value is 14 px in the primary ink, everywhere.** It was
+  13 px to 16 px by area, and muted in some bars.
+- **A text field is 34 or 35 rows of pixels tall and a select 33.** In
+  the membership audit's filters a text field was 32 and a select 34; in
+  the metadata panel a text field was 28 or 29 and a select 31. Forms with
+  many fields are longer: in the metadata panel at 1280 px by 720 px the
+  two commands under the last field are below the fold where they were
+  in view.
+- **A focused field shows two accent lines:** its border in the focus
+  colour, two pixels wide, and the shared focus indicator outside it.
+  That is the focused row of Design §12.2 as written. Before, a focused
+  field kept its hairline and showed the indicator alone.
+- **A read-only field** has the second surface and the muted ink. **An
+  unavailable field** has the second surface and the subtle ink, and
+  keeps keyboard focus if it had it. Before, both looked as the browser
+  or the area drew them.
+- **An invalid field** has the conflict colour as a two-pixel border in
+  every area. Network Analysis drew a three-pixel band.
+- **The view bar's `Group` select** shows its value in 14 px regular
+  where it had the commands' 13 px. Its track stays 7rem, so a long value
+  shows one letter less: `Capture Sta` for `Capture Stat`.
+- **The supersession form's select and reason** are fields of the layer.
+  The select had the browser's own border (F-73).
+- **The incident directory's search field** holds its icon inside its
+  border, and stands level with `Status` beside it in the capture at
+  200 % zoom, where `Status` stood lower.
+- **The workbook's Find term** is a framed field where it was a borderless
+  input in a framed row.
+- **The conflict resolver's merged value** is in regular weight. Its own
+  style made it bold.
+- **Network Analysis:** fields are 33 px and 35 px beside commands of
+  32 px; the accent caret and the autofill fill are gone.
+- **The Report builder:** the ribbon is 1 px taller, so the slide starts
+  1 px lower and is 1 px shorter; its text is drawn again at that size.
+  The Mermaid field keeps its frame, with its text 1 px further in.
+- **A group that goes unavailable** keeps keyboard focus on the field or
+  the choice that had it; the browser dropped it to the document.
+- **No text changes.**
+
+#### Tests
+
+- **The rules.** `package.ui.frontend_unit.control_layer_stylesheet` has a
+  new registered title, "paints a field in its six states in the
+  matrix's order of precedence and leaves a content box unpainted". It
+  reads each row's four declarations, the order of the rules, the box,
+  the placeholder, the host's three rows and the choice's one rule, and
+  holds each row's text to 4.5:1 on its own fill, the disabled row
+  included. It failed before the rules, "expected 0 to be greater than
+  0" (`ws29c-part-red-1`), and passes after (`ws29c-part-green-1`). A
+  mutation of the focused row fails it (`ws29c-part-mut-1`), and so does
+  one of the disabled row's ink (`ws29c-contrast-mut-2`). With that ink
+  changed in the rule and in the expected row alike, it fails on the
+  contrast: "expected 3.669… to be greater than or equal to 4.5"
+  (`ws29c-contrast-mut-3`).
+- **The parts.** `web.application.regression.control_layer_components`
+  has two new registered titles: one draws a field in either box, a
+  choice and a file chooser; the other holds a field or a choice that
+  becomes unavailable while focused. Both failed before the parts
+  (`ws29c-part-red-2`) and pass after (`ws29c-part-green-2`). A mutation of
+  the hold fails the second, "expected true to be false"
+  (`ws29c-part-mut-2`).
+- **A group.** Inside the second title: a field focused in a group that
+  goes unavailable keeps focus, a choice in a nested group and a command
+  follow the group, and all return with it. It failed before the context
+  (`ws29c-group-red-1`) and passes after (`ws29c-group-green-1`). In a
+  browser, `module.workbook.accessibility.indicator_lifecycle_authoring_recovery`
+  holds the interval's save and requires focus to stay on
+  `Confidence (optional)`. It failed before, "Expected: focused,
+  Received: inactive" (`ws29c-group-red-3`), and passes after
+  (`ws29c-group-green-2`). This is the check D-30 asks for; one field
+  lost focus, so the step was built.
+- **The Mermaid host.** The stylesheet row failed on the host's rules
+  (`ws29c-host-red-1`) and
+  `module.reportcomposition.frontend.diagram_text_field_numbers_lines_mar`
+  on the attribute, "expected undefined to be 'host'"
+  (`ws29c-host-red-2`). Both pass after (`ws29c-host-green-1`, `-2`).
+- **Network Analysis.** The title of
+  `web.networkflow.regression.network_flow_control_presentation_seam_suit`
+  that read the scoped field rules is renamed and reads that they are
+  gone (`ws29c-unit-nf-1`).
+- **The lint rule.** A native `input`, `select` and `textarea` seeded in
+  one production file fail `make lint CHECK=frontend` with three errors
+  of `lint/correctness/noRestrictedElements`
+  (`20261228T170449Z-p1438659`). The file was restored from a copy.
+- **The page-wide check, proved by a mutation.** With the rest row's
+  fill repointed and `Select` stripped of its attribute, the indicator
+  accessibility row fails with ten findings (`ws29c-page-mut-1`). Both
+  files were restored and compared.
+- **The harness's own test of the page-wide checks** now marks its
+  synthetic page with the layer's attributes and proves both checks by
+  removing one attribute each: the label check and the field check
+  reject the page (`ws29c-harness-selftest-3`).
+- **Five unit rows read a group's native `disabled`.** They failed after
+  D-30 (`ws29c-affected-2`) and read `aria-disabled` now
+  (`ws29c-affected-3`).
+
+#### Goldens
+
+- **One baseline.** On `76f7a3ceb`, after the group's step and the
+  page-wide check: 39 of 57 rows fail on 164 captures
+  (`ws29c-suite-visual-1`). Every error is a pixel difference, but for
+  one fixture error at the teardown of a Network Analysis row, which that
+  fixture raises whenever its test failed. No capture changed size and
+  none is new.
+- **How they were read.** A visual run with a temporary probe in the
+  capture support saved every capture's image and the boxes of every
+  field, choice, label and field group in it (`ws29c-visual-probe-1`).
+  The probe was removed and the file compared with its copy. Each pixel
+  that differs from the golden by more than 12 levels was then sorted:
+  on a field, a choice or a label, within 3 px; in a block of content
+  that stands whole at another place; or neither. Of 275 captures 74 are
+  equal, three differ faintly and 198 differ: 1,032,600 pixels on a
+  field, 1,705,159 moved and 150,935 neither.
+- **The pixels that are neither** lie in 67 captures. The largest were
+  opened, golden beside capture, and each is one of four things.
+  - The Report builder's slide, 1 px lower and 1 px shorter under a
+    ribbon that is 1 px taller, with its text drawn again at that size:
+    seven captures, up to 40,024 pixels.
+  - Content below a taller field that the sorting did not match as
+    moved: a panel's lower edge, a line that came into the capture.
+  - The view bar's `Group` select, 82 pixels in each workbook capture
+    that shows it beside the new row's buttons.
+  - A golden that was behind the product before part C: the eight status
+    strips (F-61), `administrative-audit-inspected-spacing` (F-60), and,
+    from the earlier effort's record, the new row's two icon buttons in
+    sixteen grid captures, the new row's place in two evidence captures
+    and the hatch of `design-grid-stale-refresh`.
+- **Opened by eye:** 45 captures, golden beside capture, at least one of
+  each family that changed on a field: sign-in, account settings, the
+  account menu, incident creation, metadata, memberships, both audits,
+  lifecycle, reference packs, preferences, the saved view actions, both
+  supersession forms, the contextual, coordination, linked-note and
+  anchored-evidence forms, an indicator form, a retained draft, the
+  conflict resolver, the inspector, the mapping dialog and four captures
+  of the Report builder.
+- **The review changed nothing in the build.** It found one thing that
+  is recorded and not changed: a text field and a select of one row
+  differ by 1 px or 2 px (F-106).
+- **One refresh.** `make browser-e2e-visual-update`
+  (`ws29c-visual-update-1`), on `76f7a3ceb`, after the 275 goldens were
+  copied. By hash against the copy it replaced 164 goldens, the 164 that
+  failed the baseline and no other. None is new and none is removed.
+  Each replaced golden was compared with the image that was reviewed: 128
+  are equal to it, and 36 differ in at most 88 pixels.
+- **Trigger.** G-72 as built: the layer's rules for a field, the 203
+  parts in place of native form elements and Network Analysis's
+  wrappers, and a field group that is not natively disabled.
+- **Viewport, masks, scroll, scope.** Unchanged for the 164. No capture
+  step, mask or registration changed.
+- **Validation.** Two ordinary passes of the visual suite after the
+  refresh, 57 of 57 rows each: the first on `76f7a3ceb`
+  (`ws29c-visual-pass-1`), the second on `075f6b9e3`
+  (`ws29c-visual-pass-2`).
+- **34 goldens pass while they differ from the product.** Update mode
+  keeps a golden that satisfies ordinary comparison, and none was forced.
+  28 are in an earlier record, as above; 16 of those, the grid captures,
+  now differ in the view bar's `Group` select as well. Six are in none:
+  `indicator-observation-authoring-narrow`,
+  `membership-audit-inspected-spacing`,
+  `membership-management-confirmed-refresh-failure`,
+  `membership-management-loading`, `workbook-preferences-confirmed-stale`,
+  `workbook-preferences-uncertain`.
+  Five differ on a field, by 236 to 1,275 pixels, and
+  `membership-audit-inspected-spacing` by 1,740 pixels of lines that
+  moved. Whether any of the six was behind before part C was not
+  established. All 34 are for the reviewed replace of G-64.
+- **Rows.** The 39 rows that failed the baseline.
+  - `module.auth.visual.capture_the_anonymous_auth_gateway_across_initia_755030aa99`
+  - `module.collaboration.visual.capture_presence_markers_same_field_conflict_res_f0a62c52a1`
+  - `module.collaboration.visual.the_visual_harness_asserts_same_field_conflict_m_c472bd3f9c`
+  - `module.collaboration.visual.the_visual_harness_asserts_syncing_same_field_co_df11cd99bc`
+  - `module.entities.visual.capture_unresolved_token_resolved_chip_auto_reso_d3b74bd9d7`
+  - `module.entities.visual.the_visual_harness_captures_unresolved_mention_a_4b882068c7`
+  - `module.evidence.visual.capture_evidence_count_affordance_available_requ_cfada809e4`
+  - `module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6`
+  - `module.reportcomposition.visual.builder_covered_table`
+  - `module.reportcomposition.visual.builder_dimmed_copy`
+  - `module.reportcomposition.visual.builder_drafted_map`
+  - `module.reportcomposition.visual.builder_replaced_file`
+  - `module.reportcomposition.visual.capture_a_slide_of_symbols_emoji_and_characters_c681862390`
+  - `module.reportcomposition.visual.capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b`
+  - `module.savedviews.visual.capture_saved_view_selector_active_chips_grouped_3da7859cdc`
+  - `module.timeline.visual.the_visual_harness_captures_a_deterministic_time_a19d57e206`
+  - `module.workbook.visual.capture_anchored_evidence_metadata_party_selecti_8613833fa4`
+  - `module.workbook.visual.capture_default_timeline_workbook_shell_with_vie_c06bbcbee0`
+  - `module.workbook.visual.capture_inspector_details_relationships_evidence_a56cae74ea`
+  - `module.workbook.visual.capture_referenced_by_collapsed_and_expanded_and_ec00c7e563`
+  - `module.workbook.visual.capture_save_state_pending_replay_transaction_re_70f3e80a67`
+  - `module.workbook.visual.contextual_task_decision_creation`
+  - `module.workbook.visual.coordination_create_authoring_recovery`
+  - `module.workbook.visual.decision_supersession_review_recovery`
+  - `module.workbook.visual.indicator_lifecycle_authoring`
+  - `module.workbook.visual.indicator_observations_authoring`
+  - `module.workbook.visual.note_create_authoring_recovery`
+  - `module.workbook.visual.ordinary_create_authoring_recovery`
+  - `module.workbook.visual.preferences`
+  - `module.workbook.visual.timeline_capture_actions`
+  - `web.design.visual.account_menu_root_and_nested_viewport_states_cef60727cc`
+  - `web.design.visual.account_settings_editing_states_5af731dc29`
+  - `web.design.visual.administrative_audit_browsing`
+  - `web.design.visual.incident_creation_form_errors_pending_recovery_a_0d7c2a3cde`
+  - `web.design.visual.lifecycle`
+  - `web.design.visual.membership_audit_browsing`
+  - `web.design.visual.membership_management_visual`
+  - `web.design.visual.metadata_editing`
+  - `web.design.visual.reference_pack_administration`
+- **Changed goldens**, each `<name>-linux.png` in
+  `apps/web/e2e/visual-goldens`:
+  `account-menu-controls-narrow`, `account-menu-deployment-root`,
+  `account-menu-directory-root`, `account-menu-workbook-root`,
+  `account-settings-appearance-conflict`,
+  `account-settings-appearance-dirty`,
+  `account-settings-appearance-pending`,
+  `account-settings-appearance-recovery`,
+  `account-settings-profile-conflict`, `account-settings-profile-dirty`,
+  `account-settings-profile-long-name`, `account-settings-profile-pending`,
+  `account-settings-profile-recovery`, `account-settings-security`,
+  `administrative-audit-empty`, `administrative-audit-inspected`,
+  `administrative-audit-inspected-narrow`,
+  `administrative-audit-inspected-zoom`, `administrative-audit-loading`,
+  `administrative-audit-page-two`, `administrative-audit-stale`,
+  `administrative-audit-unavailable`, `anchored-evidence-authoring`,
+  `anchored-evidence-authoring-narrow`, `anchored-evidence-uncertain`,
+  `auth-focused`, `auth-invalid-credentials`, `auth-invalid-mfa`,
+  `auth-mfa-required`, `auth-service-unavailable`, `auth-submitting`,
+  `collaboration-conflict-resolver`, `collaboration-grid-blocked-conflict`,
+  `collaboration-grid-conflict-resolver`,
+  `collaboration-grid-conflict-resolver-compact`,
+  `collaboration-grid-conflict-resolver-narrow`,
+  `collaboration-presence-markers`, `contextual-decision-authoring`,
+  `contextual-decision-authoring-narrow`, `contextual-decision-recovery`,
+  `contextual-decision-references-narrow`,
+  `contextual-task-request-authoring`,
+  `contextual-task-request-authoring-narrow`,
+  `contextual-task-request-recovery`,
+  `contextual-task-request-references-narrow`,
+  `coordination-handoff-authoring`, `coordination-lesson-authoring`,
+  `coordination-recovery`, `coordination-source-narrow`,
+  `coordination-status-review-authoring`, `decision-supersession-accepted`,
+  `decision-supersession-review`, `entity-mention-chip-states`,
+  `evidence-affordance-states`, `incident-create-confirmed-handoff-failure`,
+  `incident-create-expanded-details`, `incident-create-initial`,
+  `incident-create-pending`, `incident-create-recovery-short`,
+  `incident-create-recovery-text-spacing`, `incident-create-recovery-zoom`,
+  `incident-create-required-errors`,
+  `incident-directory-default-timeline-workbook-shell`,
+  `incident-directory-narrow-desktop-workbook-shell`,
+  `indicator-lifecycle-authoring`, `indicator-lifecycle-authoring-narrow`,
+  `indicator-observation-authoring`, `lifecycle-closed`,
+  `lifecycle-compact`, `lifecycle-confirmed-refresh-failure`,
+  `lifecycle-pending`, `lifecycle-reason`, `lifecycle-review`,
+  `lifecycle-review-narrow`, `lifecycle-review-zoom`, `lifecycle-uncertain`,
+  `linked-note-authoring`, `linked-note-authoring-narrow`,
+  `linked-note-recovery`, `linked-note-source-narrow`,
+  `membership-audit-comfortable`, `membership-audit-compact`,
+  `membership-audit-cursor-recovery`, `membership-audit-empty`,
+  `membership-audit-inspected`, `membership-audit-inspected-narrow`,
+  `membership-audit-inspected-zoom`, `membership-audit-loading`,
+  `membership-audit-stale`, `membership-management-comfortable`,
+  `membership-management-compact`, `membership-management-pending`,
+  `membership-management-role`, `membership-management-uncertain`,
+  `metadata-comfortable`, `metadata-compact`,
+  `metadata-confirmed-refresh-failure`, `metadata-conflict`,
+  `metadata-dirty`, `metadata-loading`, `metadata-review-narrow`,
+  `metadata-review-spacing`, `metadata-review-zoom`, `metadata-saving`,
+  `metadata-uncertain`, `network-flow-analysis-mapping-dialog`,
+  `ordinary-closed-retained-narrow`, `ordinary-recovery-1280`,
+  `ordinary-reference-authoring`, `record-relationships-mention-chips`,
+  `reference-pack-cancel-requested`, `reference-pack-canceled`,
+  `reference-pack-catalog`, `reference-pack-failed`,
+  `reference-pack-observation-recovery`, `reference-pack-queued`,
+  `reference-pack-recovery-short`, `reference-pack-recovery-zoom`,
+  `reference-pack-running`, `reference-pack-selection`,
+  `reference-pack-submitted`, `reference-pack-succeeded`,
+  `report-builder-covered-table`, `report-builder-diagram-drawer`,
+  `report-builder-dimmed-copy`, `report-builder-drafted-map`,
+  `report-builder-drawing`, `report-builder-image-marks`,
+  `report-builder-incident-panel`, `report-builder-open-deck`,
+  `report-builder-replaced-file`, `report-builder-symbols`,
+  `timeline-grid-timeline-default`,
+  `timeline-mutation-pending-replay-status`,
+  `timeline-mutation-transaction-recovery-panel`,
+  `timeline-mutation-transaction-recovery-panel-narrow`,
+  `timeline-supersession-accepted`, `timeline-supersession-authoring`,
+  `timeline-supersession-review`, `workbook-inspector-attached-edit`,
+  `workbook-inspector-compact-edit`, `workbook-inspector-details`,
+  `workbook-inspector-history`,
+  `workbook-inspector-narrow-technical-details`,
+  `workbook-inspector-public-error`,
+  `workbook-inspector-referenced-by-collapsed`,
+  `workbook-inspector-referenced-by-expanded`,
+  `workbook-inspector-relationships`, `workbook-inspector-retained-draft`,
+  `workbook-inspector-rollback-preview`, `workbook-preferences-compact`,
+  `workbook-preferences-uncertain-narrow`, `workbook-preferences-unset`,
+  `workbook-query-empty-text-spacing`,
+  `workbook-query-saved-view-query-controls`,
+  `workbook-view-bar-filter-editing-overflow`,
+  `workbook-view-bar-long-columns`,
+  `workbook-view-bar-maximum-pressure-base`,
+  `workbook-view-bar-maximum-pressure-narrow`,
+  `workbook-view-bar-ordered-maximum-sort`,
+  `workbook-view-bar-saved-view-actions`,
+  `workbook-view-bar-saved-view-clean`,
+  `workbook-view-bar-saved-view-modified`, `workbook-view-bar-text-spacing`.
+
+#### What ran
+
+All in the worktree, by public Make targets. The base is named where it
+matters. The four browser suites ran whole: every form of the client
+changed its fields, the page-wide check runs inside every accessibility
+spec, and a field group no longer disables its fields natively.
+
+| Check | Result |
+| --- | --- |
+| The layer's two unit rows, before the rules and the parts | Fail (`ws29c-part-red-1`, `-2`); pass after (`ws29c-part-green-1`, `-2`) |
+| The same rows under a mutation of the focused row and of the hold | Fail (`ws29c-part-mut-1`, `-2`) |
+| The stylesheet row and the Mermaid field's row, before the host | Fail (`ws29c-host-red-1`, `-2`); pass after (`ws29c-host-green-1`, `-2`) |
+| The stylesheet row with a disabled field's ink changed in the rule | Fails on the row's paint (`ws29c-contrast-mut-2`); a run a second earlier passed in no time and proved nothing (`ws29c-contrast-mut-1`) |
+| The same row with that ink changed in the rule and in the expected row | Fails on the contrast, "expected 3.669… to be greater than or equal to 4.5" (`ws29c-contrast-mut-3`) |
+| `make lint CHECK=frontend` with a seeded `input`, `select` and `textarea` | Fails with three errors of the rule (`20261228T170449Z-p1438659`) |
+| The components row and the indicator accessibility row, before the group's context | Fail (`ws29c-group-red-1`, `-3`); pass after (`ws29c-group-green-1`, `-2`) |
+| The indicator accessibility row with the rest row and `Select` mutated | Fails with ten findings (`ws29c-page-mut-1`) |
+| Affected rows of the conversion, before the group's step | 636 of 636 rows pass (`ws29c-affected-1`) |
+| Accessibility suite | Pass, 236 s (`ws29c-suite-accessibility-1`) |
+| Stateful suite | 64 of 64 rows pass (`ws29c-suite-stateful-1`) |
+| Functional suite | 468 rows pass, two fail and one fails in its fixture (`ws29c-suite-functional-1`): the harness's own test of the page-wide checks, the bars row (F-101) and the restore row (F-102) |
+| The harness's own test, repaired | Pass (`ws29c-harness-selftest-3`) |
+| The bars row alone | Pass (`ws29c-bars-tone-1`) |
+| Visual suite, the baseline | 39 of 57 rows fail on 164 captures (`ws29c-suite-visual-1`) |
+| Visual suite with the probe | Fails as the baseline; read for its images (`ws29c-visual-probe-1`) |
+| The dead-code gate, on `76f7a3ceb` | Fails on `textLimit` only (F-98) (`20261228T181222Z-p2115937`) |
+| Affected rows of the whole change, on `76f7a3ceb` | 742 of 747 rows pass; five read a group's native `disabled` (`ws29c-affected-2`) |
+| Affected rows of the late edits, with those five | 221 of 221 rows pass (`ws29c-affected-3`) |
+| Golden refresh, once, on `76f7a3ceb` | 164 goldens replaced (`ws29c-visual-update-1`) |
+| Visual suite, first ordinary pass, on `76f7a3ceb` | 57 of 57 rows pass (`ws29c-visual-pass-1`) |
+| `make generate`, after the move onto `075f6b9e3` | Exit 0 |
+| `source-check` `CHECK=generated`, `CHECK=catalog` and `CHECK=schema`, on `075f6b9e3` after the refresh | Pass |
+| Format, types, `CHECK=frontend`, `CHECK=frontend-boundary`, on `075f6b9e3` | Pass; the part's patch is the same before and after the formatter |
+| The dead-code gate, on `075f6b9e3` | Fails on `textLimit` only (F-98) (`20261228T184136Z-p2406166`) |
+| Affected rows of the whole change, on `075f6b9e3` | 746 of 747 rows pass; a Go row of the recovery module fails on a bound of its own (F-107) (`ws29c-affected-4`) |
+| That row alone, on `075f6b9e3` | Pass (`ws29c-recovery-row-1`) |
+| Visual suite, second ordinary pass, on `075f6b9e3` | 57 of 57 rows pass (`ws29c-visual-pass-2`) |
+| `make lint-markdown` | Pass |
+
+#### Findings recorded, not planned
+
+- **F-101.** The bars row reads a command's colour while it changes.
+- **F-102.** The restore row fails on `main` in its Go fixture, another
+  thread's.
+- **F-103.** Two scoped rules still paint commands of the layer.
+- **F-104.** The workbook shell states the focus ring a second time, on
+  `:focus`.
+- **F-105.** Three places pull focus back after a press on a blank place.
+- **F-106.** A text field and a select of one row differ in height by
+  1 px or 2 px.
+- **F-107.** The operator backup row allows one second between two
+  clocks, and failed once under load.
+- **F-92, F-94 to F-100** stand.
+
+#### Limits
+
+- **153 of the 198 differing captures were not opened.** Their pixels
+  were sorted by the boxes of the probe; what lies inside a field's box
+  counts as the field's, so a loss inside a box would not show in the
+  sorting. The 45 opened show none.
+- **The sorting reads one image of each capture, from one run.**
+- **Two native checkboxes remain** outside the layer, in the grid
+  adapter's package. They carry the layer's attribute.
+- **`Lower bound` and `Upper bound` of the filter editor** are plain text
+  above a select, as the name of a reference field is (F-99).
+- **Not seen rendered:** the Mermaid field's suggestions, a dirty field
+  and a held field. A dirty field is stated by Network Analysis's query
+  controls and the generic mutation control alone.
+- **A host has no read-only, dirty or disabled row.** Nothing uses one.
+- **The page-wide check sees what an audit shows,** and compares a field
+  at rest only: a focused, invalid, read-only, dirty or unavailable field
+  is read by the unit row.
+- **The functional and the stateful suite ran before the last edits:**
+  the recovery panel's arm, the harness's own test and five unit tests.
+  The affected rows of those edits ran after them and hold no browser
+  row.
+- **Nothing was looked at in a seeded session.** The captures are the
+  only rendering that was seen.
+- **No aggregate ran.** `make check`, `make ci` and `make release-check`
+  did not run.
+
+#### Where it stands
+
+- **Committed since.** On
+  "Commit part C and the height work on ws29-part-a" of
+  2026-12-28, part C is in one commit on the branch with the height work
+  of §10.29 and §10.30 (§10.30 says what the commit holds). The next
+  bullet is the state when this record was written.
+- **Not committed.** Part C stands in the worktree on `075f6b9e3`,
+  `main`'s tip when this was written: 132 changed paths besides the
+  goldens, and 164 changed goldens. The 132: 115 files under
+  `apps/web/src` (the workbook 64, the Report builder 21, the shell 16,
+  Network Analysis 10, `shared` 4), three of `packages/ui-contracts`, one
+  of `packages/grid-adapter`, six browser test files, `biome.json`, three
+  catalog files, the golden manifest, the regenerated render index and
+  this tracker. No specification file and no Go file.
+- **Uncommitted, in the main checkout:** Design 0.21.0 and 0.22.0 with
+  their Appendix J records, on another session's uncommitted 0.20.0.
+- **G-72's criteria.**
+  - No production file of `apps/web/src` outside the layer holds a native
+    `select`, `textarea` or `input`. Met there. The grid adapter's
+    package keeps two native checkboxes with the layer's attribute, so
+    D-28's "no form element is native outside the layer" is not met in
+    the letter.
+  - Network Analysis's field wrappers and the Report builder's three
+    field classes are gone. Met.
+  - The lint rule fails on a seeded `select` and a seeded `input`. Met.
+  - The layer's unit rows cover the six states, the hold and both boxes.
+    Met.
+  - The contrast check passes on a disabled field. Met, and seen to fail
+    on the tertiary ink.
+  - The Mermaid field takes its frame from the layer's rules. Met.
+  - The goldens are reviewed and refreshed once. Met.
+- **D-30** is built: one field lost focus, and the step followed. **D-31**
+  is checked: one arm removed, three kept with their reason (F-105).
+- **`main` keeps one failing row until part C lands:**
+  `harness.browser.boundary_support.accessibility_observations`, since
+  part B.
+- **Open for the maintainer:** one height for a field (F-106); whether a
+  focused field shows both accent lines, as Design's row reads; the
+  decisions taken in the build; F-101 and F-103 to F-105; the restore
+  fixture, with its thread (F-102); the recovery row's bound, with its
+  owner (F-107). From before: whether the seven section titles stay
+  headings; F-98 to F-100; the held `chip.conflict` part of OS-17; a unit
+  for the menu surface's paint; F-92, F-96 and F-97.
+- **WS-29** is built whole with part C, but for the two conflict marks of
+  G-57.
+
+### 10.29 WS-29 part C, the height of a default control (D-32, D-33), 2026-12-28
+
+On the maintainer's "Same as commands" and "Both 32 px". Built in the same
+session worktree, on branch `ws29-part-a`, on `075f6b9e3`, on top of part
+C's uncommitted work (§10.28). Nothing is committed. F-106 is settled in
+the product: a text field of one line, a select that shows one value and
+a padded button are one height. Design does not say so yet; unit OS-36
+(§10.11) is drafted for it. **Since then:** the unit is adopted with form
+A, and the field's rule as built here is corrected for a select that lists
+its options by a `size` without `multiple` (§10.30).
+
+#### The two decisions
+
+- **"Same as commands".** The answer to "What height should a one-line
+  field have?", put at the end of §10.28 with F-106.
+- **"Both 32 px".** Put before anything was built, because the first
+  answer had nothing exact to copy. A primary, secondary, ghost or
+  destructive button of the layer is 31.6 px high by its tokens: 13 px of
+  type at 1.2, 14 px of padding and 2 px of border. It draws as 31 or 32
+  rows of pixels by where it stands. Design states a height for controls
+  of the dock alone: "default dock controls are 32 pixels high" (§8.3A).
+  The question offered a field of 32 px beside buttons left at 31.6 px,
+  or one rule for both; the maintainer took one rule.
+
+They are D-32 and D-33 in §10.4.
+
+#### What is built
+
+- **One constant, two rules.** The control layer names the block size of
+  a default control once, 32 px, with Design §8.3A as its source.
+  - A button's padded box says `min-block-size`, so a primary, secondary,
+    ghost or destructive button is at least that high and grows with a
+    label that wraps. The file chooser's button is a secondary button
+    and takes the same line.
+  - A field of one line says `block-size`: an `input` of the layer's
+    field box, and a `select` of it that is not `multiple`. The two had
+    different heights because a text input takes its line from the
+    interface type and a select from the browser.
+- **What keeps its own size.** A compact command and a quiet command keep
+  the quiet command's 28 px: their rule weighs the same as the padded
+  one and stands after it. A multiline field, a select that lists its
+  options, a content box and a host get no block size.
+- **Zero specificity, as every layout rule of the layer.** A component
+  that states a size still replaces it. Three do, and all were left:
+  - The sign-in pages. Their own stylesheet gives a field and the action
+    `min-height: 44px`. The two are level there at 44 px (F-108).
+  - A command inside a grid cell. `workbookGridActionLayoutStyle` gives
+    it no block padding and no least size, so it fits the row of its
+    density: 18.25 px in the captures.
+  - An incident's title in the directory, a ghost button that opens it.
+    `titleOpenLayoutStyle` gives it no block padding and 24 px at least.
+- **No site changed.** No file of an area was edited: the rule reached
+  every field and button through the layer.
+
+#### What changed for the analyst
+
+- **A text field and a select of one row are the same height.** Both are
+  32 px: a text field was 34 or 35 rows of pixels and a select 33. In
+  `reference-pack-selection` the search field, the two selects and the
+  `Search` and `Clear filters` buttons now begin and end on the same
+  rows.
+- **A padded button is 32 px wherever it stands.** It was 31.6 px and
+  drew as 31 or 32 rows by its place.
+- **Forms are shorter.** Content under a row of fields sits one to three
+  rows of pixels higher for each such row above it; content under a
+  button that drew 31 rows sits one row lower.
+- **The Report builder's ribbon is 36 px again.** Its lower hairline is
+  back at 113 px from the top in `report-builder-open-deck`, where it
+  stood before part C. The slide's region begins 1 px higher, and the
+  slide's text is drawn again at that scale.
+- **Text in a field is centred and whole.** Read enlarged, golden beside
+  capture, in a text field with a value, a select, the file chooser, a
+  focused field and a field under text spacing.
+- **The Authentication pages keep 44 px.** The text of some fields there
+  sits one row of pixels lower (F-108).
+
+#### Tests
+
+- **The rules.** `package.ui.frontend_unit.control_layer_stylesheet` has a
+  new registered title, "holds a one-line field and a padded button to
+  the default control's block size". It reads the field's rule, the three
+  padded rules and the file chooser's button, requires the compact rule
+  to stand after the padded ones, and requires that no other rule states
+  32 px. It failed before the rules, "expected 0 to be greater than 0"
+  (`ws29h-unit-red-1`), and passes after (`ws29h-unit-green-1`).
+- **Every page.** `expectAllInteractiveControlsNamed` gains
+  `expectDefaultControlBlockSize`, so every page the accessibility suite
+  names controls on is checked:
+  - each shown field of one line computes 32 px, or the block size of
+    the padded buttons of its form where that form makes them all one
+    larger size;
+  - each shown button that keeps the layer's padded block padding
+    computes at least 32 px.
+  It failed before the rules on the sign-in page (`ws29h-page-red-1`).
+  With both rules switched off it fails on "select "Group rows" is 33px
+  high, not 32px" and "button "Recover submission" is 31.5938px high,
+  under 32px" (`ws29h-page-mut-1`).
+- **What the first full run showed** (`ws29h-a11y-1`, 58 of 61 rows
+  pass). The three failures were the check's, not the product's: it
+  compared commands inside grid cells (18.25 px, by the row's density)
+  and an incident's title command (24 px, a box of its own). The check
+  now compares a button only while it keeps the layer's padded block
+  padding, read from a probe beside it. The three rows then pass
+  (`ws29h-a11y-rows-1` to `-3`).
+
+#### Goldens
+
+- **One baseline, with the probe.** After the rule and both checks: 39 of
+  57 rows fail on 187 captures (`ws29h-visual-probe-1`). The run carried
+  a temporary probe in the capture support, which saved every capture's
+  image and the boxes of every field of the layer, every file chooser and
+  every button that is neither compact nor quiet. The probe was removed
+  after the run and the file compared with its copy.
+- **How they were read.** Each pixel that differs from the golden by more
+  than 12 levels was sorted: on a field or such a button, within 3 px; in
+  a block of content that stands whole at another place; or neither. Of
+  275 captures 38 are equal, one differs faintly and 236 differ, one of
+  them in size: 1,250,682 pixels on a field or a button, 2,734,055 moved
+  and 162,460 neither.
+- **The pixels that are neither** lie in 83 captures. Those captures were
+  sorted a second time against part C's captures, the product as it was
+  drawn before this change.
+  - In 55, all of which fail comparison, the count is the same against
+    both. Seven are of the Report builder and hold nine tenths of these
+    pixels, up to 40,227 in one, all inside the slide's region: the slide
+    is drawn again under a ribbon that is 1 px lower. Two of the seven
+    were opened, golden beside capture, and 17 of the other 48, the
+    largest among them: each is content that moved with a field and that
+    the sorting did not match, such as a line of text that a clipping
+    edge now cuts at another row.
+  - In 28, all of which pass comparison, the count against part C's
+    captures is zero, and so is every other difference: this change did
+    not touch them. Their goldens were behind the product before part C
+    (§10.28): the eight status strips, the sixteen grid captures, two
+    evidence captures, the stale grid's hatch and one audit capture.
+- **The capture that changed size.** `network-flow-analysis-filtered-empty-grid`
+  is 1440×401 where it was 1440×398: the grid takes the 3 px that the
+  query bar's fields gave up.
+- **Opened by eye:** regions of 45 captures, golden beside capture:
+  sign-in, account settings, incident creation, import, metadata, a
+  membership form, the administrative audit, lifecycle, reference packs,
+  preferences, the saved view actions, a supersession form, the
+  coordination and indicator forms, the conflict resolver, the inspector,
+  the view bar, the status strip, the evidence grid, Network Analysis's
+  query bar and empty grid, two captures of the Report builder and four
+  captures under text spacing.
+- **The review changed nothing in the build.** It found three things that
+  are recorded and not changed: F-108, F-109 and F-110.
+- **One refresh.** `make browser-e2e-visual-update`
+  (`ws29h-visual-update-1`), after the 275 goldens were copied. By hash
+  against the copy it replaced 187 goldens, the 187 that failed the
+  baseline and no other. None is new and none is removed. Each replaced
+  golden was compared with the image that was reviewed: 134 are equal to
+  it, and 53 differ in at most 103 pixels.
+- **Trigger.** D-32 and D-33 as built: the layer's block size for a
+  field of one line and its least block size for a padded button.
+- **Viewport, masks, scroll, scope.** Unchanged for the 187. No capture
+  step, mask or registration changed.
+- **Validation.** Two ordinary passes of the visual suite after the refresh, 57 of 57 rows each (`ws29h-visual-pass-1`, `ws29h-visual-pass-2`). The 187 goldens are the same files after both.
+- **49 goldens pass while they differ from the product.** Update mode
+  keeps a golden that satisfies ordinary comparison, and none was forced.
+  - 29 are of part C's 34 and are as they were then. The other five
+    failed this baseline and were replaced:
+    `indicator-observation-authoring-narrow`,
+    `membership-management-confirmed-refresh-failure`,
+    `membership-management-loading`, `workbook-preferences-confirmed-stale`,
+    `workbook-preferences-uncertain`.
+  - 20 are new. In 18 the one difference is the view bar's `Group`
+    select, 1 px shorter at its foot, at most 222 pixels; in two,
+    `auth-invalid-mfa` and `auth-submitting`, it is a field's text one
+    row lower, 360 pixels each (F-108). The 20:
+    `account-menu-controls-narrow`, `account-menu-workbook-root`,
+    `auth-invalid-mfa`, `auth-submitting`, `collaboration-presence-markers`,
+    `incident-directory-default-timeline-workbook-shell`,
+    `incident-directory-narrow-desktop-workbook-shell`,
+    `ordinary-recovery-1280`, `timeline-grid-timeline-default`,
+    `timeline-mutation-pending-replay-status`, `workbook-inspector-details`,
+    `workbook-query-empty-text-spacing`,
+    `workbook-query-saved-view-query-controls`,
+    `workbook-view-bar-long-columns`,
+    `workbook-view-bar-maximum-pressure-base`,
+    `workbook-view-bar-maximum-pressure-narrow`,
+    `workbook-view-bar-ordered-maximum-sort`,
+    `workbook-view-bar-saved-view-clean`,
+    `workbook-view-bar-saved-view-modified`,
+    `workbook-view-bar-text-spacing`.
+  G-64 holds the step that replaces such goldens after review.
+- **The 39 rows that failed the baseline:**
+  `module.auth.visual.capture_the_anonymous_auth_gateway_across_initia_755030aa99`,
+  `module.collaboration.visual.capture_presence_markers_same_field_conflict_res_f0a62c52a1`,
+  `module.collaboration.visual.the_visual_harness_asserts_same_field_conflict_m_c472bd3f9c`,
+  `module.collaboration.visual.the_visual_harness_asserts_syncing_same_field_co_df11cd99bc`,
+  `module.entities.visual.capture_unresolved_token_resolved_chip_auto_reso_d3b74bd9d7`,
+  `module.entities.visual.the_visual_harness_captures_unresolved_mention_a_4b882068c7`,
+  `module.evidence.visual.capture_evidence_count_affordance_available_requ_cfada809e4`,
+  `module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6`,
+  `module.networkflow.visual.capture_the_seeded_network_analysis_arrival_from_89d51000e6`,
+  `module.reportcomposition.visual.builder_covered_table`,
+  `module.reportcomposition.visual.builder_dimmed_copy`,
+  `module.reportcomposition.visual.builder_drafted_map`,
+  `module.reportcomposition.visual.builder_replaced_file`,
+  `module.reportcomposition.visual.capture_a_slide_of_symbols_emoji_and_characters_c681862390`,
+  `module.reportcomposition.visual.capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b`,
+  `module.savedviews.visual.capture_saved_view_selector_active_chips_grouped_3da7859cdc`,
+  `module.workbook.visual.capture_anchored_evidence_metadata_party_selecti_8613833fa4`,
+  `module.workbook.visual.capture_inspector_details_relationships_evidence_a56cae74ea`,
+  `module.workbook.visual.capture_referenced_by_collapsed_and_expanded_and_ec00c7e563`,
+  `module.workbook.visual.capture_save_state_pending_replay_transaction_re_70f3e80a67`,
+  `module.workbook.visual.contextual_task_decision_creation`,
+  `module.workbook.visual.coordination_create_authoring_recovery`,
+  `module.workbook.visual.decision_supersession_review_recovery`,
+  `module.workbook.visual.indicator_lifecycle_authoring`,
+  `module.workbook.visual.indicator_observations_authoring`,
+  `module.workbook.visual.note_create_authoring_recovery`,
+  `module.workbook.visual.ordinary_create_authoring_recovery`,
+  `module.workbook.visual.preferences`,
+  `module.workbook.visual.timeline_capture_actions`,
+  `web.design.visual.account_menu_root_and_nested_viewport_states_cef60727cc`,
+  `web.design.visual.account_settings_editing_states_5af731dc29`,
+  `web.design.visual.administrative_audit_browsing`,
+  `web.design.visual.incident_creation_form_errors_pending_recovery_a_0d7c2a3cde`,
+  `web.design.visual.incident_import_workflow`,
+  `web.design.visual.lifecycle`,
+  `web.design.visual.membership_audit_browsing`,
+  `web.design.visual.membership_management_visual`,
+  `web.design.visual.metadata_editing`,
+  `web.design.visual.reference_pack_administration`.
+- **The 187 goldens replaced**, each `<name>-linux.png`:
+  `account-menu-deployment-root`, `account-menu-directory-root`,
+  `account-settings-appearance-conflict`,
+  `account-settings-appearance-dirty`,
+  `account-settings-appearance-pending`,
+  `account-settings-appearance-recovery`,
+  `account-settings-profile-conflict`, `account-settings-profile-dirty`,
+  `account-settings-profile-long-name`, `account-settings-profile-pending`,
+  `account-settings-profile-recovery`, `account-settings-security`,
+  `administrative-audit-empty`, `administrative-audit-inspected`,
+  `administrative-audit-inspected-narrow`, `administrative-audit-loading`,
+  `administrative-audit-page-two`, `administrative-audit-stale`,
+  `administrative-audit-unavailable`, `anchored-evidence-authoring`,
+  `anchored-evidence-authoring-narrow`, `anchored-evidence-party-narrow`,
+  `anchored-evidence-uncertain`, `anchored-evidence-uncertain-narrow`,
+  `auth-mfa-required`, `auth-service-unavailable`,
+  `collaboration-conflict-resolver`, `collaboration-grid-blocked-conflict`,
+  `collaboration-grid-conflict-resolver`,
+  `collaboration-grid-conflict-resolver-compact`,
+  `collaboration-grid-conflict-resolver-narrow`,
+  `contextual-decision-authoring`, `contextual-decision-authoring-narrow`,
+  `contextual-decision-recovery`, `contextual-decision-recovery-narrow`,
+  `contextual-decision-references-narrow`,
+  `contextual-task-request-authoring`,
+  `contextual-task-request-authoring-narrow`,
+  `contextual-task-request-recovery`,
+  `contextual-task-request-recovery-narrow`,
+  `contextual-task-request-references-narrow`,
+  `coordination-handoff-authoring`, `coordination-lesson-authoring`,
+  `coordination-recovery`, `coordination-recovery-narrow`,
+  `coordination-source-narrow`, `coordination-status-review-authoring`,
+  `decision-supersession-accepted`, `decision-supersession-review`,
+  `decision-supersession-review-narrow`, `entity-mention-chip-states`,
+  `evidence-affordance-states`, `incident-create-confirmed-handoff-failure`,
+  `incident-create-expanded-details`, `incident-create-initial`,
+  `incident-create-pending`, `incident-create-recovery-short`,
+  `incident-create-recovery-text-spacing`, `incident-create-recovery-zoom`,
+  `incident-create-required-errors`, `incident-import-access-retry`,
+  `incident-import-action-checking`, `incident-import-action-unconfirmed`,
+  `incident-import-admission-pending`, `incident-import-cancel-requested`,
+  `incident-import-canceled`, `incident-import-empty`,
+  `incident-import-failed`, `incident-import-handoff-unavailable`,
+  `incident-import-observation-unavailable`,
+  `incident-import-queued-indeterminate`, `incident-import-recovery-short`,
+  `incident-import-recovery-text-spacing`, `incident-import-recovery-zoom`,
+  `incident-import-required`, `incident-import-running-determinate`,
+  `incident-import-succeeded`, `indicator-lifecycle-authoring`,
+  `indicator-lifecycle-authoring-narrow`, `indicator-observation-authoring`,
+  `indicator-observation-authoring-narrow`, `lifecycle-closed`,
+  `lifecycle-comfortable`, `lifecycle-compact`,
+  `lifecycle-confirmed-refresh-failure`, `lifecycle-pending`,
+  `lifecycle-reason`, `lifecycle-review`, `lifecycle-review-narrow`,
+  `lifecycle-review-zoom`, `lifecycle-uncertain`, `linked-note-authoring`,
+  `linked-note-authoring-narrow`, `linked-note-recovery`,
+  `linked-note-recovery-narrow`, `linked-note-source-narrow`,
+  `membership-audit-comfortable`, `membership-audit-compact`,
+  `membership-audit-cursor-recovery`, `membership-audit-empty`,
+  `membership-audit-inspected`, `membership-audit-inspected-zoom`,
+  `membership-audit-loading`, `membership-audit-stale`,
+  `membership-management-comfortable`, `membership-management-compact`,
+  `membership-management-confirmed-refresh-failure`,
+  `membership-management-loading`, `membership-management-pending`,
+  `membership-management-removal-narrow`,
+  `membership-management-removal-zoom`, `membership-management-role`,
+  `membership-management-uncertain`, `metadata-closed`,
+  `metadata-comfortable`, `metadata-compact`,
+  `metadata-confirmed-refresh-failure`, `metadata-conflict`,
+  `metadata-dirty`, `metadata-loading`, `metadata-review-narrow`,
+  `metadata-review-spacing`, `metadata-review-zoom`, `metadata-saving`,
+  `metadata-uncertain`, `network-flow-analysis-accepted-inspector`,
+  `network-flow-analysis-delete-dialog`,
+  `network-flow-analysis-filtered-empty-grid`,
+  `network-flow-analysis-graph-contributors`,
+  `network-flow-analysis-mapping-dialog`,
+  `network-flow-analysis-narrow-query-controls`,
+  `network-flow-analysis-rejected-diagnostics`,
+  `network-flow-analysis-seeded-arrival`, `ordinary-closed-retained-narrow`,
+  `ordinary-recovery-390`, `ordinary-reference-authoring`,
+  `record-relationships-mention-chips`, `reference-pack-cancel-requested`,
+  `reference-pack-canceled`, `reference-pack-catalog`,
+  `reference-pack-failed`, `reference-pack-observation-recovery`,
+  `reference-pack-queued`, `reference-pack-recovery-short`,
+  `reference-pack-recovery-spacing`, `reference-pack-recovery-zoom`,
+  `reference-pack-running`, `reference-pack-selection`,
+  `reference-pack-submitted`, `reference-pack-succeeded`,
+  `report-builder-covered-table`, `report-builder-diagram-drawer`,
+  `report-builder-dimmed-copy`, `report-builder-drafted-map`,
+  `report-builder-image-marks`, `report-builder-incident-panel`,
+  `report-builder-open-deck`, `report-builder-replaced-file`,
+  `report-builder-symbols`, `timeline-mutation-transaction-recovery-panel`,
+  `timeline-mutation-transaction-recovery-panel-compact`,
+  `timeline-mutation-transaction-recovery-panel-narrow`,
+  `timeline-supersession-accepted`, `timeline-supersession-authoring`,
+  `timeline-supersession-review`, `timeline-supersession-review-narrow`,
+  `workbook-inspector-attached-edit`, `workbook-inspector-compact-actions`,
+  `workbook-inspector-compact-edit`,
+  `workbook-inspector-coordination-subgroup-narrow`,
+  `workbook-inspector-destructive-confirmation`,
+  `workbook-inspector-history`,
+  `workbook-inspector-narrow-technical-details`,
+  `workbook-inspector-public-error`,
+  `workbook-inspector-referenced-by-collapsed`,
+  `workbook-inspector-referenced-by-expanded`,
+  `workbook-inspector-relationships`, `workbook-inspector-retained-draft`,
+  `workbook-inspector-rollback-preview`, `workbook-preferences-comfortable`,
+  `workbook-preferences-compact`, `workbook-preferences-confirmed-stale`,
+  `workbook-preferences-uncertain`, `workbook-preferences-uncertain-narrow`,
+  `workbook-preferences-unset`, `workbook-view-bar-filter-editing-overflow`,
+  `workbook-view-bar-saved-view-actions`.
+
+#### What ran
+
+All in the worktree on `075f6b9e3`, by public Make targets. The four
+browser suites ran whole: the rule reaches every field and every padded
+button of the client, and the page-wide check runs inside every
+accessibility spec.
+
+| Check | Result |
+| --- | --- |
+| The stylesheet row, before the rules | Fails on the new title (`ws29h-unit-red-1`); passes after (`ws29h-unit-green-1`) |
+| The same row with the padded button's line removed | Only the new title fails, on the primary button's rule (`ws29h-unit-mut-1`) |
+| The sign-in accessibility row with the first form of the page-wide check, before the rules | Fails on the two fields of 44 px (`ws29h-page-red-1`) |
+| Accessibility suite, first form of the check | 58 of 61 rows pass; three fail on commands with a box of their own (`ws29h-a11y-1`) |
+| Those three rows with the check as it stands | Pass (`ws29h-a11y-rows-1` to `-3`) |
+| A workbook accessibility row with both rules removed | Fails on a select of 33 px and a button of 31.5938 px (`ws29h-page-mut-1`) |
+| Accessibility suite, the check as it stands | 61 of 61 rows pass (`ws29h-a11y-2`) |
+| The harness's own test of the page-wide checks | Pass (`ws29h-harness-selftest-1`) |
+| Affected rows of the four changed files | 632 of 632 rows pass (`ws29h-affected-1`) |
+| Functional suite | 470 of 471 rows pass; the restore row fails in its fixture (F-102), which this base does not yet hold repaired (`ws29h-functional-1`) |
+| Stateful suite | 64 of 64 rows pass (`ws29h-stateful-1`) |
+| Visual suite with the probe, the baseline | 39 of 57 rows fail on 187 captures (`ws29h-visual-probe-1`) |
+| Golden refresh, once | 187 goldens replaced (`ws29h-visual-update-1`) |
+| `source-check` `CHECK=generated` and `CHECK=catalog`, after the refresh | Pass (`20261228T203316Z-p3087523`, `20261228T203335Z-p3092443`) |
+| Visual suite, two ordinary passes | 57 of 57 rows each (`ws29h-visual-pass-1`, `-2`) |
+| Format, types, `CHECK=frontend`, `CHECK=frontend-boundary`, after the refresh | Pass; the patch is the same before and after the formatter |
+| The dead-code gate | Fails on `textLimit` only (F-98) (`20261228T204641Z-p3250369`) |
+| `make generate`, after the catalog gained the title | Exit 0 |
+| `make lint-markdown` | Pass |
+
+Not run: `make check`, `make ci` and `make release-check`. The affected
+rows of `check` for the four changed files and the four browser suites
+ran in their place.
+
+#### Limits
+
+- **Level at default settings only.** Under the text spacing of the
+  accessibility checks a padded button is 36 rows and a field of one
+  line 32 (F-109).
+- **Beside compact commands a field is 4 px higher than they are**
+  (F-110).
+- **Design does not say any of it yet.** §8.3A states 32 px for the
+  dock's controls alone. Unit OS-36 (§10.11) is drafted and not adopted.
+  It is adopted since (§10.30).
+- **The page-wide check sees what the accessibility suite opens.** A
+  field or a padded button on a page that no accessibility spec names
+  controls on is covered by the unit row's rules and by no measurement.
+- **No baseline without the probe.** The probed run served as the
+  baseline. The refresh replaced the 187 captures that failed it and no
+  other, which is what an unprobed baseline would have had to show.
+- **Other sessions' runs shared the host** during the refresh and both
+  passes. No time is claimed.
+- **This worktree's base lacks the repaired Recovery fixture.** `main`
+  moved to `9bdfac310` while this was built: `af5eb6585` repairs
+  `deck_seed.go` (F-102) and `9bdfac310` is documentation, both of the
+  Report builder authoring thread, by its message. Neither path is
+  changed here.
+
+#### Where it stands
+
+- **Committed since.** On
+  "Commit part C and the height work on ws29-part-a" of
+  2026-12-28, the height rule is in one commit on the branch with part C
+  and the step of §10.30 (§10.30 says what the commit holds). The next
+  bullet is the state when this record was written.
+- **Not committed.** The height rule stands in the worktree on
+  `075f6b9e3`, with part C: 132 changed paths besides the goldens, as
+  before, and 212 changed goldens. It changed four of the 132 again: the
+  layer's stylesheet and its test, the accessibility support file and one
+  catalog file; and through `make generate` and the refresh, the render
+  index and the golden manifest. No file of an area, no specification
+  file and no Go file.
+- **`main` is three commits past this base**, at `c6d2a6e34`. Two came by
+  the Report builder authoring thread's message. The third, of 21:14 UTC
+  on 2026-12-28, is the Network Flow graph drawing thread's, by its notice:
+  sixteen paths, under `apps/web` and `tools`. It shares three files with
+  the work here. A three-way merge tried in the scratchpad joins two of
+  them without conflict: the Network Flow source guide and
+  `tools/test_families/web.networkflow.json`. The third is the generated
+  render index, which `make generate` writes again at the new base. No
+  path that `main` added exists here. The part moves onto `main`'s tip
+  before it lands, and its rows are checked again there.
+- **F-106 is settled in the product** by D-32 and D-33.
+- **Unit OS-36 is drafted and not adopted** at this step (§10.11). It is
+  adopted since, with form A (§10.30).
+- **Open for the maintainer at this step:** unit OS-36, with form A or
+  form B for the Authentication pages (F-108), answered since by "Adopt
+  with form A"; whether a field beside compact commands
+  wants a compact size (F-110). F-109 follows from D-33 and asks nothing.
+  From §10.28, as there: whether a focused field shows both accent lines;
+  the decisions taken in part C's build; F-101 and F-103 to F-105; the
+  recovery row's bound, with its owner (F-107). F-102 is repaired on
+  `main`.
+
+### 10.30 Unit OS-36 adopted with form A, and what the recheck changed, 2026-12-28
+
+On the maintainer's "Adopt with form A", the answer to "Adopt unit OS-36
+into Design, and in which form for the sign-in pages?". Design and Appendix
+J changed in the main checkout's working tree and are not committed there.
+The product changed in the session worktree, on branch `ws29-part-a`, on
+`075f6b9e3`, on top of §10.28 and §10.29. Nothing is committed.
+
+#### What the recheck before applying found
+
+The unit was read again against Design as it stood, 0.23.0, and against
+the product, before a line was written. Three things were wrong: two in
+the words offered and one in the build.
+
+- **The criterion contradicted form A.** Part d said that on every page a
+  field of one line is 32 CSS px high. Form A makes the Authentication
+  pages' fields 44.
+- **Form A named one action.** Its sentence said "a single-line text field
+  and the page's action are 44 pixels high". `AuthGateway.tsx` holds seven
+  buttons of the pages' class, each primary or secondary, and the pages'
+  stylesheet sizes all of them.
+- **The built rule cut a list to one row.** Part b says "a native select
+  that shows one value". The rule of §10.29 named a `select` that is not
+  `multiple`. One select lists its options by a `size` of 2 to 6 without
+  `multiple`: the single-choice candidates of a reference field, in
+  `WorkbookReferenceControl.tsx`. It was 32 px high and showed one row.
+  No capture shows that list, and a test's `selectOption` chooses from a
+  cut list as from a whole one, so no row had failed. The fault stood in
+  the worktree since §10.29 and was never committed.
+
+Each corrected text was put to the maintainer in full, and each answer was
+"The corrected one (Recommended)". The option for the criterion also said
+what follows for the check: "The criterion agrees with form A, and the
+page-wide browser check is made exact to it: 32 px everywhere, 44 px on
+the sign-in pages, with no general allowance for a form whose buttons are
+larger."
+
+Two more readings changed no word:
+
+- The registry row `literal.workbench.dock.control` entered Design with
+  0.6.0 (`69184ac18`), which the ledger row "§1.1" of 2026-10-06 adopted.
+  Part c replaces that row, so the ledger row gained a later-records
+  entry.
+- No tracked file outside `docs/` names either registry id, and no
+  specification document stated 44 px before.
+
+#### What is adopted
+
+| Where | What |
+|---|---|
+| Design front matter and version list | 0.24.0, with its sentence after 0.23.0's |
+| Design §12.4 | A button that keeps a padded component's padding is at least 32 pixels high and grows with the lines of its label (part a, as drafted) |
+| Design §12.5 | A single-line text field and a native select that shows one value are 32 pixels high in every state; a multiline field and a select that lists its options take their block size from their rows (part b, as drafted) |
+| Design §3.6 | The row of `literal.workbench.dock.control` names §12.5 and the default control height (part c, as drafted). New row `literal.authentication.control`, `44px`, §4.5 (form A) |
+| Design §4.5 | "On the Authentication pages a single-line text field and a primary or secondary button are 44 pixels high, and §12.5's 32 pixels does not apply to them." (form A, corrected) |
+| Design §18.5 | `D-AC-116`, Control height test (part d, corrected) |
+| Appendix J | Record and ledger row "Other surfaces OS-36"; a later-records entry on the row "§1.1" |
+
+The words are in the unit's block in §10.11. A script applied them: it
+matched each anchor once, proved its own undo on a staged copy, and wrote
+only while both files equalled the copies it had staged. `make
+lint-markdown` passed in the main checkout twice, with 1645 requirements,
+711 criteria and 11710 pairs, and of the 96 Markdown files under `docs/`
+there only Design and Appendix J differ from before.
+
+#### What is built
+
+- **The field's rule names a select of one value.** In the control layer
+  a `select` takes the 32 px while it has neither `multiple` nor a
+  `size`, or has a `size` of one. A select that lists its options takes
+  its block size from its rows again.
+- **The sign-in pages state their fields' size.** The pages' rule says
+  `block-size: 44px` where it said `min-height: 44px`. Before, the
+  layer's 32 px stood and the least height overrode it; now the pages'
+  rule replaces the layer's by its weight. The drawn size is the same.
+  The pages' buttons keep their least height of 44 px.
+- **The page-wide check is exact to `D-AC-116`.**
+  `expectDefaultControlBlockSize` requires, of every shown control:
+  - a field of one line is 32 px, or 44 px inside the sign-in pages'
+    shell;
+  - a select that lists its options shows the rows its size names;
+  - a primary or secondary button inside the shell is 44 px;
+  - any other button that keeps the layer's padded block padding is at
+    least 32 px.
+  The clause that let a field take the size of its form's padded buttons
+  is gone. Only the sign-in pages needed it.
+- **The source guide** of `apps/web/src/shared` says the same.
+
+#### Tests
+
+- **The rule.** The registered title of
+  `package.ui.frontend_unit.control_layer_stylesheet` reads the corrected
+  selector. It failed before the rule changed, "expected 0 to be greater
+  than 0" (`ws29h2-unit-red-1`), and passes after
+  (`ws29h2-unit-green-1`).
+- **The list.** `module.workbook.browser.reference_target_eligibility`
+  opens "Choose source party" and now requires that the candidates list
+  shows the rows its `size` names. Before the rule changed it failed,
+  "Expected: >= 2, Received: 1" (`ws29h2-list-red-1`). It passes after
+  (`ws29h2-list-green-1`).
+- **The check checks.** The harness's own test of the page-wide checks,
+  `harness.browser.boundary_support.accessibility_observations`, draws
+  seven cases inside its registered title. Two must pass: right sizes
+  outside the shell, and right sizes inside it. Five must be reported: a
+  field of 30 px, a padded button of 30 px, a list of three rows held to
+  32 px, and inside the shell a field of 32 px and a primary button of
+  40 px (`ws29h2-selftest-1`).
+- **The sign-in pages.** With the pages' field rule switched off, the
+  sign-in accessibility row fails on a field that "is 32px high, not
+  44px" (`ws29h2-auth-mut-1`). With it on, the row passes
+  (`ws29h2-auth-a11y-1`).
+
+#### What ran
+
+| Check | Result |
+|---|---|
+| Stylesheet unit row, before and after the rule | Fail, then pass (`ws29h2-unit-red-1`, `ws29h2-unit-green-1`) |
+| List row, before and after the rule | Fail, then pass (`ws29h2-list-red-1`, `ws29h2-list-green-1`) |
+| The harness's own test of the page-wide checks | Pass (`ws29h2-selftest-1`) |
+| Sign-in accessibility row, pages' rule on, then off | Pass, then fail (`ws29h2-auth-a11y-1`, `ws29h2-auth-mut-1`) |
+| Affected rows of `check` for the sign-in page and the two changed specs | 107 of 107 (`ws29h2-affected-1`) |
+| Accessibility suite | 61 of 61 (`ws29h2-a11y-1`) |
+| Visual suite, one ordinary pass | 57 of 57 (`ws29h2-visual-1`) |
+| The three other rows that open the single-choice list | Pass (`ws29h2-list-grid-1`, `ws29h2-list-recovery-1`, `ws29h2-list-tasks-1`) |
+| Format, types, `CHECK=frontend`, `CHECK=frontend-boundary` | Pass |
+| The dead-code gate | Fails with the same findings as in §10.29 (F-98) (`20261228T215527Z-p3779146`) |
+| `make lint-markdown`, main checkout, after the adoption | Pass, twice |
+| `make lint-markdown`, worktree | Pass |
+
+Not run: `make check`, `make ci`, `make release-check`, and the functional
+and stateful suites whole. The rule's change reaches one control, the
+single-choice list, and the four rows that open it ran. The check's change
+reaches every accessibility spec, so that suite ran whole. The visual
+suite ran once because the stylesheet changed after §10.29's two passes;
+it wrote no golden.
+
+#### Limits
+
+- **No accessibility spec shows the single-choice list while the
+  page-wide check runs.** The list's rows are required in one functional
+  row, and the check's clause for a list is proved on a drawn case.
+- **A sign-in button whose label wraps would be higher than 44 px.** The
+  pages' buttons state a least height. None wraps in a state the suite
+  visits, and the check would fail on one that did.
+- **Design 0.24.0 stands on other threads' uncommitted versions.** 0.20.0
+  and 0.23.0 are theirs, in the same two files. This unit's version and
+  criterion numbers cannot be committed apart from them without being
+  renumbered.
+- **The lint's counts are of that moment.** Another thread's unit landed
+  on `main` afterwards (`8f0d08aa6`), with 1646 requirements, 712
+  criteria and 11711 pairs by its notice. The lint was not run again in
+  the main checkout after that.
+- **Other sessions' runs may have shared the host.** No time is claimed.
+
+#### Where it stands
+
+- **Committed on the branch, not landed.** On
+  "Commit part C and the height work on ws29-part-a" of
+  2026-12-28, part C, the height rule and this step were made one commit
+  on `ws29-part-a`, on `075f6b9e3`. That commit was replayed onto
+  `main`'s tip since (§10.31), and the replayed commit holds this
+  sentence. It holds 345 files: 115 under `apps/web/src`, three of
+  `packages/ui-contracts`, one of `packages/grid-adapter`, seven browser
+  test files, 212 changed goldens with the golden manifest, `biome.json`,
+  three catalog files, the regenerated render index and this tracker. No
+  specification file and no Go file. Before the commit `source-check`
+  `CHECK=generated` and `CHECK=catalog` passed
+  (`20261228T220925Z-p3860811`, `20261228T220941Z-p3863610`). `main` is
+  not moved to it: the maintainer's word covered the commit and not a
+  landing.
+- **Uncommitted, in the main checkout:** Design 0.21.0, 0.22.0 and 0.24.0
+  with their Appendix J records, among other threads' uncommitted 0.20.0
+  and 0.23.0.
+- **`main` is at `8f0d08aa6`**, 331 paths from this base. Three of them
+  are changed here too, the same three as in §10.29: the Network Flow
+  source guide, `tools/test_families/web.networkflow.json` and the
+  generated render index. No path that `main` added exists here. The
+  part moves onto `main`'s tip before it lands, and its rows are checked
+  again there.
+- **F-106 and F-108 are settled.** F-109 and F-110 are recorded and not
+  planned.
+- **Open for the maintainer:** whether to land the commit on `main`, and
+  whether to commit the specification lines in the main checkout; whether
+  a field beside compact commands wants a compact size (F-110). From
+  §10.28 and §10.29, as there: whether a focused field shows both accent
+  lines; the decisions taken in part C's build; F-101 and F-103 to
+  F-105; the recovery row's bound, with its owner (F-107).
+
+### 10.31 The commit replayed onto `main`'s tip and rechecked, 2026-12-28
+
+On the maintainer's "Rebase and land", the answer to "Move ws29-part-a
+onto main's tip, recheck it, and fast-forward main to it?". This record is
+part of the replayed commit. It says what was done before the fast-forward
+and that the fast-forward is asked for. What the fast-forward proved is
+recorded after it.
+
+#### The replay
+
+- **`main` had moved five commits** past the commit's base, from
+  `075f6b9e3` to `8f0d08aa6`: 331 paths. 262 are under `internal`, 31
+  under `tools`, 14 under `apps/web`, ten under `contracts` and nine
+  under `docs`; three are generated files of two packages, one is a
+  migration and one is `biome.markdown.json`. No lockfile, pin or package
+  manifest is among them, so nothing was installed.
+- **Three paths were changed on both sides.** The Network Flow source
+  guide and `tools/test_families/web.networkflow.json` joined without a
+  conflict. The generated render index conflicted: `main`'s copy was
+  taken, and `make generate` wrote it again and changed no other file.
+- **The change is the one committed before.** The commit made on "Commit
+  part C and the height work on ws29-part-a" was `e1643eb4a` on
+  `075f6b9e3`. Against `main`'s tip the replayed tree changes the same
+  345 paths, and on each of them but the render index its patch has the
+  same identity as that commit's patch. This section and its rows in the
+  tracker are the one addition.
+
+#### What ran on `8f0d08aa6`
+
+| Check | Result |
+|---|---|
+| Format | Pass; it changed no file |
+| `make lint` with `CHECK=types`, `CHECK=frontend` and `CHECK=frontend-boundary` | Pass |
+| `source-check` with `CHECK=generated` and `CHECK=catalog` | Pass |
+| The dead-code gate | Fails on two findings, neither in a file of the commit: `textLimit` (F-98) and `graphDrawingFaintAbove` (F-111) (`20261228T221458Z-p3887602`) |
+| Affected rows of `check` for the commit's 345 paths | 748 of 748 (`ws29land-affected-1`) |
+| Accessibility suite | 61 of 61 (`ws29land-accessibility-1`) |
+| Visual suite | 57 of 57; no golden changed (`ws29land-visual-1`) |
+| Functional suite | 471 of 471 (`ws29land-functional-1`) |
+| Stateful suite | 66 of 66 (`ws29land-stateful-1`) |
+| `make lint-markdown` | Pass |
+
+The four browser suites ran whole. The commit changes the stylesheet and
+the form controls of every area, and under it `main` had moved by the
+server and by three browser specs since those suites last ran. The
+functional suite's Recovery row, which failed on the old base (F-102),
+passes on this one.
+
+The checks ran on the tree `1f850c7c19b5`: the replayed commit with the
+regenerated index and without this section. The commit is made after
+them. Before the fast-forward its tree is compared with that one, and the
+two are to differ in this tracker alone.
+
+Not run: `make check` whole, `make ci` and `make release-check`.
+
+#### Finding
+
+- **F-111, another thread's.** On `main`'s tip the dead-code gate lists a
+  second unused export, `graphDrawingFaintAbove`, which came with the
+  Network Flow graph drawing commit `c6d2a6e34`. That thread was told. By
+  its answer the export is removed in its own worktree with its WS-4,
+  not yet committed, and its tracker owns the finding. Nothing was
+  changed here.
+
+#### Where it stands
+
+- **The fast-forward of `main` to this commit is asked for** by the same
+  answer and follows this record. It runs under the harness's workspace
+  lock of the main checkout, and only while `main` is still `8f0d08aa6`,
+  no run is active there, and none of that checkout's pending files is a
+  path of the commit.
+- **Uncommitted, in the main checkout:** Design 0.21.0, 0.22.0 and 0.24.0
+  with their Appendix J records, among other threads' uncommitted 0.20.0
+  and 0.23.0. The commit holds no specification file.
+- **Open for the maintainer:** whether to commit the specification lines
+  in the main checkout; whether a field beside compact commands wants a
+  compact size (F-110). From §10.28 and §10.29, as there: whether a
+  focused field shows both accent lines; the decisions taken in part C's
+  build; F-101 and F-103 to F-105; the recovery row's bound, with its
+  owner (F-107).

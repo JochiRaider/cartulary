@@ -13,7 +13,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button, FieldLabelText, Tab } from "../../shared/controls/controls";
+import {
+  Button,
+  type ControlLayoutStyle,
+  FieldLabelText,
+  fieldFillStyle,
+  Tab,
+  TextArea,
+} from "../../shared/controls/controls";
 import { useWorkbookRecoveryNavigation } from "../../shared/WorkbookRecoveryBoundary";
 import type { WorkbookRecoveryNavigation } from "../../shared/workbookRecoveryNavigation";
 import {
@@ -154,8 +161,10 @@ function LineComparison({
         <p>Empty text</p>
       ) : null}
       {testId ? (
-        <textarea
+        <TextArea
           aria-hidden="true"
+          // Not shown: it carries the value for a test to read.
+          box="content"
           data-testid={testId}
           readOnly
           style={machineReadableValueStyle}
@@ -593,7 +602,7 @@ export function WorkbookSameFieldConflictResolver({
           </div>
           <label style={labelStyle}>
             <FieldLabelText>Merged value</FieldLabelText>
-            <textarea
+            <TextArea
               data-testid={workbookConflictControlTestId("merged-value")}
               readOnly={submitting}
               onChange={(event) =>
@@ -794,20 +803,12 @@ const lineStyle = {
 const labelStyle = {
   display: "grid",
   gap: "0.35rem",
-  fontWeight: 700,
 } satisfies CSSProperties;
 const textareaStyle = {
-  minHeight: "clamp(5rem, 14vh, 9rem)",
-  boxSizing: "border-box",
-  width: "100%",
+  ...fieldFillStyle,
+  minBlockSize: "clamp(5rem, 14vh, 9rem)",
   resize: "vertical",
-  border: "var(--ct-component-text-input-border)",
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  color: "var(--ct-component-text-input-textColor)",
-  font: "inherit",
-  padding: "0.65rem",
-} satisfies CSSProperties;
+} satisfies ControlLayoutStyle;
 const buttonRowStyle = {
   display: "flex",
   flexWrap: "wrap",

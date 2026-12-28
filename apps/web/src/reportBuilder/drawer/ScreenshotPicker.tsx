@@ -1,4 +1,4 @@
-import { Button, MenuItem } from "../../shared/controls/controls";
+import { Button, Checkbox, MenuItem } from "../../shared/controls/controls";
 import { ListAppend } from "../../shared/ListAppend";
 import { temporaryUnavailabilityText } from "../../shared/publicError";
 // The screenshot picker (Design §13.2), which is also the Incident panel's
@@ -277,8 +277,7 @@ export function ScreenshotPicker({
         <>
           {hiddenCount > 0 || showHidden ? (
             <label>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={showHidden}
                 onChange={(event) => setShowHidden(event.currentTarget.checked)}
               />{" "}

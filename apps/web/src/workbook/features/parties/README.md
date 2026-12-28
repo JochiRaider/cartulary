@@ -16,7 +16,7 @@ paging; recovery can finish linking without repeating accepted creation.
 | [partyLinkModel.ts](partyLinkModel.ts) | Supported Party reference pairs, offered modes, actions, reviewed values, and source patch preparation. |
 | [PartyLinkPanel.tsx](PartyLinkPanel.tsx) | Party linking panel composing candidate selection and source-pair actions. |
 | [PartyLinkRecovery.tsx](PartyLinkRecovery.tsx) | Party creation and source-patch status with independent recovery actions. |
-| [partyLinkStyles.ts](partyLinkStyles.ts) | Shared Party linking input and layout styles. |
+| [partyLinkStyles.ts](partyLinkStyles.ts) | Shared Party linking layout styles. |
 | [useGenericPartyLinkWorkflow.ts](useGenericPartyLinkWorkflow.ts) | Binds generic workbook inspectors to Party linking ownership and commands. |
 | [usePartyCandidates.ts](usePartyCandidates.ts) | Paged Party candidate discovery with retained results and explicit retry. |
 | [usePartyControlFocus.ts](usePartyControlFocus.ts) | Carries a focus claim across the controls' remount on each row revision and after the user's own submission. |

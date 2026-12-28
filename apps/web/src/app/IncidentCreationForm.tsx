@@ -4,6 +4,10 @@ import {
   Button,
   DisclosureSummary,
   FieldLabel,
+  fieldFillStyle,
+  Select,
+  TextArea,
+  TextField,
 } from "../shared/controls/controls";
 import { PanelHeader } from "../shared/PanelHeader";
 import type {
@@ -15,7 +19,6 @@ import {
   errorTextStyle,
   fieldStackStyle,
   formGridStyle,
-  inputStyle,
   textAreaStyle,
 } from "./landingAdminStyles";
 
@@ -140,7 +143,7 @@ export function IncidentCreationForm({
       >
         <FieldLabel htmlFor={common.id}>{labels[field]}</FieldLabel>
         {field === "description" ? (
-          <textarea
+          <TextArea
             {...common}
             ref={(element) => {
               if (element) controls.current.set(field, element);
@@ -151,14 +154,14 @@ export function IncidentCreationForm({
             onChange={(event) => controller.change(field, event.target.value)}
           />
         ) : field === "tlp" ? (
-          <select
+          <Select
             {...common}
             ref={(element) => {
               if (element) controls.current.set(field, element);
               else controls.current.delete(field);
             }}
             disabled={!editable}
-            style={inputStyle}
+            style={fieldFillStyle}
             onChange={(event) => {
               const value = event.target.value;
               if (
@@ -178,9 +181,9 @@ export function IncidentCreationForm({
             <option value="TLP:AMBER">Amber</option>
             <option value="TLP:AMBER+STRICT">Amber strict</option>
             <option value="TLP:RED">Red</option>
-          </select>
+          </Select>
         ) : (
-          <input
+          <TextField
             {...common}
             ref={(element) => {
               if (element) controls.current.set(field, element);
@@ -188,7 +191,7 @@ export function IncidentCreationForm({
             }}
             required={field === "incident_key" || field === "title"}
             readOnly={!editable}
-            style={inputStyle}
+            style={fieldFillStyle}
             onChange={(event) => controller.change(field, event.target.value)}
           />
         )}

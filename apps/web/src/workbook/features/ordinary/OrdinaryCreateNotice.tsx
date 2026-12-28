@@ -4,6 +4,8 @@ import {
   Button,
   DisclosureSummary,
   FieldLabelText,
+  fieldFillStyle,
+  TextArea,
 } from "../../../shared/controls/controls";
 import type { WorkbookOrdinaryCreateOwner } from "./WorkbookOrdinaryCreateOwner";
 
@@ -115,7 +117,7 @@ export function OrdinaryCreateNotice({
                 }}
               >
                 <FieldLabelText>{field.label}</FieldLabelText>
-                <textarea
+                <TextArea
                   aria-label={`${field.label} retained authoring`}
                   readOnly
                   rows={2}
@@ -126,16 +128,7 @@ export function OrdinaryCreateNotice({
                     schema.draft.values[field.fieldKey] ??
                     ""
                   }
-                  style={{
-                    boxSizing: "border-box",
-                    width: "100%",
-                    minWidth: 0,
-                    font: "inherit",
-                    color: "var(--ct-component-text-input-textColor)",
-                    background:
-                      "var(--ct-component-text-input-backgroundColor)",
-                    border: "var(--ct-component-text-input-border)",
-                  }}
+                  style={fieldFillStyle}
                 />
               </label>
             ))}

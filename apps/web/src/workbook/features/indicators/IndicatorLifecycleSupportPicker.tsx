@@ -3,13 +3,16 @@ import { requireViewContract } from "@cartulary/view-contracts";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   Button,
+  Checkbox,
   FieldGroup,
   FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextField,
 } from "../../../shared/controls/controls";
 import { ListAppend } from "../../../shared/ListAppend";
 import {
   workbookFormFieldStackStyle as lifecycleField,
-  workbookFormInputStyle as lifecycleInput,
   workbookFormFieldsStyle as lifecycleStack,
   workbookFormPreservedTextStyle as lifecycleText,
 } from "../../components/workbookFormStyles";
@@ -103,8 +106,8 @@ export function IndicatorLifecycleSupportPicker({
       )}
       <label style={lifecycleField}>
         <FieldLabelText>Record surface</FieldLabelText>
-        <select
-          style={lifecycleInput}
+        <Select
+          style={fieldFillStyle}
           value={viewId}
           onChange={(event) => {
             setViewId(event.target.value);
@@ -118,14 +121,14 @@ export function IndicatorLifecycleSupportPicker({
               {entry.title}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {field ? (
         <>
           <label style={lifecycleField}>
             <FieldLabelText>Search field</FieldLabelText>
-            <select
-              style={lifecycleInput}
+            <Select
+              style={fieldFillStyle}
               value={field.fieldKey}
               onChange={(event) => setFieldKey(event.target.value)}
             >
@@ -134,7 +137,7 @@ export function IndicatorLifecycleSupportPicker({
                   {candidate.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label style={lifecycleField}>
             <FieldLabelText>
@@ -142,8 +145,8 @@ export function IndicatorLifecycleSupportPicker({
                 ? "Search words"
                 : "Starts with"}
             </FieldLabelText>
-            <input
-              style={lifecycleInput}
+            <TextField
+              style={fieldFillStyle}
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
@@ -179,8 +182,7 @@ export function IndicatorLifecycleSupportPicker({
           {options.map((item) => (
             <li key={item.recordId}>
               <label>
-                <input
-                  type="checkbox"
+                <Checkbox
                   value={item.recordId}
                   checked={selected.some(
                     (candidate) => candidate.recordId === item.recordId,

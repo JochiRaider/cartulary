@@ -14,6 +14,8 @@ import {
   Button,
   FieldLabelText,
   MenuItem,
+  Select,
+  TextField,
 } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
@@ -59,6 +61,7 @@ import {
   menuStyle,
   queryListStyle,
   selectStyle,
+  stackedFieldStyle,
   stackedLabelStyle,
 } from "./workbookGridControlStyles";
 
@@ -257,9 +260,9 @@ export function WorkbookFiltersControl({
                 ? "Edit unapplied filter"
                 : "Edit filter"}
           </strong>
-          <label style={stackedLabelStyle}>
+          <label style={stackedFieldStyle}>
             <FieldLabelText>Field</FieldLabelText>
-            <select
+            <Select
               ref={navigation.registerItem("field")}
               {...feedbackFor("field")}
               data-testid={gridFilterFieldTestId(surface)}
@@ -280,11 +283,11 @@ export function WorkbookFiltersControl({
                   {contract.fieldMap[fieldKey]?.label ?? fieldKey}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
-          <label style={stackedLabelStyle}>
+          <label style={stackedFieldStyle}>
             <FieldLabelText>Operator</FieldLabelText>
-            <select
+            <Select
               ref={navigation.registerItem("operator")}
               {...feedbackFor("operator")}
               data-testid={workbookFilterOperatorTestId(surface)}
@@ -303,7 +306,7 @@ export function WorkbookFiltersControl({
                   {operatorLabel(op)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <FilterOperandControl
             enumChoices={enumChoices}
@@ -406,9 +409,9 @@ function FilterOperandControl({
   if (draft.op === "eq") {
     return (
       <>
-        <label style={stackedLabelStyle}>
+        <label style={stackedFieldStyle}>
           <FieldLabelText>Match</FieldLabelText>
-          <select
+          <Select
             ref={navigation.registerItem("operand_kind")}
             aria-label="Equality operand kind"
             {...(draft.operandKind === "null" ? feedbackFor("value") : {})}
@@ -429,7 +432,7 @@ function FilterOperandControl({
             <option value="value">Equals value</option>
             <option value="values">Is one of</option>
             <option value="null">Is empty</option>
-          </select>
+          </Select>
         </label>
         {isBoolean ? (
           <WorkbookBooleanFilterOperand
@@ -480,7 +483,7 @@ function FilterOperandControl({
         <div style={stackedLabelStyle}>
           Lower bound
           <span style={boundStyle}>
-            <select
+            <Select
               ref={navigation.registerItem("lower_kind")}
               {...feedbackFor("lower_kind")}
               aria-label="Lower-bound comparison"
@@ -494,8 +497,8 @@ function FilterOperandControl({
             >
               <option value="gte">At least</option>
               <option value="gt">Greater than</option>
-            </select>
-            <input
+            </Select>
+            <TextField
               ref={navigation.registerItem("lower_value")}
               {...feedbackFor("lower_value")}
               aria-label="Lower-bound value"
@@ -515,7 +518,7 @@ function FilterOperandControl({
         <div style={stackedLabelStyle}>
           Upper bound
           <span style={boundStyle}>
-            <select
+            <Select
               ref={navigation.registerItem("upper_kind")}
               {...feedbackFor("upper_kind")}
               aria-label="Upper-bound comparison"
@@ -529,8 +532,8 @@ function FilterOperandControl({
             >
               <option value="lte">At most</option>
               <option value="lt">Less than</option>
-            </select>
-            <input
+            </Select>
+            <TextField
               ref={navigation.registerItem("upper_value")}
               {...feedbackFor("upper_value")}
               aria-label="Upper-bound value"
@@ -610,15 +613,14 @@ function TextOperand({
   readonly value: string;
 }) {
   return (
-    <label style={stackedLabelStyle}>
+    <label style={stackedFieldStyle}>
       <FieldLabelText>{label}</FieldLabelText>
-      <input
+      <TextField
         ref={navigation.registerItem("value")}
         {...feedbackFor("value")}
         data-testid={gridFilterValueTestId(surface)}
         placeholder={placeholder}
         style={inputStyle}
-        type="text"
         value={value}
         onChange={(event) => onValue(event.currentTarget.value)}
       />

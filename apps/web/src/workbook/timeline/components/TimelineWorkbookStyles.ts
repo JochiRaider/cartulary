@@ -2,7 +2,6 @@ import type { CSSProperties } from "react";
 import {
   workbookFormFieldStackStyle,
   workbookFormFieldsStyle,
-  workbookFormInputStyle,
   workbookTypography,
 } from "../../components/workbookFormStyles";
 import { workbookSurfaceGridShellStyle } from "../../layout/WorkbookSurfaceLayout";
@@ -25,8 +24,6 @@ export const timelineGridBodyStyle = {
 export const timelineGridShellStyle = {
   ...workbookSurfaceGridShellStyle,
 } satisfies CSSProperties;
-
-export const inputStyle = workbookFormInputStyle;
 
 export const labelStyle = {
   ...workbookFormFieldStackStyle,

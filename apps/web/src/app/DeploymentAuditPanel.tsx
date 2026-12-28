@@ -4,7 +4,13 @@ import {
 } from "@cartulary/ui-contracts";
 import { Fragment, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { formatAuditJSON } from "../shared/auditReadValues";
-import { Button, FieldLabel } from "../shared/controls/controls";
+import {
+  Button,
+  FieldLabel,
+  fieldFillStyle,
+  Select,
+  TextField,
+} from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import { dataTableClassName } from "../shared/dataTable";
 import { ListPaging } from "../shared/ListPaging";
@@ -27,7 +33,6 @@ import {
   auditDetailsStyle,
   auditFieldErrorStyle,
   auditFormGridStyle,
-  auditInputStyle,
   auditMetadataGridStyle,
   auditPanelStyle,
   auditResponsiveCss,
@@ -136,7 +141,7 @@ export function AdministrativeAuditPanel({
       id,
       "aria-invalid": error ? true : undefined,
       "aria-describedby": descriptions,
-      style: auditInputStyle,
+      style: fieldFillStyle,
       value: state.inputs[field],
       onChange: (event: { target: { value: string } }) =>
         controller.edit(field, event.target.value),
@@ -147,7 +152,7 @@ export function AdministrativeAuditPanel({
           {auditFieldLabels[field]}
         </FieldLabel>
         {field === "action_code" || field === "target_kind" ? (
-          <select {...props}>
+          <Select {...props}>
             <option value="">
               {field === "action_code" ? "Any action code" : "Any target kind"}
             </option>
@@ -159,9 +164,9 @@ export function AdministrativeAuditPanel({
                 {value}
               </option>
             ))}
-          </select>
+          </Select>
         ) : (
-          <input {...props} type="text" spellCheck={false} autoComplete="off" />
+          <TextField {...props} spellCheck={false} autoComplete="off" />
         )}
         {error ? (
           <p id={`${id}-error`} style={auditFieldErrorStyle}>

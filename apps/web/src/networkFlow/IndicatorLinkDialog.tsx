@@ -4,6 +4,9 @@ import {
   Button,
   DisclosureSummary,
   FieldGroup,
+  Radio,
+  Select,
+  TextField,
 } from "../shared/controls/controls";
 import { countNoun } from "../shared/countNoun";
 import {
@@ -13,11 +16,8 @@ import {
 } from "../shared/WorkbookRecoveryBoundary";
 import {
   NetworkFlowActionGroup,
-  NetworkFlowChoice,
   NetworkFlowChromeStyles,
   NetworkFlowField,
-  NetworkFlowSelect,
-  NetworkFlowTextInput,
   networkFlowChromeRootClassName,
 } from "./NetworkFlowControls";
 import type {
@@ -181,10 +181,9 @@ function IndicatorLinkDialog({
             <FieldGroup className="network-flow-link-targets" frame="bounded">
               <legend>Indicator target</legend>
               <label htmlFor="network-flow-indicator-target-create">
-                <NetworkFlowChoice
+                <Radio
                   id="network-flow-indicator-target-create"
                   name="network-flow-indicator-target"
-                  type="radio"
                   checked={draft.targetMode === "create_indicator"}
                   disabled={!state.writable}
                   onChange={() =>
@@ -194,10 +193,9 @@ function IndicatorLinkDialog({
                 Create or reuse indicator
               </label>
               <label htmlFor="network-flow-indicator-target-existing">
-                <NetworkFlowChoice
+                <Radio
                   id="network-flow-indicator-target-existing"
                   name="network-flow-indicator-target"
-                  type="radio"
                   checked={draft.targetMode === "existing_indicator"}
                   disabled={!state.writable}
                   onChange={() =>
@@ -218,7 +216,7 @@ function IndicatorLinkDialog({
                   help="One page of up to 100 visible atomic IP indicators is checked for this exact value."
                   helpId="network-flow-indicator-discovery-help"
                 >
-                  <NetworkFlowSelect
+                  <Select
                     id="network-flow-indicator-target-list"
                     aria-describedby={`network-flow-indicator-discovery-help${targetError ? " network-flow-indicator-target-error" : ""}`}
                     aria-invalid={targetError ? true : undefined}
@@ -242,7 +240,7 @@ function IndicatorLinkDialog({
                         {item.value} · {item.id}
                       </option>
                     ))}
-                  </NetworkFlowSelect>
+                  </Select>
                 </NetworkFlowField>
                 <div aria-live="polite" aria-atomic="true">
                   {discovery.phase === "loading"
@@ -281,7 +279,7 @@ function IndicatorLinkDialog({
                   help="The server checks current visibility and exact atomic IP compatibility."
                   helpId="network-flow-indicator-target-help"
                 >
-                  <NetworkFlowTextInput
+                  <TextField
                     id="network-flow-existing-indicator-id"
                     data-testid={networkAnalysisTestId(
                       "indicator-link-existing-id",
@@ -311,7 +309,7 @@ function IndicatorLinkDialog({
               help="Match the value byte for byte. Changing the source or target requires a new confirmation."
               helpId="network-flow-indicator-confirmation-help"
             >
-              <NetworkFlowTextInput
+              <TextField
                 id="network-flow-indicator-confirmation"
                 data-testid={networkAnalysisTestId(
                   "indicator-link-confirmation",

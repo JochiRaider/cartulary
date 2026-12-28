@@ -7,6 +7,7 @@ import {
   Button,
   FieldGroup,
   FieldLabelText,
+  TextField,
 } from "../../../shared/controls/controls";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import {
@@ -139,7 +140,7 @@ export function ContextualCreateForm({
         {draft.target.createInputs.map((input) => (
           <label key={input.inputKey}>
             <FieldLabelText>{input.inputKey}</FieldLabelText>
-            <input
+            <TextField
               value={draft.values[input.inputKey] ?? ""}
               required={input.required}
               onChange={(event) =>

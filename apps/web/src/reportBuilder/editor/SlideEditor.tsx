@@ -41,6 +41,8 @@ import {
   FieldGroup,
   FieldLabel,
   PicturePart,
+  TextArea,
+  TextField,
 } from "../../shared/controls/controls";
 import { blockPlaceName } from "../blockNames";
 import { useBuilder } from "../builderContext";
@@ -1199,9 +1201,10 @@ export function SlideEditor({
                 ) : null}
               </PicturePart>
               {editingNow?.kind === "title" ? (
-                <input
+                <TextField
                   aria-label="Slide title"
-                  className="rb-input rb-canvas-title-input"
+                  box="content"
+                  className="rb-canvas-title-input"
                   data-testid={reportBuilderTestId("slide-title-input")}
                   onBlur={() => setEditing(null)}
                   onChange={(event) => {
@@ -1339,9 +1342,10 @@ export function SlideEditor({
                     ) : null}
                     {editedBlock?.block_id === id &&
                     editedBlock.kind === "text" ? (
-                      <textarea
+                      <TextArea
                         aria-label="Text"
-                        className="rb-textarea rb-canvas-text-editor"
+                        box="content"
+                        className="rb-canvas-text-editor"
                         data-testid={reportBuilderTestId("canvas-text-editor")}
                         onBlur={() => {
                           setEditing(null);
@@ -1665,8 +1669,8 @@ export function SlideEditor({
         <FieldLabel className="rb-visually-hidden" htmlFor={notesId}>
           Speaker notes
         </FieldLabel>
-        <textarea
-          className="rb-textarea rb-canvas-notes-text"
+        <TextArea
+          className="rb-canvas-notes-text"
           data-testid={reportBuilderTestId("notes")}
           id={notesId}
           placeholder={writable ? "Add speaker notes" : "No speaker notes"}

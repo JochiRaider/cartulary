@@ -1815,7 +1815,9 @@ test("Verify claimed Network Analysis discovery, import, mapping approval, seman
   ).toHaveAttribute("aria-selected", "true");
   const appearances = await page
     .getByTestId(networkAnalysisTestId("workspace"))
-    .locator(":is([data-network-flow-control], [data-ct-control]):visible")
+    .locator(
+      ":is([data-ct-field], [data-ct-choice], [data-ct-control]):visible",
+    )
     .evaluateAll((controls) =>
       controls.map((control) => {
         const style = getComputedStyle(control);

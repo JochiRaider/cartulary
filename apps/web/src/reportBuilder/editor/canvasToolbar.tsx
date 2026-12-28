@@ -14,7 +14,7 @@ import {
   type StableTestId,
 } from "@cartulary/ui-contracts";
 import { type ReactNode, useId } from "react";
-import { FieldGroup, FieldLabel } from "../../shared/controls/controls";
+import { FieldGroup, FieldLabel, Select } from "../../shared/controls/controls";
 import { MenuButton, type MenuItem } from "../MenuButton";
 import type { BlockPlace } from "../model/deckEdits";
 import {
@@ -46,8 +46,7 @@ function ShareSelect({
       <FieldLabel htmlFor={id} row="command">
         {label}
       </FieldLabel>
-      <select
-        className="rb-select"
+      <Select
         data-testid={testId}
         id={id}
         onChange={(event) =>
@@ -63,7 +62,7 @@ function ShareSelect({
             {share}
           </option>
         ))}
-      </select>
+      </Select>
     </span>
   );
 }

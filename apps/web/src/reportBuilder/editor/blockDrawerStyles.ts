@@ -71,9 +71,7 @@ ${root} .rb-block-field {
   min-inline-size: 0;
 }
 
-${root} .rb-block-field > .rb-input,
-${root} .rb-block-field > .rb-select,
-${root} .rb-block-field > .rb-textarea {
+${root} .rb-block-field > [data-ct-field] {
   inline-size: 100%;
 }
 
@@ -99,9 +97,7 @@ ${root} .rb-block-pair {
   gap: ${cssToken("--ct-spacing-xs")};
 }
 
-${root} .rb-block-pair .rb-input,
-${root} .rb-block-pair .rb-select,
-${root} .rb-block-area .rb-input {
+${root} :is(.rb-block-pair, .rb-block-area) [data-ct-field] {
   inline-size: 100%;
 }
 
@@ -144,23 +140,24 @@ ${root} pre.rb-block-mermaid {
 }
 
 /* The Mermaid text field (design §13.2): the editor library's view in the
-   text input's frame. Its own base styles give way to the tokens here. */
+   text input's frame. The element that holds the view is the field's host,
+   which the control layer paints at rest, focused and invalid; the view
+   inside it has no frame of its own. */
 ${root} .rb-diagram-text {
   min-inline-size: 0;
 }
 
+/* The host's hairline and the pixel inside it take four of the field's
+   160 px to 24rem. */
 ${root} .rb-diagram-text .cm-editor {
-  min-block-size: 160px;
-  max-block-size: 24rem;
-  color: ${cssToken("--ct-colors-ink")};
-  background: ${cssToken("--ct-colors-surface-1")};
-  border: 1px solid ${cssToken("--ct-colors-hairline-strong")};
-  border-radius: ${cssToken("--ct-component-text-input-rounded")};
+  min-block-size: 156px;
+  max-block-size: calc(24rem - 4px);
+  border-radius: inherit;
 }
 
+/* The host shows where focus is, so the library's own mark gives way. */
 ${root} .rb-diagram-text .cm-editor.cm-focused {
-  outline: ${cssToken("--ct-component-focus-ring-border")};
-  outline-offset: ${cssToken("--ct-component-focus-ring-offset")};
+  outline: none;
 }
 
 /* Mermaid's arrows are typed character by character, so the text shows its

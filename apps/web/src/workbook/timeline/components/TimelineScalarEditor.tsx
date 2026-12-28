@@ -14,6 +14,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { TextArea } from "../../../shared/controls/controls";
 import {
   storedTextAfterEdit,
   textAreaText,
@@ -284,8 +285,9 @@ export function TimelineScalarEditor({
   // The grid adapter's stylesheet owns the box of a text control in a cell.
   return (
     <>
-      <textarea
+      <TextArea
         {...controlProps}
+        box="content"
         className={gridCellEditorControlClassName()}
         rows={1}
       />

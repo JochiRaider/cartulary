@@ -536,7 +536,7 @@
         "file": "apps/web/src/networkFlow/NetworkFlowControls.test.tsx",
         "titles": [
           "Network Flow control presentation seam forwards refs and preserves field and invalid semantics",
-          "Network Flow control presentation seam ships scoped dark, focus, autofill, dialog, and responsive rules"
+          "Network Flow control presentation seam ships scoped dialog and responsive rules and leaves a field's paint to the control layer"
         ],
         "project_id": "browser-unit"
       },

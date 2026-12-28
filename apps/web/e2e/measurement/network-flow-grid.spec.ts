@@ -177,7 +177,7 @@ async function measureFixtureChrome(
   const measurement = await fixture.evaluate((element) => {
     const controls = Array.from(
       element.querySelectorAll<HTMLElement>(
-        "[data-network-flow-control], [data-ct-control]",
+        "[data-ct-field], [data-ct-choice], [data-ct-control]",
       ),
     ).filter((control) => control.getClientRects().length > 0);
     const fixtureRect = element.getBoundingClientRect();

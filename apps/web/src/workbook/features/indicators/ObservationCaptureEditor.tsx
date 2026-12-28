@@ -1,9 +1,14 @@
 import { indicatorObservationTestId } from "@cartulary/ui-contracts";
 import { useEffect, useId, useRef, useState } from "react";
-import { Button, FieldLabel } from "../../../shared/controls/controls";
+import {
+  Button,
+  FieldLabel,
+  fieldFillStyle,
+  Select,
+  TextArea,
+} from "../../../shared/controls/controls";
 import {
   workbookFormFieldStackStyle as observationField,
-  workbookFormInputStyle as observationInput,
   workbookFormFieldsStyle as observationStack,
   workbookFormPreservedTextStyle as observationText,
 } from "../../components/workbookFormStyles";
@@ -95,13 +100,13 @@ export function ObservationCaptureEditor({
     >
       <div style={observationField}>
         <FieldLabel htmlFor={sourceId}>Saved source text</FieldLabel>
-        <textarea
+        <TextArea
           id={sourceId}
           data-testid={indicatorObservationTestId("source")}
           ref={textarea}
           aria-readonly="true"
           rows={5}
-          style={observationInput}
+          style={fieldFillStyle}
           value={display}
           aria-describedby={help}
           onChange={(event) => {
@@ -153,9 +158,9 @@ export function ObservationCaptureEditor({
       </section>
       <div style={observationField}>
         <FieldLabel htmlFor={typeId}>Parsed type (optional)</FieldLabel>
-        <select
+        <Select
           id={typeId}
-          style={observationInput}
+          style={fieldFillStyle}
           disabled={disabled}
           value={draft.parsedType}
           onChange={(event) => {
@@ -171,7 +176,7 @@ export function ObservationCaptureEditor({
               {type}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <ObservationTargetPicker
         reader={reader}

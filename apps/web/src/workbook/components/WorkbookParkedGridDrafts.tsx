@@ -7,7 +7,12 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { Button, DisclosureSummary } from "../../shared/controls/controls";
+import {
+  Button,
+  DisclosureSummary,
+  fieldFillStyle,
+  TextArea,
+} from "../../shared/controls/controls";
 import type { WorkbookGridDraftStore } from "../models/WorkbookGridDraftStore";
 import { focusWorkbookShellFallback } from "./workbookFocusFallback";
 
@@ -222,7 +227,6 @@ export function WorkbookParkedGridDrafts({
       <DisclosureSummary ref={summaryRef}>
         Unsaved cells ({drafts.length})
       </DisclosureSummary>
-      <style>{`[data-grid-parked-drafts] textarea:focus { outline: var(--ct-component-focus-ring-border); outline-offset: var(--ct-component-focus-ring-offset); }`}</style>
       <div
         ref={scrollportRef}
         style={{ maxBlockSize: "12rem", overflow: "auto" }}
@@ -236,7 +240,7 @@ export function WorkbookParkedGridDrafts({
             <span>
               {draft.label} · {draft.recordId} · {draft.reason}
             </span>
-            <textarea
+            <TextArea
               aria-label={`Retained ${draft.label}`}
               ref={(element) => {
                 if (element) retainedTextRef.current.set(draft.key, element);
@@ -245,11 +249,7 @@ export function WorkbookParkedGridDrafts({
               readOnly
               value={draft.value ?? ""}
               rows={2}
-              style={{
-                boxSizing: "border-box",
-                display: "block",
-                width: "100%",
-              }}
+              style={fieldFillStyle}
             />
             {draft.value === null ? <span>Explicit clear</span> : null}
             <Button tone="secondary" onClick={draft.discard}>

@@ -1,7 +1,7 @@
 import { networkAnalysisTestId } from "@cartulary/ui-contracts";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { CommittedSourceButton } from "../imports/CommittedSourceContext";
-import { Button } from "../shared/controls/controls";
+import { Button, TextField } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import {
   useWorkbookRecoveryPresentation,
@@ -12,7 +12,6 @@ import {
   NetworkFlowActionGroup,
   NetworkFlowChromeStyles,
   NetworkFlowField,
-  NetworkFlowTextInput,
   networkFlowChromeRootClassName,
 } from "./NetworkFlowControls";
 import type {
@@ -173,7 +172,7 @@ function TableDialog({
             }
             helpId="network-flow-table-field-help"
           >
-            <NetworkFlowTextInput
+            <TextField
               id={`network-flow-${inputId}`}
               data-testid={networkAnalysisTestId(inputId)}
               value={rename ? name : draft.confirmation}

@@ -56,8 +56,8 @@ reset keys never substitute for that access boundary.
 owning requests or authoring. Contextual action groups share descriptions by
 reason identity and parameters, never by wording. Feature owners retain closed
 cause vocabularies; shared rendering knows only their presentation contributions.
-Buttons use authored component tokens. Form controls share
-`../../components/workbookFormStyles.ts`; grid-specific sizing remains separate.
+Buttons and form fields are parts of the shared control layer, which paints
+them; grid-specific sizing remains separate.
 That boundary also applies complete semantic typography roles. Narrative preview
 limits come from the generated design-presentation facade, not local literals.
 

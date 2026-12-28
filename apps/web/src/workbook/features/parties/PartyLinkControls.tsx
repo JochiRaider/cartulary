@@ -6,9 +6,12 @@ import { requireViewContract } from "@cartulary/view-contracts";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Button,
+  Checkbox,
   DisclosureSummary,
   FieldGroup,
   FieldLabelText,
+  fieldFillStyle,
+  TextField,
 } from "../../../shared/controls/controls";
 import { ListAppend } from "../../../shared/ListAppend";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
@@ -31,10 +34,7 @@ import {
   partyValues,
   partyViewId,
 } from "./partyLinkModel";
-import {
-  partyInputStyle,
-  partyStackStyle as stackStyle,
-} from "./partyLinkStyles";
+import { partyStackStyle as stackStyle } from "./partyLinkStyles";
 import { usePartyCandidates } from "./usePartyCandidates";
 import {
   type PartyControlFocusHandoff,
@@ -250,8 +250,7 @@ export function PartyLinkControls({
             {field("party.display_name")}
             {field("party.party_kind")}
             <label>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={includeEmail}
                 onChange={(event) => {
                   setIncludeEmail(event.target.checked);
@@ -299,9 +298,9 @@ export function PartyLinkControls({
       ) : null}
       <label style={stackStyle}>
         <FieldLabelText>Filter loaded Parties</FieldLabelText>
-        <input
+        <TextField
           ref={controlFocus.ref("filter")}
-          style={partyInputStyle}
+          style={fieldFillStyle}
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
         />

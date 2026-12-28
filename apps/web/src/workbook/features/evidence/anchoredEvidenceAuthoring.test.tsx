@@ -308,11 +308,11 @@ describe("Anchored Evidence authoring", () => {
     expect(screen.queryByDisplayValue("Retained")).toBeNull();
     act(() => owner.setAuthority(authority));
     expect(owner.getSnapshot().attachment).toBe(token);
-    expect(metadata().disabled).toBe(false);
+    expect(metadata().getAttribute("aria-disabled")).toBeNull();
     expect(document.activeElement).toBe(elsewhere);
     act(() => owner.suspend());
     act(() => owner.setAuthority({ ...authority, role: "viewer" }));
-    expect(metadata().disabled).toBe(true);
+    expect(metadata().getAttribute("aria-disabled")).toBe("true");
     expect(document.activeElement).toBe(elsewhere);
     // Resuming a detached draft is an explicit open, so focus follows it.
     act(() => owner.setAuthority(authority));

@@ -7,6 +7,11 @@ import { expect, test } from "./fixtures";
 import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
 import { expectVisibleFocus } from "./support/accessibility/keyboard";
 import { withPresentation } from "./support/accessibility/presentation";
+import { responseBarrier } from "./support/runtime/cleanup";
+import {
+  awaitResponseBarrier,
+  installOwnedRoute,
+} from "./support/transport/requestInterception";
 import { expectDecisionControlReachable } from "./support/workbook/decisionSupersession";
 import {
   createCanonicalObservationFixture,
@@ -72,8 +77,29 @@ test("a11y.indicator-lifecycle UTC errors and retained recovery remain keyboard 
       editor.getByRole("group", { name }),
       "the group keeps its boundary",
     ).toHaveCSS("border-top-style", "solid");
-  await submit.focus();
-  await submit.press("Enter");
+  // The form is sent from one of its fields. Its group goes unavailable
+  // while the request runs, and the field that holds keyboard focus keeps
+  // it: unavailable, and still where the analyst is (Design §12.2).
+  const delivery = responseBarrier(page);
+  await installOwnedRoute(
+    page,
+    `**/api/v1/indicators/${indicator.record_id}/state-intervals`,
+    async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const response = await route.fetch();
+      if (!(await awaitResponseBarrier(route, delivery.promise))) return;
+      return route.fulfill({ response });
+    },
+  );
+  const confidence = editor.getByLabel("Confidence (optional)", {
+    exact: true,
+  });
+  await confidence.focus();
+  await confidence.press("Enter");
+  await expect(submit).toHaveAttribute("aria-disabled", "true");
+  await expect(confidence).toBeFocused();
+  await expect(confidence).toHaveAttribute("aria-disabled", "true");
+  delivery.release();
   await expect(
     page.getByText("Interval saved. Indicator and history refreshed.", {
       exact: true,

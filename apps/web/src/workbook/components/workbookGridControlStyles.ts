@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import type { ControlLayoutStyle } from "../../shared/controls/controls";
 
 export const menuFrameStyle = {
   position: "relative" as const,
@@ -16,29 +17,27 @@ export const immutableControlLabelStyle = {
   whiteSpace: "nowrap" as const,
 };
 
+// A field of a bar is at least this wide. The control layer paints it.
 export const inputStyle = {
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  border: "var(--ct-component-text-input-border)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  padding: "0.35rem 0.5rem",
-  font: "inherit",
-  color: "var(--ct-component-text-input-textColor)",
-  boxSizing: "border-box" as const,
   minInlineSize: "12rem",
-  minBlockSize: "1.9rem",
-};
+} satisfies ControlLayoutStyle;
 
 export const selectStyle = {
-  ...inputStyle,
   minInlineSize: "9rem",
-};
+} satisfies ControlLayoutStyle;
 
-export const stackedLabelStyle = {
+// Layout only: a field under its name. The control layer types both.
+export const stackedFieldStyle = {
   display: "grid",
   gap: "0.3rem",
+} satisfies CSSProperties;
+
+// A line of plain text over what it names, in the muted ink.
+export const stackedLabelStyle = {
+  ...stackedFieldStyle,
   color: "var(--ct-colors-ink-muted)",
   fontSize: "0.82rem",
-};
+} satisfies CSSProperties;
 
 export const menuStyle = {
   color: "inherit",

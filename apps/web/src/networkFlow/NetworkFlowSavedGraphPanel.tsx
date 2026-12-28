@@ -6,13 +6,12 @@ import {
 } from "@cartulary/ui-contracts";
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { normalizeSavedGraphDisplayName } from "../services/networkFlowContractAdapter";
-import { Button, MenuItem } from "../shared/controls/controls";
+import { Button, MenuItem, TextField } from "../shared/controls/controls";
 import { countNoun } from "../shared/countNoun";
 import { indexPaging, ListPaging } from "../shared/ListPaging";
 import {
   NetworkFlowActionGroup,
   NetworkFlowField,
-  NetworkFlowTextInput,
 } from "./NetworkFlowControls";
 import type {
   NetworkFlowGraphEdge,
@@ -920,7 +919,7 @@ function SavedGraphDialog({
               htmlFor="network-flow-saved-graph-name"
               label="Display name"
             >
-              <NetworkFlowTextInput
+              <TextField
                 ref={nameRef}
                 data-testid={networkAnalysisTestId("saved-graph-name")}
                 id="network-flow-saved-graph-name"

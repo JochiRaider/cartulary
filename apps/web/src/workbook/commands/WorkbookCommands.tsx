@@ -10,10 +10,14 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Button, FieldLabelText } from "../../shared/controls/controls";
+import {
+  Button,
+  FieldLabelText,
+  fieldFillStyle,
+  TextField,
+} from "../../shared/controls/controls";
 import { countNoun } from "../../shared/countNoun";
 import { indexPaging, ListPaging } from "../../shared/ListPaging";
-import { workbookFormInputStyle } from "../components/workbookFormStyles";
 import { useWorkbookMenuPlacement } from "../layout/useWorkbookMenuPlacement";
 import {
   searchWorkbookCommands,
@@ -293,8 +297,8 @@ export function WorkbookCommandsControl() {
         >
           <label>
             <FieldLabelText>Search commands</FieldLabelText>
-            <input
-              style={workbookFormInputStyle}
+            <TextField
+              style={fieldFillStyle}
               ref={input}
               value={query}
               onChange={(event) => {

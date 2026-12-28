@@ -1,4 +1,8 @@
 import type { CSSProperties } from "react";
+import {
+  type ControlLayoutStyle,
+  fieldFillStyle,
+} from "../shared/controls/controls";
 export const buttonRowStyle: CSSProperties = {
   display: "flex",
   flexWrap: "wrap",
@@ -47,19 +51,11 @@ export const formGridStyle: CSSProperties = {
   minWidth: 0,
 };
 
-export const inputStyle: CSSProperties = {
-  boxSizing: "border-box",
-  width: "100%",
-  maxWidth: "100%",
-  minWidth: 0,
-  marginTop: "0.35rem",
-  padding: "var(--ct-component-text-input-padding)",
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  border: "var(--ct-component-text-input-border)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  color: "var(--ct-component-text-input-textColor)",
-  fontSize: "0.95rem",
-};
+// A field of an account panel fills its row under its label.
+export const inputStyle = {
+  ...fieldFillStyle,
+  marginBlockStart: "0.35rem",
+} satisfies ControlLayoutStyle;
 
 // Layout only: a field in a grid may be narrower than its control's own
 // width. The label's type is the control layer's (Design §12.5).

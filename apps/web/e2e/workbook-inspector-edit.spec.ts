@@ -2685,9 +2685,23 @@ test("Reference target deletion merge and membership removal preserve exact choi
   );
   await panel.getByRole("button", { name: "Choose source party" }).click();
   const picker = page.getByRole("dialog", { name: "Choose source party" });
-  await picker
-    .getByRole("listbox", { name: "Source Party candidates" })
-    .selectOption(`party:${party.record_id}`);
+  const candidates = picker.getByRole("listbox", {
+    name: "Source Party candidates",
+  });
+  // A select that lists its options takes its block size from its rows
+  // (Design §12.5): the list shows every row its `size` names.
+  const list = await candidates.evaluate((element: HTMLSelectElement) => {
+    const row = element.options[0]?.getBoundingClientRect().height ?? 0;
+    return {
+      rows: element.size,
+      shown: row > 0 ? Math.floor((element.clientHeight + 1) / row) : 0,
+    };
+  });
+  expect(list.rows).toBeGreaterThan(1);
+  expect(list.shown, "rows the candidates list shows").toBeGreaterThanOrEqual(
+    list.rows,
+  );
+  await candidates.selectOption(`party:${party.record_id}`);
   await picker.getByRole("button", { name: "Use selection" }).click();
   const deleted = await publicHttpOperation({
     operationID: "deleteRecord",

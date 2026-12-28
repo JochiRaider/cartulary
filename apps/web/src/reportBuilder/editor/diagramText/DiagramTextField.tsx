@@ -1,5 +1,5 @@
+import { cartularyFieldHostAttributes } from "@cartulary/ui-contracts";
 import { useLayoutEffect, useRef } from "react";
-
 import {
   createDiagramTextView,
   type DiagramTextMarks,
@@ -64,5 +64,11 @@ export default function DiagramTextField(props: DiagramTextFieldProps) {
     () => view.current?.setAttributes({ labelledBy, describedBy, invalid }),
     [labelledBy, describedBy, invalid],
   );
-  return <div ref={host} className="rb-block-mermaid rb-diagram-text" />;
+  return (
+    <div
+      ref={host}
+      {...cartularyFieldHostAttributes}
+      className="rb-block-mermaid rb-diagram-text"
+    />
+  );
 }

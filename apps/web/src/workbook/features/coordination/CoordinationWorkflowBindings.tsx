@@ -11,12 +11,14 @@ import {
   Button,
   FieldGroup,
   FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextField,
 } from "../../../shared/controls/controls";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import { WorkbookReferenceControl } from "../../components/WorkbookReferenceControl";
 import {
   workbookFormFieldsStyle as groupStyle,
-  workbookFormInputStyle as inputStyle,
   workbookFormFieldStackStyle as labelStyle,
   workbookFormMessageStyle as textStyle,
   workbookFormHeadingStyle,
@@ -115,7 +117,7 @@ function TaskLifecycleEditor(
       ) : null}
       <label style={labelStyle}>
         <FieldLabelText>Status</FieldLabelText>
-        <select
+        <Select
           id={`task-lifecycle-${props.row.record_id}-task.status`}
           aria-invalid={
             errors.some((error) => error.field === "task.status") || undefined
@@ -123,7 +125,7 @@ function TaskLifecycleEditor(
           aria-label="Task lifecycle status"
           aria-describedby="task-transition-guidance task-error-task.status"
           data-testid={coordinationWorkflowTestId("task-status")}
-          style={inputStyle}
+          style={fieldFillStyle}
           value={status}
           onChange={(event) => editor.update("task.status", event.target.value)}
         >
@@ -136,7 +138,7 @@ function TaskLifecycleEditor(
               {next}
             </option>
           ))}
-        </select>
+        </Select>
         {fieldError("task.status")}
       </label>
       <p id="task-transition-guidance" style={textStyle}>
@@ -167,7 +169,7 @@ function TaskLifecycleEditor(
       {status === "blocked" ? (
         <label style={labelStyle}>
           <FieldLabelText>Blocked reason</FieldLabelText>
-          <input
+          <TextField
             id={`task-lifecycle-${props.row.record_id}-task.blocked_reason`}
             aria-invalid={
               errors.some((error) => error.field === "task.blocked_reason") ||
@@ -176,7 +178,7 @@ function TaskLifecycleEditor(
             aria-label="Blocked reason"
             aria-describedby="task-error-task.blocked_reason"
             data-testid={coordinationWorkflowTestId("task-blocked-reason")}
-            style={inputStyle}
+            style={fieldFillStyle}
             value={editor.value("task.blocked_reason")}
             onChange={(event) =>
               editor.update("task.blocked_reason", event.target.value)
@@ -190,7 +192,7 @@ function TaskLifecycleEditor(
           <FieldLabelText>
             Completion time (optional when entering done)
           </FieldLabelText>
-          <input
+          <TextField
             id={`task-lifecycle-${props.row.record_id}-task.completed_at`}
             aria-invalid={
               errors.some((error) => error.field === "task.completed_at") ||
@@ -198,7 +200,7 @@ function TaskLifecycleEditor(
             }
             aria-label="Task completion time"
             aria-describedby="task-completion-guidance task-error-task.completed_at"
-            style={inputStyle}
+            style={fieldFillStyle}
             value={editor.value("task.completed_at")}
             placeholder="2026-09-11T12:00:00Z"
             onChange={(event) =>

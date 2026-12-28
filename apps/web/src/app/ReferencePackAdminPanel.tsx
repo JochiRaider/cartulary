@@ -27,8 +27,12 @@ import {
 } from "../services/referencePacks";
 import {
   Button,
+  Checkbox,
   DisclosureSummary,
   FieldLabelText,
+  fieldFillStyle,
+  Select,
+  TextField,
 } from "../shared/controls/controls";
 import { countNoun } from "../shared/countNoun";
 import { dataTableClassName } from "../shared/dataTable";
@@ -53,7 +57,6 @@ import {
 import { useReferencePackAdminPresentation } from "./useReferencePackAdmin";
 
 const referencePackStyles = `
-[data-reference-pack-admin] :is(button,input,select,summary):focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-component-focus-ring-offset); }
 [data-reference-pack-admin] progress { appearance: none; box-sizing: border-box; height: var(--ct-spacing-sm); border: var(--ct-border-hairline); border-radius: var(--ct-rounded-pill); background: var(--ct-colors-surface-3); }
 [data-reference-pack-admin] progress:indeterminate { background: repeating-linear-gradient(135deg, var(--ct-colors-accent) 0, var(--ct-colors-accent) var(--ct-spacing-xs), var(--ct-colors-surface-3) var(--ct-spacing-xs), var(--ct-colors-surface-3) var(--ct-spacing-sm)); }
 [data-reference-pack-admin] progress::-webkit-progress-bar { background: inherit; border-radius: inherit; }
@@ -241,8 +244,8 @@ export function ReferencePackAdminPanel({
           >
             <label style={searchFieldStyle}>
               <FieldLabelText>Search reference packs</FieldLabelText>
-              <input
-                style={inputStyle}
+              <TextField
+                style={fieldFillStyle}
                 value={state.input.search}
                 onChange={(event) =>
                   controller.setQuery({
@@ -254,9 +257,9 @@ export function ReferencePackAdminPanel({
             </label>
             <label style={fieldStyle}>
               <FieldLabelText>State</FieldLabelText>
-              <select
+              <Select
                 aria-label="Reference pack state"
-                style={inputStyle}
+                style={fieldFillStyle}
                 value={state.input.packVersionState}
                 onChange={(event) =>
                   controller.setQuery({
@@ -271,13 +274,13 @@ export function ReferencePackAdminPanel({
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label style={fieldStyle}>
               <FieldLabelText>Active</FieldLabelText>
-              <select
+              <Select
                 aria-label="Reference pack active state"
-                style={inputStyle}
+                style={fieldFillStyle}
                 value={state.input.active}
                 onChange={(event) =>
                   controller.setQuery({
@@ -289,7 +292,7 @@ export function ReferencePackAdminPanel({
                 <option value="">Any active state</option>
                 <option value="true">Active</option>
                 <option value="false">Inactive</option>
-              </select>
+              </Select>
             </label>
             <Button tone="secondary" type="submit">
               Search
@@ -697,8 +700,7 @@ export function ReferencePackAdminPanel({
                   >
                     <td>
                       <label style={rowStyle}>
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           aria-label={`Select pack key ${pack.pack_key}, version ${pack.pack_version}`}
                           checked={state.selectedKeys.includes(pack.pack_key)}
                           onChange={(event) =>
@@ -918,7 +920,7 @@ function RemovalForm({
         <FieldLabelText>
           Removal reason for {pack.pack_key}@{pack.pack_version}
         </FieldLabelText>
-        <input
+        <TextField
           value={reason}
           onChange={(event) => setReason(event.target.value)}
           disabled={!enabled}
@@ -1048,16 +1050,6 @@ const fieldStyle: CSSProperties = {
   flex: "1 1 12em",
 };
 const searchFieldStyle: CSSProperties = { ...fieldStyle, flex: "2 1 16em" };
-const inputStyle: CSSProperties = {
-  boxSizing: "border-box",
-  minInlineSize: 0,
-  inlineSize: "100%",
-  borderRadius: "var(--ct-component-text-input-rounded)",
-  border: "var(--ct-component-text-input-border)",
-  background: "var(--ct-component-text-input-backgroundColor)",
-  color: "var(--ct-component-text-input-textColor)",
-  padding: "var(--ct-component-text-input-padding)",
-};
 const sectionStyle: CSSProperties = {
   borderBlockStart: "var(--ct-border-hairline)",
   paddingBlock: "var(--ct-spacing-md)",
