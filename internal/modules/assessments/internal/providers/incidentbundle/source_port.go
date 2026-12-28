@@ -13,8 +13,9 @@ import (
 const assessmentsBundlePath = "data/compromise_assessments.ndjson"
 
 // NewSourcePort builds the Assessments source port. Apply admits each staged
-// row's envelope and subject through scopes before it writes.
-func NewSourcePort(scopes recordscope.Reader) sourceport.Port {
+// row's envelope and subject through scopes, and refuses a subject that merged
+// reports as a merged entity, before it writes; Validate asks merged again.
+func NewSourcePort(scopes recordscope.Reader, merged MergedSubjectReader) sourceport.Port {
 	descriptor := sourceport.Descriptor{
 		FamilyID: "assessments", ContractMajor: sourceport.ContractMajor,
 		OwnerID: "module.assessments", OwnerRelationIDs: []string{"assessment-source"},
@@ -42,14 +43,14 @@ func NewSourcePort(scopes recordscope.Reader) sourceport.Port {
 			if !ok || !prepared.matches(input) || tx == nil {
 				return sourceport.ErrPreparedBinding
 			}
-			return prepared.apply(ctx, tx, input, descriptor, scopes)
+			return prepared.apply(ctx, tx, input, descriptor, scopes, merged)
 		},
 		Validate: func(ctx context.Context, tx pgx.Tx, value any, input sourceport.ImportContext) error {
 			prepared, ok := value.(preparedImport)
 			if !ok || !prepared.matches(input) || tx == nil {
 				return sourceport.ErrPreparedBinding
 			}
-			return prepared.validate(ctx, tx, input, descriptor)
+			return prepared.validate(ctx, tx, input, descriptor, merged)
 		},
 		// Attribution was staged while preparing; the core flushes it in step 9.
 		Attributions: func(value any) []incidentportability.AttributionStream {

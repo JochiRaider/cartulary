@@ -11219,7 +11219,7 @@ archive order, and database error text MUST NOT select it.
 | Artifacts | Every artifact has the correct envelope and exactly the admitted subtype; subtype lifecycle and required fields are legal; handoff-risk references target handoffs; all references are same-incident. |
 | Tasks and Decisions | Envelope type and lifecycle are legal; owner/completion/decision dependent fields form admitted tuples; referenced records belong to the incident. |
 | Evidence | Both Party references satisfy Core02 REQ-02-198, including the live/deleted distinction; Evidence envelope, object metadata, storage reference, byte size, digest, and lifecycle agree; staged bytes match the declared digest; custody events are ordered and reference same-incident evidence and records. |
-| Assessments | The subject is a same-incident host or identity of the admitted type; state, confidence, rationale, timestamps, and lifecycle form legal tuples. |
+| Assessments | The subject is a same-incident host or identity of the admitted type and is not merged; state, confidence, rationale, timestamps, and lifecycle form legal tuples. |
 | Links and Tags | Link endpoints are valid same-incident records; type, direction, field key, uniqueness, and deletion tuples are legal; tags are normalized; `tags.ndjson` exactly equals the distinct `(tag_name, normalized_tag_name)` catalog derived from imported record tags. A row that strict NDJSON decoding refuses admits no identity and fails `links_tags.source_identity_admitted`. |
 | Revisions | Referenced change sets, mutations, revisions, records, and actors exist; mutation sequence is contiguous; `(record_id, row_version)` is unique; before/after history reconstructs imported current state; sequence repair runs only after validation. |
 | Saved Views | Every bounded logical row has the exact adopted shape and types; UUIDs, incident/schema references, scope/owner tuple, display name, query, layout, version, and timestamps are valid; transaction state equals admitted input; absent optional Reference Packs degrade only admitted overlays. |
@@ -11630,20 +11630,24 @@ operation, incident, version, importing actor and verified immutable member byte
 
 Apply MUST first prove for every row that its envelope is a same-incident
 `assessment` and its subject is a same-incident record of its declared Host or
-Identity type. Deleted envelopes and subjects remain admissible historical
-records. Any failure selects `assessments.subject_type_scope` before the first
-Assessment write. Apply then uses fixed explicit columns with typed parameters,
-requires exactly one inserted row per input, and records only the two declared
-actor columns. A duplicate or affected-row mismatch selects the identity
-invariant. There is no generic database-record JSON import or conflict-ignore
-path. All mutations remain within the caller's single transaction.
+Identity type, not in state `merged`. Deleted envelopes and subjects remain
+admissible historical records. A subject in state `merged` is admissible for no
+row, soft-deleted or not, because Core 02 REQ-02-066 leaves no Assessment on the
+losing entity of a merge. Any failure selects `assessments.subject_type_scope`
+before the first Assessment write. Apply then uses fixed explicit columns with
+typed parameters, requires exactly one inserted row per input, and records only
+the two declared actor columns. A duplicate or affected-row mismatch selects the
+identity invariant. There is no generic database-record JSON import or
+conflict-ignore path. All mutations remain within the caller's single
+transaction.
 
 Validate MUST compare the complete ordered Assessment source set in that
 transaction with the admitted input, including every scalar, null, timestamp
 instant and remapped runtime actor; missing, extra or altered rows select
-`assessments.source_state_exact`. It MUST recheck envelope/subject scope before
-that comparison and compare the exact historical attribution set, rejecting
-missing, extra, duplicate or altered sidecars as `assessments.attribution_exact`.
+`assessments.source_state_exact`. It MUST recheck envelope/subject scope,
+including that no subject is in state `merged`, before that comparison and
+compare the exact historical attribution set, rejecting missing, extra,
+duplicate or altered sidecars as `assessments.attribution_exact`.
 Thus Prepare admission precedes transaction-dependent scope admission, which
 precedes exact source-state and attribution comparison. Within each phase the
 stated order applies across the entire member, independent of archive entry

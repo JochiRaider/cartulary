@@ -4333,6 +4333,96 @@ at commit `a8fd2b111` holds the fonts inside the frame's document, so it does
 not meet the sentence's first clause until workstream WS-15 of the tracker is
 built.
 
+The maintainer's 2026-12-27 answer "Adopt AS-10", given to the question "Adopt
+unit AS-10 and start A4-1, the import refusal?", adopts unit AS-10 of the draft
+unit on bundle import and a merged subject, in §16.5 of the [assessments module
+refactor tracker](../handoffs/assessments-module-refactor-tracker.md). The
+message that asked the question showed the unit's words, and they are adopted
+as shown.
+
+AS-10 has three parts, adopted together, all in Core 01. In the paragraph of
+REQ-01-691 on Apply, the proof that a row's subject is a same-incident record
+of its declared Host or Identity type gains the words "not in state `merged`",
+and one sentence is added: a subject in state `merged` is admissible for no
+row, soft-deleted or not, because Core 02 REQ-02-066 leaves no Assessment on
+the losing entity of a merge. In its paragraph on Validate, the recheck of
+envelope and subject scope includes that no subject is in state `merged`. And
+in the table of invariant meanings of REQ-01-640, the Assessments cell says
+that the subject "is not merged". A merged subject selects
+`assessments.subject_type_scope`, the failure that a missing subject, a subject
+of another incident and a subject of another type already select; no invariant
+is added. The replaced wordings are quoted after this record.
+
+The unit settles question RB-015 of the tracker, which the AS-9 record of the
+same date left open. Fresh creation requires a subject whose typed source
+remains in `stub` or `canonical` state (Core 02 REQ-02-083), and since AS-9 a
+merge leaves no Assessment on its losing entity. Bundle import admitted the
+state, because its proof of the subject read the Records envelope only. Import
+creates a new incident and nothing else, so the state can arrive only in a
+bundle's own rows: an Assessment row whose subject is a Host or Identity row of
+the same bundle in state `merged`. The rule covers a soft-deleted row as AS-9
+does, because a restore of that row would, by a reading of the restore path
+that was not run, make it active on the merged entity. Deleted envelopes and
+deleted subjects stay admissible. The unit states nothing about a subject with
+no typed row, which REQ-01-640 gives to Records.
+
+Four passages were read beside the unit before it was applied, and none
+changes. The opening of REQ-01-691 has that import "MUST NOT default, coerce,
+normalize, skip, merge or repair source values", so the import refuses the
+bundle and does not move the row to the survivor. REQ-01-639 has Validate prove
+declared cross-family invariants before publication and has the catalog record
+one FK-safe topological order; in that order `entities` precedes `assessments`,
+so the imported entities are in the transaction when the Assessments port
+applies, and the dependency list of the Assessments family does not change.
+Core 02 REQ-02-265 carries over from REQ-01-691 only the forms of the 13
+members and the relations among them, so the unit puts no rule on a retained
+snapshot: history rightly names the subject an Assessment had before a merge.
+And Core 01 REQ-01-425 with Core 04 AC-165 and AC-488 promise the round-trip
+transfer of an incident's source state by export and import. They hold for
+every state that a deployment at or after the AS-9 work can produce. An
+incident that still holds an Assessment which an earlier merge left on its
+losing entity exports a bundle that import now refuses. Whether such rows are
+repaired is question RB-016 of the tracker, which stays open; the unit adds no
+backfill.
+
+One effect reaches a caller. The import job of such a bundle fails with
+`incident_bundle_import_rejected`, `reason_code='source_family_invalid'`,
+`source_family_id='assessments'` and
+`invariant_id='assessments.subject_type_scope'`, and no incident becomes
+visible. A subject that is missing, of another incident or of another type
+already gave the same details, so no error code, reason code or client text is
+new.
+
+The unit adds no migration. No requirement or acceptance-criterion identifier,
+heading, trailer, typed contract, document version or Appendix F row changes,
+and `contracts/incident-bundles/source_catalog.json` does not change.
+
+At adoption the uncommitted work of the tracker meets the unit, by the runs its
+§16.9 names. The Assessments source port takes one more port, which the
+Entities owner's read of the records of an incident that are a Host or an
+Identity in state `merged` answers. Apply asks it for the subjects of each
+window of staged rows before the first write, and Validate asks it again before
+the comparison. The main line at commit `a95e59b84` holds none of that work.
+
+Replaced in Core 01 by AS-10, the first three sentences of the paragraph of
+REQ-01-691 on Apply:
+
+> Apply MUST first prove for every row that its envelope is a same-incident
+> `assessment` and its subject is a same-incident record of its declared Host
+> or Identity type. Deleted envelopes and subjects remain admissible historical
+> records. Any failure selects `assessments.subject_type_scope` before the
+> first Assessment write.
+
+Replaced in Core 01 by AS-10, the opening of the second sentence of the
+paragraph of REQ-01-691 on Validate:
+
+> It MUST recheck envelope/subject scope before that comparison
+
+Replaced in Core 01 by AS-10, the opening of the Assessments cell in the table
+of invariant meanings of REQ-01-640:
+
+> The subject is a same-incident host or identity of the admitted type;
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -4537,6 +4627,7 @@ records are in §J.1 or in the document the row names.
 | Report builder authoring libraries AL-1b | 2026-12-27 | Maintainer answer "Adopt AL-1b (Recommended)" to the question whether to adopt the unit | Testing Harness NLSpec, which carries no document version: TH-HARNESS-REQ-886, one clause of the first sentence and one new paragraph, both marked with the date and AL-1; the key sentence of the report renderer paragraph of TH-HARNESS-REQ-060, one clause, its mark extended with the date and AL-1; TH-HARNESS-AC-228, one case, one result and one failure. The reporting runtime takes the report deck's vendored faces, the font files that the vendored font manifest lists for the report deck and that the pinned packages do not provide, from the repository's vendored files, each copied only with the manifest's size and SHA-256, and the build's input key holds the manifest and those files. Parts AL-1a and AL-1c of the unit are not adopted. No other requirement, criterion, identifier, trailer or typed contract changes. The record is the "adopts part AL-1b of unit AL-1" paragraph of §J.1. | None |
 | Report builder authoring libraries AL-1a and AL-12 | 2026-12-27 | Maintainer instruction "adopt AL-1a (font manifest digest) and AL-12 (text drawn without variation selectors)", and the answer "As drafted (Recommended)" to the question how AL-12 is adopted | Testing Harness NLSpec, which carries no document version: the vendored-font manifest SHA-256 in the visual renderer profile paragraph of TH-HARNESS-REQ-255. Report Composition 2.10.0: front matter, §1, the new REQ-RC-108 in §8 and Table 16-A (`RC-FIX-128`). The font manifest lists five more families for the report deck; a character with the Unicode property `Variation_Selector` is stored as typed and not drawn, in slide text and in the text handed to Mermaid. Core 04 REQ-04-046d and AC-680 are unchanged. No route, deck document member, limit, error code, criterion, trailer or typed contract changes. The record is the "adopts part AL-1a of unit AL-1 and unit AL-12" paragraph of §J.1. | None |
 | Report builder authoring libraries AL-13 | 2026-12-27 | Maintainer instruction "adopt AL-13a (the font files), with or without AL-13b (the members already sent)", and the answer "Both, short form (Recommended)" to the question whether AL-13b is adopted with it | Core 04 REQ-04-046e, the sentence on what the diagram frame receives: the deck font files it draws with and, for each diagram, members of its block (Report Composition Tables 7-E and 7-F2), where it named a diagram's text. The first form of AL-13b, which listed five members, is not adopted. AC-684 and the requirement's trailer are unchanged. No requirement, criterion, identifier, route, schema or typed contract changes. | None |
+| Assessments bundle import AS-10 | 2026-12-27 | Maintainer answer "Adopt AS-10", given to the question whether to adopt unit AS-10 and start workstream A4-1 | Core 01 REQ-01-691: in the paragraph on Apply, the proof of a row's subject gains "not in state `merged`", and one sentence is added, that a subject in state `merged` is admissible for no row, soft-deleted or not; in the paragraph on Validate, the recheck of envelope and subject scope includes that no subject is in state `merged`. Core 01 REQ-01-640, the Assessments cell of the table of invariant meanings: the subject "is not merged". A merged subject selects the existing `assessments.subject_type_scope`. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-10. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

@@ -61,7 +61,7 @@ func NewCatalog(revisionsPort sourceport.Port, consumer reference_data.Consumer,
 	if err != nil {
 		return nil, fmt.Errorf("incident portability assembly: Links source port: %w", err)
 	}
-	assessmentsSourcePort, err := assessments.NewIncidentBundleSourcePort(assessmentassembly.NewRecordScopeReader())
+	assessmentsSourcePort, err := assessments.NewIncidentBundleSourcePort(assessmentassembly.NewRecordScopeReader(), assessmentassembly.NewMergedSubjectReader())
 	if err != nil {
 		return nil, fmt.Errorf("incident portability assembly: Assessments source port: %w", err)
 	}

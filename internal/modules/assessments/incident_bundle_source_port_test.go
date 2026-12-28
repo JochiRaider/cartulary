@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/assessmentassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
+	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
@@ -60,10 +62,10 @@ func assessmentImportContext(t testing.TB, incident, local uuid.UUID) sourceport
 }
 
 // assessmentBundlePort builds the source port over the given record-scope
-// reader.
+// reader and the application's own merged-subject adapter.
 func assessmentBundlePort(t testing.TB, scopes assessments.RecordScopeReader) sourceport.Port {
 	t.Helper()
-	port, err := assessments.NewIncidentBundleSourcePort(scopes)
+	port, err := assessments.NewIncidentBundleSourcePort(scopes, assessmentassembly.NewMergedSubjectReader())
 	if err != nil {
 		t.Fatalf("construct assessment source port: %v", err)
 	}
@@ -79,6 +81,31 @@ type countingRecordScopes struct {
 func (c *countingRecordScopes) LoadRecordScopesTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]assessments.RecordScope, error) {
 	c.reads++
 	return c.reader.LoadRecordScopesTx(ctx, tx, recordIDs)
+}
+
+// assessmentMergedStateStatement marks an entity of the kind as merged into a
+// survivor.
+func assessmentMergedStateStatement(kind string) string {
+	if kind == "identity" {
+		return `UPDATE identities SET identity_state='merged',merged_into_record_id=$2 WHERE record_id=$1`
+	}
+	return `UPDATE hosts SET host_state='merged',merged_into_record_id=$2 WHERE record_id=$1`
+}
+
+// assessmentAscending returns two record identities in stream order.
+func assessmentAscending(a, b uuid.UUID) (uuid.UUID, uuid.UUID) {
+	if a.String() > b.String() {
+		return b, a
+	}
+	return a, b
+}
+
+// assessmentStubStateStatement puts an entity of the kind in state stub.
+func assessmentStubStateStatement(kind string) string {
+	if kind == "identity" {
+		return `UPDATE identities SET identity_state='stub' WHERE record_id=$1`
+	}
+	return `UPDATE hosts SET host_state='stub' WHERE record_id=$1`
 }
 
 func requireAssessmentPortFailure(t testing.TB, err error, invariant string) {
@@ -453,6 +480,100 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 			}
 		})
 	}
+	// A subject in state merged admits no row, soft-deleted or not (Core 01
+	// REQ-01-691). A typed entity is seeded through the Entities owner's support.
+	seedEntity := func(t *testing.T, kind string, id uuid.UUID) {
+		t.Helper()
+		label := kind + "-" + id.String()
+		if kind == "identity" {
+			entitytest.SeedIdentityRecord(t, db, incident, actor, id, label, label+"@example.test", label+"@example.test", label)
+			return
+		}
+		entitytest.SeedHostRecord(t, db, incident, actor, id, label, label, "", "")
+	}
+	for _, kind := range []string{"host", "identity"} {
+		for _, deleted := range []bool{false, true} {
+			t.Run(fmt.Sprintf("merged_%s_subject_row_deleted_%t", kind, deleted), func(t *testing.T) {
+				survivor, loser := uuid.New(), uuid.New()
+				seedEntity(t, kind, survivor)
+				seedEntity(t, kind, loser)
+				if _, err := db.Exec(ctx, assessmentMergedStateStatement(kind), loser, survivor); err != nil {
+					t.Fatal(err)
+				}
+				first, second := assessmentAscending(uuid.New(), uuid.New())
+				seed(first, incident, "assessment")
+				seed(second, incident, "assessment")
+				// The first row is valid; the second names the merged entity.
+				a, b := assessmentPortableRow(incident, first, survivor), assessmentPortableRow(incident, second, loser)
+				a["subject_type"], b["subject_type"] = kind, kind
+				if deleted {
+					b["deleted_at"], b["deleted_by_user_id"] = "2026-01-02T00:00:00Z", assessmentHistoricalDeleter.String()
+					if _, err := db.Exec(ctx, `UPDATE records SET deleted_at=updated_at,deleted_by_user_id=$2 WHERE record_id=$1`, second, actor); err != nil {
+						t.Fatal(err)
+					}
+				}
+				input := assessmentImportContext(t, incident, actor)
+				prepared, err := port.PrepareImport(ctx, assessmentBundle(t, a, b), input)
+				if err != nil {
+					t.Fatal(err)
+				}
+				tx := begin(t)
+				requireAssessmentPortFailure(t, port.ApplyImportTx(ctx, tx, prepared, input), "subject_type_scope")
+				var count int
+				if err := tx.QueryRow(ctx, `SELECT count(*) FROM assessments WHERE record_id IN ($1,$2)`, first, second).Scan(&count); err != nil || count != 0 {
+					t.Fatalf("a merged subject left %d assessment rows, err=%v", count, err)
+				}
+			})
+		}
+		// A typed subject that is not merged is admitted, canonical or stub, live
+		// or soft-deleted, and Validate refuses it once it is merged.
+		t.Run("typed_"+kind+"_subject_merged_after_apply", func(t *testing.T) {
+			survivor, subject, removed, stub := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+			for _, id := range []uuid.UUID{survivor, subject, removed, stub} {
+				seedEntity(t, kind, id)
+			}
+			if _, err := db.Exec(ctx, assessmentStubStateStatement(kind), stub); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(ctx, `UPDATE records SET deleted_at=updated_at,deleted_by_user_id=$2 WHERE record_id=$1`, removed, actor); err != nil {
+				t.Fatal(err)
+			}
+			records := []uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
+			slices.SortFunc(records, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
+			members := make([]map[string]any, 0, len(records))
+			for index, target := range []uuid.UUID{subject, removed, stub} {
+				seed(records[index], incident, "assessment")
+				row := assessmentPortableRow(incident, records[index], target)
+				row["subject_type"] = kind
+				members = append(members, row)
+			}
+			input := assessmentImportContext(t, incident, actor)
+			prepared, err := port.PrepareImport(ctx, assessmentBundle(t, members...), input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tx := begin(t)
+			if err := port.ApplyImportTx(ctx, tx, prepared, input); err != nil {
+				t.Fatalf("apply on canonical, soft-deleted and stub subjects: %v", err)
+			}
+			if err := port.ValidateImportTx(ctx, tx, prepared, input); err != nil {
+				t.Fatalf("validate on canonical, soft-deleted and stub subjects: %v", err)
+			}
+			var stored int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM assessments WHERE record_id = ANY($1)`, records).Scan(&stored); err != nil || stored != len(records) {
+				t.Fatalf("admitted subjects stored %d assessment rows, want %d, err=%v", stored, len(records), err)
+			}
+			nested, err := tx.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = nested.Rollback(ctx) }()
+			if _, err := nested.Exec(ctx, assessmentMergedStateStatement(kind), subject, survivor); err != nil {
+				t.Fatal(err)
+			}
+			requireAssessmentPortFailure(t, port.ValidateImportTx(ctx, nested, prepared, input), "subject_type_scope")
+		})
+	}
 	// A member longer than one record-scope read is admitted window by window,
 	// in stream order, before the first source row is written.
 	t.Run("members longer than one scope read", func(t *testing.T) {
@@ -471,6 +592,15 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 				if _, err := tx.Exec(ctx, `UPDATE records SET incident_id=$2 WHERE record_id=$1`, last["record_id"], foreign); err != nil {
 					t.Fatal(err)
 				}
+			}},
+			{name: "last subject merged", fails: true, defect: func(_ pgx.Tx, last map[string]any) {
+				survivor, loser := uuid.New(), uuid.New()
+				seedEntity(t, "host", survivor)
+				seedEntity(t, "host", loser)
+				if _, err := db.Exec(ctx, assessmentMergedStateStatement("host"), loser, survivor); err != nil {
+					t.Fatal(err)
+				}
+				last["subject_record_id"] = loser.String()
 			}},
 		} {
 			t.Run(test.name, func(t *testing.T) {

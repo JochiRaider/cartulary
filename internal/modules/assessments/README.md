@@ -154,6 +154,7 @@ table says otherwise.
 | `IncidentLifecyclePort` | Interactive create | The Incidents admission checker, wired in `workbookassembly` |
 | `CreateIdempotencyPort` | Interactive create | `assessmentIdempotencyAdapter` in `workbookassembly` |
 | `RecordScopeReader` | Rollback, Incident Bundle apply | `NewRecordScopeReader`, over the Records envelope reader |
+| `MergedSubjectReader` | Incident Bundle apply and validate | `NewMergedSubjectReader`, over the Entities source facts |
 | `MergeProjectionPort`, `MergeSnapshotCapturePort` | Merge effects | `NewMergeEffects`, over Projections and Revisions |
 | `workbookprojection.EnvelopeReader`, `SupportFactReader` | The projection source | [`projectionfacts`](../../app/assessmentassembly/projectionfacts), over Records and Links |
 
@@ -192,6 +193,7 @@ or typed-nil participant and names it.
 | A merge moves every assessment whose subject is the losing entity, soft-deleted or not. The repoint writes the subject and `updated_at` and nothing else, so a soft-deleted assessment stays soft-deleted. | Core 02 REQ-02-066; Core 01 REQ-01-191 | [`merge_effects.go`](merge_effects.go) |
 | A merge repoints exactly the protected set that was loaded, and fails when the set changed. | Core 02 REQ-02-066 | [`merge_effects.go`](merge_effects.go) |
 | A bundle import admits every row and every scope before its one write, then compares the stored state exactly. | Core 01 REQ-01-641, REQ-01-691 | [`incidentbundle/import.go`](internal/providers/incidentbundle/import.go) |
+| A bundle import refuses a row, soft-deleted or not, whose subject is a Host or an Identity in state `merged`. Apply asks the Entities owner about the subjects of each window of staged rows before the first write, and Validate asks again before the comparison. The failure is `assessments.subject_type_scope`. A soft-deleted subject is admitted, and a subject with no typed row is not judged here. | Core 01 REQ-01-691, REQ-01-640 | [`incidentbundle/import.go`](internal/providers/incidentbundle/import.go) |
 | Only the owner's packages and Recovery's generated maintenance queries name the table in production SQL. | Rule `assessments-source-owner-access` | `tools/backend_module_boundaries.json` |
 
 ## Extending the module

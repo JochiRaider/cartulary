@@ -169,12 +169,20 @@ func TestAssessmentAssemblyConstructorsRejectInvalidDependencies(t *testing.T) {
 
 	// Incident Bundle apply cannot admit an imported row without it either.
 	for _, scopes := range []assessments.RecordScopeReader{nil, (*typedNilRecordScopes)(nil)} {
-		port, err := assessments.NewIncidentBundleSourcePort(scopes)
+		port, err := assessments.NewIncidentBundleSourcePort(scopes, assessmentassembly.NewMergedSubjectReader())
 		if port != nil || err == nil || err.Error() != "construct assessment incident bundle source port: record-scope reader is required" {
 			t.Fatalf("invalid record-scope reader = port:%v err:%v", port, err)
 		}
 	}
-	if port, err := assessments.NewIncidentBundleSourcePort(assessmentassembly.NewRecordScopeReader()); port == nil || err != nil {
+	// Nor can it refuse a subject that is a merged entity without the reader
+	// that says which ones are.
+	for _, merged := range []assessments.MergedSubjectReader{nil, (*typedNilMergedSubjects)(nil)} {
+		port, err := assessments.NewIncidentBundleSourcePort(assessmentassembly.NewRecordScopeReader(), merged)
+		if port != nil || err == nil || err.Error() != "construct assessment incident bundle source port: merged-subject reader is required" {
+			t.Fatalf("invalid merged-subject reader = port:%v err:%v", port, err)
+		}
+	}
+	if port, err := assessments.NewIncidentBundleSourcePort(assessmentassembly.NewRecordScopeReader(), assessmentassembly.NewMergedSubjectReader()); port == nil || err != nil {
 		t.Fatalf("valid incident bundle source port = port:%v err:%v", port, err)
 	}
 }
@@ -206,6 +214,9 @@ type typedNilAssemblyDatabase struct{ dbport.DB }
 type assessmentAssemblyRows struct{ assessmentprojection.Rows }
 type typedNilAssessmentRows struct{ assessmentprojection.Rows }
 type typedNilRecordScopes struct{ assessments.RecordScopeReader }
+type typedNilMergedSubjects struct {
+	assessments.MergedSubjectReader
+}
 type typedNilAssemblySnapshots struct {
 	assessments.MergeSnapshotCapturePort
 }

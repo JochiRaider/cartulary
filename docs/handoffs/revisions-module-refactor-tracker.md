@@ -1,6 +1,6 @@
 # revisions Module Refactoring Tracker and Handoff
 
-**Reading guide.** §2 to §8 are the iteration-1 baseline: they describe the tree at `bbf2ad932944` and are not maintained, so their names and file lists do not match the current module. §9 to §12 are kept current. §13, §14 and §15 record iterations 1, 2 and 3: each holds that iteration's plan and its execution record. The [module README](../../internal/modules/revisions/README.md) and the code are the current description of the module.
+**Reading guide.** §2 to §8 are the iteration-1 baseline: they describe the tree at `bbf2ad932944` and are not maintained, so their names and file lists do not match the current module. §9 to §12 are kept current. §13, §14 and §15 record iterations 1, 2 and 3: each holds that iteration's plan and its execution record. §16 holds a drafted plan for iteration 4, on rollbacks of rollbacks and rollbacks that change nothing; it is not yet accepted or executed. The [module README](../../internal/modules/revisions/README.md) and the code are the current description of the module.
 
 ## 1. Scope and Source Posture
 
@@ -353,6 +353,13 @@ Row scope comes from [Revisions](../../tools/test_families/module.revisions.json
 | T-39 | Iteration-3 validation and handoff | RX-10 | PLANNED | T-30 to T-38, T-40, T-41 | §15.4 | RX-10 exit criteria met. |
 | T-40 | Decide history rollback availability without whole plans | RX-11 | DONE | T-34 | G-22 | G-22 criteria met as corrected in §15.1 (§15.7 RX-11). |
 | T-41 | Make change-set rollback set-based and rerun the sweep | RX-12 | DONE | T-40 | G-23 | G-23 criteria met, with the rerun curve recorded (§15.7 RX-12, §15.9 stage 4). |
+| T-42 | Plan iteration 4: rollbacks of rollbacks, and rollbacks that change nothing | RS-0 | DONE | none | §16 | §16 recorded, with §9 to §12 cross-referenced. |
+| T-43 | Baseline on a tree with the cross-owner plan's merge-lineage work, reduced to the question of G-26 | RS-1 | PLANNED | T-42; that work committed | §16.7 | The question of G-26 answered and recorded. |
+| T-44 | Owner decisions, and adoption of blocks RS-A and RS-B | RS-2 | DROPPED | none | §16.5, §16.6 | Handed to the cross-owner plan by the owner's decision of 2026-12-28 UTC; tracked there. |
+| T-45 | A merge's rollback is final | RS-3 | DROPPED | none | G-24 | Handed to the cross-owner plan by the owner's decision of 2026-12-28 UTC; tracked there. |
+| T-46 | Delete and restore entries are not reversed by rollback | RS-4 | DROPPED | none | G-25 | Handed to the cross-owner plan by the owner's decision of 2026-12-28 UTC; tracked there. |
+| T-47 | One mechanism for whole-only change sets | RS-5 | PLANNED | T-43; G-24 and G-25 settled in the cross-owner plan | G-26 | G-26's validation met. |
+| T-48 | Iteration-4 validation and handoff | RS-6 | PLANNED | T-43, T-47 | §16.7 | RS-6 exit criteria met for G-26. |
 
 ## 10. Session Handoff Log
 
@@ -453,6 +460,8 @@ Session `2026-12-09/revisions-tracker` on `main@bbf2ad932944`. Entries use Easte
 | 2026-12-13 15:25 EST | Claude / revisions-iteration-3 | F-51 is fixed and verified (§15.12, 51-A): Timeline auto-resolution reads each entity type's aliases once before the reference locks and once after them, instead of twice per token. The 500-row gesture paste fell from 24.9 s to 5.2 s on unanalyzed tables, and from 8.0–9.4 s to 5.6 s after analysis. The run also found a stage 1 residual: the ceiling code lacked an OTel class. On the owner's approval it now maps to `lifecycle_conflict` in OTEL-REQ-142 and in the registry. Uncommitted. | §15.12 | See "F-51 verification". | Passed. | None. | Stage 3: draft the AC-668 binding (45-A). |
 | 2026-12-13 16:05 EST | Claude / revisions-iteration-3 | RX-8 stage 3 is drafted (§15.12): proposed unit E-1, with three rendered AC-668 predicates and their workloads after Core 04 REQ-04-158, and AC-668 in the Core 05 timed list. The owner chose to define the merge workload by its binding limit. Nothing is adopted. Uncommitted. | §15.12, Core 04 REQ-04-158, Core 05 REQ-05-011 | `make lint-markdown` | Passed; counts unchanged. | Adoption needs the owner's approval of E-1. | Owner reviews E-1. |
 | 2026-12-13 16:30 EST | Claude / revisions-iteration-3 | E-1 is adopted (§15.12): three AC-668 predicates and workloads in Core 04 REQ-04-158, and AC-668 in its trailer and in the Core 05 timed list. Core 00 records E-1 and the OTEL-REQ-142 class mapping. Uncommitted. | Core 00 §1 and ledger, Core 04 REQ-04-158, Core 05 REQ-05-011, Appendix F | `make lint-markdown` | Passed; pairs 11573, findings 0. | None. | The typed predicate contract and the three measurement rows. |
+| 2026-12-27 21:13 EST | Claude / assessments-remediation | §16 is drafted: a plan for what two rollback findings of the Assessments work (its RB-019 and RB-020) leave after the cross-owner plan. Nothing in it is executed, decided or adopted. | Read: the files and clauses of §16.1, and in the main checkout, without writing, the cross-owner tracker and its uncommitted merge-lineage code. Touched: this tracker and the Assessments tracker. Temporarily, and restored byte for byte: `integration_test.go`, a helper file in the Revisions test package, and one line of the Entities collection provider. | Five `make test-slice` runs of one Revisions row with a probe (§16.1); `make lint-markdown`. | A merge's rollback can be redone and strands what was attached in between (F-52). Rolling back a restore changes nothing (F-54). The larger finding, single entries and whole-row restore across a merge, is already planned and built in the cross-owner plan. | None for the draft. Every code workstream waits for that plan's merge-lineage work to be committed and for the decisions of §16.6. | The owner accepts or amends §16, or moves G-24 and G-25 into the cross-owner plan; then RS-1. |
+| 2026-12-27 21:17 EST | Claude / assessments-remediation | The owner handed G-24 and G-25 to the session that executes the cross-owner plan. G-26 stays in §16. | Touched: this tracker and the Assessments tracker. | `make lint-markdown`. | The hand-over is recorded in §16, §9, §11 and §12, and that session was told by a message that names §16.2 to §16.5 as its brief. | None. | That session takes the two gaps into its plan. Here: RS-1's one question, once its merge-lineage work is committed. |
 
 Baseline content comparison used SHA-256 of `git diff --binary --no-ext-diff` and its cached equivalent. For the pre-existing untracked set and target tree, the digest covers sorted path bytes, NUL, and each file's binary SHA-256. The single new tracker is excluded from the untracked comparison. A second comparison **before the first write** found concurrent changes in the tracked diff and pre-existing untracked contents. Modification times identified activity under Imports, Network Flow, import-source migrations and migration tooling. The tracked path count and pre-existing untracked count remained 216 and 13 at that checkpoint. HEAD, index and the Revisions tree matched the starting fingerprints. The tracker was still absent. Later sessions must recheck the live tree before reusing findings.
 
@@ -471,6 +480,9 @@ Baseline content comparison used SHA-256 of `git diff --binary --no-ext-diff` an
 | RB-002 | Which compatibility consumers, including generic contract readers, see the stale index field, and which generated artifacts would the correction refresh on the implementation baseline? | A supported-format declaration is observable to readers even though the inspected runtime descriptor already selects v8. The dirty checkout includes unrelated generated inputs. | Trace generic contract registry/generator access and consumers, compare the Revisions family against REQ-01-635/659, then review the isolated generated diff. | RESOLVED 2026-12-11. §13.1 traced no programmatic reader; G-04 removed the field and the generated diff was reviewed. |
 | RB-003 | Should change-set rollback have a size bound, and what should a rollback over the bound return? | `rollback_query_selectors.go` and `rollback_query_companions.go` load every mutation of the target change set, and the coordinator locks every affected record in one transaction (F-20). A large import apply unit becomes one long locking transaction. | An owner clause in Core 03 or Core 04. Evidence: the largest change set an import apply unit produces, and how long rolling it back holds its locks. Row `module.revisions.measurement.change_set` measures Timeline change-set rollback today. | OPEN. Does not block §14. Planned as §15 G-14, design 8-A chosen 2026-12-11 pending RX-2: each producer bounds what it admits, and a storage constraint enforces one fixed N. Measure in RX-2, propose in RX-3, implement in RX-8 after owner approval and DDL authorization. RX-2 (§15.8) found that today's per-mutation rollback cost meets AC-011 only up to about 200 mutations and that creation change sets are never reversible; its proposed amendment to G-14 waits on the owner (§15.3). The user adopted the amendment on 2026-12-11: G-22 and G-23 (RX-11, RX-12) first, then N for reversible change sets only. RX-3 (§15.10) found F-26: non-row change sets roll back at about 4 ms per mutation, so N waits on the owner's choice among 14-A to 14-C. RX-12 is done (§15.9): a 500-mutation rollback takes 0.64 to 0.87 s, and about 1.3 ms per mutation remains once the tables are analyzed. F-25 traced the slower runs to a test database that had never been analyzed, and the sweep now analyzes after each seed (§15.9). RX-3 takes N from that curve. |
 | RB-004 | Should the delete, restore and rollback routes reject duplicate JSON members, as REQ-01-183 and REQ-01-200 require for the merge and mention routes? | REQ-01-072 requires the delete and restore bodies to be JSON with the named members, and the routes decode into a map, so the last duplicate wins. `platformhttpapi.DecodeStrictJSONObject` rejects duplicates. | A proposed Core 01 block approved by the owner. If approved, the one `httpapi` decoder from G-12 switches to the platform decoder. | OPEN. G-12 keeps today's acceptance. Planned as §15 G-15, design 7-B chosen 2026-12-11: a cross-cutting Core 01 block (RX-3), then platform admission of every JSON body from the operation catalog (RX-7) after owner approval. At least six module decoders accept duplicates, not only this one. The Core 01 block is drafted after REQ-01-233 and waits on the owner (§15.10). |
+| RB-005 | Is the rollback of a merge final (RD-1), with block RS-A? | A redo answers 200 for a merge that wrote no identifier entry, replays stored values and leaves on the merged record what was attached in between (F-52). No adopted sentence covers it (F-53). | The owner's choice in §16.6, and approval of block RS-A in its final words after RS-1. | MOVED 2026-12-28 UTC to the cross-owner plan with G-24, by the owner's decision (RB-007). Open there; drafted here with the recommendation RD-1. |
+| RB-006 | Do the entries of a delete and of a restore stop being offered to rollback (X-1), with block RS-B? | Rolling back a restore answers 200 and changes only the row version (F-54), and a browser row asserts that (F-56). The answer touches REQ-02-275 and the REQ-02-277 ceiling (§16.5). | The owner's choice in §16.6, and approval of block RS-B after RS-1, together with the cross-owner plan's RV-1 where that is undrafted. | MOVED 2026-12-28 UTC to the cross-owner plan with G-25, by the owner's decision (RB-007). Open there; drafted here with the recommendation X-1. |
+| RB-007 | Does this work run from §16, or does the session executing the cross-owner plan take G-24 and G-25? | Both plans change the Revisions rollback coordinator and the merge tests, and that session holds uncommitted edits to those files. | The owner's choice in §16.6. | RESOLVED 2026-12-28 UTC. The owner: "Hand them over". G-24 and G-25 go to the session executing the cross-owner plan; G-26 stays in §16. |
 
 No inspected primary owners contradict one another on these findings. If a genuine contradiction arises, record `BLOCKED: owner contradiction`, name both owner clauses and stop only the dependent slice. An authored projection that disagrees with its upstream owner is tracked as a projection discrepancy.
 
@@ -518,6 +530,15 @@ Release acceptance (`make release-check`) was not run: no changed path reaches a
 | Owner decisions recorded before gated work | PASS | §15.3: designs 7-B and 8-A chosen and the RX-2 amendment to G-14 adopted on 2026-12-11; "30-A with 29-F" chosen and the G-14 and G-15 blocks adopted on 2026-12-12 ("Adopt both"). G-14 under 29-F needs no DDL. |
 | RX-1 to RX-12 complete | PENDING | §15.7: RX-0 to RX-8, RX-11 and RX-12 done; RX-9 and RX-10 planned. |
 | Every new assertion proved by a failing mutation run | PENDING | §15.2 G-18. G-17 proved in RX-4, G-22 in RX-11, G-15 in RX-7 (stages (b), c5 and (d)), G-14 in RX-8 (§15.12). |
+
+| Pass condition for iteration 4 (§16) | Result | Evidence |
+| --- | --- | --- |
+| Plan recorded before any code edit | PASS | §16, RS-0 in §16.11, T-42. |
+| Every finding has a gap or a recorded disposition | PASS | F-52 and F-53 map to G-24, F-54 to F-56 to G-25 and F-57 to G-26. F-58 confirms findings of the cross-owner plan. The candidates of §16.9 are not planned, each with its reason. |
+| Every gap states remediation, area, rationale, benefit, compatibility impact, risk and validation | PASS | §16.4. |
+| Owner decisions recorded before gated work | PASS | §16.6: the hand-over is recorded. The decisions on G-24 and G-25 went with them; G-26 needs none. |
+| RS-1, RS-5 and RS-6 complete | PENDING | §16.11: RS-0 done; RS-2 to RS-4 handed over. |
+| Every new assertion proved by a failing mutation run | PENDING | §16.4 validation criteria, for G-26. |
 
 ## 13. Remediation Plan and Execution Record
 
@@ -2251,3 +2272,180 @@ The descriptor comment and one unreachable error message changed after these row
 | Host paste | 1,043.3 / 1,024.3 ms | 1,009.3 ms, pass | 1,023.6 ms, pass |
 
 The margin below 2,000 ms on the two large rows is now 187 to 236 ms; before this change it was 48 to 157 ms. The Go row gain, about 7–9%, is near its run-to-run noise. It is smaller than the 15–20% estimated from the profile. Each figure is a single observation.
+
+## 16. Iteration 4 (drafted): Rollbacks of Rollbacks, and Rollbacks That Change Nothing
+
+Session `2026-12-27/assessments-remediation` on `main@a95e59b84`, in the worktree `.claude/worktrees/assessments-remediation`, which then also held 11 uncommitted paths of the Assessments work (none under `internal/modules/revisions` or `internal/modules/entities`); they are committed on that branch together with this section. The plan started from two questions that the [Assessments tracker](assessments-module-refactor-tracker.md) left open as RB-019 and RB-020.
+
+**Relation to the cross-owner plan.** Another session's plan, `docs/handoffs/cross-owner-residual-gaps-tracker.md`, is untracked in the main checkout and absent from this tree. It already holds the larger part of what RB-019 turned out to be: its gap G-6, its unit EN-1, adopted there on 2026-12-27 as a second paragraph of Core 01 REQ-01-108, and its workstream WS-6, which is built and uncommitted in the main checkout. I read that file and the WS-6 code on 2026-12-28 UTC and wrote to neither. A first draft of this section planned the same rule with the same design; it was dropped unwritten. §16 plans only what that plan does not cover, and every code workstream here starts from a tree that has WS-6.
+
+**Status: drafted, and two of its three gaps are handed over.** On 2026-12-28 UTC the owner answered "Hand them over" to the question "Should the other thread take the two leftover gaps (G-24 and G-25) into its own plan?". G-24 and G-25 pass to the session that executes the cross-owner plan, with their options, their blocks RS-A and RS-B and the decisions on them, all still open. §16.2 to §16.5 are the brief for that session; nothing in them is decided or adopted, and that plan may reshape them. G-26 stays here (§16.7). Nothing in §16 is executed and no specification text is adopted.
+
+Two terms. **Bound state** is WS-6's term for the members an owner declares through `RecordProviderContribution.ChangeSetBoundMembers`; today that is `merged_into_record_id` of a Host and of an Identity. A **redo** is the rollback of a rollback's own change set.
+
+### 16.1 Baseline and evidence (RS-0)
+
+| Item | Evidence gathered for this plan |
+| --- | --- |
+| Runs | Five runs of one registered row, `module.revisions.integration.merge_aware_change_set_rollback_restores_survivo_130bd55b07`, with a temporary helper called from `TestMergeChangeSetRollback_Integration`. The helper drives the public routes, logs each answer and what the database then holds, and fails on purpose at its last line so the run keeps its output. Run identifiers: `rb19-probe`, `rb19-probe2`, `rv-probe-a`, `rv-probe-b`, `rv-probe-c`. All ran on `main@a95e59b84`, which does not have WS-6. `rv-probe-b` also carried one temporary line in `internal/modules/entities/hostidentity/rollbackprovider/collections.go` (F-57). The helper, the call and that line are removed, and `git diff --quiet` passes for both module trees. |
+| Not run | Nothing ran on a tree with WS-6: this session runs no Make in the main checkout. What §16.2 says about that tree is by reading. |
+| Read in the main checkout, without writing | The cross-owner tracker: §1 and §2, §3 with its longest cells cut short, the gap rows G-5 to G-8 in part, §7, §8.2 and §8.3, the WS-6 rows of §10, §13, §14.3, the head of §14.5, and one row each of §14.2 and §14.6. `rollback_change_set_bound.go`, and the differences from this tree in `rollback_query_selectors.go`, `rollback_change_set_reads.go`, `provider_contributions.go` and `target_semantics_lookup.go`. `history_change_set_availability.go` is identical in both checkouts. Core 01 REQ-01-108 and Core 02 REQ-02-220 as that checkout holds them. |
+| Read here | `historyEntryRequiresChangeSetTx` and `describeRollbackTargetsTx` in `rollback_query_companions.go`; `rollbackcontract.TargetDescriptor`; the Entities `CollectionProvider`; the Links revision provider; `delete_restore_store.go`; `rollback_apply_row.go`; the target registry. Core 01 REQ-01-053A, REQ-01-054, REQ-01-055, REQ-01-078, REQ-01-096 to REQ-01-098, REQ-01-101, REQ-01-107 and REQ-01-563. Core 02 REQ-02-066 and REQ-02-275 to REQ-02-277. Core 04 AC-412. |
+| Not read or not examined | Core 03. Which mutation kinds a delete's or a restore's change set holds besides `record`. Whether a link attached between a merge's rollback and its redo ends on the merged record. The route's whole-change-set plan on the WS-6 tree beyond the files listed. Cost: no timing was taken. Record types other than Host, Identity and Assessment. |
+| Specification change | Required for G-24 and G-25, as proposed blocks for owner approval (§16.5). No migration, no Incident Bundle change and no OpenAPI document change is planned. |
+
+### 16.2 Findings
+
+"Name-only hosts" are two hosts created with a display name and no hostname, so that neither holds an exact-match identifier. Each finding says whether it was run or read.
+
+| ID | Finding | Evidence | Kind |
+| --- | --- | --- | --- |
+| F-52 | A merge's rollback can be redone as a whole, and the redo replays stored values. It does not run the merge. | Run (`rv-probe-c`). Name-only hosts, merge, roll the merge back, create a second assessment on the former loser, then roll back the merge rollback's change set as a whole: 200. The loser is `merged`, the first assessment names the survivor, and the second still names the merged loser. With a preserved identifier in the merge the same request fails with `target_not_reversible` (`rb19-probe2`): a non-row owner does not reverse an entry that a rollback wrote, and the Links provider says so in a comment: "An entry that a rollback wrote is not reversible here." Row owners have no such rule. By reading, a link created on the former loser in between would stay there too; that was not run. | Defect, and an answer that depends on what else the merge wrote |
+| F-53 | No adopted sentence reaches the redo, and WS-6 does not change it. | EN-1, in REQ-01-108 as the main checkout holds it: "A `change_set` that changes a record's merge lineage reverses only as a whole." A redo is a whole. EN-3, in REQ-02-220 there: "A live mention resolution or live link that an inverse writes MUST NOT name a Host or Identity that is in state `merged` once every inverse of that rollback is applied." The stranded assessment was written by an ordinary create, and an Assessment subject is neither kind of reference. Core 02 REQ-02-066 speaks of the merge's own commit: "After the merge `change_set` commits, no Assessment of the incident names the losing entity as its subject." The cross-owner plan lists the question as not established (its §14.3) and concluded by reading that a rollback's change set is "a target like another" (its §14.6). WS-6 adds its check to the single-entry plan and the whole-row plan; read, not run. | Specification gap and behaviour gap |
+| F-54 | Rolling back a restore changes nothing. | Run (`rb19-probe`), for an assessment and for a host. Create, delete, restore, then roll back the restore's change set: 200. The record stays live, the row version advances by one, and history gains a `rollback` item that offers rollback again. The restore's change set holds one mutation, of kind `record` with operation `restore`. Read: the inverse restores the row-backed source of the before value, which equals the current source; the deletion state lives on the record envelope and is not part of a row source. | Defect: an offered action with no effect |
+| F-55 | The Core sends a deleted record to the restore route and is silent on reversing a restore. The cross-owner plan treats the neighbouring case. | Core 01 REQ-01-101: "A caller who targets a currently soft-deleted record MUST receive `409` with `error.code = record_deleted_use_restore`." REQ-01-078 has a delete and a restore each append "the required reversible mutation entry or entries". I found no sentence on what reversing a restore does; the search was by phrase in Core 01 and Core 04. The cross-owner plan's gap G-5 and its unit RV-1, not yet drafted, state that restore never changes soft-delete state and that a revision retained while deleted is a legal whole-row target. It ran the whole-row case and not the single-entry one. The two agree: the inverse of a restore's entry cannot change deletion state, which is why it changes nothing. | Specification gap |
+| F-56 | A registered browser row asserts the no-op of F-54. | `apps/web/e2e/history-browsing.spec.ts`, Assessment variant. Its fixture alternates delete and restore. Its later rollback reverses, in the test's own words, "the newest entry, the only one that still offers an action", which is a restore entry, and expects success. | A test pins today's behaviour |
+| F-57 | The run-time flag that WS-6's rule overtakes is still there, and it fails silently for a target that a rollback wrote. | Read: `TargetDescriptor.RequiresWholeChangeSet` is set by Entities alone, for an alias or preserved-identifier target it can parse, and read by `historyEntryRequiresChangeSetTx`. `parsePreservedTarget` admits only operation `create`; a rollback writes operation `rollback`, the parse fails before the descriptor is set, and Revisions reads an empty one. Proven by a run: in `rv-probe-b` one temporary line kept the flag on a target that fails to parse, and the entries of a merge's rollback then answered `entry_requires_change_set`. Both the field and the line that sets it are still present in the main checkout. Whether the flag decides anything once WS-6 is in depends on whether an alias or preserved-identifier mutation can occur in a change set that changes no bound state. Not established. | Possible dead code, and a second mechanism for one rule |
+| F-58 | Runs that add to the cross-owner plan's F-11 and F-12, for its record. | All on `main@a95e59b84`. **An Identity** with an email: merge, roll back, then the former loser's newest entry alone answers 200, the identity is `merged` again and its assessment names it (`rv-probe-a`). **The assessment's own entry** of a name-only merge, alone: 200, and the assessment names the merged host after two requests (`rv-probe-b`); that plan's runs used the entity entries. **A named host:** the route it met in its mutation run `xo-w6-mut1` has the cause given in F-57. **A merge's rollback** holds one mutation for each mutation of the merge, all with operation `rollback` (`rb19-probe2`: four for a merge with a preserved identifier). | Confirmation; WS-6 covers each |
+
+### 16.3 Options
+
+**Whether a merge's rollback can be redone.**
+
+| Option | What it is | For | Against |
+| --- | --- | --- | --- |
+| RD-1 Final (recommended) | A change set that a rollback wrote and that changed bound state is not reversible. To merge again, the analyst uses the merge route. Revisions decides it from the change set's mutations: the operation kind it writes itself, and the statement WS-6 added. | The merge route reruns its checks and moves everything that depends on the loser at that moment. Every merge gets the same answer; today it depends on whether the merge wrote an alias or preserved-identifier entry. Only the merge puts an entity into `merged`. | An analyst who rolled a merge back by mistake merges again instead of pressing rollback once more. |
+| RD-2 Keep the redo | No change. | Nothing to build. | F-52 stays: a redo replays values and misses what was attached to the loser in between. |
+| RD-3 Keep the redo and widen EN-3's check | The cross-owner plan's WS-8 refuses a rollback that leaves any live reference on a record the rollback leaves `merged`, whoever wrote the reference. | One postcondition covers inverses and redos. WS-8 already plans a typed read per referencing owner. | The redo still exists only for merges that wrote no non-row entry, and it still skips the merge's own checks. It changes the adopted words of EN-3. |
+
+RD-1 and RD-3 do not exclude each other.
+
+**What rolling back a delete or a restore does.**
+
+| Option | What it is | For | Against |
+| --- | --- | --- | --- |
+| X-1 Not reversed through rollback (recommended) | The entries that a delete or a restore appends offer no `history_entry` or `change_set` action, and the route refuses them with `target_not_reversible`. The restore route reverses a delete; the delete route reverses a restore. Whole-row restore is untouched. | It is REQ-01-101 seen from the other side, and it fits RV-1's rule that no rollback scope changes deletion state. It is decided from the mutation's operation, which Revisions writes itself. | An Assessment then offers no rollback action except a merge's `change_set`. One browser row needs a new end (F-56). REQ-02-275 needs a sentence, with a consequence for the ceiling (§16.5). |
+| X-2 Rolling back a restore deletes again | Rollback would call the delete path. | It is the literal reading of "reversible mutation entry". | Revisions would drive a delete from inside rollback, with its dependents, tombstones and events: a second delete path. It contradicts RV-1 as planned. By the same reading, rolling back a delete would restore, which REQ-01-101 forbids. |
+| X-3 Keep the no-op | No change. | Nothing to build. | History records rollbacks that did nothing, each offering another, and a test keeps asserting it. |
+
+### 16.4 Gap register
+
+| Gap | Remediation | Area | Rationale | Long-term benefit | Compatibility and migration impact | Risk if left unresolved | Validation criteria |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **G-24** (F-52, F-53). The rollback of a merge is final. | Under RD-1. Revisions treats as not reversible a change set that a rollback wrote and that changed bound state. History offers no `change_set` action on its items, and the route answers `target_not_reversible`. The same rule holds wherever REQ-02-275's reversibility is computed. Block RS-A (§16.5) is adopted first. The Revisions README states the rule beside WS-6's. | Specification, implementation (Revisions), tests, documentation | A merge is made by the merge route, which checks its preconditions and moves what depends on the loser now. A redo replays what depended on it when the merge was first made. | One answer for every merge, whatever it wrote. Merge state then has one writer that sets it and one that clears it. The rule reuses WS-6's declaration and statement. | No schema, bundle or OpenAPI document change. One request that answers 200 today answers 409 (table below). The items of a merge's rollback offer no action. A rollback's change set stays within the REQ-02-277 ceiling, so no producer limit moves. | An assessment created on a former loser, and by reading a link, is left on a merged record by a redo. Such an incident exports a bundle that the import rule of the Assessments tracker §16 refuses. The answer to a redo depends on whether the merge happened to write an identifier entry. | A failing-first assertion inside a registered row: name-only hosts, merge, roll back, a new assessment on the former loser, then the redo answers 409 `target_not_reversible` with no mutation, and no assessment names a merged entity. History offers no action on the rollback's items. A merge with a preserved identifier gives the same answer. Merging again through the merge route succeeds and moves the new assessment. A mutation run fails the assertion. The merge rollback rows pass unchanged. |
+| **G-25** (F-54 to F-56). A delete is reversed by the restore route and a restore by the delete route; rollback offers neither entry. | Under X-1. The mutation entries that a delete or a restore appends offer no `history_entry` or `change_set` action, and the route answers `target_not_reversible`. The Assessment variant of the browser row gets a new end. Block RS-B (§16.5) is adopted first, offered together with the cross-owner plan's RV-1 where that is still undrafted. | Specification, implementation (Revisions), tests | An action that answers 200 and changes only the row version misleads the analyst and fills history with items that say "rollback". The Core already names the route that reverses a delete. | History offers only actions that do something. Delete and restore have one inverse each, in one place. | No schema, bundle or OpenAPI document change. One request that answers 200 today answers 409. An Assessment offers no rollback action except the `change_set` of a merge. If REQ-02-275 gains the exception, a delete's or a restore's change set no longer counts toward the REQ-02-277 ceiling; RS-1 reads which producers that frees before the owner decides (§16.5). | The no-op stays offered, and each use adds a history item and a row version that mean nothing. A browser row keeps asserting it. | Failing-first assertions for an assessment and a host: after create, delete and restore, the newest item offers neither action and both selectors fail with `target_not_reversible`. A deleted record still answers `record_deleted_use_restore`. Whole-row restore to a revision retained while deleted still answers 200. A mutation run fails each assertion. The browser row passes by row ID. Every test that rolls back a delete or a restore today is changed on purpose or shown not to exist. |
+| **G-26** (F-57). One mechanism says that a change set reverses only as a whole. | Conditional on RS-1. If every change set that holds an alias or preserved-identifier mutation also changes bound state, remove `TargetDescriptor.RequiresWholeChangeSet`, the line in Entities that sets it and the two reads in Revisions; `RequiresWholeChangeSetWith` stays for Links. If some change set does not, keep the flag and make Entities set it for a target it cannot parse, as `rv-probe-b` did. | Implementation (Revisions contract, Entities provider), tests, documentation | After WS-6 the declaration decides the rule for every merge. A second, run-time path that silently stops working for rollback-written targets is a trap for the next owner who copies it. | The rule is readable in one place and has one extension step. | A contract inside the module's own packages and one provider in Entities. No public outcome changes if the condition holds. | A maintainer relies on the flag and gets no protection for entries a rollback wrote. | RS-1's list of change sets that hold such a mutation. After the change, the Revisions and Entities owner slices pass with no expectation changed, and `make lint CHECK=backend-boundary` passes. |
+
+**Public outcome changes, if G-24 and G-25 are implemented as recommended.** Both rows are rollback requests (`POST /api/v1/records/{record_id}/rollback`). The outcomes that WS-6 changes are in the cross-owner plan.
+
+| Request | Today | After | Gap |
+| --- | --- | --- | --- |
+| `change_set` on a merge's rollback when the merge wrote no alias or preserved-identifier entry | 200 | 409 `rollback_precondition_failed`, `target_not_reversible` | G-24 |
+| `history_entry` or `change_set` on a restore's entry | 200, no effect | 409 `rollback_precondition_failed`, `target_not_reversible` | G-25 |
+
+### 16.5 Proposed specification blocks
+
+**Not adopted.** The words below are drafts for the owner's decision, one block at a time. RS-1 settles the open points under each block before the owner is asked.
+
+**Block RS-A, part 1 (proposed).** A third paragraph of Core 01 REQ-01-108, after the paragraph that EN-1 added. That paragraph is uncommitted in the main checkout, so this block can be applied only on a tree that has it.
+
+> A `change_set` that a rollback wrote and that changes a record's merge lineage is not reversible. `GET /api/v1/records/{record_id}/history` MUST NOT offer `change_set` on its items, and a rollback request with `target.kind = 'change_set'` that names it MUST fail with `rollback_precondition_failed` and `reason_code = target_not_reversible`, with no mutation. An entity merge that was rolled back is made again through the merge route.
+
+**Block RS-A, part 2 (proposed).** One sentence added to Core 02 REQ-02-275, after its first sentence.
+
+> A change set that a rollback wrote and that changes a record's merge lineage is not reversible either.
+
+**Block RS-A, part 3 (proposed).** One sentence added to Core 04 AC-412, after the sentences that EN-1 and EN-3 added.
+
+> After a merge's whole-`change_set` rollback, a `change_set` request that names the rollback's own `change_set` fails with `409 error.code='rollback_precondition_failed'` and `error.details.reason_code='target_not_reversible'`, history offers no rollback action on its items, and the request changes no state.
+
+Open points for RS-A:
+
+- EN-1 has a `history_entry` request on an entry of any change set that changes lineage answer `entry_requires_change_set`. For an entry of a rollback's change set that reason points the client to an action this block refuses. History offers neither action, so only a hand-built request sees it. The draft leaves EN-1's sentence alone; the alternative amends it, which changes adopted words.
+- The block names merge lineage, as EN-1 does. The code would decide by bound state, which is the same thing today. If another owner declares a bound member later, the sentence needs widening.
+- A redo of an ordinary edit's rollback is another edit and stays legal. The block does not touch it.
+
+**Block RS-B, part 1 (proposed).** A new paragraph in Core 01 after REQ-01-101; its number is assigned at adoption. If RV-1 is drafted first, this becomes a sentence of RV-1.
+
+> The mutation entries that a delete or a restore appends are not reversed through the rollback route: the restore route reverses a delete, and the delete route reverses a restore. For an item of such an entry, `available_rollback_actions[]` MUST NOT include `history_entry` or `change_set`, and a rollback request with either target kind that names it MUST fail with `409`, `error.code='rollback_precondition_failed'` and `error.details.reason_code='target_not_reversible'`, with no mutation.
+
+**Block RS-B, part 2 (proposed).** A new criterion in Core 04; its number is assigned at adoption.
+
+> For a record that was deleted and then restored, `/history` offers neither `history_entry` nor `change_set` on the delete item or the restore item, and a rollback request with either target kind that names one fails with `rollback_precondition_failed` and `reason_code='target_not_reversible'`, with no mutation.
+
+Open points for RS-B:
+
+- REQ-02-275 says a change set "is reversible unless" it meets one of two conditions, and a restore's change set meets neither. Part 1 therefore needs a third condition there, or REQ-02-275 keeps calling reversible what rollback refuses. With the third condition, REQ-02-277's ceiling ("A write MUST NOT commit a reversible change set of more than 5,000 affected records or 20,000 mutations") stops applying to deletes and restores. RS-1 reads which producers can come near it, and the owner chooses with that in hand.
+- REQ-01-078 has a delete and a restore each append "the required reversible mutation entry or entries". Dropping "reversible" there changes an adopted sentence and is its own decision.
+- Which mutation kinds a delete's or a restore's change set holds besides `record`, and whether the rule is wanted for each.
+
+### 16.6 Owner decisions
+
+| Decision | Needed for | Recommendation | If refused |
+| --- | --- | --- | --- |
+| Where this work runs | Everything after RS-0 | From this tracker, once the cross-owner plan's WS-6 is committed, and not while its WS-7 or WS-8 is editing the same Revisions files. | The session that executes the cross-owner plan takes G-24 into its WS-8 and G-25 into its WS-5 with RV-1. G-26 stays here. §16.11 records the pointer. |
+| Whether a merge's rollback can be redone (RD-1, RD-2 or RD-3) | G-24, RS-3 | RD-1. | With RD-2, F-52 is recorded as accepted and RS-3 does not run. RD-3 belongs to the cross-owner plan's WS-8 and EN-3. |
+| Adopt block RS-A in its final words | RS-3 | Adopt after RS-1. | RS-3 does not run; the Core stays silent on a redo. |
+| What rolling back a delete or a restore does (X-1, X-2 or X-3) | G-25, RS-4 | X-1. | With X-3 the no-op is recorded as accepted in §11 RB-006 and RS-4 does not run. X-2 needs a new plan. |
+| Adopt block RS-B, with its answer on REQ-02-275 and the ceiling | RS-4 | Adopt after RS-1 has read the producers. | RS-4 does not run. |
+
+**Recorded, 2026-12-28 UTC.** Where this work runs: the owner chose the hand-over, in the words quoted at the head of §16. In the session I had recommended the hand-over, against the first row's recommendation, because both plans edit the same rollback coordinator and the other session holds the uncommitted edits to it. The other four decisions go with G-24 and G-25 and are the cross-owner plan's to put to the owner.
+
+### 16.7 Workstreams
+
+| Workstream | Gaps | Depends on | Sequencing note | Main risks | Exit criteria |
+| --- | --- | --- | --- | --- | --- |
+| RS-0 Plan | all | none | This step. | Evidence drifts before execution; the cross-owner plan moves. | §16 recorded; §9 to §12 cross-referenced; the Assessments tracker points here. |
+| RS-1 Baseline on a tree with WS-6 | all | RS-0; the cross-owner plan's WS-6 committed | First. No product change stays in the tree. | A probe is left behind. The base moves under the baseline. | Recorded in §16.11: the redo and the restore sequences rerun on that tree; a link created between a merge's rollback and its redo; the mutation kinds of a delete's and a restore's change set and the producers that can come near the ceiling; every place that computes reversibility; every Go and browser test that asserts F-52 or F-54 today; the registered row and title for each failing assertion; whether an alias or preserved-identifier mutation occurs in a change set that changes no bound state; and where the cross-owner plan's WS-7, WS-8 and RV-1 stand. |
+| RS-2 Decisions and adoption | G-24, G-25 | RS-1 | The owner's step. Blocks are shown in their final words, one item at a time. | Approved words drift from what RS-1 found, or collide with a unit the cross-owner plan adopts meanwhile. | §16.6 holds each decision in the owner's words. Adopted text is applied with its Appendix J record, or the refusal is recorded. |
+| RS-3 A merge's rollback is final | G-24 | RS-2 with RS-A adopted | After the cross-owner plan's WS-8, which edits the same coordinator and merge tests. | The reversibility count used for the ceiling changes for these change sets. | G-24's validation. |
+| RS-4 Delete and restore entries | G-25 | RS-2 with RS-B adopted; RS-3 | After RS-3 because both change the same reversibility code. | A test other than the browser row relies on rolling back a restore. Entries on other records in a delete's change set. | G-25's validation. |
+| RS-5 One mechanism | G-26 | RS-1; RS-3 and RS-4 | Last code step. Iteration 3's RX-9 writes doc comments on the same contract; whichever runs second updates the other's text. | The condition of G-26 does not hold. | G-26's validation, or the kept flag set for unparseable targets with a test. |
+| RS-6 Validation and handoff | all | RS-1 to RS-5 | Last. | A full run on a host another session is loading. | The affected `check` rows of the whole diff pass. Chosen `ci`-only rows pass: the history, merge and Assessments browser rows by row ID. One `make check` passes. §12 is filled in, and RB-019 and RB-020 of the Assessments tracker are closed with a pointer to this record. |
+
+**After the hand-over.** RS-2, RS-3 and RS-4 are not run from this tracker. RS-1 keeps the one question that G-26 needs: whether an alias or preserved-identifier mutation occurs in a change set that changes no bound state. RS-5 runs after the cross-owner plan has settled G-24 and G-25, because they change the code in which the flag is read. RS-6 validates RS-5 alone.
+
+### 16.8 Execution rules
+
+The rules of §14.5 and §15.5 apply, with these additions:
+
+- Before a workstream starts, read the cross-owner tracker again: check that it has not taken the gap, that its WS-7 and WS-8 are not editing the files the workstream needs, and that Appendix J has not moved under a drafted record.
+- This session does not write to the main checkout's uncommitted files and runs no Make there.
+- A probe is a temporary helper in a registered test. It is type-checked before its row starts, removed after its run, and the touched files are proven equal to their copies from before.
+- A new assertion goes inside a registered test title, or its row is cataloged and generated before it runs.
+- No workstream, gap or block identifier appears in code, tests, contracts or a README.
+- No repair of stored rows or stored history is planned: the owner said on 2026-12-27 that no database holds data that matters (Assessments tracker §17.9).
+
+### 16.9 Considered and not planned
+
+| Candidate | Decision | Reason |
+| --- | --- | --- |
+| The rule that a merge reverses only as a whole, for single entries and for whole-row restore | Planned and built elsewhere | The cross-owner plan's G-6, EN-1 and WS-6. |
+| Have Assessments declare `subject_record_id` as bound state | Not planned | Every change set in which a merge moves a subject also changes the loser's lineage, so WS-6's rule already refuses its entries, and an Assessment has no whole-row restore (Core 02 REQ-02-265). |
+| A guard in each owner's apply path, such as "a rollback never moves an entity into `merged`" | Rejected | It guards the state after the request was admitted. RD-1 makes the request inadmissible, and history then never offers it. |
+| Refuse every inverse that would leave current state unchanged | Not planned | It needs a comparison of states on every history read and every rollback. X-1 removes the one case that is offered by construction. |
+| Whole-row restore to a record's newest revision | Not planned, recorded | Run (`rv-probe-a`): for a new host, `row_restore` to revision 1 answers 200 and only advances the row version. It breaks no rule and has a different cause from F-54. |
+| Make the Links rule (`RequiresWholeChangeSetWith`) a static declaration | Not planned | It depends on a link's type and names particular row targets. No finding touches it. |
+| Repair of rows or history that these routes may already have produced | Not planned | See §16.8, last rule. |
+
+### 16.10 Planning criteria
+
+| Criterion | Answer |
+| --- | --- |
+| RF-AC-001 one primary target | The rollback seam of `internal/modules/revisions`. G-26 also removes or changes one line in Entities. |
+| RF-AC-002 files inspected and unseen | Inspected: the files named in §16.1. Unseen and relevant: the route's whole-change-set plan on the WS-6 tree, the appender and bundle parser counts of reversibility, the delete and restore sources of each owner, the web history panel. RS-1 covers them. |
+| RF-AC-003 public contract surfaces | The rollback route's outcomes and the `/history` item members `available_rollback_actions[]` and `reversible` (§16.4). No OpenAPI document change. |
+| RF-AC-004 behaviour-preserving and behaviour-changing work | Preserving: G-26 if its condition holds. Changing: both rows of the public outcome table. |
+| RF-AC-005 characterization tests | RS-1 lists the tests that pin today's behaviour and names the row for each failing assertion. |
+| RF-AC-006 gates and checkpoints | §16.7: each code workstream waits for its adopted block and for the cross-owner plan's work on the same files. |
+| RF-AC-007 boundaries | Revisions reads only its own tables. No owner is imported. |
+| RF-AC-008 generated files | None is hand-edited; no authored input of a generator is expected to change. |
+| RF-AC-009 phase identity | No identifier of this plan enters code, tests, contracts or a README. |
+| RF-AC-010 resumption | §16.2 states each sequence in words, §16.5 holds the draft words, and §16.11 is the execution record. |
+
+### 16.11 Execution record
+
+| Workstream | Status | Changes | Verification | Notes |
+| --- | --- | --- | --- | --- |
+| RS-0 | DONE | §16 written. §9 gains T-42 to T-48. §10 gains a handoff row. §11 gains RB-005 to RB-007. §12 gains the iteration-4 table. The reading guide names §16. | Five probe runs (§16.1), all on fixtures and on `main@a95e59b84`. A script checked that each adopted sentence quoted in §16 occurs in the file named for it and that no proposed sentence is in the Core. `make lint-markdown`. | Documentation only. The probes are removed and both module trees equal `HEAD`. Nothing ran on a tree with WS-6. |
+| RS-2 to RS-4 | HANDED OVER | None here. | None here. | The owner's decision of 2026-12-28 UTC. G-24 and G-25 belong to the cross-owner plan from now on, and this row does not follow their progress. A message naming §16.2 to §16.5 as the brief went to that session. |

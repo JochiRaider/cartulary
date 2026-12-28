@@ -171,16 +171,66 @@ type scopeClaim struct {
 	subjectType                     string
 }
 
-func (p preparedImport) apply(ctx context.Context, tx pgx.Tx, input sourceport.ImportContext, descriptor sourceport.Descriptor, scopes recordscope.Reader) error {
+// MergedSubjectReader reports which of the given records of an incident are a
+// Host or an Identity in state merged. The entity owner answers; this provider
+// never reads entity tables.
+type MergedSubjectReader interface {
+	MergedRecordIDsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+}
+
+// claimWindows visits the staged rows' claims a window at a time, in stream
+// order.
+func (p preparedImport) claimWindows(ctx context.Context, input sourceport.ImportContext, visit func([]scopeClaim) error) error {
+	window := make([]scopeClaim, 0, scopeWindowRows)
+	if err := p.walk(ctx, input, func(row sourcevalue.Row) error {
+		window = append(window, scopeClaim{incidentID: row.IncidentID, recordID: row.RecordID, subjectID: row.SubjectRecordID, subjectType: row.SubjectType})
+		if len(window) < scopeWindowRows {
+			return nil
+		}
+		err := visit(window)
+		window = window[:0]
+		return err
+	}); err != nil {
+		return err
+	}
+	if len(window) == 0 {
+		return nil
+	}
+	return visit(window)
+}
+
+// refuseMergedSubjects fails when a subject of the window is an entity in
+// state merged, whether or not the row that names it is soft-deleted: a merge
+// leaves no assessment on its losing entity. One read answers for the window.
+func (p preparedImport) refuseMergedSubjects(ctx context.Context, tx pgx.Tx, window []scopeClaim, descriptor sourceport.Descriptor, merged MergedSubjectReader) error {
+	subjectIDs := make([]uuid.UUID, 0, len(window))
+	seen := make(map[uuid.UUID]struct{}, len(window))
+	for _, claim := range window {
+		if _, repeated := seen[claim.subjectID]; repeated {
+			continue
+		}
+		seen[claim.subjectID] = struct{}{}
+		subjectIDs = append(subjectIDs, claim.subjectID)
+	}
+	found, err := merged.MergedRecordIDsTx(ctx, tx, p.incidentID, subjectIDs)
+	if err != nil {
+		return err
+	}
+	for _, subjectID := range subjectIDs {
+		if found[subjectID] {
+			return descriptor.DeclaredFailure("assessments.subject_type_scope")
+		}
+	}
+	return nil
+}
+
+func (p preparedImport) apply(ctx context.Context, tx pgx.Tx, input sourceport.ImportContext, descriptor sourceport.Descriptor, scopes recordscope.Reader, merged MergedSubjectReader) error {
 	// Scope validation finishes for all inputs before the first write; database
 	// constraint ordering cannot select the source owner's semantic error. The
 	// staged rows are admitted a window at a time, in stream order, with one
-	// record-scope read for each window. A soft-deleted envelope is in scope.
-	window := make([]scopeClaim, 0, scopeWindowRows)
-	admitWindow := func() error {
-		if len(window) == 0 {
-			return nil
-		}
+	// record-scope read and one merged-subject read for each window. A
+	// soft-deleted envelope or subject is in scope; a merged subject is not.
+	if err := p.claimWindows(ctx, input, func(window []scopeClaim) error {
 		recordIDs := make([]uuid.UUID, 0, 2*len(window))
 		for _, claim := range window {
 			recordIDs = append(recordIDs, claim.recordID, claim.subjectID)
@@ -195,19 +245,8 @@ func (p preparedImport) apply(ctx context.Context, tx pgx.Tx, input sourceport.I
 				return descriptor.DeclaredFailure("assessments.subject_type_scope")
 			}
 		}
-		window = window[:0]
-		return nil
-	}
-	if err := p.walk(ctx, input, func(row sourcevalue.Row) error {
-		window = append(window, scopeClaim{incidentID: row.IncidentID, recordID: row.RecordID, subjectID: row.SubjectRecordID, subjectType: row.SubjectType})
-		if len(window) < scopeWindowRows {
-			return nil
-		}
-		return admitWindow()
+		return p.refuseMergedSubjects(ctx, tx, window, descriptor, merged)
 	}); err != nil {
-		return err
-	}
-	if err := admitWindow(); err != nil {
 		return err
 	}
 	// One COPY of the staged rows; attribution is flushed by the core in step 9.
@@ -225,7 +264,7 @@ func (p preparedImport) apply(ctx context.Context, tx pgx.Tx, input sourceport.I
 	}
 	return nil
 }
-func (p preparedImport) validate(ctx context.Context, tx pgx.Tx, input sourceport.ImportContext, descriptor sourceport.Descriptor) error {
+func (p preparedImport) validate(ctx context.Context, tx pgx.Tx, input sourceport.ImportContext, descriptor sourceport.Descriptor, merged MergedSubjectReader) error {
 	var invalid bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (
  SELECT 1 FROM assessments a
@@ -238,6 +277,13 @@ func (p preparedImport) validate(ctx context.Context, tx pgx.Tx, input sourcepor
 	}
 	if invalid {
 		return descriptor.DeclaredFailure("assessments.subject_type_scope")
+	}
+	// The staged subjects are asked again; the comparison below proves the
+	// stored rows name the same ones.
+	if err := p.claimWindows(ctx, input, func(window []scopeClaim) error {
+		return p.refuseMergedSubjects(ctx, tx, window, descriptor, merged)
+	}); err != nil {
+		return err
 	}
 	rows, err := tx.Query(ctx, `SELECT record_id,incident_id,subject_record_id,subject_type,assessment_state,confidence_score,
  assessor_user_id,assessed_at,created_at,updated_at,deleted_at,deleted_by_user_id,rationale

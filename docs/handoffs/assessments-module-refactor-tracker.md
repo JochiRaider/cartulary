@@ -2,7 +2,7 @@
 
 ## 1. Scope and Source Posture
 
-**Status, 2026-12-27 UTC.** Implementation was authorized on 2026-12-26. §13 is the remediation plan and execution record. The remediation is complete and validated; §13.7 is the handoff. §14 is the plan of the next iteration, legacy removal and production readiness. Its workstreams A2-0 to A2-10 are done and validated; §14.10 is its handoff. Unit AS-5 was adopted on 2026-12-27 and applied to Core 02 REQ-02-265. Units AS-6 and AS-7 were adopted the same day and applied, AS-6 without one clause; question RB-013, on a merged-away subject, is open and was reproduced the same day (§14.7). §15 is the plan for it: the options, three proposed units and five workstreams. Its baseline workstream A3-0 ran the same day. The owner then adopted unit AS-8, which answers RB-013, and A3-1 applied it the same day (§15.9): an Assessment offers no whole-row restore. The owner then adopted unit AS-9, which answers RB-014, and A3-2 applied it the same day (§15.9): a merge carries every assessment of the loser, soft-deleted ones included. Unit AS-9b is not adopted. A3-3 then stated both rules in the owner README, and A3-4 validated the finished tree the same day with one `make check` (2,088 rows) and wrote the handoff at the end of §15.9. All five workstreams of §15 are done, and RB-015 is open. The owner then asked for the merge with `main`. The three efforts are one commit, `c3e983a8f`, made on branch `claude/assessments-remediation` directly on top of `main@afffefe8c` and validated there. The owner then answered "Land it", and `main` was fast-forwarded to that commit the same day (the combination record and the landing record at the end of §15.9). The paragraphs below are Session A's planning posture of 2026-12-21 and are kept as written.
+**Status, 2026-12-27 UTC.** Implementation was authorized on 2026-12-26. §13 is the remediation plan and execution record. The remediation is complete and validated; §13.7 is the handoff. §14 is the plan of the next iteration, legacy removal and production readiness. Its workstreams A2-0 to A2-10 are done and validated; §14.10 is its handoff. Unit AS-5 was adopted on 2026-12-27 and applied to Core 02 REQ-02-265. Units AS-6 and AS-7 were adopted the same day and applied, AS-6 without one clause; question RB-013, on a merged-away subject, is open and was reproduced the same day (§14.7). §15 is the plan for it: the options, three proposed units and five workstreams. Its baseline workstream A3-0 ran the same day. The owner then adopted unit AS-8, which answers RB-013, and A3-1 applied it the same day (§15.9): an Assessment offers no whole-row restore. The owner then adopted unit AS-9, which answers RB-014, and A3-2 applied it the same day (§15.9): a merge carries every assessment of the loser, soft-deleted ones included. Unit AS-9b is not adopted. A3-3 then stated both rules in the owner README, and A3-4 validated the finished tree the same day with one `make check` (2,088 rows) and wrote the handoff at the end of §15.9. All five workstreams of §15 are done, and RB-015 is open. The owner then asked for the merge with `main`. The three efforts are one commit, `c3e983a8f`, made on branch `claude/assessments-remediation` directly on top of `main@afffefe8c` and validated there. The owner then answered "Land it", and `main` was fast-forwarded to that commit the same day (the combination record and the landing record at the end of §15.9). On 2026-12-28 the owner asked for a draft of the unit for RB-015; §16 holds it as unit AS-10 with a two-workstream plan. The owner adopted AS-10 the same day with "Adopt AS-10", which answers RB-015, and A4-1 applied it (§16.9): bundle import refuses every assessment row whose subject is a merged entity. A4-2 then validated the finished tree the same day with 16 chosen `ci`-only rows and one `make check` (2,097 rows) and wrote the handoff at the end of §16.9. Both workstreams of §16 are done, and RB-016 is open. §17 is a draft repair for RB-016, written the same day: it measures the affected rows first and builds a recorded repair only if rows exist that the product's own rollbacks cannot fix. Its first workstream, A5-0, ran on fixtures: the product's rollbacks repair two of the three origins and one origin has no hand repair. The owner then said that no development database exists, so no affected row exists to repair: RB-016 is closed with no repair, D-12 stands, and §17 is closed with no product change (§17.9). A follow-up the same day found that current code can still put an assessment on a merged host, through single entries of a merge's rollback (RB-019), and that rolling back a restore changes nothing (RB-020); both belong to Revisions and Entities and are open. Another session's cross-owner plan already holds most of the repair of RB-019, adopted and built in the main checkout; what it leaves, with RB-020, is drafted in the Revisions tracker §16 and not decided. The owner then handed its two behaviour gaps to that session; one cleanup gap stays in the Revisions tracker. That work, everything since the landing, is one commit on branch `claude/assessments-remediation`, made on the owner's "commit this work on the branch" and replayed on 2026-12-28 UTC onto `main@7ba097344` after `main` had moved four commits. It is not on `main` and not pushed. The paragraphs below are Session A's planning posture of 2026-12-21 and are kept as written.
 
 **Planning only.** The target is `internal/modules/assessments`. Its last path component already normalizes to the safe lowercase kebab-case label `assessments`. The sole authorized write is `docs/handoffs/assessments-module-refactor-tracker.md` (this file). It was absent at first inspection. **Implementation requires a later authorized task**, including any characterization tests, changes to contracts or routing, or owner corrections.
 
@@ -242,7 +242,7 @@ No route, view ID, selector, database migration or generator change is planned f
 
 ## 9. Top-Level Work Tracker
 
-For T-001 to T-009, DONE denotes a planning artifact only and implies no implementation or baseline test result. Rows T-010 to T-020 were executed in the remediation session of §13; their evidence is the §13.6 record. Rows T-021 to T-031 are the plan of §14, and rows T-032 onward are the draft plan of §15; each row's status says whether it has run.
+For T-001 to T-009, DONE denotes a planning artifact only and implies no implementation or baseline test result. Rows T-010 to T-020 were executed in the remediation session of §13; their evidence is the §13.6 record. Rows T-021 to T-031 are the plan of §14, rows T-032 to T-036 are the plan of §15, and rows T-037 onward are the plan of §16; each row's status says whether it has run.
 
 | ID | Work item | Workstream | Status | Depends on | Evidence or artifact | Exit condition |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -282,6 +282,13 @@ For T-001 to T-009, DONE denotes a planning artifact only and implies no impleme
 | T-034 | A merge carries every assessment of the loser | A3-2 | DONE (A3-2) | T-032, T-033, RB-014 | G-17; §15.9 | G-17 criteria met, or the stop condition of §15.6 recorded |
 | T-035 | Owner README for the two rules | A3-3 | DONE (A3-3) | T-033, T-034 | §15.9 | Exit criteria of A3-3 in §15.6 |
 | T-036 | Validate and hand off | A3-4 | DONE (A3-4) | T-033 to T-035 | §15.9 | Exit criteria of A3-4 in §15.6 |
+| T-037 | Import refuses an assessment on a merged subject | A4-1 | DONE (A4-1) | T-034, RB-015 | G-18 as restated in §16.4; §16.9 | G-18 criteria met, or the stop condition of §16.6 recorded |
+| T-038 | Validate and hand off | A4-2 | DONE (A4-2) | T-037 | §16.9 | Exit criteria of A4-2 in §16.6 |
+| T-039 | Measure the stray rows and probe the existing routes | A5-0 | DONE (A5-0). The count on a real database is not needed: RB-017 | RB-017, the owner's go-ahead | G-19 in §17.4; §17.9 | Exit criteria of A5-0 in §17.6 |
+| T-040 | Repair by hand, if the probes allow it | A5-1 | NOT NEEDED: RB-016 closed with no repair | T-039 | §17.6; §17.9 | Exit criteria of A5-1 in §17.6 |
+| T-041 | Facts and unit for the recorded repair, if needed | A5-2 | NOT NEEDED: RB-016 closed with no repair | T-039, RB-018 | §17.5; §17.9 | Exit criteria of A5-2 in §17.6 |
+| T-042 | Build the recorded repair, if adopted | A5-3 | NOT NEEDED: RB-016 closed with no repair | T-041 | G-19 in §17.4; §17.9 | Exit criteria of A5-3 in §17.6 |
+| T-043 | Validate and hand off | A5-4 | DONE (A5-4) | T-039 | §17.9 | Exit criteria of A5-4 in §17.6 |
 
 ## 10. Session Handoff Log
 
@@ -373,6 +380,17 @@ Session C, Claude, 2026-12-27 UTC, in the same worktree, after Session B's hando
 | 22:45–22:57 | Claude C | A3-4 done; §15 handed off | Touched: this tracker | `deadcode`, two scratch scans, `make frontend-fallow-static`, `make test-affected` (four sizings), `make test-slice AFFECTED=check`, seven owner slices, `make check`, `make lint-markdown`; `git merge-file` on scratch copies of four files | 1,324 affected row results, 50 `ci`-only rows and 2,088 `check` rows pass; the trial merge with `main` has three conflicts in two files | RB-015 is the owner's; committing and merging are the owner's | None in this plan |
 | 23:05–23:39 | Claude C | The work is one commit on top of `main`; `main` is not moved | Touched: this tracker; the browser history test and Appendix J where the replays conflicted; the generated render index | A commit and two replays onto `main`; `make bootstrap` (two parts); `make generate`; two validation chains, the second ending in `make check`; one row on a detached checkout of `main`; `make lint-markdown` | On the final tree 1,325 affected row results, 92 `ci`-only rows and 2,097 `check` rows pass. One `ci`-only row fails on `main` with and without this commit | The fast-forward of `main` in the main checkout is the owner's | The owner lands the commit |
 | 23:41–23:43 | Claude C | `main` is at the commit of the three efforts | Touched: this tracker. In the main checkout: the old untracked copy of this tracker, moved out of the repository | The session left its worktree; `git merge --ff-only --no-autostash` in the main checkout, twice (the commit, then this note); byte, tree and patch-identity comparisons; `make lint-markdown` in the worktree | `main` at `c3e983a8f` with the validated tree; the other thread's pending file unchanged | None | None in this plan |
+| 12-27 23:53–12-28 00:05 | Claude C | RB-015: unit AS-10 drafted in §16, proposed and not adopted | Read: Core 01 REQ-01-691 (the Assessments part), REQ-01-425, and parts of REQ-01-639, REQ-01-640 and REQ-01-642; Core 02 REQ-02-066 and REQ-02-083; the owner's bundle import, the import coordinator's apply loop, the bundle catalog and the Entities merged-record read. Touched: this tracker | Reads and searches; one draft-check script; `make lint-markdown` in the worktree | §16 written: eleven findings, six options, unit AS-10 in three parts, two workstreams. Nothing was run against the product | RB-015 (adopt AS-10), RB-016 (D-12 with it) | A4-1, once the owner adopts AS-10 |
+| 12-28 00:09–00:38 | Claude C | A4-1 done: AS-10 adopted and applied, import refuses an assessment on a merged subject | Touched: the owner's bundle provider (two files), its port constructor, the port test and the constructor test, a new adapter file in the Assessments assembly, one line of the portability assembly's catalog, the owner README, Core 01, Appendix J and this tracker | `make test-slice` by row and by affected segment, `make lint CHECK=backend-boundary`, `make generate`, `make lint-markdown`; four mutation runs; one unit-application script with its undo comparison | Red on the unchanged provider, green after; 913 affected `check` rows pass on the final tree, 47 of Incident Bundles among them; lint counts unchanged. A host reset at about 00:17 cut one run off (§16.9) | RB-016 | A4-2, on the owner's go-ahead |
+| 12-28 00:53–01:02 | Claude C | A4-2 done: the import refusal validated, handoff written | Touched: this tracker | `make test-affected` in both forms; four `make test-slice` runs by owner for 16 chosen `ci`-only rows; one `make check`; `make lint-markdown` | 16 rows pass; `make check` passes with 2,097 rows; lint counts unchanged. Each run waited for another session's harness run on the host to end | RB-016 | The owner's: commit and landing, RB-016, the stranded run's cleanup |
+| 12-28 01:04–01:10 | Claude C | §17 drafted: a repair for RB-016, gated by a count of the affected rows | Touched: this tracker. Read: Revisions rollback currentness and row apply, the Revisions bundle import checks, the merge change-set calls, this owner's merge effects, the operator command registry, four table definitions | `make lint-markdown` | Nothing run against the product; every finding of §17.2 is a reading | RB-016, RB-017 | The owner's: start A5-0, or answer RB-016 without a count |
+| 12-28 01:12–01:21 | Claude C | A5-0 done on fixtures: the existing repair routes probed, the count on a real database not run | Touched: this tracker. Temporarily, and restored byte for byte: `merge_effects.go`, `rollback_query_selectors.go`, `integration_test.go`, and a helper file in the Revisions test package | Three `make test-slice` runs of one Revisions row with the probe (`a50-probe`, `a50-probe2`, `a50-probe4`); `make lint-markdown` | Two origins repair by hand, one has none; a data-only update is undone by one rollback; the hand repair of one origin can itself be rolled back | RB-016, RB-017, RB-019, RB-020 | The owner's: the count (RB-017), then RB-016 |
+| 12-28 01:24 | Claude C | §17 closed: no database holds data that matters, so RB-016 is closed with no repair | Touched: this tracker | `make lint-markdown` | RB-016, RB-017 and RB-018 settled; A5-1 to A5-3 not needed | RB-019, RB-020 | The owner's: commit and landing of the work since the last landing |
+| 12-28 01:26–01:31 | Claude C | RB-019 and RB-020 examined on fixtures: both are real and neither is specific to this owner | Touched: this tracker. Temporarily, and restored byte for byte: `integration_test.go` and a helper file in the Revisions test package | Two `make test-slice` runs of one Revisions row with the probe (`rb19-probe`, `rb19-probe2`); `make lint-markdown` | Current code puts an assessment on a merged host in three requests; rolling back a restore is a no-op for an assessment and a host | RB-019, RB-020 | The owner's: whether to plan the repair in Revisions and Entities |
+| 12-28 01:45–02:14 | Claude C | The repair plan is drafted in the Revisions tracker §16, reduced to what another session's cross-owner plan does not already cover | Touched: this tracker and the Revisions tracker. Read without writing, in the main checkout: the cross-owner tracker and its uncommitted Revisions code. Temporarily, and restored byte for byte: `integration_test.go`, a helper file in the Revisions test package and one line of the Entities collection provider | Three more `make test-slice` runs of the same Revisions row with a probe (`rv-probe-a`, `rv-probe-b`, `rv-probe-c`); `make lint-markdown` | The cause of RB-019 is proven. Most of its repair is already adopted and built by the other session. Left: a merge's rollback can be redone, and rolling back a restore changes nothing | RB-019, RB-020 | The owner's: the decisions of the Revisions tracker §16.6 |
+| 12-28 02:17 | Claude C | The owner handed the two behaviour gaps of the Revisions tracker §16 to the session that executes the cross-owner plan | Touched: this tracker and the Revisions tracker | `make lint-markdown` | The hand-over is recorded in both trackers and that session was told by message | RB-019, RB-020 | That session's: take G-24 and G-25 into its plan |
+| 12-28 02:20 | Claude C | Everything since the landing is committed on the branch, on the owner's "commit this work on the branch" | Touched: this tracker and the Revisions tracker (status lines) | `make lint-markdown`; no product check was rerun, the code is as A4-2 validated it | One commit on `claude/assessments-remediation`, on top of `main@a95e59b84`: the import refusal with unit AS-10, §16 and §17 of this tracker, and §16 of the Revisions tracker | RB-019, RB-020 | The owner's: when to bring the branch to `main`, where another session holds uncommitted edits to Core 01 and Appendix J |
+| 12-28 03:24–03:38 | Claude C | Replayed the commit onto `main@7ba097344` after `main` had moved four commits (another thread's font work), on the owner's question "Can you patch the spec files to make the rest work on a fast-forward?" | Touched: `docs/spec/J_adoption_records.md` (a conflict, both sides append: `main`'s records and rows first, then the AS-10 record and row) and this tracker (status lines). Read without writing, in the main checkout: the pending versions of four of the commit's files and the pending Go files | `make lint-markdown`; `make test-slice AFFECTED=check` over the commit's 12 paths (run `ff-affected`: 913 row results and 196 units, 35 of them run fresh, none failed); for iteration only and not through Make, `go vet ./internal/... ./cmd/...` through a build overlay that holds the main checkout's 57 pending and 2 deleted Go files, once without and once with this commit, both clean | The commit sits on `main`'s tip with the identical change outside Appendix J. The main checkout holds pending edits of other sessions on four of its files (Core 01, Appendix J, the owner README and `assembly_constructor_test.go`), not two. A merged version of each is built in the scratchpad and proven to be the pending file plus exactly this commit's change, and the landing is rehearsed on a throwaway repository. Nothing was written in the main checkout | RB-019, RB-020 | The owner's: whether this session leaves the worktree and lands the commit |
 
 ## 11. Open Questions and Blockers
 
@@ -394,7 +412,12 @@ All implementation is outside Session A. The following gates affect only the nam
 | RB-012 | Adopt unit AS-7 of §14.3, which states what restoration does with `created_at`, `updated_at` and the deletion pair, and with it remove the two deletion assignments from the restore statement? | The source row's clocks reach an exported bundle. Today the statement clears the deletion pair, which by reading changes nothing | The owner's adoption by name, and the go-ahead for the code step | ANSWERED 2026-12-27: "Both units", given to the question which of the two drafted units to apply. Applied to Core 02 REQ-02-265; the two deletion assignments are removed from the restore statement (§14.7). |
 | RB-013 | Should an Assessment stop offering whole-row restore (unit AS-8 of §15.5)? The question was opened on 2026-12-27 as what an inverse does when it would leave an active assessment on a merged-away subject; this is its first route, and RB-014 is its second | A whole-row restore of an assessment to a revision from before a merge answers 200 and leaves it active on the merged host (reproduced, §14.7). An assessment's semantic fields are append-only, so that restore can only undo one assessment's part of a merge, which the single-entry route refuses with `entry_requires_change_set` (§15.2, F25). A refusal placed in the rollback provider would refuse the merge's own rollback (F26) | The owner's adoption of AS-8 by name, or the choice of option A1 or A2 of §15.3. A3-0 settled where the declaration lives (D-11: the owner's record contribution, no contract file), found one browser test and no Go test that restores an assessment to a revision, and corrected one phrase of the unit (§15.9) | ANSWERED 2026-12-27. The owner's instruction "Do step 1, then stop: A3-1: adopt AS-8; an Assessment offers no whole-row restore", given to the question "Adopt unit AS-8 and start A3-1, removing whole-row restore for assessments?", adopts AS-8 in the words that question's message showed. A3-1 applied it the same day (§15.9). RB-014 is the second route; it was answered the same day. |
 | RB-014 | For restore from deletion: adopt unit AS-9 (a merge carries the loser's soft-deleted assessments too) or unit AS-9b (the restore is blocked while the subject is merged)? | Restoring an assessment that was deleted before a merge answers 200 and leaves it active on the merged host (reproduced, §14.7). The merge repoints active assessments only, and the restore checks nothing (§15.2, F24) | The owner's adoption of one unit by name. AS-9 changes three adopted sentences (Core 02 REQ-02-066, Core 01 REQ-01-191, Core 04 AC-186) and adds one paragraph; A3-0 showed by a run that the merge and its rollback handle a soft-deleted assessment with the two filters lifted and nothing else changed, and that AS-9 without AS-8 widens the first route (§15.9) | ANSWERED 2026-12-27. The owner's instruction "Do step 2, then stop: A3-2: adopt AS-9; a merge carries every assessment of the loser", given to the question "Adopt unit AS-9 and start A3-2, so a merge also repoints the loser's soft-deleted assessments?", adopts AS-9 in the words that question's message showed. A3-2 applied it the same day (§15.9). AS-9b is not adopted. RB-015 is open. |
-| RB-015 | Should bundle import refuse a live assessment whose subject is a merged entity? | The import scope check asks only whether the subject is a record of the incident and of the declared type (§15.2, F29), so a bundle can carry the state that the two routes above produce. Read, not run | The owner's decision, then a unit for Core 01 REQ-01-691, which is not drafted | OPEN. Recorded 2026-12-27. To decide after A3-1 and A3-2. |
+| RB-015 | Should bundle import refuse an assessment whose subject is a merged entity? Since 2026-12-28 the question is: adopt unit AS-10 of §16.5, which refuses every such row, soft-deleted or not (D-14)? | The import scope check asks only whether the subject is a record of the incident and of the declared type (§15.2, F29), so a bundle can carry the state that the two routes above produced. The imported entities are in the transaction when the Assessments port applies, the Entities read exists, and Core 01 REQ-01-425 promises round-trip transfer (§16.2, F32 to F42). Read, not run | The owner's adoption of AS-10 by name, or the decision to keep admitting the state | ANSWERED 2026-12-28 UTC. The owner's answer "Adopt AS-10", given to the question "Adopt unit AS-10 and start A4-1, the import refusal?", adopts AS-10 in the words that question's message showed (confirmed against the session transcript). A4-1 applied it the same day (§16.9). RB-016 is open. |
+| RB-016 | With AS-10 adopted, does D-12 stand: no repair of assessments that a merge made before A3-2 left on a losing entity? | The export of an incident that holds such a row is refused by AS-10 (F40). §17.2 corrects two things this row said on 2026-12-28: a data-only migration would not hold (F46), and rolling a merge back is refused when the merge has later changes (F47) | The owner's decision, after the count of A5-0 | CLOSED 2026-12-28 UTC with no repair (R-0), under D-20. The owner, asked to run the count: "I don't have a development database. I'm unclear what you mean. If one exists, it's just detritus from another thread." No database holds data that matters, so no stray row exists to repair. D-12 stands. |
+| RB-017 | Which databases matter for the count of stray rows, and who runs it on them? | Without a count the choice among no repair, repair by hand and a recorded repair is made blind | The owner names the databases, and runs the query of §17.5 or tells me to run it read-only | ANSWERED 2026-12-28 UTC: none. The owner's words are in RB-016. The count was not run on any real database and is not needed. |
+| RB-018 | Only if the recorded repair is built: who is the actor of its change set? | `change_sets.actor_user_id` is not null, and an operator verb has no session user | The owner's decision | CLOSED 2026-12-28 UTC: the recorded repair is not built. |
+| RB-019 | Should an inverse be able to put an assessment on a merged entity at all? | A5-0 showed one such route: rolling back the hand repair of a row that an old whole-row restore had moved (F53). Option A1 of §15.3 would close it and was not chosen | The owner's decision; A1 is a Revisions capability and needs its own unit | OPEN, and wider than recorded. On 2026-12-28 UTC two routes on current code, with no old history, put an assessment on a merged host (F56, F57 in §17.9). The cause is not in this owner: entries of a merge's rollback can be rolled back one at a time. Recommendation: repair it in Revisions and Entities; the "no action" of earlier the same day is withdrawn. **Planned elsewhere, 2026-12-28 UTC.** The single-entry and whole-row routes are gap G-6 of another session's plan, `docs/handoffs/cross-owner-residual-gaps-tracker.md` in the main checkout, with its unit EN-1 adopted there and its fix built and uncommitted. What that plan leaves, the redo of a merge's rollback, is drafted as G-24 in the [Revisions tracker](revisions-module-refactor-tracker.md) §16. **Handed over the same day:** the owner gave G-24 to the session that executes the cross-owner plan. |
+| RB-020 | What should rolling back the restore of an assessment do? | Today it answers 200 and changes only the row version (F54) | The owner's decision, after a reading of Core 02 on rollback and deletion state | OPEN, and not specific to assessments. Run on 2026-12-28 UTC for an assessment and a host: the rollback answers 200, the record stays live, the row version advances and a history item is added (F60 in §17.9). Recommendation: a decision of the Revisions owner; offer no rollback on a restore entry, or have it delete again. **Planned, 2026-12-28 UTC:** drafted as G-25 in the [Revisions tracker](revisions-module-refactor-tracker.md) §16, with the recommendation to offer none. **Handed over the same day:** the owner gave G-25 to the session that executes the cross-owner plan. |
 
 ## 12. Binary Completion Criteria
 
@@ -1205,7 +1228,7 @@ Gaps continue the numbering of §14.3.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | G-16 (F23, F25, F26) | Option A0. The Assessments record contribution declares that the record type has no whole-row restore (D-11), and Revisions answers from that declaration in the one function that history and the route share, after it has found the addressed revision. The sentence of AS-6 loses "including whole-row restore". | Specification (AS-8), implementation (Revisions catalog and the owner's declaration), tests (Go and one browser test), documentation (owner README). | F25: for an append-only record the route can only undo one record's part of a merge, which the single-entry route already refuses. Removing it needs no guard; keeping it needs a hook, a lock and an order (F26). | One fewer route into the subject. The owner's rollback provider serves whole change sets only, whose inputs the later-change checks guard. Append-only holds against history as well as against edits. | An assessment's history no longer offers "restore this version", and `revision_no` leaves its items. A client that sent `row_restore` for an assessment gets 409 `target_not_reversible`. The web client builds the action and the "Revision" label from the item and tolerates their absence (read, not run), so it needs no change. No stored data changes. No migration. | F23 stays: any reviewer can detach an assessment from the survivor with one request, and the same route can move a judgment through imported history if import admits differing revisions (not examined). | A Revisions row shows that no item of an assessment's history carries `row_restore` or `revision_no`, and that the request answers 409 `rollback_precondition_failed` with `target_not_reversible` and changes nothing; it fails on the baseline. A request that names no retained revision still answers 404 `rollback_target_not_found`. A host's history still offers the action. The merge rollback row passes unchanged. The browser test of F30 passes in its new form. `make lint CHECK=backend-boundary` passes. |
 | G-17 (F24) | Option B1. `LoadProtectedRecordIDsTx` and `RepointTx` select every assessment whose subject is the loser. Nothing else in the merge changes: the protected-set comparison, the two snapshots and the mutation are per record already. | Specification (AS-9), implementation (two statements in the owner), tests. | The merge moves what names the loser. A tombstone that can be restored names it too. With it carried, the restore has nothing to check, and a concurrent restore and merge serialize on the assessment's own row (read, not run). | "No assessment names a merged entity" is true of the table after every merge and is one query. The restore route stays free of owner rules. | A merge locks and rewrites the loser's soft-deleted assessments and records one mutation for each, so its change set and its rollback grow by them. The response's `merge_summary.repointed_assessment_count` counts them too (run `rb014-probe`: 2 for one active and one soft-deleted), and the web merge receipt shows that number as "Assessments repointed". A later delete or restore of such an assessment then blocks the merge's rollback, as Core 04 AC-412 has a later change to any dependent target do (run: 409 `dependent_later_changes`). Rows left on a loser by earlier merges are not touched (D-12). No migration. | F24 stays: restoring an old tombstone puts an active assessment on a host that ordinary views no longer list. | An Entities or Revisions row merges a loser that has an active and a soft-deleted assessment: both name the survivor, the second is still soft-deleted, and the change set holds a mutation for each; it fails on the baseline. Restoring the second leaves it active on the survivor. The merge's rollback returns both to the loser and leaves the second soft-deleted. A count of assessments whose subject is a merged entity is zero after the merge. |
-| G-18 (F29) | None planned. RB-015 asks whether import should refuse the state. | Specification and implementation, if decided. | The writers are fixed first. An import rule changes what Core 01 REQ-01-691 admits and would refuse bundles written by a deployment where F23 or F24 occurred. | As decided. | As decided. | A bundle remains a way to bring the state in. | As decided. |
+| G-18 (F29) | None planned in §15. RB-015 asks whether import should refuse the state; §16 drafts the unit and restates this gap with a plan. | Specification and implementation, if decided. | The writers are fixed first. An import rule changes what Core 01 REQ-01-691 admits and would refuse bundles written by a deployment where F23 or F24 occurred. | As decided. | As decided. | A bundle remains a way to bring the state in. | As decided. |
 
 ### 15.5 Decisions and proposed units
 
@@ -1225,7 +1248,7 @@ Gaps continue the numbering of §14.3.
 | --- | --- | --- | --- |
 | RB-013 | For whole-row restore: adopt unit AS-8 (option A0)? | Adopt it. Answered on 2026-12-27: adopted, and applied in A3-1. | F23 stays, or the owner names A1 or A2, which are then drafted. |
 | RB-014 | For restore from deletion: adopt unit AS-9 (option B1), or AS-9b (option B2)? | AS-9, with or after AS-8. A3-0 confirmed its entry facts by a run and found that AS-9 alone widens the first route (§15.9). Answered on 2026-12-27: AS-9 adopted, and applied in A3-2. | F24 stays. |
-| RB-015 | Should bundle import refuse a live assessment whose subject is a merged entity? | Decide after A3-1 and A3-2. A unit is not drafted. | Import keeps admitting it, and the limit is recorded. |
+| RB-015 | Should bundle import refuse a live assessment whose subject is a merged entity? | Decide after A3-1 and A3-2. Unit AS-10 was drafted afterwards in §16.5. Answered on 2026-12-28: AS-10 adopted, and applied in A4-1. | Import keeps admitting it, and the limit is recorded. |
 
 **Unit AS-8 (adopted on 2026-12-27 and applied in A3-1).** Core 02 REQ-02-265, the paragraph on Assessment rows. Option A0. Each "Now" below is the text from before the adoption, and each "Proposed" is the adopted text.
 
@@ -1770,3 +1793,559 @@ No HTTP shape, OpenAPI document, bundle member, error code or receipt format cha
 - **Not run.** No Make target ran in the main checkout. `make ci` and `make release-check` were not run on the landed tree. Nothing was pushed.
 - **This note** is a second commit that changes this tracker only. It was written and linted in the worktree and fast-forwarded into `main` in the same way.
 - **Left as it is.** RB-015 is open. The `ci`-only row of the Timeline evidence panel fails on `main` with and without this work (combination record). The worktree `.claude/worktrees/assessments-remediation` and its branch are merged and still on disk; removing them is the owner's.
+
+## 16. Draft Unit for RB-015: Bundle Import and a Merged Subject
+
+**Status, 2026-12-28 UTC.** The owner asked for the draft with "Draft it", in reply to the question "Draft a unit in the tracker that has bundle import refuse an assessment on a merged subject?". The owner then adopted unit AS-10 of §16.5 with "Adopt AS-10", and A4-1 applied it the same day, and A4-2 validated the result and wrote the handoff (§16.9). RB-016 is open. §16.1 to §16.8 are kept as drafted, apart from the answer in the question table and the heading of the unit.
+
+### 16.1 Baseline and method
+
+- **Base.** `main@82bec801c`, the worktree clean.
+- **Read whole.** The Assessments part of Core 01 REQ-01-691 with its trailer, and its four criteria (Core 04 AC-496, AC-498, AC-501, AC-503). Core 01 REQ-01-425 with AC-165 and AC-488. Core 02 REQ-02-066 and REQ-02-083. The 14 families of `contracts/incident-bundles/source_catalog.json` with their dependencies.
+- **Read in part.** Core 01 REQ-01-639 (the source-port table and the catalog rules), REQ-01-640 (the catalog table and the table of invariant meanings), REQ-01-642 and the two `reason_code` tables of §3.3.6.2 that hold `source_family_invalid`. Core 02 REQ-02-170, REQ-02-273 and the Assessment paragraph of REQ-02-265. In the owner: `internal/providers/incidentbundle/import.go` (Apply and Validate), `source_port.go`, `portability.go`, and the port test where it seeds subjects and asserts the apply-time refusal. Elsewhere: the Apply and Validate loop of `incidentbundles/import_apply.go`, the public details in `incidentbundles/job_outcome.go`, the two Entities reads of `hostidentity/timeline_port.go`, `assessmentassembly/adapters.go` and `record_scope.go`, and the wiring in `incidentportabilityassembly/catalog.go`.
+- **Searched only.** Core 01's bundle requirements for the word "merged". The appendices, `docs/domain.md`, `docs/design.md` and the guides for a restatement of the assessment import rule. The repository for the failure name `assessments.subject_type_scope`. Every owner's export code for a declared invariant failure. Committed files for a bundle member or bundle archive that holds assessment rows.
+- **Not run.** Nothing. Every finding of §16.2 is a reading.
+
+### 16.2 Findings
+
+Findings continue the numbering of §15.2.
+
+| Finding | Evidence | Consequence |
+| --- | --- | --- |
+| F32. Import creates a new incident and nothing else | `import_apply.go` answers an existing incident identifier with `duplicate_incident_id` before any source port runs (Core 04 AC-166). | The state can arrive only in a bundle's own bytes: an assessment row whose subject is a Host or Identity row of the same bundle with state `merged`. |
+| F33. The imported entities are in the transaction when the Assessments port applies | `import_apply.go` runs every port's Apply and then every port's Validate, both in the order of the prepared ports, which is the catalog's recorded topological order (`import_prepare.go`, `sourceport.go`). In the catalog's dependencies `entities` precedes `assessments` through `indicators`, `artifacts`, `tasks_decisions` and `evidence`. Core 01 REQ-01-639 has the catalog "record one FK-safe topological order". | A check on the subject's entity state can run in the Assessments Apply, where the scope check already runs, and again in Validate. |
+| F34. The read the check needs exists | `hostidentity.SourceFacts.MergedRecordIDsTx` reports which records of an incident are a Host or Identity in state `merged`, for a batch of identifiers. Links and Evidence each declare it as a one-method port, and the Assessments assembly already calls it for support references (`adapters.go`). | No new Entities capability and no SQL on Entities tables in the owner. |
+| F35. Cross-family invariants belong to Validate as well | The source-port table of REQ-01-639 has Validate prove "aggregate, cross-row, and declared cross-family invariants before publication". REQ-01-691 already has Validate "recheck envelope/subject scope". | The rule is stated for both phases (parts 1 and 2 of AS-10). |
+| F36. What a client reads on the refusal | Core 01 REQ-01-642: `incident_bundle_import_rejected` with `reason_code='source_family_invalid'`, `source_family_id` and `invariant_id`. `job_outcome.go` builds exactly those details. The web client holds no copy of the invariant name (searched). | With the failure name reused, no error code, reason code, OpenAPI document or client text changes. |
+| F37. One failure name already covers every subject refusal | `assessments.subject_type_scope` is selected in Prepare for a wrong incident, a subject type other than `host` or `identity` and a subject equal to the row's own record, and in Apply for a missing subject, a subject of another incident and a subject of another type (port test). The name lives in the catalog file, the catalog table of REQ-01-640, the descriptor and twice in REQ-01-691. | A merged subject is one more subject refusal under the same name (D-15). |
+| F38. No criterion and no other family restates or shares the rule | AC-496, AC-498, AC-501 and AC-503 state catalog, fail-closed, persistence and ordering rules for every family. From the bundle chapter of Core 01 to the end of the document, "merged" names entity state only in the member lists and the lineage invariant of Entities; it occurs once more in another sense, for Indicator observations. | AS-10 changes no trailer. It would be the first import rule on a reference to a merged entity; links, tags and mentions have none (§16.7). |
+| F39. Import may not repair the row | The opening of REQ-01-691: "Import MUST NOT default, coerce, normalize, skip, merge or repair source values." | Moving the row to the survivor on import is excluded by adopted text. |
+| F40. Export checks no subject, and round-trip transfer is promised | `portability.go` selects every assessment row of the incident and raises no failure. §3.3.6.2 defines `source_family_invalid` for export too, and one owner's export uses it on stored state today (committed sources, for a row over the line bound); no other export function does (searched). REQ-01-425 requires "full-fidelity administrative round-trip transfer of authoritative incident source state"; AC-165 and AC-488 state it for an export imported into an empty deployment. | An incident that still holds a row from before A3-1 or A3-2 exports a bundle that AS-10 refuses. A deployment that ran only the landed code holds no such row (REQ-02-066 as AS-9 left it). |
+| F41. The owner's port test seeds subjects as envelopes only | `incident_bundle_source_port_test.go` inserts `records` rows of type `host` and no typed Host row. | A rule worded as "not in state `merged`" leaves these fixtures valid. A rule worded as "in `stub` or `canonical` state" would have the Assessments port prove that a typed row exists, which REQ-01-640 gives to Records: "every subtype-required envelope has exactly its admitted owner row". |
+| F42. No committed fixture holds the state | No tracked file is a `compromise_assessments.ndjson` member, and the tracked archives are documentation and time-zone data. Bundles in tests are built in code or by export. | No fixture has to change. Tests that export and import an incident with a merge were not listed; A4-1 lists them first. |
+
+**Which inputs reach the refusal.** (1) The export of an incident where a merge made before A3-2 left a soft-deleted assessment on the losing entity, restored since or not, or where a whole-row restore made before A3-1 put an assessment back on it. (2) A bundle that the product did not write. On 2026-12-06 the owner said that no backups existed yet; whether any deployment holds an incident with such a merge is not known from the repository.
+
+### 16.3 Options
+
+| Option | What it does | Specification | Code | Assessment |
+| --- | --- | --- | --- | --- |
+| I-A. Refuse, under the existing failure name | Apply refuses every assessment row, soft-deleted or not, whose subject is a Host or Identity in state `merged`, before the first assessment write. Validate rechecks it. The import fails as a whole with `source_family_invalid` and `assessments.subject_type_scope`. | Unit AS-10: two sentences of REQ-01-691 and one table cell of REQ-01-640. | The owner declares a one-method port for the merged-record read (F34) and takes it in its source-port constructor; the portability assembly passes the Entities facts. One read for each scope window in Apply, and one pass in Validate. | Recommended. The state has no writer left in the product, so the bundle boundary states the same rule as REQ-02-066 and REQ-02-083, and "no assessment names a merged entity" holds for imported incidents too. |
+| I-B. Refuse, under a new invariant name | As I-A, with a name of its own, so that a client can tell a merged subject from a missing one. | Not drafted. It adds a name to the catalog table of REQ-01-640 and to the phase lists of REQ-01-691. | As I-A, plus the catalog file and the descriptor. | Not recommended. F37: the existing name already covers six different refusals, and nothing reads the name to choose an action. |
+| I-C. Admit, as today | Import copies the row. | None. | None. | Keeps the transfer of F40 for every stored state. The rule of REQ-02-066 then holds only for incidents that were never imported, and the clause withheld from AS-6 has one more input. |
+| I-D. Refuse live rows only | The question as it was first recorded. | Not drafted. | As I-A with a filter. | Rejected. A soft-deleted assessment on a merged subject is imported, and restoring it gives the live state (read: the restore validates no subject, F24). AS-9 took the same word out of the merge for the same reason. |
+| I-E. Move the row to the survivor on import | Import writes `merged_into_record_id` as the subject. | Excluded by F39. | — | Rejected. The row would also disagree with the bundle's own history, and the imported merge's rollback could not return it. |
+| I-F. Refuse at export as well | The source deployment fails the export and names the invariant. | Not drafted. | The owner's export would read Entities state. | Not planned. Only rows from before A3-1 and A3-2 would reach it, so it would guard a state that has no writer left, and it would state the rule in a second place. The committed-sources export shows that an export can refuse stored state (F40), so the owner can ask for it. |
+
+### 16.4 Gap register
+
+| Gap | Remediation | Area | Rationale | Long-term benefit | Compatibility and migration impact | Risk if left unresolved | Validation criteria |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| G-18 (F29, F32 to F42), restated from §15.4 | Option I-A, if the owner adopts AS-10. The Assessments source port refuses a row whose subject is in state `merged`, in Apply before the first write and again in Validate, through a port that the Entities read serves. | Specification (AS-10), implementation (the owner's port and source-port constructor, one wiring line in the portability assembly), tests, documentation (owner README). | The three other writers of a subject are settled (creation, merge, rollback). Import is the last route by which an assessment can name a merged entity, and it admits the state for soft-deleted rows that a later restore makes live. | One statement of the subject rule holds for every incident in a deployment, imported or not. Later work on reads, constraints or the clause withheld from AS-6 can rely on it. | A bundle whose assessment names a merged entity is refused as a whole, with `source_family_invalid` and the existing invariant name. No error code, OpenAPI document, catalog file or stored row changes, and no migration. An incident that holds such a row from before A3-1 or A3-2 can no longer be transferred until the row is gone (RB-016). | A bundle stays a way to bring the state in, by a pre-change export or by hand. | Both refusals (a live row and a soft-deleted row on a merged subject) fail on the unchanged code and pass after the change, each with zero assessment rows written and the named invariant. Rows on `stub`, `canonical` and soft-deleted subjects are admitted as before. Validate refuses a subject that is merged after Apply. Three mutation runs fail the intended assertions: the Apply check removed, the Validate recheck removed, the check narrowed to live rows. The Incident Bundles rows that export and import an incident pass unchanged. `make lint CHECK=backend-boundary` passes, `make generate` changes nothing, and the trace counts of `make lint-markdown` are unchanged. |
+
+### 16.5 Decisions and the proposed unit
+
+**Decisions I took within adopted text.**
+
+| ID | Decision | Reason |
+| --- | --- | --- |
+| D-14 | The unit covers every assessment row, soft-deleted or not. The question was recorded for a live assessment. | Option I-D: the soft-deleted row is the route that stays open. REQ-02-066 as AS-9 left it speaks of every Assessment of the incident. |
+| D-15 | The failure name is reused, and no words are drafted for a new one. | F37. A new name is option I-B and is the owner's to ask for. |
+| D-16 | The merged-state fact reaches the owner through a port of its own, in the shape Links and Evidence already declare. `recordscope.Scope` gains no member. | F34. The rollback provider reads the same scopes and must not judge merged state, because a merge's own rollback restores assessments while the loser is still `merged` (F26). |
+| D-17 | The rule is worded as "not in state `merged`". | F41. The existence of the typed row is proven by another family. Core 02 REQ-02-273 uses the phrase "in state `merged`" for a link endpoint. |
+| D-18 | No change to the catalog's dependencies. | The Assessments family names `evidence` alone and follows `entities` through it (F33); its port already reads Records facts under that declaration. |
+
+**Owner questions.** They are also in §11.
+
+| ID | Question | Recommendation | If declined |
+| --- | --- | --- | --- |
+| RB-015 | Adopt unit AS-10, so that bundle import refuses every assessment row whose subject is a merged entity? | Adopt it, all three parts. Answered on 2026-12-28: adopted, and applied in A4-1 (§16.9). | Import keeps admitting the state (option I-C). G-18 closes as decided, and the limit is recorded in the owner README. |
+| RB-016 | With AS-10, does D-12 stand: no repair of assessments that a merge made before A3-2 left on a losing entity? | Let it stand. The only repair in the product that I can see is to roll such a merge back and make it again; whether that rollback is still accepted for an incident in this state was not read or run. | A repair is a data-only migration, which needs its own authorization, and a rule for what the repaired merge's rollback does with the rows it never recorded (the reason of D-12). |
+
+**Unit AS-10 (adopted on 2026-12-28 UTC and applied in A4-1).** Option I-A. Three parts, adopted together. Each "Now" below is the text from before the adoption, and each "Proposed" is the adopted text. Parts 1 and 2 belong together; part 3 keeps the table of invariant meanings in step with them.
+
+Part 1. Core 01 REQ-01-691, the paragraph on Apply. Now, its first three sentences:
+
+> Apply MUST first prove for every row that its envelope is a same-incident `assessment` and its subject is a same-incident record of its declared Host or Identity type. Deleted envelopes and subjects remain admissible historical records. Any failure selects `assessments.subject_type_scope` before the first Assessment write.
+
+Proposed:
+
+> Apply MUST first prove for every row that its envelope is a same-incident `assessment` and its subject is a same-incident record of its declared Host or Identity type, not in state `merged`. Deleted envelopes and subjects remain admissible historical records. A subject in state `merged` is admissible for no row, soft-deleted or not, because Core 02 REQ-02-066 leaves no Assessment on the losing entity of a merge. Any failure selects `assessments.subject_type_scope` before the first Assessment write.
+
+Part 2. Core 01 REQ-01-691, the paragraph on Validate. Now, the opening of its second sentence:
+
+> It MUST recheck envelope/subject scope before that comparison
+
+Proposed:
+
+> It MUST recheck envelope/subject scope, including that no subject is in state `merged`, before that comparison
+
+Part 3. Core 01 REQ-01-640, the table of invariant meanings, the opening of the Assessments cell. Now:
+
+> The subject is a same-incident host or identity of the admitted type;
+
+Proposed:
+
+> The subject is a same-incident host or identity of the admitted type and is not merged;
+
+- **What it rests on.** F32 to F35, and the sentence of Core 02 REQ-02-066 that AS-9 added: "After the merge `change_set` commits, no Assessment of the incident names the losing entity as its subject." Core 02 REQ-02-083 requires the subject of a fresh Assessment to be one "whose typed source remains in `stub` or `canonical` state".
+- **What it permits and forbids.** It forbids the import of any bundle in which an assessment row, soft-deleted or not, names a Host or Identity that the same bundle holds in state `merged`. It permits everything else that import admits today, including a soft-deleted subject and a soft-deleted envelope. It states nothing about a subject with no typed row, which stays the Entities invariant.
+- **What a client sees.** The import job fails with `incident_bundle_import_rejected`, `reason_code='source_family_invalid'`, `source_family_id='assessments'` and `invariant_id='assessments.subject_type_scope'`, and no incident becomes visible (F36, Core 04 AC-166). A subject that is missing, foreign or of another type gives the same details today.
+- **Trailers and contracts.** No requirement or criterion identifier, trailer or Appendix F row changes. `contracts/incident-bundles/source_catalog.json` does not change.
+- **Read beside it.** Core 01 REQ-01-425, Core 04 AC-165 and AC-488 promise the transfer of an incident's source state by export and import. They hold for every state that the landed code can produce. (Corrected 2026-12-28 UTC: this sentence is wrong. Landed code can leave an Assessment on a merged entity; see the two follow-up records at the end of §17.9.) They do not hold for an incident with a row from before A3-1 or A3-2 (F40), and whether that is acceptable is the owner's to judge with the unit (RB-016). Core 02 REQ-02-265 carries over from REQ-01-691 only the forms of the 13 members and the relations among them, so the unit puts no rule on a retained snapshot: history rightly names the subject an assessment had before a merge. The sentence of REQ-02-083 "This does not reinterpret retained Assessment history or change merge's required repoint behavior" is untouched.
+- **What it leaves.** An imported history snapshot can still name a merged subject, which is the one input of the clause withheld from AS-6 (§14.3). Links, tags and mentions have no import rule on a merged endpoint (§16.7).
+- **Checks on this draft.** A script matched each "Now" quote exactly once in Core 01, found none of the "Proposed" texts there, and found each sentence quoted under "What it rests on" and "Read beside it" in its file (§16.9).
+
+### 16.6 Workstreams
+
+Each workstream is its own slice and is recorded in §16.9 and §9 before the next one starts.
+
+| Workstream | Gaps | Depends on | Sequencing note | Main risks | Exit criteria |
+| --- | --- | --- | --- | --- | --- |
+| A4-1 Import refuses an assessment on a merged subject | G-18 | RB-015 answered with AS-10 | Checkpoints. (1) List the Incident Bundles rows that export and import an incident, and note which build a merge. (2) The failing assertions, inside the registered test of row `module.assessments.incident_portability.transaction`: Apply refuses a live row and a soft-deleted row on a merged Host and on a merged Identity with no assessment written, admits rows on `stub`, `canonical` and soft-deleted subjects, and Validate refuses a subject that is merged after Apply. The test seeds envelopes only (F41), so find how another owner's test writes a typed Host or Identity row before writing one here. (3) The port, the constructor argument and the wiring line; the read in Apply for each scope window; the recheck in Validate. (4) AS-10 applied with its Appendix J record. (5) The owner README: the port in its table of ports and the rule in its invariants. | Test SQL on Entities tables that the boundary lint refuses. A constructor change that reaches every caller of the source port in tests. | G-18 criteria met. **Stop condition:** if a row that exports and imports an incident built by the landed code fails on the new check, a route still leaves an assessment on a losing entity; record it and do not weaken the rule. |
+| A4-2 Validate and hand off | all | A4-1 | The affected `check` rows of the diff; the Incident Bundles and import rows that only `ci` runs, chosen by owner slice; one `make check`; `make lint-markdown`; the handoff in §16.9. | A harness run of another session on the same host. | Every G-18 criterion has its run named in §16.9. `make ci` and `make release-check` are not run unless the owner asks. |
+
+### 16.7 Considered and not planned
+
+| Candidate | Decision | Reason |
+| --- | --- | --- |
+| Options I-B, I-D, I-E and I-F | Not planned | §16.3 gives the reasons. |
+| A repair of rows left by merges made before A3-2 | Owner question RB-016 | D-12 stands until the owner reopens it. |
+| An import rule on a merged endpoint for links, tags and mentions | Not examined | Other owners. Core 02 REQ-02-066 has a merge repoint the active ones, and no bundle requirement names merged state for a reference (F38). |
+| A rule on retained history snapshots that name a merged subject | Not planned | History rightly holds pre-merge subjects. Telling them from forged ones needs the merge's change set, which is the Revisions owner's. |
+| A rule worded as "in `stub` or `canonical` state" | Not planned | D-17. |
+| `entities` among the Assessments family's declared dependencies | Not planned | D-18. |
+
+### 16.8 Framework acceptance criteria
+
+| Criterion | Answer |
+| --- | --- |
+| RF-AC-001 | One target: the bundle boundary of the rule that no assessment names a merged entity. |
+| RF-AC-002 | §16.1 lists what was read whole, what in part, what was only searched and that nothing was run. |
+| RF-AC-003 | The surface that changes is the outcome of one import input. No HTTP shape, OpenAPI document, bundle member, catalog file or error code changes. |
+| RF-AC-004 | A4-1 changes behavior and is tied to one unit that the owner adopts by name. |
+| RF-AC-005 | The failing assertions are the second checkpoint of A4-1, before any production edit. |
+| RF-AC-006 | §16.6 gives A4-1 its entry gate, checkpoints and stop condition. |
+| RF-AC-007 | The owner declares a port; the portability assembly passes the Entities read. No owner imports another. A4-1 runs `make lint CHECK=backend-boundary`. |
+| RF-AC-008 | No generated file is expected to change; `make generate` proves it. |
+| RF-AC-009 | No workstream, gap or unit identifier enters code, tests, contracts, policy or the README. |
+| RF-AC-010 | §16.9 is filled per workstream, and the restart paragraph below says where to begin. |
+
+**Safe restart.** Read §16.3 to §16.6, then run `git --no-optional-locks status --short --branch`. Take the answers to RB-015 and RB-016 from §11. Before applying AS-10, rerun the checks of its last bullet, because another session may have changed Core 01.
+
+### 16.9 Execution record
+
+**Draft record.** 2026-12-27 23:53 to 2026-12-28 00:05 UTC. Changed: this tracker only (§1, §9, §10, §11, two cells of §15 and this section). The edit was made in the session worktree at `main@82bec801c` and is not committed.
+
+- **Checks run on the draft.** Before the tracker was written, a script matched each of the three "Now" quotes exactly once in Core 01 with white space normalised, found none of the three "Proposed" texts there, and found each of the 10 sentences and phrases quoted in §16.2 and §16.5 in its file. `make lint-markdown` then passed in the worktree with the trace counts unchanged (requirements 1643, criteria 710, pairs 11672, findings 0).
+- **Corrections to what the owner was told before this draft.** The explanation given before the request named the order in which import applies its members as unverified: it is read now, and it places `entities` before `assessments` (F33). It said that import needs a read of entity state "it does not have today": the Entities read exists and the Assessments assembly already uses it for support references (F34), so the cost is one port and one wiring line. It did not name the round-trip promise of Core 01 REQ-01-425, which is the stated cost of the refusal (F40). The repair path for older rows is as unread now as it was then (RB-016).
+- **Workstreams.** A4-1 and A4-2 are not started.
+
+**A4-1 record.** 2026-12-28, 00:09 to 00:38 UTC, with a host reset at about 00:17. The owner's answer "Adopt AS-10", given to the question "Adopt unit AS-10 and start A4-1, the import refusal?", answered RB-015 and adopted AS-10 in the words that question's message showed. The session transcript was searched to confirm that the message held the three proposed texts word for word. In the maintainer's time zone the answer is dated 2026-12-27, which is the date the Appendix J record carries.
+
+- **Checkpoint 1: tests that import a bundle.** The Go test files that name a bundle import were listed by the import route, the job and the port calls, and searched for assessments and for a merged entity.
+  - Apart from the owner's port test, two build a Host in state `merged`: the Entities invariant-closure test (a bundle row) and the Revisions portability test (a history snapshot). Neither holds an assessment.
+  - The Incident Bundles route tests seed one assessment, on a `canonical` host (`routes_seed_helpers_integration_test.go`).
+  - Five browser spec and support files import a bundle. None names a merge or an assessment.
+  - So no test outside the owner imports an assessment on a merged entity, and none was expected to meet the new check.
+
+- **Code.**
+  - **The owner's port.** `MergedSubjectReader` has one method, in the shape Links and Evidence already declare: which of the given records of an incident are a Host or an Identity in state `merged`. It is declared in the bundle provider and exported from the owner's root package in [`incident_bundle_source_port.go`](../../internal/modules/assessments/incident_bundle_source_port.go).
+  - **Constructor.** `NewIncidentBundleSourcePort(scopes, merged)` refuses a nil or typed-nil reader with "construct assessment incident bundle source port: merged-subject reader is required".
+  - **Apply.** For each window of 256 staged rows, after the record-scope check, one read asks about the window's distinct subjects, and a merged subject selects `assessments.subject_type_scope`. Every window is admitted before the one `COPY`.
+  - **Validate.** After the scope query over the stored rows and before the comparison, the staged rows are walked again a window at a time and the same read is asked.
+  - **Shared walk.** Apply's window loop became `claimWindows` in [`import.go`](../../internal/modules/assessments/internal/providers/incidentbundle/import.go), which both phases use.
+  - **Assembly.** `assessmentassembly.NewMergedSubjectReader`, in the new file `merged_subjects.go`, returns the Entities owner's `hostidentity.SourceFacts`. `incidentportabilityassembly/catalog.go` passes it, a change of one line.
+  - **Unchanged.** `recordscope.Scope` (D-16), the catalog file and its dependencies (D-18), every contract, the OpenAPI document and the export. No migration.
+
+- **A choice made in the code: Validate asks about the staged subjects.** The scope recheck that was already there reads the stored rows with one SQL statement. The owner may not join Entities tables, so the merged recheck asks the port about the subjects of the staged rows, and the comparison that follows proves that the stored rows equal the staged rows. Validate therefore returns no error only when no stored row names a merged subject.
+  - **One difference in the name.** A stored row that both differs from its staged row and names a merged subject is reported as `assessments.source_state_exact`, not as `assessments.subject_type_scope`. By reading, nothing writes the table between Apply and Validate, so an import cannot reach this.
+  - **Alternatives not taken.** Holding every distinct stored subject in memory, or paging the stored rows by subject, which no index covers for soft-deleted rows (A3-2 record).
+
+- **Stop condition.** It did not arise. All 47 Incident Bundles rows of the affected segment pass, the export-and-import round trips among them.
+
+- **Tests.** No test function was added, so no catalog row changed.
+  - **Port row** `module.assessments.incident_portability.transaction`, inside `TestAssessmentIncidentBundleTransaction_Integration`:
+    - `merged_<kind>_subject_row_deleted_<false|true>`, for Host and Identity. The bundle holds two rows: the first on the survivor and valid, the second on the merged entity, live or soft-deleted. Apply fails with the named invariant and neither row is stored.
+    - `typed_<kind>_subject_merged_after_apply`. Three rows name a `canonical`, a soft-deleted and a `stub` subject. Apply and Validate pass and three rows are stored. The first subject is then merged in a nested transaction, and Validate fails with the named invariant.
+    - "last subject merged", in the subtest on members longer than one scope read. The merged subject is on row 300, in the second window. Apply fails and stores nothing, and the record-scope reads stay at two.
+  - **Fixtures.** Typed entities are seeded through the Entities owner's test support (`SeedHostRecord`, `SeedIdentityRecord`). The `merged` and `stub` states are set with one `UPDATE` each, as `subject_lock_test.go` of the same package does. The boundary lint passes.
+  - **Constructor row** `module.assessments.unit.facade_and_import_contracts`. A nil and a typed-nil merged reader are each refused by name, and the nil-scope cases now pass a valid merged reader.
+
+- **Checks.** Every run is a `make test-slice` in this worktree unless the row says otherwise.
+
+  | Run or command | What ran | Result |
+  | --- | --- | --- |
+  | `a41-red` | The port row with the new subtests, on the unchanged provider | Failed as intended: seven subtests report "failure = <nil>, want assessments.subject_type_scope" |
+  | `a41-green` | The port row, the admission row and the constructor row on the changed code | No result: the host reset cut the run off |
+  | `a41-green2` | The same three rows, after the reset | All pass |
+  | `a41-boundary`, `a41-boundary2` | `make lint CHECK=backend-boundary`, after the code change and again on the final tree | Passes both times |
+  | `make generate` | After the code change, and again on the final tree | No file changed |
+  | `a41-affected` | The affected `check` segment of the change's eleven paths, before the `stub` case was added | 913 row results pass and none fails: 47 of Incident Bundles, 14 of Assessments, 20 of Entities and 62 of Revisions among them |
+  | `a41-green3` | The port row after the `stub` case was added | Passes |
+  | `a41-affected2` | The same segment on the final tree | 913 row results pass and none fails |
+  | `make lint-markdown` | Before AS-10 was applied, after it, and after this record | Passes each time; requirements 1643, criteria 710, pairs 11672, findings 0 |
+
+- **Mutation proofs.** Each defect was applied alone to `import.go`, the port row was run, and the file was restored and compared with its copy.
+
+  | Run | Defect | Failure |
+  | --- | --- | --- |
+  | `a41-mut-apply-check-removed` | Apply no longer asks about merged subjects | The four `merged_..._subject_row_deleted_...` subtests and "last subject merged" report "failure = <nil>" |
+  | `a41-mut-validate-recheck-removed` | Validate no longer asks | The two `typed_..._subject_merged_after_apply` subtests fail at their last assertion |
+  | `a41-mut-live-rows-only` | The check skips a soft-deleted row | The two `..._row_deleted_true` subtests fail; the two for live rows pass |
+  | `a41-mut-validate2` | The second defect again, after the `stub` case was added | Both subtests fail at their last assertion, which comes after the count of three stored rows |
+
+- **AS-10 applied.**
+  - **Recheck.** A script took the three "Now" and the three "Proposed" texts from the unit block of §16.5. Each "Now" occurred once in Core 01 with white space normalised, and no "Proposed" text was present. `main` had moved since the draft; its new commit does not change Core 01.
+  - **Written.** The script rewrapped the paragraph of REQ-01-691 on Apply, replaced three lines of its paragraph on Validate, and replaced the opening of the Assessments cell in the table of REQ-01-640. It added the record, the three replaced wordings and the ledger row to Appendix J, after the AL-1b record of the other thread.
+  - **A fault caught in the dry run.** A whole-paragraph rewrap folded the two trailer lines of REQ-01-691 into the prose of the Validate paragraph. The script was changed to replace the three sentence lines only, and nothing had been written.
+  - **Undo.** Undoing the change by the same script gives back Core 01 and Appendix J byte for byte.
+  - **Unchanged.** No identifier, trailer, typed contract, document version or Appendix F row. No earlier ledger row covers the changed sentences, so none was amended.
+
+- **Owner README.** The table of ports names `MergedSubjectReader` and its adapter, and the table of invariants has one row for the rule. `make lint-markdown` does not cover a module README, so a script checked that every link resolves, that the two new rows have the column count of their tables, that the names exist in the code, and that no plan identifier is in the file.
+
+- **G-18 criteria.** All met.
+  - Both refusals, for a live and for a soft-deleted row, fail on the unchanged code and pass after the change, with no assessment row written and the named invariant (`a41-red`, `a41-green2`).
+  - Rows on `stub`, `canonical` and soft-deleted subjects are admitted (`a41-green3`).
+  - Validate refuses a subject that is merged after Apply.
+  - The three mutation runs fail the intended assertions.
+  - The Incident Bundles rows that export and import an incident pass unchanged.
+  - The boundary lint passes, `make generate` changes nothing, and the trace counts are unchanged.
+
+- **What a caller sees.** The import of a bundle with such a row fails as a whole with `incident_bundle_import_rejected`, `reason_code='source_family_invalid'`, `source_family_id='assessments'` and `invariant_id='assessments.subject_type_scope'`. This is a reading of `job_outcome.go` (F36): the port's declared failure was run against a real database, and no test sends such a bundle through the import job.
+
+- **Host reset.** The host restarted at about 00:17 UTC, during run `a41-green`.
+  - **Kept.** Every edit in the worktree.
+  - **Lost.** The scratchpad, with this workstream's first backups and scripts and those of the draft of §16 and of the landing. The edits were backed up again, and the checks on the unit were written again from the tracker's unit block.
+  - **A stranded run.** The first graph run after the reset, `a41-green2`, printed `[RECOVERY-FAIL] run_id=a41-green ... failure_reason=cleanup_error` at its start, with "recovery incomplete: runtime settlement not established" and the process identity unresolved, and went on. No later run printed it, and `make test-run-recovery-status` for that run passes with no finding. Its runtime root is still in the machine cache, under `~/.cache/cartulary/harness-scratch/suite-runtime/`, with a `finalizing` marker. It blocked no run. `make test-run-recover RESULTS_DIR=<that run's root>` was not run; it waits on the owner's go-ahead.
+
+- **Base moved.** `main` moved to `a95e59b84`, the other thread's adoption of AL-1b (its tracker, Appendix J and the Testing Harness NLSpec). The session branch was fast-forwarded to it with the uncommitted work in place, and the uncommitted diff was identical before and after. The AS-10 record therefore follows the AL-1b record in Appendix J.
+
+- **Limits and not run.**
+  - `make check`, `make ci` and `make release-check` were not run. A4-2 runs one `make check`.
+  - No test sends a refused bundle through the HTTP import job.
+  - Not measured: Validate makes one more pass over the staged rows, and each phase makes one Entities read for each window.
+  - A subject with no typed row is not judged (D-17), and retained history is untouched.
+  - **RB-016** is open. An incident that still holds an assessment on a losing entity, from a merge or a whole-row restore made before A3-1 and A3-2, exports a bundle that import now refuses.
+
+- **Tree.** Eleven changed paths on `main@a95e59b84`: ten modified and one new (`internal/app/assessmentassembly/merged_subjects.go`). Nothing is committed, and the index is clean.
+
+**A4-2 record.** 2026-12-28, 00:53 to 01:02 UTC. The owner's instruction: "Do step 2, then stop: A4-2: validate with chosen ci-only rows and one make check, then hand off".
+
+- **Sizing.** `make test-affected` for the eleven changed paths, in its `check` form and its `ci` form, compared by rows.
+  - `check`: 902 rows in 179 units. The affected segment of A4-1 wrote 913 row results: these 902 and 11 `platform.telemetry` unit rows. Why the run added those 11 was not traced.
+  - `ci`: 1,603 rows in 257 units. 701 rows are `ci`-only: 603 browser rows, 79 Go rows and the 19 operations that `ci` always runs.
+  - No Incident Bundles row is `ci`-only. All 47 ran in the affected segment.
+
+- **Chosen `ci`-only rows.** 16, each for a concrete risk. Every run is a `make test-slice OWNER=<owner> ROWS=<rows>` in this worktree.
+
+  | Run | Rows | Why chosen | Result |
+  | --- | --- | --- | --- |
+  | `a42-entities` | `module.entities.support_integration.entity_incident_bundle_invariant_closure_92db429a94` | The one test outside the owner that puts a Host in state `merged` into a bundle | Passes. Its merged Host is merged into itself and holds no assessment, and the Entities family refuses it under its own lineage invariant. The row shows that the Entities checks are unchanged; it does not reach the new check |
+  | `a42-server` | The eight `app.server` Go rows that only `ci` runs: two application-fixture rows, four process rows and two support rows | The port's constructor gained a required argument, and a missing one would stop the server at start. The process rows start the built server | All 8 pass |
+  | `a42-browser-import` | `web.design.browser.incident_import_real_workflow`, `..._observation_recovery`, `..._action_access_hardening` and `web.design.accessibility.incident_import_workflow` | They import a bundle through the interface against the real server | All 4 pass |
+  | `a42-browser-recovery` | `module.recovery.browser.ir_transferred_investigation`, `ir_restored_investigation` and the retained-fixture row | The transfer row exports an investigation and imports it again through the interface | All 3 pass |
+
+- **Not chosen.** 685 `ci`-only rows were not run.
+  - 596 browser rows and 70 Go rows. They reach the change through the server binary or the shared assemblies, and none imports a bundle.
+  - The 19 operations that `ci` always runs. None reads a file this change touches, and `make generate` changed nothing.
+  - No browser row imports a bundle that holds an assessment on a merged entity, so the refusal itself was not seen through the interface.
+
+- **`make check`.** Run `a42-check`, on the final tree: passes, 2,097 row results and none failed, in 20 s. Of its 408 units, 377 were served from the exact cache, 31 are uncached lints and static checks and executed, and none missed the cache: the affected segment of A4-1 had run the 196 units the change reaches on identical inputs, and `main`'s commit since the last full check changed documents only.
+
+- **`make lint-markdown`.** Passes after this record; requirements 1643, criteria 710, pairs 11672, findings 0.
+
+- **Other work on the host.** Another session ran harness slices in the worktree `nf-graph-ws0` during this workstream. The `ci`-only chain waited 90 s for one of its runs to end and `make check` waited no time. No run of that session was stopped or touched.
+
+- **A correction to the A4-1 record.** It said that each later graph run prints the `[RECOVERY-FAIL]` line for `a41-green`, and that the recovery-status command reported the unsettled runtime. Both were wrong, and the owner was told the first. The logs show the line once, in `a41-green2`, with the two detail lines beside it; no later run printed it, and the status command passes with no finding. The record is corrected in place.
+
+- **Exit criteria of A4-2.** Met. Each G-18 criterion has its run named in the A4-1 record, and the rows above and `a42-check` ran on the tree that record describes. `make ci` and `make release-check` were not run.
+
+**Handoff for §16.**
+
+- **What is true now.** Bundle import refuses every assessment row, soft-deleted or not, whose subject is a Host or an Identity in state `merged`. Apply refuses it before the first write and Validate asks again before the comparison, both with `assessments.subject_type_scope`. Unit AS-10 states the rule in Core 01 REQ-01-691 and REQ-01-640, with its record in Appendix J.
+- **Where the work is.** Eleven changed paths, uncommitted, in the session worktree `.claude/worktrees/assessments-remediation` on branch `claude/assessments-remediation`, which is at `main@a95e59b84`. Nothing is committed or pushed. The main checkout has none of it.
+  - **Code:** `internal/modules/assessments/incident_bundle_source_port.go`, two files of `internal/modules/assessments/internal/providers/incidentbundle`, the new `internal/app/assessmentassembly/merged_subjects.go` and one line of `internal/app/incidentportabilityassembly/catalog.go`.
+  - **Tests:** `incident_bundle_source_port_test.go` and `assembly_constructor_test.go` of the owner.
+  - **Documents:** Core 01, Appendix J, the owner README and this tracker.
+- **To land it.** Commit on the branch and fast-forward `main`, as for the earlier efforts. No migration and no generated file is part of it. If `main` moves first, the other thread's appends to Appendix J are the likely conflict: keep both records and both ledger rows.
+- **How to check it again.** `make test-slice OWNER=module.assessments ROWS=module.assessments.incident_portability.transaction` for the rule, and `make test-slice AFFECTED=check CHANGES=<file of the eleven paths>` for the segment.
+- **Open.**
+  - **RB-016.** An incident that still holds an assessment on a losing entity, from a merge or a whole-row restore made before A3-1 and A3-2, exports a bundle that import refuses. D-12 (no backfill) stands until the owner reopens it.
+  - **The run the reset cut off.** `a41-green` left a runtime root in the machine cache (corrected in the A4-1 record). Only the first run after the reset reported it. `make test-run-recover RESULTS_DIR=<its root>` waits on the owner's go-ahead.
+  - **Not verified.** The refusal through the HTTP import job, and the cost of the extra pass and reads on a large bundle.
+  - **Not run.** `make ci`, `make release-check` and the 685 `ci`-only rows above.
+  - **Left from earlier sections.** The stale bullet of §14.10 on the rollback statement's deletion columns, which AS-7 removed; and the `ci`-only Timeline evidence-panel row that fails on `main` with and without this work.
+
+## 17. Draft Repair for RB-016: Assessments Left on a Merged Entity
+
+**Status.** Drafted on 2026-12-28 UTC on the owner's instruction "Draft a repair". A5-0 ran the same day on fixtures (§17.9). The owner then said that no development database exists, and RB-016 was closed with no repair: the section is closed, and A5-1 to A5-3 are not needed. Nothing is adopted, no unit is drafted, and §17.1 to §17.8 are kept as drafted: where a run corrects them, the record says so. D-12 (no backfill) stands until the owner answers RB-016. In this section a **stray row** is an assessment row, soft-deleted or not, whose subject is a Host or an Identity in state `merged`.
+
+### 17.1 Baseline and method
+
+| Item | Value |
+| --- | --- |
+| Base | The session worktree at `main@a95e59b84` with the uncommitted work of §16 |
+| Method | Reading only. Nothing was run, and every finding below is a reading |
+| Read | `rollback_query_currentness.go`, `rollback_apply_row.go` and `rollback_providers.go` of Revisions; the Revisions bundle import checks; `merge_effects.go` of this owner; the change-set calls of `entities/merge/transaction.go`; the Entities source facts; the operator command registry; the `change_sets`, `assessments`, `hosts` and `identities` tables |
+| Searched only | Whether the code or Core 02 says that a rollback's own change set can be rolled back (no statement found) |
+| Not read | The two existing operator verbs' bodies; the history read's treatment of a change set by its `source`; how lineage is stored when a survivor is later merged itself |
+
+### 17.2 Findings
+
+| ID | Finding | Evidence | Class |
+| --- | --- | --- | --- |
+| F43 | A stray row has one of three origins. **S1:** it was soft-deleted when a merge made before A3-2 passed over it; it is still deleted, or was restored since. **S2:** a merge repointed it and a whole-row restore accepted before A3-1 returned it. **S3:** an import before A4-1 brought an S1 or S2 row, with its history. | §15.2 and the RB-013 reproduction in §14.7; §16.2 | Legacy state |
+| F44 | No code on this tree creates a new stray row through creation, merge or import. One route can still return an existing row to a merged entity: see F46. | AS-9, AS-10; the four writers listed in §16.2 | Closed writers |
+| F45 | How many stray rows exist is not known. A test database lives for one test. Only a database that pre-change code wrote for some time can hold one. I take that to mean development volumes only; the owner said on 2026-12-06, about backups, "There are no existing backups", and has not confirmed this wider reading. | The count query in §17.5 has not been run | Unknown population |
+| F46 | A data-only update does not hold. Rollback restores the whole retained source of an assessment, subject included (Core 02 REQ-02-265). An inverse is refused only when history orders a later mutation of the same target. An update outside history leaves no such mutation, so rolling back the row's earlier deletion or restore puts it back on the merged entity. | `ensureTargetsCurrentTx` in `rollback_query_currentness.go`; the provider's restore statement | Decides the design |
+| F47 | A merge's rollback reverses the mutations of its own change set and nothing else. An S1 row is not among them. Rolling the merge back and making it again repairs S1, because the new merge repoints every row. The rollback is refused when history orders any later mutation of any of the merge's targets, with `dependent_later_changes`, or with `stale_target` when that later mutation is a rollback's. On an incident in use that is likely. | The same function, called with the whole set; the merge's mutation list in `transaction.go` | Existing route, narrow |
+| F48 | For S2 the restoring change set is itself a later mutation of a merge target. Rolling that change set back would return the row to the survivor, since the retained before-value names it and the subject check of AS-6 admits it. Whether a rollback's own change set can be rolled back is not settled by this reading. | `rollback_apply_row.go`; no statement found by search | Existing route, unproven |
+| F49 | The parts of a recorded repoint exist. `MergeEffects.RepointTx` moves every assessment of one losing entity to one survivor and returns the before and after snapshots. It takes the set of rows the caller loaded and locked beforehand. `change_sets` needs an actor (`actor_user_id` is not null) and a `source`; the merge writes its route key there. | `merge_effects.go`; the table definition; the `AppendChangeSetTx` call in `transaction.go` | Reuse |
+| F50 | Two parts were not found. A search of the Entities packages for `merged_into_record_id` shows no read that follows a merged record's lineage to its canonical survivor, and I did not read whether a lineage can be longer than one step. The operator command has two verbs, `object-store init` and `collaboration requeue`, and I did not read whether either writes a change set or names an actor. | The search; `internal/app/operator/operator.go` | New surface |
+| F51 | Rolling back a repair's own change set would put the rows back on the merged entity: the provider admits a merged subject, because the merge's own rollback needs it to (§15.2). A repair's change set therefore must not be reversible alone. I did not read how a change set is marked so. | §15.2; AS-6 | Constraint on the design |
+| F52 | What a stray row does to a running incident, besides blocking its transfer, was never exercised: the workbook row, the inspector and the export. | Carried from §15.9 | Unknown effect |
+
+### 17.3 Options
+
+| Option | What it does | Holds afterwards | Cost |
+| --- | --- | --- | --- |
+| R-0 No repair | D-12 stands. An incident with a stray row cannot be transferred until its owner removes the cause by hand. | n/a | None |
+| R-1 Repair by hand, with operations the product has | S2: roll back the restoring change set. S1: roll the merge back and make it again. | Yes, each step is recorded | No product change. S1 fails when the merge has later changes (F47); S2 is unproven (F48) |
+| R-2 Data-only migration | One `UPDATE` moves each stray row to its survivor. | No (F46). It also cannot be reversed, and the row's history then names a subject the row never took by any recorded change | A migration authorization |
+| R-3 Recorded repair | For each merged entity that a stray row names, apply this owner's merge effect to the canonical survivor, in one transaction for the incident, under a change set of its own. | Yes: the change set is a later mutation of each moved row, so F46 cannot occur | A new operation with an actor, a rule that its change set is not reversible alone, an Entities read of the canonical survivor, tests, and adopted text |
+| R-4 Add the missing mutations to the merge's change set | The merge's rollback would then return the rows. | Yes | Rewrites committed history. Rejected |
+| R-5 Resolve the subject through lineage when reading | No row is moved. | n/a | Contradicts the repoint of Core 02 REQ-02-066 and redesigns every read. Rejected |
+
+**Recommendation.** Measure first, and build only what the measurement requires.
+
+1. Count the stray rows and prove the two steps of R-1 on a fixture (workstream A5-0).
+2. If the count is zero, answer RB-016 with R-0 and record the count as the evidence. I expect this outcome.
+3. If rows exist and R-1 repairs them, repair them by hand and add nothing to the product.
+4. Only if rows exist that R-1 cannot repair, build R-3.
+
+R-3 is a permanent operation for a state that no code can create any more. That is the kind of compatibility burden this effort has been removing, so it should be earned by rows that exist.
+
+### 17.4 Gap register
+
+| Gap | Remediation | Area | Rationale | Long-term benefit | Compatibility and migration | Risk if left | Validation |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| G-19 (F43 to F52) | The gated plan of §17.3: measure; then R-0, R-1 or R-3 as the count and the probes decide. | A5-0: none kept. R-1: data of the affected databases only. R-3: specification, implementation, tests and documentation. | The rule that no assessment names a merged entity now holds for every writer but not for rows written before. Import refuses those rows, so an incident that holds one cannot be transferred. | With R-0 or R-1 the product carries nothing for the old state. With R-3 the state has one recorded, repeatable remedy. | R-0 and R-1: none. R-3: no schema change; a new operation and adopted text. No option needs a migration, and R-2 is not planned. | An incident with a stray row fails import after export, and a later restore of a soft-deleted stray row makes a live assessment on a merged entity. | The count query returns no row for each database that matters. For R-3 in addition: a failing test first that builds an S1 and an S2 row and sees both moved, the repair's change set refused as a rollback target, an earlier inverse of a moved row refused with `dependent_later_changes`, and the incident's export accepted by import. |
+
+### 17.5 Decisions and questions
+
+| ID | Decision | Reason |
+| --- | --- | --- |
+| D-19 | A repair is recorded in history or it is not made. No data-only update. | F46: an unrecorded move is undone by the first rollback of an earlier entry of the row. |
+| D-20 | The population is measured before any product code is written, and an empty population closes RB-016 with no code. | The principles of the effort: no burden for a state that only pre-change code produced. |
+| D-21 | If R-3 is built, the Entities merge owns it, it reuses `MergeEffects.RepointTx`, and it is an operator verb for one incident with a named actor. It is not an HTTP route. | The merge owns the rule of Core 02 REQ-02-066 and already drives this effect. The repair is maintenance of one deployment, not a step of an analyst's work, and the operator command is where such verbs live. |
+| D-22 | The words of a unit for R-3 are drafted in A5-2, not now. | They depend on facts not yet read: how history shows the change set, how it is kept from being a rollback target, and the lineage read (F50, F51). |
+
+The count, for one database. It has not been run, here or anywhere:
+
+```sql
+SELECT a.incident_id,
+       count(*) AS stray_rows,
+       count(*) FILTER (WHERE a.deleted_at IS NULL) AS live_stray_rows
+  FROM assessments a
+  LEFT JOIN hosts h
+    ON a.subject_type = 'host' AND h.record_id = a.subject_record_id
+  LEFT JOIN identities i
+    ON a.subject_type = 'identity' AND i.record_id = a.subject_record_id
+ WHERE h.host_state = 'merged' OR i.identity_state = 'merged'
+ GROUP BY a.incident_id;
+```
+
+| ID | Question | Recommendation | If declined |
+| --- | --- | --- | --- |
+| RB-016 | Restated: which of R-0, R-1 and R-3 answers the stray rows? | Decide after A5-0. Until then D-12 stands. | Answering R-0 now closes the question without a count. |
+| RB-017 | Which databases matter, and who runs the count on them? | The owner names them. For the development volume, the owner runs the query above, or tells me to run it read-only. | Without a count the choice among R-0, R-1 and R-3 is made blind. |
+| RB-018 | Only if R-3 is built: who is the actor of a repair's change set? | A user the operator names by identifier, as for any change set. | The verb cannot write history, and R-3 falls back to R-1. |
+
+### 17.6 Workstreams
+
+Each workstream is its own slice and is recorded in §17.9 and §9 before the next one starts. A5-1 and A5-2 to A5-3 are alternatives; the outcome of A5-0 selects one or neither.
+
+| Workstream | Gaps | Depends on | Sequencing note | Main risks | Exit criteria |
+| --- | --- | --- | --- | --- | --- |
+| A5-0 Measure and probe | G-19 | The owner's go-ahead; RB-017 | (1) The count on each named database. (2) Temporary probes inside registered tests, removed afterwards as in §14.7: build an S1 and an S2 row with the pre-change statements; roll back the restoring change set (F48); roll a merge back and make it again, once clean and once with a later change to a merge target (F47). (3) Read what the workbook row, the inspector and the export do with a stray row (F52). (4) Read how lineage is stored when a survivor is merged later (F50). | Building the rows needs pre-change behaviour put back for one run each: the two merge filters for S1, the whole-row restore of an assessment for S2. No source edit during a harness run; every touched file is compared byte for byte afterwards. | Each origin has its route's result recorded as run. The count is recorded. RB-016 can be answered. No file but this tracker differs. |
+| A5-1 Repair by hand (if R-1) | G-19 | A5-0 shows rows that R-1 repairs; the owner's instruction for each database | The owner or I, on instruction, make the rollbacks through the product. The count is run again. | A rollback changes an incident that people use. | The count returns no row. The steps and the change sets they wrote are recorded. No product file changes. |
+| A5-2 Facts and unit for the recorded repair (if R-3) | G-19 | A5-0 shows rows that R-1 cannot repair; RB-018 | Read how history shows a change set by its `source` and how a change set is kept from being a rollback target. Draft the unit for Core 02 REQ-02-066 and the operator contract. | **Stop and ask** if the repair needs a new public history action, a new error code or a schema change. | The unit is drafted in §17.5 with its checks, and the owner has adopted it or declined. |
+| A5-3 Build the recorded repair (if R-3) | G-19 | A5-2 adopted | Failing test first, as G-19 states. The Entities read of the canonical survivor; the repair in the merge package over `MergeEffects.RepointTx`; the operator verb; the owner README. `make lint CHECK=backend-boundary`, since the table-ownership rule must hold without a new grant. | A lock order that differs from the merge's. A second route by which Entities drives this owner's table. | The criteria of G-19 pass. The boundary lint passes with no new exception. |
+| A5-4 Validate and hand off | all | A5-0, and A5-1 or A5-3 if one ran | The affected `check` rows; `ci`-only rows by concrete risk; one `make check` if product code changed; `make lint-markdown`; the handoff in §17.9. | A harness run of another session on the host. | RB-016 is answered in §11 with its evidence. `make ci` and `make release-check` are not run unless the owner asks. |
+
+### 17.7 Considered and not planned
+
+| Candidate | Why not |
+| --- | --- |
+| R-2, a data-only migration | F46, and D-19. |
+| R-4 and R-5 | §17.3. |
+| A repair made by import | Core 01 REQ-01-691 forbids import to repair a source value. |
+| A repair made silently by the next merge, restore or read | A mutation that no user asked for, in a change set about something else. |
+| A database constraint or trigger for the rule | It would need a migration and a trigger that reads another owner's tables. The writers are closed without it. It is a separate hardening decision and repairs nothing. |
+| Refusing the state at export as well | Only a stray row would reach it, and import already refuses the bundle. |
+| A screen or report that lists stray rows | The count query serves a one-time check. |
+
+### 17.8 Framework acceptance criteria
+
+| Criterion | Answer |
+| --- | --- |
+| RF-AC-001 | One target: rows written before the subject rule held for every writer. |
+| RF-AC-002 | §17.1 lists what was read, what was only searched, what was not read, and that nothing was run. |
+| RF-AC-003 | A5-0 and A5-1 change no surface. R-3 would add one operator verb; A5-2 stops if it needs more. |
+| RF-AC-004 | Behavior changes only in A5-3, tied to a unit the owner adopts by name. |
+| RF-AC-005 | A5-3 begins with the failing test that G-19 names. |
+| RF-AC-006 | §17.6 gives each workstream its entry condition, risks and exit criteria, and A5-2 its stop condition. |
+| RF-AC-007 | D-21 keeps the repair with the merge owner and this owner's table behind its existing effect; A5-3 runs the boundary lint. |
+| RF-AC-008 | No generated file is expected to change before A5-3; `make generate` proves it there. |
+| RF-AC-009 | No workstream, gap or unit identifier enters code, tests, contracts, policy or the README. |
+| RF-AC-010 | §17.9 is filled per workstream, and the restart paragraph below says where to begin. |
+
+**Safe restart.** Read §17.2 to §17.6, then run `git --no-optional-locks status --short --branch`. Take the answers to RB-016 and RB-017 from §11. The work of §16 may still be uncommitted in the session worktree; A5-0 needs it in place, because its probes rely on AS-10 and the merge of A3-2.
+
+### 17.9 Execution record
+
+**A5-0 record.** 2026-12-28, 01:12 to 01:21 UTC. The owner's instruction: "Start A5-0". No file differs from before the probes except this tracker.
+
+- **Method.** As in §14.7. A temporary helper in the Revisions test package, called from `TestMergeChangeSetRollback_Integration`, which the row `module.revisions.integration.merge_aware_change_set_rollback_restores_survivo_130bd55b07` runs. The helper logs each step and fails on purpose, because a passing run keeps no output. Every step is an HTTP request; every subject is a host.
+  - **Two temporary switches** put pre-change behaviour back for single steps: one made the merge's two statements pass over soft-deleted rows, the other admitted the whole-row restore of an assessment. Both were off for every repair step.
+  - **Runs.** `a50-probe`, `a50-probe2` and `a50-probe4`, each failing at the helper's last line and nowhere else. `a50-probe3` did not compile: the probe had unused helpers and I started the run after a failed vet.
+  - **Where the output is.** The failure text in `stderr.log` is cut to 4 KiB per test. The complete lines are in the unit's `stdout.log`.
+  - **The count query of §17.5** ran word for word after most steps and gave the expected figure each time. It is correct on this schema.
+
+- **Results.** In the table, "the count" is the query's stray rows and live stray rows for the probe's incident.
+
+  | Origin | Step | Result |
+  | --- | --- | --- |
+  | S2: moved by a merge, returned by an old whole-row restore | Built | The assessment is live on the merged host. Count 1 and 1 |
+  | S2 | Roll the merge back while the restore stands | 409 `rollback_precondition_failed`, `stale_target` |
+  | S2 | Roll back the restoring change set. History offers `history_entry` and `change_set` on that item | 200. The assessment names the survivor. Count 0 and 0 |
+  | S2 | Roll the merge back after that repair | 409 `stale_target`. The merge can no longer be rolled back |
+  | S2 | Roll back the repair's own change set, which history offers on the newest item | 200. The assessment is live on the merged host again. Count 1 and 1. Rolling the newest change set back once more returns it to the survivor |
+  | S1: passed over while soft-deleted, restored since, merge untouched | Built | Deleted on the merged host, count 1 and 0; after the restore, live there, count 1 and 1 |
+  | S1 | Roll the merge back | 200. The host is no longer merged. Count 0 and 0 |
+  | S1 | Make the merge again | 200, `repointed_assessment_count` 1. The assessment names the survivor. Count 0 and 0 |
+  | S1 with a later change: an assessment the merge moved was deleted afterwards | Roll the merge back | 409 `dependent_later_changes` |
+  | S1 with a later change | Roll back that deletion | 409 `record_deleted_use_restore` |
+  | S1 with a later change | Roll the merge back again | 409 `dependent_later_changes`. The stray row stays. Count 1 and 0 |
+  | Data-only update of a soft-deleted stray row | `UPDATE` to the survivor, then the restore route | 200. The row is live on the survivor. Rolling back that restore: 200, and subject and deletion state stay as they are |
+  | Data-only update of a live stray row that was deleted and restored before | `UPDATE` to the survivor, then roll back the row's newest entry, its restore | 200. The row is live on the merged host again. A delete and a restore through the routes leave it there. Count 1 and 1 |
+  | Read | The assessments view, by `POST .../query` | 200. The stray row is listed. Its subject cell carries the merged host's identifier and the text "Untitled host". The same cell read "probe-l1" before the merge and "probe-s1" on the survivor |
+  | Lineage | Merge x into y, then y into z | x is merged into y and y into z: a chain, not a flattened pointer. The assessment made on x names z and is not stray |
+
+- **What the runs settle in §17.2.**
+  - **F46 holds, with a condition.** A data-only update is undone by rolling back the row's newest history entry when that entry is older than the update. A row restored after the update keeps its new subject. D-19 stands.
+  - **F47 is confirmed.** A clean merge rolls back and can be made again; one later change to a record the merge moved blocks it, and I found no request that unblocks it.
+  - **F48 is settled.** A rollback's change set can be rolled back, and doing so repairs an S2 row.
+  - **F50, lineage.** It is a chain. A repair must follow it to the record that is not merged.
+  - **F52, in part.** The view lists a stray row under the text "Untitled host". The inspector and the export were not exercised.
+
+- **New findings.**
+  - **F53. The hand repair of an S2 row can be undone.** History offers the repair's own change set as a rollback target, and that rollback puts the row back on the merged entity (run). By reading, this needs an old whole-row restore in the row's history: no code on this tree writes a change set that moves one assessment's subject alone. A later change to the row would block the undo; that was not run. Option A1 of §15.3, in which the owner refuses a merged subject at the end of a rollback, would close this for every history and would also make a data-only update hold. §15 did not choose it, because A0 needed no hook.
+  - **F54. Rolling back the restore of an assessment answers 200 and changes nothing but the row version.** It follows from AS-7, under which rollback leaves the deletion state alone. Whether such a rollback should delete the row again or be refused was not checked against the Core.
+  - **F55. After the repair of an S2 row, its merge can no longer be rolled back** (`stale_target`).
+
+- **What this means for RB-016.**
+  - **No rows:** R-0, as §17.3 recommends.
+  - **S2 rows, and S1 rows whose merge has no later change:** R-1 repairs them. For an S2 row the repair holds until someone rolls it back (F53).
+  - **S1 rows whose merge has a later change:** no hand repair exists. They need R-3 or they stay.
+  - **If R-3 is built:** it follows the lineage chain, and its change set must not be a rollback target (F51, F53).
+
+- **The count on a real database: not run.** RB-017 is open. No development database was running on the host, and I started none. My note of 2026-12-10 says the development volume's schema was then at an older baseline, so the query may need adapting there.
+
+- **Exit criteria of A5-0.** Met, except for the count: each origin has its route's result recorded as run.
+
+- **Cleanup.** The helper file is removed. `merge_effects.go`, `rollback_query_selectors.go` and `integration_test.go` equal their copies from before the probes and show no difference from `HEAD`. The tree has the same eleven changed paths as before. The probe sources and the complete outputs are kept outside the checkout for the session only.
+
+- **`make lint-markdown`: pass.**
+
+**Close of §17 (A5-4).** 2026-12-28, 01:24 UTC.
+
+- **The owner's answer.** Asked to run the count on a development database: "I don't have a development database. I'm unclear what you mean. If one exists, it's just detritus from another thread."
+- **What it settles.** RB-017: no database matters. A stray row can exist only in a database that pre-change code wrote, and there is none, so the population is empty. Under D-20 that closes RB-016 with option R-0: no repair, no product change. D-12 stands.
+- **What I had assumed.** I treated a Docker volume on this host, `cartulary_postgres-data-v18-cutf8`, as the owner's development data, on a note of mine from 2026-12-10. The owner does not regard it as theirs. I did not open, start or remove it.
+- **Not needed.** A5-1 (repair by hand), A5-2 and A5-3 (the recorded repair). RB-018 is closed with them.
+- **What stays true in the code.**
+  - Import refuses a bundle that holds a stray row (§16). A database that somehow held one could not transfer that incident.
+  - The route of F53 exists: with an old whole-row restore in a row's history, rolling back a repair puts the row on a merged entity. No current writer produces such a history. RB-019 was left open here with the recommendation to do nothing; the follow-up record below withdraws that, because current code reaches the same state without any old history.
+  - RB-020 is open: rolling back the restore of an assessment answers 200 and changes only the row version.
+- **Validation.** §17 changed no product file, so there is nothing to run beyond `make lint-markdown`, which passes. The three probe runs of A5-0 are the evidence for the findings.
+- **Tree.** The same eleven changed paths as after §16, uncommitted, in the session worktree on `main@a95e59b84`.
+
+**Follow-up record for RB-019 and RB-020.** 2026-12-28, 01:26 to 01:31 UTC. The owner asked: "How about these two?" No file differs from before the probes except this tracker.
+
+- **Method.** As in A5-0, with no switch this time: every step ran on the code of this tree. Runs `rb19-probe` and `rb19-probe2` of the same Revisions row, each failing at the helper's last line and nowhere else. Every subject is a host. The test file equals `HEAD` again and the helper is removed.
+
+- **RB-020, run.**
+
+  | Record | Steps | Result |
+  | --- | --- | --- |
+  | Assessment | Create, delete, restore, then roll back the restore's change set | 200. The envelope and the source row stay live. The row version goes from 3 to 4. History gains a `rollback` item that offers rollback again |
+  | Host | The same | 200. The envelope stays live. The row version goes from 3 to 4 |
+
+  The restore's change set holds one mutation, of target kind `record` and operation `restore`, with a before and an after value.
+
+- **RB-019, run.** Each sequence starts with two hosts and one assessment on the host that is to lose.
+
+  | Sequence | Step | Result |
+  | --- | --- | --- |
+  | 1 | Merge, then roll the merge back | 200 and 200. The assessment names the former loser, and neither host is merged |
+  | 1 | History of the assessment | The newest item, the rollback's entry, offers `history_entry` and nothing else |
+  | 1 | Roll back that entry alone | 200. The assessment names the former survivor while the two hosts stay separate |
+  | 1 | Merge the same two hosts again | 200, `repointed_assessment_count` 0, since the assessment already names the survivor |
+  | 1 | Roll back the assessment's newest entry alone | 200. The assessment names the merged host. The count query gives 1 and 1 |
+  | 2 | Merge, then roll the merge back | 200 and 200 |
+  | 2 | History of the former loser | The newest item offers `history_entry` and `row_restore` |
+  | 2 | Roll back that entry alone | 200. The loser is `merged` into the survivor again. The survivor's row is unchanged. The assessment still names the loser, so it is stray, and no assessment was written |
+  | 3 | Merge, roll the merge back, then roll back that rollback as a whole | 409 `rollback_precondition_failed`, `target_not_reversible`. The rollback's change set holds four mutations: a preserved identifier, the assessment and the two hosts |
+
+- **Findings.**
+  - **F56. Entries of a merge's rollback can be rolled back one at a time.** The assessment's entry and the loser host's entry are each offered and accepted alone, although the same change set is refused as a whole (run). A merge's own entries are refused alone with `entry_requires_change_set` (§14.7, path C).
+  - **F57. Through them an assessment names a merged host on current code.** Sequence 1 takes five requests and sequence 2 three. Sequence 2 writes no assessment at all, so no check in this owner can see it. By the same step everything else the merge would have moved stays on the loser; links, tags, mentions and aliases were not probed.
+  - **F58. Likely cause, by reading and not proven.** `historyEntryRequiresChangeSetTx` in Revisions asks the other owner-described mutations of the change set whether they need the whole change set, and passes over one whose description fails with a precondition. The alias and preserved-identifier targets of Entities always answer that they need it. In a merge rollback's change set the preserved-identifier mutation can presumably no longer be described, which would also explain why the whole is `target_not_reversible`; the row entries are then judged free.
+  - **F59. The Core's words.** The reason registry of Core 01 describes `entry_requires_change_set` as: "The selected logical history item belongs to a multi-target or destructive change that MUST be reversed as a whole `change_set`." A merge rollback's change set has four targets. I did not find the requirement the registry cites (REQ-01-239) as a block of its own.
+  - **F60. Rolling back a restore changes nothing but the row version, for every record type probed.** Core 01 has a restore append "the required reversible mutation entry or entries", and Core 04 AC-217 has a change-set rollback reverse "the entire reversible `change_set`". I found no sentence that says what reversing a restore does. A rollback addressed to a deleted record is refused with `record_deleted_use_restore` (REQ-01-101), which suggests that the delete and restore routes are the intended inverses of each other.
+
+- **What this corrects.**
+  - **F53 and the recommendation on RB-019.** The state does not need an old whole-row restore in history.
+  - **The assessment of option A0 in §15.3**, which says that after it "a subject changes only inside a whole change set". A merge rollback's entry is a counter-example.
+  - **F54.** The behaviour is not specific to assessments and does not come from AS-7.
+
+- **Not done.** Nothing was run on an older commit, so "this predates the Assessments work" is a reading: no workstream of §13 to §16 touched the single-entry rule or the host providers. Identities were not probed. No fix is drafted.
+
+- **`make lint-markdown`: pass.**
+
+**Second follow-up record for RB-019 and RB-020.** 2026-12-28, 01:45 to 02:14 UTC. The owner asked: "Draft the plan", and while it was being drafted: "Check the tracker from another thread". No file differs from before the probes except this tracker and the Revisions tracker.
+
+- **Where the plan is.** The [Revisions tracker](revisions-module-refactor-tracker.md) §16. It is drafted; nothing in it is decided, adopted or executed.
+
+- **What the other session's plan already holds.** `docs/handoffs/cross-owner-residual-gaps-tracker.md` is untracked in the main checkout and not in this tree. I read it and its uncommitted Revisions code and wrote to neither.
+  - Its gap G-6 is the larger part of RB-019: a single entry of a merge, a single entry of a merge's rollback, and a whole-row restore across a merge. Its unit EN-1 was adopted there on 2026-12-27 as a second paragraph of Core 01 REQ-01-108, and its workstream WS-6 is built and uncommitted. It ran those routes itself for Hosts and for an Identity.
+  - Its design is the one I had reached: the owner declares the members that change only with a whole change set, and Revisions decides from its stored mutations. My draft of the same rule was dropped unwritten.
+  - It noticed the sentence of §16.5 above that says the transfer promise holds "for every state that the landed code can produce", and that it is wrong. That sentence now carries a correction.
+
+- **Three more runs, all on the code of this tree** (`main@a95e59b84`, which lacks the other session's fix).
+
+  | Run | Steps | Result |
+  | --- | --- | --- |
+  | `rv-probe-a` | An Identity with an email and one assessment: merge, roll back, then roll back the former loser's newest entry alone | 200. The identity is `merged` again and the assessment names it |
+  | `rv-probe-a` | Two hosts with hostnames: each entry of the merge itself, alone | 409 `entry_requires_change_set` for the loser's and for the assessment's |
+  | `rv-probe-a` | Two hosts with a display name and no hostname: the loser's entry of the merge, alone | 200. The loser is `stub` again and the assessment still names the survivor. The merge's change set holds no alias or preserved-identifier entry |
+  | `rv-probe-b` | The same two hosts: the assessment's entry of the merge, alone | 200. The assessment names the merged host after two requests |
+  | `rv-probe-b` | The same two hosts: whole-row restore of the loser to its revision before the merge | 200. The loser is `stub`; the survivor and the assessment are unchanged |
+  | `rv-probe-b` | Hosts with hostnames, with one temporary line in Entities that keeps the whole-change-set flag on a target it cannot parse: merge, roll back, then each entry of the rollback alone | 409 `entry_requires_change_set`, and no assessment on a merged host |
+  | `rv-probe-c` | Hosts without hostnames: merge, roll back, create a second assessment on the former loser, then roll back the rollback as a whole | 200. The loser is `merged`, the first assessment names the survivor and the second still names the merged loser |
+
+- **What this corrects in the first follow-up record.**
+  - **F58 there.** The cause is now proven by the `rv-probe-b` run, and my wording was inexact. Revisions does read the description of a target whose description fails. Entities sets the whole-change-set flag only after it has parsed the target, its parser admits a `create` and not the `rollback` operation that a rollback writes, and so the description comes back empty.
+  - **F59 there.** REQ-01-239 does exist. It is a matrix requirement: the registry row of `entry_requires_change_set` is itself the requirement.
+  - **"Identities were not probed."** One now was, with the same result as a host.
+  - **A merge's own entries.** They are refused alone only when the merge wrote an alias or preserved-identifier entry. A merge of two entities without an exact-match identifier is unprotected from the start.
+
+- **What the other plan leaves, and where it is drafted.** A merge's rollback can be redone as a whole (the last row above), and rolling back a restore changes nothing (the first follow-up record). The run-time flag of F58 may be dead once the other session's fix is in. These are G-24, G-25 and G-26 of the Revisions tracker §16.
+
+- **Decision, 02:17 UTC.** I asked: "Should the other thread take the two leftover gaps (G-24 and G-25) into its own plan?" The owner: "Hand them over". G-24 and G-25 are now the cross-owner plan's, with §16.2 to §16.5 of the Revisions tracker as the brief, and that session was told by message. G-26 stays in the Revisions tracker. RB-019 and RB-020 stay open here until that plan closes them.
+
+- **Not done.** Nothing ran on a tree with the other session's fix. Links, tags, mentions and aliases after each partial undo were not probed. Nothing ran on an older commit.
+
+- **`make lint-markdown`: pass.**
