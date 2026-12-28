@@ -38,10 +38,10 @@ tracker to the repository (section 12). Part AL-1b of AL-1 was adopted
 later that day and is applied to the Testing Harness NLSpec with its
 Appendix J record, committed on `main` the same day (sections 7.11 and
 12). Part AL-1a and unit AL-12 were adopted after WS-3 was built and are
-applied in the main checkout, uncommitted: the font manifest digest of
-the Testing Harness NLSpec, Report Composition 2.10.0 and one Appendix J
-record (section 12). `main`'s product meets that text since WS-3
-merged.
+applied as the font manifest digest of the Testing Harness NLSpec and as
+Report Composition 2.10.0, with one Appendix J record, committed on
+`main` the same day (section 12). `main`'s product meets that text
+since WS-3 merged.
 
 Decided by the maintainer on 2026-12-27: the notices cover everything
 that ships, and the `elkjs` text ships with a legal reading still owed
@@ -3592,8 +3592,8 @@ adopted part AL-1b the same day with the answer "Adopt AL-1b
 since 2026-12-27, committed on `main`. The record is "Report builder
 authoring libraries AL-1b" in Appendix J: one paragraph in §J.1 and one
 row in §J.2. AL-1a was adopted on 2026-12-27 with AL-12, record "Report
-builder authoring libraries AL-1a and AL-12", and is applied in the main
-checkout, uncommitted. AL-1c is withdrawn. WS-3 holds the build. The plan
+builder authoring libraries AL-1a and AL-12", and is applied and
+committed on `main`. AL-1c is withdrawn. WS-3 holds the build. The plan
 named one
 sentence for this unit, the digest of the font manifest. Reading the
 adopted text found two more rules that bound where the reporting runtime
@@ -3851,7 +3851,7 @@ build's key inputs without the slide kit, which the build's key holds
 
 Drafted on 2026-12-27 by WS-3, which built the rule Q-10 chose ("Add it,
 drop selectors"). Adopted the same day as drafted, with AL-1a, and
-applied in the main checkout, uncommitted, as Report Composition 2.10.0.
+applied as Report Composition 2.10.0, committed on `main` that day.
 The record is "Report builder authoring libraries AL-1a and AL-12" in
 Appendix J: one paragraph in §J.1 and one row in §J.2.
 
@@ -4964,4 +4964,23 @@ lockfile holds 1.18.0.
   uncommitted in the main checkout. Nothing is pushed.
   Next, each at the maintainer's word: the commit of the adopted text on
   `main`; Q-12; Q-1, Q-2 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-27, the adopted text of AL-1a and AL-12 committed on
+  `main`.** At the maintainer's word ("Commit the adopted AL-1a and
+  AL-12 text on main (three files, my lines only)"). One commit on
+  `main`, above the fast-forward of WS-3, holds the Testing Harness
+  NLSpec, Report Composition 2.10.0, Appendix J and this tracker.
+  Appendix J also held another session's pending records, 235 added
+  lines and two changed ones, so its committed form was built from the
+  committed text plus this plan's lines alone and placed in the index
+  without touching the working file. Shown by script before committing:
+  that form adds 37 lines and changes one, the lines left pending equal
+  the other session's exactly, and none of them is in the commit. The
+  other two specification files held this plan's lines only. No run was
+  active in the main checkout. This entry does not name the commit,
+  which is the one that holds it.
+  Not done: nothing is pushed. In the committed Appendix J this plan's
+  record follows AL-1b's; the other session's pending records sit before
+  it in the working file and will be committed there.
+  Next, each at the maintainer's word: Q-12; Q-1, Q-2 and Q-4 stay open.
   Checked with `make lint-markdown`.

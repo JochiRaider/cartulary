@@ -3,7 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 2.9.0
+document_version: 2.10.0
 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
@@ -56,6 +56,9 @@ keeps refusing every other icon; it changes no member, route or error code.
 Version 2.9.0 adds three diagram types, the quadrant chart, the Sankey and the
 fishbone, with their bounds in Table 9-A and the Sankey's link color in
 REQ-RC-112; it changes no member, route or error code.
+Version 2.10.0 draws text without variation selectors (REQ-RC-108): a deck's
+fonts hold one form of each character, so a selector is stored and not drawn; it
+changes no member, route or error code.
 
 **REQ-RC-001**
 This NLSpec owns:
@@ -575,6 +578,14 @@ unknown color or a malformed form is shown as the characters typed.
 **REQ-RC-103**
 Slide titles, notes, captions, alt text, badge labels and mark labels are plain
 text. No format applies to them.
+
+**REQ-RC-108**
+A character with the Unicode property `Variation_Selector` is stored as typed
+and MUST NOT be drawn. The builder and the renderer MUST draw slide text, and
+MUST hand a diagram's text to Mermaid, as the stored text without those
+characters and otherwise unchanged. Where this NLSpec has text shown or drawn as
+the characters typed, it means those characters without variation selectors.
+Saving and the limits of §13 read the stored text.
 
 **REQ-RC-104**
 A block, a mark or a diagram reveal with step `n` MUST be hidden on steps before
@@ -1197,6 +1208,7 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-FIX-125` | A bar and line chart with categories, one with a numeric axis and a pie chart, each at its Table 9-A bound and one past it. | At its bound each saves, draws and exports, and two drawings are byte-identical. One past it each saves and is not drawn, and the builder and a failed export name its construct. |
 | `RC-FIX-126` | A flowchart whose boxes name icons of the deck icon list, laid out by ELK and with hand placement; a box that names an icon outside the list; a sequence participant with an `icon`. | The first two draw their glyphs with no request, export, and are byte-identical in two drawings. The others save and are not drawn, and the builder and a failed export name `icon`. |
 | `RC-FIX-127` | A quadrant chart, a Sankey diagram and a fishbone diagram, each at its Table 9-A bound and one past it. | At its bound each saves, draws and exports, two drawings are byte-identical, and the Sankey's drawing holds no gradient. One past it each saves and is not drawn, and the builder and a failed export name its construct. |
+| `RC-FIX-128` | A slide whose text and diagram labels hold symbols, an emoji written with a variation selector, and a character no deck font holds. | It saves with its selectors, draws without them and exports; the PDF page matches the builder's drawing within 1 px. |
 
 **Table 16-B. Acceptance Criteria**
 

@@ -4271,6 +4271,41 @@ identifier, trailer, schema or typed contract changes. At adoption the
 vendored font manifest lists six files for the report deck, all of which the
 pinned packages provide, so the build copies no vendored face.
 
+The maintainer's 2026-12-27 instruction "adopt AL-1a (font manifest digest) and
+AL-12 (text drawn without variation selectors)" adopts part AL-1a of unit AL-1
+and unit AL-12, in sections 7.11 and 7.12 of the [report builder authoring
+libraries tracker](../handoffs/report-builder-authoring-libraries-tracker.md).
+Both serve gap G-3 of the tracker, whose build gives the report deck five more
+font families and draws text without variation selectors. The Testing Harness
+NLSpec carries no document version. The visual renderer profile paragraph of
+TH-HARNESS-REQ-255 names the vendored-font manifest's SHA-256
+`d06aa13f0f2b469a962ec57435b135d1fa990a03ccd0d6e8a64ddcf06c7a53e9` for
+`c47e7d7ea3d012302dfd4890586f08cca0af1f6edfc521ff8ae44e7215589ec1`: the
+manifest lists Noto Sans Symbols 2, Noto Sans Math, Noto Sans Symbols, Noto
+Emoji and Adobe NotDef for the report deck. The paragraph carries no mark, as
+when unit SU-17 last changed the value. Report Composition 2.10.0 is a minor:
+the front matter, one version sentence in §1, the new REQ-RC-108 in §8, placed
+after REQ-RC-103, and one row of Table 16-A (`RC-FIX-128`). A character with
+the Unicode property `Variation_Selector` is stored as typed and not drawn: the
+builder and the renderer draw slide text, and hand a diagram's text to Mermaid,
+as the stored text without those characters, and saving and the limits read the
+stored text. Where that NLSpec has text shown or drawn as the characters typed
+(REQ-RC-100, REQ-RC-102, REQ-RC-112), it means those characters without
+variation selectors. The rule is the maintainer's answer of the same day to the
+tracker's question Q-10. A recheck before applying found that Core 04
+REQ-04-046d and AC-680 use the words "the characters typed" for HTML, Vue
+expressions and Slidev components in deck text and diagram labels. Asked how
+AL-12 is adopted, the maintainer answered "As drafted (Recommended)": Core 04
+is unchanged. Its sentences forbid interpreting markup, which the rule does not
+do, and Core 00 §2 ranks an adopted NLSpec above the core. Design and Reporting
+say nothing of how a typed character is drawn and are unchanged. No other
+requirement, criterion, identifier, trailer, route, deck document member,
+limit, error code, schema or typed contract changes. At adoption the main line
+at commit `a95e59b84` holds the font manifest with the earlier digest and draws
+a variation selector as typed, so it meets neither passage. Commit `6f2cee4e3`
+on the branch `rb-authoring-ws3-symbols-font` holds the build, workstream WS-3
+of the tracker, and is not merged.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -4430,7 +4465,7 @@ records are in §J.1 or in the document the row names.
 | Report builder unit SU-14 | 2026-12-16 | "Adopt SU-14 (Recommended)" | Core 01 REQ-01-478b, REQ-01-479, the `release_state_conflict` registry in §3.3.6.2 and the §17.3 tables; Reporting REQ-RPT-107b; Core 04 AC-679 |
 | Report builder unit SU-15 | 2026-12-17 | "Adopt all seven (Recommended)" | Report Composition Table 4-B, Table 7-F3, REQ-RC-123, §10.3 (REQ-RC-126), REQ-RC-131 and Table 9-A; Core 01 §17.3 (incident release list row); Core 04 AC-269 |
 | Report builder unit SU-16 | 2026-12-17 | "Adopt SU-16 (Recommended)" | Core 04 REQ-04-046e and AC-684 |
-| Report builder unit SU-17 | 2026-12-17 | "Adopt SU-17 (Recommended)" | Testing Harness NLSpec visual renderer profile paragraph (vendored-font manifest SHA-256) |
+| Report builder unit SU-17 | 2026-12-17 | "Adopt SU-17 (Recommended)" | Testing Harness NLSpec visual renderer profile paragraph (vendored-font manifest SHA-256) | Report builder authoring libraries AL-1a and AL-12, for the vendored-font manifest SHA-256 |
 | Report builder unit SU-18 | 2026-12-17 | "Adopt SU-18 (Recommended)" | Core 04 REQ-04-157 (fixture `cartulary.perf.report_deck_60.v1`) and AC-693; Core 05 REQ-05-011 timed criteria list |
 | Report builder unit SU-19 | 2026-12-17 | "Adopt SU-19 (Recommended)" | Core 04 REQ-04-158 (`perf.report_builder_typing_ack.v1`), REQ-04-159 verification line and AC-693 |
 | Report builder workspace parts of SU-4, SU-6, SU-8 and SU-10 (applied) | 2026-12-17 | "All units (Recommended)" (2026-12-16) | Core 01 REQ-01-544; Core 03 REQ-03-011A, REQ-03-029, REQ-03-031, REQ-03-092, REQ-03-098A and the workspace sentences; Report Composition 2.1.0; Extensions 0.14.14 (Table 6-A, EXT-REQ-211, EXT-AC-156); Domain |
@@ -4473,6 +4508,7 @@ records are in §J.1 or in the document the row names.
 | Assessments subject after a merge AS-8 | 2026-12-27 | Maintainer instruction "Do step 1, then stop: A3-1: adopt AS-8; an Assessment offers no whole-row restore", given to the question whether to adopt unit AS-8 and start workstream A3-1 | Core 02 REQ-02-265, the paragraph on Assessment rows: the words "including whole-row restore," removed from the sentence on the retained subject, and three sentences added. Whole-row restore is not legal for an Assessment; history offers neither `row_restore` nor `revision_no` on an item of an Assessment; a `row_restore` request that names a retained revision of a live Assessment fails with `rollback_precondition_failed` and `reason_code=target_not_reversible`, and no mutation. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-8. | None |
 | Assessments subject after a merge AS-9 | 2026-12-27 | Maintainer instruction "Do step 2, then stop: A3-2: adopt AS-9; a merge carries every assessment of the loser", given to the question whether to adopt unit AS-9 and start workstream A3-2 | Core 02 REQ-02-066 and Core 01 REQ-01-191, third bullet of each, and Core 04 AC-186, one clause: "active assessments" becomes "assessments whether or not soft-deleted". Core 02 REQ-02-066, one paragraph added: a soft-deleted Assessment that a merge repoints stays soft-deleted and is active on the survivor once restored; after the merge commits no Assessment of the incident names the losing entity; the merge's whole-`change_set` rollback returns each repointed Assessment to the losing entity with its deletion state unchanged. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-9. | None |
 | Report builder authoring libraries AL-1b | 2026-12-27 | Maintainer answer "Adopt AL-1b (Recommended)" to the question whether to adopt the unit | Testing Harness NLSpec, which carries no document version: TH-HARNESS-REQ-886, one clause of the first sentence and one new paragraph, both marked with the date and AL-1; the key sentence of the report renderer paragraph of TH-HARNESS-REQ-060, one clause, its mark extended with the date and AL-1; TH-HARNESS-AC-228, one case, one result and one failure. The reporting runtime takes the report deck's vendored faces, the font files that the vendored font manifest lists for the report deck and that the pinned packages do not provide, from the repository's vendored files, each copied only with the manifest's size and SHA-256, and the build's input key holds the manifest and those files. Parts AL-1a and AL-1c of the unit are not adopted. No other requirement, criterion, identifier, trailer or typed contract changes. The record is the "adopts part AL-1b of unit AL-1" paragraph of §J.1. | None |
+| Report builder authoring libraries AL-1a and AL-12 | 2026-12-27 | Maintainer instruction "adopt AL-1a (font manifest digest) and AL-12 (text drawn without variation selectors)", and the answer "As drafted (Recommended)" to the question how AL-12 is adopted | Testing Harness NLSpec, which carries no document version: the vendored-font manifest SHA-256 in the visual renderer profile paragraph of TH-HARNESS-REQ-255. Report Composition 2.10.0: front matter, §1, the new REQ-RC-108 in §8 and Table 16-A (`RC-FIX-128`). The font manifest lists five more families for the report deck; a character with the Unicode property `Variation_Selector` is stored as typed and not drawn, in slide text and in the text handed to Mermaid. Core 04 REQ-04-046d and AC-680 are unchanged. No route, deck document member, limit, error code, criterion, trailer or typed contract changes. The record is the "adopts part AL-1a of unit AL-1 and unit AL-12" paragraph of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 
