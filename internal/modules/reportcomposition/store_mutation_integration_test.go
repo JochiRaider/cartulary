@@ -248,7 +248,7 @@ SELECT jsonb_build_object(
 			return store.createDeck(ctx, owning, actor, mustDecode(t, `{"client_txn_id":"persisted-create","title":"New"}`, decodeCreateRequest), now)
 		}},
 		{"document save", func() (mutationResult, error) {
-			return store.saveDeck(ctx, owning, compositionID, actor, mustDecode(t, `{"client_txn_id":"persisted-save","base_draft_version":1,"document":{"schema_id":"cartulary.report_composition.v2","slides":[]}}`, decodeSaveRequest), now)
+			return store.saveDeck(ctx, owning, compositionID, actor, mustDecode(t, `{"client_txn_id":"persisted-save","base_draft_version":1,"document":{"schema_id":"cartulary.report_composition.v3","slides":[]}}`, decodeSaveRequest), now)
 		}},
 		// A rename writes no document bytes, and still acknowledges only the
 		// document storage holds.
@@ -298,7 +298,7 @@ DROP FUNCTION alter_persisted_deck();`); err != nil {
 	if err := db.QueryRow(ctx, `SELECT document_bytes, document_sha256 FROM report_compositions WHERE composition_id = $1`, compositionID).Scan(&stored, &digest); err != nil {
 		t.Fatal(err)
 	}
-	if string(stored) != `{"schema_id":"cartulary.report_composition.v2","slides":[]}` || digest != documentDigest(stored) {
+	if string(stored) != `{"schema_id":"cartulary.report_composition.v3","slides":[]}` || digest != documentDigest(stored) {
 		t.Fatalf("stored %s with digest %s", stored, digest)
 	}
 }

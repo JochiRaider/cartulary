@@ -30,6 +30,7 @@ and nowhere else in the browser.
 | [remoteChange.ts](remoteChange.ts) | What an announced deck change (REQ-RC-140) asks of the controller. |
 | [savePolicy.ts](savePolicy.ts) | Save answers by outcome, retry delays and the header's `Saved`, `Syncing` and `Conflict` state, which the header shows after the word `Deck`. |
 | [sha256.ts](sha256.ts) | SHA-256 as the lowercase hex a deck keeps: a source's `text_sha256` and an image block's `file_sha256`. |
+| [slideText.ts](slideText.ts) | What the canvas text box types and shows: typed marks read as the content a text block stores, stored content written back as text that reads to it, text that was not typed taken as its characters, and a block's characters for comparison. A deck stores no marks. |
 | [starters.ts](starters.ts) | The seven starters as plain content, as a whole deck or one slide. |
 
 ## Tests
@@ -44,4 +45,5 @@ and nowhere else in the browser.
 | [recovery.node.test.ts](recovery.node.test.ts) | Record round trip, account keying, rejection of damaged records, storage failure and key removal. |
 | [remoteChange.node.test.ts](remoteChange.node.test.ts) | The action for each REQ-RC-140 reason. |
 | [savePolicy.node.test.ts](savePolicy.node.test.ts) | Outcome of each save answer, retry delays and save state labels. |
+| [slideText.node.test.ts](slideText.node.test.ts) | Each typed form and the content it stores, markup and malformed forms kept as characters, the round trip from stored content to the box and back, and text that was not typed. |
 | [starters.node.test.ts](starters.node.test.ts) | Starters pass the kit's check and take every ID from the ID source. |

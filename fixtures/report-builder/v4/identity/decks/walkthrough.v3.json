@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.report_composition.v2",
+  "schema_id": "cartulary.report_composition.v3",
   "slides": [
     {
       "notes": "PRIVATE-NOTES-8351. This exercise cannot establish who controlled the account.",
@@ -18,7 +18,30 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "**7 June 2026 · Identity review**\n\nOne unmanaged device made eight Microsoft 365 sign-in attempts in 21 seconds. The eighth succeeded.",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "bold",
+                              "text": "7 June 2026 · Identity review"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "One unmanaged device made eight Microsoft 365 sign-in attempts in 21 seconds. The eighth succeeded."
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "large"
                   }
                 },
@@ -32,7 +55,41 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "- Verify the 02:10 UTC session with the account owner.\n- Review activity after the successful sign-in.\n- Keep the later managed-device sign-in separate.",
+                    "content": [
+                      {
+                        "items": [
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "Verify the 02:10 UTC session with the account owner."
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "Review activity after the successful sign-in."
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "Keep the later managed-device sign-in separate."
+                              }
+                            ],
+                            "marker": ""
+                          }
+                        ],
+                        "kind": "list",
+                        "ordered": false
+                      }
+                    ],
                     "size": "normal"
                   }
                 }
@@ -56,7 +113,19 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "Synthetic records adapted from Security log samples by LogTriage (https://logtriage.app). CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "Synthetic records adapted from Security log samples by LogTriage (https://logtriage.app). CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "small"
                   }
                 }
@@ -128,7 +197,37 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "**02:10 UTC**   Unmanaged device     ·     **09:00 UTC**   Managed device\nThe observations share an account. The records do not identify the person behind either session.",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "bold",
+                              "text": "02:10 UTC"
+                            },
+                            {
+                              "kind": "plain",
+                              "text": "   Unmanaged device     ·     "
+                            },
+                            {
+                              "kind": "bold",
+                              "text": "09:00 UTC"
+                            },
+                            {
+                              "kind": "plain",
+                              "text": "   Managed device"
+                            }
+                          ],
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "The observations share an account. The records do not identify the person behind either session."
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 }
@@ -207,7 +306,38 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "**02:10:01 to 02:10:19 UTC**\n\nSeven attempts failed. Each returned code `50126`.",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "bold",
+                              "text": "02:10:01 to 02:10:19 UTC"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "Seven attempts failed. Each returned code "
+                            },
+                            {
+                              "kind": "code",
+                              "text": "50126"
+                            },
+                            {
+                              "kind": "plain",
+                              "text": "."
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },
@@ -221,7 +351,38 @@
                   "sources": [],
                   "step": 2,
                   "text": {
-                    "markdown": "**02:10:22 UTC**\n\nThe same source returned code `0`.",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "bold",
+                              "text": "02:10:22 UTC"
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "plain",
+                              "text": "The same source returned code "
+                            },
+                            {
+                              "kind": "code",
+                              "text": "0"
+                            },
+                            {
+                              "kind": "plain",
+                              "text": "."
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 }
@@ -341,7 +502,32 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":badge[Exercise]{.navy}  Both reviews were active from **02:13 to 02:16 UTC**. These are simulated analyst actions.",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "color": "navy",
+                              "kind": "badge",
+                              "text": "Exercise"
+                            },
+                            {
+                              "kind": "plain",
+                              "text": "  Both reviews were active from "
+                            },
+                            {
+                              "kind": "bold",
+                              "text": "02:13 to 02:16 UTC"
+                            },
+                            {
+                              "kind": "plain",
+                              "text": ". These are simulated analyst actions."
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 }
@@ -444,7 +630,23 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "**Open question**   Did the account owner initiate the earlier session?",
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "kind": "bold",
+                              "text": "Open question"
+                            },
+                            {
+                              "kind": "plain",
+                              "text": "   Did the account owner initiate the earlier session?"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 }

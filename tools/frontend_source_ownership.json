@@ -423,6 +423,8 @@
         "apps/web/src/reportBuilder/model/savePolicy.node.test.ts",
         "apps/web/src/reportBuilder/model/savePolicy.ts",
         "apps/web/src/reportBuilder/model/sha256.ts",
+        "apps/web/src/reportBuilder/model/slideText.node.test.ts",
+        "apps/web/src/reportBuilder/model/slideText.ts",
         "apps/web/src/reportBuilder/model/starters.node.test.ts",
         "apps/web/src/reportBuilder/model/starters.ts",
         "apps/web/src/reportBuilder/recoveryStorage.ts",

@@ -1,4 +1,5 @@
-// The deck document of Report Composition §7 (Tables 7-A to 7-H) and the
+// The deck document of Report Composition §7 (Tables 7-A to 7-H, with the
+// text nodes of Tables 7-F1a to 7-F1h) and the
 // document limits of Table 13-A. The server decides what is saved; this
 // check lets a drawing host refuse a document it was not meant to receive
 // (BR-5.3). It walks the document as the server's decoder does: each
@@ -13,7 +14,7 @@ import {
   parseStrictJSON,
 } from "./json.ts";
 
-export const deckSchemaID = "cartulary.report_composition.v2";
+export const deckSchemaID = "cartulary.report_composition.v3";
 
 export const colors = ["red", "blue", "navy", "grey", "dashed"] as const;
 export type Color = (typeof colors)[number];
@@ -63,8 +64,46 @@ export interface ImageBlock extends BlockCommon {
   readonly image: ImageBody;
 }
 export type Block = TextBlock | DiagramBlock | ImageBlock;
+// A text block's content is a small tree (Tables 7-F1a to 7-F1h): text nodes
+// that hold runs of characters, badges and swatches. Every `text` and
+// `marker` is characters and nothing else: no stored character is a mark.
+export const runKinds = ["plain", "bold", "italic", "code"] as const;
+export const itemKinds = ["badge", "swatch"] as const;
+export type Run = {
+  readonly kind: (typeof runKinds)[number];
+  readonly text: string;
+};
+export type ColoredItem = {
+  readonly kind: (typeof itemKinds)[number];
+  readonly text: string;
+  readonly color: Color;
+};
+export type InlineItem = Run | ColoredItem;
+export interface ListItem {
+  // In a numbered list, the number as it is drawn; empty in a bulleted one.
+  readonly marker: string;
+  // A badge that starts the content hangs in the margin (REQ-RC-102).
+  readonly content: readonly InlineItem[];
+}
+export interface StripSegment {
+  readonly text: string;
+  readonly color: Color;
+}
+export type TextNode =
+  | {
+      readonly kind: "paragraph";
+      readonly lines: readonly (readonly InlineItem[])[];
+    }
+  | { readonly kind: "code"; readonly text: string }
+  | {
+      readonly kind: "list";
+      readonly ordered: boolean;
+      readonly items: readonly ListItem[];
+    }
+  | { readonly kind: "strip"; readonly segments: readonly StripSegment[] };
+export type TextContent = readonly TextNode[];
 export interface TextBody {
-  readonly markdown: string;
+  readonly content: TextContent;
   readonly size: "small" | "normal" | "large";
 }
 export interface Position {
@@ -132,7 +171,10 @@ export const deckLimits = Object.freeze({
   step: 20,
   slideTitle: 200,
   notes: 10_000,
-  markdown: 5_000,
+  textCharacters: 5_000,
+  textParts: 2_000,
+  itemText: 200,
+  listMarker: 16,
   mermaidBytes: 64 * 1024,
   positions: 500,
   marks: 50,
@@ -259,6 +301,51 @@ export const validDiagramRef = (value: string) =>
   !whiteSpace.test(value);
 export const validLineText = (value: string) => !hasControl(value);
 export const validBlockText = (value: string) => !hasBlockTextControl(value);
+// `inline_text` (Table 4-C): block text on one line, with at least one
+// character. A run holds any length; a badge's, a swatch's or a strip
+// segment's words and a list marker are bounded.
+export const validInlineText = (value: string) =>
+  value !== "" && validBlockText(value) && !value.includes("\n");
+export const validItemText = (value: string) =>
+  validInlineText(value) && scalarCount(value) <= deckLimits.itemText;
+export const validListMarker = (value: string) =>
+  validInlineText(value) && scalarCount(value) <= deckLimits.listMarker;
+
+/**
+ * What Table 13-A counts in a text block: the scalar values of every `text`
+ * and `marker`, and the parts: text nodes, lines, list items, strip segments
+ * and inline items together.
+ */
+export function textSize(content: TextContent): {
+  characters: number;
+  parts: number;
+} {
+  let characters = 0;
+  let parts = 0;
+  const inline = (items: readonly InlineItem[]) => {
+    parts += items.length;
+    for (const item of items) characters += scalarCount(item.text);
+  };
+  for (const node of content) {
+    parts += 1;
+    if (node.kind === "paragraph") {
+      parts += node.lines.length;
+      node.lines.forEach(inline);
+    } else if (node.kind === "code") characters += scalarCount(node.text);
+    else if (node.kind === "list") {
+      parts += node.items.length;
+      for (const item of node.items) {
+        characters += scalarCount(item.marker);
+        inline(item.content);
+      }
+    } else {
+      parts += node.segments.length;
+      for (const segment of node.segments)
+        characters += scalarCount(segment.text);
+    }
+  }
+  return { characters, parts };
+}
 export const validIdentifier = (value: string) =>
   value !== "" &&
   scalarCount(value) <= 128 &&
@@ -653,10 +740,111 @@ class DeckWalk {
   }
 }
 
-function readText(value: JSONValue, path: string): TextBody {
-  const object = new ObjectReader(value, path, ["markdown", "size"]);
+// An object whose `kind` names its table: the kind is read first, because it
+// decides which members the object holds.
+function readKind<T extends string>(
+  value: JSONValue,
+  path: string,
+  kinds: readonly T[],
+): T {
+  if (!isJSONObject(value)) schema(path);
+  const kind = (value as JSONObject).kind;
+  if (typeof kind !== "string" || !(kinds as readonly string[]).includes(kind))
+    schema(path === "" ? "kind" : `${path}.kind`);
+  return kind as T;
+}
+
+function readInline(value: JSONValue, path: string): InlineItem {
+  const kind = readKind(value, path, [...runKinds, ...itemKinds]);
+  if (kind === "badge" || kind === "swatch") {
+    const object = new ObjectReader(value, path, ["kind", "text", "color"]);
+    return {
+      kind,
+      text: object.string("text", validItemText),
+      color: object.token("color", colors),
+    };
+  }
+  const object = new ObjectReader(value, path, ["kind", "text"]);
+  return { kind, text: object.string("text", validInlineText) };
+}
+
+function readInlineItems(items: JSONValue[], path: string): InlineItem[] {
+  return items.map((item, index) => readInline(item, indexPath(path, index)));
+}
+
+function readTextNode(value: JSONValue, path: string): TextNode {
+  const kind = readKind(value, path, [
+    "paragraph",
+    "code",
+    "list",
+    "strip",
+  ] as const);
+  if (kind === "paragraph") {
+    const object = new ObjectReader(value, path, ["kind", "lines"]);
+    const linesPath = object.field("lines");
+    return {
+      kind,
+      lines: object.nonEmptyArray("lines").map((line, index) => {
+        const linePath = indexPath(linesPath, index);
+        if (!Array.isArray(line) || line.length === 0) schema(linePath);
+        return readInlineItems(line as JSONValue[], linePath);
+      }),
+    };
+  }
+  if (kind === "code") {
+    const object = new ObjectReader(value, path, ["kind", "text"]);
+    return { kind, text: object.string("text", validBlockText) };
+  }
+  if (kind === "list") {
+    const object = new ObjectReader(value, path, ["kind", "ordered", "items"]);
+    const ordered = object.boolean("ordered");
+    const itemsPath = object.field("items");
+    return {
+      kind,
+      ordered,
+      items: object.nonEmptyArray("items").map((item, index) => {
+        const entry = new ObjectReader(item, indexPath(itemsPath, index), [
+          "marker",
+          "content",
+        ]);
+        // A numbered item is drawn with its marker; a bulleted one has none.
+        const marker = entry.string("marker", (text) =>
+          ordered ? validListMarker(text) : text === "",
+        );
+        return {
+          marker,
+          content: readInlineItems(
+            entry.array("content"),
+            entry.field("content"),
+          ),
+        };
+      }),
+    };
+  }
+  const object = new ObjectReader(value, path, ["kind", "segments"]);
+  const segmentsPath = object.field("segments");
   return {
-    markdown: object.string("markdown", validBlockText),
+    kind,
+    segments: object.nonEmptyArray("segments").map((item, index) => {
+      const segment = new ObjectReader(item, indexPath(segmentsPath, index), [
+        "text",
+        "color",
+      ]);
+      return {
+        text: segment.string("text", validItemText),
+        color: segment.token("color", colors),
+      };
+    }),
+  };
+}
+
+function readText(value: JSONValue, path: string): TextBody {
+  const object = new ObjectReader(value, path, ["content", "size"]);
+  const contentPath = object.field("content");
+  return {
+    content: object
+      .array("content")
+      .map((node, index) => readTextNode(node, indexPath(contentPath, index))),
     size: object.token("size", ["small", "normal", "large"] as const),
   };
 }
@@ -714,8 +902,11 @@ function blockLimits(
   if (block.sources.length > deckLimits.sources)
     limit(`${path}.sources`, deckLimits.sources);
   if (block.kind === "text") {
-    if (scalarCount(block.text.markdown) > deckLimits.markdown)
-      limit(`${path}.text.markdown`, deckLimits.markdown);
+    const size = textSize(block.text.content);
+    if (size.characters > deckLimits.textCharacters)
+      limit(`${path}.text.content`, deckLimits.textCharacters);
+    if (size.parts > deckLimits.textParts)
+      limit(`${path}.text.content`, deckLimits.textParts);
   } else if (block.kind === "diagram") {
     const diagramPath = `${path}.diagram`;
     if (

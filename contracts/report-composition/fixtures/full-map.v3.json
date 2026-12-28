@@ -1,0 +1,452 @@
+{
+  "schema_id": "cartulary.report_composition.v3",
+  "slides": [
+    {
+      "notes": "Follow the numbered paths from the phishing attempt to the file server and the domain controller. A and B show the response. The help desk call was unrelated.",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b_map",
+                  "diagram": {
+                    "dimmed_boxes": [],
+                    "marks": [
+                      {
+                        "color": "red",
+                        "h": 102,
+                        "kind": "box",
+                        "step": 2,
+                        "text": "",
+                        "w": 200,
+                        "x": 43,
+                        "y": 309
+                      },
+                      {
+                        "color": "red",
+                        "h": 0,
+                        "kind": "label",
+                        "step": 2,
+                        "text": "The beacon never stopped",
+                        "w": 325,
+                        "x": 23,
+                        "y": 486
+                      }
+                    ],
+                    "mermaid": "flowchart TB\n  subgraph out[Outside]\n    ATT([Attacker])\n    C2[(Command server)]\n    CLOUD[(Cloud storage)]\n  end\n  subgraph users[User network]\n    WS207[WS-207<br>a.lee]\n    WS114[WS-114<br>j.doe]\n  end\n  SOC{{SOC and IT}}\n  HELP[Help desk call<br>not linked to the attack]\n  subgraph servers[Servers]\n    VPN[VPN gateway]\n    DC[Domain controller]\n    FS[File server]\n    BK[Backups]\n    VM[VM hosts]\n  end\n  ATT e1@-.-x|1| WS207\n  ATT e2@-->|1| WS114\n  ATT e3@-->|2| VPN\n  WS114 e4@<==>|3| C2\n  VPN e5@-->|4| FS\n  WS114 e6@-->|5| DC\n  FS e7@==>|6| CLOUD\n  DC e8@-.-x|7| BK\n  C2 e9@==>|8| WS114\n  DC e10@==>|9| VM\n  SOC e11@==>|A| VPN\n  SOC e12@==>|B| DC\n  classDef outside fill:#0b2545,stroke:#0b2545,stroke-width:2px,color:#ffffff\n  classDef compromised fill:#ffd9d4,stroke:#b3261e,stroke-width:2px,color:#18181b\n  classDef response fill:#d7e8ff,stroke:#1d4f91,stroke-width:2px,color:#18181b\n  classDef blocked fill:#ffffff,stroke:#6b7280,stroke-width:2px,stroke-dasharray:4 3,color:#18181b\n  classDef separate fill:#e4e4e7,stroke:#52525b,stroke-width:2px,color:#18181b\n  classDef attack stroke:#b3261e,fill:none\n  classDef beacon stroke:#0b2545,fill:none\n  classDef failed stroke:#52525b,fill:none\n  classDef action stroke:#1d4f91,fill:none\n  class ATT,C2,CLOUD outside\n  class WS114,VPN,FS,DC,VM compromised\n  class WS207,BK blocked\n  class HELP separate\n  class SOC response\n  class e4 beacon\n  class e2,e3,e5,e6,e7,e9,e10 attack\n  class e1,e8 failed\n  class e11,e12 action\n  linkStyle 0,1,2,4,5,7 stroke-width:2.5px\n",
+                    "positions": [
+                      {
+                        "box": "ATT",
+                        "x": 521,
+                        "y": 104
+                      },
+                      {
+                        "box": "BK",
+                        "x": 1120,
+                        "y": 535
+                      },
+                      {
+                        "box": "C2",
+                        "x": 143,
+                        "y": 104
+                      },
+                      {
+                        "box": "CLOUD",
+                        "x": 1120,
+                        "y": 104
+                      },
+                      {
+                        "box": "DC",
+                        "x": 835,
+                        "y": 683
+                      },
+                      {
+                        "box": "FS",
+                        "x": 1120,
+                        "y": 363
+                      },
+                      {
+                        "box": "HELP",
+                        "x": 169,
+                        "y": 739
+                      },
+                      {
+                        "box": "SOC",
+                        "x": 582,
+                        "y": 478
+                      },
+                      {
+                        "box": "VM",
+                        "x": 1120,
+                        "y": 752
+                      },
+                      {
+                        "box": "VPN",
+                        "x": 835,
+                        "y": 363
+                      },
+                      {
+                        "box": "WS114",
+                        "x": 143,
+                        "y": 360
+                      },
+                      {
+                        "box": "WS207",
+                        "x": 521,
+                        "y": 360
+                      }
+                    ],
+                    "reveals": [
+                      {
+                        "arrows": [
+                          "e11"
+                        ],
+                        "boxes": [
+                          "SOC"
+                        ],
+                        "step": 1
+                      },
+                      {
+                        "arrows": [
+                          "e9"
+                        ],
+                        "boxes": [
+                          "C2"
+                        ],
+                        "step": 2
+                      },
+                      {
+                        "arrows": [
+                          "e10",
+                          "e12"
+                        ],
+                        "boxes": [
+                          "VM"
+                        ],
+                        "step": 3
+                      }
+                    ]
+                  },
+                  "dimmed": false,
+                  "height": 1,
+                  "image": null,
+                  "kind": "diagram",
+                  "sources": [
+                    {
+                      "field": "timeline.activity_synopsis_text",
+                      "record_id": "8f1e2d3c-4b5a-4968-8776-655443322103",
+                      "target": "e9",
+                      "text_sha256": "802199b48b9c1aaad8c27bb5cedb990059f57a91db713944e7f2826dcdf54df4"
+                    }
+                  ],
+                  "step": 0,
+                  "text": null
+                },
+                {
+                  "block_id": "b_map_key",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "content": [
+                      {
+                        "kind": "paragraph",
+                        "lines": [
+                          [
+                            {
+                              "color": "navy",
+                              "kind": "swatch",
+                              "text": "Attacker side"
+                            },
+                            {
+                              "kind": "plain",
+                              "text": " "
+                            },
+                            {
+                              "color": "red",
+                              "kind": "swatch",
+                              "text": "Compromised"
+                            },
+                            {
+                              "kind": "plain",
+                              "text": " "
+                            },
+                            {
+                              "color": "dashed",
+                              "kind": "swatch",
+                              "text": "Attempt failed"
+                            },
+                            {
+                              "kind": "plain",
+                              "text": " "
+                            },
+                            {
+                              "color": "blue",
+                              "kind": "swatch",
+                              "text": "Response"
+                            }
+                          ]
+                        ]
+                      }
+                    ],
+                    "size": "small"
+                  }
+                }
+              ],
+              "width": 9
+            },
+            {
+              "blocks": [
+                {
+                  "block_id": "b_map_steps",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [
+                    {
+                      "field": "timeline.activity_synopsis_text",
+                      "record_id": "8f1e2d3c-4b5a-4968-8776-655443322101",
+                      "target": null,
+                      "text_sha256": "9aba20189a860069e152aacba1e4abf72b8e17efb5082138423e731f458dd706"
+                    }
+                  ],
+                  "step": 0,
+                  "text": {
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "navy",
+                            "text": "02 NOV    /    INITIAL ACCESS"
+                          }
+                        ]
+                      },
+                      {
+                        "items": [
+                          {
+                            "content": [
+                              {
+                                "color": "red",
+                                "kind": "badge",
+                                "text": "1"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "Phishing reaches two people. MFA stops one."
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "color": "red",
+                                "kind": "badge",
+                                "text": "2"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "Stolen session opens the VPN"
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "color": "red",
+                                "kind": "badge",
+                                "text": "3"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "Beacon starts on WS-114"
+                              }
+                            ],
+                            "marker": ""
+                          }
+                        ],
+                        "kind": "list",
+                        "ordered": false
+                      },
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "red",
+                            "text": "03–04 NOV    /    ACCESS AND THEFT"
+                          }
+                        ]
+                      },
+                      {
+                        "items": [
+                          {
+                            "content": [
+                              {
+                                "color": "red",
+                                "kind": "badge",
+                                "text": "4"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "File shares browsed"
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "color": "red",
+                                "kind": "badge",
+                                "text": "5"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "Admin hash reused on the domain controller"
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "color": "red",
+                                "kind": "badge",
+                                "text": "6"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "38 GB copied out"
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "color": "dashed",
+                                "kind": "badge",
+                                "text": "7"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "Backup wipe fails"
+                              }
+                            ],
+                            "marker": ""
+                          }
+                        ],
+                        "kind": "list",
+                        "ordered": false
+                      },
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "blue",
+                            "text": "04 NOV    /    VPN REVOKED"
+                          }
+                        ]
+                      },
+                      {
+                        "items": [
+                          {
+                            "content": [
+                              {
+                                "color": "blue",
+                                "kind": "badge",
+                                "text": "A"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "VPN access removed. Beacon missed."
+                              }
+                            ],
+                            "marker": ""
+                          }
+                        ],
+                        "kind": "list",
+                        "ordered": false
+                      },
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "navy",
+                            "text": "07 NOV    /    RETURN AND ISOLATION"
+                          }
+                        ]
+                      },
+                      {
+                        "items": [
+                          {
+                            "content": [
+                              {
+                                "color": "red",
+                                "kind": "badge",
+                                "text": "8"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "Attacker returns through the beacon"
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "color": "red",
+                                "kind": "badge",
+                                "text": "9"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "Ransomware hits 6 of 9 VM hosts"
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "color": "blue",
+                                "kind": "badge",
+                                "text": "B"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "Domain isolated"
+                              }
+                            ],
+                            "marker": ""
+                          }
+                        ],
+                        "kind": "list",
+                        "ordered": false
+                      }
+                    ],
+                    "size": "small"
+                  }
+                }
+              ],
+              "width": 3
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s_map",
+      "title": "The attack spread through the VPN and WS-114"
+    }
+  ]
+}

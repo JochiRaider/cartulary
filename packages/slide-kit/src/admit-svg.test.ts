@@ -125,8 +125,8 @@ describe("deck SVG admission in Chromium", () => {
     const fixture = JSON.parse(
       await readFile(
         new URL(
-          //cartulary:reads contracts/report-composition/fixtures/full-map.v2.json
-          "../../../contracts/report-composition/fixtures/full-map.v2.json",
+          //cartulary:reads contracts/report-composition/fixtures/full-map.v3.json
+          "../../../contracts/report-composition/fixtures/full-map.v3.json",
           import.meta.url,
         ),
         "utf8",

@@ -90,10 +90,10 @@ func (r *exportRuntime) set(gate chan struct{}, refusal map[string]any, started 
 func exportDeck(extra ...string) json.RawMessage {
 	slides := make([]string, 0, 7)
 	for number := 1; number <= 7; number++ {
-		blocks := fmt.Sprintf(`{"block_id":"words%d","kind":"text","height":null,"step":0,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"markdown":"Slide %d","size":"normal"}}`, number, number)
+		blocks := fmt.Sprintf(`{"block_id":"words%d","kind":"text","height":null,"step":0,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"content":[{"kind":"paragraph","lines":[[{"kind":"plain","text":"Slide %d"}]]}],"size":"normal"}}`, number, number)
 		if number == 7 {
 			blocks += `,{"block_id":"flow7","kind":"diagram","height":1,"step":0,"dimmed":false,"sources":[],"text":null,"image":null,"diagram":{"mermaid":"flowchart LR\n  A --> B","dimmed_boxes":[],"positions":[],"reveals":[],"marks":[]}}` +
-				`,{"block_id":"later7","kind":"text","height":null,"step":2,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"markdown":"Later","size":"normal"}}`
+				`,{"block_id":"later7","kind":"text","height":null,"step":2,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"content":[{"kind":"paragraph","lines":[[{"kind":"plain","text":"Later"}]]}],"size":"normal"}}`
 		}
 		for _, block := range extra {
 			if number == 3 {
@@ -102,7 +102,7 @@ func exportDeck(extra ...string) json.RawMessage {
 		}
 		slides = append(slides, fmt.Sprintf(`{"slide_id":"slide%d","title":"Slide %d","notes":"Not printed.","rows":[{"height":null,"columns":[{"width":12,"blocks":[%s]}]}]}`, number, number, blocks))
 	}
-	return json.RawMessage(`{"schema_id":"cartulary.report_composition.v2","slides":[` + strings.Join(slides, ",") + `]}`)
+	return json.RawMessage(`{"schema_id":"cartulary.report_composition.v3","slides":[` + strings.Join(slides, ",") + `]}`)
 }
 
 // exportFixture is one server with an incident, an admin, an editor and a
@@ -220,7 +220,7 @@ func TestCompositionExportLifecycle_Integration(t *testing.T) {
 	compositionID := deck["composition_id"].(string)
 	exports := f.collection + "/" + compositionID + "/exports"
 
-	empty := f.createDeck("empty", "Empty", json.RawMessage(`{"schema_id":"cartulary.report_composition.v2","slides":[]}`))
+	empty := f.createDeck("empty", "Empty", json.RawMessage(`{"schema_id":"cartulary.report_composition.v3","slides":[]}`))
 	f.denied(f.start("editor", empty["composition_id"].(string), "empty-export", 1, ""), http.StatusConflict, "conflict", map[string]any{"code": "composition_export_empty"})
 	f.denied(f.start("editor", compositionID, "stale-export", 2, ""), http.StatusConflict, "conflict", map[string]any{"code": "composition_draft_version_conflict", "current_draft_version": float64(1)})
 	f.denied(f.start("viewer", compositionID, "viewer-export", 1, ""), http.StatusForbidden, "authorization_denied", nil)
@@ -245,7 +245,7 @@ func TestCompositionExportLifecycle_Integration(t *testing.T) {
 	}
 	f.denied(f.start("editor", compositionID, "export-one", 1, "steps"), http.StatusConflict, "client_txn_conflict", nil)
 	saved := f.data(f.do("editor", http.MethodPatch, f.collection+"/"+compositionID, map[string]any{
-		"client_txn_id": "save-during-export", "base_draft_version": 1, "document": exportDeck(`{"block_id":"added","kind":"text","height":null,"step":0,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"markdown":"New","size":"normal"}}`),
+		"client_txn_id": "save-during-export", "base_draft_version": 1, "document": exportDeck(`{"block_id":"added","kind":"text","height":null,"step":0,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"content":[{"kind":"paragraph","lines":[[{"kind":"plain","text":"New"}]]}],"size":"normal"}}`),
 	}), http.StatusOK)
 	close(gate)
 	f.runtime.set(nil, nil, nil)

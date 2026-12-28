@@ -20,7 +20,7 @@ it("admits only the exact report builder corpus and pinned shared decks before b
   const repo = fileURLToPath(new URL("../../../../", import.meta.url));
   const workspace = mkdtempSync(path.join(tmpdir(), "builder-admission-"));
   const materialized = path.join(workspace, "inputs");
-  const fixture = "fixtures/report-builder/v3";
+  const fixture = "fixtures/report-builder/v4";
   const shared = "contracts/report-composition/fixtures";
   const file = path.join(workspace, fixture, "identity/images/sign-ins.png");
   const manifest = path.join(workspace, fixture, "manifest.json");
@@ -58,7 +58,7 @@ it("admits only the exact report builder corpus and pinned shared decks before b
       () => writeFileSync(manifest, "{"),
       () => truncateSync(manifest, (1 << 20) + 1),
       () =>
-        writeFileSync(path.join(workspace, shared, "full-map.v2.json"), "{}"),
+        writeFileSync(path.join(workspace, shared, "full-map.v3.json"), "{}"),
       ...["revision", "duplicate", "traversal", "oversized"].map(
         (kind) => () => {
           const data = JSON.parse(readFileSync(manifest, "utf8"));

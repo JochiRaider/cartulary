@@ -6,6 +6,7 @@ import {
   eventSources,
   recordCopy,
   recordLabel,
+  recordLine,
   recordName,
   recordSources,
 } from "./recordInsertion";
@@ -36,34 +37,95 @@ describe("Incident panel record copies", () => {
     expect(
       recordCopy(record({ kind: "event", title: synopsis, time })),
     ).toEqual({
-      markdown: "**08:14** Password sprayed",
+      content: [
+        {
+          kind: "paragraph",
+          lines: [
+            [
+              { kind: "bold", text: "08:14" },
+              { kind: "plain", text: " Password sprayed" },
+            ],
+          ],
+        },
+      ],
       copied: [synopsis, time],
     });
     const title = { field: "note.title", text: "Plan" };
     const body = { field: "note.body", text: "Line one\r\nLine\u0007two" };
     expect(recordCopy(record({ kind: "note", title, body }))).toEqual({
-      markdown: "**Plan**\n\nLine one\nLine two",
+      content: [
+        { kind: "paragraph", lines: [[{ kind: "bold", text: "Plan" }]] },
+        {
+          kind: "paragraph",
+          lines: [
+            [{ kind: "plain", text: "Line one" }],
+            [{ kind: "plain", text: "Line two" }],
+          ],
+        },
+      ],
       copied: [title, body],
     });
+    // Copied text is its characters. What would be a mark when typed in a
+    // text box stays text, and an empty line still parts two paragraphs.
+    const marked = {
+      field: "note.body",
+      text: "- **not bold** and *.log\n1. `x` :badge[A]{.red}\n```\n\n:seg[a]{.red}",
+    };
+    expect(
+      recordCopy(record({ kind: "note", title, body: marked })).content,
+    ).toEqual([
+      { kind: "paragraph", lines: [[{ kind: "bold", text: "Plan" }]] },
+      {
+        kind: "paragraph",
+        lines: [
+          [{ kind: "plain", text: "- **not bold** and *.log" }],
+          [{ kind: "plain", text: "1. `x` :badge[A]{.red}" }],
+          [{ kind: "plain", text: "```" }],
+        ],
+      },
+      {
+        kind: "paragraph",
+        lines: [[{ kind: "plain", text: ":seg[a]{.red}" }]],
+      },
+    ]);
+    const starred = { field: "timeline.activity_synopsis_text", text: "**x**" };
+    expect(recordLine(record({ kind: "event", title: starred, time }))).toEqual(
+      [
+        { kind: "bold", text: "08:14" },
+        { kind: "plain", text: " **x**" },
+      ],
+    );
     expect(recordCopy(record({ kind: "note", title }))).toEqual({
-      markdown: "**Plan**",
+      content: [
+        { kind: "paragraph", lines: [[{ kind: "bold", text: "Plan" }]] },
+      ],
       copied: [title],
     });
     expect(recordCopy(record({}))).toEqual({
-      markdown: "WS-114",
+      content: [
+        { kind: "paragraph", lines: [[{ kind: "plain", text: "WS-114" }]] },
+      ],
       copied: [{ field: "host.display_name", text: "WS-114" }],
     });
   });
 
   it("copies nothing from a record without a main text or longer than a text block holds", () => {
     expect(recordCopy(record({ title: null }))).toEqual({
-      markdown: null,
+      content: null,
       copied: [],
     });
-    const long = "x".repeat(deckLimits.markdown + 1);
+    const long = "x".repeat(deckLimits.textCharacters + 1);
     expect(
       recordCopy(record({ title: { field: "host.display_name", text: long } })),
-    ).toEqual({ markdown: null, copied: [] });
+    ).toEqual({ content: null, copied: [] });
+    // A record of more lines than a text block holds parts is not copied.
+    const lines = {
+      field: "note.body",
+      text: "a\n".repeat(deckLimits.textParts),
+    };
+    expect(
+      recordCopy(record({ kind: "note", body: lines, title: lines })),
+    ).toEqual({ content: null, copied: [] });
     expect(recordName(record({ title: null, kind: "finding" }))).toBe(
       "Finding without a statement",
     );

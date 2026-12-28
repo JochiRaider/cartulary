@@ -16,12 +16,12 @@ import (
 // sharedDeckNames are the six shared test decks of RC-FIX-101 (tracker
 // §11.2), stored for every consumer under contracts/report-composition.
 var sharedDeckNames = []string{
-	"before-after.v2.json",
-	"full-map.v2.json",
-	"key-step.v2.json",
-	"overlap.v2.json",
-	"sequence.v2.json",
-	"text-only.v2.json",
+	"before-after.v3.json",
+	"full-map.v3.json",
+	"key-step.v3.json",
+	"overlap.v3.json",
+	"sequence.v3.json",
+	"text-only.v3.json",
 }
 
 // sharedDeck is one shared test deck as stored: its file bytes, and its

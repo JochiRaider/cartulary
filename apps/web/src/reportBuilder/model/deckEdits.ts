@@ -25,6 +25,8 @@ import {
   type Source,
   scalarCount,
   type TextBody,
+  type TextContent,
+  textSize,
   validBlockText,
   validDiagramRef,
   validIdentifier,
@@ -32,6 +34,8 @@ import {
   validLocalID,
   validSHA256Hex,
 } from "@cartulary/slide-kit";
+
+import { readTyped } from "./slideText";
 
 export type EditRefusal = {
   readonly kind: "limit" | "invalid" | "missing" | "conflicted" | "read_only";
@@ -668,9 +672,9 @@ const blockCount = (slide: Slide) =>
     0,
   );
 
-export const textContent = (markdown = ""): BlockContent => ({
+export const textContent = (content: TextContent = []): BlockContent => ({
   kind: "text",
-  text: { markdown, size: "normal" },
+  text: { content, size: "normal" },
 });
 export const diagramContent = (mermaid: string): BlockContent => ({
   kind: "diagram",
@@ -892,19 +896,53 @@ function withText(
   );
 }
 
-export function setTextMarkdown(
+/** Table 13-A's two bounds on a text block, in words an analyst reads. */
+export function textLimit(content: TextContent): EditRefusal | null {
+  const size = textSize(content);
+  if (size.characters > deckLimits.textCharacters)
+    return {
+      kind: "limit",
+      message: `A text block holds at most ${deckLimits.textCharacters.toLocaleString("en-US")} characters.`,
+    };
+  if (size.parts > deckLimits.textParts)
+    return {
+      kind: "limit",
+      message: `A text block holds at most ${deckLimits.textParts.toLocaleString("en-US")} lines, list items and runs of text.`,
+    };
+  return null;
+}
+
+export function setTextContent(
   document: DeckDocument,
   blockId: string,
-  markdown: string,
+  content: TextContent,
 ): EditResult {
-  const refusal = blockText(markdown, deckLimits.markdown, "A text block");
+  const refusal = textLimit(content);
   if (refusal) return { ok: false, refusal };
   return withText(
     document,
     blockId,
-    (text) => ({ ...text, markdown }),
-    `block:${blockId}:markdown`,
+    (text) => ({ ...text, content }),
+    `block:${blockId}:text`,
   );
+}
+
+/** Typing in a text block's box: the block takes the content the text means. */
+export function setTypedText(
+  document: DeckDocument,
+  blockId: string,
+  typed: string,
+): EditResult {
+  if (!isWellFormed(typed) || !validBlockText(typed))
+    return {
+      ok: false,
+      refusal: {
+        kind: "invalid",
+        message:
+          "A text block cannot hold control characters other than tabs and line breaks.",
+      },
+    };
+  return setTextContent(document, blockId, readTyped(typed));
 }
 
 export function setTextSize(

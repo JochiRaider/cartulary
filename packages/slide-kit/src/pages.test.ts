@@ -10,7 +10,7 @@ async function deck(name: string) {
     await readFile(
       new URL(
         //cartulary:reads contracts/report-composition/fixtures
-        `../../../contracts/report-composition/fixtures/${name}.v2.json`,
+        `../../../contracts/report-composition/fixtures/${name}.v3.json`,
         import.meta.url,
       ),
       "utf8",

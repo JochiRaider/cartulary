@@ -1,7 +1,11 @@
 import {
+  bold,
+  bullets,
+  code,
   type DeckDocument,
   deckSchemaId,
   diagramBlock,
+  italic,
   oneRowSlide,
   textBlock,
 } from "./decks";
@@ -10,17 +14,17 @@ import {
 // each of the four files beyond Liberation, the last two from one.
 export const symbols = "\u2713 \u21d2 \u2691 \u{1f525} \u2139";
 
-const markdown = [
-  `- ${symbols}`,
-  `- **${symbols}**`,
-  `- *${symbols}*`,
-  `- \`${symbols}\``,
+const list = bullets(
+  symbols,
+  [bold(symbols)],
+  [italic(symbols)],
+  [code(symbols)],
   // A Han character and an Arabic letter: no deck file draws either.
-  "- \u6f22 \u0633",
+  "\u6f22 \u0633",
   // A warning sign as an emoji picker writes it, and as typed plainly.
-  "- \u26a0\ufe0f next",
-  "- \u26a0 next",
-].join("\n");
+  "\u26a0\ufe0f next",
+  "\u26a0 next",
+);
 
 const map = [
   "flowchart LR",
@@ -37,7 +41,7 @@ export function symbolsDeck(): DeckDocument {
     schema_id: deckSchemaId,
     slides: [
       oneRowSlide("s_symbols", "Symbols print as they are drawn", [
-        { width: 6, blocks: [textBlock("b_symbols", markdown)] },
+        { width: 6, blocks: [textBlock("b_symbols", list)] },
         { width: 6, blocks: [diagramBlock("b_map", map)] },
       ]),
     ],

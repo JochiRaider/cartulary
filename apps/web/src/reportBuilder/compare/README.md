@@ -27,7 +27,7 @@ drawing alone.
 | File | Responsibility |
 | --- | --- |
 | [textDifference.ts](textDifference.ts) | Two texts as runs, each marked where the other text lacks it, by words or by lines. The only importer of `diff`. |
-| [slideDifferences.ts](slideDifferences.ts) | What differs between two versions of a slide: the title, the notes, and each differing block in slide order, with both texts where a text block's Markdown or a diagram's Mermaid text differs. Layout is not listed. |
+| [slideDifferences.ts](slideDifferences.ts) | What differs between two versions of a slide: the title, the notes, and each differing block in slide order, with both texts where a text block's characters or a diagram's Mermaid text differs. Layout is not listed. |
 | [MarkedText.tsx](MarkedText.tsx) | A text's runs as one paragraph that keeps its line breaks, with each marked run struck through or underlined and named, or a muted line for a text that holds nothing. |
 
 ## Tests

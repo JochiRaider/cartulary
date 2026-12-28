@@ -22,8 +22,25 @@ func TestCompositionDocumentRules_Unit(t *testing.T) {
 		diagram      = diagramBlock + ".diagram"
 		image        = imageBlock + ".image"
 	)
+	// The text block's nodes and three of its inline items.
+	const (
+		paragraph = textBlock + ".text.content.0"
+		code      = textBlock + ".text.content.1"
+		numbered  = textBlock + ".text.content.2"
+		bulleted  = textBlock + ".text.content.3"
+		strip     = textBlock + ".text.content.4"
+		run       = paragraph + ".lines.0.0"
+		swatch    = paragraph + ".lines.1.2"
+		badge     = numbered + ".items.0.content.0"
+	)
 	set := func(path, member string, value any) func(*testing.T, map[string]any) {
 		return func(t *testing.T, document map[string]any) { objectAt(t, document, path)[member] = value }
+	}
+	unset := func(path, member string) func(*testing.T, map[string]any) {
+		return func(t *testing.T, document map[string]any) { delete(objectAt(t, document, path), member) }
+	}
+	put := func(path string, index int, value any) func(*testing.T, map[string]any) {
+		return func(t *testing.T, document map[string]any) { nodeAt(t, document, path).([]any)[index] = value }
 	}
 	mark := func(path string, kind string, w, h int64, text string) func(*testing.T, map[string]any) {
 		return func(t *testing.T, document map[string]any) {
@@ -98,7 +115,38 @@ func TestCompositionDocumentRules_Unit(t *testing.T) {
 		{"title with a C1 control", set("slides.0", "title", "Attack\u0085path"), CodeSchemaInvalid, fieldOf("slides.0", "title")},
 		{"title with a line feed", set("slides.0", "title", "Attack\npath"), CodeSchemaInvalid, fieldOf("slides.0", "title")},
 		{"notes with a carriage return", set("slides.0", "notes", "one\r\ntwo"), CodeSchemaInvalid, fieldOf("slides.0", "notes")},
-		{"markdown with DEL", set(textBlock+".text", "markdown", "one\u007f"), CodeSchemaInvalid, fieldOf(textBlock+".text", "markdown")},
+		// The text tree (Tables 7-F1a to 7-F1h): a node and an inline item are
+		// the table their kind names, and every text holds characters only.
+		{"run with DEL", set(run, "text", "one\u007f"), CodeSchemaInvalid, fieldOf(run, "text")},
+		{"run with a line feed", set(run, "text", "one\ntwo"), CodeSchemaInvalid, fieldOf(run, "text")},
+		{"empty run", set(run, "text", ""), CodeSchemaInvalid, fieldOf(run, "text")},
+		{"run with a color", set(run, "color", "red"), CodeSchemaInvalid, fieldOf(run, "color")},
+		{"another inline kind", set(run, "kind", "link"), CodeSchemaInvalid, fieldOf(run, "kind")},
+		{"inline item without a kind", unset(run, "kind"), CodeSchemaInvalid, fieldOf(run, "kind")},
+		{"inline item that is no object", put(paragraph+".lines.0", 0, "First"), CodeSchemaInvalid, fieldOf(run, "")},
+		{"swatch without a color", unset(swatch, "color"), CodeSchemaInvalid, fieldOf(swatch, "color")},
+		{"swatch of another color", set(swatch, "color", "green"), CodeSchemaInvalid, fieldOf(swatch, "color")},
+		{"badge of 201 scalar values", set(badge, "text", strings.Repeat("\U0001F4DD", 201)), CodeSchemaInvalid, fieldOf(badge, "text")},
+		{"empty badge", set(badge, "text", ""), CodeSchemaInvalid, fieldOf(badge, "text")},
+		{"another text node kind", set(paragraph, "kind", "table"), CodeSchemaInvalid, fieldOf(paragraph, "kind")},
+		{"text node of another kind's members", set(paragraph, "kind", "code"), CodeSchemaInvalid, fieldOf(paragraph, "lines")},
+		{"text node without a kind", unset(paragraph, "kind"), CodeSchemaInvalid, fieldOf(paragraph, "kind")},
+		{"text node that is no object", put(textBlock+".text.content", 0, "First step"), CodeSchemaInvalid, fieldOf(paragraph, "")},
+		{"content that is no array", set(textBlock+".text", "content", "First step"), CodeSchemaInvalid, fieldOf(textBlock+".text", "content")},
+		{"paragraph without a line", set(paragraph, "lines", []any{}), CodeSchemaInvalid, fieldOf(paragraph, "lines")},
+		{"empty line", put(paragraph+".lines", 1, []any{}), CodeSchemaInvalid, fieldOf(paragraph+".lines.1", "")},
+		{"line that is no array", put(paragraph+".lines", 1, "then"), CodeSchemaInvalid, fieldOf(paragraph+".lines.1", "")},
+		{"code text with a carriage return", set(code, "text", "one\r\ntwo"), CodeSchemaInvalid, fieldOf(code, "text")},
+		{"list without an item", set(numbered, "items", []any{}), CodeSchemaInvalid, fieldOf(numbered, "items")},
+		{"ordered that is no boolean", set(numbered, "ordered", "yes"), CodeSchemaInvalid, fieldOf(numbered, "ordered")},
+		{"numbered item without a marker", set(numbered+".items.0", "marker", ""), CodeSchemaInvalid, fieldOf(numbered+".items.0", "marker")},
+		{"marker of 17 scalar values", set(numbered+".items.1", "marker", strings.Repeat("1", 16)+"."), CodeSchemaInvalid, fieldOf(numbered+".items.1", "marker")},
+		{"marker with a line feed", set(numbered+".items.1", "marker", "1\n."), CodeSchemaInvalid, fieldOf(numbered+".items.1", "marker")},
+		{"bulleted item with a marker", set(bulleted+".items.0", "marker", "-"), CodeSchemaInvalid, fieldOf(bulleted+".items.0", "marker")},
+		{"list item content that is no array", set(bulleted+".items.0", "content", nil), CodeSchemaInvalid, fieldOf(bulleted+".items.0", "content")},
+		{"strip without a segment", set(strip, "segments", []any{}), CodeSchemaInvalid, fieldOf(strip, "segments")},
+		{"empty segment", set(strip+".segments.0", "text", ""), CodeSchemaInvalid, fieldOf(strip+".segments.0", "text")},
+		{"segment of another color", set(strip+".segments.0", "color", "green"), CodeSchemaInvalid, fieldOf(strip+".segments.0", "color")},
 		{"another block kind", set(textBlock, "kind", "chart"), CodeSchemaInvalid, fieldOf(textBlock, "kind")},
 		{"another text size", set(textBlock+".text", "size", "huge"), CodeSchemaInvalid, fieldOf(textBlock+".text", "size")},
 		{"share 0", set("slides.0.rows.0", "height", number(0)), CodeSchemaInvalid, fieldOf("slides.0.rows.0", "height")},
@@ -112,7 +160,7 @@ func TestCompositionDocumentRules_Unit(t *testing.T) {
 		// Each body is non-null exactly when the kind names it.
 		{"text block without its body", set(textBlock, "text", nil), CodeSchemaInvalid, fieldOf(textBlock, "text")},
 		{"text block with a diagram", set(textBlock, "diagram", map[string]any{}), CodeSchemaInvalid, fieldOf(textBlock, "diagram")},
-		{"image block with a text body", set(imageBlock, "text", map[string]any{"markdown": "", "size": "normal"}), CodeSchemaInvalid, fieldOf(imageBlock, "text")},
+		{"image block with a text body", set(imageBlock, "text", map[string]any{"content": []any{}, "size": "normal"}), CodeSchemaInvalid, fieldOf(imageBlock, "text")},
 		{"diagram block of kind image", set(diagramBlock, "kind", "image"), CodeSchemaInvalid, fieldOf(diagramBlock, "diagram")},
 		// Positions and reveals.
 		{"positions out of order", func(t *testing.T, document map[string]any) {
@@ -222,29 +270,42 @@ func TestCompositionClosedObjectsNameOmittedMembers_Unit(t *testing.T) {
 	area := []string{"x", "y", "w", "h"}
 	markMembers := []string{"kind", "step", "color", "x", "y", "w", "h", "text"}
 	block := []string{"block_id", "kind", "height", "step", "dimmed", "sources", "text", "diagram", "image"}
+	const content = "slides.0.rows.0.columns.1.blocks.0.text.content"
 	objects := []struct {
 		path    string
 		members []string
+		// byKind marks an object whose kind names its table: the kind is
+		// read first, so it is named before an unknown member.
+		byKind bool
 	}{
-		{"", []string{"schema_id", "slides"}},
-		{"slides.0", []string{"slide_id", "title", "notes", "rows"}},
-		{"slides.0.rows.0", []string{"height", "columns"}},
-		{"slides.0.rows.0.columns.0", []string{"width", "blocks"}},
-		{"slides.0.rows.0.columns.0.blocks.0", block},
-		{"slides.0.rows.0.columns.0.blocks.0.sources.0", []string{"record_id", "field", "text_sha256", "target"}},
-		{"slides.0.rows.0.columns.0.blocks.0.diagram", []string{"mermaid", "positions", "reveals", "dimmed_boxes", "marks"}},
-		{"slides.0.rows.0.columns.0.blocks.0.diagram.positions.0", []string{"box", "x", "y"}},
-		{"slides.0.rows.0.columns.0.blocks.0.diagram.reveals.0", []string{"step", "boxes", "arrows"}},
-		{"slides.0.rows.0.columns.0.blocks.0.diagram.marks.0", markMembers},
-		{"slides.0.rows.0.columns.1.blocks.0", block},
-		{"slides.0.rows.0.columns.1.blocks.0.text", []string{"markdown", "size"}},
-		{"slides.0.rows.1.columns.0.blocks.0", block},
-		{"slides.0.rows.1.columns.0.blocks.0.image", []string{"evidence_record_id", "file_sha256", "crop", "covers", "badge", "alt", "caption", "marks"}},
-		{"slides.0.rows.1.columns.0.blocks.0.image.crop", area},
-		{"slides.0.rows.1.columns.0.blocks.0.image.covers.0", area},
-		{"slides.0.rows.1.columns.0.blocks.0.image.badge", []string{"label", "color"}},
-		{"slides.0.rows.1.columns.0.blocks.0.image.marks.0", markMembers},
-		{"slides.0.rows.1.columns.0.blocks.0.image.marks.1", markMembers},
+		{content + ".0", []string{"kind", "lines"}, true},
+		{content + ".0.lines.0.0", []string{"kind", "text"}, true},
+		{content + ".0.lines.1.2", []string{"kind", "text", "color"}, true},
+		{content + ".1", []string{"kind", "text"}, true},
+		{content + ".2", []string{"kind", "ordered", "items"}, true},
+		{content + ".2.items.0", []string{"marker", "content"}, false},
+		{content + ".2.items.0.content.0", []string{"kind", "text", "color"}, true},
+		{content + ".4", []string{"kind", "segments"}, true},
+		{content + ".4.segments.0", []string{"text", "color"}, false},
+		{"", []string{"schema_id", "slides"}, false},
+		{"slides.0", []string{"slide_id", "title", "notes", "rows"}, false},
+		{"slides.0.rows.0", []string{"height", "columns"}, false},
+		{"slides.0.rows.0.columns.0", []string{"width", "blocks"}, false},
+		{"slides.0.rows.0.columns.0.blocks.0", block, false},
+		{"slides.0.rows.0.columns.0.blocks.0.sources.0", []string{"record_id", "field", "text_sha256", "target"}, false},
+		{"slides.0.rows.0.columns.0.blocks.0.diagram", []string{"mermaid", "positions", "reveals", "dimmed_boxes", "marks"}, false},
+		{"slides.0.rows.0.columns.0.blocks.0.diagram.positions.0", []string{"box", "x", "y"}, false},
+		{"slides.0.rows.0.columns.0.blocks.0.diagram.reveals.0", []string{"step", "boxes", "arrows"}, false},
+		{"slides.0.rows.0.columns.0.blocks.0.diagram.marks.0", markMembers, false},
+		{"slides.0.rows.0.columns.1.blocks.0", block, false},
+		{"slides.0.rows.0.columns.1.blocks.0.text", []string{"content", "size"}, false},
+		{"slides.0.rows.1.columns.0.blocks.0", block, false},
+		{"slides.0.rows.1.columns.0.blocks.0.image", []string{"evidence_record_id", "file_sha256", "crop", "covers", "badge", "alt", "caption", "marks"}, false},
+		{"slides.0.rows.1.columns.0.blocks.0.image.crop", area, false},
+		{"slides.0.rows.1.columns.0.blocks.0.image.covers.0", area, false},
+		{"slides.0.rows.1.columns.0.blocks.0.image.badge", []string{"label", "color"}, false},
+		{"slides.0.rows.1.columns.0.blocks.0.image.marks.0", markMembers, false},
+		{"slides.0.rows.1.columns.0.blocks.0.image.marks.1", markMembers, false},
 	}
 	for _, object := range objects {
 		if got := len(objectAt(t, testFullDeck(t), object.path)); got != len(object.members) {
@@ -264,9 +325,15 @@ func TestCompositionClosedObjectsNameOmittedMembers_Unit(t *testing.T) {
 			_, err = admitted(document)
 			expectRejection(t, "omitted from "+fieldOf(object.path, member), err, CodeSchemaInvalid, fieldOf(object.path, member))
 		}
+		// An unknown member is named before a missing one. Where the kind
+		// names the table it stays, and the last member is the missing one.
+		missing := object.members[0]
+		if object.byKind {
+			missing = object.members[len(object.members)-1]
+		}
 		document := testFullDeck(t)
 		target := objectAt(t, document, object.path)
-		delete(target, object.members[0])
+		delete(target, missing)
 		target["unknown"] = true
 		_, err := admitted(document)
 		expectRejection(t, "unknown in "+fieldOf(object.path, ""), err, CodeSchemaInvalid, fieldOf(object.path, "unknown"))

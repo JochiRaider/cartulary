@@ -239,7 +239,7 @@ function drawBlock(
 ) {
   if (block.kind === "text") {
     if (block.text.size !== "normal") element.classList.add(block.text.size);
-    drawText(document, element, block.text.markdown);
+    drawText(document, element, block.text.content);
   } else if (block.kind === "diagram") {
     drawDiagramBlock(document, element, block, step, assets, collect);
   } else {

@@ -185,11 +185,11 @@ export async function addColumnAfter(
 }
 
 /** Adds a text block to the chosen column and types its text in place. */
-export async function addTextBlock(page: Page, markdown: string) {
+export async function addTextBlock(page: Page, typed: string) {
   await byId(page, "block-add-text").click();
   const editor = textEditor(page);
   await expect(editor).toBeFocused();
-  await editor.fill(markdown);
+  await editor.fill(typed);
   await editor.press("Escape");
   await expect(editor).toHaveCount(0);
 }
@@ -198,12 +198,12 @@ export async function addTextBlock(page: Page, markdown: string) {
 export async function editTextBlock(
   page: Page,
   blockId: string,
-  markdown: string,
+  typed: string,
 ) {
   await page.getByTestId(reportBuilderBlockTestId(blockId, "select")).click();
   const editor = textEditor(page);
   await expect(editor).toBeFocused();
-  await editor.fill(markdown);
+  await editor.fill(typed);
   await editor.press("Escape");
   await expect(editor).toHaveCount(0);
 }

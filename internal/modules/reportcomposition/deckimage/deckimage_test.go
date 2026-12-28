@@ -421,18 +421,31 @@ func TestDeckImageRefusesHostileFiles_Unit(t *testing.T) {
 // TestWalkthroughCoveredImage_Unit checks the PNG prior to Chromium's PDF
 // encoding, which strips metadata and can embed a picture more than once.
 func TestWalkthroughCoveredImage_Unit(t *testing.T) {
-	const root = "fixtures/report-builder/v3/identity/"
+	const root = "fixtures/report-builder/v4/identity/"
 	read := func(name string) []byte {
 		t.Helper()
-		//cartulary:reads fixtures/report-builder/v3
+		//cartulary:reads fixtures/report-builder/v4
 		data, err := os.ReadFile(checkout.Path(t, root+name))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return data
 	}
-	var deck reportcomposition.Deck
-	if err := json.Unmarshal(read("decks/walkthrough.v2.json"), &deck); err != nil {
+	// Only the image blocks are read here: a text block's content is the
+	// module's own to decode.
+	var deck struct {
+		Slides []struct {
+			Rows []struct {
+				Columns []struct {
+					Blocks []struct {
+						BlockID string                       `json:"block_id"`
+						Image   *reportcomposition.ImageBody `json:"image"`
+					} `json:"blocks"`
+				} `json:"columns"`
+			} `json:"rows"`
+		} `json:"slides"`
+	}
+	if err := json.Unmarshal(read("decks/walkthrough.v3.json"), &deck); err != nil {
 		t.Fatal(err)
 	}
 	var table *reportcomposition.ImageBody

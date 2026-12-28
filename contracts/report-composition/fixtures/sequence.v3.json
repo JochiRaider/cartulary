@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.report_composition.v2",
+  "schema_id": "cartulary.report_composition.v3",
   "slides": [
     {
       "notes": "",
@@ -18,7 +18,17 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[01    /    AUTHENTICATION]{.navy}",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "navy",
+                            "text": "01    /    AUTHENTICATION"
+                          }
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },
@@ -54,7 +64,17 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[02    /    DATA THEFT]{.red}",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "red",
+                            "text": "02    /    DATA THEFT"
+                          }
+                        ]
+                      }
+                    ],
                     "size": "normal"
                   }
                 },
@@ -85,7 +105,74 @@
                   "sources": [],
                   "step": 1,
                   "text": {
-                    "markdown": ":seg[KEY EVENTS]{.blue}\n- The password spray failed **40 times**.\n- File access and log clearing ran **in parallel**.\n- The **3.2 GB archive** left the file server last.",
+                    "content": [
+                      {
+                        "kind": "strip",
+                        "segments": [
+                          {
+                            "color": "blue",
+                            "text": "KEY EVENTS"
+                          }
+                        ]
+                      },
+                      {
+                        "items": [
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "The password spray failed "
+                              },
+                              {
+                                "kind": "bold",
+                                "text": "40 times"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "."
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "File access and log clearing ran "
+                              },
+                              {
+                                "kind": "bold",
+                                "text": "in parallel"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": "."
+                              }
+                            ],
+                            "marker": ""
+                          },
+                          {
+                            "content": [
+                              {
+                                "kind": "plain",
+                                "text": "The "
+                              },
+                              {
+                                "kind": "bold",
+                                "text": "3.2 GB archive"
+                              },
+                              {
+                                "kind": "plain",
+                                "text": " left the file server last."
+                              }
+                            ],
+                            "marker": ""
+                          }
+                        ],
+                        "kind": "list",
+                        "ordered": false
+                      }
+                    ],
                     "size": "normal"
                   }
                 }

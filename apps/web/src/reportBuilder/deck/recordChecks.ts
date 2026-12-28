@@ -12,6 +12,7 @@ import {
   type DeckDocument,
   deckBlocks,
   type Source,
+  type TextContent,
 } from "@cartulary/slide-kit";
 
 import {
@@ -29,8 +30,10 @@ import {
   type EditResult,
   setBlockSources,
   setDiagram,
-  setTextMarkdown,
+  setTextContent,
 } from "../model/deckEdits";
+import { sameJSON } from "../model/deckMerge";
+import { contentCharacters } from "../model/slideText";
 
 /** A record a deck copied from, as the incident holds it now. */
 export type CurrentRecord =
@@ -192,24 +195,34 @@ function labelUpdates(block: Block, record: IncidentRecord): LabelUpdate[] {
   return updates;
 }
 
-/** The text a text block takes from Update, or null when it has none. */
-function textUpdate(block: Block, record: IncidentRecord): string | null {
+/** The content a text block takes from Update, or null when it has none. */
+function textUpdate(block: Block, record: IncidentRecord): TextContent | null {
   if (
     block.kind !== "text" ||
     !block.sources.every((source) => source.record_id === record.recordId)
   )
     return null;
-  const { markdown } = recordCopy(record);
-  return markdown === null || markdown === block.text.markdown
+  const { content } = recordCopy(record);
+  return content === null || sameJSON(content, block.text.content)
     ? null
-    : markdown;
+    : content;
 }
 
-/** What `Update` would change in the block, with what it would put. */
+/**
+ * What `Update` would change in the block, with what it would put. A text
+ * block's two texts are its characters as the slide shows them, so a marked
+ * word is a word of the text.
+ */
 function updateTexts(block: Block, record: IncidentRecord): UpdateText[] {
-  const markdown = textUpdate(block, record);
-  if (markdown !== null && block.kind === "text")
-    return [{ place: "text", now: block.text.markdown, next: markdown }];
+  const content = textUpdate(block, record);
+  if (content !== null && block.kind === "text")
+    return [
+      {
+        place: "text",
+        now: contentCharacters(block.text.content),
+        next: contentCharacters(content),
+      },
+    ];
   return labelUpdates(block, record).map(({ label, text }) => ({
     place: "label",
     now: label,
@@ -332,10 +345,10 @@ export function updateFromRecord(
 ): DeckEdit | null {
   const blockId = block.block_id;
   const { record, digests } = now;
-  const markdown = textUpdate(block, record);
-  if (markdown !== null)
+  const content = textUpdate(block, record);
+  if (content !== null)
     return (document) => {
-      const text = setTextMarkdown(document, blockId, markdown);
+      const text = setTextContent(document, blockId, content);
       return text.ok ? setBlockSources(text.document, blockId, fresh) : text;
     };
   if (labelUpdates(block, record).length === 0) return null;

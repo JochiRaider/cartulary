@@ -258,10 +258,10 @@ func TestCompositionNestedRepeatedMember_Integration(t *testing.T) {
 		return httptestx.DoRawJSON(t, http.DefaultClient, method, url, body, httptestx.WithCookies(a.Session, a.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, a.CSRF.Value))
 	}
 	refused := map[string]any{"code": "composition_schema_invalid"}
-	const prefix = `{"schema_id":"cartulary.report_composition.v2","slides":[{"slide_id":"s1",`
+	const prefix = `{"schema_id":"cartulary.report_composition.v3","slides":[{"slide_id":"s1",`
 	slideTwice := prefix + `"title":"One","title":"Two","notes":"","rows":[{"height":null,"columns":[{"width":12,"blocks":[]}]}]}]}`
 	blockTwice := prefix + `"title":"One","notes":"","rows":[{"height":null,"columns":[{"width":12,"blocks":[` +
-		`{"block_id":"b1","kind":"text","height":null,"step":0,"step":1,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"markdown":"x","size":"normal"}}]}]}]}]}`
+		`{"block_id":"b1","kind":"text","height":null,"step":0,"step":1,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"content":[{"kind":"paragraph","lines":[[{"kind":"plain","text":"x"}]]}],"size":"normal"}}]}]}]}]}`
 	imageTwice := prefix + `"title":"One","notes":"","rows":[{"height":null,"columns":[{"width":12,"blocks":[` +
 		`{"block_id":"b1","kind":"image","height":null,"step":0,"dimmed":false,"sources":[],"text":null,"diagram":null,"image":{"evidence_record_id":"5b0c6f8e-2a41-4d7e-9f3a-0c1d2e3f4a51","file_sha256":"21258b31e40b50267b8d5da89ad7e9f0260cf70a7b0f46c5d68f1e603850dab2","crop":null,"covers":[],"badge":null,"alt":"A","alt":"B","caption":"","marks":[]}}]}]}]}`
 	decks := func() []any {

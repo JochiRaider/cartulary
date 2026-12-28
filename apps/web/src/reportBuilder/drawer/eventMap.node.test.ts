@@ -1,4 +1,10 @@
-import { deckLimits, readFlowchart, type Slide } from "@cartulary/slide-kit";
+import {
+  type Block,
+  deckLimits,
+  readFlowchart,
+  type Slide,
+  textSize,
+} from "@cartulary/slide-kit";
 import { describe, expect, it } from "vitest";
 
 import type {
@@ -180,14 +186,26 @@ describe("Report builder event map drafting", () => {
     if (key?.kind !== "text") throw new Error("no key");
     expect(key.text).toEqual({
       size: "small",
-      markdown: [
-        "1. **T1** Phishing link opened",
-        "2. **T2** Credentials entered",
-        "3. **T3** Logon to DC-01",
-        "4. **T4** Return to WS-114",
-        "5. **T5** Copy to FS-02 failed",
-        "6. **T6** Analyst note",
-      ].join("\n"),
+      content: [
+        {
+          kind: "list",
+          ordered: true,
+          items: [
+            "Phishing link opened",
+            "Credentials entered",
+            "Logon to DC-01",
+            "Return to WS-114",
+            "Copy to FS-02 failed",
+            "Analyst note",
+          ].map((words, index) => ({
+            marker: `${index + 1}.`,
+            content: [
+              { kind: "bold", text: `T${index + 1}` },
+              { kind: "plain", text: ` ${words}` },
+            ],
+          })),
+        },
+      ],
     });
     expect(key.sources.map((entry) => entry.target)).toEqual(
       Array(12).fill(null),
@@ -261,14 +279,26 @@ describe("Report builder event map drafting", () => {
       [1, 2, 3, 4, 5].map((n) => event(n, null, `${n}${long}`, [])),
     );
     const key = slide.rows[0]?.columns[1]?.blocks ?? [];
-    expect(key.map((block) => block.text?.markdown.split("\n").length)).toEqual(
-      [2, 2, 1],
-    );
+    // Each block is one numbered list, and the numbering carries on.
+    const items = (block: Block | undefined) => {
+      const [list, ...more] = block?.text?.content ?? [];
+      if (list?.kind !== "list" || !list.ordered || more.length > 0)
+        throw new Error("the key is not one numbered list");
+      return list.items;
+    };
+    expect(key.map((block) => items(block).length)).toEqual([2, 2, 1]);
     for (const block of key)
-      expect((block.text?.markdown.length ?? 0) <= deckLimits.markdown).toBe(
-        true,
-      );
-    expect(key[2]?.text?.markdown.startsWith("5. **T5** 5x")).toBe(true);
+      expect(
+        textSize(block.text?.content ?? []).characters <=
+          deckLimits.textCharacters,
+      ).toBe(true);
+    expect(
+      key.flatMap((block) => items(block).map((item) => item.marker)),
+    ).toEqual(["1.", "2.", "3.", "4.", "5."]);
+    expect(items(key[2])[0]?.content).toEqual([
+      { kind: "bold", text: "T5" },
+      { kind: "plain", text: ` 5${long}` },
+    ]);
   });
 
   it("maps thirty events with branches, failures and a return with every event once and no line without a recorded event, the same for any selection order", async () => {

@@ -82,7 +82,13 @@ func Document(workload Workload) (reportcomposition.Deck, error) {
 				}}},
 				{Width: int64(workload.TextColumns), Blocks: []reportcomposition.Block{{
 					BlockID: "text_" + number, Kind: reportcomposition.BlockKindText, Sources: []reportcomposition.Source{},
-					Text: &reportcomposition.TextBody{Markdown: fmt.Sprintf("- Observation %d\n- Seen on host %d", n, n), Size: "normal"},
+					Text: &reportcomposition.TextBody{Content: []reportcomposition.TextNode{reportcomposition.List{
+						Kind: reportcomposition.TextNodeList,
+						Items: []reportcomposition.ListItem{
+							{Content: []reportcomposition.InlineItem{reportcomposition.Run{Kind: reportcomposition.InlinePlain, Text: fmt.Sprintf("Observation %d", n)}}},
+							{Content: []reportcomposition.InlineItem{reportcomposition.Run{Kind: reportcomposition.InlinePlain, Text: fmt.Sprintf("Seen on host %d", n)}}},
+						},
+					}}, Size: "normal"},
 				}}},
 			}}},
 		})

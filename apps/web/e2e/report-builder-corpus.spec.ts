@@ -1129,12 +1129,12 @@ test("A malformed seventh diagram names its slide and hostile text stays inert i
   test.setTimeout(300_000);
   const { cases } = expectations(corpus);
   const { incidentId } = await seedIncident(page, corpus, "story", {});
-  const broken = readDeckFile(corpus, "cases/broken-slide-7.v2.json");
+  const broken = readDeckFile(corpus, "cases/broken-slide-7.v3.json");
   const bad = await seedDeck(page, incidentId, {
     title: "Diagram review",
     document: broken,
   });
-  const literal = readDeckFile(corpus, "cases/hostile-text.v2.json");
+  const literal = readDeckFile(corpus, "cases/hostile-text.v3.json");
   const text = await seedDeck(page, incidentId, {
     title: "Text review",
     document: literal,
@@ -1214,7 +1214,7 @@ test("Viewers can present and download while only editors manage past exports af
   const { walkthrough: w } = expectations(corpus);
   const active = await seedDeck(owner, incidentId, {
     title: "Still active",
-    document: readDeckFile(corpus, "cases/hostile-text.v2.json"),
+    document: readDeckFile(corpus, "cases/hostile-text.v3.json"),
   });
   const login = async (role: "editor" | "viewer") => {
     const email = uniqueEmail("briefing-" + role),

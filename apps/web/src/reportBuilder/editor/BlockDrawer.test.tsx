@@ -34,7 +34,7 @@ describe("block drawer", () => {
     expect(blockOf(drawer.deck())?.text?.size).toBe("large");
     expect(screen.queryByRole("combobox", { name: "Height" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete block" })).toBeNull();
-    // The Markdown is edited in place on the canvas, not here.
+    // The text is edited in place on the canvas, not here.
     expect(within(controls()).queryByRole("textbox")).toBeNull();
   });
 

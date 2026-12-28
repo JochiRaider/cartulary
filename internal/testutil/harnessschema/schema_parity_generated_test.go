@@ -991,7 +991,7 @@ return true
 func probeSchema112(v any) bool {
 if !(schemaType(v, "string")) { return false }
 if s, ok := v.(string); ok {
-if !schemaPattern("^[a-z-]+[.]v2[.]json$", s) { return false }
+if !schemaPattern("^[a-z-]+[.]v[0-9]+[.]json$", s) { return false }
 }
 return true
 }

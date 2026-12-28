@@ -299,6 +299,16 @@ export type CompositionStep = number;
 export type CompositionShare = number | null;
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionTextNode".
+ */
+export type CompositionTextNode = CompositionParagraph | CompositionCodeBlock | CompositionList | CompositionStrip;
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionInlineItem".
+ */
+export type CompositionInlineItem = CompositionRun | CompositionColoredItem;
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "ReportCompositionSaveRequest".
  */
 export type ReportCompositionSaveRequest = {
@@ -3028,13 +3038,13 @@ export interface ReportCompositionCreateRequest {
   title?: string;
 }
 /**
- * cartulary.report_composition.v2: the deck document. Every member is required.
+ * cartulary.report_composition.v3: the deck document. Every member is required.
  *
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "CompositionDocument".
  */
 export interface CompositionDocument {
-  schema_id: "cartulary.report_composition.v2";
+  schema_id: "cartulary.report_composition.v3";
   /**
    * @maxItems 120
    */
@@ -3189,8 +3199,91 @@ export interface CompositionSource {
  * via the `definition` "CompositionTextBody".
  */
 export interface CompositionTextBody {
-  markdown: string;
+  /**
+   * @maxItems 2000
+   */
+  content: CompositionTextNode[];
   size: "small" | "normal" | "large";
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionParagraph".
+ */
+export interface CompositionParagraph {
+  kind: "paragraph";
+  /**
+   * @minItems 1
+   */
+  lines: [
+    [CompositionInlineItem, ...CompositionInlineItem[]],
+    ...[CompositionInlineItem, ...CompositionInlineItem[]][]
+  ];
+}
+/**
+ * A run of characters and how it is set. No character is a mark.
+ *
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionRun".
+ */
+export interface CompositionRun {
+  kind: "plain" | "bold" | "italic" | "code";
+  text: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionColoredItem".
+ */
+export interface CompositionColoredItem {
+  color: CompositionColor;
+  kind: "badge" | "swatch";
+  text: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionCodeBlock".
+ */
+export interface CompositionCodeBlock {
+  kind: "code";
+  text: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionList".
+ */
+export interface CompositionList {
+  /**
+   * @minItems 1
+   */
+  items: [CompositionListItem, ...CompositionListItem[]];
+  kind: "list";
+  ordered: boolean;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionListItem".
+ */
+export interface CompositionListItem {
+  content: CompositionInlineItem[];
+  marker: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionStrip".
+ */
+export interface CompositionStrip {
+  kind: "strip";
+  /**
+   * @minItems 1
+   */
+  segments: [CompositionStripSegment, ...CompositionStripSegment[]];
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionStripSegment".
+ */
+export interface CompositionStripSegment {
+  color: CompositionColor;
+  text: string;
 }
 /**
  * Report Composition Table 11-C.

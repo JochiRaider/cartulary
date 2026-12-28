@@ -427,8 +427,10 @@ becomes its time in bold
 followed by its synopsis, a note its title in bold over its body, and any
 other record its name or statement. The text is ordinary deck text that you
 can edit; the builder notes which record and field each copied part came from
-and never marks the slide. Record text is copied as typed, so `*`, backticks
-or `:badge[` in it are read as formatting.
+and never marks the slide. Record text is copied as its characters: `*`,
+backticks or `:badge[` in it are drawn as they stand in the record. When you
+then edit that block, the text field reads all of its text again, so those
+characters become formatting, as they do when you type them.
 
 ### When a copied record changes
 
@@ -655,6 +657,7 @@ is unconfirmed, recover that same request.
 | Blocks on a slide | 30 |
 | Steps on a slide | 20 |
 | Slide title; speaker notes; text block | 200; 10,000; 5,000 characters |
+| Lines, list items and runs of text in a text block | 2,000 together |
 | Mermaid text in a diagram | 64 KiB |
 | Covers on an image | 50 |
 | Events in a drafted map; boxes in it | 50; 150 |

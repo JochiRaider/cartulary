@@ -23,6 +23,12 @@ A file added to the list must also be listed for the report deck in
 `apps/web/public/assets/fonts/FONT_MANIFEST.json`; the renderer's runtime
 build copies the manifest's files into its font set.
 
+A text block stores its [content](src/document.ts) as paragraphs, code
+blocks, lists and strips, whose runs, badges and swatches hold characters
+only. The kit [draws](src/text.ts) that content and reads no mark out of a
+character, so text copied from a record cannot become formatting. What an
+analyst types is read into content by the builder, not here.
+
 [Drawn text](src/drawn-text.ts) leaves out variation selectors: a deck's
 fonts hold one form of a character, and a browser that honours a selector
 would take another form from a font of the machine. The stored text keeps

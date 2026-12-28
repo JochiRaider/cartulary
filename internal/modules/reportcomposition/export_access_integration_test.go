@@ -127,7 +127,7 @@ func (f *exportFixture) addUser(prefix, name, role string) {
 // extraText is a text block for exportDeck's third slide, which makes a deck
 // whose document differs from the plain exportDeck.
 func extraText(blockID string) string {
-	return fmt.Sprintf(`{"block_id":%q,"kind":"text","height":null,"step":0,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"markdown":%q,"size":"normal"}}`, blockID, "Only in "+blockID)
+	return fmt.Sprintf(`{"block_id":%q,"kind":"text","height":null,"step":0,"dimmed":false,"sources":[],"diagram":null,"image":null,"text":{"content":[{"kind":"paragraph","lines":[[{"kind":"plain","text":%q}]]}],"size":"normal"}}`, blockID, "Only in "+blockID)
 }
 
 // startedJob starts an export of the deck's first draft as role and returns

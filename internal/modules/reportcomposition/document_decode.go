@@ -212,18 +212,203 @@ func (w *deckWalk) block(value any, path string) (Block, *rejection) {
 }
 
 func textBody(value any, path string) (TextBody, *rejection) {
-	object, rejected := readObject(value, path, "markdown", "size")
+	object, rejected := readObject(value, path, "content", "size")
 	if rejected != nil {
 		return TextBody{}, rejected
 	}
 	var body TextBody
-	if body.Markdown, rejected = object.string("markdown", validBlockText); rejected != nil {
+	nodes, rejected := object.array("content")
+	if rejected != nil {
 		return TextBody{}, rejected
+	}
+	body.Content = make([]TextNode, 0, len(nodes))
+	for index, item := range nodes {
+		node, rejected := textNode(item, indexPath(object.field("content"), index))
+		if rejected != nil {
+			return TextBody{}, rejected
+		}
+		body.Content = append(body.Content, node)
 	}
 	if body.Size, rejected = object.token("size", textSizes); rejected != nil {
 		return TextBody{}, rejected
 	}
 	return body, nil
+}
+
+// kindOf reads the kind of an object whose kind names its table. It is read
+// first, because it decides which members the object holds.
+func kindOf(value any, path string, kinds ...[]string) (string, *rejection) {
+	members, isObject := value.(map[string]any)
+	if !isObject {
+		return "", schemaRejection(path)
+	}
+	kind, isString := members["kind"].(string)
+	if isString {
+		for _, set := range kinds {
+			if slices.Contains(set, kind) {
+				return kind, nil
+			}
+		}
+	}
+	return "", schemaRejection(objectReader{path: path}.field("kind"))
+}
+
+// textNode is one of Tables 7-F1a, 7-F1b, 7-F1c and 7-F1e.
+func textNode(value any, path string) (TextNode, *rejection) {
+	kind, rejected := kindOf(value, path, textNodes)
+	if rejected != nil {
+		return nil, rejected
+	}
+	switch kind {
+	case TextNodeParagraph:
+		return paragraph(value, path)
+	case TextNodeCode:
+		object, rejected := readObject(value, path, "kind", "text")
+		if rejected != nil {
+			return nil, rejected
+		}
+		text, rejected := object.string("text", validBlockText)
+		if rejected != nil {
+			return nil, rejected
+		}
+		return CodeBlock{Kind: kind, Text: text}, nil
+	case TextNodeList:
+		return list(value, path)
+	default:
+		return strip(value, path)
+	}
+}
+
+func paragraph(value any, path string) (TextNode, *rejection) {
+	object, rejected := readObject(value, path, "kind", "lines")
+	if rejected != nil {
+		return nil, rejected
+	}
+	lines, rejected := object.nonEmptyArray("lines")
+	if rejected != nil {
+		return nil, rejected
+	}
+	node := Paragraph{Kind: TextNodeParagraph, Lines: make([][]InlineItem, 0, len(lines))}
+	for index, line := range lines {
+		linePath := indexPath(object.field("lines"), index)
+		items, isArray := line.([]any)
+		if !isArray || len(items) == 0 {
+			return nil, schemaRejection(linePath)
+		}
+		content, rejected := inlineItems(items, linePath)
+		if rejected != nil {
+			return nil, rejected
+		}
+		node.Lines = append(node.Lines, content)
+	}
+	return node, nil
+}
+
+func list(value any, path string) (TextNode, *rejection) {
+	object, rejected := readObject(value, path, "kind", "ordered", "items")
+	if rejected != nil {
+		return nil, rejected
+	}
+	node := List{Kind: TextNodeList}
+	if node.Ordered, rejected = object.boolean("ordered"); rejected != nil {
+		return nil, rejected
+	}
+	items, rejected := object.nonEmptyArray("items")
+	if rejected != nil {
+		return nil, rejected
+	}
+	node.Items = make([]ListItem, 0, len(items))
+	// A numbered item is drawn with its marker; a bulleted one has none.
+	validMarker := func(marker string) bool { return marker == "" }
+	if node.Ordered {
+		validMarker = func(marker string) bool {
+			return validInlineText(marker) && scalarCount(marker) <= maxListMarker
+		}
+	}
+	for index, item := range items {
+		entry, rejected := readObject(item, indexPath(object.field("items"), index), "marker", "content")
+		if rejected != nil {
+			return nil, rejected
+		}
+		var listItem ListItem
+		if listItem.Marker, rejected = entry.string("marker", validMarker); rejected != nil {
+			return nil, rejected
+		}
+		content, rejected := entry.array("content")
+		if rejected != nil {
+			return nil, rejected
+		}
+		if listItem.Content, rejected = inlineItems(content, entry.field("content")); rejected != nil {
+			return nil, rejected
+		}
+		node.Items = append(node.Items, listItem)
+	}
+	return node, nil
+}
+
+func strip(value any, path string) (TextNode, *rejection) {
+	object, rejected := readObject(value, path, "kind", "segments")
+	if rejected != nil {
+		return nil, rejected
+	}
+	segments, rejected := object.nonEmptyArray("segments")
+	if rejected != nil {
+		return nil, rejected
+	}
+	node := Strip{Kind: TextNodeStrip, Segments: make([]StripSegment, 0, len(segments))}
+	for index, item := range segments {
+		entry, rejected := readObject(item, indexPath(object.field("segments"), index), "text", "color")
+		if rejected != nil {
+			return nil, rejected
+		}
+		var segment StripSegment
+		if segment.Text, rejected = entry.string("text", validItemText); rejected != nil {
+			return nil, rejected
+		}
+		if segment.Color, rejected = entry.token("color", colors); rejected != nil {
+			return nil, rejected
+		}
+		node.Segments = append(node.Segments, segment)
+	}
+	return node, nil
+}
+
+// inlineItems reads the inline items of a line or a list item: each is
+// Table 7-F1g or 7-F1h, as its kind names.
+func inlineItems(values []any, path string) ([]InlineItem, *rejection) {
+	items := make([]InlineItem, 0, len(values))
+	for index, value := range values {
+		itemPath := indexPath(path, index)
+		kind, rejected := kindOf(value, itemPath, runKinds, itemKinds)
+		if rejected != nil {
+			return nil, rejected
+		}
+		if slices.Contains(itemKinds, kind) {
+			object, rejected := readObject(value, itemPath, "kind", "text", "color")
+			if rejected != nil {
+				return nil, rejected
+			}
+			item := ColoredItem{Kind: kind}
+			if item.Text, rejected = object.string("text", validItemText); rejected != nil {
+				return nil, rejected
+			}
+			if item.Color, rejected = object.token("color", colors); rejected != nil {
+				return nil, rejected
+			}
+			items = append(items, item)
+			continue
+		}
+		object, rejected := readObject(value, itemPath, "kind", "text")
+		if rejected != nil {
+			return nil, rejected
+		}
+		run := Run{Kind: kind}
+		if run.Text, rejected = object.string("text", validInlineText); rejected != nil {
+			return nil, rejected
+		}
+		items = append(items, run)
+	}
+	return items, nil
 }
 
 func diagramBody(value any, path string) (DiagramBody, *rejection) {

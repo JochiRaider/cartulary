@@ -12,10 +12,11 @@ import (
 )
 
 // testFullDeckJSON holds every member of §7 at least once: every block kind,
-// every mark kind, a crop, a cover, a badge, positions, reveals, dimming,
-// an image file digest and sources with and without a target, and a second slide with an empty column.
+// every text node and inline item kind, every mark kind, a crop, a cover, a
+// badge, positions, reveals, dimming, an image file digest and sources with
+// and without a target, and a second slide with an empty column.
 const testFullDeckJSON = `{
-  "schema_id": "cartulary.report_composition.v2",
+  "schema_id": "cartulary.report_composition.v3",
   "slides": [
     {"slide_id": "s1", "title": "Attack path", "notes": "Speak\tslowly\nthen stop", "rows": [
       {"height": 2, "columns": [
@@ -31,7 +32,17 @@ const testFullDeckJSON = `{
         {"width": 4, "blocks": [
           {"block_id": "note", "kind": "text", "height": 1, "step": 2, "dimmed": false,
            "sources": [{"record_id": "rec-2", "field": "notes", "text_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "target": null}],
-           "text": {"markdown": "**First** step", "size": "large"}, "diagram": null, "image": null}]}]},
+           "text": {"content": [
+             {"kind": "paragraph", "lines": [
+               [{"kind": "bold", "text": "First"}, {"kind": "plain", "text": " step\twith a tab"}],
+               [{"kind": "italic", "text": "then"}, {"kind": "code", "text": "*.log"}, {"kind": "swatch", "text": "Compromised", "color": "red"}]]},
+             {"kind": "code", "text": "rule beacon:\n\tevery 60 s"},
+             {"kind": "list", "ordered": true, "items": [
+               {"marker": "1.", "content": [{"kind": "badge", "text": "A", "color": "navy"}, {"kind": "plain", "text": "Phishing"}]},
+               {"marker": "12.", "content": []}]},
+             {"kind": "list", "ordered": false, "items": [{"marker": "", "content": [{"kind": "plain", "text": "- **typed** marks stay characters"}]}]},
+             {"kind": "strip", "segments": [{"text": "2 Nov", "color": "grey"}]}],
+             "size": "large"}, "diagram": null, "image": null}]}]},
       {"height": null, "columns": [
         {"width": 12, "blocks": [
           {"block_id": "shot", "kind": "image", "height": null, "step": 0, "dimmed": false, "sources": [], "text": null, "diagram": null,
@@ -163,18 +174,27 @@ func canonicalJSONOf(value any) ([]byte, error) {
 	return bytes.TrimSuffix(encoded, []byte("\n")), nil
 }
 
-// textBlockJSON is a text block with the given step and markdown.
-func textBlockJSON(id string, step int, markdown string) string {
-	encoded, err := json.Marshal(markdown)
+// plainContentJSON is a text block's content for one line of text: one
+// paragraph of one plain run, or no node for the empty text.
+func plainContentJSON(line string) string {
+	if line == "" {
+		return `[]`
+	}
+	encoded, err := json.Marshal(line)
 	if err != nil {
 		panic(err)
 	}
+	return `[{"kind":"paragraph","lines":[[{"kind":"plain","text":` + string(encoded) + `}]]}]`
+}
+
+// textBlockJSON is a text block with the given step and one line of text.
+func textBlockJSON(id string, step int, line string) string {
 	return `{"block_id":"` + id + `","kind":"text","height":null,"step":` + strconv.Itoa(step) +
-		`,"dimmed":false,"sources":[],"text":{"markdown":` + string(encoded) + `,"size":"normal"},"diagram":null,"image":null}`
+		`,"dimmed":false,"sources":[],"text":{"content":` + plainContentJSON(line) + `,"size":"normal"},"diagram":null,"image":null}`
 }
 
 // testDeckWith is a deck of one slide whose one column holds the blocks.
 func testDeckWith(blocks ...string) string {
-	return `{"schema_id":"cartulary.report_composition.v2","slides":[{"slide_id":"s1","title":"","notes":"","rows":[{"height":null,"columns":[{"width":12,"blocks":[` +
+	return `{"schema_id":"cartulary.report_composition.v3","slides":[{"slide_id":"s1","title":"","notes":"","rows":[{"height":null,"columns":[{"width":12,"blocks":[` +
 		strings.Join(blocks, ",") + `]}]}]}]}`
 }

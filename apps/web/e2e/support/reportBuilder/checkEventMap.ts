@@ -47,7 +47,12 @@ export function checkEventMap(
       box.id,
     );
   });
-  const lines = keys.flatMap((k) => k.text?.markdown.split("\n") ?? []);
+  // The key is numbered lists and nothing else: one item for each event.
+  const nodes = keys.flatMap((k) => k.text?.content ?? []);
+  const lines = nodes.flatMap((node) =>
+    node.kind === "list" && node.ordered ? node.items : [],
+  );
+  assert(nodes.every((node) => node.kind === "list" && node.ordered));
   assert.deepEqual(
     {
       key_rows: lines.length,
@@ -87,10 +92,15 @@ export function checkEventMap(
     keySources.push(source(event, field, e.synopsis, null));
     if (e.utc)
       keySources.push(source(event, "timeline.activity_utc_text", e.utc, null));
-    assert.equal(
-      lines[number - 1],
-      label + ". " + (e.utc ? "**" + e.utc + "** " : "") + e.synopsis,
-    );
+    assert.deepEqual(lines[number - 1], {
+      marker: label + ".",
+      content: e.utc
+        ? [
+            { kind: "bold", text: e.utc },
+            { kind: "plain", text: " " + e.synopsis },
+          ]
+        : [{ kind: "plain", text: e.synopsis }],
+    });
   }
   assert.equal(spokeCount, spokes.length);
   assert.deepEqual(diagram.sources, sources);

@@ -115,14 +115,17 @@ it("reconciles the walkthrough, story and fault decks with their sources and pag
     steps += result.steps;
   }
   expect([slides, steps]).toEqual([story.slides, story.steps]);
-  const broken = readDeckFile(corpus, "cases/broken-slide-7.v2.json");
+  const broken = readDeckFile(corpus, "cases/broken-slide-7.v3.json");
   expect(broken.slides.at(-1)?.slide_id).toBe(cases.broken.slide_id);
   expect(broken.slides.length).toBe(cases.broken.slide_number);
-  const hostile = readDeckFile(corpus, "cases/hostile-text.v2.json");
+  const hostile = readDeckFile(corpus, "cases/hostile-text.v3.json");
+  // Each hostile line is one line of plain characters of the first block.
+  const first = hostile.slides[0]?.rows[0].columns[0].blocks[0]?.text;
+  const lines = (first?.content ?? []).flatMap((node) =>
+    node.kind === "paragraph" ? node.lines : [],
+  );
   for (const line of cases.hostile)
-    expect(
-      hostile.slides[0]?.rows[0].columns[0].blocks[0]?.text?.markdown,
-    ).toContain(line);
+    expect(lines).toContainEqual([{ kind: "plain", text: line }]);
   expect(
     digest(corpus.read("identity/images/" + walkthrough.replacement.file)),
   ).toBe(walkthrough.replacement.sha256);
