@@ -434,6 +434,40 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.networkflow.regression.graph_drawing_saved",
+      "owner_id": "web.networkflow",
+      "family_id": "web.networkflow.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.networkflow.verification.extension_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/networkFlow/savedGraphDrawing.test.tsx",
+        "titles": [
+          "Graph panel drawing sessions holds one choice of presentation for both results and positions for each",
+          "Saved result presentations keeps a selection made in another bucket, marks nothing of the bucket shown, and states an empty bucket without a canvas",
+          "Saved result presentations keeps the saved result's positions and the panel's one choice while the viewer is away",
+          "Saved result presentations lists the edges of a pressed line of several in the drawer, selects none meanwhile, and selects the one chosen",
+          "Saved result presentations makes a selection in either presentation the selection of both and asks for contributors by the object's selector",
+          "Saved result presentations returns focus from the drawer to the drawing's region under Drawing and to the selected entry under Lists, and leaves focus alone when a reload clears the selection",
+          "Saved result presentations shows a saved result's drawing first where one can be made, with exactly the objects of its lists",
+          "Saved result presentations shows a saved result's lists first where the browser cannot draw, states why under Drawing, and loads no drawing",
+          "Saved result presentations withholds the drawing of a saved result over its bound and states the counts and the bounds"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.networkflow.regression.network_analysis_entry_seed_admission_table_scop_1656cb7bb0",
       "owner_id": "web.networkflow",
       "family_id": "web.networkflow.regression",

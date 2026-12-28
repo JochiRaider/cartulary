@@ -107,6 +107,9 @@ test("measures the saved graph viewer 500-vertex and 1000-edge DOM ceiling", asy
 }, testInfo) => {
   await page.goto("/measurement.html?fixture_rows=1000");
   await page.getByRole("button", { name: "Saved graph result" }).click();
+  // The viewer shows its drawing first where the browser can draw; the DOM
+  // ceiling measured here is that of its lists.
+  await page.getByRole("tab", { name: "Lists", exact: true }).click();
   const vertices = page.getByTestId(
     networkAnalysisSavedGraphVertexTestIdPattern(),
   );

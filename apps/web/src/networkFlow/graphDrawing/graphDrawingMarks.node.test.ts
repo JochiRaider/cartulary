@@ -3,12 +3,14 @@ import Graph from "graphology";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { explorationFixture } from "../explorationTestSupport";
 import {
-  type ExplorationEdge,
-  type ExplorationIndex,
-  type ExplorationVertex,
   emptyExploration,
   transitionExploration,
 } from "../networkFlowExplorationNavigation";
+import type {
+  GraphEdgeEntry,
+  GraphResultIndex,
+  GraphVertexEntry,
+} from "../networkFlowGraphObjects";
 import { graphDrawingEmphasis } from "./graphDrawingEmphasis";
 import {
   type GraphDrawingLabelSite,
@@ -41,7 +43,7 @@ function index(vertexCount: number, edgeCount: number, temporal = false) {
   return index;
 }
 
-function counted<Entry extends ExplorationVertex | ExplorationEdge>(
+function counted<Entry extends GraphVertexEntry | GraphEdgeEntry>(
   entry: Entry,
   flow_row_count: unknown,
 ): Entry {
@@ -160,7 +162,7 @@ describe("Graph drawing marks", () => {
     const [early, empty, late] = index(1_001, 1_001, true).bucketObjects;
     if (!early || !empty || !late) throw new Error("Missing buckets");
     const few = { ...late, edges: late.edges.slice(0, 5) };
-    const uneven: ExplorationIndex = {
+    const uneven: GraphResultIndex = {
       ...index(1_001, 1_001, true),
       bucketObjects: [early, empty, few],
     };

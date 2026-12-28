@@ -1,8 +1,8 @@
-import type { ExplorationIndex } from "../networkFlowExplorationNavigation";
+import type { GraphResultIndex } from "../networkFlowGraphObjects";
 import { graphDrawingCount, graphDrawingModel } from "./graphDrawingModel";
 
 /** A drawing with more lines than this takes the second row of Design §13.1's table. */
-export const graphDrawingFaintAbove = 1_000;
+const graphDrawingFaintAbove = 1_000;
 
 /**
  * How the counts of one result become sizes (Design §13.1): one row of the
@@ -41,7 +41,7 @@ const moreThan = {
  */
 export function graphDrawingScale(
   result: Pick<
-    ExplorationIndex,
+    GraphResultIndex,
     "vertices" | "edges" | "temporal" | "bucketObjects"
   >,
 ): GraphDrawingScale {

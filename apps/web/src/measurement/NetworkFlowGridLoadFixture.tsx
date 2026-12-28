@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useGraphDrawingSession } from "../networkFlow/graphDrawing/graphDrawingSession";
 import {
   NetworkFlowChromeStyles,
   networkFlowChromeRootClassName,
@@ -54,6 +55,9 @@ export function NetworkFlowGridLoadFixture() {
   const tables = useMemo(() => fixtureTables(), []);
   const savedGraphController = useFixtureSavedGraphController(
     surface === "saved",
+  );
+  const savedGraphDrawing = useGraphDrawingSession(
+    savedGraphController.identity,
   );
   const [refreshCount, setRefreshCount] = useState(0);
   const [selectionSummary, setSelectionSummary] = useState("No selection");
@@ -164,6 +168,7 @@ export function NetworkFlowGridLoadFixture() {
             canCreate={false}
             canRetire={false}
             controller={savedGraphController}
+            drawing={savedGraphDrawing}
             tables={tables}
             currentGraph={null}
           />

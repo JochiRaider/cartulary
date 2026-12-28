@@ -43,13 +43,16 @@ Measurement fixtures live in [measurement](../measurement/README.md).
 | [explorationFocus.test.tsx](explorationFocus.test.tsx) | Tests safe focus withdrawal on graph removal and superseded semantic focus intents. |
 | [explorationTestSupport.ts](explorationTestSupport.ts) | Deterministic graph exploration fixture for continuity and focus tests. |
 | [networkFlowExplorationNavigation.node.test.ts](networkFlowExplorationNavigation.node.test.ts) | Tests bucket transitions, off-page selection, and semantic reveal/close focus planning. |
-| [networkFlowExplorationNavigation.ts](networkFlowExplorationNavigation.ts) | Pure graph exploration indexing, vertex/edge pagination, selection, and focus plans. |
+| [networkFlowExplorationNavigation.ts](networkFlowExplorationNavigation.ts) | Pure graph exploration vertex/edge pagination, selection, and focus plans over one result's objects. |
 | [NetworkFlowExplorationLists.tsx](NetworkFlowExplorationLists.tsx) | The Lists presentation: the vertex and edge tables of one object set, with their paging. |
-| [NetworkFlowExplorationPanel.tsx](NetworkFlowExplorationPanel.tsx) | Graph exploration presentation: the Drawing and Lists tabs, the cases with no drawing, semantic selection, a line's edges, and contributor pages. |
+| [NetworkFlowExplorationPanel.tsx](NetworkFlowExplorationPanel.tsx) | Graph exploration presentation: the Drawing and Lists tabs over its lists, semantic selection, a line's edges, and contributor pages. |
+| [NetworkFlowGraphLineEdges.tsx](NetworkFlowGraphLineEdges.tsx) | The edges of a line that stands for several, each with its Select control. The exploration panel and the saved result viewer show it in their drawers. |
+| [networkFlowGraphObjects.ts](networkFlowGraphObjects.ts) | Pure reading of one graph result: its vertices and edges with their selectors and labels, the objects of each bucket, and the object a selection names. The exploration panel and the saved result viewer both read a result through it. |
 
 The Drawing presentation (NF-REQ-054h, Design §13.1) is the
 `graphDrawing/` folder, the only place that imports the drawing and layout
-packages. The panel loads the drawing's surface when a drawing is first
+packages. It has two hosts, the exploration panel and the saved result
+viewer, and a host loads the drawing's surface when a drawing is first
 shown.
 
 | File | Responsibility |
@@ -66,8 +69,9 @@ shown.
 | [graphDrawing/graphDrawingModel.node.test.ts](graphDrawing/graphDrawingModel.node.test.ts) | Tests the grouping of edges into lines, a line's row count, line labels, and the drawing's bound. |
 | [graphDrawing/graphDrawingModel.ts](graphDrawing/graphDrawingModel.ts) | Pure drawing model of one object set: its vertices, its lines with the edges and the row count each stands for, and the bound. |
 | [graphDrawing/GraphDrawingPending.tsx](graphDrawing/GraphDrawingPending.tsx) | The marker shown while positions are computed. |
+| [graphDrawing/GraphPresentations.tsx](graphDrawing/GraphPresentations.tsx) | What both hosts share of the two presentations: the Drawing and Lists tabs, which shows first, the cases with no drawing, what a press on a mark selects, and the statement of a selection outside the view. |
 | [graphDrawing/graphDrawingScale.ts](graphDrawing/graphDrawingScale.ts) | Pure sizes of one accepted result: the row of Design's table it takes, its greatest counts, and a vertex's diameter and a line's width from a count. |
-| [graphDrawing/graphDrawingSession.ts](graphDrawing/graphDrawingSession.ts) | Session memory for the chosen presentation and for one result's positions, discarded when the result is replaced. |
+| [graphDrawing/graphDrawingSession.ts](graphDrawing/graphDrawingSession.ts) | Session memory for the Graph panel's one chosen presentation and for the positions of each host's result, discarded when that result is replaced. |
 | [graphDrawing/graphDrawingStyles.ts](graphDrawing/graphDrawingStyles.ts) | What the library draws a vertex and a line as in each state: size, token color, layer, arrowhead, label and ring. Imports the library's types only. |
 | [graphDrawing/graphDrawingSupport.ts](graphDrawing/graphDrawingSupport.ts) | Whether this browser gives the graphics context a drawing needs. |
 | [graphDrawing/GraphDrawingSurface.tsx](graphDrawing/GraphDrawingSurface.tsx) | The drawing itself: one canvas of marks at the result's positions, the selected, joined and pointed-at marks, the labels that fit the view, pointer and keyboard view movement, and context loss. |
@@ -175,9 +179,10 @@ removable filter. Removing the filter returns the unseeded view.
 
 | File | Responsibility |
 | --- | --- |
-| [NetworkFlowSavedGraphPanel.tsx](NetworkFlowSavedGraphPanel.tsx) | Saved graph catalog, declaration editing, action review, and result controls. |
+| [NetworkFlowSavedGraphPanel.tsx](NetworkFlowSavedGraphPanel.tsx) | Saved graph catalog, declaration editing, action review, and the result viewer: the Drawing and Lists tabs over its lists, selection from either, a line's edges, and contributor pages. |
 | [SavedGraphController.node.test.ts](SavedGraphController.node.test.ts) | Tests saved graph operation capture, duplicate admission, and bounded observation scheduling. |
 | [SavedGraphController.ts](SavedGraphController.ts) | Saved graph catalog and captured lifecycle operations with job observation and explicit recovery. |
+| [savedGraphDrawing.test.tsx](savedGraphDrawing.test.tsx) | Tests the saved result viewer's two presentations: which shows first, selection from the drawing and the lists alike, a line's edges, focus return, the bucket shown, the bound, and the kept choice and positions. |
 | [savedGraphObservation.node.test.ts](savedGraphObservation.node.test.ts) | Tests serial bounded job observation, scoped terminal references, and interrupted reads. |
 | [savedGraphObservation.ts](savedGraphObservation.ts) | Validates saved graph job targets and performs bounded serial job observation. |
 | [savedGraphOperation.ts](savedGraphOperation.ts) | Saved graph authority, intent, immutable attempts, and receipt correlation. |

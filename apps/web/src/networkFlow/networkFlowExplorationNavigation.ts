@@ -1,41 +1,19 @@
 import { networkFlowContractEqual } from "../services/networkFlowContractAdapter";
 import type {
-  NetworkFlowGraphEdge,
   NetworkFlowGraphResult,
   NetworkFlowGraphSelector,
-  NetworkFlowGraphVertex,
 } from "./networkFlowClient";
-import { networkFlowSemanticEdgeLabel } from "./networkFlowObservation";
+import {
+  type GraphObjectSet,
+  type GraphResultIndex,
+  graphObjectSet,
+  graphResultIndex,
+  graphSelectedEdge,
+  graphSelectedVertex,
+} from "./networkFlowGraphObjects";
 
 export const explorationVertexLimit = 500;
 export const explorationEdgeLimit = 1_000;
-type VertexSelector = Extract<NetworkFlowGraphSelector, { kind: "vertex" }>;
-type EdgeSelector = Exclude<NetworkFlowGraphSelector, VertexSelector>;
-export type ExplorationVertex = {
-  readonly object: NetworkFlowGraphVertex;
-  readonly selector: VertexSelector;
-  readonly label: string;
-};
-export type ExplorationEdge = {
-  readonly object: NetworkFlowGraphEdge;
-  readonly selector: EdgeSelector;
-  readonly label: string;
-};
-type Bucket = Extract<
-  NetworkFlowGraphResult["result_variant"],
-  { kind: "time_bucket_v1" }
->["time_buckets"][number];
-type ObjectSet = {
-  readonly vertices: readonly ExplorationVertex[];
-  readonly edges: readonly ExplorationEdge[];
-};
-export type ExplorationIndex = ObjectSet & {
-  readonly vertexById: ReadonlyMap<string, ExplorationVertex>;
-  readonly edgeById: ReadonlyMap<string, ExplorationEdge>;
-  readonly buckets: readonly Bucket[];
-  readonly bucketObjects: readonly ObjectSet[];
-  readonly temporal: boolean;
-};
 export type ExplorationFocus = {
   readonly contextKey: string;
   readonly resultIdentity: string | null;
@@ -46,7 +24,7 @@ export type ExplorationNavigation = {
   readonly contextKey: string;
   readonly identity: string | null;
   readonly result: NetworkFlowGraphResult | null;
-  readonly index: ExplorationIndex | null;
+  readonly index: GraphResultIndex | null;
   readonly bucketIndex: number;
   readonly vertexPage: number;
   readonly edgePage: number;
@@ -126,124 +104,10 @@ function explorationResultIdentity(result: NetworkFlowGraphResult): string {
     projection.canonical_output_sha256,
   ]);
 }
-export function explorationSelectionId(
-  selector: NetworkFlowGraphSelector,
-): string {
-  return selector.kind === "vertex"
-    ? selector.source_vertex_id
-    : selector.source_edge_id;
-}
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-function buildExplorationIndex(
-  result: NetworkFlowGraphResult,
-): ExplorationIndex {
-  const projectedVertices = new Map(
-    result.graph_projection_result.vertices.map((v) => [v.vertex_id, v]),
-  );
-  const projectedEdges = new Map(
-    result.graph_projection_result.edges.map((e) => [e.edge_id, e]),
-  );
-  const vertices = result.vertex_selectors
-    .flatMap((binding) => {
-      const object = projectedVertices.get(binding.projected_vertex_id);
-      return object
-        ? [
-            {
-              object,
-              selector: binding.selector,
-              label: binding.selector.endpoint_value,
-            },
-          ]
-        : [];
-    })
-    .sort(
-      (a, b) =>
-        compare(a.selector.endpoint_value, b.selector.endpoint_value) ||
-        compare(a.selector.source_vertex_id, b.selector.source_vertex_id),
-    );
-  const edges = result.edge_annotations
-    .flatMap((annotation) => {
-      const object = projectedEdges.get(annotation.projected_edge_id);
-      return object
-        ? [
-            {
-              object,
-              selector: annotation.selector,
-              label: networkFlowSemanticEdgeLabel(annotation.selector),
-            },
-          ]
-        : [];
-    })
-    .sort(
-      (a, b) =>
-        compare(
-          a.selector.source_endpoint_value,
-          b.selector.source_endpoint_value,
-        ) ||
-        compare(
-          a.selector.destination_endpoint_value,
-          b.selector.destination_endpoint_value,
-        ) ||
-        a.selector.protocol - b.selector.protocol ||
-        Number(a.selector.destination_port_present) -
-          Number(b.selector.destination_port_present) ||
-        (a.selector.destination_port_present
-          ? a.selector.destination_port
-          : 0) -
-          (b.selector.destination_port_present
-            ? b.selector.destination_port
-            : 0) ||
-        compare(a.selector.source_edge_id, b.selector.source_edge_id),
-    );
-  const temporal = result.result_variant.kind === "time_bucket_v1";
-  const buckets =
-    result.result_variant.kind === "time_bucket_v1"
-      ? result.result_variant.time_buckets
-      : [];
-  const bucketEdges = new Map<string, ExplorationEdge[]>();
-  for (const edge of edges) {
-    if (edge.selector.kind !== "time_bucket_edge") continue;
-    const key = JSON.stringify([
-      edge.selector.bucket_start_utc,
-      edge.selector.bucket_end_utc,
-    ]);
-    const items = bucketEdges.get(key) ?? [];
-    items.push(edge);
-    bucketEdges.set(key, items);
-  }
-  return {
-    vertices,
-    edges,
-    temporal,
-    buckets,
-    vertexById: new Map(vertices.map((v) => [v.selector.source_vertex_id, v])),
-    edgeById: new Map(edges.map((e) => [e.selector.source_edge_id, e])),
-    bucketObjects: buckets.map((bucket) => {
-      const bucketItems =
-        bucketEdges.get(JSON.stringify([bucket.start_utc, bucket.end_utc])) ??
-        [];
-      const endpoints = new Set(
-        bucketItems.flatMap((edge) => [
-          edge.object.src_vertex_id,
-          edge.object.dst_vertex_id,
-        ]),
-      );
-      return {
-        edges: bucketItems,
-        vertices: vertices.filter((vertex) =>
-          endpoints.has(vertex.object.vertex_id),
-        ),
-      };
-    }),
-  };
-}
-const noObjects: ObjectSet = { vertices: [], edges: [] };
-export function explorationObjects(state: ExplorationNavigation): ObjectSet {
-  const index = state.index;
-  if (index === null) return noObjects;
-  return index.temporal
-    ? (index.bucketObjects[state.bucketIndex] ?? noObjects)
-    : index;
+export function explorationObjects(
+  state: ExplorationNavigation,
+): GraphObjectSet {
+  return graphObjectSet(state.index, state.bucketIndex);
 }
 const pageBound = (page: number, count: number, limit: number) =>
   Math.min(
@@ -251,15 +115,10 @@ const pageBound = (page: number, count: number, limit: number) =>
     Math.max(0, Math.ceil(count / limit) - 1),
   );
 function selectedEntry(state: ExplorationNavigation) {
-  const selection = state.selection;
-  if (!selection) return null;
-  const entry =
-    selection.kind === "vertex"
-      ? state.index?.vertexById.get(selection.source_vertex_id)
-      : state.index?.edgeById.get(selection.source_edge_id);
-  return entry && networkFlowContractEqual(entry.selector, selection)
-    ? entry
-    : null;
+  return (
+    graphSelectedVertex(state.index, state.selection) ??
+    graphSelectedEdge(state.index, state.selection)
+  );
 }
 export function explorationPresentation(state: ExplorationNavigation) {
   const objects = explorationObjects(state);
@@ -373,7 +232,7 @@ export function transitionExploration(
       ...(same ? state : transitionExploration(state, { type: "clear" })),
       result: action.result,
       identity,
-      index: buildExplorationIndex(action.result),
+      index: graphResultIndex(action.result),
     });
   }
   if (!state.active || !state.result) return state;

@@ -4,23 +4,47 @@ import {
   networkAnalysisSavedGraphVertexTestId,
   networkAnalysisTestId,
 } from "@cartulary/ui-contracts";
-import { type RefObject, useEffect, useMemo, useRef } from "react";
+import {
+  type CSSProperties,
+  type RefObject,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { normalizeSavedGraphDisplayName } from "../services/networkFlowContractAdapter";
 import { Button, MenuItem, TextField } from "../shared/controls/controls";
 import { countNoun } from "../shared/countNoun";
 import { indexPaging, ListPaging } from "../shared/ListPaging";
 import {
+  GraphPresentationPanel,
+  GraphPresentationTabs,
+  GraphSelectionOutsideView,
+  useGraphPresentations,
+} from "./graphDrawing/GraphPresentations";
+import {
+  graphDrawingLineKey,
+  graphDrawingLineLabel,
+  graphDrawingModel,
+} from "./graphDrawing/graphDrawingModel";
+import type { GraphDrawingSession } from "./graphDrawing/graphDrawingSession";
+import {
   NetworkFlowActionGroup,
   NetworkFlowField,
 } from "./NetworkFlowControls";
+import { NetworkFlowGraphLineEdges } from "./NetworkFlowGraphLineEdges";
 import type {
-  NetworkFlowGraphEdge,
   NetworkFlowGraphResult,
   NetworkFlowGraphSelector,
-  NetworkFlowGraphVertex,
   NetworkFlowTable,
 } from "./networkFlowClient";
-import { networkFlowSemanticEdgeLabel } from "./networkFlowObservation";
+import {
+  graphObjectSet,
+  graphResultIndex,
+  graphSelectedEdge,
+  graphSelectedVertex,
+  graphSelectorId,
+} from "./networkFlowGraphObjects";
 import type { SavedGraphObservation } from "./savedGraphObservation";
 import { savedGraphOperationGraphId } from "./savedGraphOperation";
 import { useNetworkFlowModalFocus } from "./useNetworkFlowModalFocus";
@@ -32,21 +56,20 @@ const edgePageSize = 1_000;
 export type NetworkFlowSavedGraphPanelController = ReturnType<
   typeof useNetworkFlowSavedGraphController
 >;
-type SavedGraphQueryResult = NonNullable<
-  NetworkFlowSavedGraphPanelController["result"]
->["result"];
-
 export function NetworkFlowSavedGraphPanel({
   canCreate,
   canRetire,
   controller,
   currentGraph,
+  drawing,
   tables,
 }: {
   readonly canCreate: boolean;
   readonly canRetire: boolean;
   readonly controller: NetworkFlowSavedGraphPanelController;
   readonly currentGraph: NetworkFlowGraphResult | null;
+  /** The viewer's memory of its drawing, which outlives the viewer. */
+  readonly drawing: GraphDrawingSession;
   readonly tables: readonly NetworkFlowTable[];
 }) {
   const { vertexPage, edgePage, bucketIndex } = controller;
@@ -72,7 +95,7 @@ export function NetworkFlowSavedGraphPanel({
     }
     return [...groups.entries()];
   }, [controller.contributors]);
-  const selectedObjectButtonRef = useRef<HTMLButtonElement | null>(null);
+  const root = useRef<HTMLElement | null>(null);
   const reloadRef = useRef<HTMLButtonElement | null>(null);
   const vertexList = useRef<HTMLUListElement | null>(null);
   const edgeList = useRef<HTMLUListElement | null>(null);
@@ -82,68 +105,17 @@ export function NetworkFlowSavedGraphPanel({
     controller.contributorState === "refreshing";
   const graphResult = controller.result?.result ?? null;
   const result = graphResult?.graph_projection_result ?? null;
-  const timeBuckets =
-    graphResult?.schema_id === "cartulary.network_flow.graph_query_result.v3" &&
-    graphResult.result_variant.kind === "time_bucket_v1"
-      ? graphResult.result_variant.time_buckets
-      : [];
+  // The lists and the drawing read the result through one index, so both
+  // hold the same objects (NF-REQ-054h).
+  const index = useMemo(
+    () => (graphResult === null ? null : graphResultIndex(graphResult)),
+    [graphResult],
+  );
+  const timeBuckets = index?.buckets ?? [];
   const selectedBucket = timeBuckets[bucketIndex] ?? null;
-  const visibleTemporalEdgeIDs = useMemo(
-    () =>
-      new Set(
-        graphResult?.schema_id ===
-          "cartulary.network_flow.graph_query_result.v3" &&
-          selectedBucket !== null
-          ? graphResult.edge_annotations.flatMap((annotation) =>
-              annotation.selector.kind === "time_bucket_edge" &&
-              annotation.selector.bucket_start_utc ===
-                selectedBucket.start_utc &&
-              annotation.selector.bucket_end_utc === selectedBucket.end_utc
-                ? [annotation.projected_edge_id]
-                : [],
-            )
-          : [],
-      ),
-    [graphResult, selectedBucket],
-  );
-  const visibleTemporalVertexIDs = useMemo(() => {
-    const ids = new Set<string>();
-    if (selectedBucket === null) return ids;
-    for (const edge of result?.edges ?? []) {
-      if (visibleTemporalEdgeIDs.has(edge.edge_id)) {
-        ids.add(edge.src_vertex_id);
-        ids.add(edge.dst_vertex_id);
-      }
-    }
-    return ids;
-  }, [result, selectedBucket, visibleTemporalEdgeIDs]);
-  const vertices = useMemo(
-    () =>
-      [...(result?.vertices ?? [])]
-        .filter(
-          (vertex) =>
-            selectedBucket === null ||
-            visibleTemporalVertexIDs.has(vertex.vertex_id),
-        )
-        .sort((left, right) =>
-          savedVertexLabel(left).localeCompare(savedVertexLabel(right)),
-        ),
-    [result, selectedBucket, visibleTemporalVertexIDs],
-  );
-  const edges = useMemo(
-    () =>
-      [...(result?.edges ?? [])]
-        .filter(
-          (edge) =>
-            selectedBucket === null || visibleTemporalEdgeIDs.has(edge.edge_id),
-        )
-        .sort((left, right) =>
-          savedEdgeLabel(graphResult, left).localeCompare(
-            savedEdgeLabel(graphResult, right),
-          ),
-        ),
-    [graphResult, result, selectedBucket, visibleTemporalEdgeIDs],
-  );
+  const objects = graphObjectSet(index, bucketIndex);
+  const { vertices, edges } = objects;
+  const model = useMemo(() => graphDrawingModel(objects), [objects]);
   const visibleVertices = vertices.slice(
     vertexPage * vertexPageSize,
     (vertexPage + 1) * vertexPageSize,
@@ -152,18 +124,89 @@ export function NetworkFlowSavedGraphPanel({
     edgePage * edgePageSize,
     (edgePage + 1) * edgePageSize,
   );
-
-  useEffect(() => {
-    if (
-      controller.selection === null &&
-      selectedObjectButtonRef.current?.isConnected === true
-    ) {
-      selectedObjectButtonRef.current.focus({ preventScroll: true });
-    }
-  }, [controller.selection]);
+  const emptySet = result !== null && vertices.length + edges.length === 0;
+  const presentations = useGraphPresentations({
+    session: drawing,
+    identity: controller.identity,
+    counts: {
+      vertices: result?.vertices.length ?? 0,
+      edges: result?.edges.length ?? 0,
+    },
+  });
+  const selection = controller.selection;
+  // The selected object where the objects shown hold it. A selection made in
+  // another bucket stays the selection and marks nothing here.
+  const selectedVertex = useMemo(() => {
+    const entry = graphSelectedVertex(index, selection);
+    return entry !== null && objects.vertices.includes(entry) ? entry : null;
+  }, [index, objects, selection]);
+  const selectedEdge = useMemo(() => {
+    const entry = graphSelectedEdge(index, selection);
+    return entry !== null && objects.edges.includes(entry) ? entry : null;
+  }, [index, objects, selection]);
+  // The line whose edges the drawer lists. A line is no selector, so it is
+  // this viewer's own state, bound to the result it was pressed in.
+  const [pressedLine, setPressedLine] = useState<{
+    readonly identity: string | null;
+    readonly key: string;
+  } | null>(null);
+  const openLine =
+    pressedLine !== null &&
+    pressedLine.identity === controller.identity &&
+    selection === null
+      ? (model.lines.find((line) => line.key === pressedLine.key) ?? null)
+      : null;
+  const drawerShown = selection !== null || openLine !== null;
+  const select = (selector: NetworkFlowGraphSelector) => {
+    setPressedLine(null);
+    void controller.selectObject(selector);
+  };
+  const setBucket = (bucket: number) => {
+    setPressedLine(null);
+    controller.setPage("bucketIndex", bucket);
+  };
+  // What the drawer showed when Close or Escape closed it. Focus returns
+  // only from those, never when a result's replacement clears a selection.
+  const closed = useRef<{
+    readonly selector: NetworkFlowGraphSelector | null;
+  } | null>(null);
+  const closeDrawer = () => {
+    closed.current = { selector: selection };
+    setPressedLine(null);
+    if (selection !== null) void controller.selectObject(null);
+  };
+  // A stopped drawing keeps its region, out of sight; focus goes elsewhere.
+  const drawingInSight = presentations.fault === null;
+  const drawingRegion = presentations.region;
+  useLayoutEffect(() => {
+    const from = closed.current;
+    if (drawerShown || from === null) return;
+    closed.current = null;
+    const container = root.current;
+    if (!container?.isConnected) return;
+    // Design §13.1: the selected semantic control of the shown presentation,
+    // which for the drawing is its region; then the object-page navigation,
+    // the temporal navigation, and the saved graphs' own Reload.
+    const target =
+      (drawingInSight ? drawingRegion.current : null) ??
+      (from.selector === null
+        ? null
+        : container.querySelector<HTMLElement>(
+            `[data-graph-selector-id="${graphSelectorId(from.selector)}"]`,
+          )) ??
+      container.querySelector<HTMLElement>(
+        `nav[aria-label="${from.selector?.kind === "vertex" ? "vertices" : "edges"} navigation"] button`,
+      ) ??
+      container.querySelector<HTMLElement>(
+        'nav[aria-label="Saved graph time bucket navigation"] button',
+      ) ??
+      reloadRef.current;
+    target?.focus({ preventScroll: true });
+  }, [drawerShown, drawingInSight, drawingRegion]);
 
   return (
     <section
+      ref={root}
       aria-label="Saved Network Flow graphs"
       data-testid={networkAnalysisTestId("saved-graphs")}
       style={panelStyle}
@@ -402,17 +445,14 @@ export function NetworkFlowSavedGraphPanel({
                   data-graph-view-id={result.graph_view_id}
                   data-projection-result-id={result.projection_result_id}
                 >
-                  <p style={summaryStyle}>
-                    Result · {countNoun(vertices.length, "vertex", "vertices")}{" "}
-                    · {countNoun(edges.length, "edge", "edges")}
-                  </p>
-                  {vertices.length > vertexPageSize ||
-                  edges.length > edgePageSize ? (
-                    <p style={mutedStyle}>
-                      Large results are paged: at most {vertexPageSize} vertices
-                      and {edgePageSize} edges are mounted at once.
+                  <div style={presentationBarStyle}>
+                    <GraphPresentationTabs presentations={presentations} />
+                    <p style={summaryStyle}>
+                      Result ·{" "}
+                      {countNoun(vertices.length, "vertex", "vertices")} ·{" "}
+                      {countNoun(edges.length, "edge", "edges")}
                     </p>
-                  ) : null}
+                  </div>
                   {selectedBucket === null ? null : (
                     <nav
                       aria-label="Saved graph time bucket navigation"
@@ -421,9 +461,7 @@ export function NetworkFlowSavedGraphPanel({
                       <Button
                         tone="secondary"
                         disabled={bucketIndex === 0}
-                        onClick={() =>
-                          controller.setPage("bucketIndex", bucketIndex - 1)
-                        }
+                        onClick={() => setBucket(bucketIndex - 1)}
                       >
                         Previous bucket
                       </Button>
@@ -449,98 +487,146 @@ export function NetworkFlowSavedGraphPanel({
                       <Button
                         tone="secondary"
                         disabled={bucketIndex + 1 >= timeBuckets.length}
-                        onClick={() =>
-                          controller.setPage("bucketIndex", bucketIndex + 1)
-                        }
+                        onClick={() => setBucket(bucketIndex + 1)}
                       >
                         Next bucket
                       </Button>
                     </nav>
                   )}
-                  {/* The list's name stays; its paging is drawn beside it
-                      only while there is another page (Design §12.8). */}
-                  <div style={pagerStyle}>
-                    <strong>vertices</strong>
-                    <ListPaging
-                      {...indexPaging({
-                        go: setVertexPage,
-                        page: vertexPage,
-                        pageCount: Math.ceil(vertices.length / vertexPageSize),
-                      })}
-                      focusList={() => vertexList.current?.focus()}
-                      label="vertices navigation"
-                      style={pagingRowStyle}
-                    />
-                  </div>
-                  <ul
-                    ref={vertexList}
-                    aria-label="Saved graph vertices"
-                    className="network-flow-object-list"
-                    style={objectListStyle}
-                    tabIndex={-1}
-                  >
-                    {visibleVertices.map((vertex) => {
-                      const selector = savedVertexSelector(graphResult, vertex);
-                      return (
-                        <li
-                          data-testid={networkAnalysisSavedGraphVertexTestId(
-                            vertex.vertex_id,
-                          )}
-                          key={vertex.vertex_id}
-                        >
-                          <SavedObjectEntry
-                            disabled={selector === null}
-                            label={savedVertexLabel(vertex)}
-                            onSelect={(entry) => {
-                              selectedObjectButtonRef.current = entry;
-                              void controller.selectObject(selector);
-                            }}
+                  {emptySet ? (
+                    <p className="network-flow-status">
+                      {index?.temporal
+                        ? "No flows start in this bucket."
+                        : "This graph has no matching flows."}
+                    </p>
+                  ) : null}
+                  <GraphPresentationPanel
+                    presentations={presentations}
+                    style={presentationPanelStyle}
+                    lists={
+                      <div>
+                        {vertices.length > vertexPageSize ||
+                        edges.length > edgePageSize ? (
+                          <p style={mutedStyle}>
+                            Large results are paged: at most {vertexPageSize}{" "}
+                            vertices and {edgePageSize} edges are mounted at
+                            once.
+                          </p>
+                        ) : null}
+                        {/* The list's name stays; its paging is drawn beside
+                            it only while there is another page (Design
+                            §12.8). */}
+                        <div style={pagerStyle}>
+                          <strong>vertices</strong>
+                          <ListPaging
+                            {...indexPaging({
+                              go: setVertexPage,
+                              page: vertexPage,
+                              pageCount: Math.ceil(
+                                vertices.length / vertexPageSize,
+                              ),
+                            })}
+                            focusList={() => vertexList.current?.focus()}
+                            label="vertices navigation"
+                            style={pagingRowStyle}
                           />
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <div style={pagerStyle}>
-                    <strong>edges</strong>
-                    <ListPaging
-                      {...indexPaging({
-                        go: setEdgePage,
-                        page: edgePage,
-                        pageCount: Math.ceil(edges.length / edgePageSize),
-                      })}
-                      focusList={() => edgeList.current?.focus()}
-                      label="edges navigation"
-                      style={pagingRowStyle}
-                    />
-                  </div>
-                  <ul
-                    ref={edgeList}
-                    aria-label="Saved graph edges"
-                    className="network-flow-object-list"
-                    style={edgeListStyle}
-                    tabIndex={-1}
-                  >
-                    {visibleEdges.map((edge) => {
-                      const selector = savedEdgeSelector(graphResult, edge);
-                      return (
-                        <li
-                          data-testid={networkAnalysisSavedGraphEdgeTestId(
-                            edge.edge_id,
-                          )}
-                          key={edge.edge_id}
+                        </div>
+                        <ul
+                          ref={vertexList}
+                          aria-label="Saved graph vertices"
+                          className="network-flow-object-list"
+                          style={objectListStyle}
+                          tabIndex={-1}
                         >
-                          <SavedObjectEntry
-                            disabled={selector === null}
-                            label={savedEdgeLabel(graphResult, edge)}
-                            onSelect={(entry) => {
-                              selectedObjectButtonRef.current = entry;
-                              void controller.selectObject(selector);
-                            }}
+                          {visibleVertices.map((vertex) => (
+                            <li
+                              data-testid={networkAnalysisSavedGraphVertexTestId(
+                                vertex.object.vertex_id,
+                              )}
+                              key={vertex.object.vertex_id}
+                            >
+                              <SavedObjectEntry
+                                label={vertex.label}
+                                selected={vertex === selectedVertex}
+                                selector={vertex.selector}
+                                onSelect={select}
+                              />
+                            </li>
+                          ))}
+                        </ul>
+                        <div style={pagerStyle}>
+                          <strong>edges</strong>
+                          <ListPaging
+                            {...indexPaging({
+                              go: setEdgePage,
+                              page: edgePage,
+                              pageCount: Math.ceil(edges.length / edgePageSize),
+                            })}
+                            focusList={() => edgeList.current?.focus()}
+                            label="edges navigation"
+                            style={pagingRowStyle}
                           />
-                        </li>
-                      );
-                    })}
-                  </ul>
+                        </div>
+                        <ul
+                          ref={edgeList}
+                          aria-label="Saved graph edges"
+                          className="network-flow-object-list"
+                          style={edgeListStyle}
+                          tabIndex={-1}
+                        >
+                          {visibleEdges.map((edge) => (
+                            <li
+                              data-testid={networkAnalysisSavedGraphEdgeTestId(
+                                edge.object.edge_id,
+                              )}
+                              key={edge.object.edge_id}
+                            >
+                              <SavedObjectEntry
+                                label={edge.label}
+                                selected={edge === selectedEdge}
+                                selector={edge.selector}
+                                onSelect={select}
+                              />
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    }
+                    drawing={
+                      index === null || emptySet
+                        ? null
+                        : {
+                            index,
+                            model,
+                            selectedVertex:
+                              selectedVertex?.object.vertex_id ?? null,
+                            selectedLine:
+                              openLine?.key ??
+                              (selectedEdge === null
+                                ? null
+                                : graphDrawingLineKey(selectedEdge)),
+                            selected:
+                              openLine !== null
+                                ? `line ${graphDrawingLineLabel(openLine)}`
+                                : selectedVertex !== null
+                                  ? `vertex ${selectedVertex.label}`
+                                  : selectedEdge !== null
+                                    ? `edge ${selectedEdge.label}`
+                                    : null,
+                            onSelect: select,
+                            onOpenLine: (line) => {
+                              // No object is selected while a line's edges
+                              // are listed.
+                              if (selection !== null)
+                                void controller.selectObject(null);
+                              setPressedLine({
+                                identity: controller.identity,
+                                key: line.key,
+                              });
+                            },
+                          }
+                    }
+                  />
                 </div>
               )}
             </>
@@ -548,84 +634,105 @@ export function NetworkFlowSavedGraphPanel({
         </div>
       </div>
 
-      {controller.selection ? (
+      {drawerShown ? (
         <aside
-          aria-label="Saved graph contributors"
+          aria-label={
+            openLine === null ? "Saved graph contributors" : "Edges of the line"
+          }
           data-testid={networkAnalysisTestId("saved-graph-contributors")}
           style={drawerStyle}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
-              void controller.selectObject(null);
+              closeDrawer();
             }
           }}
         >
           <header style={listHeaderStyle}>
             <strong>
-              Contributors · {controller.selectedGraph?.display_name}
+              {openLine === null
+                ? `Contributors · ${controller.selectedGraph?.display_name}`
+                : `Line ${graphDrawingLineLabel(openLine)}`}
             </strong>
-            <Button
-              tone="secondary"
-              onClick={() => void controller.selectObject(null)}
-            >
+            <Button tone="secondary" onClick={closeDrawer}>
               Close
             </Button>
           </header>
-          {controller.contributorState === "loading" ? (
-            <p role="status">Loading contributors…</p>
-          ) : controller.contributors.length === 0 &&
-            controller.contributorState !== "error" ? (
-            <p>No contributors were returned.</p>
+          <GraphSelectionOutsideView presentations={presentations} />
+          {openLine !== null ? (
+            <>
+              <p>
+                This line stands for{" "}
+                {countNoun(openLine.edges.length, "edge", "edges")}. Select one
+                to see its contributors.
+              </p>
+              <NetworkFlowGraphLineEdges
+                line={openLine}
+                temporal={index?.temporal ?? false}
+                onSelect={select}
+              />
+            </>
           ) : (
-            <div ref={contributorList} tabIndex={-1}>
-              {contributorGroups.map(([id, contributors]) => (
-                <section
-                  key={id}
-                  aria-label={`Contributors from ${tables.find((table) => table.network_flow_table_id === id)?.display_name ?? shortIdentity(id)}`}
+            <>
+              {controller.contributorState === "loading" ? (
+                <p role="status">Loading contributors…</p>
+              ) : controller.contributors.length === 0 &&
+                controller.contributorState !== "error" ? (
+                <p>No contributors were returned.</p>
+              ) : (
+                <div ref={contributorList} tabIndex={-1}>
+                  {contributorGroups.map(([id, contributors]) => (
+                    <section
+                      key={id}
+                      aria-label={`Contributors from ${tables.find((table) => table.network_flow_table_id === id)?.display_name ?? shortIdentity(id)}`}
+                    >
+                      <h4>
+                        {tables.find(
+                          (table) => table.network_flow_table_id === id,
+                        )?.display_name ?? `Table ${shortIdentity(id)}`}
+                      </h4>
+                      <ol>
+                        {contributors.map((contributor) => (
+                          <li key={contributor.row_ref.network_flow_row_id}>
+                            Row {contributor.row_ref.source_row_number} · table{" "}
+                            {shortIdentity(id)}
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
+                  ))}
+                </div>
+              )}
+              {controller.contributorError ? (
+                <p role="alert">{controller.contributorError.message}</p>
+              ) : null}
+              <ListPaging
+                focusList={() => contributorList.current?.focus()}
+                label="Contributor pages"
+                next={{
+                  available:
+                    controller.nextContributorCursor !== null &&
+                    !contributorsBusy,
+                  go: () => void controller.loadContributors(true),
+                }}
+                paged={
+                  controller.contributorPage > 0 ||
+                  controller.nextContributorCursor !== null
+                }
+                position={`Page ${controller.contributorPage + 1}`}
+                style={pagerStyle}
+              >
+                <Button
+                  tone="secondary"
+                  disabled={contributorsBusy}
+                  onClick={() => void controller.loadContributors()}
                 >
-                  <h4>
-                    {tables.find((table) => table.network_flow_table_id === id)
-                      ?.display_name ?? `Table ${shortIdentity(id)}`}
-                  </h4>
-                  <ol>
-                    {contributors.map((contributor) => (
-                      <li key={contributor.row_ref.network_flow_row_id}>
-                        Row {contributor.row_ref.source_row_number} · table{" "}
-                        {shortIdentity(id)}
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-              ))}
-            </div>
+                  Restart contributors
+                </Button>
+              </ListPaging>
+            </>
           )}
-          {controller.contributorError ? (
-            <p role="alert">{controller.contributorError.message}</p>
-          ) : null}
-          <ListPaging
-            focusList={() => contributorList.current?.focus()}
-            label="Contributor pages"
-            next={{
-              available:
-                controller.nextContributorCursor !== null && !contributorsBusy,
-              go: () => void controller.loadContributors(true),
-            }}
-            paged={
-              controller.contributorPage > 0 ||
-              controller.nextContributorCursor !== null
-            }
-            position={`Page ${controller.contributorPage + 1}`}
-            style={pagerStyle}
-          >
-            <Button
-              tone="secondary"
-              disabled={contributorsBusy}
-              onClick={() => void controller.loadContributors()}
-            >
-              Restart contributors
-            </Button>
-          </ListPaging>
         </aside>
       ) : null}
 
@@ -1018,67 +1125,34 @@ function SavedGraphDialog({
   );
 }
 
-function savedVertexSelector(
-  graph: SavedGraphQueryResult | null,
-  vertex: NetworkFlowGraphVertex,
-): Extract<NetworkFlowGraphSelector, { readonly kind: "vertex" }> | null {
-  return (
-    graph?.vertex_selectors.find(
-      (binding) => binding.projected_vertex_id === vertex.vertex_id,
-    )?.selector ?? null
-  );
-}
-function savedEdgeSelector(
-  graph: SavedGraphQueryResult | null,
-  edge: NetworkFlowGraphEdge,
-): Exclude<NetworkFlowGraphSelector, { readonly kind: "vertex" }> | null {
-  return (
-    graph?.edge_annotations.find(
-      (annotation) => annotation.projected_edge_id === edge.edge_id,
-    )?.selector ?? null
-  );
-}
-
 /**
- * A vertex or an edge of a saved result. It is one line: a label longer than
- * its column is cut short there and kept whole in the entry's name and title.
+ * A vertex or an edge of a saved result, which is its Select control. It is
+ * one line: a label longer than its column is cut short there and kept whole
+ * in the entry's name and title. The selected object's entry is pressed, in
+ * whichever presentation it was selected (Design §13.1).
  */
 function SavedObjectEntry({
-  disabled,
   label,
+  selected,
+  selector,
   onSelect,
 }: {
-  readonly disabled: boolean;
   readonly label: string;
-  readonly onSelect: (entry: HTMLButtonElement) => void;
+  readonly selected: boolean;
+  readonly selector: NetworkFlowGraphSelector;
+  readonly onSelect: (selector: NetworkFlowGraphSelector) => void;
 }) {
   return (
     <Button
       tone="secondary"
-      disabled={disabled}
+      aria-pressed={selected}
+      data-graph-selector-id={graphSelectorId(selector)}
       title={label}
-      onClick={(event) => onSelect(event.currentTarget)}
+      onClick={() => onSelect(selector)}
     >
       <span className="network-flow-object-label">{label}</span>
     </Button>
   );
-}
-
-function savedVertexLabel(vertex: NetworkFlowGraphVertex): string {
-  const value = vertex.properties.endpoint_value;
-  return typeof value === "string" && value.length > 0
-    ? value
-    : shortIdentity(vertex.vertex_id);
-}
-
-function savedEdgeLabel(
-  graph: SavedGraphQueryResult | null,
-  edge: NetworkFlowGraphEdge,
-): string {
-  const selector = savedEdgeSelector(graph, edge);
-  return selector === null
-    ? shortIdentity(edge.edge_id)
-    : networkFlowSemanticEdgeLabel(selector);
 }
 
 function shortIdentity(value: string): string {
@@ -1088,8 +1162,14 @@ function shortIdentity(value: string): string {
 }
 
 // The view pads itself by the workspace's inline margin, as each band does.
+/**
+ * The panel's rows take their own heights and stand at its start. Rows that
+ * shared the panel's spare height gave it up when the drawer opened, and the
+ * result moved under the pointer that had just pressed it.
+ */
 const panelStyle = {
   display: "grid",
+  alignContent: "start",
   gap: "var(--ct-spacing-md)",
   minHeight: 320,
   minWidth: 0,
@@ -1142,7 +1222,27 @@ const emptyStyle = {
 const summaryStyle = {
   fontFamily: "var(--ct-typography-mono-fontFamily)",
   color: "var(--ct-colors-ink-muted)",
+  margin: 0,
 } as const;
+// The presentation tabs and the count of what they show, on one line.
+const presentationBarStyle = {
+  display: "flex",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: "var(--ct-spacing-sm)",
+  margin: "var(--ct-spacing-md) 0",
+} satisfies CSSProperties;
+/**
+ * The panel of the presentation tablist. Its least block size is the Graph
+ * panel's, so that a drawing has that room here too; lists longer than that
+ * take what they need.
+ */
+const presentationPanelStyle = {
+  display: "flex",
+  flexDirection: "column",
+  minBlockSize: "24rem",
+  minWidth: 0,
+} satisfies CSSProperties;
 const pagerStyle = {
   display: "flex",
   alignItems: "center",

@@ -1,7 +1,7 @@
 import type {
-  ExplorationEdge,
-  ExplorationVertex,
-} from "../networkFlowExplorationNavigation";
+  GraphEdgeEntry,
+  GraphVertexEntry,
+} from "../networkFlowGraphObjects";
 
 /** The largest result a drawing holds (NF-REQ-054h). */
 export const graphDrawingVertexBound = 5_000;
@@ -21,14 +21,14 @@ export type GraphDrawingLine = {
   readonly second: string;
   readonly firstLabel: string;
   readonly secondLabel: string;
-  readonly direction: ExplorationEdge["selector"]["direction_kind"];
-  readonly edges: readonly ExplorationEdge[];
+  readonly direction: GraphEdgeEntry["selector"]["direction_kind"];
+  readonly edges: readonly GraphEdgeEntry[];
   /** The sum of its edges' flow row counts. Nothing but the drawing reads it. */
   readonly rowCount: number;
 };
 
 export type GraphDrawingModel = {
-  readonly vertices: readonly ExplorationVertex[];
+  readonly vertices: readonly GraphVertexEntry[];
   readonly lines: readonly GraphDrawingLine[];
 };
 
@@ -37,7 +37,7 @@ type LineEnds = Pick<
   "directed" | "first" | "second" | "firstLabel" | "secondLabel"
 >;
 
-function lineEnds(edge: ExplorationEdge): LineEnds {
+function lineEnds(edge: GraphEdgeEntry): LineEnds {
   const { src_vertex_id: source, dst_vertex_id: destination } = edge.object;
   const directed = edge.selector.direction_kind !== "unknown";
   // An undirected line keeps its smaller endpoint first, so that the two
@@ -67,7 +67,7 @@ const lineKey = (direction: string, ends: LineEnds) =>
   JSON.stringify([direction, ends.first, ends.second]);
 
 /** The key of the line an edge belongs to. Each edge belongs to exactly one. */
-export function graphDrawingLineKey(edge: ExplorationEdge): string {
+export function graphDrawingLineKey(edge: GraphEdgeEntry): string {
   return lineKey(edge.selector.direction_kind, lineEnds(edge));
 }
 
@@ -76,13 +76,13 @@ export function graphDrawingLineKey(edge: ExplorationEdge): string {
  * lines. It holds exactly the objects it is given.
  */
 export function graphDrawingModel(objects: {
-  readonly vertices: readonly ExplorationVertex[];
-  readonly edges: readonly ExplorationEdge[];
+  readonly vertices: readonly GraphVertexEntry[];
+  readonly edges: readonly GraphEdgeEntry[];
 }): GraphDrawingModel {
   const lines = new Map<
     string,
     Omit<GraphDrawingLine, "edges" | "rowCount"> & {
-      readonly edges: ExplorationEdge[];
+      readonly edges: GraphEdgeEntry[];
       rowCount: number;
     }
   >();

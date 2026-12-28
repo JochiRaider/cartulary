@@ -30,7 +30,7 @@ import type {
   WorkspaceStatusStrip,
 } from "../shared/WorkspaceStatusLine";
 import type { WorkbookIncidentRole } from "../shared/workbookShellContracts";
-import { useGraphDrawingSession } from "./graphDrawing/graphDrawingSession";
+import { useGraphPanelDrawing } from "./graphDrawing/graphDrawingSession";
 import {
   NetworkFlowChromeStyles,
   networkFlowChromeRootClassName,
@@ -365,14 +365,15 @@ function NetworkAnalysisWorkspaceContent({
     query: rowsController.query,
     tables: tableController.tables,
   });
-  // The drawing's memory is the workspace's, so it outlives the panel while
-  // the panel's result remains (NF-REQ-054h).
-  const graphDrawing = useGraphDrawingSession(
-    graphController.navigation.identity,
-  );
   const savedGraphController = useNetworkFlowSavedGraphController({
     controller: savedGraphOperation,
     enabled: mode === "graph" && graphSurface === "saved" && canRead,
+  });
+  // The drawings' memory is the workspace's, so it outlives either panel
+  // while that panel's result remains (NF-REQ-054h).
+  const graphDrawing = useGraphPanelDrawing({
+    exploration: graphController.navigation.identity,
+    saved: savedGraphController.identity,
   });
   const importController = useNetworkFlowImportController({
     controller: importOperation,
@@ -915,6 +916,7 @@ function NetworkAnalysisWorkspaceContent({
                       canCreate={canManageSavedGraphs}
                       canRetire={canDelete}
                       controller={savedGraphController}
+                      drawing={graphDrawing.saved}
                       tables={tableController.tables}
                       currentGraph={
                         queryAuthoring.acceptedStatus === "applied"
@@ -928,7 +930,7 @@ function NetworkAnalysisWorkspaceContent({
                         canLink && queryAuthoring.acceptedStatus === "applied"
                       }
                       contributorPage={graphController.contributorPage}
-                      drawing={graphDrawing}
+                      drawing={graphDrawing.exploration}
                       navigation={graphController.navigation}
                       status={{
                         loadState: graphController.graphLoadState,

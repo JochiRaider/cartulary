@@ -24,13 +24,10 @@ export type GraphDrawingSession = {
 };
 
 /**
- * The session of the panel whose accepted result has `identity`. Positions
- * are discarded in the render that replaces or clears that result.
+ * The positions kept for the accepted result that has `identity`. They are
+ * discarded in the render that replaces or clears that result.
  */
-export function useGraphDrawingSession(
-  identity: string | null,
-): GraphDrawingSession {
-  const [chosen, choose] = useState<GraphPresentation | null>(null);
+function useGraphDrawingMemory(identity: string | null): GraphDrawingMemory {
   const kept = useRef<{
     readonly identity: string;
     readonly positions: GraphDrawingPositions;
@@ -39,7 +36,7 @@ export function useGraphDrawingSession(
   current.current = identity;
   if (kept.current !== null && kept.current.identity !== identity)
     kept.current = null;
-  const memory = useMemo<GraphDrawingMemory>(
+  return useMemo<GraphDrawingMemory>(
     () => ({
       positions: (of) =>
         kept.current?.identity === of ? kept.current.positions : null,
@@ -50,5 +47,39 @@ export function useGraphDrawingSession(
     }),
     [],
   );
+}
+
+/** The session of a panel whose accepted result has `identity`. */
+export function useGraphDrawingSession(
+  identity: string | null,
+): GraphDrawingSession {
+  const [chosen, choose] = useState<GraphPresentation | null>(null);
+  const memory = useGraphDrawingMemory(identity);
   return useMemo(() => ({ chosen, choose, memory }), [chosen, memory]);
+}
+
+/**
+ * The sessions of the Graph panel's two results: the exploration result and
+ * the saved result its viewer shows. The panel shows one presentation at a
+ * time, so the analyst's choice is one choice for both. Each result keeps
+ * positions of its own, across the switch between the two.
+ */
+export function useGraphPanelDrawing(identities: {
+  readonly exploration: string | null;
+  readonly saved: string | null;
+}): {
+  readonly exploration: GraphDrawingSession;
+  readonly saved: GraphDrawingSession;
+} {
+  const exploration = useGraphDrawingSession(identities.exploration);
+  const savedMemory = useGraphDrawingMemory(identities.saved);
+  const saved = useMemo(
+    () => ({
+      chosen: exploration.chosen,
+      choose: exploration.choose,
+      memory: savedMemory,
+    }),
+    [exploration, savedMemory],
+  );
+  return useMemo(() => ({ exploration, saved }), [exploration, saved]);
 }

@@ -2,6 +2,8 @@ import { Buffer } from "node:buffer";
 import { networkFlowDecoders } from "@cartulary/protocol-ts/network-flow";
 import {
   networkAnalysisEdgeTestId,
+  networkAnalysisSavedGraphEdgeTestId,
+  networkAnalysisSavedGraphVertexTestId,
   networkAnalysisTestId,
   networkAnalysisVertexTestId,
 } from "@cartulary/ui-contracts";
@@ -27,6 +29,9 @@ import {
 
 const graphRoute = /\/network-flow\/graphs\/query$/;
 const contributorRoute = /\/network-flow\/graphs\/contributors\/query$/;
+const savedResultRoute = /\/network-flow\/graph-views\/[^/]+\/result$/u;
+const savedContributorRoute =
+  /\/network-flow\/graph-views\/[^/]+\/contributors\/query$/u;
 const drawingCode = /\/assets\/GraphDrawingSurface-[^/]+\.js$/u;
 const layoutWorker = /\/assets\/graphDrawingLayout\.worker-[^/]+\.js$/u;
 const header =
@@ -990,6 +995,301 @@ test("Network Analysis keeps a drawing's positions across buckets, the Saved swi
   expect(layouts()).toBe(3);
   // Nothing of the drawing is kept in browser storage.
   expect(await stored()).toBe(storedBefore);
+});
+
+test("Network Analysis draws a saved graph's result, selects from its drawing and its lists alike, and keeps it across the Explore switch", async ({
+  page,
+}) => {
+  const workers: string[] = [];
+  page.on("worker", (worker) => workers.push(new URL(worker.url()).pathname));
+  const layouts = () =>
+    workers.filter((path) => layoutWorker.test(path)).length;
+  await openGraph(page, "GNDRAWSAVED", chain);
+  const region = graphDrawingRegion(page);
+  await expect(region).toBeVisible();
+  await settledMarks(page, 4);
+  expect(layouts()).toBe(1);
+
+  // Saving the graph builds a result, which the saved result viewer shows.
+  await page.getByTestId(networkAnalysisTestId("graph-surface-saved")).click();
+  await expect(region).toHaveCount(0);
+  const panel = page.getByTestId(networkAnalysisTestId("saved-graphs"));
+  await panel.getByTestId(networkAnalysisTestId("saved-graph-create")).click();
+  await page
+    .getByTestId(networkAnalysisTestId("saved-graph-name"))
+    .fill("Drawn saved graph");
+  const built = page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      savedResultRoute.test(response.url()) &&
+      response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Save graph" }).click();
+  const decoded = networkFlowDecoders.graphViewResult.decode(
+    (await (await built).json()).data,
+  );
+  if (!decoded.ok) throw new Error("Invalid real saved graph result");
+  const saved = decoded.value.result;
+  expect(saved.graph_projection_result.vertices).toHaveLength(4);
+  expect(saved.graph_projection_result.edges).toHaveLength(4);
+
+  // The viewer has the same two tabs and shows the drawing first, below the
+  // saved graph's own states.
+  const viewer = panel.getByTestId(networkAnalysisTestId("saved-graph-result"));
+  await expect(viewer).toBeVisible();
+  await expect(tab(page, "drawing")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "lists")).toBeEnabled();
+  await expect(region).toBeVisible();
+  const resting = await settledMarks(page, 4);
+  expect(allAtRest(resting)).toBe(true);
+  expect(resting.linePixels).toBeGreaterThan(0);
+  expect(await description(page)).toBe(
+    "4 vertices and 4 edges drawn. Lists holds the same objects.",
+  );
+  // The saved result is a result of its own, arranged once.
+  expect(layouts()).toBe(2);
+  await expect(
+    panel.getByTestId(networkAnalysisTestId("saved-graph-heading")),
+  ).toHaveText("Drawn saved graph");
+  await expect(panel.getByText("Graph built.", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(
+    panel.getByRole("button", { name: "Refresh", exact: true }),
+  ).toBeVisible();
+  // The lists' elements are not mounted beside the drawing.
+  const vertexList = panel.getByRole("list", { name: "Saved graph vertices" });
+  await expect(vertexList).toHaveCount(0);
+  const stored = () =>
+    page.evaluate(() =>
+      JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    );
+  const storedBefore = await stored();
+
+  const requests: Request[] = [];
+  page.on("request", (request) => {
+    if (savedContributorRoute.test(request.url())) requests.push(request);
+  });
+  const drawer = page.getByTestId(
+    networkAnalysisTestId("saved-graph-contributors"),
+  );
+
+  // A press on a vertex's shape is the vertex selection of the lists: the
+  // request names the object by the selector the saved result gives it.
+  const [firstMark] = resting.vertices;
+  if (!firstMark) throw new Error("No vertex is drawn");
+  let asked = page.waitForRequest((r) => savedContributorRoute.test(r.url()));
+  await pressDrawing(page, firstMark);
+  const vertexRequest = await asked;
+  await expect(drawer).toBeVisible();
+  expect(
+    saved.vertex_selectors.filter(
+      (entry) =>
+        JSON.stringify(entry.selector) ===
+        JSON.stringify(selectorOf(vertexRequest)),
+    ),
+  ).toHaveLength(1);
+  await expect(region).toBeFocused();
+
+  // The viewer's drawer opens below its result and takes no room from the
+  // region, so the marks keep their places while each is pressed.
+  const positions = new Map<string, DrawnPoint>();
+  for (const mark of (await settledMarks(page, 4)).vertices)
+    positions.set(await pressVertex(page, mark), mark);
+  expect([...positions.keys()].sort()).toEqual([
+    "10.0.0.1",
+    "10.0.0.2",
+    "10.0.0.3",
+    "10.0.0.4",
+  ]);
+
+  // The selection made in the drawing is the pressed entry of the lists.
+  await pressVertex(page, at(positions, "10.0.0.3"));
+  const thirdVertex = saved.vertex_selectors.find(
+    (entry) => entry.selector.endpoint_value === "10.0.0.3",
+  );
+  if (!thirdVertex) throw new Error("Missing server vertex");
+  await tab(page, "lists").click();
+  await expect(region).toHaveCount(0);
+  await expect(vertexList.getByRole("button")).toHaveCount(4);
+  await expect(
+    panel
+      .getByTestId(
+        networkAnalysisSavedGraphVertexTestId(thirdVertex.projected_vertex_id),
+      )
+      .getByRole("button"),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(viewer.locator('[aria-pressed="true"]')).toHaveCount(1);
+
+  // And a selection made in the lists shows in the drawing, at the positions
+  // the saved result already had.
+  const lastEdge = saved.edge_annotations.find(
+    (entry) => entry.selector.destination_endpoint_value === "10.0.0.4",
+  );
+  if (!lastEdge) throw new Error("Missing server edge");
+  asked = page.waitForRequest((r) => savedContributorRoute.test(r.url()));
+  await panel
+    .getByTestId(
+      networkAnalysisSavedGraphEdgeTestId(lastEdge.projected_edge_id),
+    )
+    .getByRole("button")
+    .click();
+  const listRequest = await asked;
+  expect(selectorOf(listRequest)).toEqual(lastEdge.selector);
+  await tab(page, "drawing").click();
+  await expect(region).toBeVisible();
+  const withEdge = await settledMarks(page, 4);
+  expect(await description(page)).toContain("Selected: edge ");
+  for (const [endpoint, point] of positions)
+    expect(
+      withEdge.vertices.some((mark) => near(mark, point, 1)),
+      `${endpoint} kept its position`,
+    ).toBe(true);
+  expect(layouts()).toBe(2);
+  const drawn = (marks: DrawnMarks, endpoint: string) =>
+    vertexAt(marks, at(positions, endpoint));
+  const [selectedLine, otherLine] = (
+    await drawnMarks(page, [
+      { from: drawn(withEdge, "10.0.0.3"), to: drawn(withEdge, "10.0.0.4") },
+      { from: drawn(withEdge, "10.0.0.2"), to: drawn(withEdge, "10.0.0.3") },
+    ])
+  ).lines;
+  expect(selectedLine?.paint).toBe("raised");
+  expect(otherLine?.paint).toBe("muted");
+
+  // A line that stands for one edge selects that edge. The drawing's request
+  // is the lists' request: the stable selector, and nothing the drawing
+  // computed.
+  const middleEdge = saved.edge_annotations.find(
+    (entry) => entry.selector.destination_endpoint_value === "10.0.0.3",
+  );
+  if (!middleEdge) throw new Error("Missing server edge");
+  asked = page.waitForRequest((r) => savedContributorRoute.test(r.url()));
+  await pressDrawing(
+    page,
+    midpoint(at(positions, "10.0.0.2"), at(positions, "10.0.0.3")),
+  );
+  const lineRequest = await asked;
+  expect(selectorOf(lineRequest)).toEqual(middleEdge.selector);
+  expect(Object.keys(lineRequest.postDataJSON()).sort()).toEqual(
+    Object.keys(listRequest.postDataJSON()).sort(),
+  );
+
+  // A line that stands for several edges lists them in the viewer's drawer
+  // and asks for nothing.
+  const issued = requests.length;
+  const several = saved.edge_annotations.filter(
+    (entry) => entry.selector.destination_endpoint_value === "10.0.0.2",
+  );
+  expect(several).toHaveLength(2);
+  await pressDrawing(
+    page,
+    midpoint(at(positions, "10.0.0.1"), at(positions, "10.0.0.2")),
+  );
+  const lineList = page.getByRole("complementary", {
+    name: "Edges of the line",
+  });
+  await expect(lineList).toBeVisible();
+  await expect(lineList).toContainText("Line 10.0.0.1 → 10.0.0.2");
+  await expect(lineList).toContainText("This line stands for 2 edges.");
+  const choices = lineList.getByRole("button", { name: /^Select edge/u });
+  await expect(choices).toHaveCount(2);
+  expect(await description(page)).toContain("Selected: line ");
+  const listed = await settledMarks(page, 4);
+  const [listedLine] = (
+    await drawnMarks(page, [
+      { from: drawn(listed, "10.0.0.1"), to: drawn(listed, "10.0.0.2") },
+    ])
+  ).lines;
+  expect(listedLine?.paint).toBe("raised");
+  expect(requests).toHaveLength(issued);
+  // Escape closes the list and returns focus to the drawing's region.
+  const closeList = lineList.getByRole("button", { name: "Close" });
+  await closeList.focus();
+  await closeList.press("Escape");
+  await expect(lineList).toHaveCount(0);
+  await expect(region).toBeFocused();
+  expect(allAtRest(await settledMarks(page, 4))).toBe(true);
+
+  // Choosing a listed edge is that edge's selection.
+  await pressDrawing(
+    page,
+    midpoint(at(positions, "10.0.0.1"), at(positions, "10.0.0.2")),
+  );
+  await expect(choices).toHaveCount(2);
+  asked = page.waitForRequest((r) => savedContributorRoute.test(r.url()));
+  await choices.first().click();
+  const chosen = selectorOf(await asked);
+  expect(
+    several.filter(
+      (entry) => JSON.stringify(entry.selector) === JSON.stringify(chosen),
+    ),
+  ).toHaveLength(1);
+  await expect(drawer).toHaveAccessibleName("Saved graph contributors");
+
+  // A selection moved out of view is stated in the viewer's drawer. A
+  // drawing shown again fits its marks, so its selection is in view again.
+  await pressVertex(page, at(positions, "10.0.0.1"));
+  const outside = drawer.getByText("Selected object is outside the view.");
+  await expect(outside).toHaveCount(0);
+  await region.focus();
+  for (let press = 0; press < 3; press += 1) await page.keyboard.press("+");
+  for (let press = 0; press < 12; press += 1)
+    await page.keyboard.press("ArrowDown");
+  for (let press = 0; press < 12; press += 1)
+    await page.keyboard.press("ArrowRight");
+  await expect(outside).toBeVisible();
+  await expect(
+    drawer.getByRole("button", { name: "Center selected object" }),
+  ).toBeVisible();
+  await tab(page, "lists").click();
+  await expect(outside).toHaveCount(0);
+  await tab(page, "drawing").click();
+  await expect(region).toBeVisible();
+  const fitted = await settledMarks(page, 4);
+  expect(ringed(fitted)).toBeDefined();
+  await expect(outside).toHaveCount(0);
+
+  // Closing the drawer returns focus to the drawing's region.
+  await drawer.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(region).toBeFocused();
+  expect(allAtRest(await settledMarks(page, 4))).toBe(true);
+
+  // The saved result's positions are kept across the Explore switch, with
+  // no layout.
+  await page
+    .getByTestId(networkAnalysisTestId("graph-surface-explore"))
+    .click();
+  await expect(panel).toHaveCount(0);
+  await expect(region).toBeVisible();
+  await settledMarks(page, 4);
+  await page.getByTestId(networkAnalysisTestId("graph-surface-saved")).click();
+  await expect(viewer).toBeVisible();
+  await expect(region).toBeVisible();
+  const returned = await settledMarks(page, 4);
+  for (const [endpoint, point] of positions)
+    expect(
+      returned.vertices.some((mark) => near(mark, point, 1)),
+      `${endpoint} kept its position across the Explore switch`,
+    ).toBe(true);
+  expect(layouts()).toBe(2);
+  // Nothing of the drawing is kept in browser storage.
+  expect(await stored()).toBe(storedBefore);
+
+  // The choice of presentation is the Graph panel's one choice: made in the
+  // viewer, it is the exploration panel's as well.
+  await tab(page, "lists").click();
+  await expect(vertexList.getByRole("button")).toHaveCount(4);
+  await page
+    .getByTestId(networkAnalysisTestId("graph-surface-explore"))
+    .click();
+  await expect(panel).toHaveCount(0);
+  await expect(tab(page, "lists")).toHaveAttribute("aria-selected", "true");
+  await expect(region).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /^Select vertex/u }),
+  ).toHaveCount(4);
 });
 
 test("Network Analysis shows the lists and states why where the browser cannot draw", async ({

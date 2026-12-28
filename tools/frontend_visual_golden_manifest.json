@@ -700,7 +700,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-delete-dialog-linux.png",
-      "sha256": "060ff78ada68ce3bbe5e32ba9f9e94d255b2135c2a6e3c3a396ad2e347350573"
+      "sha256": "ebb4a8f13bffe3a41788ed1602df120dde018cfcae807d2d66fef1c62e5d1d5e"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-filtered-empty-grid-linux.png",
@@ -724,7 +724,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-saved-graph-result-linux.png",
-      "sha256": "b5c556269c503e0a159b9103808b7ba19456c1df39cbc8113fe48cbd46c2b4c2"
+      "sha256": "2f69fff0b0e64aee9ed1d6cc52f460da910c651df216d714a010e3ea71ac7483"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-seeded-arrival-linux.png",

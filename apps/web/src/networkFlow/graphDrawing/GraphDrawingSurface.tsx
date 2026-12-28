@@ -23,7 +23,7 @@ import {
 } from "sigma/rendering";
 import type { CameraState } from "sigma/types";
 import { Button } from "../../shared/controls/controls";
-import type { ExplorationIndex } from "../networkFlowExplorationNavigation";
+import type { GraphResultIndex } from "../networkFlowGraphObjects";
 import { GraphDrawingPending } from "./GraphDrawingPending";
 import {
   type GraphDrawingPositions,
@@ -72,7 +72,7 @@ export type GraphDrawingSurfaceProps = {
    * one scale of sizes serve.
    */
   readonly identity: string;
-  readonly result: ExplorationIndex;
+  readonly result: GraphResultIndex;
   /** The object set to draw: the result's, or its selected bucket's. */
   readonly model: GraphDrawingModel;
   readonly memory: GraphDrawingMemory;
@@ -347,7 +347,8 @@ function GraphDrawingCanvas({
     model: GraphDrawingModel;
     vertex: string | null;
     line: string | null;
-    inView: boolean;
+    /** What was last reported; null before the first report. */
+    inView: boolean | null;
     /** What the selection picks out of the marks shown, or null for nothing. */
     emphasis: GraphDrawingEmphasis | null;
     /** The marks the pointer last came onto and has not left. */
@@ -609,7 +610,7 @@ function GraphDrawingCanvas({
       model: current.current.model,
       vertex: null,
       line: null,
-      inView: true,
+      inView: null,
       emphasis: null,
       pointedVertex: null as string | null,
       pointedLine: null as string | null,

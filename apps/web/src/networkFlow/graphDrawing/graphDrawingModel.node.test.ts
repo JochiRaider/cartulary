@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { explorationFixture } from "../explorationTestSupport";
 import {
-  type ExplorationEdge,
   emptyExploration,
   explorationObjects,
   transitionExploration,
 } from "../networkFlowExplorationNavigation";
+import type { GraphEdgeEntry } from "../networkFlowGraphObjects";
 import {
   graphDrawingEdgeBound,
   graphDrawingLineKey,
@@ -25,9 +25,9 @@ function objects(vertexCount: number, edgeCount: number) {
 }
 
 function withDirection(
-  edge: ExplorationEdge,
-  direction_kind: ExplorationEdge["selector"]["direction_kind"],
-): ExplorationEdge {
+  edge: GraphEdgeEntry,
+  direction_kind: GraphEdgeEntry["selector"]["direction_kind"],
+): GraphEdgeEntry {
   return { ...edge, selector: { ...edge.selector, direction_kind } };
 }
 
