@@ -160,6 +160,26 @@ async function endpointPositions(
   return positions;
 }
 
+/** The side of a cell of the library's picking image, in CSS px. */
+const pickingCell = 2;
+/**
+ * The half-width of a band through a disc's centre, from the area of the
+ * band that lies inside the disc.
+ */
+function bandHalfWidth(area: number, radius: number): number {
+  let low = 0;
+  let high = radius;
+  for (let step = 0; step < 40; step += 1) {
+    const half = (low + high) / 2;
+    const inside =
+      2 *
+      (half * Math.sqrt(radius ** 2 - half ** 2) +
+        radius ** 2 * Math.asin(half / radius));
+    if (inside < area) low = half;
+    else high = half;
+  }
+  return (low + high) / 2;
+}
 const midpoint = (a: DrawnPoint, b: DrawnPoint) => ({
   x: (a.x + b.x) / 2,
   y: (a.y + b.y) / 2,
@@ -364,35 +384,74 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
     page.getByRole("complementary", { name: "Graph contributors" }),
   ).toBeVisible();
 
-  // A mark's hit area reaches 4 CSS px beyond its drawn edge, and no farther.
+  // A mark's hit area reaches 4 CSS px beyond its drawn edge. The library
+  // answers a press from a picking image whose cells are 2 CSS px square, so
+  // no one press finds that edge to the pixel. Presses one cell apart ask
+  // every cell once, wherever the cells lie, and the share that answers for
+  // a mark gives its hit area.
   const end = at(positions, "10.0.0.4");
   const inner = at(positions, "10.0.0.3");
-  const length = Math.hypot(end.x - inner.x, end.y - inner.y);
-  const away = { x: (end.x - inner.x) / length, y: (end.y - inner.y) / length };
-  const selectedBy = async (point: DrawnPoint) => {
-    await pressVertex(page, at(positions, "10.0.0.1"));
-    await pressDrawing(page, point);
+  const rest = at(positions, "10.0.0.1");
+  const box = await region.boundingBox();
+  if (!box) throw new Error("The drawing's region has no box");
+  const pressAt = async (point: DrawnPoint) => {
+    await page.mouse.click(box.x + point.x, box.y + point.y);
+    // Two frames: the panel has named the selection, and the library takes
+    // the next press as a press of its own.
     await page.evaluate(
       () =>
         new Promise((done) =>
           requestAnimationFrame(() => requestAnimationFrame(done)),
         ),
     );
-    await settledMarks(page, 4);
     return await description(page);
   };
-  const beyondVertex = (by: number) => ({
-    x: end.x + away.x * (3 + by),
-    y: end.y + away.y * (3 + by),
-  });
-  const besideLine = (by: number) => ({
-    x: (inner.x + end.x) / 2 - away.y * (0.5 + by),
-    y: (inner.y + end.y) / 2 + away.x * (0.5 + by),
-  });
-  expect(await selectedBy(beyondVertex(3))).toContain("vertex 10.0.0.4.");
-  expect(await selectedBy(beyondVertex(6))).toContain("vertex 10.0.0.1.");
-  expect(await selectedBy(besideLine(3))).toContain("edge 10.0.0.3 → 10.0.0.4");
-  expect(await selectedBy(besideLine(6))).toContain("vertex 10.0.0.1.");
+  /** The share of the cells within a radius of a point that answer for a mark. */
+  const answering = async (
+    centre: DrawnPoint,
+    radius: number,
+    mark: string,
+  ) => {
+    let asked = 0;
+    let answered = 0;
+    for (let dx = -radius; dx <= radius; dx += pickingCell)
+      for (let dy = -radius; dy <= radius; dy += pickingCell) {
+        if (Math.hypot(dx, dy) > radius) continue;
+        asked += 1;
+        const named = await pressAt({ x: centre.x + dx, y: centre.y + dy });
+        if (named.includes(mark)) answered += 1;
+        // Each press is made with the first vertex selected and every other
+        // mark at rest.
+        if (!named.includes("vertex 10.0.0.1."))
+          expect(await pressAt(rest)).toContain("vertex 10.0.0.1.");
+      }
+    return answered / asked;
+  };
+  expect(await pressAt(rest)).toContain("vertex 10.0.0.1.");
+  // A vertex is 6 px across, so its hit area is a disc of radius 3 + 4.
+  const around = 11;
+  const vertexArea =
+    (await answering(end, around, "vertex 10.0.0.4.")) * Math.PI * around ** 2;
+  const vertexReach = Math.sqrt(vertexArea / Math.PI) - 3;
+  // A line is 1 px wide, so its hit area is a band of half-width 0.5 + 4.
+  expect(Math.hypot(end.x - inner.x, end.y - inner.y)).toBeGreaterThan(
+    4 * around,
+  );
+  const lineArea =
+    (await answering(
+      midpoint(inner, end),
+      around,
+      "edge 10.0.0.3 → 10.0.0.4",
+    )) *
+    Math.PI *
+    around ** 2;
+  const lineReach = bandHalfWidth(lineArea, around) - 0.5;
+  expect(vertexReach).toBeGreaterThan(3.4);
+  expect(vertexReach).toBeLessThan(5);
+  // A line that runs along the cells answers in whole rows of them, so its
+  // band is a cell wider or narrower by where the line falls.
+  expect(lineReach).toBeGreaterThan(3);
+  expect(lineReach).toBeLessThan(5.6);
   await pressVertex(page, at(positions, "10.0.0.1"));
   // Closing the drawer returns focus to the drawing's region.
   await page.getByTestId(networkAnalysisTestId("contributor-close")).click();

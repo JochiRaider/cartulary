@@ -112,10 +112,10 @@ export function NetworkFlowExplorationPanel({
 }) {
   const [drawerAttached, setDrawerAttached] = useState(true);
   // The line whose edges the drawer lists. A line is no selector, so it is
-  // this panel's own state, bound to the object set it was pressed in.
+  // this panel's own state. It is bound to the result it was pressed in,
+  // which the workspace replaces, and cleared by the panel's own navigation.
   const [pressedLine, setPressedLine] = useState<{
     readonly identity: string | null;
-    readonly bucketIndex: number;
     readonly key: string;
   } | null>(null);
   // Why the current result's canvas is not drawing, when it is not.
@@ -168,7 +168,6 @@ export function NetworkFlowExplorationPanel({
   const openLine: GraphDrawingLine | null =
     pressedLine !== null &&
     pressedLine.identity === navigation.identity &&
-    pressedLine.bucketIndex === bucketIndex &&
     navigation.selection === null
       ? (model.lines.find((line) => line.key === pressedLine.key) ?? null)
       : null;
@@ -283,7 +282,7 @@ export function NetworkFlowExplorationPanel({
     }
     // A line of several edges lists them; no object is selected meanwhile.
     onNavigate({ type: "select", selector: null });
-    setPressedLine({ identity: navigation.identity, bucketIndex, key });
+    setPressedLine({ identity: navigation.identity, key });
   };
   const closeDrawer = () => {
     if (openLine === null) {

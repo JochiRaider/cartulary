@@ -972,9 +972,11 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
   );
   await page.getByTestId(networkAnalysisTestId("accepted-query-apply")).click();
   const temporalBody = requestJSON(await temporalGraphRequest);
-  expect(temporalBody.aggregation).toMatchObject({
+  // The view shows no example row reference and asks for none.
+  expect(temporalBody.aggregation).toEqual({
     mode: "time_bucket_v1",
     bucket_width_seconds: 3600,
+    include_example_row_refs: false,
   });
   const bucketNavigation = page.getByRole("navigation", {
     name: "Time bucket navigation",

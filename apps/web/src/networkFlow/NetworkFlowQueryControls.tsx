@@ -26,9 +26,9 @@ import {
   canonicalFilterKey,
   compileAcceptedDraft,
   compilePredicate,
-  defaultGraphQuerySettings,
   emptyPredicateInput,
   type GraphQuerySettings,
+  graphAggregation,
   type NetworkFlowAcceptedDraft,
   type NetworkFlowAcceptedQuery,
   type NetworkFlowRejectedDraft,
@@ -992,10 +992,7 @@ export function NetworkFlowGraphQueryControls({
             name="network-flow-aggregation"
             checked={draft.aggregation.mode === "default_flow_edge_v1"}
             onChange={() =>
-              onChange({
-                ...draft,
-                aggregation: defaultGraphQuerySettings.aggregation,
-              })
+              onChange({ ...draft, aggregation: graphAggregation(null) })
             }
           />
           Default flow edges
@@ -1007,14 +1004,7 @@ export function NetworkFlowGraphQueryControls({
             name="network-flow-aggregation"
             checked={draft.aggregation.mode === "time_bucket_v1"}
             onChange={() =>
-              onChange({
-                ...draft,
-                aggregation: {
-                  mode: "time_bucket_v1",
-                  bucket_width_seconds: 3600,
-                  include_example_row_refs: true,
-                },
-              })
+              onChange({ ...draft, aggregation: graphAggregation(3600) })
             }
           />
           Time buckets
@@ -1032,14 +1022,7 @@ export function NetworkFlowGraphQueryControls({
                   (v) => String(v) === e.currentTarget.value,
                 );
                 if (width)
-                  onChange({
-                    ...draft,
-                    aggregation: {
-                      mode: "time_bucket_v1",
-                      bucket_width_seconds: width,
-                      include_example_row_refs: true,
-                    },
-                  });
+                  onChange({ ...draft, aggregation: graphAggregation(width) });
               }}
             >
               {networkFlowQueryMetadata.bucketWidths.map((v) => (

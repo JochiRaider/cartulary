@@ -422,7 +422,7 @@ describe("NetworkAnalysisWorkspace", () => {
       },
       aggregation: {
         mode: "default_flow_edge_v1",
-        include_example_row_refs: true,
+        include_example_row_refs: false,
       },
     });
 
@@ -1514,6 +1514,7 @@ describe("NetworkAnalysisWorkspace", () => {
       aggregation: {
         mode: "time_bucket_v1",
         bucket_width_seconds: 3600,
+        include_example_row_refs: false,
       },
       time_range: {
         start_utc: "2026-07-10T00:00:00Z",
@@ -1558,6 +1559,7 @@ describe("NetworkAnalysisWorkspace", () => {
         aggregation: {
           mode: "time_bucket_v1",
           bucket_width_seconds: 300,
+          include_example_row_refs: false,
         },
       });
     });
@@ -3980,7 +3982,7 @@ function graphSemanticQueryResource(
       options.aggregation ??
       ({
         mode: "default_flow_edge_v1" as const,
-        include_example_row_refs: true,
+        include_example_row_refs: false,
       } as const),
   };
 }

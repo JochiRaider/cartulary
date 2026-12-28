@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { NetworkFlowRequestError } from "./networkFlowErrors";
 import {
+  graphAggregation,
   type NetworkFlowAcceptedQuery,
   reconstructAcceptedQuery,
 } from "./networkFlowQueryModel";
@@ -142,11 +143,7 @@ describe("Network Flow query application ownership", () => {
       hook.result.current.setGraphDraft({
         scopeMode: "selected_tables",
         selectedTableIds: [options.activeTableId],
-        aggregation: {
-          mode: "time_bucket_v1",
-          bucket_width_seconds: 3600,
-          include_example_row_refs: true,
-        },
+        aggregation: graphAggregation(3600),
       }),
     );
     act(() =>

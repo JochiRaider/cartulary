@@ -26,12 +26,33 @@ import {
 export type GraphQuerySettings = {
   readonly scopeMode: "active_table" | "selected_tables" | "all_active_tables";
   readonly selectedTableIds: readonly string[];
-  readonly aggregation: NetworkFlowGraphQueryRequest["aggregation"];
+  readonly aggregation: GraphAggregation;
 };
+type GraphAggregation = NetworkFlowGraphQueryRequest["aggregation"];
+type GraphBucketWidth = Extract<
+  GraphAggregation,
+  { mode: "time_bucket_v1" }
+>["bucket_width_seconds"];
+/**
+ * The aggregation the Graph view asks for: time buckets of a width, or
+ * default flow edges for null. The workspace shows no example row
+ * reference, so it asks for none, and says so here only.
+ */
+export function graphAggregation(
+  bucketWidthSeconds: GraphBucketWidth | null,
+): GraphAggregation {
+  return bucketWidthSeconds === null
+    ? { mode: "default_flow_edge_v1", include_example_row_refs: false }
+    : {
+        mode: "time_bucket_v1",
+        bucket_width_seconds: bucketWidthSeconds,
+        include_example_row_refs: false,
+      };
+}
 export const defaultGraphQuerySettings: GraphQuerySettings = {
   scopeMode: "active_table",
   selectedTableIds: [],
-  aggregation: { mode: "default_flow_edge_v1", include_example_row_refs: true },
+  aggregation: graphAggregation(null),
 };
 export function graphQueryIdentity(settings: GraphQuerySettings): string {
   return JSON.stringify([

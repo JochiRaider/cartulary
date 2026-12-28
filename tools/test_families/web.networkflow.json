@@ -381,6 +381,8 @@
       "selector": {
         "file": "apps/web/src/networkFlow/explorationDrawing.test.tsx",
         "titles": [
+          "Graph panel presentations clears a selection and the list of a line's edges when the bucket changes",
+          "Graph panel presentations closes the list of a line's edges when another result replaces the one it was opened in",
           "Graph panel presentations selects a pressed vertex and a pressed line of one edge, and lists the edges of a line of several",
           "Graph panel presentations shows the drawing first where one can be made, with the objects of the lists, and keeps the analyst's choice",
           "Graph panel presentations shows the lists first where the browser cannot draw, states why under Drawing, and loads no drawing",

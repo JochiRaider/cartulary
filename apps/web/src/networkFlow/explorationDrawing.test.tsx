@@ -341,6 +341,76 @@ describe("Graph panel presentations", () => {
     );
   });
 
+  it("clears a selection and the list of a line's edges when the bucket changes", async () => {
+    surface.supported = true;
+    // The first and last buckets hold edges of the same endpoints, so both
+    // draw lines of the same keys. The middle bucket holds nothing.
+    show(explorationFixture(3, 5, true));
+    await screen.findByRole("application", { name: "Graph drawing" });
+    const step = (name: "Next bucket" | "Previous bucket") =>
+      fireEvent.click(screen.getByRole("button", { name }));
+    const [vertex] = drawn().model.vertices;
+    if (!vertex) throw new Error("Missing vertex");
+    act(() => drawn().onPressVertex(vertex.object.vertex_id));
+    expect(drawn().selectedVertex).toBe(vertex.object.vertex_id);
+    step("Next bucket");
+    step("Next bucket");
+    expect(state?.bucketIndex).toBe(2);
+    expect(state?.selection).toBeNull();
+    expect(drawn().selectedVertex).toBeNull();
+    expect(drawn().selectedLine).toBeNull();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    step("Previous bucket");
+    step("Previous bucket");
+
+    const several = drawn().model.lines.find((line) => line.edges.length === 2);
+    if (!several) throw new Error("Missing line of several edges");
+    act(() => drawn().onPressLine(several.key));
+    expect(
+      screen.getByRole("complementary", { name: "Edges of the line" }),
+    ).toBeTruthy();
+    step("Next bucket");
+    step("Next bucket");
+    expect(state?.bucketIndex).toBe(2);
+    // The last bucket draws a line of the same key, and lists no edges.
+    expect(drawn().model.lines.map((line) => line.key)).toContain(several.key);
+    expect(drawn().model.lines).not.toContain(several);
+    expect(drawn().selectedLine).toBeNull();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    // Nor does the list return with the bucket it was opened in.
+    step("Previous bucket");
+    step("Previous bucket");
+    expect(state?.bucketIndex).toBe(0);
+    expect(drawn().model.lines.map((line) => line.key)).toContain(several.key);
+    expect(drawn().selectedLine).toBeNull();
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("closes the list of a line's edges when another result replaces the one it was opened in", async () => {
+    surface.supported = true;
+    const first = explorationFixture(3, 5);
+    show(first);
+    await screen.findByRole("application", { name: "Graph drawing" });
+    const several = drawn().model.lines.find((line) => line.edges.length === 2);
+    if (!several) throw new Error("Missing line of several edges");
+    act(() => drawn().onPressLine(several.key));
+    expect(
+      screen.getByRole("complementary", { name: "Edges of the line" }),
+    ).toBeTruthy();
+    // Another result of the same endpoints, so with lines of the same keys.
+    const identity = state?.identity;
+    act(() =>
+      navigate({
+        type: "accept",
+        result: { ...first, graph_query_digest: "f".repeat(64) },
+      }),
+    );
+    expect(state?.identity).not.toBe(identity);
+    expect(drawn().model.lines.map((line) => line.key)).toContain(several.key);
+    expect(drawn().selectedLine).toBeNull();
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
   it("states a stopped drawing, draws again on command, and returns to the drawing when it is restored", async () => {
     surface.supported = true;
     show(explorationFixture(3, 4));

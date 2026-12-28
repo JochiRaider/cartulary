@@ -33,6 +33,7 @@ import {
 } from "./networkFlowExplorationNavigation";
 import {
   type GraphQuerySettings,
+  graphAggregation,
   type NetworkFlowAcceptedQuery,
   reconcileNetworkFlowContributors,
   validateGraphDraft,
@@ -324,17 +325,9 @@ export function useNetworkFlowGraphController({
       (signal) =>
         queryNetworkFlowGraph({
           availability,
-          aggregation:
-            aggregationMode === "time_bucket_v1"
-              ? {
-                  mode: "time_bucket_v1",
-                  bucket_width_seconds: bucketWidthSeconds,
-                  include_example_row_refs: true,
-                }
-              : {
-                  mode: "default_flow_edge_v1",
-                  include_example_row_refs: true,
-                },
+          aggregation: graphAggregation(
+            aggregationMode === "time_bucket_v1" ? bucketWidthSeconds : null,
+          ),
           apiBase,
           filters: [...query.filters],
           incidentId,
