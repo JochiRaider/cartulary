@@ -24,10 +24,10 @@ With these every build the adopted units open is done. The Mermaid patch
 gained one hunk (D-17).
 
 WS-3, the five deck fonts and the rule that variation selectors are not
-drawn (G-3), is built and committed on the worktree branch
-`rb-authoring-ws3-symbols-font`, one commit above `a95e59b84`
-(section 12). It merges after AL-1a and AL-12 are adopted: AL-1a now has
-its value (section 7.11) and AL-12 is drafted (section 7.12).
+drawn (G-3), is on `main` since 2026-12-27, by fast-forward from
+`a95e59b84`: commit `6f2cee4e3` of the worktree branch
+`rb-authoring-ws3-symbols-font`, and above it the commit that records
+the adoption of AL-1a and AL-12 (sections 7.11, 7.12 and 12).
 
 Specification: AL-2, AL-3, AL-4, AL-4a, AL-8, AL-10 and AL-11 are adopted.
 They are applied as Report Composition 2.7.0 to 2.9.0, Design 0.19.0 and
@@ -37,7 +37,11 @@ were committed on `main` on 2026-12-27, in the commit that added this
 tracker to the repository (section 12). Part AL-1b of AL-1 was adopted
 later that day and is applied to the Testing Harness NLSpec with its
 Appendix J record, committed on `main` the same day (sections 7.11 and
-12).
+12). Part AL-1a and unit AL-12 were adopted after WS-3 was built and are
+applied in the main checkout, uncommitted: the font manifest digest of
+the Testing Harness NLSpec, Report Composition 2.10.0 and one Appendix J
+record (section 12). `main`'s product meets that text since WS-3
+merged.
 
 Decided by the maintainer on 2026-12-27: the notices cover everything
 that ships, and the `elkjs` text ships with a legal reading still owed
@@ -1369,7 +1373,8 @@ fonts, where the text below names one.**
   the specification is ahead of the build, which copies no vendored
   face.
 - **Result (WS-3, 2026-12-27).** Built and committed on
-  `rb-authoring-ws3-symbols-font`. The five files are
+  `rb-authoring-ws3-symbols-font`, and on `main` since that day. The
+  five files are
   vendored with their license texts and provenance files, listed for the
   report deck in the font manifest, and declared by the slide kit for
   the builder page, the diagram frame and the renderer (F-61). The kit
@@ -2827,7 +2832,7 @@ and applied the same day (section 7.10).
 
 | Unit | Document | Change | Waits on | Serves | State |
 | --- | --- | --- | --- | --- | --- |
-| AL-1 | Testing Harness NLSpec | AL-1a: the font manifest digest in the visual renderer profile sentence. AL-1b: TH-HARNESS-REQ-886, the key sentence of TH-HARNESS-REQ-060 and TH-HARNESS-AC-228 admit the report deck's vendored faces as a font source. AL-1c, for Core 04, was withdrawn when Q-11 was answered. | AL-1a: the value, from WS-3 | G-3 | AL-1b adopted and applied 2026-12-27; AL-1a drafted, with its value since WS-3; section 7.11 |
+| AL-1 | Testing Harness NLSpec | AL-1a: the font manifest digest in the visual renderer profile sentence. AL-1b: TH-HARNESS-REQ-886, the key sentence of TH-HARNESS-REQ-060 and TH-HARNESS-AC-228 admit the report deck's vendored faces as a font source. AL-1c, for Core 04, was withdrawn when Q-11 was answered. | AL-1a: the value, from WS-3 | G-3 | AL-1b and AL-1a adopted and applied 2026-12-27, AL-1c withdrawn; section 7.11 |
 | AL-2 | Composition NLSpec | REQ-RC-110 gains two types; Table 9-A gains their bounds; Table 16-A gains a scenario. A minor version. | None | G-5 | Adopted 2026-12-26 as Composition 2.7.0; section 7.2 |
 | AL-3 | Composition NLSpec, Core 04, Design §13.2 | Table 9-A's `icon` row becomes two rows with their real grounds; a new REQ-RC-119 holds the deck icon list and the rule that its glyphs ship with the hosts; Core 04 REQ-04-046d, AC-681 and AC-684 stop refusing a listed icon; the shape tool offers icons. A Composition minor and a Design minor. | None | G-6 | Adopted 2026-12-26 as Composition 2.8.0, Core 04, Design 0.19.0; section 7.3 |
 | AL-4 | Design §13.2 | The diagram text field shows line numbers, marks a known line in place and may offer suggestions. §12.1 needs no row. A Design minor. | None | G-7 | Adopted 2026-12-26 as Design 0.19.0; section 7.4 |
@@ -2838,7 +2843,7 @@ and applied the same day (section 7.10).
 | AL-9 | Composition NLSpec, Design §13.2 | The text tree gains a table, with its bounds in Table 13-A; the ribbon gains the table actions and the keys that move between cells. Offered beside AL-5. | AL-5 | G-13 | Waiting |
 | AL-10 | Design §13.2 | The changed-record paragraph gains a comparison in the block's controls, and the conflict sentence a list of what differs, both with marked words. A Design minor. | None | G-14 | Adopted 2026-12-26 as Design 0.19.0; section 7.6 |
 | AL-11 | Testing Harness NLSpec | TH-HARNESS-REQ-884's sentence on the image's inputs gains the license texts of the Go binaries, with a paragraph on how the producer stages them; TH-HARNESS-AC-226 gains their cases. | None | G-4 | Adopted 2026-12-27; section 7.10 |
-| AL-12 | Composition NLSpec | A new REQ-RC-108: a character with the Unicode property `Variation_Selector` is stored and not drawn, in slide text and in the text handed to Mermaid; Table 16-A gains a scenario. A minor version. | None | G-3 | Drafted 2026-12-27 by WS-3; section 7.12 |
+| AL-12 | Composition NLSpec | A new REQ-RC-108: a character with the Unicode property `Variation_Selector` is stored and not drawn, in slide text and in the text handed to Mermaid; Table 16-A gains a scenario. A minor version. | None | G-3 | Adopted as drafted and applied 2026-12-27; section 7.12 |
 
 ### 7.1 How the drafts are written and checked
 
@@ -3586,8 +3591,10 @@ adopted part AL-1b the same day with the answer "Adopt AL-1b
 (Recommended)", and it is applied to the Testing Harness NLSpec and,
 since 2026-12-27, committed on `main`. The record is "Report builder
 authoring libraries AL-1b" in Appendix J: one paragraph in §J.1 and one
-row in §J.2. AL-1a is not adopted and AL-1c is withdrawn. Nothing of the
-unit is built. The plan named one
+row in §J.2. AL-1a was adopted on 2026-12-27 with AL-12, record "Report
+builder authoring libraries AL-1a and AL-12", and is applied in the main
+checkout, uncommitted. AL-1c is withdrawn. WS-3 holds the build. The plan
+named one
 sentence for this unit, the digest of the font manifest. Reading the
 adopted text found two more rules that bound where the reporting runtime
 takes a font from, so the unit has three parts.
@@ -3615,7 +3622,7 @@ The parts, and what each waits on:
 - **AL-1a, the digest.** One value in TH-HARNESS-REQ-255. It exists only
   once WS-3 has vendored the fonts and written the manifest, so this part
   is offered at the end of WS-3 with its value, as SU-17 was, and is
-  applied before WS-3 merges.
+  applied before WS-3 merges. Adopted and applied on 2026-12-27.
 - **AL-1b, the vendored faces as a source.** TH-HARNESS-REQ-886, the key
   sentence of TH-HARNESS-REQ-060 and TH-HARNESS-AC-228. WS-3 cannot build
   the runtime's part without it, in either form below. Adopted and
@@ -3658,8 +3665,10 @@ Proposed:
 
 The value is the SHA-256 of `FONT_MANIFEST.json` as WS-3 built it, and
 `tools/frontend_visual_renderer_profile.json` on the WS-3 branch holds
-the same value. WS-3's commit holds the manifest with that digest. The
-part is adoptable from now.
+the same value. WS-3's commit holds the manifest with that digest.
+Adopted on 2026-12-27 and applied in the main checkout: the value alone
+changes, and the paragraph carries no mark, as when SU-17 changed it.
+SU-17's row in §J.2 names this record as a later one.
 
 #### AL-1b, the vendored faces as a source
 
@@ -3841,8 +3850,10 @@ build's key inputs without the slide kit, which the build's key holds
 ### 7.12 AL-12, variation selectors are stored and not drawn (G-3)
 
 Drafted on 2026-12-27 by WS-3, which built the rule Q-10 chose ("Add it,
-drop selectors"). Not adopted. The product on the WS-3 branch already
-draws this way, so the unit is adopted before WS-3 merges, with AL-1a.
+drop selectors"). Adopted the same day as drafted, with AL-1a, and
+applied in the main checkout, uncommitted, as Report Composition 2.10.0.
+The record is "Report builder authoring libraries AL-1a and AL-12" in
+Appendix J: one paragraph in §J.1 and one row in §J.2.
 
 Why adopted text changes. Composition REQ-RC-100 ends "Anything else is
 shown as the characters typed.", REQ-RC-102 and REQ-RC-112 use the same
@@ -3850,8 +3861,17 @@ words for a malformed item and for a tag in a label, and §9 hands a
 diagram's text to Mermaid. A variation selector is a character an
 analyst's emoji picker typed. The slide kit now leaves it out of what it
 draws and of the text it hands to Mermaid, and keeps it in the stored
-text (F-60). No other document states how a typed character is drawn:
-Design, Core 04 and Reporting were searched for it before the build.
+text (F-60). Design and Reporting say nothing of how a typed character
+is drawn.
+
+Corrected on 2026-12-27, by the recheck before applying: this paragraph
+first said that Core 04 did not either. Core 04 REQ-04-046d and AC-680
+use the same words, "the characters typed", for HTML, Vue expressions
+and Slidev components in deck text and in diagram labels. Asked how the
+unit is adopted, the maintainer answered "As drafted (Recommended)", so
+Core 04 is unchanged: its sentences forbid interpreting markup, which
+the rule does not do, and Core 00 §2 ranks an adopted NLSpec above the
+core.
 
 The unit is one requirement, one scenario row and one version sentence.
 It is a Composition minor, 2.10.0, by the reading section 7.1 gives for
@@ -3924,7 +3944,7 @@ Notes for the reader of the draft:
 | WS-S Specification units | G-3, G-5 to G-10, G-12 to G-14 | The decision each unit waits on | DOING: AL-2, AL-3, AL-4, AL-8 and AL-10 adopted and applied 2026-12-26 (section 7.1), AL-4a after them (section 7.9), and AL-11 on 2026-12-27 (section 7.10); AL-1 waits on Q-3, AL-5 on Q-1 and Q-2, and AL-6, AL-7 and AL-9 on AL-5 |
 | WS-1 Diagram colors | G-1 | WS-0 | DONE 2026-12-26, commit `0fba5600a` on `rb-authoring-ws1-diagram-colors`, on `main` since the merge `0ce536b91`; its goldens were refreshed by WS-2 (K-18) |
 | WS-2 Ribbon icons | G-2 | WS-0 | DONE 2026-12-26, commit `eb6a79c08` on `rb-authoring-ws2-ribbon-icons` above WS-1's commit, on `main` since the merge `0ce536b91`; nine goldens refreshed |
-| WS-3 Symbols font | G-3 | WS-0, Q-3, Q-10, Q-11 and AL-1b, all met on 2026-12-27; AL-1a and AL-12 adopted before its merge | BUILT and committed 2026-12-27 on `rb-authoring-ws3-symbols-font` (G-3, section 12) |
+| WS-3 Symbols font | G-3 | WS-0, Q-3, Q-10, Q-11 and AL-1b, all met on 2026-12-27; AL-1a and AL-12, adopted 2026-12-27 | DONE 2026-12-27, on `main` since the fast-forward of that day: commit `6f2cee4e3` on `rb-authoring-ws3-symbols-font`, above `a95e59b84` (G-3, section 12) |
 | WS-4 Third-party notices | G-4 | WS-0; AL-11 for the Go half | DONE 2026-12-27, on `main` since the merge `0ce536b91`: the reporting runtime and the web client carry their texts (commit `a7926e039` on `rb-authoring-ws12-diagram-types`, above WS-12's commit); the image holds the Go binaries' texts and `gcc-16-base` is pinned (commit `b98cc5a7b` on `rb-authoring-ws4-go-license-texts`, above it) |
 | WS-5 Charts | G-5 | WS-1, AL-2 | DONE 2026-12-26, commit `5cb651729` on `rb-authoring-ws5-charts` above WS-2's commit, on `main` since the merge `0ce536b91`; it also repairs a browser row WS-2 left failing (F-23) |
 | WS-6 Diagram icons | G-6 | WS-1, WS-4, AL-3 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `baf9fa7de` on `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b` |
@@ -4079,7 +4099,7 @@ image's contents, which is the reason to ask.
 | K-44. The frame's nine files are named twice (F-63, D-47). | A file added to the kit's list and not to the build's stops every diagram in the builder; the PDF is not affected. | The builder's browser rows draw diagrams and fail; the symbols row also fails on a file the frame never asks for. Q-12 would leave one list. |
 | K-45. A zero-width joiner after a character no font holds prints a second box (F-62). | In text of a script the deck cannot print, a joiner adds a crossed box of no width over the next character, on the slide and in the PDF alike. | Not planned. The text is boxes either way, and a joiner belongs to the emoji sequences and scripts that need it. |
 | K-46. The builder loads eleven font files when it opens. | 6.2 MB of fonts for 2.3 MB before, fetched once per builder page. From a loopback server the faces load in 70 ms for 39 ms. Each file is fetched once only while the server's answer can be cached (F-67). | Accepted with Q-3. The files are static and the same for every deck. |
-| K-47. The WS-3 branch is ahead of two adopted sentences. | Until AL-1a is adopted the Testing Harness NLSpec names the old font manifest digest, and until AL-12 Composition says text is shown as typed. | Both units are drafted with their values and are adopted before WS-3 merges (sections 7.11 and 7.12). |
+| K-47. The WS-3 branch is ahead of two adopted sentences. | Until AL-1a is adopted the Testing Harness NLSpec names the old font manifest digest, and until AL-12 Composition says text is shown as typed. | Closed 2026-12-27: both units are adopted and applied in the main checkout. WS-3 merged the same day. |
 
 ## 11. Considered and not planned
 
@@ -4897,4 +4917,51 @@ lockfile holds 1.18.0.
   `make check` was not run.
   Next, each at the maintainer's word: adopt AL-1a and AL-12; Q-12; the
   merge; Q-1, Q-2 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-27, AL-1a and AL-12 adopted and applied.** At the
+  maintainer's word ("WS-S: adopt AL-1a (font manifest digest) and AL-12
+  (text drawn without variation selectors)"). A recheck first matched
+  every `Now` quote once in its file, found REQ-RC-108 and `RC-FIX-128`
+  free, and swept the adopted documents with white space normalized. It
+  found one thing the draft of AL-12 had not said: Core 04 REQ-04-046d
+  and AC-680 use the words "the characters typed" for markup in deck
+  text. Asked, the maintainer adopted AL-12 "As drafted (Recommended)"
+  and chose "Main checkout now (Recommended)" for where the text goes.
+  Applied in the main checkout, uncommitted, by a script that took the
+  words from this tracker, staged them over copies and wrote only when
+  the files still equalled the staged originals: the Testing Harness
+  NLSpec, one digest in TH-HARNESS-REQ-255; Report Composition 2.10.0,
+  its front matter, one version sentence, REQ-RC-108 after REQ-RC-103
+  and the `RC-FIX-128` row; Appendix J, one record paragraph and one
+  ledger row, placed after another session's pending records, and a
+  later-record cell on SU-17's row. Each adopted passage stands once,
+  the earlier digest is gone from the NLSpec, and undoing every change
+  gives the text before. In the worktree, this tracker and one line of
+  the analyst guide's sources, which names Composition 2.10.0.
+  Not done: nothing is committed in either checkout. The adopted text is
+  ahead of `main`'s product until WS-3 merges. Section 8 of Composition
+  no longer runs in number order: REQ-RC-108 sits beside the sentences
+  it qualifies. No Core 04 sentence was drafted.
+  Next, each at the maintainer's word: the merge of WS-3; the commit of
+  the adopted text on `main`; Q-12; Q-1, Q-2 and Q-4 stay open.
+  Checked with `make lint-markdown` in both checkouts; the trace tool's counts are unchanged.
+- **2026-12-27, the adoption note committed and WS-3 merged into
+  `main`.** At the maintainer's word ("WS-3: commit the adoption note
+  (tracker, guide) on its branch, then merge it into main"). One commit
+  on `rb-authoring-ws3-symbols-font`, above `6f2cee4e3`, holds this
+  tracker and the analyst guide's sources line. `main` was still at
+  `a95e59b84`, the branch's base, so it takes the two commits by
+  fast-forward: no merge commit and nothing to resolve. Checked first:
+  no harness, Make, Vitest or Playwright process on the host; none of
+  the 63 paths the merge changes is among the main checkout's 35 pending
+  paths; none of the 26 files it adds exists there. The tree is the one
+  WS-3's runs passed on, with Markdown changes only above it. This entry
+  was written before the fast-forward and does not name its own commit.
+  Not done: no Make ran in the main checkout, so nothing was run on its
+  working tree, which also holds another session's pending Go and
+  Timeline test edits. `make check`, `make ci` and `make release-check`
+  were not run for WS-3. The adopted text of AL-1a and AL-12 stays
+  uncommitted in the main checkout. Nothing is pushed.
+  Next, each at the maintainer's word: the commit of the adopted text on
+  `main`; Q-12; Q-1, Q-2 and Q-4 stay open.
   Checked with `make lint-markdown`.

@@ -669,7 +669,8 @@ is unconfirmed, recover that same request.
 - Report Composition NLSpec 2.6.1, §§5 to 7 and 9 to 14 (deck lifecycle,
   access, document, diagrams, images, exports, builder, limits and fixed rules),
   2.7.0 for the bar and line chart and the pie chart, 2.8.0 for the deck
-  icon list, and 2.9.0 for the quadrant chart, the Sankey and the fishbone.
+  icon list, 2.9.0 for the quadrant chart, the Sankey and the fishbone, and
+  2.10.0 for the invisible marks an emoji picker adds.
 - Core 04 REQ-04-046d to REQ-04-046h (deck security rules).
 - Core 01 REQ-01-478b and REQ-01-479, and Reporting REQ-RPT-107b (generated
   report list and files).
