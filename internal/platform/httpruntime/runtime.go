@@ -17,18 +17,35 @@ import (
 )
 
 const (
-	DefaultAddress           = ":8080"
-	DefaultReadHeaderTimeout = 5 * time.Second
-	DefaultShutdownTimeout   = 5 * time.Second
+	DefaultAddress         = ":8080"
+	DefaultShutdownTimeout = 5 * time.Second
 )
+
+// The protocols and limits of an application listener (Core 04 REQ-04-177).
+// The values are the requirement's own, so no option and no deployment key
+// changes them.
+const (
+	// requestHeaderLimit bounds an HTTP/1.1 request header: the first one
+	// from the TLS handshake, a later one from its first four bytes.
+	requestHeaderLimit = 5 * time.Second
+	// idleLimit closes a connection that carries no request: an HTTP/2
+	// connection with no open request, and an HTTP/1.1 connection between
+	// two requests. It ends neither an open request nor a WebSocket, whose
+	// connection the server has handed to its handler.
+	idleLimit = 120 * time.Second
+)
+
+// applicationProtocols is the listener's TLS application protocol offer, in
+// its order of preference. A WebSocket opens over HTTP/1.1 only: Go's HTTP/2
+// server does not announce the extended CONNECT protocol.
+func applicationProtocols() []string { return []string{"h2", "http/1.1"} }
 
 type Options struct {
 	// TLS is the immutable identity admitted before application resource acquisition.
-	TLS               *tls.Config
-	Address           string
-	InheritedFD       string
-	ReadHeaderTimeout time.Duration
-	ShutdownTimeout   time.Duration
+	TLS             *tls.Config
+	Address         string
+	InheritedFD     string
+	ShutdownTimeout time.Duration
 	// ShutdownDeadline, when set, bounds the drain by an absolute deadline
 	// evaluated when shutdown begins, instead of ShutdownTimeout measured from
 	// that moment. The application owns one shutdown deadline and reserves
@@ -73,12 +90,27 @@ func Serve(ctx context.Context, handler http.Handler, options Options) error {
 		return &StartupError{Err: err}
 	}
 	defer listener.Close()
-	listener = tls.NewListener(listener, options.TLS.Clone())
+	return serveTransport(ctx, handler, listener, inherited, options)
+}
 
+// serveTransport serves the application protocols over an opened transport
+// listener. The options are normalized and hold the admitted TLS identity.
+func serveTransport(ctx context.Context, handler http.Handler, transport net.Listener, inherited bool, options Options) error {
+	identity := options.TLS.Clone()
+	identity.NextProtos = applicationProtocols()
+	listener := tls.NewListener(transport, identity)
+
+	// The server serves HTTP/2 on a connection whose handshake selected it,
+	// and HTTP/1.1 on every other.
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	protocols.SetHTTP2(true)
 	server := &http.Server{
 		Addr:              listener.Addr().String(),
 		Handler:           handler,
-		ReadHeaderTimeout: options.ReadHeaderTimeout,
+		Protocols:         protocols,
+		ReadHeaderTimeout: requestHeaderLimit,
+		IdleTimeout:       idleLimit,
 		// The server's own connection errors, such as a client that drops a
 		// TLS handshake, are structured log records. The standard logger would
 		// write them as raw lines on stderr, which carries only the process's
@@ -212,9 +244,6 @@ func (listener *publicationListener) Close() error {
 func normalizeOptions(options Options) Options {
 	if strings.TrimSpace(options.Address) == "" {
 		options.Address = DefaultAddress
-	}
-	if options.ReadHeaderTimeout <= 0 {
-		options.ReadHeaderTimeout = DefaultReadHeaderTimeout
 	}
 	if options.ShutdownTimeout <= 0 {
 		options.ShutdownTimeout = DefaultShutdownTimeout

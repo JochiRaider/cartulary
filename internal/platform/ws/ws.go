@@ -28,9 +28,22 @@ type Connection struct {
 	readLimit int64
 }
 
+// errNotHTTP1 reports a request that Accept answered itself because it did not
+// arrive over HTTP/1.x.
+var errNotHTTP1 = errors.New("websocket request did not arrive over HTTP/1.1")
+
 // Accept upgrades a request using the configured public application origin as
 // the only allowed cross-origin browser source.
+//
+// A WebSocket opens over HTTP/1.1 only (Core 04 REQ-04-177), so a request of
+// another HTTP version is no opening handshake. Accept answers it 400 itself:
+// the library would answer 426 with an Upgrade field, which HTTP/2 forbids in
+// a response (RFC 9113 §8.2.2).
 func Accept(w http.ResponseWriter, r *http.Request, publicOrigin string) (*Connection, error) {
+	if r.ProtoMajor != 1 {
+		http.Error(w, "a WebSocket opens over HTTP/1.1 only", http.StatusBadRequest)
+		return nil, errNotHTTP1
+	}
 	options := &websocket.AcceptOptions{}
 	if publicOrigin != "" {
 		parsed, err := url.Parse(publicOrigin)
