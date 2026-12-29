@@ -256,9 +256,12 @@ page-wide check is exact to the criterion. F-108 is settled; F-109 and
 F-110 are recorded and not planned. On "Commit part C and the height work on ws29-part-a"
 part C, the height rule and the step that followed the adoption are one
 commit on the branch. On "Rebase and land" that commit is replayed onto
-`main`'s tip, `8f0d08aa6`, and rechecked there, and the fast-forward of
-`main` to it is asked for with the same answer (§10.31). One finding of
-that recheck, F-111, is another thread's. Design 0.21.0, 0.22.0 and
+`main`'s tip, `8f0d08aa6`, and rechecked there, and `main` is
+fast-forwarded to it, as `d8ecb0f3f` (§10.31). One finding of that
+recheck, F-111, is another thread's, and that thread's next commit on
+`main`, `394d40aa2`, settles it. On "Commit the record" the record of
+that fast-forward is a commit of this tracker alone on the same branch,
+on `394d40aa2`. Design 0.21.0, 0.22.0 and
 0.24.0 with their Appendix J records stay uncommitted in the main
 checkout. No other gap of the plan is built.
 
@@ -6895,7 +6898,7 @@ three come from the reads of §10.1.
 | F-108 | **The Authentication pages size their fields and their action by a stylesheet of their own, and Design does not say so.** | Found on 2026-12-28 by the page-wide check of §10.29, which failed on the sign-in page before it was refined: "input "Email" is 44px high". `apps/web/src/app/AuthGateway.tsx` gives `.cartulary-auth-field [data-ct-field]` and `.cartulary-auth-action` each `min-height: 44px`, and the action its own padding, radius and line height. The fields and the action are level there at 44 px. Design states a height for a control once, 32 px for the dock (§8.3A), and has no sentence on these pages' controls. With the layer's block size on a field, the pages' least height still wins, and the browser now centres a field's text in a box of stated height: the text of a field that shows a value sits up to one row of pixels lower, in four of the twelve captures of these pages. | A rule of §12.5 that says 32 px is untrue of these pages unless Design names them or the pages change. | **Settled 2026-12-28 by form A of OS-36**, on "Adopt with form A": Design §4.5 states 44 px for these pages' fields of one line and their primary and secondary buttons. The pages' rule states the fields' size as a block size, and the page-wide check requires 44 px inside the pages' shell (§10.30). |
 | F-109 | **Under text spacing a padded button is higher than a field of one line.** | Measured on 2026-12-28 in the captures of §10.29. With the line height of 1.5 that the text-spacing checks set, a padded button's label is 19.5 px and the button 35.5 px, drawn as 36 rows; a field of one line stays 32 px, and its text stays whole inside it. `reference-pack-recovery-spacing` shows the pair. Before the rule the field was 35 px there, so the two differed by one row. | With enlarged line spacing a field and the button beside it are 4 px apart in height. At default settings they are equal. | Follows from D-33: a button grows with its label and a field of one line does not. Not planned. A row that aligns its controls by their centres or lower edges shows no step. |
 | F-110 | **A field of one line is 4 px higher than the compact commands beside it.** | Read on 2026-12-28 in the captures of §10.29. A compact command and a quiet command take 28 px from `{components.button-quiet.minBlockSize}`. The view bar's `Group` select and the Report builder ribbon's `Row height` select stand in rows of such commands and are 32 px. Each row centres its controls. The layer has one size of field and Design names none. | In those two rows a select is higher than the commands around it, as the ribbon's was before part C. | Design question. Not planned: a compact field would be a second size of the family, for the maintainer to want or not. |
-| F-111 | **The dead-code gate reports a second unused export on `main`.** | Found on 2026-12-28 on `main`'s tip, `8f0d08aa6`, when the gate ran on the replayed commit of part C (§10.31). `apps/web/src/networkFlow/graphDrawing/graphDrawingScale.ts` exports `graphDrawingFaintAbove`, which only that file reads; the export came with `c6d2a6e34`. With `textLimit` (F-98) the gate's summary lists two findings there (`20261228T221458Z-p3887602`). This plan changes neither file. | The gate, which `ci` runs, fails on `main` for a second reason. | The Network Flow graph drawing thread's, and its tracker owns it. By its message of 2026-12-28 the export is removed in its worktree with its WS-4, built and not committed. Not changed here. |
+| F-111 | **The dead-code gate reports a second unused export on `main`.** | Found on 2026-12-28 on `main`'s tip, `8f0d08aa6`, when the gate ran on the replayed commit of part C (§10.31). `apps/web/src/networkFlow/graphDrawing/graphDrawingScale.ts` exports `graphDrawingFaintAbove`, which only that file reads; the export came with `c6d2a6e34`. With `textLimit` (F-98) the gate's summary lists two findings there (`20261228T221458Z-p3887602`). This plan changes neither file. | The gate, which `ci` runs, fails on `main` for a second reason. | The Network Flow graph drawing thread's, and its tracker owns it. By its message of 2026-12-28 the export is removed in its worktree with its WS-4, built and not committed. Not changed here. **Settled on `main` by `394d40aa2`**, that thread's WS-4, which landed at 00:00 UTC on 2026-12-29 by its notice: in `main`'s copy of the file the constant is no longer exported. The gate was not run again here; by the notice its one web finding on `main` is now `textLimit` (F-98). |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -8698,6 +8701,8 @@ OS-18).
 | 2026-12-28 | "Adopt with form A", then "The corrected one" twice. | §10.30. Unit OS-36 adopted with form A and applied in the main checkout's working tree, uncommitted: Design 0.24.0, one paragraph each in §4.5, §12.4 and §12.5, two registry rows in §3.6, `D-AC-116`, and the Appendix J record and ledger row "Other surfaces OS-36" with a later-records entry on the row "§1.1". The recheck before applying found the criterion contradicting form A, and form A's sentence naming one action where the pages hold seven buttons; both corrected texts were put to the maintainer and chosen. It also found the built rule cutting the reference picker's single-choice list to one row. In the worktree, not committed: the rule leaves a select with a `size` above one to its rows; the sign-in pages state 44 px as a block size; the page-wide check requires 32 px, 44 px inside the sign-in shell and the rows of a select that lists its options, with no allowance for a form. Each check failed first or with its change off. The accessibility suite of 61 rows, one visual pass of 57 rows, 107 affected rows and the four rows that open the list pass. `make lint-markdown` passes in both checkouts. `main` is `8f0d08aa6`. |
 | 2026-12-28 | "Commit part C and the height work on ws29-part-a". | Part C of WS-29 (G-72, §10.28), the height of a default control (D-32, D-33, §10.29) and the step that followed the adoption of OS-36 (§10.30) are one commit on the branch `ws29-part-a`, on `075f6b9e3`, the commit that holds this row: 345 files, namely 115 under `apps/web/src`, three of `packages/ui-contracts`, one of `packages/grid-adapter`, seven browser test files, 212 changed goldens with the golden manifest, `biome.json`, three catalog files, the regenerated render index and this tracker. No specification file and no Go file is in it. `source-check` `CHECK=generated` and `CHECK=catalog` passed before it; nothing else was run again, since no source file changed after the checks of §10.30. `make lint-markdown` passes. `main`, at `8f0d08aa6`, is not moved to the commit: the maintainer's word covered the commit and not a landing, and the branch moves onto `main`'s tip before it lands. Design 0.21.0, 0.22.0 and 0.24.0 stay uncommitted in the main checkout. |
 | 2026-12-28 | "Rebase and land". | §10.31. The commit of the row above is replayed onto `main`'s tip, `8f0d08aa6`, five commits and 331 paths past its base. Only the generated render index conflicted, and `make generate` wrote it again; on the other 344 paths the change is the same as before. On the new base: format, types, the two frontend lints and both source checks pass; the affected rows of `check` for the commit's 345 paths (748), the accessibility suite (61), the visual suite (57, no golden changed), the functional suite (471) and the stateful suite (66) pass. The dead-code gate fails there on two findings of other threads, F-98 and the new F-111. `make lint-markdown` passes. The fast-forward of `main` to the replayed commit, which holds this row, is asked for by the same answer and follows it; its proofs are recorded after it. |
+| 2026-12-28 | "Rebase and land", the fast-forward. | `main` is fast-forwarded from `8f0d08aa6` to `d8ecb0f3f`, the replayed commit of the row above, at 23:03 UTC, on the first try of a script that held the harness's workspace lock of the main checkout. The commit's tree differs from the tree the checks ran on in this tracker alone. Proofs: `main`'s tree is the commit's tree, the 345 landed files equal the commit, and the main checkout's seven pending entries have the same status listing and the same patch identity before and after. No Make target ran there. The two other threads that work on `main` were sent a notice. This row and the part of §10.31 on the fast-forward were written in the worktree after it. `make lint-markdown` passes. |
+| 2026-12-28 | "Commit the record". | The record of the fast-forward is a commit of this tracker alone on the branch `ws29-part-a`, the commit that holds this row: the row above, the part of §10.31 on the fast-forward, and the notes that `main` moved on to `394d40aa2` and that F-111 is settled there. The branch was fast-forwarded to `394d40aa2` first, with the tracker's edits kept. No other file is in the commit. `make lint-markdown` passes. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -14651,13 +14656,42 @@ Not run: `make check` whole, `make ci` and `make release-check`.
   not yet committed, and its tracker owns the finding. Nothing was
   changed here.
 
+#### The fast-forward, recorded after it
+
+- **`main` is `d8ecb0f3f`**, the replayed commit, since 23:03 UTC on
+  2026-12-28. The branch `ws29-part-a` is at the same commit.
+- **The commit was the tree that was tested.** Its tree differs from the
+  tree under test, `1f850c7c19b5`, in this tracker alone.
+- **The guards held on the first try.** The script held the harness's
+  workspace lock of the main checkout exclusively. `main` was still
+  `8f0d08aa6`, no tool process had its working directory there, nothing
+  was staged there, and none of that checkout's seven pending entries
+  was a path of the commit.
+- **Proofs.** `main`'s tree is the commit's tree. Each of the 345 landed
+  files equals the commit's. The main checkout's status listing has the
+  same seven entries before and after, and its pending changes have the
+  same patch identity before and after.
+- **Nothing else ran there.** No Make target ran in the main checkout.
+  The commit changes no lockfile or package manifest, so nothing needs
+  installing there.
+- **The two other threads that work on `main` were sent a notice** of
+  the new tip and of what the commit means for work on top of it.
+- **This part of the record is a commit of its own.** It was written in
+  the worktree after the fast-forward. On "Commit the record" it is a
+  commit of this tracker alone on the same branch, on `394d40aa2`.
+
 #### Where it stands
 
-- **The fast-forward of `main` to this commit is asked for** by the same
-  answer and follows this record. It runs under the harness's workspace
-  lock of the main checkout, and only while `main` is still `8f0d08aa6`,
-  no run is active there, and none of that checkout's pending files is a
-  path of the commit.
+- **Landed.** Part C, the height work and the step after the adoption
+  are on `main` as `d8ecb0f3f`. `origin/main` is not moved.
+- **`main` has moved on, to `394d40aa2`.** It is one commit of the
+  Network Flow graph drawing thread, its WS-4, built on `d8ecb0f3f`: 26
+  paths, by `git diff`. Eight of them are paths of this plan's commit,
+  among them the golden `network-flow-analysis-delete-dialog`, which
+  part C refreshed and that thread retook on its tip, by its notice. The
+  commit removes the export of F-111 and does not change this tracker.
+  Nothing of it was run here. The branch was fast-forwarded to it
+  before this record was committed.
 - **Uncommitted, in the main checkout:** Design 0.21.0, 0.22.0 and 0.24.0
   with their Appendix J records, among other threads' uncommitted 0.20.0
   and 0.23.0. The commit holds no specification file.
