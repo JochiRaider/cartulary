@@ -373,8 +373,10 @@ folding the final effect of v4 versions `1..62`. Its schema MUST equal the v4
 head's except for differences a fold cannot avoid: compacted column positions
 where v4 dropped columns, PostgreSQL-assigned names of NOT NULL constraints on
 renamed columns, and the lineage row. The Recovery catalog and generation are
-therefore unchanged, and a backup taken on the v4 head restores into a v5
-database. Those baseline files remain unchanged. Later owner-authorized
+therefore unchanged. A backup taken on the v4 head does not restore into a v5
+database: §2.1A defines no transition from another lineage, and a backup
+restores only at the migration position it records (REQ-01-648). Those
+baseline files remain unchanged. Later owner-authorized
 incremental migrations MUST append contiguous versions with explicit
 machine-owned allocation. The baseline has no irreversible section.
 
@@ -3492,7 +3494,7 @@ Profiles: base
 Verified by: AC-146..AC-151, AC-152..AC-153, AC-478
 
 **REQ-01-151.1**
-`GET /api/v1/incidents/{incident_id}/workbook-startup` MUST expose workbook startup selection using the ordered fallback owned by Core 03 §2.4. An explicit launch pointer MUST use `sheet_ref_kind=view_schema|saved_view|extension_workspace&sheet_ref_id=<id>`; for `extension_workspace`, `sheet_ref_id` carries `workspace_key` and the query MUST also include `extension_profile_id=<extension_profile_id>`. The route MUST NOT accept `view_schema_id` as a query parameter; any occurrence, including an empty value or use alongside canonical selector members, MUST fail with `400`, `error.code = invalid_startup_request`, `error.details.field = view_schema_id`, and `error.details.reason_code = unknown_field`. A successful response MUST include `incident_id`, `selected_sheet_ref`, `selected_view_schema_id`, `selected_saved_view`, `source`, `cleared_pointers[]`, `home_sheet_ref`, `default_sheet_ref`, and `extension_workspace_availability`. `extension_workspace_availability` MUST contain exactly `schema_id='cartulary.extension_workspace_availability.v1'`, the addressed `incident_id`, and `workspaces[]`; each row contains exactly `extension_profile_id` and `workspace_key`, rows are unique and sorted by profile then workspace key, and a row is present only for a claimed profile workspace the current caller is authorized to open for that incident at response construction. Every response to a request that resolves to the route MUST use `Cache-Control: no-store`, including its authentication, path-parameter and visibility failures; ETag reuse and HTTP `304` are forbidden. Route resolution's `405` and the admission gate's `503` precede resolution and belong to no operation (REQ-01-707). Error responses omit the member. `selected_view_schema_id` is the base schema used by workbook query routes for `view_schema` and `saved_view` selections; it MUST be JSON `null` when the selected sheet is an `extension_workspace`. `selected_sheet_ref` is the selected startup identity and MAY be a distinct `saved_view` reference or a claimed extension-workspace reference. The route MUST NOT treat an empty saved-view list as absence of any pack-independent base-profile surface identified by `view_schema`.
+`GET /api/v1/incidents/{incident_id}/workbook-startup` MUST expose workbook startup selection using the ordered fallback owned by Core 03 §2.4. An explicit launch pointer MUST use `sheet_ref_kind=view_schema|saved_view|extension_workspace&sheet_ref_id=<id>`; for `extension_workspace`, `sheet_ref_id` carries `workspace_key` and the query MUST also include `extension_profile_id=<extension_profile_id>`. The route MUST NOT accept `view_schema_id` as a query parameter; any occurrence, including an empty value or use alongside canonical selector members, MUST fail with `400`, `error.code = invalid_startup_request`, `error.details.field = view_schema_id`, and `error.details.reason_code = unknown_field`. A successful response MUST include `incident_id`, `selected_sheet_ref`, `selected_view_schema_id`, `selected_saved_view`, `source`, `cleared_pointers[]`, `home_sheet_ref`, `default_sheet_ref`, and `extension_workspace_availability`. `extension_workspace_availability` MUST contain exactly `schema_id='cartulary.extension_workspace_availability.v1'`, the addressed `incident_id`, and `workspaces[]`; each row contains exactly `extension_profile_id` and `workspace_key`, rows are unique and sorted by profile then workspace key, and a row is present only for a claimed profile workspace the current caller is authorized to open for that incident at response construction. Every response to a request that resolves to the route MUST use `Cache-Control: no-store`, including its authentication, path-parameter and visibility failures; ETag reuse and HTTP `304` are forbidden. Route resolution's `405` and the admission gate's `503` precede resolution and belong to no operation (REQ-01-707). Error responses omit the member. `selected_view_schema_id` is the base schema used by workbook query routes for `view_schema` and `saved_view` selections; it MUST be JSON `null` when the selected sheet is an `extension_workspace`. `selected_sheet_ref` is the selected startup identity and MAY be a distinct `saved_view` reference or a claimed extension-workspace reference. The route MUST NOT treat an empty saved-view list as absence of any pack-independent base-profile surface identified by `view_schema`. The route reads the caller's preference object of REQ-01-150 and the incident-wide object of REQ-01-151 and MUST NOT create either. A missing object is a server fault and not an absent pointer: the route MUST fail with `500` and `error.code = internal_error` under REQ-01-229, and MUST NOT continue down the fallback chain of Core 03 REQ-03-030.
 
 Automatic pointer repair performed by this route MUST use the conditional clear, no-clobber, timestamp, and incident-default attribution rules in Core 03 REQ-03-031. The comparison input MUST be the exact persisted pointer already proven unusable. A comparison miss MUST preserve the concurrent replacement and cause startup selection to restart from current state rather than continuing with a stale candidate snapshot.
 
@@ -9748,7 +9750,7 @@ Verified by: AC-398, AC-399, AC-401
 
 **REQ-01-648**
 The current logical-artifact realization MUST emit
-`cartulary.backup_integrity_manifest.v4`,
+`cartulary.backup_integrity_manifest.v5`,
 `cartulary.postgres_snapshot_artifact.v3`,
 `cartulary.postgres_snapshot_unit.v1`,
 `cartulary.object_store_backup_manifest.v2`,
@@ -9987,6 +9989,21 @@ reject v4. Recovery journal envelopes advance to v2 using the shared sealing
 primitive and authenticated owner, record and purpose context; the journal
 payload's existing lifecycle semantics remain unchanged. An old format cannot
 be made current by relabeling its schema or recomputing an unkeyed digest.
+
+A backup integrity manifest also records the migration position of the
+database it was captured from: `migration_lineage_id`, the production DDL
+lineage of §2.1A, and `migration_version`, the greatest applied migration
+version. The Database Migrations owner supplies both, read inside the
+capture's snapshot; Recovery MUST NOT read the migration ledger itself.
+Capture MUST fail before publication when that position is not the release's
+own lineage and repository migration head. A retained `backup_set` whose
+manifest records another position than the release's is intact but is not that
+release's to restore: every rule of §12.1 and §12.2 that selects, inspects,
+exports, restores or verifies a retained `backup_set` applies to the sets at
+the release's position only, such a set stays stored until `backup_prune`
+disposes of it under REQ-01-573, and it requires its matching release under
+REQ-01-575. The matching condition on a restore target is item 3 of Core 04
+REQ-04-113.
 
 Persisted artifact selection MUST use the exact schema ID and any required
 codec digest recorded by the enclosing manifest. Historical envelopes and
@@ -10312,7 +10329,7 @@ Operator recovery errors MUST use only the following `code` and `reason_code` co
 | `recovery_key_unavailable` | `3` | `secret_reference_missing`, `secret_reference_unresolved`, `recovery_key_invalid` |
 | `backup_set_not_found` | `3` | `no_successful_retained_backup`, `selected_backup_not_retained` |
 | `backup_integrity_failed` | `3` | `artifact_missing`, `integrity_proof_missing`, `checksum_mismatch`, `attestation_invalid`, `transfer_invalid`, `release_mismatch` |
-| `unsafe_restore_target` | `3` | `same_database_binding`, `same_object_store_binding`, `target_database_not_fresh`, `target_object_namespace_not_fresh`, `target_serving_traffic`, `target_marker_missing`, `target_marker_invalid` |
+| `unsafe_restore_target` | `3` | `same_database_binding`, `same_object_store_binding`, `target_database_not_fresh`, `target_object_namespace_not_fresh`, `target_serving_traffic`, `target_marker_missing`, `target_marker_invalid`, `target_migration_position_mismatch` |
 | `recovery_operation_in_progress` | `3` | `operation_lock_unavailable` |
 | `operation_timed_out` | `4` | `timeout_elapsed` |
 | `backup_create_failed` | `4` | `postgres_backup_failed`, `object_backup_failed`, `integrity_proof_failed`, `artifact_readback_failed`, `attestation_write_failed`, `backup_publication_failed`, `journal_write_failed` |

@@ -292,9 +292,14 @@ record, replayed onto `b24ff314d`, and `main` is fast-forwarded to it, as
 is kept (§10.34). On "Yes, commit the tracker's record of the fast forward
 and move it to main" the record of that fast-forward is a commit of this
 tracker alone on the same branch, on `97e2e928b`, and `main` is
-fast-forwarded to it by the step that follows the commit. Units OS-37 and
-OS-27 stay uncommitted in the main checkout. F-112 and F-113 are recorded
-and not planned. No other gap of the plan is built.
+fast-forwarded to it by the step that follows the commit. On "Commit the
+text" the Core 01, Core 04 and Appendix J text of units OS-37 and OS-27 is
+a commit on the same branch, on `5225a880f`: the committed text with the
+two applies and nothing else, and `main` is fast-forwarded to it by the
+step that follows the commit (§10.34). Still uncommitted in the main
+checkout: this plan's Design text of 0.21.0, 0.22.0 and 0.24.0 with its
+three Appendix J records, and other threads' pending text. F-112 and
+F-113 are recorded and not planned. No other gap of the plan is built.
 
 ## 1. How the walk was done
 
@@ -8756,6 +8761,7 @@ OS-18).
 | 2026-12-29 | "Rebase and check". | §10.34. The WS-30 commit is replayed onto `main`'s tip three times, because `main` moved twice during the work: onto `3d0de61d1`, `a09138b64` and `ff8219245`, where it is `c5b2e583b`. The first two conflicted in the generated render index only; `main`'s copy was taken and the index regenerated. Patch ids show the same change on all 91 paths but that index. On the new bases the Go tree type-checks, four lints and three source checks pass, the package's three release smokes pass (rows run by name, not `make release-check`), and on the last base the 1,141 affected rows of `check` and 114 rows that only `ci` holds pass. That settles the package item of §10.33's "Not covered". `main` is not moved; this record is uncommitted in the worktree, and the commit's message still describes the old base. |
 | 2026-12-29 | "Yes, amend the commit with the record and fast forward main to it". | `main` had moved once more, by a tracker of another thread, to `b24ff314d`. The WS-30 commit is amended with §10.34 and with a message that describes it on `main`'s tip, and replayed onto `b24ff314d` without conflict; it is the commit that holds this row. `make source-check CHECK=generated` and `make lint-markdown` pass on it; its tree differs from the tree the rows of §10.34 ran on by two trackers. The fast-forward of `main` follows the commit. It meets two pending entries of the main checkout, `tools/test_families/module.workbook.json` (another session's one line, 1,491 lines from this commit's) and the render index (that file's hash and the digest); both are carried, and the proofs are recorded after the fast-forward. **Done at 12:27 UTC:** `main` is at `97e2e928b`, with 72 pending entries in the main checkout before and after and the proofs in §10.34. |
 | 2026-12-29 | "Yes, commit the tracker's record of the fast forward and move it to main". | `main` had not moved since the fast-forward and the tracker is not pending in the main checkout. The record of the fast-forward (the last subsection of §10.34, with the status paragraph, the WS-30 row and the row above) is a commit of this tracker alone on the branch `ws29-part-a`, on `97e2e928b`; it is the commit that holds this row. `make lint-markdown` passes; nothing else was run, since no other file changed. `main`'s fast-forward to it follows the commit, by the plain script under the workspace lock. |
+| 2026-12-29 | "Commit the text", given to the question "Commit the adopted text of OS-27 and OS-37 that is pending in the main checkout?". | §10.34, last subsection. The text of units OS-37 and OS-27 in Core 01, Core 04 and Appendix J is a commit on the branch `ws29-part-a`, on `5225a880f`, with this tracker; it is the commit that holds this row. Each of the three files is the committed text plus the two applies, rebuilt in the scratchpad by the scripts of the two adoptions and proved equal to the applies as made. The main checkout's working copies hold every line of it unchanged, so they are not written. On the committed tree `make lint-markdown` passes with 1,646 requirements, 712 criteria and 11,711 pairs before and after, and leaves Appendix F as it was. Other threads' pending lines in the three files and this plan's pending Design text stay out. `main`'s fast-forward follows the commit. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -8801,7 +8807,7 @@ under the Appendix J record "Other surfaces OS-36" (§10.30).
 | OS-24 | A3 | Core, the owner section of member-reference fields | Not drafted. Waits for the trace of G-49: how the server projects a label for a reference field, and Core's rules for `incident_member_user_ref_v1`. |
 | OS-25 | D-14 | Design §18 | Adopted 2026-12-26 for fourteen rows. `D-AC-100`, `D-AC-102` and `D-AC-104` are held with the `chip.conflict` row, OS-20 and OS-22. |
 | OS-26 | D-15 | Core 01 REQ-01-150 and REQ-01-151; Core 04 AC-153 | Adopted 2026-12-26, with one informative comment of Appendix C. |
-| OS-27 | D-16 | Core 01 REQ-01-661, REQ-01-648 and REQ-01-595; Core 04 REQ-04-113, §16 and AC-399 | Drafted 2026-12-28 in seven parts (§10.32). **Adopted and applied 2026-12-28** on "Adopt OS-27", in the approved words, under the Appendix J record "Other surfaces OS-27"; the paragraph of part b stands as a paragraph of its own. Recovery's adopted text is in Core, not in a specification of its own. A backup's manifest records the migration position; a backup at another position is passed over, not refused by name; a restore target at another position is refused with a new reason. It costs one new Recovery generation. Built 2026-12-28 as G-62 (§10.33), not committed. |
+| OS-27 | D-16 | Core 01 REQ-01-661, REQ-01-648 and REQ-01-595; Core 04 REQ-04-113, §16 and AC-399 | Drafted 2026-12-28 in seven parts (§10.32). **Adopted and applied 2026-12-28** on "Adopt OS-27", in the approved words, under the Appendix J record "Other surfaces OS-27"; the paragraph of part b stands as a paragraph of its own. Recovery's adopted text is in Core, not in a specification of its own. A backup's manifest records the migration position; a backup at another position is passed over, not refused by name; a restore target at another position is refused with a new reason. It costs one new Recovery generation. Built 2026-12-28 as G-62 (§10.33) and on `main` since 2026-12-29 as `97e2e928b`. The unit's text and record are committed on 2026-12-29 on "Commit the text" (§10.34). |
 | OS-28 | D-19 | Harness specification, the review context | Not drafted. Waits for the trace of G-65 and the read of the review-context clause. |
 | OS-29 | D-23 | Design §8.4, the paragraph on the view bar's `Clear contents`; §18.4 | Adopted 2026-12-26. One sentence, and criterion `D-AC-105`. |
 | OS-30 | D-24 | Design §12.1; §18.5 | Adopted 2026-12-26. One paragraph, and criterion `D-AC-106`. |
@@ -8811,7 +8817,7 @@ under the Appendix J record "Other surfaces OS-36" (§10.30).
 | OS-34 | A4, G-57 | Design §12.6 and §18.5 | Adopted 2026-12-27, as drafted (`D-AC-114`). A menu taller than its room stays inside the window and scrolls inside its surface, the rule `shared/menuRoom.ts` follows for two menus since G-25. The part's room rule on the other three surfaces waits for no unit. |
 | OS-35 | A4, D-29 | Design §12.1 and §18.5 | Adopted 2026-12-27, as drafted (`D-AC-115`). The command of a native disclosure is a quiet button, or a secondary one in a bar that holds secondary commands, and keeps the browser's marker. The conversion of the 37 waits for no unit. |
 | OS-36 | D-32, D-33, F-106, F-108 | Design §12.4, §12.5, §3.6, §4.5 and §18.5 | Drafted 2026-12-28 with two forms of one part. Adopted with form A and applied 2026-12-28 (Design 0.24.0, `D-AC-116`), the criterion and form A's sentence in corrected words. The height of a padded button, of a field of one line and of the Authentication pages' controls. |
-| OS-37 | D-15, G-60 | Core 01 REQ-01-151.1; Core 04 AC-153 | Drafted 2026-12-28 (§10.32). **Adopted and applied 2026-12-28** on "Adopt OS-37", as drafted, under the Appendix J record "Other surfaces OS-37". Workbook startup fails with `500 internal_error` on a missing preference object and does not continue down the fallback chain. The product does so since G-60. |
+| OS-37 | D-15, G-60 | Core 01 REQ-01-151.1; Core 04 AC-153 | Drafted 2026-12-28 (§10.32). **Adopted and applied 2026-12-28** on "Adopt OS-37", as drafted, under the Appendix J record "Other surfaces OS-37". Workbook startup fails with `500 internal_error` on a missing preference object and does not continue down the fallback chain. The product does so since G-60. The unit's text and record are committed on 2026-12-29 on "Commit the text" (§10.34). |
 
 Checks common to every drafted unit: each passage it changes was read
 whole; Core 01, Core 03, Core 04, Design and the harness specification were
@@ -15571,7 +15577,9 @@ regenerated render index.
   `make lint-markdown` pass; nothing else ran again, since the tree
   differs from the tree the rows ran on by two trackers. The fast-forward
   of `main` follows this commit, and its proofs are recorded after it.
-- Units OS-37 and OS-27 are still uncommitted in the main checkout.
+- Units OS-37 and OS-27 were still uncommitted in the main checkout when
+  this was written; the last subsection of this section records their
+  commit.
 
 #### The fast-forward, 2026-12-29
 
@@ -15603,3 +15611,52 @@ while another session's run in the main checkout held the lock.
   record of the fast forward and move it to main" they are a commit of
   this tracker alone on the branch, on `97e2e928b`, and `main`'s
   fast-forward to that commit follows it.
+
+#### The text of OS-37 and OS-27 committed, 2026-12-29
+
+On the maintainer's "Commit the text", given to the question "Commit the
+adopted text of OS-27 and OS-37 that is pending in the main checkout?",
+the two units' text is a commit on the branch `ws29-part-a`, on
+`5225a880f`: Core 01, Core 04, Appendix J and this tracker.
+
+- The three specification files were shared with other threads' pending
+  text in the main checkout, so each was rebuilt in the scratchpad as the
+  committed text plus the two applies, by the scripts of the two
+  adoptions with the records as written. The scripts' anchors all matched
+  once in the committed text.
+- Proofs before the commit:
+  - Core 01 and Core 04: the differences the two adoptions made, taken
+    from the copies staged then and patched onto the committed text, give
+    the rebuilt files byte for byte.
+  - Appendix J: the lines the rebuilt file adds and removes are the lines
+    the two adoptions added and removed, as multisets. A patch cannot
+    show it, since other threads' records stood around the insertion
+    points when the adoptions were made.
+  - The main checkout's working copies lack no line the commit adds, and
+    for Core 01 and Appendix J the differences from the committed text to
+    the working copy are those of the commit plus those that stay
+    pending, as multisets. For Core 04 the lines were read: the commit
+    changes four, and what stays pending is one changed criterion and one
+    new one of another thread.
+- What the commit holds: in Core 01, REQ-01-151.1, REQ-01-661,
+  REQ-01-648 and REQ-01-595; in Core 04, AC-153, REQ-04-113, §16 and
+  AC-399, four changed lines; in Appendix J, the records "Other surfaces
+  OS-37" and "Other surfaces OS-27", their two ledger rows, and one
+  later-records entry on each of two older rows.
+- On the committed tree `make lint-markdown` passes. It counts 1,646
+  requirements, 712 criteria and 11,711 pairs before and after the text,
+  with no finding, and leaves Appendix F and the three files as they
+  were.
+- The record of OS-27 says the lint counted 1,647 requirements, 713
+  criteria and 11,713 pairs. That was the main checkout at adoption,
+  whose working copies held another thread's pending requirement and
+  criterion. The record's words are committed as written.
+- In the committed Appendix J the two records follow the last committed
+  record; in the working copy other pending records stand before and
+  between them.
+- Not in the commit, and still pending in the main checkout: this plan's
+  Design text of 0.21.0, 0.22.0 and 0.24.0 with the records "Other
+  surfaces OS-34 and OS-35", "Other surfaces OS-33" and "Other surfaces
+  OS-36"; and other threads' text in the same three files and elsewhere.
+- `main`'s fast-forward follows the commit. The working copies of the
+  three files are not written by it.

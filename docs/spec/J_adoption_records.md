@@ -5739,6 +5739,147 @@ before the unit, with no finding. It wrote the Appendix F rows that follow from
 the trailer and the claim: one new row in §F.4, one new row and the row of
 AC-231 in §F.5, and the seven claim rows of §F.6.
 
+The maintainer's 2026-12-28 answer "Adopt OS-37", given to the question "Adopt
+unit OS-37 into Core 01 and Core 04?", adopts unit OS-37 of the other-surfaces
+second iteration, in §10.11 of the [other surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). The unit was
+drafted the same day. Unit OS-26 made a current member's missing preference
+object a server fault on the four preference routes, and the maintainer answered
+"Fail there too (Recommended)" to the question whether workbook startup, which
+reads the same two objects, fails on a missing one as well (§10.32 of the
+tracker).
+
+In Core 01 the unit adds two sentences to REQ-01-151.1, at the end of its first
+paragraph. `GET /api/v1/incidents/{incident_id}/workbook-startup` reads the
+caller's preference object of REQ-01-150 and the incident-wide object of
+REQ-01-151 and creates neither. A missing object is a server fault and not an
+absent pointer: the route fails with `500` and `error.code = internal_error`
+under REQ-01-229, and does not continue down the fallback chain of Core 03
+REQ-03-030. In Core 04 AC-153 gains one sentence, after its sentence on
+automatic repair and the incident default: the route fails with `500
+error.code='internal_error'` when the caller's or the incident's preference
+object is missing, and selects no surface.
+
+Both parts are insertions, and no adopted word changes or leaves. No
+requirement, criterion, identifier, trailer, registry row or Appendix F row
+changes, and no error code or reason code is added. The `500` clause of AC-153
+entered with unit OS-26, so the ledger row "Other surfaces iteration 2, twelve
+units" gains a later-records entry. The paragraph of REQ-01-151.1 that the unit
+extends is older than the first record of the ledger. The documentation lint
+counts 1646 requirements, 712 criteria and 11711 pairs, as before, with no
+finding, and it left Appendix F as it was.
+
+The recheck before adoption read REQ-01-150, REQ-01-151 and REQ-01-151.1 whole
+as they stood, Core 03 §2.4 whole, and AC-150 and AC-153, the two criteria that
+verify REQ-01-151.1. REQ-03-030 gives the order of the fallback, and
+REQ-03-031's "rather than failing workbook open" names a persisted pointer whose
+saved view or view schema cannot be used. Neither speaks of a missing object,
+which REQ-01-150 requires every current membership to have. REQ-01-151.1
+requires `Cache-Control: no-store` on every response to a request that resolves
+to the route, and that binds this failure too. The route admits only a current
+incident member, so the sentences bind no other caller. A sweep of the
+specification documents found no other sentence on workbook startup and a
+missing preference object, and none that says startup cannot fail. The contract
+source declares `500` for the operation. The product has answered so since gap
+G-60 of the same iteration was built, the same day (§10.32 of the tracker).
+
+The maintainer's 2026-12-28 answer "Adopt OS-27", given to the question "Adopt
+unit OS-27 into Core 01 and Core 04?", adopts unit OS-27 of the other-surfaces
+second iteration, in §10.11 of the [other surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). The unit
+carries the maintainer's decision that a backup is bound to the migration
+version of its rows. It was drafted the same day on the maintainer's "Draft the
+unit (Recommended)", after a trace found that no backup records the migration
+version of the database it was taken from and that no restore reads one (§10.32
+of the tracker). The question that answer was given to said a backup at another
+version would be refused "with its own reason code". The unit passes such a
+backup over instead, as a backup of another generation is passed over, and the
+maintainer was told so before the adoption question.
+
+In Core 01, REQ-01-661 no longer says that a backup taken on the v4 head
+restores into a v5 database. It says that such a backup does not, because §2.1A
+defines no transition from another lineage and a backup restores only at the
+migration position it records. In REQ-01-648 the integrity manifest of the
+opening list is `cartulary.backup_integrity_manifest.v5`, and the requirement
+gains one paragraph after the paragraph on the application crypto format. The
+manifest records the migration position of the database the backup was captured
+from: `migration_lineage_id` and `migration_version`. The Database Migrations
+owner supplies both inside the capture's snapshot, and Recovery does not read
+the migration ledger. Capture fails before publication when that position is not
+the release's own lineage and repository migration head. A retained `backup_set`
+at another position is intact but is not that release's to restore: the rules of
+§12.1 and §12.2 that select, inspect, export, restore or verify a retained set
+apply to the sets at the release's position only, and such a set stays stored
+until `backup_prune` disposes of it under REQ-01-573 and requires its matching
+release under REQ-01-575. In REQ-01-595 the row of `unsafe_restore_target` gains
+the reason `target_migration_position_mismatch`.
+
+In Core 04, item 3 of the target preflight of REQ-04-113 adds that the target
+database is at the migration position the selected backup records, and that
+another position fails with `unsafe_restore_target` and the new reason. §16
+names the current generation `recovery.migration_position.v6` and gains one
+sentence: the generation's integrity manifest records each backup's migration
+position, and a migration within the lineage changes the position a release
+admits and not the generation. AC-399 gains one sentence: a retained set at
+another position is selected by no command, capture of a source at another
+position publishes nothing, and a restore into a target at another position
+fails before target mutation.
+
+Five adopted passages change: the sentence of REQ-01-661, the identifier of the
+integrity manifest, the row of `unsafe_restore_target`, item 3 of the target
+preflight and the name of the generation. No identifier of a requirement or
+criterion, trailer or Appendix F row changes, and no operator `code`, so the
+table of OTEL-REQ-153 stands. The generation changes once. The manifest gains
+two members and its schema admits no unknown member, so the manifest takes a new
+identifier under REQ-01-648's rule of exact schema identifiers, and the
+generation's codec registry lists that identifier. A backup, and a deployment
+restored, under the earlier generation is not admitted by a release of this one.
+Core 04 §15 already rejects another generation before mutation and without
+conversion, and by the maintainer's decisions of 2026-12-06 and 2026-12-27 no
+such backup or database exists. After this change a migration moves the position
+a release admits and leaves the generation as it is. The typed contracts under
+`contracts/recovery`, the generation registry and the product state the earlier
+generation until gap G-62 of the tracker is built. The ledger row "Core
+amendment sections and history sentences" gains a later-records entry for the
+paragraph of §16. A search of the ledger found no row that holds any of the
+other four passages. The documentation lint counts 1647 requirements, 713
+criteria and 11713 pairs, as before, with no finding, and it left Appendix F as
+it was.
+
+The recheck before adoption read REQ-01-573, REQ-01-575, REQ-01-595 and
+REQ-04-113 whole as they stood, the paragraphs of REQ-01-648 and REQ-01-661 that
+the unit changes, Extensions EXT-REQ-235, and the start, backup, restore and
+verification steps of the deployment package. The approved words stand, in one
+other place. The paragraph of REQ-01-648 was approved as an insertion after the
+sentence on the application crypto format. That sentence opens a paragraph whose
+next sentence, on "the affected restore marker and verification proof formats",
+depends on it, so the approved words stand as a paragraph of their own directly
+after that paragraph. REQ-01-573 says a published set stays "retained, and
+selectable" until prune disposes of it. That sentence says `retained_until` does
+not end selection, and the position is a second condition on what a release
+selects, as the generation is under REQ-01-575. Step 2 of prune is a selection
+and finds the newest intact set at the release's position. Step 4 deletes every
+published set that sorts before it once `retained_until` has passed, so a set at
+an earlier position is disposed of by the ordinary rule. `restore_verify_due`
+selects among the sets at the release's position. The package runs its migration
+step before its backup step when it starts a deployment, so the source is at the
+release's position when capture reads it. The "migration ledger" of EXT-REQ-235
+is the Extensions owner's ledger of profile migration definitions and is not the
+position of this unit. A sweep of the specification documents and the deployment
+guides found the earlier generation's name in Core 04 §16 and in the Appendix J
+record of 2026-12-08, the manifest's identifier in REQ-01-648 alone, and no
+other sentence that says a backup of one migration version restores into
+another.
+
+Three points are left open and were reported to the maintainer. The reasons
+REQ-01-595 lists for `backup_create_failed` name stages of capture, and the unit
+gives the refused capture no reason of its own. The deployment package migrates
+a restore-verification database only when it creates it (finding F-114 of the
+tracker), so under item 3 a deployment's first due verification after an upgrade
+that adds a migration is refused until the package migrates that target on every
+verification; gap G-62 carries that change. Whether an added reason gives
+`cartulary.operator_recovery_result.v2` a new version is not settled.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -5839,7 +5980,7 @@ records are in §J.1 or in the document the row names.
 | Adoption record relocation | 2026-12-13 | Units H-1 and H-2 adopted; unit H-3 remains proposed | Core 00 §1: the dated paragraphs and the adoption ledger moved to §J.1 and §J.2, the opening paragraph removed, two preamble paragraphs moved to §J.1, and one paragraph added that names this appendix. The final section of Core 00 moved to §J.3. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt H-1, H-2" paragraph of §J.1. | None |
 | History sentences in REQ-00-062 | 2026-12-13 | Unit H-3 adopted; items H-3a and H-3b applied, item H-3c held | Core 00 REQ-00-062: the two sentences on the completed Graph Projection re-audit moved to §J.1, and the third paragraph names the adopted Graph Projection NLSpec without a version. REQ-00-065 is unchanged: the drafted H-3c wording would have narrowed its offline source-producer exception to the Entra producer. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt H-3" paragraph of §J.1. | Offline source-producer exception in REQ-00-065, for REQ-00-065 |
 | Offline source-producer exception in REQ-00-065 | 2026-12-13 | Corrected item H-3c adopted | Core 00 REQ-00-065: the paragraph after the profile table states the offline source-producer exception in two sentences taken from the Entra reference pack v2 record, in place of a sentence that cited that record. The exception still covers every offline source producer and source profile. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt corrected H-3c" paragraph of §J.1. | None |
-| Core amendment sections and history sentences | 2026-12-13 | Units P-1, P-2 and P-3 adopted | Core 01, Core 02 and Core 04: four sections named for their topics, the repeated section "Generic Reference Pack coordinated amendment — 2026-11-08" removed, and the current Recovery generation paragraph kept under the Core 04 heading "Current Recovery generation", which REQ-01-689 and AC-657 now cite. Core 01, Core 03 and Core 04: nine history sentences reworded as rules. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt P-1 to P-3" paragraph of §J.1. | Core 03 and Core 04 history and difference wording, for two sentences of "Current Recovery generation"; Heading numbers and section order, for the numbers of the Core 04 headings this record named and the citations in REQ-01-689 and AC-657 |
+| Core amendment sections and history sentences | 2026-12-13 | Units P-1, P-2 and P-3 adopted | Core 01, Core 02 and Core 04: four sections named for their topics, the repeated section "Generic Reference Pack coordinated amendment — 2026-11-08" removed, and the current Recovery generation paragraph kept under the Core 04 heading "Current Recovery generation", which REQ-01-689 and AC-657 now cite. Core 01, Core 03 and Core 04: nine history sentences reworded as rules. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt P-1 to P-3" paragraph of §J.1. | Core 03 and Core 04 history and difference wording, for two sentences of "Current Recovery generation"; Heading numbers and section order, for the numbers of the Core 04 headings this record named and the citations in REQ-01-689 and AC-657; Other surfaces OS-27, for the paragraph of "Current Recovery generation", which names a new generation and gains one sentence |
 | Reversible ceiling without a rollback exemption | 2026-12-13 | Units RC-1 and RC-2 adopted | Core 02 REQ-02-277 (the safety ceiling applies to every write with no exception by source; the rollback exemption and the allowance for a change set retained from before the requirement are removed; a whole-change-set rollback appends one mutation for each mutation reversed and names no record outside the reversed change set's; either number may be raised and not lowered) and its trailer. Core 04 AC-672 (new, Base claim) and AC-670 (whatever `source` the change set carries). The trailer of the Core 01 §3.3.6.1 `reversible_change_set_limit_exceeded` row. Appendix F navigation. No other requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-13 "Adopt RC-1, RC-2" paragraph of §J.1. | None |
 | Core 01 runbook and removed-key passages; Core 02 history wording | 2026-12-13 | Units P-5, P-6, P-8a and P-9a adopted | Core 01: the paragraph after REQ-01-021 states the standing layout and bundle rules, and the removed-key passages and table of §7.4.1A are removed. Core 02: fourteen sentences of REQ-02-074, REQ-02-143b, REQ-02-254, REQ-02-260, REQ-02-265, REQ-02-266 and REQ-02-269 and one sentence of REQ-02-273 reworded as rules. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt all four" paragraph of §J.1 that names P-5. | Core 03 and Core 04 history and difference wording, for AC-506 and AC-619; Key word case, for the case of "must" in Core 01 §7.4.1A, Core 02 REQ-02-074 and Core 02 REQ-02-265 |
 | Core 03 and Core 04 history and difference wording | 2026-12-13 | Units P-8b, P-9b, P-8c and P-9c adopted | Core 03: 24 sentences and clauses in 15 requirements. Core 04: 26 sentences and clauses of requirement and section text, and 14 clauses in 13 acceptance criteria, AC-506 and AC-619 among them. Each states its rule in present tense. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt all four" paragraph of §J.1 that names P-8b. | None |
@@ -5928,7 +6069,7 @@ records are in §J.1 or in the document the row names.
 | Other surfaces OS-1 and OS-6, second drafts | 2026-12-24 | Maintainer answer "Adopt both" | Design 0.13.0 front matter, §12.7 and §13.2. The Report builder's header names the deck in its save state, and the status strip's label stays the workbook's; an attached ordinary editor's own work has no attention entry; a notice at its field does not repeat the record or the field, and an accepted change's notice takes one line. The first drafts of OS-1 and OS-6 are not adopted. The record is the 2026-12-24 "Adopt both" paragraph of §J.1 that names OS-1 and OS-6. | None |
 | Other surfaces OS-8 and OS-9 | 2026-12-24 | Maintainer answer "Adopt both", given to the question naming OS-8 and OS-9 | Core 01 REQ-01-132 and REQ-01-150, two sentences each; Core 04 AC-178, one clause; Design 0.14.0 front matter and §12.5, one paragraph. Creating an incident membership creates the member's workbook-preference object when none exists, and a current member's read returns it; a form that sends a chosen file keeps its command available and answers an empty submission at the chooser. No identifier, trailer or Appendix F row changes, and no stored data changes by this record. The record is the 2026-12-24 "Adopt both" paragraph of §J.1 that names OS-8 and OS-9. | None |
 | Other surfaces OS-10 | 2026-12-24 | Maintainer answer "Adopt and build" | Testing Harness TH-HARNESS-REQ-070, two passages, and the Fallow item of the raw-output retention list. The dead-code profile has five report invocations; a bounded production-web policy rejects unused files, exports and types under `apps/web/src` that only tests or test support reach, with test support named by durable path patterns and no per-file exception; the policy is projected by `production_web_surface` in the reachability owner, whose schema gains that block in place. Report execution stays out of local `check`. No identifier or trailer changes. The record is the "Adopt and build" paragraph of §J.1. | None |
-| Other surfaces iteration 2, twelve units | 2026-12-26 | Maintainer answer "Adopt the twelve"; the `chip.conflict` row of OS-17 and criteria `D-AC-100`, `D-AC-102` and `D-AC-104` withheld by the pre-adoption recheck | Core 01 REQ-01-150 and REQ-01-151, two sentences each; Core 03 REQ-03-220, one list item; Core 04 AC-153, two clauses; Appendix C, one informative comment; Design 0.15.0 front matter, §7.1, §8.2, §8.4, §9.4, §12.2, §12.3, §12.5, §12.7 and §18.3 to §18.5; Testing Harness TH-HARNESS-REQ-417, v5 action paragraph, and TH-HARNESS-AC-230, one phrase. Units OS-11 to OS-19, OS-21, OS-25 and OS-26: disabled text names the subtle ink; closing the inspector returns focus to its invoker; a focus return leaves the grid in place and the disclosure region moves no row; an editor of exact-sequence text changes only the edited span; a pressed inspector element keeps its place; the View bar's parts give way in a stated order; a chosen control that is disabled keeps its cue and a menu paints its surface; four readings of the review hold and pointer; a pending cell shows the submitted value where the client holds it; `Update` shows with the unsaved change; fourteen Design criteria; the preference routes never create an object and a missing one is a server fault. OS-20, OS-22 and OS-23 are drafted and not adopted. The record is the "Adopt the twelve" paragraphs of §J.1. | None |
+| Other surfaces iteration 2, twelve units | 2026-12-26 | Maintainer answer "Adopt the twelve"; the `chip.conflict` row of OS-17 and criteria `D-AC-100`, `D-AC-102` and `D-AC-104` withheld by the pre-adoption recheck | Core 01 REQ-01-150 and REQ-01-151, two sentences each; Core 03 REQ-03-220, one list item; Core 04 AC-153, two clauses; Appendix C, one informative comment; Design 0.15.0 front matter, §7.1, §8.2, §8.4, §9.4, §12.2, §12.3, §12.5, §12.7 and §18.3 to §18.5; Testing Harness TH-HARNESS-REQ-417, v5 action paragraph, and TH-HARNESS-AC-230, one phrase. Units OS-11 to OS-19, OS-21, OS-25 and OS-26: disabled text names the subtle ink; closing the inspector returns focus to its invoker; a focus return leaves the grid in place and the disclosure region moves no row; an editor of exact-sequence text changes only the edited span; a pressed inspector element keeps its place; the View bar's parts give way in a stated order; a chosen control that is disabled keeps its cue and a menu paints its surface; four readings of the review hold and pointer; a pending cell shows the submitted value where the client holds it; `Update` shows with the unsaved change; fourteen Design criteria; the preference routes never create an object and a missing one is a server fault. OS-20, OS-22 and OS-23 are drafted and not adopted. The record is the "Adopt the twelve" paragraphs of §J.1. | Other surfaces OS-37, for AC-153, which gains one sentence on workbook startup |
 | Other surfaces OS-29 and OS-30 | 2026-12-26 | Maintainer answer "Adopt both", given to the question naming OS-29 and OS-30 | Design 0.16.0 front matter; §8.4, one sentence; §12.1, one paragraph; §18.4 and §18.5, one criterion each. The View bar's `Clear contents` is unavailable while the grid declares `read_only`, with that state's owner label as its reason; a single-line text field, a multiline text field and a native select that stand as controls of their own are instances of the Text input/editor family, and a grid-mode cell editor and an editor on the slide canvas are not. No Core requirement, criterion, identifier, trailer or Appendix F row changes. The record is the 2026-12-26 "Adopt both" paragraphs of §J.1 that name OS-29 and OS-30. | None |
 | Other surfaces OS-31 | 2026-12-26 | Maintainer answer "Adopt OS-31" | Design 0.17.0 front matter; §12.2, one paragraph before the component-state matrix; §18.4, one criterion. A control that enters `disabled` while it holds keyboard focus stays focusable, shows the focus ring, exposes `aria-disabled=true` and blocks activation until focus departs, and the `not_focusable` and `none` of its row hold from then; a control in `loading` is outside the rule. No row of the matrix, Core requirement, criterion, identifier, trailer or Appendix F row changes. The record is the "Adopt OS-31" paragraphs of §J.1. | None |
 | Other surfaces OS-32 | 2026-12-26 | Maintainer answer "Adopt OS-32" | Design 0.18.0 front matter; §12.8, one paragraph after the paragraph on lists read in pages; §18.5, one criterion. A list that appends keeps keyboard focus on the command that reads its next page while that page is read, rows that arrive never take focus, the command stays unavailable after the last page until focus departs, and a failed read keeps the loaded rows and offers Retry. No adopted sentence, Core requirement, criterion, identifier, trailer or Appendix F row changes. The record is the "Adopt OS-32" paragraphs of §J.1. | None |
@@ -5957,6 +6098,8 @@ records are in §J.1 or in the document the row names.
 | Cross-owner residual gaps DB-1 | 2026-12-28 | Maintainer answers "Reworded, nine indexes (Recommended)", "Authorize one migration (Recommended)" and "Leave and record (Recommended)" | Core 01 §2.1A (DB-1): one sentence added to the foreign-key paragraph; source generation rejects a non-partial B-tree index without included columns whose keys are all plain columns in ascending order with nulls last and equal, in declared order, the key columns of a unique or primary-key constraint of the same table. Nine indexes of seven owners meet the sentence at head; one appended migration that drops them is authorized, and ten indexes that are a strict leading part of a longer index stay. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no code changes with the adoption; the migration and the generator rule follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name DB-1. | None |
 | Cross-owner residual gaps TH-1 | 2026-12-28 | Maintainer answer "State today's scope (Recommended)" to the question which form of the unit is adopted | Testing Harness NLSpec, which carries no document version: two sentences added to the second paragraph of the section "SQL architecture analysis completeness", the first marked with the date and TH-1. A `sql_table_access` rule that declares test grants binds the test-support files inside its scan scope, under those grants; a rule that declares none binds production source only; Go test files are outside every such rule. The drafted form, which bound Go test files, was not adopted: the checker's parser refuses 37 test files and does not resolve the SQL of 227 more. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no rule reports anything new; the checker's selection by declared test grants and exact-package test grants follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name TH-1. | None |
 | Report builder authoring libraries AL-15 | 2026-12-28 | Maintainer instruction "WS-S: adopt AL-15a (HTTP/2 offer), with or without AL-15b (HTTP/1.1 limits)", and the answer "Both parts, corrected (Recommended)" to the question whether AL-15b is adopted with it | Core 04 REQ-04-177, new, in §12.3.5 after the paragraph on the application's certificate and key files. Core 04 AC-704, new, at the end of §9.1A. AL-15a: an application network listener offers `h2` and `http/1.1` through TLS application-layer protocol negotiation and serves HTTP/2 or HTTP/1.1 as selected; a WebSocket opens over HTTP/1.1 only; an HTTP/2 connection with no open request for 120 seconds receives `GOAWAY` with `NO_ERROR` and is closed. AL-15b: over HTTP/1.1 a first request header has 5 seconds from the TLS handshake, and after a response a connection without an open WebSocket is closed when 120 seconds pass without the first four bytes of a further request, or when that request's header is not complete 5 seconds after them. Three passages differ from the draft in section 7.16 of the tracker, as the record says. Trailer `Profiles: base`, `Verified by: AC-704`; claim `base`. The listener does not meet REQ-04-177 at adoption; the tracker's workstream WS-17 builds it. The record is the "adopts part AL-15a" paragraphs of §J.1. | None |
+| Other surfaces OS-37 | 2026-12-28 | Maintainer answer "Adopt OS-37", given to the question "Adopt unit OS-37 into Core 01 and Core 04?" | Core 01 REQ-01-151.1, two sentences at the end of its first paragraph; Core 04 AC-153, one sentence after its sentence on automatic repair and the incident default. Workbook startup reads the caller's preference object and the incident-wide one and creates neither; a missing object is a server fault that fails with `500` and `internal_error`, and startup does not continue down the fallback chain. Both parts are insertions. No adopted word, requirement, criterion, identifier, trailer, error code, reason code, registry row or Appendix F row changes. The record is the 2026-12-28 "Adopt OS-37" paragraphs of §J.1. | None |
+| Other surfaces OS-27 | 2026-12-28 | Maintainer answer "Adopt OS-27", given to the question "Adopt unit OS-27 into Core 01 and Core 04?" | Core 01 REQ-01-661, one sentence replaced; REQ-01-648, the identifier of the integrity manifest in the opening list and one new paragraph after the paragraph on the application crypto format; REQ-01-595, the row of `unsafe_restore_target`, which gains `target_migration_position_mismatch`. Core 04 REQ-04-113, item 3 of the target preflight; §16, the name of the current generation, `recovery.migration_position.v6`, and one new sentence; AC-399, one new sentence. A backup's integrity manifest, `cartulary.backup_integrity_manifest.v5`, records the migration lineage and version of the database it was captured from. A release selects, inspects, exports, restores and verifies only the retained sets at its own position; capture of a source at another position publishes nothing; a restore target at another position is refused before mutation. The approved paragraph of REQ-01-648 stands as a paragraph of its own, after the paragraph it was drafted into. No identifier of a requirement or criterion, trailer, operator `code` or Appendix F row changes. The record is the 2026-12-28 "Adopt OS-27" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 
