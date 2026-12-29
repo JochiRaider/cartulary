@@ -2,6 +2,8 @@ package ws
 
 import (
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -93,6 +95,68 @@ func TestConnectionFrameIOAndOrigin(t *testing.T) {
 			}
 		case <-time.After(time.Second):
 			t.Fatal("timed out waiting for transport server")
+		}
+	})
+
+	t.Run("a request over HTTP/2 is answered 400 without an upgrade", func(t *testing.T) {
+		type answer struct {
+			err    error
+			header http.Header
+		}
+		answers := make(chan answer, 1)
+		server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			connection, err := Accept(w, r, "")
+			if connection != nil {
+				_ = connection.CloseNow()
+			}
+			answers <- answer{err: err, header: w.Header().Clone()}
+		}))
+		server.EnableHTTP2 = true
+		server.StartTLS()
+		defer server.Close()
+
+		// An opening handshake less the Connection and Upgrade fields, which
+		// HTTP/2 cannot carry.
+		request, err := http.NewRequest(http.MethodGet, server.URL, nil)
+		if err != nil {
+			t.Fatalf("build request: %v", err)
+		}
+		request.Header.Set("Sec-WebSocket-Version", "13")
+		request.Header.Set("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+		response, err := server.Client().Do(request)
+		if err != nil {
+			t.Fatalf("request over HTTP/2: %v", err)
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatalf("read response body: %v", err)
+		}
+		if response.ProtoMajor != 2 {
+			t.Fatalf("the request travelled over %s, want HTTP/2", response.Proto)
+		}
+		if response.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", response.StatusCode)
+		}
+		if got, want := string(body), "a WebSocket opens over HTTP/1.1 only\n"; got != want {
+			t.Fatalf("body = %q, want %q", got, want)
+		}
+		select {
+		case got := <-answers:
+			if !errors.Is(got.err, errNotHTTP1) {
+				t.Fatalf("Accept returned %v, want the error for a request that is not HTTP/1.1", got.err)
+			}
+			// HTTP/2 forbids both fields in a response (RFC 9113 §8.2.2), and
+			// Go's server sends an Upgrade field that a handler sets. They are
+			// read from the header Accept wrote to: Go's HTTP/2 client deletes
+			// them from the response it returns.
+			for _, field := range []string{"Upgrade", "Connection"} {
+				if values := got.header.Values(field); len(values) != 0 {
+					t.Fatalf("Accept set the response field %s: %q", field, values)
+				}
+			}
+		case <-time.After(time.Second):
+			t.Fatal("timed out waiting for Accept")
 		}
 	})
 

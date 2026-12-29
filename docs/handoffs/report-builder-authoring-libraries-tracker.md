@@ -49,7 +49,7 @@ that ships, and the `elkjs` text ships with a legal reading still owed
 the Go license texts ship as files in the image (Q-7); `gcc-16-base` is
 pinned (Q-8); the system package pin moved (Q-9).
 
-Open: Q-4 and Q-14 in section 6. Q-13, which WS-15 raised, was answered on
+Open: Q-4 in section 6. Q-13, which WS-15 raised, was answered on
 2026-12-28: the server labels every file of the web build with its
 digest, and a browser checks before it uses a kept copy. The Core
 requirement for it, unit AL-14, was adopted the same day in both parts
@@ -68,7 +68,11 @@ built it on 2026-12-28, committed on the branch
 `rb-authoring-ws17-http2-offer`: there the listener offers HTTP/2 and
 closes idle connections, and `main`'s listener does not yet (F-93 to
 F-96, D-70, D-71, K-59, K-62 to K-64). The build raised Q-14: what the
-WebSocket route answers to a request that arrives over HTTP/2. A
+WebSocket route answers to a request that arrives over HTTP/2. It was
+answered on 2026-12-28: a plain `400` from the WebSocket transport,
+with no unit (F-97, D-72). WS-18 built it the same day, committed on
+the same branch above WS-17, so that one merge brings both to
+`main` (F-98, D-73, K-65). A
 browser row of Recovery failed on `main` from
 WS-8's merge until 2026-12-28, in a fixture this plan did not update
 (F-90, K-61). The repair is commit `af5eb6585` (D-68), on `main` by
@@ -1675,9 +1679,11 @@ gap.
     the Origin check with `403`, the second at session authentication,
     and the smoke asks of the second only that it is not `403`. Not
     run (K-63).
-  - No adopted sentence says what the route answers to a request that
-    passes admission and is not an HTTP/1.1 upgrade: Core 01
-    REQ-01-708 ends its list at incident authorization. Q-14 asks.
+  - Corrected 2026-12-28 (F-97). This bullet said that no adopted
+    sentence covers a request that passes admission and is not an
+    HTTP/1.1 upgrade. One does: the last sentence of Core 01
+    REQ-01-708 gives it to the WebSocket transport, "outside this
+    contract". Q-14 asked, and is answered.
 - **F-96. The threat model named the header limit as the only control
   on slow and idle connections.** Class: projection that WS-17 makes
   false, found 2026-12-28 by a search for the removed option's name;
@@ -1688,6 +1694,90 @@ gap.
   entry for abuse of HTTP/2 itself (K-64). Nothing else in
   `contracts/`, in the telemetry code or in the schemas records or
   assumes a request's HTTP version (searched).
+- **F-97. The candidate answers to a WebSocket request over HTTP/2,
+  and what the adopted text already says of it.** Class: examination
+  for Q-14, 2026-12-28; read, and run in scratch against the built
+  listener of WS-17 with the host's `curl` 8.18.
+  - The adopted text. Core 01 REQ-01-708 ends: "A request admitted
+    through step 5 that is not a valid WebSocket opening handshake
+    (RFC 6455 §4.2.1) is rejected by the WebSocket transport outside
+    this contract." A request over HTTP/2 is no such handshake: RFC
+    6455 §4.2.1 asks for an `Upgrade` and a `Connection` field, and
+    HTTP/2 carries neither. So the transport's rejection of it is
+    already outside the route's contract, and a well-formed plain
+    rejection needs no unit. F-95 and the first form of Q-14 said
+    otherwise, and were wrong in that. An answer in the common error
+    envelope would be a step of REQ-01-708, and would need a unit.
+  - What reaches the handler. `curl` leaves the `Connection` and
+    `Upgrade` fields out of a request it sends over HTTP/2, so the
+    handler sees `Sec-WebSocket-Key` and `Sec-WebSocket-Version`
+    alone. By reading Go's source, not run: an HTTP/2 request that
+    does carry one of those two fields never reaches a handler, and
+    Go's server answers it `400` itself
+    (`checkValidHTTP2RequestHeaders`).
+  - The library's answers over HTTP/1.1, read: `426` with the
+    `Connection` and `Upgrade` fields for a request without the
+    upgrade tokens, `405` for a method other than `GET`, `400` for a
+    wrong version or a faulty key. All are plain text.
+  - Four forms, run over HTTP/2. Today's: `426` with the `Upgrade`
+    field, and `curl` ends with error 16. A plain `400`, a plain `426`
+    and a plain `505`, each sent before the library and without the
+    field: `curl` ends with 0 and holds the body. Over HTTP/1.1 every
+    form answers `101`.
+  - Why not the other three. RFC 9110 §15.5.22 says a `426` MUST
+    carry an `Upgrade` field, which HTTP/2 forbids, so no `426` over
+    HTTP/2 conforms. The HTTP telemetry counts a status of 500 or
+    above as `failed`, and the server does support HTTP/2 on its
+    other routes, so `505` would report a server failure that is
+    none. HTTP/2's own refusal, `RST_STREAM` with
+    `HTTP_1_1_REQUIRED`, is not open to a handler in the pinned Go:
+    its server never sends that code, and a handler that panics
+    resets the stream with `INTERNAL_ERROR`.
+  - What the route records. The collaboration route counts a failed
+    accept as lifecycle result `failed`, whatever the transport
+    answered. Not examined: whether that word fits a client's faulty
+    request. It is as it was before WS-17.
+  - The wrapper has one registered row, with one test
+    (`TestConnectionFrameIOAndOrigin`); no test asks `ws.Accept` with
+    a request that is no upgrade.
+- **F-98. What the build of WS-18 found.** Class: build findings,
+  2026-12-28; run, and read.
+  - The answer, through WS-17's built listener with the host's `curl`
+    8.18 (scratch): over HTTP/2 the hand-made request is answered
+    `400` with the fields `content-type`, `x-content-type-options`,
+    `content-length` and `date` and the line "a WebSocket opens over
+    HTTP/1.1 only", and `curl` ends with 0. With `--http1.1` it is
+    answered `101`, as before.
+  - Go's HTTP/2 client hides the field the fix is about. The pinned
+    Go's client deletes the connection-specific fields, `Upgrade`
+    among them, from a response before its caller sees it
+    (`transport.go`, after go.dev/issue/81115). The test's first form
+    read the client's response for the field, and a planted fault
+    that set `Upgrade` on the `400` passed it. The check now reads the
+    header `Accept` wrote, taken in the handler. Go's server does send
+    the field: `curl` named it (F-95).
+  - Eight one-line faults in the wrapper, run through `go test
+    -overlay`, each fail the registered test: no check; status `426`;
+    status `505`; an `Upgrade` field on the `400`; HTTP/2 let through;
+    HTTP/1.1 refused, which fails the two cases that open a
+    WebSocket; no error returned; another body.
+  - The registered row through Make, with the check removed from the
+    tree's file: failed, `test_assertion_failure`, "status = 426, want
+    400". The file was put back byte for byte, and the row then
+    passed from the cache entry of the run before.
+  - The wrapper's one row is placed `full`: `make check` does not run
+    it, `make ci` and an owner's slice do (K-65).
+  - A request over HTTP/1.0 stays with the library, which answers it
+    `426` without the two fields. Not changed, and not run.
+  - The threat model cites the wrapper by line. Its entry B01-T2
+    names the Origin check as `ws.go:59-65`, exact before this change,
+    which moves the function to lines 72 to 78. Thirteen entries of
+    the model cite code by line, and no tool reads a citation against
+    the code. Repaired (D-73).
+  - Searched, as section 9 asks: `contracts/`,
+    `tools/release-evidence/`, `tools/harness`, the web client,
+    `internal` and `cmd` hold no sentence and no client that states or
+    expects the library's `426`.
 
 ## 5. Gap register
 
@@ -3329,6 +3419,15 @@ D-13 settle the version and the marks.**
   whether the answer should be the route's error envelope.
   Recommended: decide before WS-17 is merged, because the merge is
   what makes the answer reachable. Leaving it is defensible.
+  **Answered 2026-12-28: a plain `400` from the transport.** Asked
+  after the candidates were run and the adopted text was read again
+  (F-97). Three other options stood beside it: a plain `426` without
+  the field, an answer in the common error envelope by a unit of Core
+  01, and leaving it. `ws.Accept` answers a request that did not
+  arrive over HTTP/1.1 itself, before the library (D-72). No unit is
+  needed: REQ-01-708 already gives the case to the transport, and the
+  sentence of this question that asked for one was wrong (F-97). The
+  build is WS-18 (section 8).
 
 ### 6.1 Settled by recommendation
 
@@ -3795,6 +3894,33 @@ changes it.
   touched, and no entry is added for HTTP/2 itself: which threats the
   model names is the maintainer's review, not a projection of this
   change (K-64).
+- **D-72.** The WebSocket transport's answer over HTTP/2 (Q-14,
+  answered 2026-12-28). `ws.Accept` answers a request whose protocol
+  is not HTTP/1.x with `400` and a plain text line, before the
+  library, and sets no `Connection` and no `Upgrade` field. It is the
+  status the library gives a faulty handshake, the one Go's HTTP/2
+  server gives a request that carries an `Upgrade` field, and the
+  telemetry counts it as `rejected`. The check sits in the wrapper,
+  not in the collaboration route: the wrapper is the transport that
+  REQ-01-708 names, and every caller of it is covered. The route's
+  admission order and its error envelope do not change, so no unit
+  and no contract file changes. The test goes into the wrapper's
+  registered test, because a new test title needs a catalog row of
+  its own and one case does not warrant one. Built as WS-18 on
+  WS-17's branch, so that the merge brings both to `main` together.
+- **D-73.** WS-18's design. The check is the first statement of
+  `ws.Accept`, before the origin configuration is parsed: it needs
+  nothing but the request. It refuses a request whose major version
+  is not 1, so HTTP/1.0 stays with the library. `Accept` returns an
+  unexported error for it; no caller tells the errors of a failed
+  accept apart. The body is one fixed line and repeats nothing of the
+  request. The test sends a real request over HTTP/2 to an `httptest`
+  server and reads the status, the protocol and the body from the
+  response, and the two forbidden fields from the header `Accept`
+  wrote (F-98). No row is added and the row's placement is not
+  changed (K-65). The threat model's citation in entry B01-T2 is
+  moved to `ws.go:72-78`, a projection of this change, as D-71 was;
+  its review date is not touched.
 
 ## 7. Specification units
 
@@ -6025,6 +6151,7 @@ Checks made, each run before its line was written:
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
 | WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | DONE 2026-12-28, on `main` since the merge `6a1bcda09`: commit `4cd3a1874` on `rb-authoring-ws16-static-file-answers`, above `6fbf2418a` (G-3, F-79 to F-83, D-63, D-64, section 12) |
 | WS-17 HTTP/2 offer | K-54 | None since AL-15 was adopted on 2026-12-28 (D-69) | BUILT 2026-12-28, one commit on `rb-authoring-ws17-http2-offer` above `8f0d08aa6`, not on `main`: the listener meets Core 04 REQ-04-177, and a row placed `fast` tests AC-704. Owner `platform.httpruntime`, outside the builder (F-93 to F-96, D-70, D-71, K-62 to K-64, Q-14, section 12) |
+| WS-18 WebSocket answer over HTTP/2 | K-62 | None: Q-14 was answered on 2026-12-28, and no unit is needed (F-97, D-72) | BUILT 2026-12-28, one commit on `rb-authoring-ws17-http2-offer` above `7e0f6cb07`, not on `main`: `ws.Accept` answers a request that did not arrive over HTTP/1.x with a plain `400`, before the library; a case in the wrapper's registered test proves it over HTTP/2, and the cases beside it open a WebSocket over HTTP/1.1 as before. Owner `platform.ws`, outside the builder (F-98, D-73, K-65, section 12) |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -6136,6 +6263,9 @@ image's contents, which is the reason to ask.
   on the earlier behavior, by the names it removes and by the
   requirement's words. No test reads those sentences against the code
   (F-96).
+- A change that adds or removes lines in a Go file searches
+  `contracts/security/threat-model.v1.json` for the file's name: the
+  model cites code by line, and nothing checks a citation (F-98).
 
 ## 10. Risks
 
@@ -6202,9 +6332,10 @@ image's contents, which is the reason to ask.
 | K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection that has sent no complete request header is closed after five seconds. One whose request has been answered is kept without limit today (F-89). | Closed on WS-17's branch on 2026-12-28: every case of AC-704 passes at 120 and 5 seconds on the test clock (F-93) and on the real clock (F-94). `main` offers no HTTP/2 until the merge, so no such connection exists there meanwhile. What the limit does not cover is in section 7.16, note 6. |
 | K-60. The other-surfaces thread's part C changes the builder's fields. | From that thread on 2026-12-28, uncommitted in its worktree: the classes `rb-input`, `rb-select` and `rb-textarea` go, fields become the control layer's `TextField`, `TextArea` and `Select`, the frontend lint rejects a native `input`, `select` or `textarea`, and the Mermaid field's frame moves to the layer (its G-72), which changes the golden `report-builder-diagram-drawer-linux.png`. | Open until part C is on `main`. WS-9 and WS-10 are reread against `main` before they start. |
 | K-61. A browser row of Recovery failed on `main` from WS-8's merge until 2026-12-28 (F-90). | The fixture's deck was refused, so the row that captures a retained restore failed before its own assertions. The functional browser suite reported it; this plan's runs did not include the row. | Closed 2026-12-28: commit `af5eb6585` (D-68), on `main` by fast-forward the same day (section 12). The row fails on the tree before the commit and passes on the commit's tree, as do the package's own two rows and the 28 check rows the file reaches; the runs were in the worktree, not in the main checkout, which holds other sessions' pending work. The rule that keeps a later change of form from the same miss is in section 9. |
-| K-62. A WebSocket request over HTTP/2 gets an answer that HTTP/2 forbids (F-95). | A signed-in member's hand-made request to the WebSocket route over HTTP/2 is answered `426` with an `Upgrade` field, and a strict client such as `curl` reports a protocol error for it. No browser sends one. Reachable once WS-17 is merged. | Open: Q-14. |
+| K-62. A WebSocket request over HTTP/2 gets an answer that HTTP/2 forbids (F-95). | A signed-in member's hand-made request to the WebSocket route over HTTP/2 is answered `426` with an `Upgrade` field, and a strict client such as `curl` reports a protocol error for it. No browser sends one. Reachable once WS-17 is merged. | Closed on WS-17's branch by WS-18 on 2026-12-28: the transport answers a plain `400` (Q-14, D-72, F-98). Open until the branch reaches `main`. |
 | K-63. The release smokes and the readiness probes now speak HTTP/2, and no run of WS-17 holds the smokes. | They call `curl` without naming a version, and `curl` selects HTTP/2 from the built listener (F-94). By reading, each request is answered as before, the package smoke's two WebSocket probes among them (F-95). Those two no longer travel as a browser's WebSocket request does; `--http1.1` on them would keep them on that path. Only `make release-check` runs the smokes. | Open until a release check runs on a tree with WS-17, at the maintainer's word. |
 | K-64. The threat model has no entry for abuse of HTTP/2 itself. | One connection now carries up to 250 requests at once, as the listener's settings announce (F-89), and HTTP/2 has floods of its own: resets, settings, unfinished header blocks. What bounds them is Go's server at its defaults, neither read nor run here beyond that number. The idle limit closes only a connection with no open request (section 7.16, note 6). | Open: the maintainer's review of the model (D-71). |
+| K-65. The case that proves the WebSocket answer over HTTP/2 runs outside `make check`. | The wrapper's one row is placed `full`, so `make ci` and an owner's slice run it and `make check` does not (F-98). A change to the wrapper or to the WebSocket library that brings the forbidden field back passes `make check`. | Open: the maintainer's call. The row's placement was not changed in WS-18; placing it `fast` is a one-word change to its family file and a regenerated render index. |
 
 ## 11. Considered and not planned
 
@@ -7835,5 +7966,85 @@ lockfile holds 1.18.0.
   limit.
   Open: Q-14 with K-62; K-63; K-64.
   Next, at the maintainer's word: Q-14; the merge of WS-17 into
+  `main`. K-58 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, Q-14 answered.** At the maintainer's word ("Q-14:
+  decide what the WebSocket route answers to a request over HTTP/2").
+  The answer: a plain `400` from the transport, the recommended form
+  of four. Before asking, the adopted text was read again and the
+  candidates were run in scratch against WS-17's built listener
+  (F-97): today's answer is the only one of four that `curl` refuses.
+  The reading corrected F-95 and the question's first form, which
+  had said a unit must come first; REQ-01-708 already gives the case
+  to the transport. Recorded: F-97, D-72, the answer under Q-14, the
+  row of WS-18, K-62's status.
+  Nothing is built, and no source file changed: the scratch handler
+  ran through `go test -overlay` and has ended. This record is
+  uncommitted in the worktree, on WS-17's branch.
+  Not examined: the lifecycle result the collaboration route records
+  for a failed accept (F-97).
+  Next, at the maintainer's word: WS-18; the merge of WS-17 into
+  `main`. K-58 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-18 built.** At the maintainer's word ("WS-18:
+  build the WebSocket transport's plain 400 over HTTP/2 on WS-17's
+  branch in the worktree"). Uncommitted in the worktree on
+  `rb-authoring-ws17-http2-offer`, above `7e0f6cb07`.
+  Changed, three files beside this tracker:
+  `internal/platform/ws/ws.go` (the check and its error),
+  `internal/platform/ws/ws_test.go` (one case in the registered test)
+  and `contracts/security/threat-model.v1.json` (one line citation).
+  No row, no generated file, no contract shape, no specification file.
+  Checks, from the worktree's root:
+  - `make test-slice OWNER=platform.ws`: the wrapper's row passed. It
+    failed with the check removed from the tree's file and passed
+    again on the file put back (F-98).
+  - `make test-slice AFFECTED=check` over the two Go files: 830 rows
+    in 166 units passed, 139 of them run fresh, in 540 s. Again with
+    the threat model as a third path: 850 rows in 174 units passed.
+  - `make source-check CHECK=schema` after the threat model's edit:
+    pass.
+  - Outside the check set, of the 688 rows `make test-affected
+    TARGET=ci` names for the three paths: the 49 Go rows passed, run
+    by owner over 16 owners, the five that start a server process
+    among them; and four browser rows of the collaboration owner
+    passed, each of which holds a WebSocket open through the built
+    server. Ten of the Go rows were first given to the wrong owner
+    and refused by the harness as a usage error; that was the run
+    script's grouping, by a unit's owner and not the row's, and they
+    passed under their own owners.
+  - Direct, as iteration: `gofmt`, `go vet`, the registered test three
+    times, and eight planted faults (F-98).
+  - Scratch, not in the tree: the answer through WS-17's built
+    listener with `curl` (F-98). The scratch server has ended.
+  Not run: `make check`, `make ci`, `make release-check`; the other
+  616 browser rows, which reach the wrapper through the same HTTP/1.1
+  proxy; the 19 operations that every run holds.
+  `main` moved twice meanwhile, to `394d40aa2` (Network Flow graph
+  drawing WS-4) and `d90c4b65c` (the other-surfaces tracker). Neither
+  touches a file of this step. The branch's one commit and `main`
+  both change the generated render index, which the merge
+  regenerates.
+  Open: K-65, the row's placement; K-63; K-64.
+  Next, at the maintainer's word: commit WS-18 with the record of
+  Q-14 on the branch; the merge into `main`. K-58 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-18 committed on WS-17's branch.** At the
+  maintainer's word ("Commit WS-18 and the tracker's Q-14 record on
+  WS-17's branch in the worktree"). One commit on
+  `rb-authoring-ws17-http2-offer`, above `7e0f6cb07`, holds four
+  files: the three of the entry above and this tracker, with the
+  record of Q-14. Before the commit the affected rows (850), the
+  wrapper's row and the schema source check were run again on the
+  tree as it stood: all passed with no cache miss, so no source had
+  changed since the runs recorded above.
+  The branch now holds two commits above `8f0d08aa6`. `main` stands
+  at `d90c4b65c`, three commits above that base; of the branch's
+  files they change the generated render index alone, which the
+  merge regenerates.
+  Not done: nothing is pushed or merged, so `main`'s listener still
+  offers HTTP/1.1 alone.
+  Open: K-65, the row's placement; K-63; K-64.
+  Next, at the maintainer's word: the merge of the branch into
   `main`. K-58 and Q-4 stay open.
   Checked with `make lint-markdown`.
