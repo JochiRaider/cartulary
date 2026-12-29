@@ -1,7 +1,7 @@
 {
   "schema_id": "cartulary.report_builder_fixture_manifest.v1",
   "fixture_id": "report-builder",
-  "revision": 4,
+  "revision": 5,
   "files": [
     {
       "logical_path": "cases/broken-slide-7.v3.json",
@@ -456,8 +456,8 @@
     },
     {
       "logical_path": "text-only.v3.json",
-      "size_bytes": 9563,
-      "sha256": "c74101e32fcfc818db24ba7c8d11c493e61c500fc2fc6dd4987f58955f92d1ab"
+      "size_bytes": 9605,
+      "sha256": "dc2d9dcc86f2a83ce52f3bce347f5cd30d159b38c2b57562558e616f3b5a1e0c"
     }
   ]
 }

@@ -14,7 +14,12 @@ import {
   strip,
   swatch,
 } from "../test-support/text.ts";
-import { deckBlocks, deckLimits, readDeckDocument } from "./document.ts";
+import {
+  codeLanguages,
+  deckBlocks,
+  deckLimits,
+  readDeckDocument,
+} from "./document.ts";
 
 const decks = [
   "before-after",
@@ -232,7 +237,7 @@ describe("slide kit deck document check", () => {
             [bold("First"), plain(" step\twith a tab")],
             [italic("then"), code("*.log"), swatch("Compromised", "red")],
           ),
-          codeBlock("rule beacon:\n\tevery 60 s"),
+          codeBlock("rule beacon:\n\tevery 60 s", "kql"),
           {
             kind: "list",
             ordered: true,
@@ -252,6 +257,24 @@ describe("slide kit deck document check", () => {
     expect(readDeckDocument(withContent(every())).ok).toBe(true);
     expect(readDeckDocument(withContent([])).ok).toBe(true);
     expect(readDeckDocument(withContent([codeBlock("")])).ok).toBe(true);
+    // A code block names one of the seven languages or none (REQ-RC-100a),
+    // and the document read holds what it names.
+    for (const language of [...codeLanguages, null]) {
+      const read = readDeckDocument(withContent([codeBlock("x", language)]));
+      if (!read.ok) throw new Error(`a code block in ${language} is refused`);
+      expect(
+        read.deck.slides[0]?.rows[0]?.columns[0]?.blocks[0]?.text?.content,
+      ).toEqual([{ kind: "code", text: "x", language }]);
+    }
+    expect([...codeLanguages]).toEqual([
+      "powershell",
+      "shell",
+      "kql",
+      "spl",
+      "log",
+      "json",
+      "sql",
+    ]);
     const refusals: [
       name: string,
       // biome-ignore lint/suspicious/noExplicitAny: as above.
@@ -391,6 +414,41 @@ describe("slide kit deck document check", () => {
           c[1].text = "one\r\ntwo";
         },
         "content[1].text",
+      ],
+      [
+        "code block without a language",
+        (c) => {
+          delete c[1].language;
+        },
+        "content[1].language",
+      ],
+      [
+        "code block in another language",
+        (c) => {
+          c[1].language = "python";
+        },
+        "content[1].language",
+      ],
+      [
+        "code language in another letter case",
+        (c) => {
+          c[1].language = "KQL";
+        },
+        "content[1].language",
+      ],
+      [
+        "empty code language",
+        (c) => {
+          c[1].language = "";
+        },
+        "content[1].language",
+      ],
+      [
+        "code language that is no string",
+        (c) => {
+          c[1].language = 1;
+        },
+        "content[1].language",
       ],
       [
         "list without an item",

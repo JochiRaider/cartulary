@@ -95,10 +95,12 @@ type Paragraph struct {
 	Lines [][]InlineItem `json:"lines"`
 }
 
-// CodeBlock is Table 7-F1b.
+// CodeBlock is Table 7-F1b. Language is the code_language the text is
+// colored as (REQ-RC-100a), and nil for a block drawn in one color.
 type CodeBlock struct {
-	Kind string `json:"kind"`
-	Text string `json:"text"`
+	Kind     string  `json:"kind"`
+	Language *string `json:"language"`
+	Text     string  `json:"text"`
 }
 
 // List is Table 7-F1c.
@@ -233,9 +235,11 @@ var (
 	textSizes  = []string{"small", "normal", "large"}
 	textNodes  = []string{TextNodeParagraph, TextNodeCode, TextNodeList, TextNodeStrip}
 	runKinds   = []string{InlinePlain, InlineBold, InlineItalic, InlineCode}
-	itemKinds  = []string{InlineBadge, InlineSwatch}
-	markKinds  = []string{MarkKindBox, MarkKindArrow, MarkKindLabel}
-	colors     = []string{"red", "blue", "navy", "grey", "dashed"}
+	// codeLanguages is Table 4-C's code_language.
+	codeLanguages = []string{"powershell", "shell", "kql", "spl", "log", "json", "sql"}
+	itemKinds     = []string{InlineBadge, InlineSwatch}
+	markKinds     = []string{MarkKindBox, MarkKindArrow, MarkKindLabel}
+	colors        = []string{"red", "blue", "navy", "grey", "dashed"}
 )
 
 // emptyDeck is the create default (Table 6-B): a deck without slides.

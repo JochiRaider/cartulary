@@ -13,6 +13,7 @@ import {
   selectSlide,
   slideOnCanvas,
 } from "./support/reportBuilder/builder";
+import { codeDeck, codeSlides } from "./support/reportBuilder/codeDeck";
 import {
   type BuilderCorpus,
   type CorpusWorker,
@@ -147,4 +148,32 @@ test("Capture a slide of symbols, emoji and characters no deck font holds on the
     1,
   );
   await assertViewportVisualRegression(page, "report-builder-symbols");
+});
+
+// A code block in each language a block may name, and one that names none:
+// the slide kit's inks on the code fill. The functional row reads each
+// token's class and ink.
+test("Capture a code block in each language on the canvas", async ({
+  page,
+  corpus,
+}) => {
+  const { incidentId } = await seedIncident(page, corpus, "story", {});
+  const deck = await seedDeck(page, incidentId, {
+    title: "Colored code",
+    document: codeDeck(),
+  });
+  await enterBuilder(page, incidentId, deck);
+  for (const { slideId, samples } of codeSlides) {
+    await selectSlide(page, slideId);
+    await ready(page);
+    await expect(slideOnCanvas(page).locator("pre").first()).toHaveText(
+      samples[0].text,
+    );
+    await assertViewportVisualRegression(
+      page,
+      slideId === "s_commands"
+        ? "report-builder-code-commands"
+        : "report-builder-code-records",
+    );
+  }
 });

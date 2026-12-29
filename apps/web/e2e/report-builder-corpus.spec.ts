@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { codeFill, codeInk, tokenKinds } from "@cartulary/slide-kit";
 import {
   reportBuilderBlockTestId,
   reportBuilderDeckTestId,
@@ -25,12 +26,18 @@ import {
   openReportBuilder,
   selectSlide,
   slideOnCanvas,
+  textEditor,
 } from "./support/reportBuilder/builder";
 import {
   checkEventMap,
   withoutAllocatedIds,
 } from "./support/reportBuilder/checkEventMap";
 import { checkStoryFrame } from "./support/reportBuilder/checkStoryFrame";
+import {
+  type CodeSample,
+  codeDeck,
+  codeSlides,
+} from "./support/reportBuilder/codeDeck";
 import { confidentialEvidence } from "./support/reportBuilder/confidentialEvidence";
 import {
   assertConfidentialExport,
@@ -65,6 +72,7 @@ import {
 import {
   embeddedImage,
   isBlack,
+  pdfFillColours,
   pdfFontNames,
   pdfHeader,
   pdfPageCount,
@@ -1101,6 +1109,131 @@ test("Symbols, arrows, emoji and a character no deck font holds draw from the de
       .map(({ file, byPage }) => `${byPage ? "page" : "frame"} ${file}`)
       .sort(),
   ).toEqual(deckFontFiles.map((file) => `page ${file}`));
+});
+
+// Report Composition REQ-RC-100a and RC-FIX-130, by RC-FIX-101's measure: a
+// code block in each language a block may name, and one that names none,
+// saves, draws its tokens in the slide kit's inks in the builder and in
+// Present, and prints: the PDF holds the inks, and each page matches what
+// Present drew within 1 px. The text box shows a block's language after its
+// opening backticks, and a language typed there is saved with the block.
+test("A code block in each language draws its tokens in the slide kit's inks in the builder and in Present, the PDF prints the inks and each page matches its slide within 1 px, and a language typed after the backticks is saved", async ({
+  testActorPage: page,
+  corpus,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const { incidentId } = await seedIncident(page, corpus, "story", {});
+  const content = codeDeck();
+  const deck = await seedDeck(page, incidentId, {
+    title: "Colored code",
+    document: content,
+  });
+  // The server keeps each block's language as it was sent.
+  expect((await readDeck(page, incidentId, deck)).document).toEqual(content);
+
+  const rgb = (colour: string) =>
+    `rgb(${[1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16)).join(", ")})`;
+  // A block as the slide kit draws it: its characters on the code fill, and
+  // each token in a span of its kind's class and ink.
+  const drawing = (sample: Pick<CodeSample, "text" | "tokens">) => ({
+    text: sample.text,
+    fill: rgb(codeFill),
+    tokens: sample.tokens.map(([kind, text]) => ({
+      element: "span",
+      kind: `t-${kind}`,
+      text,
+      ink: rgb(codeInk[kind]),
+    })),
+  });
+  const drawnCode = (slide: Locator) =>
+    slide.locator("pre").evaluateAll((blocks) =>
+      blocks.map((block) => ({
+        text: block.textContent ?? "",
+        fill: getComputedStyle(block).backgroundColor,
+        tokens: [...block.children].map((token) => ({
+          element: token.localName,
+          kind: token.className,
+          text: token.textContent ?? "",
+          ink: getComputedStyle(token).color,
+        })),
+      })),
+    );
+  const samplesOf = (slideId: string) => {
+    const slide = codeSlides.find((each) => each.slideId === slideId);
+    assert(slide, `No code samples for ${slideId}`);
+    return slide.samples;
+  };
+
+  await enter(page, incidentId, deck);
+  const canvas = slideOnCanvas(page);
+  for (const { slideId, samples } of codeSlides) {
+    await selectSlide(page, slideId);
+    await expect.poll(() => drawnCode(canvas)).toEqual(samples.map(drawing));
+    await expect(canvas).toHaveAttribute("data-slide-state", "drawn");
+  }
+
+  const frames = await present(page, content, [1, 1], {
+    pictures: true,
+    each: async (slide, slideId) => {
+      expect(await drawnCode(slide)).toEqual(samplesOf(slideId).map(drawing));
+    },
+  });
+  const pdf = await printDeck(page, testInfo, incidentId, deck, "slides", 2);
+  // The pages hold every character of the code, filled with the inks.
+  const printed = pdfPageTexts(pdf).map(compact);
+  for (const [index, { samples }] of codeSlides.entries())
+    for (const sample of samples)
+      expect(printed[index], sample.label).toContain(compact(sample.text));
+  const fills = pdfFillColours(pdf);
+  for (const kind of tokenKinds)
+    expect(fills, `the ${kind} ink`).toContain(codeInk[kind]);
+  expect(fills, "the code fill").toContain(codeFill);
+  await checkPdfAlignment(testInfo, "code", "slides", pdf, frames);
+
+  // The text box writes a block's language after the opening backticks, and
+  // nothing after them for a block that names none.
+  await selectSlide(page, "s_records");
+  const editor = textEditor(page);
+  const typedForm = async (blockId: string) => {
+    await page.getByTestId(reportBuilderBlockTestId(blockId, "select")).click();
+    await expect(editor).toBeFocused();
+    return editor;
+  };
+  const sql = itemAt(samplesOf("s_records"), 2, "Sample");
+  await expect(await typedForm("b_sql")).toHaveValue(
+    `SQL\n\`\`\`sql\n${sql.text}\n\`\`\``,
+  );
+  await editor.press("Escape");
+  await expect(editor).toHaveCount(0);
+  const plain = itemAt(samplesOf("s_records"), 3, "Sample");
+  await expect(await typedForm("b_plain")).toHaveValue(
+    `No language\n\`\`\`\n${plain.text}\n\`\`\``,
+  );
+  // A language typed there colors the block and is saved with it.
+  const typed = '{"seen": 3}';
+  await editor.fill(`Typed\n\`\`\`json\n${typed}\n\`\`\``);
+  await editor.press("Escape");
+  await expect(editor).toHaveCount(0);
+  await expect
+    .poll(async () => (await drawnCode(canvas)).at(-1))
+    .toEqual(
+      drawing({
+        text: typed,
+        tokens: [
+          ["variable", '"seen"'],
+          ["constant", "3"],
+        ],
+      }),
+    );
+  await expectSaveState(page, "saved", 30_000);
+  const saved = (await readDeck(page, incidentId, deck)).document;
+  const block = slideBlocks(itemAt(saved.slides, 1, "Slide")).find(
+    (each) => each.block_id === "b_plain",
+  );
+  expect(block?.text?.content).toEqual([
+    { kind: "paragraph", lines: [[{ kind: "plain", text: "Typed" }]] },
+    { kind: "code", text: typed, language: "json" },
+  ]);
 });
 
 test("Copy slide and dim the rest preserves the original story map and dims every unselected part", async ({

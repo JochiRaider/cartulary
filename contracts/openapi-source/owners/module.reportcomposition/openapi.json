@@ -1701,6 +1701,18 @@
           "lines"
         ]
       },
+      "CompositionCodeLanguage": {
+        "type": "string",
+        "enum": [
+          "powershell",
+          "shell",
+          "kql",
+          "spl",
+          "log",
+          "json",
+          "sql"
+        ]
+      },
       "CompositionCodeBlock": {
         "type": "object",
         "additionalProperties": false,
@@ -1715,11 +1727,22 @@
             "type": "string",
             "maxLength": 5000,
             "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$"
+          },
+          "language": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionCodeLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "kind",
-          "text"
+          "text",
+          "language"
         ]
       },
       "CompositionListItem": {

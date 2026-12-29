@@ -3,6 +3,7 @@
 // because Node strips no types under node_modules; both reach the same files.
 
 export * from "./admit-svg.ts";
+export * from "./code-readers.ts";
 export * from "./colors.ts";
 export * from "./deck-icons.ts";
 export * from "./diagram.ts";

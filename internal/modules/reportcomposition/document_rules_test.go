@@ -1,6 +1,7 @@
 package reportcomposition
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -137,6 +138,13 @@ func TestCompositionDocumentRules_Unit(t *testing.T) {
 		{"empty line", put(paragraph+".lines", 1, []any{}), CodeSchemaInvalid, fieldOf(paragraph+".lines.1", "")},
 		{"line that is no array", put(paragraph+".lines", 1, "then"), CodeSchemaInvalid, fieldOf(paragraph+".lines.1", "")},
 		{"code text with a carriage return", set(code, "text", "one\r\ntwo"), CodeSchemaInvalid, fieldOf(code, "text")},
+		// A code block's language is one of Table 4-C's code_language or
+		// null, and the member is required (REQ-RC-100a, RC-FIX-130).
+		{"code block without a language", unset(code, "language"), CodeSchemaInvalid, fieldOf(code, "language")},
+		{"code block in another language", set(code, "language", "python"), CodeSchemaInvalid, fieldOf(code, "language")},
+		{"code language in another letter case", set(code, "language", "KQL"), CodeSchemaInvalid, fieldOf(code, "language")},
+		{"empty code language", set(code, "language", ""), CodeSchemaInvalid, fieldOf(code, "language")},
+		{"code language that is no string", set(code, "language", number(1)), CodeSchemaInvalid, fieldOf(code, "language")},
 		{"list without an item", set(numbered, "items", []any{}), CodeSchemaInvalid, fieldOf(numbered, "items")},
 		{"ordered that is no boolean", set(numbered, "ordered", "yes"), CodeSchemaInvalid, fieldOf(numbered, "ordered")},
 		{"numbered item without a marker", set(numbered+".items.0", "marker", ""), CodeSchemaInvalid, fieldOf(numbered+".items.0", "marker")},
@@ -252,6 +260,21 @@ func TestCompositionDocumentRules_Unit(t *testing.T) {
 			t.Errorf("diagram text %q is refused: %v", mermaid, err)
 		}
 	}
+	// RC-FIX-130: a code block saves in each language of Table 4-C and with
+	// null, and the stored bytes hold the member as sent.
+	for _, language := range []any{"powershell", "shell", "kql", "spl", "log", "json", "sql", nil} {
+		document := testFullDeck(t)
+		objectAt(t, document, code)["language"] = language
+		stored, err := admitted(document)
+		if err != nil {
+			t.Errorf("code block with language %v is refused: %v", language, err)
+			continue
+		}
+		member := append([]byte(`"kind":"code","language":`), mustJSON(t, language)...)
+		if !bytes.Contains(stored.canonical, member) {
+			t.Errorf("stored bytes of a code block with language %v do not hold %s", language, member)
+		}
+	}
 	// Positions and reveals that name nothing in the drawing are kept
 	// (REQ-RC-115, REQ-RC-116); so are an empty reveal and a reveal of an
 	// unknown arrow.
@@ -281,7 +304,7 @@ func TestCompositionClosedObjectsNameOmittedMembers_Unit(t *testing.T) {
 		{content + ".0", []string{"kind", "lines"}, true},
 		{content + ".0.lines.0.0", []string{"kind", "text"}, true},
 		{content + ".0.lines.1.2", []string{"kind", "text", "color"}, true},
-		{content + ".1", []string{"kind", "text"}, true},
+		{content + ".1", []string{"kind", "text", "language"}, true},
 		{content + ".2", []string{"kind", "ordered", "items"}, true},
 		{content + ".2.items.0", []string{"marker", "content"}, false},
 		{content + ".2.items.0.content.0", []string{"kind", "text", "color"}, true},

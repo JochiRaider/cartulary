@@ -8644,10 +8644,16 @@
       "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the export start and delete routes change state; the export reads do not."
     },
     {
-      "fingerprint": "687d3c3fd2b0ed90af58b21c2bf4ec65295a05aa21194140f37aebbcc8b59429",
+      "fingerprint": "ec01fc969c32a535d1380d2f8bb645247f1c8f47495b5bed44caeb5fecd589bf",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+      "rationale": "Report builder text form and code language (plan units AL-5 and AL-6; Report Composition §7, Table 7-F1b): the code block of a text block's content, a closed object named by its kind, with the language its text is colored as."
+    },
+    {
+      "fingerprint": "d102dcb99506bf3a1212e2a110f226ac803d543123e9cbf9b278a3a468872e9c",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder code language (plan unit AL-6; Report Composition §4, Table 4-C): the closed list of languages a code block may be colored as."
     },
     {
       "fingerprint": "7a3b420788bf4c997f92076ab660f5190ec2c6378c4bae900fbf420a4063c5a1",

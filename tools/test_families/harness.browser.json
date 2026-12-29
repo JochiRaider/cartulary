@@ -1028,7 +1028,7 @@
       "service_dependencies": [],
       "postgres_isolation": "none",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {

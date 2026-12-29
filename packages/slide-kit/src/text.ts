@@ -5,7 +5,9 @@
 // names from closed sets. Markup, template syntax and addresses therefore
 // always appear as characters.
 
+import { readCode } from "./code-readers.ts";
 import {
+  type CodeLanguage,
   type Color,
   type InlineItem,
   scalarCount,
@@ -71,6 +73,37 @@ function drawInline(
   }
 }
 
+// A code block's text: one text node, or with a language a text node for
+// each stretch of the text, the tokens inside an element named for their
+// kind (REQ-RC-100a). Both draw the same characters in the same order, so a
+// color changes no character and no place.
+function drawCode(
+  document: Document,
+  text: string,
+  language: CodeLanguage | null,
+): HTMLElement {
+  const pre = element(document, "pre");
+  if (language === null) {
+    pre.textContent = text;
+    return pre;
+  }
+  let drawn = 0;
+  const plain = (end: number) => {
+    if (end > drawn)
+      pre.appendChild(document.createTextNode(text.slice(drawn, end)));
+    drawn = end;
+  };
+  readCode(text, language, (start, end, kind) => {
+    plain(start);
+    const colored = element(document, "span", `t-${kind}`);
+    colored.textContent = text.slice(start, end);
+    pre.appendChild(colored);
+    drawn = end;
+  });
+  plain(text.length);
+  return pre;
+}
+
 export function drawText(
   document: Document,
   container: HTMLElement,
@@ -85,9 +118,9 @@ export function drawText(
       });
       container.appendChild(paragraph);
     } else if (node.kind === "code") {
-      const pre = element(document, "pre");
-      pre.textContent = drawnText(node.text);
-      container.appendChild(pre);
+      container.appendChild(
+        drawCode(document, drawnText(node.text), node.language),
+      );
     } else if (node.kind === "list") {
       const list = element(
         document,

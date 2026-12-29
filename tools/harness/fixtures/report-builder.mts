@@ -81,9 +81,9 @@ function inventory(root: string, files: FileRecord[]) {
   if (names.size) throw new Error("Missing builder fixture member: " + names.values().next().value);
 }
 
-//cartulary:reads fixtures/report-builder/v4 contracts/report-composition/fixtures
+//cartulary:reads fixtures/report-builder/v5 contracts/report-composition/fixtures
 export function admitBuilderCorpus(destination: string, repo = checkout) {
-  const root = path.join(repo, "fixtures/report-builder/v4");
+  const root = path.join(repo, "fixtures/report-builder/v5");
   const decks = path.join(repo, "contracts/report-composition/fixtures");
   const { manifest, file } = readManifest(root);
   const files = [file, ...manifest.files];
