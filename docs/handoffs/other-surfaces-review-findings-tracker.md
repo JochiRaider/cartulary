@@ -287,9 +287,14 @@ the main checkout. On "Rebase and check" that commit is replayed onto
 package's three release smokes, the affected rows of `check` and 114 rows
 that only `ci` holds pass (§10.34). On "Yes, amend the commit with the
 record and fast forward main to it" the commit is amended with that
-record, replayed onto `b24ff314d`, and `main` is fast-forwarded to it by
-the step that follows the commit. F-112 and F-113 are recorded and not
-planned. No other gap of the plan is built.
+record, replayed onto `b24ff314d`, and `main` is fast-forwarded to it, as
+`97e2e928b`, at 12:27 UTC on 2026-12-29; the main checkout's pending work
+is kept (§10.34). On "Yes, commit the tracker's record of the fast forward
+and move it to main" the record of that fast-forward is a commit of this
+tracker alone on the same branch, on `97e2e928b`, and `main` is
+fast-forwarded to it by the step that follows the commit. Units OS-37 and
+OS-27 stay uncommitted in the main checkout. F-112 and F-113 are recorded
+and not planned. No other gap of the plan is built.
 
 ## 1. How the walk was done
 
@@ -8596,7 +8601,7 @@ questions put after part C: "Same as commands", to the question that closed
 | WS-27 Account and shell | G-50 to G-52, and G-69 to G-71. | G-41 for G-50. Unit OS-29, which one part of G-71 needed, is adopted. | A redesign of Memberships that loses a recovery state. Its recovery rows run unchanged. | The rows of the six gaps pass. |
 | WS-28 Network Analysis | G-53 to G-55. | D-17 for G-55. | The contract of G-55 has readers the plan did not trace. | The rows of the three gaps pass. |
 | WS-29 The layer's remaining native parts | Reread and rewritten 2026-12-27 (§10.23). Three parts, each its own commit. Part A is built on 2026-12-28 in the session worktree (§10.25) and is one commit on `ws29-part-a`, `63934c67e`, to which `main` was fast-forwarded. Part B is built on 2026-12-28 (§10.26, §10.27), but for the two conflict marks of G-57, and is commit `357f795a2`, landed on `main` by fast-forward on 2026-12-28. Part C is built on 2026-12-28 (§10.28) and was not committed when its record was written. A: G-67, then G-59; no paint changes. B: G-56 and G-57. C: G-72. G-58 is closed unbuilt. | D-27 to D-31 are accepted (§10.4). Before any part this tracker is committed and the session worktree is made. A: nothing else; G-68 is built. B: units OS-34 and OS-35 are adopted, so its menus and disclosures wait for no unit; form A of unit OS-33 is adopted on 2026-12-28 for the labels and legends, after both forms were rendered. C: part B; unit OS-30 is adopted. Before each part the other threads' trackers are read again. | `main` moves under it: 22 commits of other threads in a day, two of those threads working in the Report builder and Network Analysis. C converts 151 fields in four areas, and many goldens differ at once. One refresh each for G-56, G-57 and G-72, after every difference is reviewed. | A: the unit rows of G-67 fail before the change and pass after it; the type lint and the dead-code gate pass. B: no native `fieldset`, no menu outside the layer's part, no suppression of the native-element rule and, with D-29, no native `summary`. C: no native `select` or `textarea` outside the layer and, with D-28, no native `input`. |
-| WS-30 Server and data | G-60 to G-62. G-60 and G-61 are built on 2026-12-28 in the session worktree and not committed (§10.32). G-62 is built the same day on its adopted unit OS-27, in the same worktree (§10.33). On "Commit WS-30" the three gaps are one commit on the branch `ws29-part-a`. On "Rebase and check" it is replayed onto `main`'s tip and rechecked there, with the package's release smokes (§10.34), and the landing on `main` follows the maintainer's word of 2026-12-29. | D-15, D-16, D-20; units OS-26, OS-27 and OS-37. | A change to Recovery made without its specification read. G-62 starts with it. | The server tests of the three gaps pass. |
+| WS-30 Server and data | G-60 to G-62. G-60 and G-61 are built on 2026-12-28 in the session worktree and not committed (§10.32). G-62 is built the same day on its adopted unit OS-27, in the same worktree (§10.33). On "Commit WS-30" the three gaps are one commit on the branch `ws29-part-a`. On "Rebase and check" it is replayed onto `main`'s tip and rechecked there, with the package's release smokes (§10.34), and it is landed on `main` as `97e2e928b` on the maintainer's word of 2026-12-29. | D-15, D-16, D-20; units OS-26, OS-27 and OS-37. | A change to Recovery made without its specification read. G-62 starts with it. | The server tests of the three gaps pass. |
 | WS-31 Wording | G-63. | The gaps that add or remove strings: G-48, G-50, G-52, G-53, and G-69 to G-71. | A string accepted in a table and wrong in its place. The proposal names each string's site and state. | The accepted strings are applied and the rule covers the client. |
 | WS-32 Goldens and the review tool | G-64, G-65. | Units OS-23 and OS-28; D-19. G-64's replacement comes after every workstream that refreshes goldens. | A replace step that weakens the update's guarantee. With no names it behaves as today, and a harness row proves that. | No capture differs from the product in a region; a review lists no error of its own. |
 | WS-33 Validation and handoff | The recipe of §9.32: scans and guards, `make test-slice SUITE=beyond-check`, the reached rows that only `make ci` holds, its operation rows by owner, one `make check`, the strict comparison, the source guides, the handoff record. | Everything above. | Reusing a cached pass for a changed input. The exact cache answers that. | Every gap is done or closed with a reason; the record is written. |
@@ -8749,7 +8754,8 @@ OS-18).
 | 2026-12-28 | "Build G-62". | §10.33. Built on unit OS-27 in the session worktree, not committed: the Database Migrations owner states a database's position; the manifest is the fifth version and records it; the generation is `recovery.migration_position.v6`; a capture at another position publishes nothing; a retained set at another position is passed over by selection and left out of the due list; a restore target at another position is refused before it changes, with `target_migration_position_mismatch`; the package migrates its verification database on every verification (F-114). The package change had a failing run first; the Go checks were written with the build, and each is proved by a run with its change switched off (nine mutants killed; one survived, and its branch was removed as redundant). Lints, source checks, the 1,141 affected rows of `check` and 112 rows that only `ci` holds pass. Not covered: the package's recovery scripts in containers, whose release-only row cannot run on this base; 614 browser rows outside `check`; `make check` and `make ci`. Seven decisions taken in the build are listed for the maintainer. |
 | 2026-12-28 | "Commit WS-30". | G-60 and G-61 (§10.32) and G-62 (§10.33) are one commit on the branch `ws29-part-a`, on `d90c4b65c`, the commit that holds this row: 91 files, namely 57 under `internal/modules`, eight under `internal/app`, four under `internal/testutil`, one of `internal/platform`, three generated Go files, one SQL query file, five of `contracts/recovery` (two of them the manifest's schema and fixture renamed to the fifth version), the package's verification script, the contract generator, the package recovery tool, three files of the release evidence tools, the backend boundary policy, three catalog files, the regenerated render index and this tracker. No specification file and no migration is in it: units OS-37 and OS-27, which it is built on, are applied in the main checkout's working copies and uncommitted there. Before it `go vet` of the two packages the last mutation runs touched is clean and `source-check` `CHECK=generated` and `CHECK=catalog` pass; nothing else was run again, since no source file changed after the checks of §10.33. `make lint-markdown` passes. `main`, at `b9cc20ddd`, is not moved: the maintainer's word covered the commit. A landing replays the commit onto that tip first, where the package's recovery smoke can run. |
 | 2026-12-29 | "Rebase and check". | §10.34. The WS-30 commit is replayed onto `main`'s tip three times, because `main` moved twice during the work: onto `3d0de61d1`, `a09138b64` and `ff8219245`, where it is `c5b2e583b`. The first two conflicted in the generated render index only; `main`'s copy was taken and the index regenerated. Patch ids show the same change on all 91 paths but that index. On the new bases the Go tree type-checks, four lints and three source checks pass, the package's three release smokes pass (rows run by name, not `make release-check`), and on the last base the 1,141 affected rows of `check` and 114 rows that only `ci` holds pass. That settles the package item of §10.33's "Not covered". `main` is not moved; this record is uncommitted in the worktree, and the commit's message still describes the old base. |
-| 2026-12-29 | "Yes, amend the commit with the record and fast forward main to it". | `main` had moved once more, by a tracker of another thread, to `b24ff314d`. The WS-30 commit is amended with §10.34 and with a message that describes it on `main`'s tip, and replayed onto `b24ff314d` without conflict; it is the commit that holds this row. `make source-check CHECK=generated` and `make lint-markdown` pass on it; its tree differs from the tree the rows of §10.34 ran on by two trackers. The fast-forward of `main` follows the commit. It meets two pending entries of the main checkout, `tools/test_families/module.workbook.json` (another session's one line, 1,491 lines from this commit's) and the render index (that file's hash and the digest); both are carried, and the proofs are recorded after the fast-forward. |
+| 2026-12-29 | "Yes, amend the commit with the record and fast forward main to it". | `main` had moved once more, by a tracker of another thread, to `b24ff314d`. The WS-30 commit is amended with §10.34 and with a message that describes it on `main`'s tip, and replayed onto `b24ff314d` without conflict; it is the commit that holds this row. `make source-check CHECK=generated` and `make lint-markdown` pass on it; its tree differs from the tree the rows of §10.34 ran on by two trackers. The fast-forward of `main` follows the commit. It meets two pending entries of the main checkout, `tools/test_families/module.workbook.json` (another session's one line, 1,491 lines from this commit's) and the render index (that file's hash and the digest); both are carried, and the proofs are recorded after the fast-forward. **Done at 12:27 UTC:** `main` is at `97e2e928b`, with 72 pending entries in the main checkout before and after and the proofs in §10.34. |
+| 2026-12-29 | "Yes, commit the tracker's record of the fast forward and move it to main". | `main` had not moved since the fast-forward and the tracker is not pending in the main checkout. The record of the fast-forward (the last subsection of §10.34, with the status paragraph, the WS-30 row and the row above) is a commit of this tracker alone on the branch `ws29-part-a`, on `97e2e928b`; it is the commit that holds this row. `make lint-markdown` passes; nothing else was run, since no other file changed. `main`'s fast-forward to it follows the commit, by the plain script under the workspace lock. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -15566,3 +15572,34 @@ regenerated render index.
   differs from the tree the rows ran on by two trackers. The fast-forward
   of `main` follows this commit, and its proofs are recorded after it.
 - Units OS-37 and OS-27 are still uncommitted in the main checkout.
+
+#### The fast-forward, 2026-12-29
+
+At 12:27 UTC `main` was fast-forwarded in the main checkout from
+`b24ff314d` to `97e2e928b`, the commit that holds §10.34. A script made it
+under the harness's workspace lock; it waited 26 tries, 15 seconds apart,
+while another session's run in the main checkout held the lock.
+
+- The main checkout held 72 pending entries before and after. Two were
+  shared with the commit, and both keep their pending change:
+  - `tools/test_families/module.workbook.json` is the commit's copy with
+    the other session's one pending line (`aggregate_placement`, line
+    9266). The merge was proved both ways before it was written: the
+    pending change sits on the landed copy exactly as it sat on the old
+    head's, and the landed change sits on the pending copy exactly as it
+    sat on the old head's.
+  - The render index is the commit's copy with that file's hash set to
+    the hash of the merged file and `input_digest` recomputed by the
+    generator's formula, four pending lines. The file-hash formula was
+    proved first on the old head's, the pending and the landed copies.
+- After it: `main` is at the commit, nothing is staged, the patch id of
+  all other pending changes is equal before and after, the two files are
+  the merged copies, the catalog file shows the same two pending lines as
+  before, and the other 89 paths of the commit equal the commit's blobs.
+- No Make target ran in the main checkout. Notices went to the three
+  other sessions.
+- This subsection and the sentences that name the fast-forward as done
+  were written after it. On the maintainer's "Yes, commit the tracker's
+  record of the fast forward and move it to main" they are a commit of
+  this tracker alone on the branch, on `97e2e928b`, and `main`'s
+  fast-forward to that commit follows it.
