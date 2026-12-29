@@ -16,11 +16,12 @@ import (
 
 // exerciseMergeLineageRollback shows that a Host's or Identity's merge lineage
 // changes only with the whole change set that changed it (Core 01 REQ-01-108).
-// A merge and its rollback are such change sets: none of their entries
-// reverses alone, whatever else they hold, and a whole-row restore reaches no
-// revision whose lineage differs from the record's current one. Either would
-// detach an entity from its merge while its dependents stay where the merge
-// put them.
+// A merge is such a change set: none of its entries reverses alone, whatever
+// else it holds, and a whole-row restore reaches no revision whose lineage
+// differs from the record's current one. Either would detach an entity from
+// its merge while its dependents stay where the merge put them. The merge's
+// rollback changes lineage too, and a rollback's entries are not reversed at
+// all (Core 01 REQ-01-723): the merge route merges again.
 func exerciseMergeLineageRollback(t *testing.T, harness *appsupport.ServerHarness, login authcookietest.AuthCookies) {
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-merge-lineage-incident",
@@ -141,6 +142,26 @@ SELECT string_agg(coalesce(
 					t.Fatalf("history of %s addresses no entry of %s", recordID, what)
 				}
 			}
+			// requireNotReversed requires that rollback reverses nothing of the
+			// change set on the record: history offers neither a single entry
+			// nor the whole, and the route refuses both as not reversible.
+			requireNotReversed := func(what string, recordID uuid.UUID, changeSetID string) {
+				t.Helper()
+				entries := 0
+				for _, item := range changeSetItems(recordID, changeSetID) {
+					if offers(item, "history_entry") || offers(item, "change_set") {
+						t.Errorf("history offers a rollback of %s: operation=%v actions=%v", what, item["operation"], item["available_rollback_actions"])
+					}
+					if ref, ok := item["history_entry_ref"].(string); ok {
+						entries++
+						requireRefused("a single entry of "+what, recordID, map[string]any{"kind": "history_entry", "history_entry_ref": ref}, "target_not_reversible")
+					}
+				}
+				if entries == 0 {
+					t.Fatalf("history of %s addresses no entry of %s", recordID, what)
+				}
+				requireRefused("the whole of "+what, recordID, map[string]any{"kind": "change_set", "change_set_id": changeSetID}, "target_not_reversible")
+			}
 			requireRestoreWithheld := func(what string, recordID uuid.UUID, revisionNo int) {
 				t.Helper()
 				for _, item := range revisionItems(recordID, revisionNo) {
@@ -195,10 +216,11 @@ SELECT string_agg(coalesce(
 				t.Fatalf("merge rollback left the loser merged into %s", got)
 			}
 
-			// The rollback changed the loser's lineage as the merge did, so its
-			// entries do not reverse alone either.
+			// The rollback changed the loser's lineage as the merge did. Its
+			// entries are a rollback's, which are not reversed alone or as a
+			// whole, and no answer sends the caller from one to the other.
 			for _, recordID := range append([]uuid.UUID{loser}, dependents...) {
-				requireWholeChangeSetOnly("the merge's rollback", recordID, rollbackChangeSetID)
+				requireNotReversed("the merge's rollback", recordID, rollbackChangeSetID)
 			}
 			// Revision 2 of the loser is the merged one. Restoring it would mark
 			// the loser merged while nothing else of the merge is applied.

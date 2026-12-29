@@ -95,6 +95,11 @@ type NonRowProviderContribution struct {
 	HistoryReferences HistoryReferenceProjector
 	HistoryProjector  historycontract.Projector
 	RollbackProvider  rollbackcontract.NonRowTargetProvider
+	// ChangeSetBound declares that a change set which holds a mutation of the
+	// target kind reverses only as a whole: no entry of it, of this kind or
+	// of another, reverses alone (Core 02 REQ-02-265). Most target kinds do
+	// not bind their change sets.
+	ChangeSetBound bool
 }
 
 // HistoryValidator is the pure source-owner admission boundary for retained

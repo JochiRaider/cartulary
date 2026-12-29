@@ -2,57 +2,252 @@ package rollbackprovider
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity/deleterestore"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
+
+// entityRowCase is what the Host and Identity providers differ in: the shape
+// half of the record type's snapshot admission, the text members its restore
+// statement assigns in order, and the members that carry identifier claims.
+type entityRowCase struct {
+	recordType  string
+	admit       SourceAdmission
+	textMembers []string
+	identifiers []string
+	provider    func(SourceAdmission) entityRowProvider
+}
+
+type entityRowProvider interface {
+	rollbackcontract.RowSourceProvider
+	rollbackcontract.ReferenceClosureProvider
+}
+
+func hostRowCase() entityRowCase {
+	return entityRowCase{
+		recordType: "host", admit: deleterestore.ValidateHostSnapshotSource,
+		textMembers: []string{"display_name", "hostname", "aad_device_id", "fqdn", "host_state", "location", "os_platform", "business_owner", "criticality", "containment_status"},
+		identifiers: []string{"aad_device_id", "fqdn", "hostname"},
+		provider:    func(admit SourceAdmission) entityRowProvider { return NewHostProvider(admit) },
+	}
+}
+
+func identityRowCase() entityRowCase {
+	return entityRowCase{
+		recordType: "identity", admit: deleterestore.ValidateIdentitySnapshotSource,
+		textMembers: []string{"display_name", "upn", "email", "sam_account_name", "aad_object_id", "sid", "privilege_level", "mfa_state", "reset_status", "identity_state"},
+		identifiers: []string{"aad_object_id", "sid", "upn", "email", "sam_account_name"},
+		provider:    func(admit SourceAdmission) entityRowProvider { return NewIdentityProvider(admit) },
+	}
+}
+
+// retained returns a retained value of the record whose source holds every
+// member of the row, each text member with a value of its own, after edit
+// has changed it.
+func (c entityRowCase) retained(recordID uuid.UUID, edit func(source map[string]any)) map[string]any {
+	const incidentID, actorID = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"
+	source := map[string]any{
+		"record_id": recordID.String(), "incident_id": incidentID,
+		"entity_origin": "manual", "seed_entity_mention_id": nil, "merged_into_record_id": nil,
+		"row_version": json.Number("3"), "created_at": "2026-11-11T12:00:00Z", "updated_at": "2026-11-11T12:05:00Z",
+		"created_by_user_id": actorID, "updated_by_user_id": actorID,
+	}
+	for _, member := range c.textMembers {
+		source[member] = "retained " + member
+	}
+	source[c.recordType+"_state"] = "canonical"
+	if edit != nil {
+		edit(source)
+	}
+	return map[string]any{
+		"snapshot_schema_id": "cartulary.revisions.snapshot." + c.recordType + ".v1",
+		"record":             map[string]any{"record_id": recordID.String(), "incident_id": incidentID, "record_type": c.recordType},
+		"source":             source,
+	}
+}
 
 func TestHostSourceForRollbackValue(t *testing.T) {
 	t.Parallel()
-	value := map[string]any{"source": map[string]any{
-		"display_name": "Host A",
-		"hostname":     nil,
-		"host_state":   "canonical",
-	}}
-	got, ok := hostSourceForRollbackValue(value)
-	if !ok {
-		t.Fatal("hostSourceForRollbackValue returned ok=false")
+	assertEntityRowProvider(t, hostRowCase())
+}
+
+// assertEntityRowProvider holds a provider to the contract of a retained row:
+// it restores the complete source that admission accepts, whole, and refuses
+// every other value before it reads or writes.
+func assertEntityRowProvider(t *testing.T, c entityRowCase) {
+	t.Helper()
+	t.Run("only an admitted complete source is restorable", func(t *testing.T) { assertEntitySourceAdmission(t, c) })
+	t.Run("restore assigns every member", func(t *testing.T) { assertEntityRestoreWritesWholeRow(t, c) })
+	t.Run("restore refuses before it writes", func(t *testing.T) { assertEntityRestoreRefusals(t, c) })
+	t.Run("reference closure follows the restored state", func(t *testing.T) { assertEntityReferenceClosure(t, c) })
+	t.Run("claims follow the restored identifiers", func(t *testing.T) { assertEntityClaimTuples(t, c) })
+}
+
+func assertEntitySourceAdmission(t *testing.T, c entityRowCase) {
+	t.Helper()
+	recordID := uuid.New()
+	provider := c.provider(c.admit)
+	complete := c.retained(recordID, nil)
+	if err := provider.ValidateRollbackValue(complete); err != nil {
+		t.Fatalf("a complete source is refused: %v", err)
 	}
-	want := map[string]any{"display_name": "Host A", "hostname": nil, "host_state": "canonical"}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("host source = %#v, want %#v", got, want)
-	}
-	if _, ok := hostSourceForRollbackValue(map[string]any{"record_id": "legacy", "display_name": "Legacy"}); ok {
-		t.Fatal("schema-less direct row was accepted")
-	}
-	t.Run("lineage admission", func(t *testing.T) {
-		assertEntityRollbackLineageAdmission(t, NewHostProvider(), "host_state")
-		assertEntityRollbackTextAdmission(t, NewHostProvider(),
-			[]string{"hostname", "aad_device_id", "fqdn"},
-			[]string{"location", "os_platform", "business_owner", "criticality", "containment_status"})
+	nullable := c.retained(recordID, func(source map[string]any) {
+		for _, member := range c.textMembers {
+			if member != "display_name" && member != c.recordType+"_state" {
+				source[member] = nil
+			}
+		}
 	})
-	t.Run("partial source preserves coherent lineage", assertHostRollbackLineageTuple)
-	t.Run("reference closure follows the restored state", func(t *testing.T) {
-		assertEntityReferenceClosure(t, NewHostProvider(), "host_state")
-	})
+	if err := provider.ValidateRollbackValue(nullable); err != nil {
+		t.Fatalf("a complete source with every nullable member null is refused: %v", err)
+	}
+	refuse := func(name string, value map[string]any) {
+		t.Helper()
+		if err := provider.ValidateRollbackValue(value); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+			t.Errorf("%s: error=%v, want not reversible", name, err)
+		}
+	}
+	for member := range complete["source"].(map[string]any) {
+		refuse("a source without "+member, c.retained(recordID, func(source map[string]any) { delete(source, member) }))
+	}
+	refuse("a member the row does not have", c.retained(recordID, func(source map[string]any) { source["unknown"] = "x" }))
+	refuse("a state of the wrong kind", c.retained(recordID, func(source map[string]any) { source[c.recordType+"_state"] = 7 }))
+	for _, invalid := range []any{"", " ", "not-a-uuid", uuid.Nil.String(), 7, false, []any{}, map[string]any{}} {
+		refuse("a merge target that is no record", c.retained(recordID, func(source map[string]any) { source["merged_into_record_id"] = invalid }))
+	}
+	refuse("a value without a record", map[string]any{"source": complete["source"]})
+	refuse("a value without a source", map[string]any{"record": complete["record"]})
+	refuse("a source that is no object", map[string]any{"record": complete["record"], "source": []any{}})
+	refuse("a row outside a retained value", complete["source"].(map[string]any))
+	refuse("no value", nil)
+	// What admission refuses is not restorable, whatever its reason, and a
+	// provider without admission restores nothing.
+	denied := errors.New("admission refused")
+	if err := c.provider(func(_, _ map[string]any) error { return denied }).ValidateRollbackValue(complete); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+		t.Errorf("a value that admission refuses: error=%v, want not reversible", err)
+	}
+	if err := c.provider(nil).ValidateRollbackValue(complete); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+		t.Errorf("a provider without admission: error=%v, want not reversible", err)
+	}
+}
+
+func assertEntityRestoreWritesWholeRow(t *testing.T, c entityRowCase) {
+	t.Helper()
+	first, second, target, actor := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	now := time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC)
+	requests := []rollbackcontract.RestoreRequest{
+		{RecordID: first, ActorUserID: actor, Now: now, NextRowVersion: 7, RetainedValue: c.retained(first, func(source map[string]any) {
+			for _, member := range c.textMembers {
+				if member != "display_name" && member != c.recordType+"_state" {
+					source[member] = nil
+				}
+			}
+		})},
+		{RecordID: second, ActorUserID: actor, Now: now, NextRowVersion: 4, RetainedValue: c.retained(second, func(source map[string]any) {
+			source[c.recordType+"_state"], source["merged_into_record_id"] = "merged", target.String()
+		})},
+	}
+	tx := &entityRowTx{}
+	if err := c.provider(c.admit).RestoreRowsTx(context.Background(), tx, requests); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if tx.reads != 0 || len(tx.writes) != 1 {
+		t.Fatalf("restore made %d reads and %d writes, want one write", tx.reads, len(tx.writes))
+	}
+	// One parameter per column: the record, each text member, the merge
+	// target, and the new version, clock and actor. Nothing says which
+	// members to keep, because none is kept.
+	want := [][]any{{first, second}}
+	for _, member := range c.textMembers {
+		var firstValue any
+		if member == "display_name" {
+			firstValue = "retained display_name"
+		} else if member == c.recordType+"_state" {
+			firstValue = "canonical"
+		}
+		secondValue := any("retained " + member)
+		if member == c.recordType+"_state" {
+			secondValue = "merged"
+		}
+		want = append(want, []any{firstValue, secondValue})
+	}
+	want = append(want, []any{(*uuid.UUID)(nil), &target}, []any{int64(7), int64(4)}, []any{now, now}, []any{actor, actor})
+	got := tx.writes[0]
+	if len(got) != len(want) {
+		t.Fatalf("restore bound %d parameters, want %d", len(got), len(want))
+	}
+	for index := range want {
+		if !reflect.DeepEqual(got[index], want[index]) {
+			t.Errorf("parameter %d = %#v, want %#v", index+1, got[index], want[index])
+		}
+	}
+}
+
+func assertEntityRestoreRefusals(t *testing.T, c entityRowCase) {
+	t.Helper()
+	recordID := uuid.New()
+	writeFailure := errors.New("write failed")
+	request := func(value map[string]any) []rollbackcontract.RestoreRequest {
+		return []rollbackcontract.RestoreRequest{{RecordID: recordID, ActorUserID: uuid.New(), Now: time.Now(), NextRowVersion: 2, RetainedValue: value}}
+	}
+	for _, tc := range []struct {
+		name     string
+		value    map[string]any
+		tag      string
+		writeErr error
+		want     error
+		writes   int
+	}{
+		{"a complete source", c.retained(recordID, nil), "UPDATE 1", nil, nil, 1},
+		{"no source row", c.retained(recordID, nil), "UPDATE 0", nil, rollbackcontract.ErrTargetNotFound, 1},
+		{"write failure", c.retained(recordID, nil), "", writeFailure, writeFailure, 1},
+		{"a source without its state", c.retained(recordID, func(source map[string]any) { delete(source, c.recordType+"_state") }), "UPDATE 1", nil, rollbackcontract.ErrTargetNotReversible, 0},
+		{"a source without its merge target", c.retained(recordID, func(source map[string]any) { delete(source, "merged_into_record_id") }), "UPDATE 1", nil, rollbackcontract.ErrTargetNotReversible, 0},
+		{"a source with one member only", map[string]any{"record": c.retained(recordID, nil)["record"], "source": map[string]any{"display_name": "Preserved"}}, "UPDATE 1", nil, rollbackcontract.ErrTargetNotReversible, 0},
+		{"the source of another record", c.retained(uuid.New(), nil), "UPDATE 1", nil, rollbackcontract.ErrTargetNotReversible, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tx := &entityRowTx{tag: tc.tag, writeErr: tc.writeErr}
+			if err := c.provider(c.admit).RestoreRowsTx(context.Background(), tx, request(tc.value)); !errors.Is(err, tc.want) {
+				t.Fatalf("restore error=%v, want %v", err, tc.want)
+			}
+			if tx.reads != 0 || len(tx.writes) != tc.writes {
+				t.Fatalf("reads=%d writes=%d, want no read and %d writes", tx.reads, len(tx.writes), tc.writes)
+			}
+		})
+	}
+	// One refused request refuses the whole call before anything is written.
+	tx := &entityRowTx{}
+	both := append(request(c.retained(recordID, nil)), request(c.retained(recordID, func(source map[string]any) { delete(source, "display_name") }))...)
+	if err := c.provider(c.admit).RestoreRowsTx(context.Background(), tx, both); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) || len(tx.writes) != 0 {
+		t.Fatalf("a call with one refused request: error=%v writes=%d", err, len(tx.writes))
+	}
 }
 
 // assertEntityReferenceClosure checks that an entity admits no live reference
-// exactly when it is merged once the rollback is applied: by its retained
-// state when the rollback restores one, and by its stored state otherwise.
-func assertEntityReferenceClosure(t *testing.T, provider rollbackcontract.ReferenceClosureProvider, stateKey string) {
+// exactly when it is merged once the rollback is applied: by the state of its
+// retained source when the rollback restores its row, and by its stored state
+// otherwise.
+func assertEntityReferenceClosure(t *testing.T, c entityRowCase) {
 	t.Helper()
-	target := uuid.MustParse("00000000-0000-4000-8000-000000000123")
+	recordID, target := uuid.New(), uuid.MustParse("00000000-0000-4000-8000-000000000123")
+	stateKey := c.recordType + "_state"
 	readFailure := errors.New("state read failed")
-	retained := func(source map[string]any) map[string]any { return map[string]any{"source": source} }
+	merged := c.retained(recordID, func(source map[string]any) {
+		source[stateKey], source["merged_into_record_id"] = "merged", target.String()
+	})
 	for _, tc := range []struct {
 		name     string
 		stored   string
@@ -64,150 +259,140 @@ func assertEntityReferenceClosure(t *testing.T, provider rollbackcontract.Refere
 		{"stored merged, not restored", "merged", nil, nil, true, nil},
 		{"stored canonical, not restored", "canonical", nil, nil, false, nil},
 		{"stored stub, not restored", "stub", nil, nil, false, nil},
-		{"restored out of merged", "merged", retained(map[string]any{stateKey: "canonical", "merged_into_record_id": nil}), nil, false, nil},
-		{"restored into merged", "canonical", retained(map[string]any{stateKey: "merged", "merged_into_record_id": target.String()}), nil, true, nil},
-		{"restore keeps the stored merged state", "merged", retained(map[string]any{"display_name": "Preserved"}), nil, true, nil},
-		{"restore keeps the stored canonical state", "canonical", retained(map[string]any{"display_name": "Preserved"}), nil, false, nil},
-		{"retained value without a source", "canonical", map[string]any{"cells": map[string]any{}}, nil, false, rollbackcontract.ErrTargetNotReversible},
-		{"retained state of the wrong type", "canonical", retained(map[string]any{stateKey: 7}), nil, false, rollbackcontract.ErrTargetNotReversible},
+		{"restored out of merged", "merged", c.retained(recordID, nil), nil, false, nil},
+		{"restored into merged", "canonical", merged, nil, true, nil},
+		{"a retained source without its state", "merged", c.retained(recordID, func(source map[string]any) { delete(source, stateKey) }), nil, false, rollbackcontract.ErrTargetNotReversible},
+		{"a retained source with one member only", "canonical", map[string]any{"record": merged["record"], "source": map[string]any{"display_name": "Preserved"}}, nil, false, rollbackcontract.ErrTargetNotReversible},
+		{"a retained value without a source", "canonical", map[string]any{"cells": map[string]any{}}, nil, false, rollbackcontract.ErrTargetNotReversible},
+		{"a retained state of the wrong kind", "canonical", c.retained(recordID, func(source map[string]any) { source[stateKey] = 7 }), nil, false, rollbackcontract.ErrTargetNotReversible},
 		{"no source row", "", nil, pgx.ErrNoRows, false, nil},
+		{"no source row, restored into merged", "", merged, pgx.ErrNoRows, false, nil},
 		{"read failure", "", nil, readFailure, false, readFailure},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			recordID := uuid.New()
-			tx := &hostLineageTx{state: tc.stored, err: tc.read}
-			closed, err := provider.ClosedToLiveReferencesTx(context.Background(), tx, []rollbackcontract.ReferenceClosureRecord{{RecordID: recordID, RetainedValue: tc.retained}})
+			tx := &entityRowTx{state: tc.stored, readErr: tc.read}
+			closed, err := c.provider(c.admit).ClosedToLiveReferencesTx(context.Background(), tx, []rollbackcontract.ReferenceClosureRecord{{RecordID: recordID, RetainedValue: tc.retained}})
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("closure error=%v, want %v", err, tc.want)
 			}
 			if got := len(closed) == 1 && closed[0] == recordID; got != tc.closed || len(closed) > 1 {
 				t.Fatalf("closed=%v, want closed=%v", closed, tc.closed)
 			}
-			if tx.writes != 0 {
-				t.Fatalf("the closure read wrote %d times", tx.writes)
+			if len(tx.writes) != 0 {
+				t.Fatalf("the closure read wrote %d times", len(tx.writes))
 			}
 		})
 	}
 }
 
-func assertEntityRollbackLineageAdmission(t *testing.T, provider rollbackcontract.RowSourceProvider, stateKey string) {
+// assertEntityClaimTuples checks which identifier claims a record holds once
+// a rollback is applied: those of its retained source when the rollback
+// restores its row, so an identifier the source holds as null is released,
+// and its stored identifiers otherwise.
+func assertEntityClaimTuples(t *testing.T, c entityRowCase) {
 	t.Helper()
-	for _, invalid := range []any{"", " ", "invalid", nil, 7, true} {
-		if err := provider.ValidateRollbackValue(map[string]any{"source": map[string]any{stateKey: invalid}}); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
-			t.Errorf("state %#v: error=%v, want nonreversible", invalid, err)
+	recordID := uuid.New()
+	kept, cleared := c.identifiers[0], c.identifiers[1]
+	storedKept, storedCleared := "Stored-"+kept, "Stored-"+cleared
+	current := map[uuid.UUID]map[string]*string{recordID: {}}
+	for _, identifier := range c.identifiers {
+		current[recordID][identifier] = nil
+	}
+	current[recordID][kept], current[recordID][cleared] = &storedKept, &storedCleared
+	preserved := map[uuid.UUID][]claimTuple{recordID: {{identifierType: kept, normalizedValue: "preserved"}}}
+	retained := c.retained(recordID, func(source map[string]any) {
+		for _, identifier := range c.identifiers {
+			source[identifier] = nil
 		}
-	}
-	for _, invalid := range []any{"", " ", "not-a-uuid", uuid.Nil.String(), 7, false, []any{}, map[string]any{}} {
-		if err := provider.ValidateRollbackValue(map[string]any{"source": map[string]any{"merged_into_record_id": invalid}}); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
-			t.Errorf("merge reference %#v: error=%v, want nonreversible", invalid, err)
+		source[kept] = "Retained-" + kept
+	})
+	tuplesOf := func(record rollbackcontract.IdentifierClaimRestoreRecord) ([]claimTuple, error) {
+		tuples := map[claimTuple]struct{}{}
+		err := addRollbackIdentifierTuples(tuples, c.admit, record, current, preserved)
+		result := make([]claimTuple, 0, len(tuples))
+		for tuple := range tuples {
+			result = append(result, tuple)
 		}
+		slices.SortFunc(result, compareClaimTuples)
+		return result, err
 	}
-	for _, state := range []string{"stub", "canonical", "merged"} {
-		if err := provider.ValidateRollbackValue(map[string]any{"source": map[string]any{stateKey: state}}); err != nil {
-			t.Errorf("valid partial state %q rejected: %v", state, err)
-		}
-	}
-	for _, source := range []map[string]any{
-		{"display_name": "Preserved"},
-		{"merged_into_record_id": nil},
-		{"merged_into_record_id": "00000000-0000-4000-8000-000000000123"},
-	} {
-		if err := provider.ValidateRollbackValue(map[string]any{"source": source}); err != nil {
-			t.Errorf("valid partial source %#v rejected: %v", source, err)
-		}
-	}
-}
-
-// assertEntityRollbackTextAdmission holds a provider to the stored-text rule:
-// a retained text member is restored only if it is what admission stores
-// under the contract of its field.
-func assertEntityRollbackTextAdmission(t *testing.T, provider rollbackcontract.RowSourceProvider, identifiers, annotations []string) {
-	t.Helper()
-	text := func(member string, scalars int) string {
-		if member == "email" {
-			return strings.Repeat("é", scalars-len("@b.test")) + "@b.test"
-		}
-		return strings.Repeat("é", scalars)
-	}
-	bound := func(member string) int {
-		switch {
-		case member == "email":
-			return 320
-		case slices.Contains(annotations, member):
-			return 512
-		default:
-			return 256
-		}
-	}
-	members := append(append([]string{"display_name"}, identifiers...), annotations...)
-	full := map[string]any{}
-	for _, member := range members {
-		full[member] = text(member, bound(member))
-	}
-	if err := provider.ValidateRollbackValue(map[string]any{"source": full}); err != nil {
-		t.Fatalf("every text member at its bound rejected: %v", err)
-	}
-	for _, member := range append(identifiers, annotations...) {
-		if err := provider.ValidateRollbackValue(map[string]any{"source": map[string]any{member: nil}}); err != nil {
-			t.Errorf("absent %s rejected: %v", member, err)
-		}
-	}
-	refuse := func(name string, source map[string]any) {
+	// The expected claim is the production normal form of the value the
+	// record is expected to hold; which value that is, is what is checked.
+	normalized := func(identifierType, raw string) claimTuple {
 		t.Helper()
-		if err := provider.ValidateRollbackValue(map[string]any{"source": source}); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
-			t.Errorf("%s: error=%v, want nonreversible", name, err)
+		value, valid := fieldnorm.NormalizeIdentifier(identifierType, raw)
+		if !valid {
+			t.Fatalf("fixture: %s %q has no normal form", identifierType, raw)
 		}
+		return claimTuple{identifierType: identifierType, normalizedValue: value}
 	}
-	refuse("absent display name", map[string]any{"display_name": nil})
-	for _, member := range members {
-		refuse("empty "+member, map[string]any{member: ""})
-		refuse("non-text "+member, map[string]any{member: 7})
-		refuse("over the bound "+member, map[string]any{member: text(member, bound(member)+1)})
-		refuse("padded "+member, map[string]any{member: " " + text(member, 12)})
-		refuse("decomposed "+member, map[string]any{member: "e\u0301" + text(member, 12)})
-		refuse("control in "+member, map[string]any{member: "a\u0007" + text(member, 12)})
+	sorted := func(tuples ...claimTuple) []claimTuple {
+		slices.SortFunc(tuples, compareClaimTuples)
+		return tuples
 	}
-	for _, member := range identifiers {
-		refuse("format character in "+member, map[string]any{member: "ws\u200d" + text(member, 12)})
+	got, err := tuplesOf(rollbackcontract.IdentifierClaimRestoreRecord{RecordID: recordID})
+	if want := sorted(normalized(kept, storedKept), normalized(cleared, storedCleared), preserved[recordID][0]); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("a record that is not restored claims %v (error=%v), want its stored identifiers %v", got, err, want)
+	}
+	got, err = tuplesOf(rollbackcontract.IdentifierClaimRestoreRecord{RecordID: recordID, RetainedValue: retained})
+	if want := sorted(normalized(kept, "Retained-"+kept), preserved[recordID][0]); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("a restored record claims %v (error=%v), want its retained identifiers %v", got, err, want)
+	}
+	sparse := c.retained(recordID, func(source map[string]any) { delete(source, cleared) })
+	if got, err := tuplesOf(rollbackcontract.IdentifierClaimRestoreRecord{RecordID: recordID, RetainedValue: sparse}); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) || len(got) != 0 {
+		t.Fatalf("a retained source without %s: tuples=%v error=%v, want not reversible", cleared, got, err)
+	}
+	if _, err := tuplesOf(rollbackcontract.IdentifierClaimRestoreRecord{RecordID: uuid.New(), RetainedValue: retained}); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("a record without a source row: error=%v, want no rows", err)
 	}
 }
 
-// hostLineageTx answers the restore's one lineage read with the configured
-// state and merge target for the requested record, no row when err is
-// pgx.ErrNoRows, or err, and counts writes.
-type hostLineageTx struct {
+// entityRowTx answers the state read of a reference closure with the
+// configured state for the requested record, no row when readErr is
+// pgx.ErrNoRows, or readErr; and it keeps the parameters of every write,
+// which it answers with tag or writeErr.
+type entityRowTx struct {
 	pgx.Tx
-	state  string
-	target *uuid.UUID
-	err    error
-	writes int
+	state    string
+	readErr  error
+	tag      string
+	writeErr error
+	reads    int
+	writes   [][]any
 }
 
-func (tx *hostLineageTx) Query(_ context.Context, _ string, args ...any) (pgx.Rows, error) {
-	if tx.err != nil && !errors.Is(tx.err, pgx.ErrNoRows) {
-		return nil, tx.err
+func (tx *entityRowTx) Query(_ context.Context, _ string, args ...any) (pgx.Rows, error) {
+	tx.reads++
+	if tx.readErr != nil && !errors.Is(tx.readErr, pgx.ErrNoRows) {
+		return nil, tx.readErr
 	}
-	rows := &hostLineageRows{state: tx.state, target: tx.target}
-	if tx.err == nil {
+	rows := &entityStateRows{state: tx.state}
+	if tx.readErr == nil {
 		rows.recordID, rows.remaining = args[0].([]uuid.UUID)[0], 1
 	}
 	return rows, nil
 }
 
-func (tx *hostLineageTx) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
-	tx.writes++
-	return pgconn.NewCommandTag("UPDATE 1"), nil
+func (tx *entityRowTx) Exec(_ context.Context, _ string, args ...any) (pgconn.CommandTag, error) {
+	tx.writes = append(tx.writes, args)
+	if tx.writeErr != nil {
+		return pgconn.CommandTag{}, tx.writeErr
+	}
+	tag := tx.tag
+	if tag == "" {
+		tag = fmt.Sprintf("UPDATE %d", len(args[0].([]any)))
+	}
+	return pgconn.NewCommandTag(tag), nil
 }
 
-type hostLineageRows struct {
+type entityStateRows struct {
 	pgx.Rows
 	recordID  uuid.UUID
 	state     string
-	target    *uuid.UUID
 	remaining int
 }
 
-func (rows *hostLineageRows) Next() bool {
+func (rows *entityStateRows) Next() bool {
 	if rows.remaining == 0 {
 		return false
 	}
@@ -215,46 +400,10 @@ func (rows *hostLineageRows) Next() bool {
 	return true
 }
 
-func (rows *hostLineageRows) Scan(dest ...any) error {
-	*dest[0].(*uuid.UUID), *dest[1].(*string), *dest[2].(**uuid.UUID) = rows.recordID, rows.state, rows.target
+func (rows *entityStateRows) Scan(dest ...any) error {
+	*dest[0].(*uuid.UUID), *dest[1].(*string) = rows.recordID, rows.state
 	return nil
 }
 
-func (rows *hostLineageRows) Close()     {}
-func (rows *hostLineageRows) Err() error { return nil }
-
-func assertHostRollbackLineageTuple(t *testing.T) {
-	target := uuid.MustParse("00000000-0000-4000-8000-000000000123")
-	readFailure := errors.New("lineage read failed")
-	for _, tc := range []struct {
-		name   string
-		state  string
-		target *uuid.UUID
-		source map[string]any
-		read   error
-		want   error
-	}{
-		{"missing merge target", "canonical", nil, map[string]any{"host_state": "merged"}, nil, rollbackcontract.ErrTargetNotReversible},
-		{"cleared merge target", "merged", &target, map[string]any{"merged_into_record_id": nil}, nil, rollbackcontract.ErrTargetNotReversible},
-		{"restored canonical", "merged", &target, map[string]any{"host_state": "canonical", "merged_into_record_id": nil}, nil, nil},
-		{"restored merged", "canonical", nil, map[string]any{"host_state": "merged", "merged_into_record_id": target.String()}, nil, nil},
-		{"omitted lineage", "merged", &target, map[string]any{"display_name": "Preserved"}, nil, nil},
-		{"missing source", "", nil, map[string]any{"display_name": "Preserved"}, pgx.ErrNoRows, rollbackcontract.ErrTargetNotFound},
-		{"read failure", "", nil, map[string]any{"display_name": "Preserved"}, readFailure, readFailure},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			tx := &hostLineageTx{state: tc.state, target: tc.target, err: tc.read}
-			err := NewHostProvider().RestoreRowsTx(context.Background(), tx, []rollbackcontract.RestoreRequest{{RecordID: uuid.New(), RetainedValue: map[string]any{"source": tc.source}}})
-			if !errors.Is(err, tc.want) {
-				t.Fatalf("restore error=%v, want %v", err, tc.want)
-			}
-			wantWrites := 0
-			if tc.want == nil {
-				wantWrites = 1
-			}
-			if tx.writes != wantWrites {
-				t.Fatalf("writes=%d, want %d", tx.writes, wantWrites)
-			}
-		})
-	}
-}
+func (rows *entityStateRows) Close()     {}
+func (rows *entityStateRows) Err() error { return nil }

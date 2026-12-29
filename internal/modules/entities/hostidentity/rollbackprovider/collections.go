@@ -116,10 +116,7 @@ func prepareCollectionTargetsTx(ctx context.Context, tx pgx.Tx, targets []rollba
 			continue
 		}
 		prepared[index].identity = identity
-		prepared[index].descriptor = rollbackcontract.TargetDescriptor{
-			AffectedRecordIDs:      []uuid.UUID{identity.recordID},
-			RequiresWholeChangeSet: true,
-		}
+		prepared[index].descriptor = rollbackcontract.TargetDescriptor{AffectedRecordIDs: []uuid.UUID{identity.recordID}}
 		if target.IncidentID != identity.incidentID {
 			prepared[index].err = rollbackcontract.ErrTargetNotFound
 			continue

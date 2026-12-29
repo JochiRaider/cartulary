@@ -3045,7 +3045,7 @@ timestamps or UUIDs; adoption requires empty history state.
 ### 15.2 Mutation-entry unit
 
 **REQ-02-214**
-Each committed action MUST also create one or more reversible mutation entries.
+Each committed action MUST also create one or more mutation entries.
 Profiles: base
 Verified by: AC-215..AC-217, AC-412, AC-474
 
@@ -3357,7 +3357,12 @@ association meaning, companion selection, revalidation, inverse planning, and
 inverse application. Generic Revisions code may branch only on `row` versus
 `non_row`; it MUST NOT contain a target-kind/source-type switch, target-to-
 relation map, source JSON-key predicate, global provider registry, dynamic SQL,
-or legacy fallback.
+or legacy fallback. A source-owner contribution MAY declare, as data, the
+members of its row `source` whose change makes a change set reverse only as a
+whole, and that a change set holding a mutation of its non-row target kind
+reverses only as a whole. Revisions compares a declared member by its declared
+name and gives the name no meaning; that comparison is not a source JSON-key
+predicate of Revisions.
 
 Every non-row target contribution MUST also supply a non-nil pure retained
 reference projector, independently of its full-value history validator and
@@ -3697,9 +3702,9 @@ Profiles: base
 Verified by: AC-474
 
 **REQ-02-275**
-A change set is reversible unless it holds a row mutation with no retained before value, such as a record creation, which rollback refuses with `target_not_reversible`, or a mutation of a target kind that no rollback provider owns. Reversibility is decided from the change set's mutations; no class is stored. A change set that holds a creation keeps only its producer's own limits. A change set's affected records are the records whose history its mutations name.
+A change set is reversible unless it holds a mutation of one of these four kinds, each of which rollback refuses with `target_not_reversible`: a row mutation with no retained before value, such as a record creation; a mutation of a target kind that no rollback provider owns; a mutation that a rollback request appended, whichever target kind the request had; or a mutation that the delete or the restore of a record appended (Core 01 REQ-01-078). Reversibility is decided from the change set's mutations; no class is stored. A change set that holds a creation keeps only its producer's own limits. A change set's affected records are the records whose history its mutations name.
 Profiles: base
-Verified by: AC-668..AC-669
+Verified by: AC-668..AC-669, AC-705
 
 **REQ-02-276**
 Whole-change-set rollback of a reversible change set of at most 500 records whose rows it changes, 1,500 affected records and 3,000 mutations MUST meet AC-011, whatever order its producer appended its mutations in. This interactive envelope holds every change set one analyst gesture produces within its admission limits: a Timeline explicit bulk mutation or clipboard paste of at most 500 targets with one collection action per cell (REQ-01-672, REQ-03-147), a Host or Identity clipboard paste of at most 500 rows (REQ-03-147), and a single-record patch. No producer refuses a change set because it falls outside the envelope.

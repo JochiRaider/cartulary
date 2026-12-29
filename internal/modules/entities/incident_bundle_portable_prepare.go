@@ -2,7 +2,10 @@ package entities
 
 import (
 	"context"
+	"errors"
+	"math"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -14,11 +17,11 @@ import (
 func prepareEntityImport(ctx context.Context, bundle incidentportability.MemberReader, importContext sourceport.ImportContext) (preparedEntityImport, error) {
 	prepared := preparedEntityImport{binding: entityPortableBinding{operationID: importContext.OperationID, incidentID: importContext.IncidentID, bundleVersion: importContext.BundleVersion}}
 	if bundle == nil || importContext.OperationID == "" || importContext.IncidentID == uuid.Nil || importContext.ActorUserID == uuid.Nil || importContext.BundleVersion != 8 {
-		return preparedEntityImport{}, entitySourceFailure(entitySourceIdentity)
+		return preparedEntityImport{}, sourceport.ErrPreparedBinding
 	}
 	members, err := sourceport.PrepareMembers(ctx, entitySourceDescriptor(), bundle, importContext.BundleVersion)
 	if err != nil {
-		return preparedEntityImport{}, entitySourceFailure(entitySourceIdentity)
+		return preparedEntityImport{}, entityMemberFailure(ctx, bundle, err)
 	}
 	prepared.members = members
 	var failures entityFailureAccumulator
@@ -41,7 +44,7 @@ func prepareEntityImport(ctx context.Context, bundle incidentportability.MemberR
 			return nil
 		})
 		if err != nil {
-			return preparedEntityImport{}, entitySourceFailure(entitySourceIdentity)
+			return preparedEntityImport{}, entityStreamFailure(err)
 		}
 	}
 	if err := failures.err(); err != nil {
@@ -55,9 +58,37 @@ func prepareEntityImport(ctx context.Context, bundle incidentportability.MemberR
 	return prepared, nil
 }
 
+// entityMemberFailure decides what a refusal of the shared member pass means.
+// That pass stops at the first identity defect, and Core 01 REQ-01-666 has
+// Prepare decode all five files before the precedence order applies, so an
+// identity defect stands only when every file decodes. A pass that succeeds
+// has decoded every row, and an admitted bundle is read no further for this.
+func entityMemberFailure(ctx context.Context, bundle incidentportability.MemberReader, cause error) error {
+	var declared *sourceport.Failure
+	if !errors.As(cause, &declared) {
+		return entityStreamFailure(cause)
+	}
+	for _, path := range entitySourceDescriptor().Paths {
+		if err := incidentportability.WalkPath(ctx, bundle, path.LogicalPath, func(map[string]any) error { return nil }); err != nil {
+			return entityStreamFailure(err)
+		}
+	}
+	return cause
+}
+
+// entityStreamFailure names the invariant of a row that strict decoding
+// refuses. Any other error of a read keeps its cause.
+func entityStreamFailure(err error) error {
+	var malformed *incidentportability.StrictNDJSONDecodeError
+	if errors.As(err, &malformed) {
+		return entitySourceFailure(entityRowShape)
+	}
+	return err
+}
+
 func walkEntitySource[T any](ctx context.Context, prepared preparedEntityImport, input sourceport.ImportContext, path string, parse func(map[string]any, sourceport.ImportContext) (T, []entityFailureCandidate), visit func(T) error) error {
 	if !prepared.binding.matches(input) || prepared.members == nil {
-		return entitySourceFailure(entitySourceIdentity)
+		return sourceport.ErrPreparedBinding
 	}
 	return incidentportability.WalkPath(ctx, prepared.members, path, func(raw map[string]any) error {
 		row, failures := parse(raw, input)
@@ -102,299 +133,224 @@ func (p preparedEntityImport) aliases(ctx context.Context, input sourceport.Impo
 	return readEntityRows(ctx, p, input, p.aliasRows, aliasCodec{}, visit)
 }
 
+// Each row parser reports the first defect of its row in the precedence order
+// of Core 01 REQ-01-666, so a row with several defects answers the lowest
+// precedence number. The shape pass comes first and types every member; the
+// checks after it read typed values and concern their meaning only.
+
+// portableEntityRecord holds the members a Host row and an Identity row share.
+type portableEntityRecord struct {
+	recordID, incidentID              uuid.UUID
+	displayName, origin, state        string
+	seedMentionID, mergedIntoRecordID *uuid.UUID
+	rowVersion                        int64
+	createdAt, updatedAt              time.Time
+	createdByID, updatedByID          uuid.UUID
+}
+
+// preparePortableRecord admits the members a Host row and an Identity row
+// share and stores the record type's nullable text members through texts. It
+// returns the row's identity and the invariant of its defect, empty for none.
+func preparePortableRecord(path entityPortablePath, recordType string, raw map[string]any, importContext sourceport.ImportContext, texts map[string]**string) (portableEntityRecord, string, string) {
+	shaped, identity, defect := path.shape(raw)
+	if defect != "" {
+		return portableEntityRecord{}, identity, defect
+	}
+	record := portableEntityRecord{
+		recordID: entityMember[uuid.UUID](shaped, "record_id"), incidentID: entityMember[uuid.UUID](shaped, "incident_id"),
+		origin: entityMember[string](shaped, "entity_origin"), state: entityMember[string](shaped, recordType+"_state"),
+		seedMentionID:      entityOptionalMember[uuid.UUID](shaped, "seed_entity_mention_id"),
+		mergedIntoRecordID: entityOptionalMember[uuid.UUID](shaped, "merged_into_record_id"),
+		rowVersion:         entityMember[int64](shaped, "row_version"),
+		createdAt:          entityMember[time.Time](shaped, "created_at"), updatedAt: entityMember[time.Time](shaped, "updated_at"),
+		createdByID: entityMember[uuid.UUID](shaped, "created_by_user_id"), updatedByID: entityMember[uuid.UUID](shaped, "updated_by_user_id"),
+	}
+	if !entityOriginAllowed(record.origin) {
+		return record, identity, entityRowShape
+	}
+	// A text member is admitted only as the text its field's string contract
+	// stores; import repairs nothing.
+	displayName := entityOptionalMember[string](shaped, "display_name")
+	if !entityFieldTextStored(recordType, "display_name", displayName, false) {
+		return record, identity, entityTextStored
+	}
+	record.displayName = *displayName
+	for member, destination := range texts {
+		text := entityOptionalMember[string](shaped, member)
+		if !entityFieldTextStored(recordType, member, text, true) {
+			return record, identity, entityTextStored
+		}
+		*destination = text
+	}
+	switch {
+	case record.incidentID != importContext.IncidentID || record.rowVersion < 1 || record.updatedAt.Before(record.createdAt):
+		return record, identity, entityEnvelopeTypeScope
+	case !entityStateAllowed(record.state) || (record.state == "merged") != (record.mergedIntoRecordID != nil) ||
+		(record.mergedIntoRecordID != nil && *record.mergedIntoRecordID == record.recordID):
+		return record, identity, entityResolutionMerge
+	case !entityActorsAdmitted(importContext, record.createdByID, record.updatedByID):
+		return record, identity, entityAttribution
+	}
+	return record, identity, ""
+}
+
 func preparePortableHost(raw map[string]any, importContext sourceport.ImportContext) (portableHostRow, []entityFailureCandidate) {
-	identity := entityStableIdentity(raw["record_id"])
-	fail := func(invariant string) (portableHostRow, []entityFailureCandidate) {
-		return portableHostRow{}, []entityFailureCandidate{entityFailure(invariant, hostsBundlePath, identity, raw)}
-	}
-	if !exactEntityPortableMembers(raw, hostPortableMembers) {
-		return fail(entitySourceIdentity)
-	}
 	row := portableHostRow{}
-	var ok bool
-	if row.RecordID, ok = entityCanonicalUUID(raw["record_id"]); !ok {
-		return fail(entitySourceIdentity)
-	}
-	identity = row.RecordID.String()
-	if row.IncidentID, ok = entityCanonicalUUID(raw["incident_id"]); !ok || row.IncidentID != importContext.IncidentID {
-		return fail(entityEnvelopeTypeScope)
-	}
-	if row.DisplayName, ok = entityFieldText("host", "display_name", raw["display_name"]); !ok {
-		return fail(entitySourceIdentity)
-	}
-	for member, destination := range map[string]**string{
+	record, identity, defect := preparePortableRecord(hostPortablePath, "host", raw, importContext, map[string]**string{
 		"hostname": &row.Hostname, "aad_device_id": &row.AADDeviceID, "fqdn": &row.FQDN,
 		"location": &row.Location, "os_platform": &row.OSPlatform, "business_owner": &row.BusinessOwner,
 		"criticality": &row.Criticality, "containment_status": &row.ContainmentStatus,
-	} {
-		if *destination, ok = entityNullableFieldText("host", member, raw[member]); !ok {
-			return fail(entitySourceIdentity)
-		}
+	})
+	if defect != "" {
+		return portableHostRow{}, []entityFailureCandidate{entityFailure(defect, hostsBundlePath, identity, raw)}
 	}
-	if row.EntityOrigin, ok = entityPortableText(raw["entity_origin"]); !ok || !entityOriginAllowed(row.EntityOrigin) {
-		return fail(entitySourceIdentity)
-	}
-	if row.SeedMentionID, ok = entityNullableUUID(raw["seed_entity_mention_id"]); !ok {
-		return fail(entitySourceIdentity)
-	}
-	if row.State, ok = entityPortableText(raw["host_state"]); !ok || !entityStateAllowed(row.State) {
-		return fail(entityResolutionMerge)
-	}
-	if row.MergedIntoRecordID, ok = entityNullableUUID(raw["merged_into_record_id"]); !ok ||
-		(row.State == "merged") != (row.MergedIntoRecordID != nil) ||
-		(row.MergedIntoRecordID != nil && *row.MergedIntoRecordID == row.RecordID) {
-		return fail(entityResolutionMerge)
-	}
-	if row.RowVersion, ok = entityCanonicalInteger(raw["row_version"]); !ok || row.RowVersion < 1 {
-		return fail(entityEnvelopeTypeScope)
-	}
-	if row.CreatedAt, ok = entityCanonicalTimestamp(raw["created_at"]); !ok {
-		return fail(entityEnvelopeTypeScope)
-	}
-	if row.UpdatedAt, ok = entityCanonicalTimestamp(raw["updated_at"]); !ok || row.UpdatedAt.Before(row.CreatedAt) {
-		return fail(entityEnvelopeTypeScope)
-	}
-	if row.PortableCreatedByID, ok = entityAdmittedActor(raw["created_by_user_id"], importContext); !ok {
-		return fail(entityEnvelopeTypeScope)
-	}
-	if row.PortableUpdatedByID, ok = entityAdmittedActor(raw["updated_by_user_id"], importContext); !ok {
-		return fail(entityEnvelopeTypeScope)
-	}
+	row.RecordID, row.IncidentID, row.DisplayName, row.EntityOrigin = record.recordID, record.incidentID, record.displayName, record.origin
+	row.SeedMentionID, row.State, row.MergedIntoRecordID = record.seedMentionID, record.state, record.mergedIntoRecordID
+	row.RowVersion, row.CreatedAt, row.UpdatedAt = record.rowVersion, record.createdAt, record.updatedAt
+	row.PortableCreatedByID, row.PortableUpdatedByID = record.createdByID, record.updatedByID
 	row.RuntimeCreatedByID, row.RuntimeUpdatedByID = importContext.ActorUserID, importContext.ActorUserID
 	return row, nil
 }
 
 func preparePortableIdentity(raw map[string]any, importContext sourceport.ImportContext) (portableIdentityRow, []entityFailureCandidate) {
-	identity := entityStableIdentity(raw["record_id"])
-	fail := func(invariant string) (portableIdentityRow, []entityFailureCandidate) {
-		return portableIdentityRow{}, []entityFailureCandidate{entityFailure(invariant, identitiesBundlePath, identity, raw)}
-	}
-	if !exactEntityPortableMembers(raw, identityPortableMembers) {
-		return fail(entitySourceIdentity)
-	}
 	row := portableIdentityRow{}
-	var ok bool
-	if row.RecordID, ok = entityCanonicalUUID(raw["record_id"]); !ok {
-		return fail(entitySourceIdentity)
-	}
-	identity = row.RecordID.String()
-	if row.IncidentID, ok = entityCanonicalUUID(raw["incident_id"]); !ok || row.IncidentID != importContext.IncidentID {
-		return fail(entityEnvelopeTypeScope)
-	}
-	if row.DisplayName, ok = entityFieldText("identity", "display_name", raw["display_name"]); !ok {
-		return fail(entitySourceIdentity)
-	}
-	for member, destination := range map[string]**string{
+	record, identity, defect := preparePortableRecord(identityPortablePath, "identity", raw, importContext, map[string]**string{
 		"upn": &row.UPN, "email": &row.Email, "sam_account_name": &row.SAMAccountName,
 		"aad_object_id": &row.AADObjectID, "sid": &row.SID, "privilege_level": &row.PrivilegeLevel,
 		"mfa_state": &row.MFAState, "reset_status": &row.ResetStatus,
-	} {
-		if *destination, ok = entityNullableFieldText("identity", member, raw[member]); !ok {
-			return fail(entitySourceIdentity)
-		}
+	})
+	if defect != "" {
+		return portableIdentityRow{}, []entityFailureCandidate{entityFailure(defect, identitiesBundlePath, identity, raw)}
 	}
-	if row.EntityOrigin, ok = entityPortableText(raw["entity_origin"]); !ok || !entityOriginAllowed(row.EntityOrigin) {
-		return fail(entitySourceIdentity)
-	}
-	if row.SeedMentionID, ok = entityNullableUUID(raw["seed_entity_mention_id"]); !ok {
-		return fail(entitySourceIdentity)
-	}
-	if row.State, ok = entityPortableText(raw["identity_state"]); !ok || !entityStateAllowed(row.State) {
-		return fail(entityResolutionMerge)
-	}
-	if row.MergedIntoRecordID, ok = entityNullableUUID(raw["merged_into_record_id"]); !ok ||
-		(row.State == "merged") != (row.MergedIntoRecordID != nil) ||
-		(row.MergedIntoRecordID != nil && *row.MergedIntoRecordID == row.RecordID) {
-		return fail(entityResolutionMerge)
-	}
-	if row.RowVersion, ok = entityCanonicalInteger(raw["row_version"]); !ok || row.RowVersion < 1 {
-		return fail(entityEnvelopeTypeScope)
-	}
-	if row.CreatedAt, ok = entityCanonicalTimestamp(raw["created_at"]); !ok {
-		return fail(entityEnvelopeTypeScope)
-	}
-	if row.UpdatedAt, ok = entityCanonicalTimestamp(raw["updated_at"]); !ok || row.UpdatedAt.Before(row.CreatedAt) {
-		return fail(entityEnvelopeTypeScope)
-	}
-	if row.PortableCreatedByID, ok = entityAdmittedActor(raw["created_by_user_id"], importContext); !ok {
-		return fail(entityEnvelopeTypeScope)
-	}
-	if row.PortableUpdatedByID, ok = entityAdmittedActor(raw["updated_by_user_id"], importContext); !ok {
-		return fail(entityEnvelopeTypeScope)
-	}
+	row.RecordID, row.IncidentID, row.DisplayName, row.EntityOrigin = record.recordID, record.incidentID, record.displayName, record.origin
+	row.SeedMentionID, row.State, row.MergedIntoRecordID = record.seedMentionID, record.state, record.mergedIntoRecordID
+	row.RowVersion, row.CreatedAt, row.UpdatedAt = record.rowVersion, record.createdAt, record.updatedAt
+	row.PortableCreatedByID, row.PortableUpdatedByID = record.createdByID, record.updatedByID
 	row.RuntimeCreatedByID, row.RuntimeUpdatedByID = importContext.ActorUserID, importContext.ActorUserID
 	return row, nil
 }
 
 func preparePortableMention(raw map[string]any, importContext sourceport.ImportContext) (portableMentionRow, []entityFailureCandidate) {
-	identity := entityStableIdentity(raw["entity_mention_id"])
+	shaped, identity, defect := mentionPortablePath.shape(raw)
 	fail := func(invariant string) (portableMentionRow, []entityFailureCandidate) {
 		return portableMentionRow{}, []entityFailureCandidate{entityFailure(invariant, entityMentionsBundlePath, identity, raw)}
 	}
-	if !exactEntityPortableMembers(raw, mentionPortableMembers) {
-		return fail(entitySourceIdentity)
+	if defect != "" {
+		return fail(defect)
 	}
-	row := portableMentionRow{}
-	var ok bool
-	if row.MentionID, ok = entityCanonicalUUID(raw["entity_mention_id"]); !ok {
-		return fail(entitySourceIdentity)
+	row := portableMentionRow{
+		MentionID: entityMember[uuid.UUID](shaped, "entity_mention_id"), SourceRecordID: entityMember[uuid.UUID](shaped, "source_record_id"),
+		EntityType: entityMember[string](shaped, "entity_type"), SourceFieldKey: entityMember[string](shaped, "source_field_key"),
+		OriginKind: entityMember[string](shaped, "origin_kind"), OriginLocator: entityMember[string](shaped, "origin_locator"),
+		RawText: entityMember[string](shaped, "raw_text"), NormalizedText: entityMember[string](shaped, "normalized_text"),
+		ResolutionStatus: entityMember[string](shaped, "resolution_status"), RowVersion: entityMember[int64](shaped, "row_version"),
+		PortableCreatedByID: entityMember[uuid.UUID](shaped, "created_by_user_id"), RuntimeCreatedByID: importContext.ActorUserID,
+		CreatedAt:            entityMember[time.Time](shaped, "created_at"),
+		ResolvedRecordID:     entityOptionalMember[uuid.UUID](shaped, "resolved_record_id"),
+		PortableResolvedByID: entityOptionalMember[uuid.UUID](shaped, "resolved_by_user_id"),
+		ResolvedAt:           entityOptionalMember[time.Time](shaped, "resolved_at"),
+		ResolutionMethod:     entityOptionalMember[string](shaped, "resolution_method"),
 	}
-	identity = row.MentionID.String()
-	if row.SourceRecordID, ok = entityCanonicalUUID(raw["source_record_id"]); !ok {
-		return fail(entityMentionsObserved)
-	}
-	for source, destination := range map[string]*string{
-		"entity_type": &row.EntityType, "source_field_key": &row.SourceFieldKey, "origin_kind": &row.OriginKind,
-		"origin_locator": &row.OriginLocator, "raw_text": &row.RawText, "normalized_text": &row.NormalizedText,
-		"resolution_status": &row.ResolutionStatus,
-	} {
-		if *destination, ok = entityPortableText(raw[source]); !ok {
-			return fail(entityMentionsObserved)
-		}
-	}
+	ordinal := entityMember[int64](shaped, "ordinal")
 	if !entityTypeAllowed(row.EntityType) || !mentionOriginAllowed(row.OriginKind) || !resolutionStatusAllowed(row.ResolutionStatus) ||
-		strings.TrimSpace(row.SourceFieldKey) == "" || strings.TrimSpace(row.OriginLocator) == "" ||
-		strings.TrimSpace(row.RawText) == "" || strings.TrimSpace(row.NormalizedText) == "" {
-		return fail(entityMentionsObserved)
-	}
-	if row.RowVersion, ok = entityCanonicalInteger(raw["row_version"]); !ok || row.RowVersion < 1 {
-		return fail(entityMentionsObserved)
-	}
-	ordinal, ok := entityCanonicalInteger(raw["ordinal"])
-	if !ok || ordinal < 1 || ordinal > int64(^uint32(0)>>1) {
+		!entityObservedText(row.SourceFieldKey) || !entityObservedText(row.OriginLocator) ||
+		!entityObservedText(row.RawText) || !entityObservedText(row.NormalizedText) ||
+		row.RowVersion < 1 || ordinal < 1 || ordinal > math.MaxInt32 {
 		return fail(entityMentionsObserved)
 	}
 	row.Ordinal = int32(ordinal)
-	if row.PortableCreatedByID, ok = entityAdmittedActor(raw["created_by_user_id"], importContext); !ok {
-		return fail(entityMentionsObserved)
-	}
-	row.RuntimeCreatedByID = importContext.ActorUserID
-	if row.CreatedAt, ok = entityCanonicalTimestamp(raw["created_at"]); !ok {
-		return fail(entityMentionsObserved)
-	}
-	if row.ResolvedRecordID, ok = entityNullableUUID(raw["resolved_record_id"]); !ok {
+	if (row.ResolutionMethod != nil && !entityStorableText(*row.ResolutionMethod)) || !mentionResolutionTupleValid(row) {
 		return fail(entityResolutionMerge)
 	}
-	if row.PortableResolvedByID, ok = entityNullableAdmittedActor(raw["resolved_by_user_id"], importContext); !ok {
-		return fail(entityResolutionMerge)
+	if !entityActorsAdmitted(importContext, row.PortableCreatedByID) ||
+		(row.PortableResolvedByID != nil && !entityActorsAdmitted(importContext, *row.PortableResolvedByID)) {
+		return fail(entityAttribution)
 	}
 	row.RuntimeResolvedByID = entityRuntimeActorPointer(row.PortableResolvedByID, importContext.ActorUserID)
-	if row.ResolvedAt, ok = entityNullableTimestamp(raw["resolved_at"]); !ok {
-		return fail(entityResolutionMerge)
-	}
-	if row.ResolutionMethod, ok = entityNullableText(raw["resolution_method"]); !ok {
-		return fail(entityResolutionMerge)
-	}
-	if !mentionResolutionTupleValid(row) {
-		return fail(entityResolutionMerge)
-	}
 	return row, nil
 }
 
 func preparePortablePreserved(raw map[string]any, importContext sourceport.ImportContext) (portablePreservedIdentifierRow, []entityFailureCandidate) {
-	identity := entityStableIdentity(raw["entity_preserved_identifier_id"])
+	shaped, identity, defect := preservedPortablePath.shape(raw)
 	fail := func(invariant string) (portablePreservedIdentifierRow, []entityFailureCandidate) {
 		return portablePreservedIdentifierRow{}, []entityFailureCandidate{entityFailure(invariant, preservedIDsBundlePath, identity, raw)}
 	}
-	if !exactEntityPortableMembers(raw, preservedPortableMembers) {
-		return fail(entitySourceIdentity)
+	if defect != "" {
+		return fail(defect)
 	}
-	row := portablePreservedIdentifierRow{}
-	var ok bool
-	if row.PreservedID, ok = entityCanonicalUUID(raw["entity_preserved_identifier_id"]); !ok {
-		return fail(entitySourceIdentity)
+	row := portablePreservedIdentifierRow{
+		PreservedID: entityMember[uuid.UUID](shaped, "entity_preserved_identifier_id"),
+		IncidentID:  entityMember[uuid.UUID](shaped, "incident_id"), RecordID: entityMember[uuid.UUID](shaped, "record_id"),
+		EntityType: entityMember[string](shaped, "entity_type"), IdentifierType: entityMember[string](shaped, "identifier_type"),
+		RawValue: entityMember[string](shaped, "raw_value"), NormalizedValue: entityMember[string](shaped, "normalized_value"),
+		Classification:      entityMember[string](shaped, "classification"),
+		PortableCreatedByID: entityMember[uuid.UUID](shaped, "created_by_user_id"), RuntimeCreatedByID: importContext.ActorUserID,
+		CreatedAt: entityMember[time.Time](shaped, "created_at"), DeletedAt: entityOptionalMember[time.Time](shaped, "deleted_at"),
 	}
-	identity = row.PreservedID.String()
-	if row.IncidentID, ok = entityCanonicalUUID(raw["incident_id"]); !ok || row.IncidentID != importContext.IncidentID {
-		return fail(entitySameIncident)
+	if row.DeletedAt != nil && row.DeletedAt.Before(row.CreatedAt) {
+		return fail(entityOrdered)
 	}
-	if row.RecordID, ok = entityCanonicalUUID(raw["record_id"]); !ok {
-		return fail(entitySameIncident)
-	}
-	for source, destination := range map[string]*string{
-		"entity_type": &row.EntityType, "identifier_type": &row.IdentifierType, "raw_value": &row.RawValue,
-		"normalized_value": &row.NormalizedValue, "classification": &row.Classification,
-	} {
-		if *destination, ok = entityPortableText(raw[source]); !ok {
-			return fail(entityClassified)
+	// An identifier of no known type has no normalizer to be compared with;
+	// its defect is one of classification.
+	if entityIdentifierTypeAllowed("host", row.IdentifierType) || entityIdentifierTypeAllowed("identity", row.IdentifierType) {
+		if want, normalized := fieldnorm.NormalizeIdentifier(row.IdentifierType, row.RawValue); !normalized || want != row.NormalizedValue {
+			return fail(entityNormalized)
 		}
 	}
 	if !preservedClassAllowed(row.EntityType, row.IdentifierType, row.Classification) {
 		return fail(entityClassified)
 	}
-	want, normalized := fieldnorm.NormalizeIdentifier(row.IdentifierType, row.RawValue)
-	if !normalized || want != row.NormalizedValue {
-		return fail(entityNormalized)
+	if row.IncidentID != importContext.IncidentID {
+		return fail(entitySameIncident)
 	}
-	if row.PortableCreatedByID, ok = entityAdmittedActor(raw["created_by_user_id"], importContext); !ok {
-		return fail(entitySourceIdentity)
-	}
-	row.RuntimeCreatedByID = importContext.ActorUserID
-	if row.CreatedAt, ok = entityCanonicalTimestamp(raw["created_at"]); !ok {
-		return fail(entitySourceIdentity)
-	}
-	if row.DeletedAt, ok = entityNullableTimestamp(raw["deleted_at"]); !ok || (row.DeletedAt != nil && row.DeletedAt.Before(row.CreatedAt)) {
-		return fail(entitySourceIdentity)
+	if !entityActorsAdmitted(importContext, row.PortableCreatedByID) {
+		return fail(entityAttribution)
 	}
 	return row, nil
 }
 
 func preparePortableAlias(raw map[string]any, importContext sourceport.ImportContext) (portableAliasRow, []entityFailureCandidate) {
-	identity := entityStableIdentity(raw["entity_alias_id"])
+	shaped, identity, defect := aliasPortablePath.shape(raw)
 	fail := func(invariant string) (portableAliasRow, []entityFailureCandidate) {
 		return portableAliasRow{}, []entityFailureCandidate{entityFailure(invariant, entityAliasesBundlePath, identity, raw)}
 	}
-	if !exactEntityPortableMembers(raw, aliasPortableMembers) {
-		return fail(entitySourceIdentity)
+	if defect != "" {
+		return fail(defect)
 	}
-	row := portableAliasRow{}
-	var ok bool
-	if row.AliasID, ok = entityCanonicalUUID(raw["entity_alias_id"]); !ok {
-		return fail(entitySourceIdentity)
+	row := portableAliasRow{
+		AliasID: entityMember[uuid.UUID](shaped, "entity_alias_id"), IncidentID: entityMember[uuid.UUID](shaped, "incident_id"),
+		RecordID: entityMember[uuid.UUID](shaped, "record_id"), EntityType: entityMember[string](shaped, "entity_type"),
+		RawText: entityMember[string](shaped, "raw_text"), NormalizedText: entityMember[string](shaped, "normalized_text"),
+		Classification:      entityMember[string](shaped, "classification"),
+		PortableCreatedByID: entityMember[uuid.UUID](shaped, "created_by_user_id"), RuntimeCreatedByID: importContext.ActorUserID,
+		CreatedAt: entityMember[time.Time](shaped, "created_at"), DeletedAt: entityOptionalMember[time.Time](shaped, "deleted_at"),
 	}
-	identity = row.AliasID.String()
-	if row.IncidentID, ok = entityCanonicalUUID(raw["incident_id"]); !ok || row.IncidentID != importContext.IncidentID {
-		return fail(entitySameIncident)
+	if row.DeletedAt != nil && row.DeletedAt.Before(row.CreatedAt) {
+		return fail(entityOrdered)
 	}
-	if row.RecordID, ok = entityCanonicalUUID(raw["record_id"]); !ok {
-		return fail(entitySameIncident)
+	if want, normalized := fieldnorm.NormalizeEntityAliasText(row.RawText); !normalized || want != row.RawText || want != row.NormalizedText {
+		return fail(entityNormalized)
 	}
-	if row.EntityType, ok = entityPortableText(raw["entity_type"]); !ok {
+	if !entityTypeAllowed(row.EntityType) || row.Classification != "suggestion_only" {
 		return fail(entityClassified)
 	}
-	if row.RawText, ok = entityPortableText(raw["raw_text"]); !ok {
-		return fail(entityNormalized)
+	if row.IncidentID != importContext.IncidentID {
+		return fail(entitySameIncident)
 	}
-	if row.NormalizedText, ok = entityPortableText(raw["normalized_text"]); !ok {
-		return fail(entityNormalized)
-	}
-	if row.Classification, ok = entityPortableText(raw["classification"]); !ok ||
-		!entityTypeAllowed(row.EntityType) || row.Classification != "suggestion_only" {
-		return fail(entityClassified)
-	}
-	want, normalized := fieldnorm.NormalizeEntityAliasText(row.RawText)
-	if !normalized || want != row.RawText || want != row.NormalizedText {
-		return fail(entityNormalized)
-	}
-	if row.PortableCreatedByID, ok = entityAdmittedActor(raw["created_by_user_id"], importContext); !ok {
-		return fail(entitySourceIdentity)
-	}
-	row.RuntimeCreatedByID = importContext.ActorUserID
-	if row.CreatedAt, ok = entityCanonicalTimestamp(raw["created_at"]); !ok {
-		return fail(entitySourceIdentity)
-	}
-	if row.DeletedAt, ok = entityNullableTimestamp(raw["deleted_at"]); !ok || (row.DeletedAt != nil && row.DeletedAt.Before(row.CreatedAt)) {
-		return fail(entitySourceIdentity)
+	if !entityActorsAdmitted(importContext, row.PortableCreatedByID) {
+		return fail(entityAttribution)
 	}
 	return row, nil
 }
 
-func entityStableIdentity(value any) string {
-	parsed, ok := entityCanonicalUUID(value)
-	if !ok {
-		return ""
-	}
-	return parsed.String()
+// entityStorableText reports whether text is non-empty and holds no NUL.
+func entityStorableText(text string) bool {
+	return text != "" && !strings.ContainsRune(text, '\x00')
+}
+
+// entityObservedText reports whether a mention's text is storable and not blank.
+func entityObservedText(text string) bool {
+	return entityStorableText(text) && strings.TrimSpace(text) != ""
 }
 
 func entityOriginAllowed(value string) bool {
@@ -432,10 +388,9 @@ func mentionResolutionTupleValid(row portableMentionRow) bool {
 	return row.ResolvedRecordID == nil && row.PortableResolvedByID == nil && row.ResolvedAt == nil && row.ResolutionMethod == nil
 }
 
-func preservedClassAllowed(entityType, identifierType, classification string) bool {
-	if classification != "exact_match_reuse" && classification != "suggestion_only" && classification != "provenance_only" {
-		return false
-	}
+// entityIdentifierTypeAllowed reports whether an entity type owns an
+// identifier type.
+func entityIdentifierTypeAllowed(entityType, identifierType string) bool {
 	switch entityType {
 	case "host":
 		return identifierType == "aad_device_id" || identifierType == "fqdn" || identifierType == "hostname"
@@ -444,4 +399,11 @@ func preservedClassAllowed(entityType, identifierType, classification string) bo
 	default:
 		return false
 	}
+}
+
+func preservedClassAllowed(entityType, identifierType, classification string) bool {
+	if classification != "exact_match_reuse" && classification != "suggestion_only" && classification != "provenance_only" {
+		return false
+	}
+	return entityIdentifierTypeAllowed(entityType, identifierType)
 }

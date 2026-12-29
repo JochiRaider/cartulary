@@ -2574,7 +2574,7 @@ Profiles: base
 Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483
 
 **REQ-01-078**
-On successful delete, the server MUST, in one transaction, set the record envelope soft-delete state, increment `row_version`, create one attributed `change_set`, append the required reversible mutation entry or entries, append a `record_revisions` entry with `operation = soft_delete`, and remove the record from ordinary workbook query surfaces on which it would otherwise materialize. On successful restore, the server MUST, in one transaction, clear the record envelope soft-delete state, increment `row_version`, create one attributed `change_set`, append the required reversible mutation entry or entries, append a `record_revisions` entry with `operation = restore`, and make the record eligible again for ordinary workbook query surfaces whose current view contract would otherwise materialize it. Delete and restore MUST preserve prior history in place. They MUST NOT hard-delete revisions, change sets, or blobs. A restore MUST clear only the current soft-delete state. It MUST NOT accept arbitrary historical row snapshots, target `change_set_id`, or become an implicit substitute for `POST /api/v1/records/{record_id}/rollback`.
+On successful delete, the server MUST, in one transaction, set the record envelope soft-delete state, increment `row_version`, create one attributed `change_set`, append the required mutation entry or entries, append a `record_revisions` entry with `operation = soft_delete`, and remove the record from ordinary workbook query surfaces on which it would otherwise materialize. On successful restore, the server MUST, in one transaction, clear the record envelope soft-delete state, increment `row_version`, create one attributed `change_set`, append the required mutation entry or entries, append a `record_revisions` entry with `operation = restore`, and make the record eligible again for ordinary workbook query surfaces whose current view contract would otherwise materialize it. Delete and restore MUST preserve prior history in place. They MUST NOT hard-delete revisions, change sets, or blobs. A restore MUST clear only the current soft-delete state. It MUST NOT accept arbitrary historical row snapshots, target `change_set_id`, or become an implicit substitute for `POST /api/v1/records/{record_id}/rollback`.
 Profiles: base, snapshot_reporting
 Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-388..AC-391, AC-412, AC-450, AC-479, AC-483
 
@@ -2853,7 +2853,7 @@ Profiles: base
 Verified by: AC-215..AC-218, AC-412, AC-474
 
 **REQ-01-098**
-Whole-row restore through `restore_to_revision_no` MUST restore only the authoritative row-backed fields of `record_id` to the selected revision snapshot. It MUST NOT implicitly recreate or delete `record_links`, `record_tags`, `entity_mentions`, `indicator_observations`, or evidence associations that are not row-backed fields. No rollback target kind changes a record's soft-delete state: the Records envelope holds that state. A revision retained while the record was soft-deleted is a whole-row restore target on the same terms as any other revision of that record once the record is live again; restoring it writes the retained row-backed fields and leaves the record live.
+Whole-row restore through `restore_to_revision_no` MUST restore only the authoritative row-backed fields of `record_id` to the selected revision snapshot. It MUST NOT implicitly recreate or delete `record_links`, `record_tags`, `entity_mentions`, `indicator_observations`, or evidence associations that are not row-backed fields. No rollback target kind changes a record's soft-delete state: the Records envelope holds that state, and only delete and restore change it (REQ-01-078). A revision retained while the record was soft-deleted is a whole-row restore target on the same terms as any other revision of that record once the record is live again; restoring it writes the retained row-backed fields and leaves the record live.
 Profiles: base, snapshot_reporting
 Verified by: AC-215..AC-218, AC-412, AC-474
 
@@ -2913,10 +2913,15 @@ A single-entry rollback MUST succeed when later committed changes are unrelated 
 Profiles: base
 Verified by: AC-215..AC-218, AC-412, AC-474
 
+**REQ-01-723**
+The rollback route does not reverse a mutation entry that a rollback request appended, whichever target kind the request had, or the entry that the delete or the restore of a record appended (Core 02 REQ-02-275). On an item of such an entry, `GET /api/v1/records/{record_id}/history` MUST NOT offer `history_entry` or `change_set`. A rollback request with either target kind that names such an entry or its `change_set` MUST fail with `rollback_precondition_failed` and `reason_code = target_not_reversible`, whatever the reversed `change_set` held, and a refused request leaves no mutation. The restore route reverses a delete and the delete route reverses a restore. What a `history_entry` or `change_set` rollback undid is done again through the route that first did it, and a whole-row restore is undone by another whole-row restore. Which items carry `history_entry_ref` (REQ-01-054) does not change, and whole-row restore keeps the rules of REQ-01-098 and REQ-01-108.
+Profiles: base
+Verified by: AC-705
+
 **REQ-01-108**
 Reversal of an erroneous merge MUST use `target.kind = 'change_set'` against the merge `change_set_id`. The base profile defines no separate unmerge route.
 
-A Host's or Identity's merge lineage is its `merged_into_record_id` together with whether its state is `merged`. A `change_set` that changes a record's merge lineage reverses only as a whole. A rollback request with `target.kind = 'history_entry'` that names an entry of such a `change_set` MUST fail with `rollback_precondition_failed` and `reason_code = entry_requires_change_set`, whatever else the `change_set` holds, and `GET /api/v1/records/{record_id}/history` MUST NOT offer `history_entry` on that item. Whole-row restore MUST NOT change merge lineage. It is not legal for a Host or Identity revision whose retained merge lineage differs from the record's current merge lineage: history MUST offer neither `row_restore` nor `revision_no` on that item, and a rollback request with `target.kind = 'row_restore'` that names it MUST fail with `rollback_precondition_failed` and `reason_code = target_not_reversible`. A refused request leaves no mutation.
+A Host's or Identity's merge lineage is its `merged_into_record_id` together with whether its state is `merged`. A `change_set` that changes a record's merge lineage reverses only as a whole. A rollback request with `target.kind = 'history_entry'` that names an entry of such a `change_set` MUST fail with `rollback_precondition_failed` and `reason_code = entry_requires_change_set`, whatever else the `change_set` holds, and `GET /api/v1/records/{record_id}/history` MUST NOT offer `history_entry` on that item. An entry that REQ-01-723 makes not reversible answers `target_not_reversible` instead. Whole-row restore MUST NOT change merge lineage. It is not legal for a Host or Identity revision whose retained merge lineage differs from the record's current merge lineage: history MUST offer neither `row_restore` nor `revision_no` on that item, and a rollback request with `target.kind = 'row_restore'` that names it MUST fail with `rollback_precondition_failed` and `reason_code = target_not_reversible`. A refused request leaves no mutation.
 Profiles: base
 Verified by: AC-215..AC-218, AC-412, AC-474
 
@@ -11274,7 +11279,7 @@ The current contract-major-`3` source catalog and closed invariant IDs are:
 | `committed_sources` | `incident`, `records` | `committed_sources.source_identity_admitted`, `committed_sources.metadata_exact`, `committed_sources.mapping_exact`, `committed_sources.blob_exact`, `committed_sources.attribution_exact`, `committed_sources.record_binding_exact` |
 | `timeline` | `records` | `timeline.source_identity_admitted`, `timeline.version_shape_exact`, `timeline.envelope_type_scope`, `timeline.lifecycle_coherent`, `timeline.generated_time_coherent`, `timeline.paired_time_coherent`, `timeline.provenance_unique`, `timeline.provenance_non_orphaned`, `timeline.profile_coherent`, `timeline.profile_attribution_exact`, `timeline.profile_state_exact`, `timeline.event_attribution_exact`, `timeline.event_state_exact`, `timeline.provenance_coherent`, `timeline.provenance_state_exact` |
 | `parties` | `timeline` | `parties.source_identity_admitted`, `parties.version_shape_exact`, `parties.envelope_type_scope`, `parties.identity_lifecycle`, `parties.normalization_exact` |
-| `entities` | `parties` | `entities.source_identity_admitted`, `entities.mentions_observational`, `entities.envelope_type_scope`, `entities.resolution_merge_coherent`, `entities.alias_identifier_normalized`, `entities.alias_identifier_classified`, `entities.alias_identifier_unique`, `entities.alias_identifier_same_incident` |
+| `entities` | `parties` | `entities.source_identity_admitted`, `entities.row_shape_exact`, `entities.normalization_exact`, `entities.alias_identifier_ordered`, `entities.mentions_observational`, `entities.envelope_type_scope`, `entities.resolution_merge_coherent`, `entities.alias_identifier_normalized`, `entities.alias_identifier_classified`, `entities.alias_identifier_unique`, `entities.alias_identifier_same_incident`, `entities.attribution_exact` |
 | `indicators` | `entities` | `indicators.source_identity_admitted`, `indicators.representation_legal`, `indicators.normalization_exact`, `indicators.identity_unique`, `indicators.observation_same_incident`, `indicators.observation_ordered`, `indicators.observation_coherent`, `indicators.interval_same_incident`, `indicators.interval_ordered`, `indicators.interval_coherent`, `indicators.repeated_observations_preserved` |
 | `artifacts` | `indicators` | `artifacts.source_identity_admitted`, `artifacts.row_shape_exact`, `artifacts.envelope_type_scope`, `artifacts.subtype_exact`, `artifacts.lifecycle_fields_legal`, `artifacts.handoff_risk_target`, `artifacts.handoff_risk_legal`, `artifacts.references_same_incident`, `artifacts.attribution_exact`, `artifacts.source_state_exact` |
 | `tasks_decisions` | `artifacts` | `tasks_decisions.source_identity_admitted`, `tasks_decisions.envelope_type_scope`, `tasks_decisions.source_state_exact`, `tasks_decisions.attribution_exact`, `tasks_decisions.lifecycle_legal`, `tasks_decisions.dependent_fields_legal`, `tasks_decisions.references_same_incident` |
@@ -11298,7 +11303,7 @@ archive order, and database error text MUST NOT select it.
 | Committed sources | REQ-01-685's immutable source metadata, approved mapping, exact original blob bytes and historical actor attribution are preserved; each generic row association binds an admitted source row to a same-incident record of its target type. |
 | Timeline | Every row has the current registered closed shape; event rows bind same-incident `timeline_event` envelopes; capture, review, supersession, generated-time, and paired-time state are coherent; provenance identities are unique and non-orphaned. Profiles satisfy REQ-01-697, preserve exact state or absence, and retain exact source attribution. Event fields, envelope mirrors and actor sidecars satisfy REQ-01-698 exactly. Provenance identity/value bounds, binding and exact state satisfy REQ-01-699. |
 | Parties | Every row has the exact version-8 closed shape; every row has a same-incident party envelope; required identity fields, lifecycle state, and active claims are exact; every string equals the Party field-registry stored representation. |
-| Entities | Mentions remain observations; hosts and identities have the correct envelopes; resolution and merge-lineage tuples are coherent; aliases and preserved identifiers are normalized, classified, unique, and same-incident. |
+| Entities | Every row has its exact shape and scalar forms; every Host and Identity text member is the value its field's string contract stores; no alias or preserved identifier is deleted before it was created; mentions remain observations; hosts and identities have the correct envelopes; resolution and merge-lineage tuples are coherent; aliases and preserved identifiers are normalized, classified, unique, and same-incident; every non-null actor member names an admitted actor. |
 | Indicators | Type/value/hash representation and normalization are legal; duplicate identities are rejected; observations and state intervals are same-incident, ordered, and coherent; repeated observations are not silently merged. |
 | Artifacts | Every artifact has the correct envelope and exactly the admitted subtype; subtype lifecycle and required fields are legal; handoff-risk references target handoffs; all references are same-incident. |
 | Tasks and Decisions | Envelope type and lifecycle are legal; owner/completion/decision dependent fields form admitted tuples; referenced records belong to the incident. |
@@ -11818,8 +11823,9 @@ not portable-shape authority.
 
 Alias and preserved-identifier deletion clocks MUST be null or greater than or
 equal to their creation clocks, as required by the complete source/history
-contract in Core02. A malformed timestamp or reversed collection chronology
-fails `entities.source_identity_admitted`; import MUST NOT repair either clock.
+contract in Core02. A malformed timestamp fails `entities.row_shape_exact` and
+a reversed collection chronology fails `entities.alias_identifier_ordered`;
+import MUST NOT repair either clock.
 
 The nine text members of a Host row (`display_name`, `hostname`,
 `aad_device_id`, `fqdn`, `location`, `os_platform`, `business_owner`,
@@ -11832,7 +11838,7 @@ binds to the field whose key is the record type and the member name: JSON
 that, for an identifier member, the Core 02 REQ-02-270 normalizer of the
 field's class accepts. `display_name` is never `null`. The rule holds whatever
 the record's state. A member that fails it fails
-`entities.source_identity_admitted`; import MUST NOT trim, compose, clear or
+`entities.normalization_exact`; import MUST NOT trim, compose, clear or
 otherwise repair it.
 
 Entities assigns every semantic defect to exactly one invariant in this
@@ -11840,14 +11846,18 @@ precedence order:
 
 | Precedence | Invariant ID | Exclusive acceptance rule |
 | ---: | --- | --- |
-| 1 | `entities.source_identity_admitted` | Every path has its exact row shape, every declared stable identity is canonical and unique within that path, timestamps use the declared canonical form, collection deletion does not predate creation, and every Host and Identity text member is the value its field's string contract stores. |
-| 2 | `entities.mentions_observational` | Mention source text, locator, type, origin, positive version and ordinal, and observational lifecycle fields use the closed Entities vocabulary. |
-| 3 | `entities.envelope_type_scope` | Every Host and Identity has exactly one same-incident Records envelope of the matching record type, and retained envelope fields agree. |
-| 4 | `entities.resolution_merge_coherent` | Mention resolution tuples and Host/Identity active-or-merged lineage tuples are complete, same-incident, type-correct, and non-self-referential. |
-| 5 | `entities.alias_identifier_normalized` | Alias and preserved-identifier normalized values already equal their adopted owner normalizers; import never repairs them. |
-| 6 | `entities.alias_identifier_classified` | Entity type, alias classification, preserved-identifier classification, and identifier class combinations use only the closed owner vocabularies. |
-| 7 | `entities.alias_identifier_unique` | Active aliases are unique per owner tuple, active preserved identifiers are unique per owner tuple, and Records-active exact identifier claims are unique across records. |
-| 8 | `entities.alias_identifier_same_incident` | Every alias and preserved identifier targets exactly one same-incident Host or Identity of the declared type. |
+| 1 | `entities.source_identity_admitted` | Every declared stable identity is present, canonical and unique within its path. |
+| 2 | `entities.row_shape_exact` | Every non-empty row of every path is one JSON object with exactly its required members, each of its declared JSON type and in its canonical scalar form, timestamps included, and `entity_origin` holds a value of its closed vocabulary. A defect of a declared stable-identity member is excluded and belongs to precedence 1. |
+| 3 | `entities.normalization_exact` | Every Host and Identity text member is the value its field's string contract stores. |
+| 4 | `entities.alias_identifier_ordered` | No alias or preserved-identifier deletion clock predates its creation clock. |
+| 5 | `entities.mentions_observational` | Mention source text, locator, type, origin, positive version and ordinal, and observational lifecycle fields use the closed Entities vocabulary. |
+| 6 | `entities.envelope_type_scope` | Every Host and Identity has exactly one same-incident Records envelope of the matching record type, and retained envelope fields agree. |
+| 7 | `entities.resolution_merge_coherent` | Mention resolution tuples and Host/Identity active-or-merged lineage tuples are complete, same-incident, type-correct, and non-self-referential, and every non-null `seed_entity_mention_id` names a mention row of the bundle. |
+| 8 | `entities.alias_identifier_normalized` | Alias and preserved-identifier normalized values already equal their adopted owner normalizers; import never repairs them. |
+| 9 | `entities.alias_identifier_classified` | Entity type, alias classification, preserved-identifier classification, and identifier class combinations use only the closed owner vocabularies. |
+| 10 | `entities.alias_identifier_unique` | Active aliases are unique per owner tuple, active preserved identifiers are unique per owner tuple, and Records-active exact identifier claims are unique across records. |
+| 11 | `entities.alias_identifier_same_incident` | Every alias and preserved identifier targets exactly one same-incident Host or Identity of the declared type. |
+| 12 | `entities.attribution_exact` | Every non-null actor member of every path names an actor of the admitted roster. |
 
 Prepare performs bounded exact decoding, canonical scalar parsing, row-local
 checks, normalization recomputation, and deterministic candidate ordering
@@ -11858,7 +11868,9 @@ compares admitted rows with transaction state and proves cross-row,
 same-incident, reference, uniqueness, lifecycle, and claim invariants before
 publication. Multiple defects select the lowest precedence number, then
 logical path and valid stable identity ascending; neither PostgreSQL error
-order nor raw database text may select or describe the public failure.
+order nor raw database text may select or describe the public failure. Prepare
+decodes all five files before it applies this order; a row that strict decoding
+refuses fails `entities.row_shape_exact`.
 Profiles: incident_portability
 Verified by: AC-559
 

@@ -31,17 +31,24 @@ func validateIdentitySnapshotSource(record, source map[string]any) error {
 // A retained text member is held to the rule of a stored row: it is the text
 // its field's string contract stores, or null where the column admits none.
 func validateEntitySnapshotSemantics(record, source map[string]any, recordType string, identifiers, annotations []string) error {
+	stored := func(member string, nullable bool) bool {
+		if source[member] == nil {
+			return entityFieldTextStored(recordType, member, nil, nullable)
+		}
+		text, ok := source[member].(string)
+		return ok && entityFieldTextStored(recordType, member, &text, nullable)
+	}
 	stateField := recordType + "_state"
-	if _, ok := entityFieldText(recordType, "display_name", source["display_name"]); !ok {
+	if !stored("display_name", false) {
 		return fmt.Errorf("invalid entity snapshot display name")
 	}
 	for _, name := range identifiers {
-		if _, ok := entityNullableFieldText(recordType, name, source[name]); !ok {
+		if !stored(name, true) {
 			return fmt.Errorf("invalid entity snapshot identifier %q", name)
 		}
 	}
 	for _, name := range annotations {
-		if _, ok := entityNullableFieldText(recordType, name, source[name]); !ok {
+		if !stored(name, true) {
 			return fmt.Errorf("invalid entity snapshot annotation %q", name)
 		}
 	}

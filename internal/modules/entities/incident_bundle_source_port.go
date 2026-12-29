@@ -54,12 +54,7 @@ func entitySourceDescriptor() sourceport.Descriptor {
 			{LogicalPath: "data/entity_preserved_identifiers.ndjson", ContentRole: "source_rows", Versions: []int{8}, StableIdentity: []string{"entity_preserved_identifier_id"}, StableIdentityInvariantID: "entities.source_identity_admitted"},
 			{LogicalPath: "data/entity_aliases.ndjson", ContentRole: "source_rows", Versions: []int{8}, StableIdentity: []string{"entity_alias_id"}, StableIdentityInvariantID: "entities.source_identity_admitted"},
 		},
-		InvariantIDs: []string{
-			"entities.mentions_observational", "entities.envelope_type_scope",
-			"entities.resolution_merge_coherent", "entities.alias_identifier_normalized",
-			"entities.alias_identifier_classified", "entities.alias_identifier_unique",
-			"entities.alias_identifier_same_incident", "entities.source_identity_admitted",
-		},
+		InvariantIDs: append([]string(nil), entityInvariantPrecedence...),
 	}
 }
 

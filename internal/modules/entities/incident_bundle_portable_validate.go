@@ -11,7 +11,7 @@ import (
 
 func validatePreparedEntityImportTx(ctx context.Context, tx pgx.Tx, prepared preparedEntityImport, input sourceport.ImportContext) error {
 	if tx == nil || !prepared.binding.matches(input) {
-		return entitySourceFailure(entitySourceIdentity)
+		return sourceport.ErrPreparedBinding
 	}
 	var failures entityFailureAccumulator
 	if equal, err := compareEntitySource(ctx, tx, input, func(visit func(portableHostRow) error) error { return prepared.hosts(ctx, input, visit) }, loadPortableHostsPage, func(row portableHostRow) uuid.UUID { return row.RecordID }, portableHostEqual); err != nil {

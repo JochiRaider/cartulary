@@ -77,7 +77,7 @@ func portableIdentityValues(identity stagedEntityIdentity) []any {
 // Attribution was staged while preparing; the core flushes it in step 9.
 func applyPreparedEntityImportTx(ctx context.Context, tx pgx.Tx, prepared preparedEntityImport, importContext sourceport.ImportContext) error {
 	if tx == nil || !prepared.binding.matches(importContext) || importContext.ActorUserID == uuid.Nil || !prepared.staged || importContext.Preparation == nil {
-		return entitySourceFailure(entitySourceIdentity)
+		return sourceport.ErrPreparedBinding
 	}
 	if err := validateEntityCrossRowsBeforeApply(ctx, tx, prepared, importContext); err != nil {
 		return err
@@ -167,8 +167,10 @@ func linkEntitySeeds(ctx context.Context, tx pgx.Tx, kind string, ids, seeds []u
 	} else {
 		tag, err = tx.Exec(ctx, `UPDATE identities AS target SET seed_entity_mention_id = link.seed FROM unnest($1::uuid[],$2::uuid[]) AS link(id,seed) WHERE target.record_id = link.id`, ids, seeds)
 	}
+	// The statement writes one column, whose one constraint is the reference
+	// to the mention.
 	if err != nil {
-		return classifyEntityApplyError(err, entitySourceIdentity)
+		return classifyEntityApplyError(err, entityResolutionMerge)
 	}
 	if tag.RowsAffected() != int64(len(ids)) {
 		return entitySourceFailure(entitySourceIdentity)

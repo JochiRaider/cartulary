@@ -2479,7 +2479,7 @@ Profiles: base
 Verified by: AC-007, AC-215, AC-474
 
 **REQ-03-140**
-The history surface MUST receive enough structured metadata from `GET /api/v1/records/{record_id}/history` to render only legal reviewer actions without client-side inference from visible text. At minimum, each displayed logical history item MUST expose `change_set_id`, `reversible`, `available_rollback_actions[]`, optional `history_entry_ref` when the item maps to exactly one reversible mutation target, and `revision_no` when whole-row restore is legal.
+The history surface MUST receive enough structured metadata from `GET /api/v1/records/{record_id}/history` to render only legal reviewer actions without client-side inference from visible text. At minimum, each displayed logical history item MUST expose `change_set_id`, `reversible`, `available_rollback_actions[]`, optional `history_entry_ref` when the item maps to exactly one mutation target eligible for `target.kind='history_entry'` addressing, and `revision_no` when whole-row restore is legal.
 Profiles: base
 Verified by: AC-007, AC-215, AC-474
 

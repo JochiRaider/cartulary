@@ -40,6 +40,7 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 	admissions := make(map[string][]targetAdmission)
 	wholeRowRestore := make(map[string]WholeRowRestore)
 	changeSetBound := make(map[string][]string)
+	var changeSetBoundNonRowKinds []string
 	for _, contribution := range contributions {
 		for _, record := range contribution.Records {
 			if record.WholeRowRestore != WholeRowRestoreLegal && record.WholeRowRestore != WholeRowRestoreNotLegal {
@@ -77,6 +78,9 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 			}
 		}
 		for _, target := range contribution.NonRowTargets {
+			if target.ChangeSetBound {
+				changeSetBoundNonRowKinds = append(changeSetBoundNonRowKinds, target.TargetKind)
+			}
 			admissions[target.TargetKind] = append(admissions[target.TargetKind], targetAdmission{
 				sourceOwnerID:     string(contribution.SourceOwnerModule),
 				dispatchClass:     rollbackcontract.DispatchNonRow,
@@ -130,12 +134,12 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 			}
 		}
 	}
-	catalog.changeSetBound = compileChangeSetBound(catalog, changeSetBound)
+	catalog.changeSetBound = compileChangeSetBound(catalog, changeSetBound, changeSetBoundNonRowKinds)
 	return catalog, nil
 }
 
-func compileChangeSetBound(catalog *TargetSemanticsCatalog, byRecordType map[string][]string) changeSetBoundCatalog {
-	bound := changeSetBoundCatalog{byRecordType: byRecordType}
+func compileChangeSetBound(catalog *TargetSemanticsCatalog, byRecordType map[string][]string, nonRowTargetKinds []string) changeSetBoundCatalog {
+	bound := changeSetBoundCatalog{byRecordType: byRecordType, nonRowTargetKinds: sortedUniqueStrings(nonRowTargetKinds)}
 	recordTypes := make([]string, 0, len(byRecordType))
 	for recordType := range byRecordType {
 		recordTypes = append(recordTypes, recordType)

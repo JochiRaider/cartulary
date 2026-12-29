@@ -36,6 +36,10 @@ type SiblingTarget struct {
 	DispatchClass DispatchClass
 }
 
+// NonRowTarget is one retained non-row entry that Revisions asks its owner to
+// describe or to reverse. Revisions decides first which entries rollback
+// reverses at all, and hands an owner none that a rollback request appended:
+// no provider reverses an inverse.
 type NonRowTarget struct {
 	IncidentID    uuid.UUID
 	ChangeSetID   uuid.UUID
@@ -75,9 +79,12 @@ type TargetDescriptor struct {
 	// mutation's history association names. A whole-change-set rollback locks
 	// the records of the stored associations before any description, and
 	// fails as stale when its descriptions name other records.
-	AffectedRecordIDs          []uuid.UUID
-	RequiresWholeChangeSet     bool
-	SingleEntryCompanions      []TargetReference
+	AffectedRecordIDs     []uuid.UUID
+	SingleEntryCompanions []TargetReference
+	// RequiresWholeChangeSetWith names row mutations of the target's change
+	// set that reverse only with the whole change set because of this
+	// target. An owner that binds every change set holding its target kind
+	// declares that once instead, on its contribution.
 	RequiresWholeChangeSetWith []TargetReference
 	// LiveReferenceRecordIDs names the records that hold an end of a live
 	// reference of the owner's kind once the target's inverse is applied:

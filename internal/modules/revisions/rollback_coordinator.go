@@ -223,10 +223,16 @@ func (c rollbackCoordinator) prepareBeforeLocksTx(ctx context.Context, tx pgx.Tx
 // changes, so the scope protects those records and the addressed record, and
 // prepares the identifier-claim restores of reversing every mutation. The plan
 // made under the locks reverses these same mutations and must affect exactly
-// these records. A change set that cannot be read protects the addressed
-// record alone, and its failure is reported after the locks.
+// these records. A change set that cannot be read, or that is not reversible
+// (Core 02 REQ-02-275), protects the addressed record alone, and its failure
+// is reported after the locks. A committed change set does not change, so the
+// reversibility rule decides here, before any owner is asked about a mutation
+// and whatever else the change set holds.
 func (c rollbackCoordinator) prepareChangeSetBeforeLocksTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, changeSetID string) (rollbackLockScope, error) {
 	changeSet, err := loadChangeSetRollbackMutationsTx(ctx, tx, record, changeSetID)
+	if err == nil && !c.store.targetSemantics.reversesChangeSet(changeSet.mutations) {
+		err = &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+	}
 	if err != nil {
 		if !deferableRollbackProviderError(err) {
 			return rollbackLockScope{}, err

@@ -74,4 +74,18 @@ func TestGenericRollbackDispatchUsesContributedTarget_Unit(t *testing.T) {
 	if _, err := applier.executeNonRowInversesTx(context.Background(), tx, NewActorID(actor), incident, []rollbackMutationTarget{target}, [][]uuid.UUID{{uuid.New()}}, now); !errors.Is(err, ErrRollbackPreconditionFailed) || len(witness.requests) != 1 {
 		t.Fatalf("inverse naming other records than the plan's description: err=%v describe requests=%d", err, len(witness.requests))
 	}
+	// The description step hands an owner no entry that a rollback request
+	// appended, asked about alone or beside an entry the owner does describe.
+	inverse := target
+	inverse.SequenceNo, inverse.OperationKind = 8, operationRollback
+	asked := len(witness.requests)
+	changeSet := []rollbackMutationTarget{target, inverse}
+	descriptions, err := rollbackQueryRepository{store: applier.commandStore}.describeRollbackTargetsTx(context.Background(), tx, incident, id, changeSet, changeSet)
+	var refused *RollbackPreconditionError
+	if err != nil || len(descriptions) != 2 || descriptions[0].err != nil || !errors.As(descriptions[1].err, &refused) || refused.ReasonCode != "target_not_reversible" {
+		t.Fatalf("descriptions of a patch entry and a rollback's entry: %#v err=%v", descriptions, err)
+	}
+	if handed := witness.requests[asked:]; len(handed) != 1 || handed[0].OperationKind != target.OperationKind {
+		t.Fatalf("the owner was handed %d entries, want the patch entry alone: %#v", len(handed), handed)
+	}
 }

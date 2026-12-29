@@ -357,7 +357,8 @@ the current exact selection before running it. The focused surfaces are:
 - Catalog/schema source checks; generation and generated-artifact validation
   when authored producers or inputs change. Documentation uses lint-markdown.
 
-The [controlling tracker](../handoffs/test-consolidation-refactor-tracker.md)
+The [controlling tracker](../archive/archive-3.tar)
+(`test-consolidation-refactor-tracker.md` in that archive)
 records exact selections, retained roots, failures, corrective runs and final
 readiness. There is no required automatic full suite, visual or release run.
 

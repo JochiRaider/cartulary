@@ -42,18 +42,35 @@ func rollbackEligibilityFailure(err error) bool {
 // siblings that may require the whole change set. The error is for a failure
 // that is not one target's eligibility.
 //
-// A change set that changed state an owner binds to whole change sets has no
-// single-entry rollback at all. Each of its targets is refused before any is
+// An entry that a rollback request or a record's delete or restore appended
+// is refused first, as not reversible (Core 01 REQ-01-723), before anything is
+// read of its change set.
+//
+// A change set that an owner binds to its whole rollback has no single-entry
+// rollback at all. Each other target of it is refused before any is
 // described, so the refusal does not depend on what the entry is or on
 // whether its owner could still reverse it.
 func (r rollbackQueryRepository) historyEntryRollbackPlansTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, reads *rollbackChangeSetReads, targets []rollbackMutationTarget) ([]historyEntryRollbackPlan, error) {
-	wholeOnly, err := r.changeSetChangedBoundStateTx(ctx, tx, reads)
+	plans := make([]historyEntryRollbackPlan, len(targets))
+	var open []int
+	var openTargets []rollbackMutationTarget
+	for index, target := range targets {
+		if r.store.targetSemantics.appendedByRollbackOrLifecycle(target.TargetKind, target.OperationKind) {
+			plans[index].err = &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+			continue
+		}
+		open = append(open, index)
+		openTargets = append(openTargets, target)
+	}
+	if len(open) == 0 {
+		return plans, nil
+	}
+	wholeOnly, err := r.changeSetReversesOnlyWholeTx(ctx, tx, reads)
 	if err != nil {
 		return nil, err
 	}
 	if wholeOnly {
-		plans := make([]historyEntryRollbackPlan, len(targets))
-		for index := range targets {
+		for _, index := range open {
 			plans[index].err = &RollbackPreconditionError{ReasonCode: "entry_requires_change_set"}
 		}
 		return plans, nil
@@ -62,13 +79,12 @@ func (r rollbackQueryRepository) historyEntryRollbackPlansTx(ctx context.Context
 	if err != nil {
 		return nil, err
 	}
-	descriptions, err := r.describeRollbackTargetsTx(ctx, tx, record.IncidentID, record.RecordID, mutations, targets)
+	descriptions, err := r.describeRollbackTargetsTx(ctx, tx, record.IncidentID, record.RecordID, mutations, openTargets)
 	if err != nil {
 		return nil, err
 	}
-	plans := make([]historyEntryRollbackPlan, len(targets))
-	for index, target := range targets {
-		plan, err := r.historyEntryRollbackPlanTx(ctx, tx, record, reads, target, descriptions[index])
+	for position, index := range open {
+		plan, err := r.historyEntryRollbackPlanTx(ctx, tx, record, reads, openTargets[position], descriptions[position])
 		if err != nil && !rollbackEligibilityFailure(err) {
 			return nil, err
 		}
@@ -102,7 +118,7 @@ func (r rollbackQueryRepository) historyEntryRollbackPlanTx(ctx context.Context,
 	if plan.LiveReferences, err = r.historyEntryLiveReferencesTx(ctx, tx, record.IncidentID, reads, target, description, companions); err != nil {
 		return rollbackPlan{}, err
 	}
-	requiresChangeSet, err := r.historyEntryRequiresChangeSetTx(ctx, tx, record.IncidentID, reads, target, descriptor)
+	requiresChangeSet, err := r.historyEntryRequiresChangeSetTx(ctx, tx, record.IncidentID, reads, target)
 	if err != nil {
 		return rollbackPlan{}, err
 	}

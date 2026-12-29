@@ -117,8 +117,8 @@ func prepareRevisionsImport(ctx context.Context, bundle incidentportability.Memb
 			if err != nil {
 				return err
 			}
-			dispatch, reversible := validation.targets.reversibleTargetKind(row.TargetKind)
-			count.countMutation(reversible, dispatch, []byte(staged.BeforeValue), staged.HistoryRecordIDs)
+			reversed := validation.targets.reversesMutation(staged.TargetKind, staged.OperationKind, storedJSONAbsent([]byte(staged.BeforeValue)))
+			count.countMutation(reversed, staged.HistoryRecordIDs)
 			return emit(staged)
 		})
 	})

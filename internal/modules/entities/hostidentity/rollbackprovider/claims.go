@@ -32,7 +32,7 @@ var identifierColumns = map[string][]string{
 // prepareIdentifierClaimRestoreTx locks and checks the claims the restored
 // records will hold, then releases their current claims until finalization.
 // Each step is one statement for the whole set of records.
-func prepareIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx, entityType string, request rollbackcontract.IdentifierClaimRestoreRequest) error {
+func prepareIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx, entityType string, admit SourceAdmission, request rollbackcontract.IdentifierClaimRestoreRequest) error {
 	recordIDs := make([]uuid.UUID, 0, len(request.Records))
 	for _, record := range request.Records {
 		if record.RecordID == uuid.Nil {
@@ -53,7 +53,7 @@ func prepareIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx, entityType 
 	}
 	uniqueTuples := make(map[claimTuple]struct{})
 	for _, record := range request.Records {
-		if err := addRollbackIdentifierTuples(uniqueTuples, record.RecordID, record.RetainedValue, current, preserved); err != nil {
+		if err := addRollbackIdentifierTuples(uniqueTuples, admit, record, current, preserved); err != nil {
 			return err
 		}
 	}
@@ -188,36 +188,32 @@ SELECT record_id, identifier_type, normalized_value
 	return preserved, nil
 }
 
-// addRollbackIdentifierTuples adds the claims one restored record will hold:
-// its current identifiers overlaid with the retained source's, and its
+// addRollbackIdentifierTuples adds the claims one record will hold once the
+// rollback is applied: the identifiers of its retained source when the
+// rollback restores its row, its stored identifiers when it does not, and its
 // preserved exact-match identifiers.
 func addRollbackIdentifierTuples(
 	tuples map[claimTuple]struct{},
-	recordID uuid.UUID,
-	retained map[string]any,
+	admit SourceAdmission,
+	record rollbackcontract.IdentifierClaimRestoreRecord,
 	current map[uuid.UUID]map[string]*string,
 	preserved map[uuid.UUID][]claimTuple,
 ) error {
-	source, hasRetainedSource := objectMap(retained, "source")
-	if retained != nil && !hasRetainedSource {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	stored, found := current[recordID]
+	values, found := current[record.RecordID]
 	if !found {
 		return pgx.ErrNoRows
 	}
-	values := maps.Clone(stored)
-	for identifierType := range values {
-		if raw, present := source[identifierType]; hasRetainedSource && present {
-			if raw == nil {
-				values[identifierType] = nil
-				continue
+	if record.RetainedValue != nil {
+		source, err := admit.retainedSource(record.RetainedValue)
+		if err != nil {
+			return err
+		}
+		stored := values
+		values = make(map[string]*string, len(stored))
+		for identifierType := range stored {
+			if text, held := source[identifierType].(string); held {
+				values[identifierType] = &text
 			}
-			text, valid := raw.(string)
-			if !valid {
-				return rollbackcontract.ErrTargetNotReversible
-			}
-			values[identifierType] = &text
 		}
 	}
 	for identifierType, raw := range values {
@@ -230,7 +226,7 @@ func addRollbackIdentifierTuples(
 		}
 		tuples[claimTuple{identifierType: identifierType, normalizedValue: normalized}] = struct{}{}
 	}
-	for _, tuple := range preserved[recordID] {
+	for _, tuple := range preserved[record.RecordID] {
 		tuples[tuple] = struct{}{}
 	}
 	return nil

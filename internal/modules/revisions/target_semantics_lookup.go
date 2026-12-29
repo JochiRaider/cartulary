@@ -203,6 +203,16 @@ func (catalog *TargetSemanticsCatalog) changeSetBoundRows() (targetKinds []strin
 	return slices.Clone(bound.targetKinds), slices.Clone(bound.recordTypes), slices.Clone(bound.members)
 }
 
+// changeSetBoundNonRowTargetKinds returns, sorted, the non-row target kinds
+// whose owner binds every change set that holds a mutation of one. Most
+// catalogs hold few.
+func (catalog *TargetSemanticsCatalog) changeSetBoundNonRowTargetKinds() []string {
+	if catalog == nil {
+		return nil
+	}
+	return slices.Clone(catalog.changeSetBound.nonRowTargetKinds)
+}
+
 func (catalog *TargetSemanticsCatalog) targetEntry(targetKind string) (compiledTargetSemantics, bool) {
 	if catalog == nil {
 		return compiledTargetSemantics{}, false

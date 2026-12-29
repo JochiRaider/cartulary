@@ -146,7 +146,7 @@ func (a rollbackTransactionalApplier) insertRollbackMutationsTx(ctx context.Cont
 			SequenceNo:    *sequenceNo + index,
 			TargetKind:    target.TargetKind,
 			TargetID:      target.TargetID,
-			OperationKind: "rollback",
+			OperationKind: operationRollback,
 			BeforeValue:   results[index].BeforeValue,
 			AfterValue:    results[index].AfterValue,
 		}

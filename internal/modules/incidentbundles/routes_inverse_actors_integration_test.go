@@ -85,6 +85,7 @@ func exerciseImportedInverseActors(t *testing.T, harness *appsupport.ServerHarne
 	retained := stringScalar(t, harness.DB, `SELECT jsonb_agg(to_jsonb(m) ORDER BY change_set_id,sequence_no)::text FROM change_set_mutations m WHERE change_set_id IN ($1,$2)`, deletedChangeSet, createChangeSet)
 	performer := flowtest.SeedLocalUserRecord(t, harness.DB, "inverse-reviewer@example.test", "Inverse reviewer", "InversePass1!", false, false, true)
 	scenariotest.CreateMembership(t, harness.Server, login, incident, map[string]any{"client_txn_id": "txn-inverse-reviewer-membership", "user_id": performer.ID.String(), "role": "reviewer"})
+	admin := login
 	login = flowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, performer.Email, "InversePass1!", nil)
 	other := performer.ID
 	if _, err := harness.DB.Exec(`UPDATE record_tags SET created_by_user_id=$2 WHERE record_tag_id=$1`, deletedTagID, other); err != nil {
@@ -130,14 +131,22 @@ func exerciseImportedInverseActors(t *testing.T, harness *appsupport.ServerHarne
 	if countRows(t, harness.DB, `SELECT count(*) FROM record_tags WHERE incident_id=$1 AND record_id=$2 AND normalized_tag_name='extensionprofile history' AND deleted_at IS NOT NULL AND deleted_by_user_id=$3 AND created_by_user_id=$4`, incident, record, performer.ID, local) != 1 {
 		t.Fatal("imported create inverse did not retain creation and attribute deletion locally")
 	}
-	response = postRollback(t, harness.Server, login, record, map[string]any{"base_row_version": 5, "client_txn_id": "txn-imported-native-inverse", "target": map[string]any{"kind": "change_set", "change_set_id": nativeChangeSet}})
+	// A change set written here after the import is native: its inverse
+	// restores the row and attributes the write to the local performer. The
+	// rollback that the caller made is native too, and rollback reverses no
+	// entry that a rollback appended, so an edit made here is what is reversed.
+	native := httptestx.RequireSuccessData(t, patchRecord(t, harness.Server, admin, record, map[string]any{
+		"view_schema_id": "cartulary.view.hosts.v1", "base_row_version": 5, "client_txn_id": "txn-native-edit-after-import",
+		"changes": []map[string]any{{"field_key": "host.display_name", "value": "portable host native"}},
+	}), http.StatusOK)
+	response = postRollback(t, harness.Server, login, record, map[string]any{"base_row_version": 6, "client_txn_id": "txn-imported-native-inverse", "target": map[string]any{"kind": "change_set", "change_set_id": native["change_set_id"]}})
 	data = requireSuccess("native inverse after import", response)
-	if data["row_version"] != float64(6) || countRows(t, harness.DB, `SELECT count(*) FROM records WHERE record_id=$1 AND created_by_user_id=$2 AND updated_by_user_id=$3`, record, local, performer.ID) != 1 || stringScalar(t, harness.DB, `SELECT display_name FROM hosts WHERE record_id=$1`, record) != "portable host after" {
+	if data["row_version"] != float64(7) || countRows(t, harness.DB, `SELECT count(*) FROM records WHERE record_id=$1 AND created_by_user_id=$2 AND updated_by_user_id=$3`, record, local, performer.ID) != 1 || stringScalar(t, harness.DB, `SELECT display_name FROM hosts WHERE record_id=$1`, record) != "portable host before" {
 		t.Fatal("native inverse after import changed actor semantics")
 	}
-	response = postRollback(t, harness.Server, login, record, map[string]any{"base_row_version": 6, "client_txn_id": "txn-imported-row-restore", "target": map[string]any{"kind": "row_restore", "restore_to_revision_no": 2}})
+	response = postRollback(t, harness.Server, login, record, map[string]any{"base_row_version": 7, "client_txn_id": "txn-imported-row-restore", "target": map[string]any{"kind": "row_restore", "restore_to_revision_no": 2}})
 	data = requireSuccess("imported row restore", response)
-	if data["row_version"] != float64(7) || stringScalar(t, harness.DB, `SELECT display_name FROM hosts WHERE record_id=$1`, record) != "portable host after" {
+	if data["row_version"] != float64(8) || stringScalar(t, harness.DB, `SELECT display_name FROM hosts WHERE record_id=$1`, record) != "portable host after" {
 		t.Fatal("imported row restore failed")
 	}
 	if countRows(t, harness.DB, `SELECT count(*) FROM record_tags WHERE incident_id=$1 AND record_id=$2 AND normalized_tag_name='extensionprofile history' AND deleted_at IS NOT NULL AND deleted_by_user_id=$3 AND created_by_user_id=$4`, incident, record, performer.ID, local) != 1 {
@@ -180,7 +189,7 @@ func exerciseMutatedImportedHistoryRoundTrip(t *testing.T, runtime *appsupport.R
 	if got := stringScalar(t, destination.DB, retainedQuery, record); got != retained {
 		t.Fatal("second transfer changed retained history values")
 	}
-	if countRows(t, destination.DB, `SELECT count(*) FROM records WHERE record_id=$1 AND row_version=7`, record) != 1 || stringScalar(t, destination.DB, `SELECT display_name FROM hosts WHERE record_id=$1`, record) != "portable host after" {
+	if countRows(t, destination.DB, `SELECT count(*) FROM records WHERE record_id=$1 AND row_version=8`, record) != 1 || stringScalar(t, destination.DB, `SELECT display_name FROM hosts WHERE record_id=$1`, record) != "portable host after" {
 		t.Fatal("second transfer changed the mutated current record")
 	}
 	if countRows(t, destination.DB, `SELECT count(*) FROM record_tags WHERE record_id=$1 AND normalized_tag_name='extensionprofile history' AND deleted_at IS NOT NULL`, record) != 1 {

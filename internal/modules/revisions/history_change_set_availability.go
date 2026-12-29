@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -17,8 +16,8 @@ import (
 //
 // It reads the change set with set-level statements instead of building the
 // rollback plan, and shares the read of its mutations with the page's
-// history-entry plans. A change set that cannot be reversed by kind is refused at a
-// cost that does not depend on its size. One that can costs a light row per
+// history-entry plans. A change set that the reversibility rule refuses
+// (changeSetReversibleTx) is refused at a cost that does not depend on its size. One that can costs a light row per
 // mutation, one envelope read, one currentness statement and one owner
 // description per non-row target kind, and the reference rule's reads when an
 // inverse leaves a live reference. Retained row values were described when they
@@ -26,11 +25,11 @@ import (
 // description; the rollback itself still validates every value.
 func (e historyRollbackActionEvaluator) changeSetRollbackExecutableTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, reads *rollbackChangeSetReads) (bool, error) {
 	semantics := e.repository.store.targetSemantics
-	rowKinds, nonRowKinds := semantics.reversibleTargetKinds()
-	reversible, err := changeSetReversibleByKindTx(ctx, tx, reads.changeSetID, rowKinds, nonRowKinds)
+	reversible, err := changeSetReversibleTx(ctx, tx, semantics, reads.changeSetID)
 	if err != nil || !reversible {
 		return false, err
 	}
+	_, nonRowKinds := semantics.reversibleTargetKinds()
 	targets, err := e.repository.changeSetMutationsTx(ctx, tx, reads)
 	if err != nil {
 		return false, err
@@ -81,32 +80,4 @@ func (e historyRollbackActionEvaluator) changeSetRollbackExecutableTx(ctx contex
 		return false, err
 	}
 	return true, nil
-}
-
-// changeSetReversibleByKindTx answers, with one statement, whether every
-// mutation of the change set can be reversed by kind: a known target kind, and
-// no row mutation without a before-value or history records. The test stops at
-// its first match, so an irreversible change set, such as an import unit that
-// starts with a creation, is refused without reading the rest of it.
-func changeSetReversibleByKindTx(ctx context.Context, tx pgx.Tx, changeSetID uuid.UUID, rowKinds, nonRowKinds []string) (bool, error) {
-	var irreversible bool
-	err := tx.QueryRow(ctx, `
-SELECT EXISTS (
-    SELECT 1
-      FROM change_set_mutations csm
-     WHERE csm.change_set_id = $1
-       AND (
-           NOT (csm.target_kind = ANY($2::text[]) OR csm.target_kind = ANY($3::text[]))
-           OR (
-               csm.target_kind = ANY($2::text[])
-               AND (
-                   csm.before_value IS NULL
-                   OR jsonb_typeof(csm.before_value) = 'null'
-                   OR cardinality(csm.history_record_ids) = 0
-               )
-           )
-       )
-)
-`, changeSetID, rowKinds, nonRowKinds).Scan(&irreversible)
-	return err == nil && !irreversible, err
 }

@@ -108,6 +108,14 @@ func postRollback(t testing.TB, server *appserver.Server, login authcookietest.A
 	)
 }
 
+func patchRecord(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, recordID string, body map[string]any) *http.Response {
+	t.Helper()
+	return httptestx.DoJSON(t, http.DefaultClient, http.MethodPatch, server.HTTP.URL+"/api/v1/records/"+recordID, body,
+		httptestx.WithCookies(login.Session, login.CSRF),
+		httptestx.WithHeader(authn.CSRFHeaderName, login.CSRF.Value),
+	)
+}
+
 func getRecordHistoryItems(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, recordID string) []any {
 	return getRecordHistoryPages(t, server, login, recordID, 100)
 }

@@ -7,8 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
 // TestChangeSetTransactionEnforcesTheCeiling_Unit covers the Core 02
@@ -16,12 +14,12 @@ import (
 // exclusive, only a reversible change set is bounded (REQ-02-275), the verdict
 // is taken at commit whatever order the mutations came in and for every change
 // set the transaction opened, and a refused commit rolls the transaction back.
-// No source is exempt: the count never sees one.
+// No source is exempt: the count never sees one. Which mutation rollback
+// reverses is the rule's answer, which the count is handed.
 func TestChangeSetTransactionEnforcesTheCeiling_Unit(t *testing.T) {
 	record := uuid.New()
-	snapshot := []byte(`{"record_id":"x"}`)
 	nonRow := func(count *changeSetCount, records ...uuid.UUID) {
-		count.countMutation(true, rollbackcontract.DispatchNonRow, snapshot, records)
+		count.countMutation(true, records)
 	}
 	fresh := func() *changeSetCount {
 		tx := &changeSetTx{changeSets: map[uuid.UUID]*changeSetCount{}}
@@ -72,46 +70,34 @@ func TestChangeSetTransactionEnforcesTheCeiling_Unit(t *testing.T) {
 			t.Fatalf("the record set kept growing past the ceiling: %d", len(count.affected))
 		}
 	})
-	irreversible := map[string]func(*changeSetCount){
-		"a row mutation with no before value": func(count *changeSetCount) {
-			count.countMutation(true, rollbackcontract.DispatchRow, nil, []uuid.UUID{record})
-		},
-		"a row mutation whose before value is a nil payload": func(count *changeSetCount) {
-			count.countMutation(true, rollbackcontract.DispatchRow, []byte(nil), []uuid.UUID{record})
-		},
-		"a row mutation whose before value is JSON null": func(count *changeSetCount) {
-			count.countMutation(true, rollbackcontract.DispatchRow, []byte("null"), []uuid.UUID{record})
-		},
-		"a row mutation with an empty history record set": func(count *changeSetCount) {
-			count.countMutation(true, rollbackcontract.DispatchRow, snapshot, []uuid.UUID{})
-		},
-		"a target kind rollback cannot dispatch": func(count *changeSetCount) {
-			count.countMutation(false, rollbackcontract.DispatchNonRow, snapshot, []uuid.UUID{record})
-		},
-	}
-	for name, makeIrreversible := range irreversible {
-		t.Run("irreversible after the ceiling: "+name, func(t *testing.T) {
-			count := fresh()
-			for range MaxReversibleChangeSetMutations + 1 {
-				nonRow(count, uuid.New())
-			}
-			if !count.exceedsCeiling() {
-				t.Fatal("the reversible prefix does not exceed the ceiling")
-			}
-			makeIrreversible(count)
-			if count.exceedsCeiling() {
-				t.Fatal("an irreversible change set is bounded")
-			}
-			if count.affected != nil {
-				t.Fatal("an irreversible change set still holds its record set")
-			}
-		})
-	}
-	t.Run("a non-row mutation needs no before value or history record", func(t *testing.T) {
+	t.Run("one mutation that rollback does not reverse lifts the ceiling", func(t *testing.T) {
 		count := fresh()
-		count.countMutation(true, rollbackcontract.DispatchNonRow, nil, []uuid.UUID{})
-		if count.irreversible {
-			t.Fatal("a non-row mutation without a before value made the change set irreversible")
+		for range MaxReversibleChangeSetMutations + 1 {
+			nonRow(count, uuid.New())
+		}
+		if !count.exceedsCeiling() {
+			t.Fatal("the reversible prefix does not exceed the ceiling")
+		}
+		count.countMutation(false, []uuid.UUID{record})
+		if count.exceedsCeiling() {
+			t.Fatal("an irreversible change set is bounded")
+		}
+		if count.affected != nil {
+			t.Fatal("an irreversible change set still holds its record set")
+		}
+		nonRow(count, uuid.New())
+		if !count.irreversible || count.affected != nil {
+			t.Fatal("a later reversible mutation made the change set reversible again")
+		}
+	})
+	t.Run("a stored before value is absent when it is SQL NULL or JSON null", func(t *testing.T) {
+		for name, stored := range map[string]any{"nil": nil, "a nil payload": []byte(nil), "JSON null": []byte("null"), "padded JSON null": []byte(" null\n")} {
+			if !storedJSONAbsent(stored) {
+				t.Errorf("%s is not absent", name)
+			}
+		}
+		if storedJSONAbsent([]byte(`{"record_id":"x"}`)) {
+			t.Error("an object is absent")
 		}
 	})
 	commitCase := func(t *testing.T, over bool) (*recordingTx, error) {

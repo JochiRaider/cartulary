@@ -10,21 +10,21 @@ import (
 
 // rollbackChangeSetReads holds the reads of one change set that the rollback
 // plans and checks of one transaction share, each made on first use: whether
-// the change set changed state an owner binds to whole change sets, the
-// change set's mutations, and the owner descriptions of its owner-described
-// mutations against the whole change set with no addressed record, which say
-// whether one of them requires the whole change set. A history page plans
+// an owner binds the change set to its whole rollback, the change set's
+// mutations, and the owner descriptions of its owner-described mutations
+// against the whole change set with no addressed record, which say whether
+// one of them names a row entry that must reverse with it. A history page plans
 // every entry of a change set over one set of reads, so its cost does not
 // grow with the entries times the change set's size.
 type rollbackChangeSetReads struct {
-	changeSetID       uuid.UUID
-	boundStateChanged bool
-	boundStateRead    bool
-	mutations         []rollbackMutationTarget
-	mutationsRead     bool
-	described         []rollbackMutationTarget
-	descriptions      []rollbackDescription
-	descriptionsRead  bool
+	changeSetID           uuid.UUID
+	reversesOnlyWhole     bool
+	reversesOnlyWholeRead bool
+	mutations             []rollbackMutationTarget
+	mutationsRead         bool
+	described             []rollbackMutationTarget
+	descriptions          []rollbackDescription
+	descriptionsRead      bool
 }
 
 func newRollbackChangeSetReads(changeSetID uuid.UUID) *rollbackChangeSetReads {

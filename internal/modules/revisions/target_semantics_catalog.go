@@ -39,17 +39,21 @@ type TargetSemanticsCatalog struct {
 	changeSetBound               changeSetBoundCatalog
 }
 
-// changeSetBoundCatalog holds the snapshot source members that source owners
-// bind to whole change sets (RecordProviderContribution.ChangeSetBoundMembers):
-// by record type, and as the arguments of the statement that looks for a
-// change of one in a change set. recordTypes and members are parallel, one
-// pair for each declared member, and targetKinds are the row target kinds
-// that admit a declaring record type.
+// changeSetBoundCatalog holds what source owners declare to reverse only with
+// a whole change set, as the arguments of the statement that looks for it in
+// a change set. The snapshot source members
+// (RecordProviderContribution.ChangeSetBoundMembers) are kept by record type
+// and as pairs: recordTypes and members are parallel, one pair for each
+// declared member, and targetKinds are the row target kinds that admit a
+// declaring record type. nonRowTargetKinds are the non-row target kinds whose
+// owner binds every change set that holds a mutation of one
+// (NonRowProviderContribution.ChangeSetBound).
 type changeSetBoundCatalog struct {
-	byRecordType map[string][]string
-	targetKinds  []string
-	recordTypes  []string
-	members      []string
+	byRecordType      map[string][]string
+	targetKinds       []string
+	recordTypes       []string
+	members           []string
+	nonRowTargetKinds []string
 }
 
 // NewTargetSemanticsCatalog compiles exact source-owner closure against the

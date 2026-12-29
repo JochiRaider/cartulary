@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,6 +23,9 @@ const (
 	preservedIDsBundlePath   = "data/entity_preserved_identifiers.ndjson"
 	entityAliasesBundlePath  = "data/entity_aliases.ndjson"
 	entitySourceIdentity     = "entities.source_identity_admitted"
+	entityRowShape           = "entities.row_shape_exact"
+	entityTextStored         = "entities.normalization_exact"
+	entityOrdered            = "entities.alias_identifier_ordered"
 	entityMentionsObserved   = "entities.mentions_observational"
 	entityEnvelopeTypeScope  = "entities.envelope_type_scope"
 	entityResolutionMerge    = "entities.resolution_merge_coherent"
@@ -31,37 +33,89 @@ const (
 	entityClassified         = "entities.alias_identifier_classified"
 	entityUnique             = "entities.alias_identifier_unique"
 	entitySameIncident       = "entities.alias_identifier_same_incident"
+	entityAttribution        = "entities.attribution_exact"
 )
+
+// entityInvariantPrecedence lists the family's invariants in the precedence
+// order of Core 01 REQ-01-666: of several defects the earliest is reported.
+var entityInvariantPrecedence = []string{
+	entitySourceIdentity, entityRowShape, entityTextStored, entityOrdered, entityMentionsObserved,
+	entityEnvelopeTypeScope, entityResolutionMerge, entityNormalized, entityClassified, entityUnique,
+	entitySameIncident, entityAttribution,
+}
+
+// entityMemberKind is the JSON type and scalar form a member is declared in.
+type entityMemberKind uint8
+
+const (
+	entityUUIDMember entityMemberKind = iota + 1
+	entityNullableUUIDMember
+	entityTextMember
+	entityNullableTextMember
+	entityIntegerMember
+	entityTimestampMember
+	entityNullableTimestampMember
+)
+
+// entityPortablePath declares one logical path: its stable identity and the
+// kind of every member of a row.
+type entityPortablePath struct {
+	identity string
+	members  map[string]entityMemberKind
+}
+
+// entityShapedRow holds the members of one row after the shape pass, each in
+// the Go type of its declared kind and nil for a null member.
+type entityShapedRow map[string]any
 
 var (
 	entityPortableIntegerPattern   = regexp.MustCompile(`^(?:0|[1-9][0-9]*)$`)
 	entityPortableTimestampPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?\+00:00$`)
-	hostPortableMembers            = []string{
-		"record_id", "incident_id", "display_name", "hostname", "aad_device_id", "fqdn",
-		"entity_origin", "seed_entity_mention_id", "host_state", "merged_into_record_id",
-		"row_version", "created_at", "updated_at", "created_by_user_id", "updated_by_user_id",
-		"location", "os_platform", "business_owner", "criticality", "containment_status",
-	}
-	identityPortableMembers = []string{
-		"record_id", "incident_id", "display_name", "upn", "email", "sam_account_name",
-		"aad_object_id", "sid", "entity_origin", "seed_entity_mention_id", "identity_state",
-		"merged_into_record_id", "row_version", "created_at", "updated_at", "created_by_user_id",
-		"updated_by_user_id", "privilege_level", "mfa_state", "reset_status",
-	}
-	mentionPortableMembers = []string{
-		"entity_mention_id", "source_record_id", "entity_type", "source_field_key", "origin_kind",
-		"origin_locator", "raw_text", "normalized_text", "resolution_status", "row_version", "ordinal",
-		"created_by_user_id", "created_at", "resolved_record_id", "resolved_by_user_id", "resolved_at",
-		"resolution_method",
-	}
-	preservedPortableMembers = []string{
-		"entity_preserved_identifier_id", "incident_id", "record_id", "entity_type", "identifier_type",
-		"raw_value", "normalized_value", "classification", "created_by_user_id", "created_at", "deleted_at",
-	}
-	aliasPortableMembers = []string{
-		"entity_alias_id", "incident_id", "record_id", "entity_type", "raw_text", "normalized_text",
-		"classification", "created_by_user_id", "created_at", "deleted_at",
-	}
+
+	// The text members of a Host row and of an Identity row are declared
+	// nullable, display_name included: a null display name is a defect of the
+	// text rule, not of the row's shape (Core 01 REQ-01-666).
+	hostPortablePath = entityPortablePath{identity: "record_id", members: map[string]entityMemberKind{
+		"record_id": entityUUIDMember, "incident_id": entityUUIDMember, "display_name": entityNullableTextMember,
+		"hostname": entityNullableTextMember, "aad_device_id": entityNullableTextMember, "fqdn": entityNullableTextMember,
+		"entity_origin": entityTextMember, "seed_entity_mention_id": entityNullableUUIDMember, "host_state": entityTextMember,
+		"merged_into_record_id": entityNullableUUIDMember, "row_version": entityIntegerMember,
+		"created_at": entityTimestampMember, "updated_at": entityTimestampMember,
+		"created_by_user_id": entityUUIDMember, "updated_by_user_id": entityUUIDMember,
+		"location": entityNullableTextMember, "os_platform": entityNullableTextMember, "business_owner": entityNullableTextMember,
+		"criticality": entityNullableTextMember, "containment_status": entityNullableTextMember,
+	}}
+	identityPortablePath = entityPortablePath{identity: "record_id", members: map[string]entityMemberKind{
+		"record_id": entityUUIDMember, "incident_id": entityUUIDMember, "display_name": entityNullableTextMember,
+		"upn": entityNullableTextMember, "email": entityNullableTextMember, "sam_account_name": entityNullableTextMember,
+		"aad_object_id": entityNullableTextMember, "sid": entityNullableTextMember,
+		"entity_origin": entityTextMember, "seed_entity_mention_id": entityNullableUUIDMember, "identity_state": entityTextMember,
+		"merged_into_record_id": entityNullableUUIDMember, "row_version": entityIntegerMember,
+		"created_at": entityTimestampMember, "updated_at": entityTimestampMember,
+		"created_by_user_id": entityUUIDMember, "updated_by_user_id": entityUUIDMember,
+		"privilege_level": entityNullableTextMember, "mfa_state": entityNullableTextMember, "reset_status": entityNullableTextMember,
+	}}
+	mentionPortablePath = entityPortablePath{identity: "entity_mention_id", members: map[string]entityMemberKind{
+		"entity_mention_id": entityUUIDMember, "source_record_id": entityUUIDMember, "entity_type": entityTextMember,
+		"source_field_key": entityTextMember, "origin_kind": entityTextMember, "origin_locator": entityTextMember,
+		"raw_text": entityTextMember, "normalized_text": entityTextMember, "resolution_status": entityTextMember,
+		"row_version": entityIntegerMember, "ordinal": entityIntegerMember, "created_by_user_id": entityUUIDMember,
+		"created_at": entityTimestampMember, "resolved_record_id": entityNullableUUIDMember,
+		"resolved_by_user_id": entityNullableUUIDMember, "resolved_at": entityNullableTimestampMember,
+		"resolution_method": entityNullableTextMember,
+	}}
+	preservedPortablePath = entityPortablePath{identity: "entity_preserved_identifier_id", members: map[string]entityMemberKind{
+		"entity_preserved_identifier_id": entityUUIDMember, "incident_id": entityUUIDMember, "record_id": entityUUIDMember,
+		"entity_type": entityTextMember, "identifier_type": entityTextMember, "raw_value": entityTextMember,
+		"normalized_value": entityTextMember, "classification": entityTextMember, "created_by_user_id": entityUUIDMember,
+		"created_at": entityTimestampMember, "deleted_at": entityNullableTimestampMember,
+	}}
+	aliasPortablePath = entityPortablePath{identity: "entity_alias_id", members: map[string]entityMemberKind{
+		"entity_alias_id": entityUUIDMember, "incident_id": entityUUIDMember, "record_id": entityUUIDMember,
+		"entity_type": entityTextMember, "raw_text": entityTextMember, "normalized_text": entityTextMember,
+		"classification": entityTextMember, "created_by_user_id": entityUUIDMember,
+		"created_at": entityTimestampMember, "deleted_at": entityNullableTimestampMember,
+	}}
 )
 
 type entityPortableBinding struct {
@@ -205,34 +259,92 @@ func selectedEntityFailure(candidates []entityFailureCandidate) error {
 }
 
 func entityInvariantRank(invariant string) int {
-	switch invariant {
-	case entitySourceIdentity:
-		return 1
-	case entityMentionsObserved:
-		return 2
-	case entityEnvelopeTypeScope:
-		return 3
-	case entityResolutionMerge:
-		return 4
-	case entityNormalized:
-		return 5
-	case entityClassified:
-		return 6
-	case entityUnique:
-		return 7
-	case entitySameIncident:
-		return 8
+	for index, declared := range entityInvariantPrecedence {
+		if declared == invariant {
+			return index + 1
+		}
+	}
+	return 0
+}
+
+// shape admits one decoded row in the order of Core 01 REQ-01-666: its stable
+// identity first, then the exact member set and the JSON type and scalar form
+// of every member. It returns the typed members, the row's identity, and the
+// invariant of the defect it found, empty for none.
+func (path entityPortablePath) shape(raw map[string]any) (entityShapedRow, string, string) {
+	identity, canonical := entityCanonicalUUID(raw[path.identity])
+	if !canonical {
+		return nil, "", entitySourceIdentity
+	}
+	if len(raw) != len(path.members) {
+		return nil, identity.String(), entityRowShape
+	}
+	shaped := make(entityShapedRow, len(path.members))
+	for name, kind := range path.members {
+		value, present := raw[name]
+		if !present {
+			return nil, identity.String(), entityRowShape
+		}
+		member, ok := kind.read(value)
+		if !ok {
+			return nil, identity.String(), entityRowShape
+		}
+		shaped[name] = member
+	}
+	return shaped, identity.String(), ""
+}
+
+// read returns a member's value in the Go type of its kind, or nil for a null
+// member of a kind that admits one.
+func (kind entityMemberKind) read(value any) (any, bool) {
+	if value == nil {
+		return nil, kind == entityNullableUUIDMember || kind == entityNullableTextMember || kind == entityNullableTimestampMember
+	}
+	switch kind {
+	case entityUUIDMember, entityNullableUUIDMember:
+		return entityCanonicalUUID(value)
+	case entityTextMember, entityNullableTextMember:
+		text, ok := value.(string)
+		return text, ok
+	case entityIntegerMember:
+		return entityCanonicalInteger(value)
+	case entityTimestampMember, entityNullableTimestampMember:
+		return entityCanonicalTimestamp(value)
 	default:
-		return 0
+		return nil, false
 	}
 }
 
-func exactEntityPortableMembers(row map[string]any, members []string) bool {
-	if len(row) != len(members) {
-		return false
+// entityMember reads a member that the shape pass admitted as non-null.
+func entityMember[T any](row entityShapedRow, member string) T {
+	value, _ := row[member].(T)
+	return value
+}
+
+// entityOptionalMember reads a member that may be null.
+func entityOptionalMember[T any](row entityShapedRow, member string) *T {
+	value, present := row[member].(T)
+	if !present {
+		return nil
 	}
-	for _, member := range members {
-		if _, present := row[member]; !present {
+	return &value
+}
+
+// entityFieldTextStored reports whether a text member of a Host or Identity
+// row holds the text its field's string contract stores. Null is stored only
+// for a member that may be null: an absent identifier or a cleared field is
+// null, never empty text.
+func entityFieldTextStored(recordType, member string, text *string, nullable bool) bool {
+	if text == nil {
+		return nullable
+	}
+	return entitycontract.StoredText(recordType, member, *text)
+}
+
+// entityActorsAdmitted reports whether every actor is in the admitted roster.
+func entityActorsAdmitted(importContext sourceport.ImportContext, actors ...uuid.UUID) bool {
+	for _, actor := range actors {
+		if _, admitted := importContext.Actors.Lookup(actor.String()); !admitted {
 			return false
 		}
 	}
@@ -246,81 +358,6 @@ func entityCanonicalUUID(value any) (uuid.UUID, bool) {
 	}
 	parsed, err := uuid.Parse(text)
 	return parsed, err == nil && parsed.String() == text
-}
-
-func entityNullableUUID(value any) (*uuid.UUID, bool) {
-	if value == nil {
-		return nil, true
-	}
-	parsed, ok := entityCanonicalUUID(value)
-	if !ok {
-		return nil, false
-	}
-	return &parsed, true
-}
-
-func entityAdmittedActor(value any, importContext sourceport.ImportContext) (uuid.UUID, bool) {
-	actorID, ok := entityCanonicalUUID(value)
-	if !ok {
-		return uuid.Nil, false
-	}
-	_, admitted := importContext.Actors.Lookup(actorID.String())
-	return actorID, admitted
-}
-
-func entityNullableAdmittedActor(value any, importContext sourceport.ImportContext) (*uuid.UUID, bool) {
-	if value == nil {
-		return nil, true
-	}
-	actor, ok := entityAdmittedActor(value, importContext)
-	if !ok {
-		return nil, false
-	}
-	return &actor, true
-}
-
-// entityPortableText reads a member that is non-empty text without a NUL.
-func entityPortableText(value any) (string, bool) {
-	text, ok := value.(string)
-	if !ok || text == "" || strings.ContainsRune(text, '\x00') {
-		return "", false
-	}
-	return text, true
-}
-
-func entityNullableText(value any) (*string, bool) {
-	if value == nil {
-		return nil, true
-	}
-	text, ok := entityPortableText(value)
-	if !ok {
-		return nil, false
-	}
-	return &text, true
-}
-
-// entityFieldText reads a text member of a Host or Identity row that must be
-// present. The member is admitted only as the text its field's string
-// contract stores; import repairs nothing (Core 01 REQ-01-666).
-func entityFieldText(recordType string, member string, value any) (string, bool) {
-	text, ok := value.(string)
-	if !ok || !entitycontract.StoredText(recordType, member, text) {
-		return "", false
-	}
-	return text, true
-}
-
-// entityNullableFieldText reads a text member that may be absent. An absent
-// identifier or a cleared field is null, never empty text.
-func entityNullableFieldText(recordType string, member string, value any) (*string, bool) {
-	if value == nil {
-		return nil, true
-	}
-	text, ok := entityFieldText(recordType, member, value)
-	if !ok {
-		return nil, false
-	}
-	return &text, true
 }
 
 func entityCanonicalInteger(value any) (int64, bool) {
@@ -342,17 +379,6 @@ func entityCanonicalTimestamp(value any) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return parsed.UTC(), true
-}
-
-func entityNullableTimestamp(value any) (*time.Time, bool) {
-	if value == nil {
-		return nil, true
-	}
-	parsed, ok := entityCanonicalTimestamp(value)
-	if !ok {
-		return nil, false
-	}
-	return &parsed, true
 }
 
 func entityFormatTimestamp(value time.Time) string {

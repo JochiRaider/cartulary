@@ -135,8 +135,8 @@ SELECT mutation.change_set_id, mutation.sequence_no, mutation.target_kind, mutat
 		return fmt.Errorf("append change-set mutation: %w", err)
 	}
 	for index, params := range rows {
-		dispatch, reversible := a.targetSemantics.reversibleTargetKind(params.TargetKind)
-		counts[index].countMutation(reversible, dispatch, beforeValues[index], descriptions[index])
+		reversed := a.targetSemantics.reversesMutation(params.TargetKind, params.OperationKind, storedJSONAbsent(beforeValues[index]))
+		counts[index].countMutation(reversed, descriptions[index])
 	}
 	return nil
 }

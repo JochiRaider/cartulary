@@ -156,23 +156,13 @@ func deferableRollbackProviderError(err error) bool {
 	return errors.As(err, &precondition)
 }
 
+// validateRollbackTarget refuses a target that rollback does not reverse
+// (TargetSemanticsCatalog.reversesMutation).
 func (p rollbackPlanner) validateRollbackTarget(target rollbackMutationTarget) error {
-	dispatch, err := p.targetSemantics.dispatchClass(target.TargetKind)
-	if err != nil {
+	if !p.targetSemantics.reversesTarget(target) {
 		return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 	}
-	switch dispatch {
-	case rollbackcontract.DispatchRow:
-		if target.BeforeValue == nil {
-			return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
-		}
-		return nil
-	case rollbackcontract.DispatchNonRow:
-		if _, err := p.targetSemantics.nonRowProvider(target.TargetKind); err == nil {
-			return nil
-		}
-	}
-	return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+	return nil
 }
 
 func nonRowContractTarget(incidentID uuid.UUID, target rollbackMutationTarget) rollbackcontract.NonRowTarget {

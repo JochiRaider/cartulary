@@ -123,6 +123,10 @@ type rollbackDescription struct {
 // is not reversible when another mutation of its change set has a kind with
 // no dispatch class. The error is for a failure that is not one target's
 // precondition.
+//
+// An entry that a rollback request or a record's delete or restore appended
+// is not reversible (Core 01 REQ-01-723) and is handed to no owner, whether
+// it is asked about as the target of a request or as a sibling of one.
 func (r rollbackQueryRepository) describeRollbackTargetsTx(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -138,7 +142,7 @@ func (r rollbackQueryRepository) describeRollbackTargetsTx(
 	byKind := map[string][]int{}
 	for index, target := range targets {
 		dispatch, err := semantics.dispatchClass(target.TargetKind)
-		if err != nil {
+		if err != nil || semantics.appendedByRollbackOrLifecycle(target.TargetKind, target.OperationKind) {
 			results[index].err = &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 			continue
 		}
@@ -229,31 +233,30 @@ func storedMutationOf(target rollbackMutationTarget) StoredMutation {
 	}
 }
 
-// historyEntryRequiresChangeSetTx reports whether target, described as
-// descriptor, can be reversed only with its whole change set: its own
-// description says so, or the description of another owner-described
-// mutation of the change set requires the whole change set or, for a row
-// target, names it. The other mutations are judged in sequence order, and the
-// first that requires the change set, or whose description failed for a
-// reason that is not a precondition, decides.
+// historyEntryRequiresChangeSetTx reports whether target can be reversed
+// only with its whole change set because the description of another
+// owner-described mutation of the change set names it. Only a row mutation
+// is named so, and a change set that its owner binds as a whole is refused
+// before this is asked (changeSetReversesOnlyWholeTx). The other mutations
+// are judged in sequence order, and the first that names the target, or
+// whose description failed for a reason that is not a precondition, decides.
 func (r rollbackQueryRepository) historyEntryRequiresChangeSetTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	incidentID uuid.UUID,
 	reads *rollbackChangeSetReads,
 	target rollbackMutationTarget,
-	descriptor rollbackcontract.TargetDescriptor,
 ) (bool, error) {
-	if descriptor.RequiresWholeChangeSet {
-		return true, nil
-	}
 	dispatch, err := r.store.targetSemantics.dispatchClass(target.TargetKind)
 	if err != nil {
 		return false, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 	}
-	// Only a mutation its owner describes can require the whole change set: a
-	// row mutation's descriptor names affected records and nothing else, and
-	// any other kind is refused before it is described.
+	if dispatch != rollbackcontract.DispatchRow {
+		return false, nil
+	}
+	// Only a mutation its owner describes can name another: a row mutation's
+	// descriptor names affected records and nothing else, and any other kind
+	// is refused before it is described.
 	described, err := r.ownerDescribedMutationsTx(ctx, tx, reads)
 	if err != nil {
 		return false, err
@@ -277,8 +280,7 @@ func (r rollbackQueryRepository) historyEntryRequiresChangeSetTx(
 				return false, adapted
 			}
 		}
-		if description.descriptor.RequiresWholeChangeSet ||
-			(dispatch == rollbackcontract.DispatchRow && containsTargetReference(description.descriptor.RequiresWholeChangeSetWith, targetReference)) {
+		if containsTargetReference(description.descriptor.RequiresWholeChangeSetWith, targetReference) {
 			return true, nil
 		}
 	}

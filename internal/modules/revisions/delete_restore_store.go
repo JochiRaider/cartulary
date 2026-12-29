@@ -255,12 +255,12 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 	}
 
 	source := deleteRouteKey
-	operation := "soft_delete"
+	operation := operationSoftDelete
 	deleted := true
 	changeKind := "remove"
 	if !deleting {
 		source = restoreRouteKey
-		operation = "restore"
+		operation = operationRestore
 		deleted = false
 		changeKind = "invalidate"
 	}

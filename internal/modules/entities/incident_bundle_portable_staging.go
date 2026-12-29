@@ -66,11 +66,10 @@ func validateEntityCrossRowsBeforeApply(ctx context.Context, tx pgx.Tx, prepared
   EXISTS (SELECT 1 FROM unnest($3::uuid[]) AS s(id) WHERE NOT EXISTS (SELECT 1 FROM public.entities_bundle_validation_mentions m WHERE m.id=s.id))`, kind, mergeTargets, seedIDs).Scan(&missingTarget, &missingSeed); err != nil {
 			return err
 		}
-		if missingTarget {
+		// A merge target and a seed mention are both rows of the bundle
+		// (Core 01 REQ-01-666).
+		if missingTarget || missingSeed {
 			failures.add(entityResolutionMerge)
-		}
-		if missingSeed {
-			failures.add(entitySourceIdentity)
 		}
 		return nil
 	}
@@ -322,7 +321,7 @@ func validateStagedEntityClaims(ctx context.Context, tx pgx.Tx, prepared prepare
 		return err
 	}
 	if !bindingMatches {
-		return entitySourceFailure(entitySourceIdentity)
+		return sourceport.ErrPreparedBinding
 	}
 	if err := tx.QueryRow(ctx, `WITH actual AS (SELECT record_id,entity_type,identifier_type,normalized_value FROM entity_active_identifier_claims WHERE incident_id=$1), expected AS (SELECT record_id,entity_type,identifier_type,normalized_value FROM public.entities_bundle_validation_claims)
  SELECT EXISTS ((SELECT * FROM actual EXCEPT SELECT * FROM expected) UNION ALL (SELECT * FROM expected EXCEPT SELECT * FROM actual))`, input.IncidentID).Scan(&claimsDiffer); err != nil {

@@ -269,6 +269,10 @@
         }
       ],
       "invariant_ids": [
+        "entities.source_identity_admitted",
+        "entities.row_shape_exact",
+        "entities.normalization_exact",
+        "entities.alias_identifier_ordered",
         "entities.mentions_observational",
         "entities.envelope_type_scope",
         "entities.resolution_merge_coherent",
@@ -276,7 +280,7 @@
         "entities.alias_identifier_classified",
         "entities.alias_identifier_unique",
         "entities.alias_identifier_same_incident",
-        "entities.source_identity_admitted"
+        "entities.attribution_exact"
       ]
     },
     {

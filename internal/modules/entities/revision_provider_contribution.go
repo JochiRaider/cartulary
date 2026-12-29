@@ -15,6 +15,11 @@ import (
 // (Core 01 REQ-01-108).
 func mergeLineageMembers() []string { return []string{"merged_into_record_id"} }
 
+// An alias or a preserved identifier is written beside the row change of its
+// Host or Identity, in one change set, and has no history entry of its own.
+// Both target kinds therefore bind their change sets: such a change set
+// reverses only as a whole, so its row entry is never reversed alone while
+// the alias or identifier it came with stays.
 func RevisionProviderContribution() revisions.ProviderContribution {
 	collectionProvider := entityrollback.NewCollectionProvider()
 	return revisions.ProviderContribution{
@@ -28,7 +33,7 @@ func RevisionProviderContribution() revisions.ProviderContribution {
 				HistoryTargetKinds:     []string{"host"},
 				DeleteRestoreSource:    entitiesdeleterestore.NewHostSource(),
 				ValidateSnapshotSource: validateHostSnapshotSource,
-				RowRollbackProvider:    entityrollback.NewHostProvider(),
+				RowRollbackProvider:    entityrollback.NewHostProvider(validateHostSnapshotSource),
 				ChangeSetBoundMembers:  mergeLineageMembers(),
 				RecordViewRoutes: []revisions.RecordViewRouteContribution{{
 					ContributionID: "entities.hosts",
@@ -43,7 +48,7 @@ func RevisionProviderContribution() revisions.ProviderContribution {
 				HistoryTargetKinds:     []string{"identity"},
 				DeleteRestoreSource:    entitiesdeleterestore.NewIdentitySource(),
 				ValidateSnapshotSource: validateIdentitySnapshotSource,
-				RowRollbackProvider:    entityrollback.NewIdentityProvider(),
+				RowRollbackProvider:    entityrollback.NewIdentityProvider(validateIdentitySnapshotSource),
 				ChangeSetBoundMembers:  mergeLineageMembers(),
 				RecordViewRoutes: []revisions.RecordViewRouteContribution{{
 					ContributionID: "entities.identities",
@@ -69,6 +74,7 @@ func RevisionProviderContribution() revisions.ProviderContribution {
 				HistoryReferences: entityHistoryReferences,
 				HistoryFacet:      revisions.NewFieldAssociationHistoryFacet([]string{"record_id"}, revisions.HistoryNotIndividuallyAddressable),
 				RollbackProvider:  collectionProvider,
+				ChangeSetBound:    true,
 			},
 			{
 				SourceOwnerModule: revisions.SourceOwnerEntities,
@@ -78,6 +84,7 @@ func RevisionProviderContribution() revisions.ProviderContribution {
 				HistoryReferences: entityHistoryReferences,
 				HistoryFacet:      revisions.NewFieldAssociationHistoryFacet([]string{"record_id"}, revisions.HistoryNotIndividuallyAddressable),
 				RollbackProvider:  collectionProvider,
+				ChangeSetBound:    true,
 			},
 		},
 	}

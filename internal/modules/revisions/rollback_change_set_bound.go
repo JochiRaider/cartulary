@@ -6,24 +6,39 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// changeSetChangedBoundStateTx reports whether the change set changed state
-// that a source owner binds to whole change sets: one of its row mutations is
-// of a record type whose owner declared such members
-// (RecordProviderContribution.ChangeSetBoundMembers), and its two retained
-// sides differ in one. Such a change set reverses only as a whole, whatever
-// else it holds (Core 01 REQ-01-108).
+// changeSetReversesOnlyWholeTx reports whether a source owner binds the
+// change set to its whole rollback (Core 01 REQ-01-108, Core 02 REQ-02-265).
+// An owner does so in one of two ways, both declared as data and compiled
+// into the catalog:
 //
-// The statement brings no row value into the process, so its cost is the
-// change set's row mutations of the admitting target kinds. A side that is
-// absent, as before a creation, holds null for every member.
-func (r rollbackQueryRepository) changeSetChangedBoundStateTx(ctx context.Context, tx pgx.Tx, reads *rollbackChangeSetReads) (bool, error) {
-	if reads.boundStateRead {
-		return reads.boundStateChanged, nil
+//   - the change set holds a mutation of a non-row target kind that its owner
+//     binds (NonRowProviderContribution.ChangeSetBound);
+//   - one of its row mutations is of a record type whose owner declared bound
+//     members (RecordProviderContribution.ChangeSetBoundMembers), and its two
+//     retained sides differ in one.
+//
+// Such a change set reverses only as a whole, whatever else it holds.
+// Revisions compares a declared member by its declared name and gives the
+// name no meaning.
+//
+// The statement brings no value into the process, so its cost is the change
+// set's mutations of the declared target kinds. A side that is absent, as
+// before a creation, holds null for every member.
+func (r rollbackQueryRepository) changeSetReversesOnlyWholeTx(ctx context.Context, tx pgx.Tx, reads *rollbackChangeSetReads) (bool, error) {
+	if reads.reversesOnlyWholeRead {
+		return reads.reversesOnlyWhole, nil
 	}
-	targetKinds, recordTypes, members := r.store.targetSemantics.changeSetBoundRows()
-	if len(members) != 0 {
+	semantics := r.store.targetSemantics
+	targetKinds, recordTypes, members := semantics.changeSetBoundRows()
+	nonRowTargetKinds := semantics.changeSetBoundNonRowTargetKinds()
+	if len(members) != 0 || len(nonRowTargetKinds) != 0 {
 		if err := tx.QueryRow(ctx, `
 SELECT EXISTS (
+    SELECT 1
+      FROM change_set_mutations csm
+     WHERE csm.change_set_id = $1
+       AND csm.target_kind = ANY($5::text[])
+) OR EXISTS (
     SELECT 1
       FROM change_set_mutations csm
       JOIN unnest($3::text[], $4::text[]) AS bound(record_type, member)
@@ -33,10 +48,10 @@ SELECT EXISTS (
        AND COALESCE(csm.before_value -> 'source' -> bound.member, 'null'::jsonb)
            <> COALESCE(csm.after_value -> 'source' -> bound.member, 'null'::jsonb)
 )
-`, reads.changeSetID, targetKinds, recordTypes, members).Scan(&reads.boundStateChanged); err != nil {
+`, reads.changeSetID, targetKinds, recordTypes, members, nonRowTargetKinds).Scan(&reads.reversesOnlyWhole); err != nil {
 			return false, err
 		}
 	}
-	reads.boundStateRead = true
-	return reads.boundStateChanged, nil
+	reads.reversesOnlyWholeRead = true
+	return reads.reversesOnlyWhole, nil
 }

@@ -2,6 +2,7 @@ package entities_test
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/entities"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
 func TestRevisionProviderContributionOwnsEntityHistoryFacet_Unit(t *testing.T) {
@@ -48,6 +50,11 @@ func TestRevisionProviderContributionOwnsEntityHistoryFacet_Unit(t *testing.T) {
 		}
 		if seenTargets[target.TargetKind] || target.RollbackProvider == nil {
 			t.Fatalf("target %q has incomplete semantics", target.TargetKind)
+		}
+		// An alias or a preserved identifier binds its change set, which then
+		// reverses only as a whole. A mention reverses alone.
+		if want := target.TargetKind != "entity_mention"; target.ChangeSetBound != want {
+			t.Fatalf("target %q binds its change set: %v, want %v", target.TargetKind, target.ChangeSetBound, want)
 		}
 		seenTargets[target.TargetKind] = true
 		mutation := revisions.StoredMutation{TargetKind: target.TargetKind, TargetID: uuid.NewString()}
@@ -130,6 +137,40 @@ func requireEntitySnapshotSemantics(t *testing.T, contribution revisions.RecordP
 	validate := contribution.ValidateSnapshotSource
 	if validate == nil {
 		t.Fatal("source validator absent")
+	}
+	// The row provider restores from the complete source that admission
+	// retains (Core 02 REQ-02-265): it admits what the validator admits, and
+	// refuses what the validator refuses, a source that lacks any one member
+	// included.
+	retained := func(source map[string]any) map[string]any {
+		return map[string]any{"snapshot_schema_id": contribution.SnapshotSchemaID, "record": record, "source": source}
+	}
+	restorable := func(source map[string]any) error {
+		return contribution.RowRollbackProvider.ValidateRollbackValue(retained(source))
+	}
+	for name, source := range map[string]map[string]any{"every nullable member null": base, "every text member at its bound": populated} {
+		if err := restorable(source); err != nil {
+			t.Fatalf("rollback refuses a complete source with %s: %v", name, err)
+		}
+	}
+	for member := range base {
+		sparse := maps.Clone(populated)
+		delete(sparse, member)
+		if err := validate(record, sparse); err == nil {
+			t.Errorf("admission accepts a source without %q", member)
+		}
+		if err := restorable(sparse); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+			t.Errorf("rollback of a source without %q: error=%v, want not reversible", member, err)
+		}
+	}
+	for name, value := range map[string]map[string]any{
+		"no source":         {"snapshot_schema_id": contribution.SnapshotSchemaID, "record": record},
+		"no record":         {"snapshot_schema_id": contribution.SnapshotSchemaID, "source": base},
+		"a source of cells": {"snapshot_schema_id": contribution.SnapshotSchemaID, "record": record, "source": []any{}},
+	} {
+		if err := contribution.RowRollbackProvider.ValidateRollbackValue(value); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+			t.Errorf("rollback of a retained value with %s: error=%v, want not reversible", name, err)
+		}
 	}
 	for _, state := range []string{"stub", "canonical", "merged"} {
 		for _, origin := range []string{"entity_sheet", "entity_import", "created_from_mention", "system_upsert"} {
@@ -251,6 +292,9 @@ func requireEntitySnapshotSemantics(t *testing.T, contribution revisions.RecordP
 			}
 			if err := validate(record, value); err == nil {
 				t.Fatal("invalid historical source accepted")
+			}
+			if err := restorable(value); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+				t.Fatalf("rollback of an invalid historical source: error=%v, want not reversible", err)
 			}
 			after, err := json.Marshal(value)
 			if err != nil || string(after) != string(before) {

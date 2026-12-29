@@ -191,7 +191,7 @@ func decodeEntityRow(line []byte, target any) error {
 
 func readEntityRows[T any](ctx context.Context, p preparedEntityImport, input sourceport.ImportContext, stream incidentportability.PreparedRowStream, codec incidentportability.PreparedRowCodec[T], visit func(T) error) error {
 	if !p.binding.matches(input) || !p.staged || input.Preparation == nil {
-		return entitySourceFailure(entitySourceIdentity)
+		return sourceport.ErrPreparedBinding
 	}
 	return incidentportability.ReadPreparedRows(ctx, input.Preparation, stream, codec, visit)
 }

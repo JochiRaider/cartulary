@@ -128,6 +128,40 @@ async function prepare(page: Page, surface: Surface) {
     });
     version = updated.row_version;
   }
+  let mergeChangeSetId: string | undefined;
+  if (surface === "Assessment" && host) {
+    // Rollback reverses no entry of a delete or a restore (Core 01
+    // REQ-01-723), and an Assessment takes no edit: a history of its creation
+    // and its lifecycle entries offers no rollback action, on the newest
+    // entry either.
+    expect(
+      (await fetchFullRecordHistory(page, row.record_id)).items.filter(
+        (item) => item.available_rollback_actions.length > 0,
+      ),
+    ).toEqual([]);
+    // The merge of its subject into another host repoints it, and that change
+    // set is the one the later rollback reverses.
+    const survivor = await createViewRow(page, incidentId, hostsViewSchemaId, {
+      client_txn_id: uniqueTxn("history-merge-survivor"),
+      "host.display_name": "History recovery survivor",
+    });
+    const merged = await publicHttpOperation({
+      operationID: "mergeEntityRecord",
+      pathParameters: { survivor_record_id: survivor.record_id },
+      body: {
+        client_txn_id: uniqueTxn("assessment-history-merge"),
+        loser_record_id: host.record_id,
+        loser_base_row_version: host.row_version,
+        survivor_base_row_version: survivor.row_version,
+        reason: "Retained merge browsing fixture",
+      },
+      headers: await csrfHeaders(page),
+      request: atJsonOrigin(page.request, apiBase),
+    });
+    expect(merged.ok).toBe(true);
+    if (!merged.ok) throw new Error("Assessment merge fixture failed");
+    mergeChangeSetId = merged.payload.data.change_set_id;
+  }
   const first = await fetchRecordHistoryPage(page, row.record_id);
   expect(first.meta.paging.has_more).toBe(true);
   expect(first.data.items).toHaveLength(production.meta.paging.limit);
@@ -171,12 +205,15 @@ async function prepare(page: Page, surface: Surface) {
       .press("Enter");
   }
   await expect(page.getByTestId(rowHistoryDeleteButtonTestId())).toBeVisible();
-  return { incidentId, row, viewSchemaId, first, complete };
+  return { incidentId, row, viewSchemaId, first, complete, mergeChangeSetId };
 }
 
 async function browse(page: Page, surface: Surface) {
   test.setTimeout(180_000);
-  const { row, first, complete } = await prepare(page, surface);
+  const { row, first, complete, mergeChangeSetId } = await prepare(
+    page,
+    surface,
+  );
   const panel = page.getByTestId(rowHistoryPanelTestId());
   const firstItem = panel.getByTestId(
     rowHistoryItemTestId({
@@ -461,9 +498,10 @@ async function browse(page: Page, surface: Surface) {
   await page.keyboard.press("Shift+Tab");
   await expect(older).toHaveCount(0);
   // An Assessment has no whole-row restore: no item of its history carries a
-  // revision number or offers the action, on any page. Its later rollback
-  // reverses the newest entry, the only one that still offers an action.
-  const action = surface === "Assessment" ? "history_entry" : "row_restore";
+  // revision number or offers the action, on any page. Its creation, delete
+  // and restore entries offer no rollback at all, so its later rollback
+  // reverses the merge that repointed it, which reverses only as a whole.
+  const action = surface === "Assessment" ? "change_set" : "row_restore";
   const beyondFirstPage = complete.items.filter(
     (item) =>
       !first.data.items.some(
@@ -478,6 +516,16 @@ async function browse(page: Page, surface: Surface) {
           item.available_rollback_actions.includes("row_restore"),
       ),
     ).toEqual([]);
+    const offering = complete.items.filter(
+      (item) => item.available_rollback_actions.length > 0,
+    );
+    expect(offering.length).toBeGreaterThan(0);
+    expect(
+      offering.map((item) => [
+        item.change_set_id,
+        item.available_rollback_actions,
+      ]),
+    ).toEqual(offering.map(() => [mergeChangeSetId, ["change_set"]]));
     const oldest = required(beyondFirstPage.at(-1));
     await openHistoryEventDetails(panel, oldest.history_item_ref);
     await expect(
@@ -536,7 +584,7 @@ async function browse(page: Page, surface: Surface) {
     base_row_version: complete.row_version,
     target:
       surface === "Assessment"
-        ? { kind: "history_entry", history_entry_ref: target.history_entry_ref }
+        ? { kind: "change_set", change_set_id: target.change_set_id }
         : { kind: "row_restore", restore_to_revision_no: target.revision_no },
   });
   if (surface === "Timeline") {

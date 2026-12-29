@@ -1,52 +1,50 @@
 package rollbackprovider
 
 import (
-	"errors"
-	"reflect"
+	"context"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
+// An identifier that the retained source holds as null is restored as null:
+// the restore writes the member, and does not keep the stored identifier.
 func TestIdentitySourceForRollbackValuePreservesNullableIdentifiers(t *testing.T) {
 	t.Parallel()
-	value := map[string]any{"source": map[string]any{
-		"display_name":    "Operator",
-		"aad_object_id":   nil,
-		"privilege_level": "admin",
-	}}
-	got, ok := identitySourceForRollbackValue(value)
-	if !ok {
-		t.Fatal("identitySourceForRollbackValue returned ok=false")
+	c := identityRowCase()
+	recordID := uuid.New()
+	value := c.retained(recordID, func(source map[string]any) { source["aad_object_id"], source["privilege_level"] = nil, "admin" })
+	source, err := c.admit.retainedSource(value)
+	if err != nil {
+		t.Fatalf("retained source: %v", err)
 	}
-	want := map[string]any{"display_name": "Operator", "aad_object_id": nil, "privilege_level": "admin"}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("identity source = %#v, want %#v", got, want)
+	if raw, present := source["aad_object_id"]; !present || raw != nil || source["privilege_level"] != "admin" {
+		t.Fatalf("identity source = %#v, want a null aad_object_id and the retained privilege level", source)
 	}
-	if _, present := got["identity_state"]; present {
-		t.Fatal("absent identity state unexpectedly defaulted")
+	tx := &entityRowTx{}
+	if err := NewIdentityProvider(c.admit).RestoreRowsTx(context.Background(), tx, []rollbackcontract.RestoreRequest{{RecordID: recordID, RetainedValue: value}}); err != nil {
+		t.Fatalf("restore: %v", err)
 	}
-	if _, ok := identitySourceForRollbackValue(map[string]any{"cells": map[string]any{"identity.display_name": map[string]any{"value": "legacy"}}}); ok {
-		t.Fatal("schema-less projection row was accepted")
+	// Parameter 1 is the record; the text members follow in statement order.
+	for index, member := range c.textMembers {
+		want := any("retained " + member)
+		switch member {
+		case "aad_object_id":
+			want = nil
+		case "privilege_level":
+			want = "admin"
+		case "identity_state":
+			want = "canonical"
+		}
+		if got := tx.writes[0][index+1].([]any)[0]; got != want {
+			t.Errorf("restored %s = %#v, want %#v", member, got, want)
+		}
 	}
 }
 
 func TestIdentityProviderRejectsMalformedStateAndMergeID(t *testing.T) {
 	t.Parallel()
-	provider := NewIdentityProvider()
-	assertEntityRollbackLineageAdmission(t, provider, "identity_state")
-	assertEntityRollbackTextAdmission(t, provider,
-		[]string{"upn", "email", "sam_account_name", "aad_object_id", "sid"},
-		[]string{"privilege_level", "mfa_state", "reset_status"})
-	t.Run("reference closure follows the restored state", func(t *testing.T) {
-		assertEntityReferenceClosure(t, provider, "identity_state")
-	})
-	for _, value := range []map[string]any{
-		{"source": map[string]any{"identity_state": "invalid"}},
-		{"source": map[string]any{"merged_into_record_id": "not-a-uuid"}},
-	} {
-		if err := provider.ValidateRollbackValue(value); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
-			t.Fatalf("ValidateRollbackValue error = %v, want target-not-reversible", err)
-		}
-	}
+	assertEntityRowProvider(t, identityRowCase())
 }

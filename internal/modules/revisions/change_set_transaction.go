@@ -8,8 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
 // The Core 02 REQ-02-277 safety ceiling. No write may commit a reversible
@@ -124,19 +122,16 @@ type changeSetCount struct {
 	affected     map[uuid.UUID]struct{}
 }
 
-// countMutation adds one appended mutation. Reversibility follows
-// changeSetReversibleByKindTx: a target kind rollback cannot dispatch, or a row
-// mutation whose stored before value is absent or null or whose history record
-// set is empty, makes the change set irreversible. Storage requires every
-// mutation's history record set, so an empty set is the only one that names
-// no record.
-func (count *changeSetCount) countMutation(reversibleKind bool, dispatch rollbackcontract.DispatchClass, storedBefore any, historyRecordIDs []uuid.UUID) {
+// countMutation adds one appended mutation: whether rollback reverses it
+// (TargetSemanticsCatalog.reversesMutation) and the records its history
+// names. One mutation that rollback does not reverse makes the change set
+// irreversible.
+func (count *changeSetCount) countMutation(reversed bool, historyRecordIDs []uuid.UUID) {
 	count.mutations++
 	if count.irreversible {
 		return
 	}
-	if !reversibleKind || dispatch == rollbackcontract.DispatchRow &&
-		(storedJSONAbsent(storedBefore) || len(historyRecordIDs) == 0) {
+	if !reversed {
 		count.irreversible = true
 		count.affected = nil
 		return

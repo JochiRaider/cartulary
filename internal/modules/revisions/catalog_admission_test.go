@@ -348,6 +348,26 @@ func TestTargetSemanticsCatalogCompilesGenericRowAndOwnerNonRowEntries(t *testin
 	if kinds, recordTypes, members := catalog.changeSetBoundRows(); len(catalog.changeSetBoundMembers("catalog_admission")) != 0 || len(kinds)+len(recordTypes)+len(members) != 0 {
 		t.Fatalf("undeclared change-set-bound members = %v for kinds %v", members, kinds)
 	}
+	// A non-row target kind binds no change set unless its owner says so.
+	// The declaring kinds are kept sorted, apart from the row target kinds of
+	// the bound members.
+	if kinds := catalog.changeSetBoundNonRowTargetKinds(); len(kinds) != 0 || len((*TargetSemanticsCatalog)(nil).changeSetBoundNonRowTargetKinds()) != 0 {
+		t.Fatalf("undeclared change-set-bound target kinds = %v", kinds)
+	}
+	boundKind := catalogAdmissionTargetContributions(provider)
+	boundKind[0].NonRowTargets[0].ChangeSetBound = true
+	boundKindCatalog, err := compileTargetSemanticsCatalog(catalogAdmissionTargetRequirements(), boundKind)
+	if err != nil {
+		t.Fatalf("compile a change-set-bound target kind: %v", err)
+	}
+	boundKinds := boundKindCatalog.changeSetBoundNonRowTargetKinds()
+	if rowKinds, recordTypes, members := boundKindCatalog.changeSetBoundRows(); !reflect.DeepEqual(boundKinds, []string{"child"}) || len(rowKinds)+len(recordTypes)+len(members) != 0 {
+		t.Fatalf("change-set-bound target kinds = %v, rows %v %v %v", boundKinds, rowKinds, recordTypes, members)
+	}
+	boundKinds[0] = "mutated"
+	if got := boundKindCatalog.changeSetBoundNonRowTargetKinds(); got[0] != "child" {
+		t.Fatalf("catalog change-set-bound target kinds were mutable: %v", got)
+	}
 	bound := catalogAdmissionTargetContributions(provider)
 	bound[0].Records[0].ChangeSetBoundMembers = []string{"second", "first"}
 	boundCatalog, err := compileTargetSemanticsCatalog(catalogAdmissionTargetRequirements(), bound)

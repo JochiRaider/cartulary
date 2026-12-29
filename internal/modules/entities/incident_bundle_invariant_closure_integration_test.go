@@ -189,81 +189,135 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 		}
 	})
 
+	// The four identifiers Core 01 REQ-01-666 ranks 2, 3, 4 and 12, spelled
+	// out here so that the fixtures do not follow the package's constants.
+	const (
+		rowShape      = "entities.row_shape_exact"
+		textStored    = "entities.normalization_exact"
+		ordered       = "entities.alias_identifier_ordered"
+		attributed    = "entities.attribution_exact"
+		identityFirst = "entities.source_identity_admitted"
+	)
+	outsider := uuid.NewString()
+	// Each helper replaces one file of the bundle by one changed row.
+	oneRow := func(path string, fixture func() map[string]any) func(func(map[string]any)) func(portabilitysupport.MapBundle) {
+		return func(change func(map[string]any)) func(portabilitysupport.MapBundle) {
+			return func(bundle portabilitysupport.MapBundle) {
+				row := fixture()
+				change(row)
+				bundle[path] = entityMarshalPortableRows(t, row)
+			}
+		}
+	}
+	hostFixture := func() map[string]any { return entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp) }
+	identityFixture := func() map[string]any {
+		return entityPortableIdentityMap(uuid.MustParse("00000000-0000-4000-8000-000000000401"), incidentID, actorID, timestamp)
+	}
+	mentionFixture := func() map[string]any {
+		return entityPortableMentionMap(uuid.MustParse("00000000-0000-4000-8000-000000000301"), hostRecordID, actorID, timestamp)
+	}
+	preservedFixture := func() map[string]any {
+		return entityPortablePreservedMap(uuid.MustParse("00000000-0000-4000-8000-000000000501"), incidentID, hostRecordID, actorID, timestamp)
+	}
+	aliasFixture := func() map[string]any {
+		return entityPortableAliasMap(uuid.MustParse("00000000-0000-4000-8000-000000000601"), incidentID, hostRecordID, actorID, timestamp)
+	}
+	host, identity := oneRow(hostsBundlePath, hostFixture), oneRow(identitiesBundlePath, identityFixture)
+	mention, preserved := oneRow(entityMentionsBundlePath, mentionFixture), oneRow(preservedIDsBundlePath, preservedFixture)
+	alias := oneRow(entityAliasesBundlePath, aliasFixture)
+	resolve := func(row map[string]any, resolver any) {
+		row["resolution_status"], row["resolved_record_id"], row["resolved_by_user_id"] = "resolved", hostRecordID.String(), resolver
+		row["resolved_at"], row["resolution_method"] = entityFormatTimestamp(timestamp), "manual_link"
+	}
+
 	prepareFailures := []struct {
 		name, invariant string
 		mutate          func(portabilitysupport.MapBundle)
 	}{
-		{"source identity admitted", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
-			row["undeclared"] = true
-			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
+		// Precedence 1: the stable identity of a row, and nothing else.
+		{"stable identity outside its canonical form", identityFirst, host(func(row map[string]any) { row["record_id"] = "00000000-0000-4000-8000-0000000000AB" })},
+		{"stable identity of another JSON type", identityFirst, alias(func(row map[string]any) { row["entity_alias_id"] = 7 })},
+		{"missing stable identity", identityFirst, preserved(func(row map[string]any) { delete(row, "entity_preserved_identifier_id") })},
+		{"repeated stable identity", identityFirst, func(bundle portabilitysupport.MapBundle) {
+			bundle[hostsBundlePath] = entityMarshalPortableRows(t, hostFixture(), hostFixture())
 		}},
-		{"host display name over its bound", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
-			row["display_name"] = strings.Repeat("é", 257)
-			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
+		{"stable identity defect beside an undeclared member", identityFirst, mention(func(row map[string]any) {
+			row["entity_mention_id"], row["undeclared"] = "not-a-uuid", true
+		})},
+		// Precedence 2: the member set, the JSON type and the scalar form of
+		// every member that is not a stable identity.
+		{"undeclared member", rowShape, host(func(row map[string]any) { row["undeclared"] = true })},
+		{"missing member", rowShape, identity(func(row map[string]any) { delete(row, "sid") })},
+		{"undeclared member in place of one that may be null", rowShape, host(func(row map[string]any) {
+			delete(row, "fqdn")
+			row["undeclared"] = nil
+		})},
+		{"text member of another JSON type", rowShape, host(func(row map[string]any) { row["hostname"] = 5 })},
+		{"null where the member admits none", rowShape, host(func(row map[string]any) { row["host_state"] = nil })},
+		{"timestamp outside its canonical form", rowShape, host(func(row map[string]any) { row["created_at"] = "2026-08-22T20:00:00Z" })},
+		{"nullable timestamp outside its canonical form", rowShape, alias(func(row map[string]any) { row["deleted_at"] = "2026-08-22" })},
+		{"integer outside its canonical form", rowShape, mention(func(row map[string]any) { row["ordinal"] = "1" })},
+		{"reference that is no canonical UUID", rowShape, alias(func(row map[string]any) { row["record_id"] = "not-a-uuid" })},
+		{"actor that is no canonical UUID", rowShape, preserved(func(row map[string]any) { row["created_by_user_id"] = "not-a-uuid" })},
+		{"resolver that is no canonical UUID", rowShape, mention(func(row map[string]any) { resolve(row, "not-a-uuid") })},
+		{"origin outside its vocabulary", rowShape, identity(func(row map[string]any) { row["entity_origin"] = "legacy" })},
+		{"row that is no JSON object", rowShape, func(bundle portabilitysupport.MapBundle) { bundle[entityAliasesBundlePath] = []byte("[]\n") }},
+		{"row that repeats a member", rowShape, func(bundle portabilitysupport.MapBundle) {
+			bundle[entityMentionsBundlePath] = []byte(`{"entity_mention_id":"a","entity_mention_id":"b"}` + "\n")
 		}},
-		{"host identifier that import would have to trim", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
-			row["hostname"] = " portable.example.test"
-			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
+		{"blank row", rowShape, func(bundle portabilitysupport.MapBundle) { bundle[preservedIDsBundlePath] = []byte("\n") }},
+		// Core 01 REQ-01-666: Prepare decodes all five files before the order
+		// applies, so a refused row outranks an identity defect of an earlier file.
+		{"undecodable row beside a repeated stable identity", rowShape, func(bundle portabilitysupport.MapBundle) {
+			bundle[hostsBundlePath] = entityMarshalPortableRows(t, hostFixture(), hostFixture())
+			bundle[entityAliasesBundlePath] = []byte("{\n")
 		}},
-		{"host cleared field held as empty text", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
-			row["location"] = ""
-			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
-		}},
-		{"host field over its bound", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
-			row["containment_status"] = strings.Repeat("é", 513)
-			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
-		}},
-		{"merged host identifier that forms no claim", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
+		// Precedence 3: the text members of Host and Identity rows.
+		{"host display name over its bound", textStored, host(func(row map[string]any) { row["display_name"] = strings.Repeat("é", 257) })},
+		{"host display name that is null", textStored, host(func(row map[string]any) { row["display_name"] = nil })},
+		{"host identifier that import would have to trim", textStored, host(func(row map[string]any) { row["hostname"] = " portable.example.test" })},
+		{"host cleared field held as empty text", textStored, host(func(row map[string]any) { row["location"] = "" })},
+		{"host field over its bound", textStored, host(func(row map[string]any) { row["containment_status"] = strings.Repeat("é", 513) })},
+		{"merged host identifier that forms no claim", textStored, host(func(row map[string]any) {
 			row["host_state"], row["merged_into_record_id"] = "merged", uuid.NewString()
 			row["fqdn"] = "ws\u200d01.example.test"
-			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
-		}},
-		{"identity display name that import would have to trim", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableIdentityMap(uuid.New(), incidentID, actorID, timestamp)
-			row["display_name"] = "Operator "
-			bundle[identitiesBundlePath] = entityMarshalPortableRows(t, row)
-		}},
-		{"identity email that is no email", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableIdentityMap(uuid.New(), incidentID, actorID, timestamp)
-			row["email"] = "alex.analyst"
-			bundle[identitiesBundlePath] = entityMarshalPortableRows(t, row)
-		}},
-		{"identity text that import would have to compose", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableIdentityMap(uuid.New(), incidentID, actorID, timestamp)
-			row["privilege_level"] = "e\u0301lev\u00e9"
-			bundle[identitiesBundlePath] = entityMarshalPortableRows(t, row)
-		}},
-		{"preserved deletion before creation", entitySourceIdentity, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortablePreservedMap(uuid.New(), incidentID, hostRecordID, actorID, timestamp)
+		})},
+		{"identity display name that import would have to trim", textStored, identity(func(row map[string]any) { row["display_name"] = "Operator " })},
+		{"identity email that is no email", textStored, identity(func(row map[string]any) { row["email"] = "alex.analyst" })},
+		{"identity text that import would have to compose", textStored, identity(func(row map[string]any) { row["privilege_level"] = "e\u0301lev\u00e9" })},
+		// Precedence 4: deletion before creation.
+		{"preserved deletion before creation", ordered, preserved(func(row map[string]any) {
 			row["deleted_at"] = entityFormatTimestamp(timestamp.Add(-time.Microsecond))
-			bundle[preservedIDsBundlePath] = entityMarshalPortableRows(t, row)
-		}},
-		{"mentions observational", entityMentionsObserved, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableMentionMap(uuid.New(), hostRecordID, actorID, timestamp)
-			row["origin_kind"] = "legacy"
-			bundle[entityMentionsBundlePath] = entityMarshalPortableRows(t, row)
-		}},
-		{"resolution merge coherent", entityResolutionMerge, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
+		})},
+		{"alias deletion before creation", ordered, alias(func(row map[string]any) {
+			row["deleted_at"] = entityFormatTimestamp(timestamp.Add(-time.Microsecond))
+		})},
+		{"mentions observational", entityMentionsObserved, mention(func(row map[string]any) { row["origin_kind"] = "legacy" })},
+		{"mention text that is blank", entityMentionsObserved, mention(func(row map[string]any) { row["raw_text"] = " " })},
+		{"mention ordinal below one", entityMentionsObserved, mention(func(row map[string]any) { row["ordinal"] = 0 })},
+		{"host of another incident", entityEnvelopeTypeScope, host(func(row map[string]any) { row["incident_id"] = uuid.NewString() })},
+		{"identity version below one", entityEnvelopeTypeScope, identity(func(row map[string]any) { row["row_version"] = 0 })},
+		{"resolution merge coherent", entityResolutionMerge, host(func(row map[string]any) {
 			row["host_state"], row["merged_into_record_id"] = "merged", hostRecordID.String()
-			bundle[hostsBundlePath] = entityMarshalPortableRows(t, row)
-		}},
-		{"alias identifier normalized", entityNormalized, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortableAliasMap(uuid.New(), incidentID, hostRecordID, actorID, timestamp)
-			row["raw_text"], row["normalized_text"] = " padded ", "wrong"
-			bundle[entityAliasesBundlePath] = entityMarshalPortableRows(t, row)
-		}},
-		{"alias identifier classified", entityClassified, func(bundle portabilitysupport.MapBundle) {
-			row := entityPortablePreservedMap(uuid.New(), incidentID, hostRecordID, actorID, timestamp)
+		})},
+		{"host state outside its vocabulary", entityResolutionMerge, host(func(row map[string]any) { row["host_state"] = "" })},
+		{"resolved mention without its resolver", entityResolutionMerge, mention(func(row map[string]any) { resolve(row, nil) })},
+		{"alias identifier normalized", entityNormalized, alias(func(row map[string]any) { row["raw_text"], row["normalized_text"] = " padded ", "wrong" })},
+		{"preserved identifier value that is empty", entityNormalized, preserved(func(row map[string]any) { row["raw_value"] = "" })},
+		{"alias identifier classified", entityClassified, preserved(func(row map[string]any) {
 			row["identifier_type"], row["raw_value"], row["normalized_value"] = "sid", "S-1-5-21", "S-1-5-21"
-			bundle[preservedIDsBundlePath] = entityMarshalPortableRows(t, row)
-		}},
+		})},
+		{"preserved identifier of no known type", entityClassified, preserved(func(row map[string]any) { row["identifier_type"] = "serial" })},
+		{"alias of another incident", entitySameIncident, alias(func(row map[string]any) { row["incident_id"] = uuid.NewString() })},
+		// Precedence 12: every non-null actor member names an actor of the roster.
+		{"host creator outside the roster", attributed, host(func(row map[string]any) { row["created_by_user_id"] = outsider })},
+		{"host updater outside the roster", attributed, host(func(row map[string]any) { row["updated_by_user_id"] = outsider })},
+		{"identity creator outside the roster", attributed, identity(func(row map[string]any) { row["created_by_user_id"] = outsider })},
+		{"identity updater outside the roster", attributed, identity(func(row map[string]any) { row["updated_by_user_id"] = outsider })},
+		{"mention creator outside the roster", attributed, mention(func(row map[string]any) { row["created_by_user_id"] = outsider })},
+		{"mention resolver outside the roster", attributed, mention(func(row map[string]any) { resolve(row, outsider) })},
+		{"preserved identifier creator outside the roster", attributed, preserved(func(row map[string]any) { row["created_by_user_id"] = outsider })},
+		{"alias creator outside the roster", attributed, alias(func(row map[string]any) { row["created_by_user_id"] = outsider })},
 	}
 	for _, test := range prepareFailures {
 		t.Run(test.name, func(t *testing.T) {
@@ -276,6 +330,15 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 			assertNoEntityPortableRows(t, ctx, db, incidentID)
 		})
 	}
+	t.Run("a resolved mention whose resolver is in the roster is admitted", func(t *testing.T) {
+		row := mentionFixture()
+		resolve(row, actorID.String())
+		row["row_version"], row["ordinal"] = json.Number("1"), json.Number("1")
+		parsed, failures := preparePortableMention(row, importContext)
+		if len(failures) != 0 || parsed.PortableResolvedByID == nil || *parsed.PortableResolvedByID != actorID || *parsed.RuntimeResolvedByID != actorID {
+			t.Fatalf("resolved mention changed or rejected: failures=%v", failures)
+		}
+	})
 
 	t.Run("alias identifier unique", func(t *testing.T) {
 		bundle := cloneEntityPortableBundle(base)
@@ -293,18 +356,200 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 		bundle[entityAliasesBundlePath] = entityMarshalPortableRows(t, entityPortableAliasMap(uuid.New(), incidentID, uuid.New(), actorID, timestamp))
 		requireEntityPortableApplyFailure(t, ctx, db, bundle, importContext, entitySameIncident)
 	})
-	t.Run("multiple defects use declared invariant precedence", func(t *testing.T) {
+	// Core 01 REQ-01-666: a seed mention reference names a mention row of the bundle.
+	t.Run("seed mention outside the bundle", func(t *testing.T) {
 		bundle := cloneEntityPortableBundle(base)
-		host := entityPortableHostMap(hostRecordID, incidentID, actorID, timestamp)
-		host["undeclared"] = true
-		bundle[hostsBundlePath] = entityMarshalPortableRows(t, host)
-		alias := entityPortableAliasMap(uuid.New(), incidentID, hostRecordID, actorID, timestamp)
-		alias["normalized_text"] = "wrong"
-		bundle[entityAliasesBundlePath] = entityMarshalPortableRows(t, alias)
+		host(func(row map[string]any) { row["seed_entity_mention_id"] = uuid.NewString() })(bundle)
+		requireEntityPortableApplyFailure(t, ctx, db, bundle, importContext, entityResolutionMerge)
+	})
+	// The cross-row check refuses such a seed before a row is written, so only
+	// a direct call meets the refusal of the reference itself.
+	t.Run("seed link refused by its reference", func(t *testing.T) {
+		applyContext := importContext
+		applyContext.OperationID = "entities-portable-seed-reference"
+		applyContext.Preparation = portabilitysupport.NewPreparationStore()
+		prepared, err := prepareEntityImport(ctx, base, applyContext)
+		if err != nil {
+			t.Fatalf("prepare entity source: %v", err)
+		}
+		tx, err := db.BeginTx(ctx, pgx.TxOptions{})
+		if err != nil {
+			t.Fatalf("begin entity source transaction: %v", err)
+		}
+		defer rollbackEntityPortableProbe(t, tx)
+		if err := applyPreparedEntityImportTx(ctx, tx, prepared, applyContext); err != nil {
+			t.Fatalf("apply entity source: %v", err)
+		}
+		err = linkEntitySeeds(ctx, tx, "host", []uuid.UUID{hostRecordID}, []uuid.UUID{uuid.New()})
+		requireEntityPortableFailure(t, err, "entities.resolution_merge_coherent")
+	})
+
+	// Core 01 REQ-01-666: multiple defects select the lowest precedence number.
+	// Each rung plants one defect of its precedence on a row of its own; the
+	// bundle that holds rungs k and above answers the invariant of rung k.
+	// Precedence 10 needs the database and is the subtest above.
+	ladderID := func(n int) uuid.UUID { return uuid.MustParse(fmt.Sprintf("00000000-0000-4000-8000-%012d", n)) }
+	ladderOrder := []struct {
+		precedence int
+		invariant  string
+	}{
+		{1, "entities.source_identity_admitted"}, {2, "entities.row_shape_exact"}, {3, "entities.normalization_exact"},
+		{4, "entities.alias_identifier_ordered"}, {5, "entities.mentions_observational"}, {6, "entities.envelope_type_scope"},
+		{7, "entities.resolution_merge_coherent"}, {8, "entities.alias_identifier_normalized"},
+		{9, "entities.alias_identifier_classified"}, {11, "entities.alias_identifier_same_incident"},
+		{12, "entities.attribution_exact"},
+	}
+	ladderBundle := func(from int) portabilitysupport.MapBundle {
+		rows := map[string][]map[string]any{}
+		add := func(precedence int, path string, row map[string]any, change func(map[string]any)) {
+			if precedence >= from {
+				change(row)
+				rows[path] = append(rows[path], row)
+			}
+		}
+		// Rows of one file are listed in ascending identity order.
+		add(5, entityMentionsBundlePath, entityPortableMentionMap(ladderID(302), hostRecordID, actorID, timestamp), func(row map[string]any) { row["origin_kind"] = "legacy" })
+		add(1, entityMentionsBundlePath, entityPortableMentionMap(ladderID(303), hostRecordID, actorID, timestamp), func(row map[string]any) { row["entity_mention_id"] = "00000000-0000-4000-8000-0000000003AA" })
+		hostRow := hostFixture()
+		if from <= 6 {
+			hostRow["row_version"] = 0
+		}
+		rows[hostsBundlePath] = []map[string]any{hostRow}
+		add(3, identitiesBundlePath, entityPortableIdentityMap(ladderID(401), incidentID, actorID, timestamp), func(row map[string]any) { row["display_name"] = "Operator " })
+		add(7, identitiesBundlePath, entityPortableIdentityMap(ladderID(402), incidentID, actorID, timestamp), func(row map[string]any) {
+			row["identity_state"], row["merged_into_record_id"] = "merged", ladderID(402).String()
+		})
+		add(4, preservedIDsBundlePath, entityPortablePreservedMap(ladderID(501), incidentID, hostRecordID, actorID, timestamp), func(row map[string]any) {
+			row["deleted_at"] = entityFormatTimestamp(timestamp.Add(-time.Second))
+		})
+		add(9, preservedIDsBundlePath, entityPortablePreservedMap(ladderID(502), incidentID, hostRecordID, actorID, timestamp), func(row map[string]any) {
+			row["identifier_type"], row["raw_value"], row["normalized_value"] = "sid", "S-1-5-21", "S-1-5-21"
+		})
+		add(12, preservedIDsBundlePath, entityPortablePreservedMap(ladderID(503), incidentID, hostRecordID, actorID, timestamp), func(row map[string]any) { row["created_by_user_id"] = outsider })
+		add(2, entityAliasesBundlePath, entityPortableAliasMap(ladderID(601), incidentID, hostRecordID, actorID, timestamp), func(row map[string]any) { row["undeclared"] = true })
+		add(8, entityAliasesBundlePath, entityPortableAliasMap(ladderID(602), incidentID, hostRecordID, actorID, timestamp), func(row map[string]any) { row["normalized_text"] = "wrong" })
+		add(11, entityAliasesBundlePath, entityPortableAliasMap(ladderID(603), incidentID, hostRecordID, actorID, timestamp), func(row map[string]any) { row["incident_id"] = uuid.NewString() })
+		bundle := portabilitysupport.MapBundle{}
+		for _, path := range []string{entityMentionsBundlePath, hostsBundlePath, identitiesBundlePath, preservedIDsBundlePath, entityAliasesBundlePath} {
+			bundle[path] = entityMarshalPortableRows(t, rows[path]...)
+		}
+		return bundle
+	}
+	for _, rung := range ladderOrder {
+		t.Run(fmt.Sprintf("defects of precedence %d and above answer precedence %d", rung.precedence, rung.precedence), func(t *testing.T) {
+			input := importContext
+			input.Preparation = portabilitysupport.NewPreparationStore()
+			_, err := prepareEntityImport(ctx, ladderBundle(rung.precedence), input)
+			requireEntityPortableFailure(t, err, rung.invariant)
+		})
+	}
+	// The same order holds among the defects of one row. A row's rungs are
+	// planted from the highest precedence number down, so that a lower one
+	// keeps the last word on a member two rungs share.
+	type rowRung struct {
+		invariant string
+		change    func(map[string]any)
+	}
+	rowLadders := []struct {
+		name   string
+		path   string
+		row    func() map[string]any
+		ladder []rowRung
+	}{
+		{"host", hostsBundlePath, hostFixture, []rowRung{
+			{"entities.source_identity_admitted", func(row map[string]any) { row["record_id"] = "not-a-uuid" }},
+			{"entities.row_shape_exact", func(row map[string]any) { row["updated_at"] = "yesterday" }},
+			{"entities.normalization_exact", func(row map[string]any) { row["os_platform"] = "Windows " }},
+			{"entities.envelope_type_scope", func(row map[string]any) { row["incident_id"] = uuid.NewString() }},
+			{"entities.resolution_merge_coherent", func(row map[string]any) { row["merged_into_record_id"] = uuid.NewString() }},
+			{"entities.attribution_exact", func(row map[string]any) { row["updated_by_user_id"] = outsider }},
+		}},
+		{"identity", identitiesBundlePath, identityFixture, []rowRung{
+			{"entities.row_shape_exact", func(row map[string]any) { row["row_version"] = 1.5 }},
+			{"entities.normalization_exact", func(row map[string]any) { row["mfa_state"] = "" }},
+			{"entities.envelope_type_scope", func(row map[string]any) {
+				row["updated_at"] = entityFormatTimestamp(timestamp.Add(-time.Second))
+			}},
+			{"entities.resolution_merge_coherent", func(row map[string]any) { row["identity_state"] = "merged" }},
+			{"entities.attribution_exact", func(row map[string]any) { row["created_by_user_id"] = outsider }},
+		}},
+		{"mention", entityMentionsBundlePath, mentionFixture, []rowRung{
+			{"entities.row_shape_exact", func(row map[string]any) { row["source_record_id"] = nil }},
+			{"entities.mentions_observational", func(row map[string]any) { row["row_version"] = 0 }},
+			{"entities.resolution_merge_coherent", func(row map[string]any) { row["resolved_at"] = entityFormatTimestamp(timestamp) }},
+			{"entities.attribution_exact", func(row map[string]any) { row["created_by_user_id"] = outsider }},
+		}},
+		{"preserved identifier", preservedIDsBundlePath, preservedFixture, []rowRung{
+			{"entities.row_shape_exact", func(row map[string]any) { row["classification"] = false }},
+			{"entities.alias_identifier_ordered", func(row map[string]any) {
+				row["deleted_at"] = entityFormatTimestamp(timestamp.Add(-time.Second))
+			}},
+			{"entities.alias_identifier_normalized", func(row map[string]any) { row["normalized_value"] = "wrong" }},
+			{"entities.alias_identifier_classified", func(row map[string]any) {
+				row["identifier_type"], row["raw_value"], row["normalized_value"] = "sid", "S-1-5-21", "S-1-5-21"
+			}},
+			{"entities.alias_identifier_same_incident", func(row map[string]any) { row["incident_id"] = uuid.NewString() }},
+			{"entities.attribution_exact", func(row map[string]any) { row["created_by_user_id"] = outsider }},
+		}},
+		{"alias", entityAliasesBundlePath, aliasFixture, []rowRung{
+			{"entities.row_shape_exact", func(row map[string]any) { row["created_at"] = 20260822 }},
+			{"entities.alias_identifier_ordered", func(row map[string]any) {
+				row["deleted_at"] = entityFormatTimestamp(timestamp.Add(-time.Second))
+			}},
+			{"entities.alias_identifier_normalized", func(row map[string]any) { row["normalized_text"] = "wrong" }},
+			{"entities.alias_identifier_classified", func(row map[string]any) { row["classification"] = "exact_match_reuse" }},
+			{"entities.alias_identifier_same_incident", func(row map[string]any) { row["incident_id"] = uuid.NewString() }},
+			{"entities.attribution_exact", func(row map[string]any) { row["created_by_user_id"] = outsider }},
+		}},
+	}
+	for _, fixture := range rowLadders {
+		for from, rung := range fixture.ladder {
+			t.Run(fmt.Sprintf("one %s row: defect %d of %d answers %s", fixture.name, from+1, len(fixture.ladder), rung.invariant), func(t *testing.T) {
+				row := fixture.row()
+				for index := len(fixture.ladder) - 1; index >= from; index-- {
+					fixture.ladder[index].change(row)
+				}
+				bundle := cloneEntityPortableBundle(base)
+				bundle[fixture.path] = entityMarshalPortableRows(t, row)
+				input := importContext
+				input.Preparation = portabilitysupport.NewPreparationStore()
+				_, err := prepareEntityImport(ctx, bundle, input)
+				requireEntityPortableFailure(t, err, rung.invariant)
+			})
+		}
+	}
+	// What is no defect of a row names no invariant: a prepared value used
+	// under another operation, and a file the bundle does not hold.
+	t.Run("a binding mismatch and a missing file name no invariant", func(t *testing.T) {
 		input := importContext
+		input.OperationID = "entities-portable-binding"
 		input.Preparation = portabilitysupport.NewPreparationStore()
-		_, err := prepareEntityImport(ctx, bundle, input)
-		requireEntityPortableFailure(t, err, entitySourceIdentity)
+		prepared, err := prepareEntityImport(ctx, base, input)
+		if err != nil {
+			t.Fatalf("prepare valid entity source: %v", err)
+		}
+		other := input
+		other.OperationID = "entities-portable-other"
+		tx, err := db.BeginTx(ctx, pgx.TxOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rollbackEntityPortableProbe(t, tx)
+		if err := applyPreparedEntityImportTx(ctx, tx, prepared, other); !errors.Is(err, sourceport.ErrPreparedBinding) {
+			t.Errorf("apply under another operation = %v, want the binding error", err)
+		}
+		if err := validatePreparedEntityImportTx(ctx, tx, prepared, other); !errors.Is(err, sourceport.ErrPreparedBinding) {
+			t.Errorf("validate under another operation = %v, want the binding error", err)
+		}
+		if _, err := prepareEntityImport(ctx, nil, input); !errors.Is(err, sourceport.ErrPreparedBinding) {
+			t.Errorf("prepare without a bundle = %v, want the binding error", err)
+		}
+		incomplete := cloneEntityPortableBundle(base)
+		delete(incomplete, entityAliasesBundlePath)
+		var verification *incidentportability.VerificationFailure
+		if _, err := prepareEntityImport(ctx, incomplete, input); !errors.As(err, &verification) || verification.ReasonCode != "missing_required_file" {
+			t.Errorf("prepare without the alias file = %v, want missing_required_file", err)
+		}
 	})
 	// A constraint's refusal is the bundle's defect; a conflict or a fault
 	// keeps its cause, so the coordinator can retry a conflict (EXT-REQ-219).

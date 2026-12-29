@@ -61,16 +61,18 @@ type tagTarget struct {
 }
 
 // parseTarget runs a target's checks that read nothing, in the order a
-// description runs them: the entry must be admitted and reversible here, and
-// then belong to the target's incident. changeSet lists the mutations of the
-// target's change set; only an attached-evidence link reads it.
+// description runs them: the entry must be admitted, and then belong to the
+// target's incident. Revisions hands the provider no entry that a rollback
+// wrote (rollbackcontract.NonRowTarget), so every admitted entry is a create,
+// a patch or a delete. changeSet lists the mutations of the target's change
+// set; only an attached-evidence link reads it.
 func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontract.SiblingTarget) preparedTarget {
 	prepared := preparedTarget{target: target}
 	switch target.TargetKind {
 	case valuecodec.TargetRecordLink:
 		mutation, err := valuecodec.DecodeRecordLinkMutation(target.TargetID, target.OperationKind, target.BeforeValue, target.AfterValue)
 		switch {
-		case err != nil || !reversible(mutation.Operation):
+		case err != nil:
 			prepared.err = rollbackcontract.ErrTargetNotReversible
 		case mutation.After.IncidentID != target.IncidentID:
 			prepared.err = rollbackcontract.ErrTargetNotFound
@@ -81,7 +83,7 @@ func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontr
 	case valuecodec.TargetRecordTag:
 		mutation, err := valuecodec.DecodeRecordTagMutation(target.TargetID, target.OperationKind, target.BeforeValue, target.AfterValue)
 		switch {
-		case err != nil || !reversible(mutation.Operation):
+		case err != nil:
 			prepared.err = rollbackcontract.ErrTargetNotReversible
 		case mutation.After.IncidentID != target.IncidentID:
 			prepared.err = rollbackcontract.ErrTargetNotFound
@@ -97,13 +99,6 @@ func parseTarget(target rollbackcontract.NonRowTarget, changeSet []rollbackcontr
 		prepared.err = rollbackcontract.ErrTargetNotReversible
 	}
 	return prepared
-}
-
-// reversible reports whether the provider reverses entries of the operation:
-// creates, patches and deletes. An entry that a rollback wrote is not
-// reversible here.
-func reversible(operation string) bool {
-	return operation == valuecodec.OperationCreate || operation == valuecodec.OperationPatch || operation == valuecodec.OperationDelete
 }
 
 // linkDescriptor names the link's endpoints, which are part of its identity
