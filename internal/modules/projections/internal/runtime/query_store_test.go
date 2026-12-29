@@ -20,7 +20,6 @@ import (
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
-	incidentstoretest "github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
 	"github.com/JochiRaider/cartulary/internal/modules/projections/internal/queryengine"
 	projectiontestsupport "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
@@ -47,7 +46,7 @@ func TestAssessmentFixtureRowSQLTransaction(t *testing.T) {
 	harness := pgtest.Start(t)
 	db := harness.OpenIsolatedDatabaseT(t, "assessment-projection-sql-fixture", postgres.PurposeRecovery)
 	actorID := authflowtest.SeedActor(t, db, authflowtest.ActorAttributes{Email: "assessment-projection-sql@example.test", DisplayName: "Assessment Projection SQL"}).ID
-	incidentID := uuid.MustParse(incidentstoretest.SeedIncidentMembershipSQL(
+	incidentID := uuid.MustParse(storesupport.SeedIncidentMembershipSQL(
 		t,
 		db,
 		actorID.String(),

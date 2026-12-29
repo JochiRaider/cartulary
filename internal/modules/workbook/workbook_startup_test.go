@@ -149,6 +149,66 @@ func TestWorkbookPreferencePointers_Unit(t *testing.T) {
 			}
 		}
 	})
+	// REQ-01-150 and REQ-01-151: every current member and every incident has
+	// its object, so a missing one is a server fault on read, on write and at
+	// startup, and no write creates it. This runs last: it removes both
+	// objects, the member's first, so each request fails for one object alone.
+	t.Run("missing-object-is-a-server-fault", func(t *testing.T) {
+		for _, object := range []struct {
+			suffix  string
+			field   string
+			remove  string
+			count   string
+			args    []any
+			session *http.Cookie
+			csrf    *http.Cookie
+		}{
+			{
+				suffix:  "me",
+				field:   "home_sheet_ref",
+				remove:  `DELETE FROM user_workbook_preferences WHERE incident_id::text=$1 AND user_id::text=$2`,
+				count:   `SELECT count(*) FROM user_workbook_preferences WHERE incident_id::text=$1 AND user_id::text=$2`,
+				args:    []any{incidentID, viewerID},
+				session: viewerLogin.Session,
+				csrf:    viewerLogin.CSRF,
+			},
+			{
+				suffix:  "default",
+				field:   "default_sheet_ref",
+				remove:  `DELETE FROM incident_workbook_preferences WHERE incident_id::text=$1`,
+				count:   `SELECT count(*) FROM incident_workbook_preferences WHERE incident_id::text=$1`,
+				args:    []any{incidentID},
+				session: adminLogin.Session,
+				csrf:    adminLogin.CSRF,
+			},
+		} {
+			if _, err := harness.DB.ExecContext(context.Background(), object.remove, object.args...); err != nil {
+				t.Fatalf("%s: remove the object: %v", object.suffix, err)
+			}
+			path := harness.Server.HTTP.URL + "/api/v1/incidents/" + incidentID + "/workbook-preferences/" + object.suffix
+			for _, method := range []string{http.MethodGet, http.MethodPut} {
+				var body any
+				if method == http.MethodPut {
+					body = map[string]any{object.field: map[string]any{"kind": "view_schema", "id": timeline.TimelineViewSchemaID}}
+				}
+				response := httptestx.DoJSON(t, http.DefaultClient, method, path, body, httptestx.WithCookies(object.session, object.csrf), httptestx.WithHeader(authn.CSRFHeaderName, object.csrf.Value))
+				httptestx.RequireErrorEnvelope(t, response, http.StatusInternalServerError, "internal_error")
+			}
+			// Startup reads both objects and means the same by a missing one.
+			startup := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID+"/workbook-startup", nil, httptestx.WithCookies(object.session))
+			if got := startup.Header.Get("Cache-Control"); got != "no-store" {
+				t.Fatalf("%s: startup failure Cache-Control=%q, want no-store", object.suffix, got)
+			}
+			httptestx.RequireErrorEnvelope(t, startup, http.StatusInternalServerError, "internal_error")
+			var rows int
+			if err := harness.DB.QueryRowContext(context.Background(), object.count, object.args...).Scan(&rows); err != nil {
+				t.Fatalf("%s: count the object: %v", object.suffix, err)
+			}
+			if rows != 0 {
+				t.Fatalf("%s: a write created the missing object: %d row(s)", object.suffix, rows)
+			}
+		}
+	})
 
 }
 

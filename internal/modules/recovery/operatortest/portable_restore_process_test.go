@@ -26,6 +26,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/platform/workbookprobe"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
 	"github.com/google/uuid"
 )
 
@@ -65,7 +66,7 @@ func TestCanonicalOperatorRestoreBundle_Process(t *testing.T) {
 			}
 			// Simulate a completed historical export. Its original retention deadline is
 			// already past when the real current-time operator is invoked below.
-			catalog := recovery.NewBackupCatalog(recovery.NewStore(pool), storage, operatorExtensionBackupCatalog(t), state)
+			catalog := recovery.NewBackupCatalog(recovery.NewStore(pool), storage, operatorExtensionBackupCatalog(t), state, recoverytest.MigrationPosition(t))
 			verified, err := catalog.VerifyBackupSet(ctx, backup)
 			if err != nil {
 				t.Fatal(err)
@@ -111,6 +112,15 @@ func TestCanonicalOperatorRestoreBundle_Process(t *testing.T) {
 			}
 			if scenario.age <= 24*time.Hour {
 				requirePortableTerminalFailureIsolatesTarget(t, harness, bin, args)
+				// A bundle restores only into a target at the migration
+				// position its backup records (Core 04 REQ-04-113 item 3).
+				elsewhereDB, elsewhereCfg := operatorDatabaseAtAnotherMigrationPosition(t, harness, "portable-elsewhere")
+				elsewhere := slices.Clone(args)
+				elsewhere[5], elsewhere[9] = elsewhereCfg.path, uuid.NewString()
+				requireOperatorTargetRefusedUntouched(t, elsewhereDB.DSN, "restore_bundle", func() (string, string, int) {
+					return runOperatorBinary(t, bin, operatorRecoveryEnv(), portableWithoutProgress(elsewhere)...)
+				})
+				requireNoStagedTransferInput(t, elsewhereCfg)
 			}
 			targetPool := mustOpenOperatorPool(t, targetDB.DSN)
 			stdout, stderr, status = runOperatorBinary(t, bin, operatorRecoveryEnv(), args...)

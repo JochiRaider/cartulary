@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "cartulary.backup_integrity_manifest.v4",
+  "$id": "cartulary.backup_integrity_manifest.v5",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -9,6 +9,8 @@
     "consistency_point_at",
     "created_at",
     "retained_until",
+    "migration_lineage_id",
+    "migration_version",
     "recovery_state_catalog_sha256",
     "codec_registry_sha256",
     "postgres_snapshot_ref",
@@ -19,7 +21,7 @@
   ],
   "properties": {
     "schema_id": {
-      "const": "cartulary.backup_integrity_manifest.v4"
+      "const": "cartulary.backup_integrity_manifest.v5"
     },
     "backup_set_id": {
       "$ref": "common.v2.schema.json#/$defs/uuid"
@@ -32,6 +34,14 @@
     },
     "retained_until": {
       "$ref": "common.v2.schema.json#/$defs/timestamp"
+    },
+    "migration_lineage_id": {
+      "$ref": "common.v2.schema.json#/$defs/identifier"
+    },
+    "migration_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9223372036854775807
     },
     "recovery_state_catalog_sha256": {
       "$ref": "common.v2.schema.json#/$defs/sha256"

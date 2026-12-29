@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/networkflowsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 )
 
@@ -122,9 +123,7 @@ func assertNetworkFlowAuthorizationConsumers(t *testing.T) {
 		if _, err := h.Pool.Exec(ctx, `INSERT INTO incidents(id,incident_key,incident_key_canonical,title,status,created_by_user_id,updated_by_user_id) VALUES($1,'IR-NF-AUTH-DELETE','ir-nf-auth-delete','Disposable owned incident','active',$2,$2)`, text, actor); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.Pool.Exec(ctx, `WITH issued AS (INSERT INTO incident_membership_versions(incident_id,user_id,last_version) VALUES($1,$2,1) ON CONFLICT DO NOTHING) INSERT INTO incident_memberships(incident_id,user_id,role,added_by_user_id,updated_by_user_id) VALUES($1,$2,'admin',$2,$2)`, text, actor); err != nil {
-			t.Fatal(err)
-		}
+		storesupport.SeedMembership(t, h.Pool, uuid.MustParse(text), actor, "admin", actor)
 		b := base
 		b.IncidentID = uuid.MustParse(text)
 		b.IncidentRef = "incident:deleted"

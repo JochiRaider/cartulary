@@ -24,8 +24,12 @@ func TestCaptureFailuresCarryTheirBackupCreateStage_Unit(t *testing.T) {
 		inventory  error
 		failRef    string
 		notServing bool
-		wantStage  recovery.CaptureStage
-		wantStaged bool
+		// position moves the source database off the release's migration
+		// position, and positionErr fails the read of it.
+		position    func(*recovery.MigrationPosition)
+		positionErr error
+		wantStage   recovery.CaptureStage
+		wantStaged  bool
 	}{
 		{name: "snapshot transaction", beginErr: injected, wantStage: recovery.CaptureStagePostgresBackup, wantStaged: true},
 		{name: "Postgres snapshot unit", failRef: "/postgres/", wantStage: recovery.CaptureStagePostgresBackup, wantStaged: true},
@@ -37,6 +41,10 @@ func TestCaptureFailuresCarryTheirBackupCreateStage_Unit(t *testing.T) {
 		{name: "Graph restore implementation binding", failRef: "/graph_projection_restore_implementation_binding.json", wantStage: recovery.CaptureStageIntegrityProof, wantStaged: true},
 		{name: "integrity manifest", failRef: "/integrity_manifest.json", wantStage: recovery.CaptureStageIntegrityProof, wantStaged: true},
 		{name: "source not serving", notServing: true},
+		{name: "source at an earlier migration version", position: func(position *recovery.MigrationPosition) { position.Version-- }},
+		{name: "source at a later migration version", position: func(position *recovery.MigrationPosition) { position.Version++ }},
+		{name: "source on another migration lineage", position: func(position *recovery.MigrationPosition) { position.LineageID = "cartulary.other_lineage.v1" }},
+		{name: "source migration position unreadable", positionErr: injected},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			storage, err := recovery.RequireStreamingBackupStorage(newEncryptedBackupStorage(t, t.TempDir()))
@@ -59,10 +67,17 @@ func TestCaptureFailuresCarryTheirBackupCreateStage_Unit(t *testing.T) {
 			if test.notServing {
 				control.State = recovery.TargetRestoring
 			}
+			source := currentMigrationPosition(t)
+			elsewhere := test.position != nil || test.positionErr != nil
+			if test.position != nil {
+				test.position(&source)
+			}
+			writes := 0
 			capture, err := recovery.NewCaptureService(
-				stagedSnapshotRepository{beginErr: test.beginErr, control: control},
-				failingStreamStorage{StreamingBackupStorage: storage, failRef: test.failRef, err: injected},
+				stagedSnapshotRepository{beginErr: test.beginErr, control: control, position: source, positionErr: test.positionErr},
+				failingStreamStorage{StreamingBackupStorage: storage, failRef: test.failRef, err: injected, writes: &writes},
 				state, inventories, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t),
+				currentMigrationPosition(t),
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -86,6 +101,18 @@ func TestCaptureFailuresCarryTheirBackupCreateStage_Unit(t *testing.T) {
 			if test.notServing && !errors.Is(err, recovery.ErrTargetIncomplete) {
 				t.Fatalf("source that is not serving failed for another reason: %v", err)
 			}
+			// A source that is not at the release's migration position fails
+			// as one that is not serving does: before any phase, so no
+			// artifact of a backup is written (Core 01 REQ-01-648).
+			if errors.Is(err, recovery.ErrSourceMigrationPosition) != elsewhere {
+				t.Fatalf("capture failure got %v; source off the release's migration position: %t", err, elsewhere)
+			}
+			if test.positionErr != nil && !errors.Is(err, test.positionErr) {
+				t.Fatalf("unreadable migration position lost its cause: %v", err)
+			}
+			if (elsewhere || test.notServing) && writes != 0 {
+				t.Fatalf("capture refused before any phase wrote %d artifacts", writes)
+			}
 		})
 	}
 }
@@ -93,15 +120,17 @@ func TestCaptureFailuresCarryTheirBackupCreateStage_Unit(t *testing.T) {
 // stagedSnapshotRepository runs the capture against an empty snapshot, or
 // fails as a snapshot transaction does before the capture starts.
 type stagedSnapshotRepository struct {
-	beginErr error
-	control  recovery.TargetControl
+	beginErr    error
+	control     recovery.TargetControl
+	position    recovery.MigrationPosition
+	positionErr error
 }
 
 func (repository stagedSnapshotRepository) WithinCapture(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error, stored func() error) error {
 	if repository.beginErr != nil {
 		return repository.beginErr
 	}
-	if err := run(emptyMetadataSnapshot{}, repository.control); err != nil {
+	if err := run(emptyMetadataSnapshot{position: repository.position, positionErr: repository.positionErr}, repository.control); err != nil {
 		return err
 	}
 	return stored()
@@ -113,9 +142,12 @@ type failingStreamStorage struct {
 	recovery.StreamingBackupStorage
 	failRef string
 	err     error
+	// writes counts the artifact writes the capture asked for.
+	writes *int
 }
 
 func (storage failingStreamStorage) WriteArtifactStream(ctx context.Context, request recovery.BackupArtifactStreamWriteRequest) (recovery.BackupArtifactStreamProof, error) {
+	*storage.writes++
 	if storage.failRef != "" && strings.Contains(request.LogicalRef, storage.failRef) {
 		return recovery.BackupArtifactStreamProof{}, storage.err
 	}

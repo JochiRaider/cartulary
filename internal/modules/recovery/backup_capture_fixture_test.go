@@ -77,7 +77,7 @@ func newCapturedBackupContractFixture(t *testing.T, ctx context.Context, postgre
 	if err != nil {
 		t.Fatal(err)
 	}
-	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(sourcePool), streaming, state, inventory, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
+	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(sourcePool), streaming, state, inventory, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t), currentMigrationPosition(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +115,13 @@ func testExportOutputs(t testing.TB) *incidentportabilityassembly.RecoveryStorag
 	}
 	t.Cleanup(exports.Close)
 	return exports
+}
+
+// currentMigrationPosition is the migration position of this release, which
+// is the position of every database the Postgres fixtures prepare.
+func currentMigrationPosition(t testing.TB) recovery.MigrationPosition {
+	t.Helper()
+	return recoverytest.MigrationPosition(t)
 }
 
 func currentStateCatalog(t testing.TB) *recoverystate.Catalog {

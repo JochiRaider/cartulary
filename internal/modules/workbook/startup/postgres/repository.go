@@ -29,7 +29,7 @@ func (r *Repository) GetDefaultPreferences(
 ) (workbookstartup.DefaultPreferencesRecord, error) {
 	row, err := sqlc.New(r.db).GetDefaultWorkbookPreferences(ctx, pgUUID(incidentID))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return workbookstartup.DefaultPreferencesRecord{}, workbookstartup.ErrPreferencesNotFound
+		return workbookstartup.DefaultPreferencesRecord{}, workbookstartup.ErrPreferenceObjectMissing
 	}
 	if err != nil {
 		return workbookstartup.DefaultPreferencesRecord{}, err
@@ -46,10 +46,13 @@ func (r *Repository) PutDefaultPreferences(
 ) (workbookstartup.DefaultPreferencesRecord, error) {
 	row, err := sqlc.New(r.db).PutDefaultWorkbookPreferences(ctx, sqlc.PutDefaultWorkbookPreferencesParams{
 		IncidentID:      pgUUID(incidentID),
-		Column2:         sheetRefParam(defaultSheetRef),
-		CreatedAt:       pgTimestamptz(now),
-		UpdatedByUserID: pgUUID(actorUserID),
+		DefaultSheetRef: sheetRefParam(defaultSheetRef),
+		ChangedAt:       pgTimestamptz(now),
+		ActorUserID:     pgUUID(actorUserID),
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return workbookstartup.DefaultPreferencesRecord{}, workbookstartup.ErrPreferenceObjectMissing
+	}
 	if err != nil {
 		return workbookstartup.DefaultPreferencesRecord{}, err
 	}
@@ -66,7 +69,7 @@ func (r *Repository) GetUserPreferences(
 		UserID:     pgUUID(userID),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return workbookstartup.UserPreferencesRecord{}, workbookstartup.ErrPreferencesNotFound
+		return workbookstartup.UserPreferencesRecord{}, workbookstartup.ErrPreferenceObjectMissing
 	}
 	if err != nil {
 		return workbookstartup.UserPreferencesRecord{}, err
@@ -82,11 +85,14 @@ func (r *Repository) PutUserPreferences(
 	now time.Time,
 ) (workbookstartup.UserPreferencesRecord, error) {
 	row, err := sqlc.New(r.db).PutUserWorkbookPreferences(ctx, sqlc.PutUserWorkbookPreferencesParams{
-		IncidentID: pgUUID(incidentID),
-		UserID:     pgUUID(userID),
-		Column3:    sheetRefParam(homeSheetRef),
-		CreatedAt:  pgTimestamptz(now),
+		IncidentID:   pgUUID(incidentID),
+		UserID:       pgUUID(userID),
+		HomeSheetRef: sheetRefParam(homeSheetRef),
+		ChangedAt:    pgTimestamptz(now),
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return workbookstartup.UserPreferencesRecord{}, workbookstartup.ErrPreferenceObjectMissing
+	}
 	if err != nil {
 		return workbookstartup.UserPreferencesRecord{}, err
 	}
@@ -107,7 +113,7 @@ func (s Session) UserPreferenceRef(ctx context.Context, incidentID uuid.UUID, us
 		UserID:     pgUUID(userID),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+		return nil, workbookstartup.ErrPreferenceObjectMissing
 	}
 	if err != nil {
 		return nil, fmt.Errorf("query startup user preference: %w", err)
@@ -118,7 +124,7 @@ func (s Session) UserPreferenceRef(ctx context.Context, incidentID uuid.UUID, us
 func (s Session) DefaultPreferenceRef(ctx context.Context, incidentID uuid.UUID) ([]byte, error) {
 	ref, err := sqlc.New(s.tx).GetDefaultWorkbookPreferenceRefForUpdate(ctx, pgUUID(incidentID))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+		return nil, workbookstartup.ErrPreferenceObjectMissing
 	}
 	if err != nil {
 		return nil, fmt.Errorf("query startup default preference: %w", err)

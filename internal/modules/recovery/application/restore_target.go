@@ -77,7 +77,33 @@ func (service Service) requireStoppedTarget(ctx context.Context, target Postgres
 	return nil
 }
 
+// requireTargetMigrationPosition holds a restore target to the release's
+// migration position. A backup this release selects records that position
+// (Core 01 REQ-01-648), so it is the position item 3 of Core 04 REQ-04-113
+// names. A target whose position cannot be read is at none this release
+// admits.
+func (service Service) requireTargetMigrationPosition(ctx context.Context, target dbport.DB) error {
+	if service.ReadMigrationPosition == nil || !service.MigrationPosition.Valid() {
+		return NewFailure(FailureTargetMigrationPosition, errors.New("restore target migration position inspection is required"))
+	}
+	position, err := service.ReadMigrationPosition(ctx, target)
+	if err != nil {
+		return NewFailure(FailureTargetMigrationPosition, err)
+	}
+	if position != service.MigrationPosition {
+		return NewFailure(FailureTargetMigrationPosition, fmt.Errorf("restore target is at %s, the selected backup at %s", position, service.MigrationPosition))
+	}
+	return nil
+}
+
+// inspectPristineTarget proves item 3 of Core 04 REQ-04-113 and the freshness
+// of the target's stores. The position is read first: the freshness
+// inspection reads the tables of this release's catalog, which a database at
+// another position need not have.
 func (service Service) inspectPristineTarget(ctx context.Context, deployment Deployment, pool dbport.DB, objects objectstore.Store) error {
+	if err := service.requireTargetMigrationPosition(ctx, pool); err != nil {
+		return err
+	}
 	packs, err := deployment.OpenReferencePacks()
 	if err != nil {
 		return NewFailure(FailureTargetDatabaseNotFresh, err)

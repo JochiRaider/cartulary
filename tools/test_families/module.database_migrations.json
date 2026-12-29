@@ -266,7 +266,8 @@
           "TestEnsureSchemaReadyRejectsInvalidHistoryMatrix",
           "TestEnsureSchemaReadyRejectsMixedLineage",
           "TestEnsureSchemaReadyRejectsZeroOnlyHistory",
-          "TestEnsureSchemaReadyReportsWrongLineage"
+          "TestEnsureSchemaReadyReportsWrongLineage",
+          "TestReadPositionReadsTheLedgerOfADatabase"
         ]
       },
       "evidence_class": "integration",
@@ -477,7 +478,8 @@
         "package": "./internal/modules/database_migrations",
         "tests": [
           "TestCanonicalEmbeddedMigrationCatalogCharacterization",
-          "TestPublicSurfaceAndLedgerReaderCapability"
+          "TestPublicSurfaceAndLedgerReaderCapability",
+          "TestSourcePositionIsTheCanonicalLineageAndHead"
         ]
       },
       "evidence_class": "unit",

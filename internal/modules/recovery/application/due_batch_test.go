@@ -181,6 +181,7 @@ func TestDueAttemptMustStopOnlyForUnsafeContinuation(t *testing.T) {
 		{"determinate projection failure", NewFailure(FailureVerificationProjectionRebuild, &recovery.RestoreStageError{Stage: recovery.RestoreStepProjectionRebuild, Cause: errors.New("rebuild failed")}), false},
 		{"indeterminate mutation", indeterminate, true},
 		{"lease loss", NewFailure(FailureTargetServingTraffic, errors.New("lease lost")), true},
+		{"target at another migration position", NewFailure(FailureTargetMigrationPosition, errors.New("target behind")), true},
 		{"reset failure", NewFailure(FailureVerificationInvariantCheck, errors.New("reset failed")), false},
 		{"selected backup no longer retained", NewFailure(FailureSelectedBackupNotRetained, errors.New("retention ended")), false},
 		{"attestation update failure", NewFailure(FailureVerificationAttestationUpdate, &recovery.RestoreStageError{Stage: recovery.RestoreStepAttestationUpdate, Cause: errors.New("record failed")}), false},

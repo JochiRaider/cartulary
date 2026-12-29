@@ -263,7 +263,33 @@ recheck, F-111, is another thread's, and that thread's next commit on
 that fast-forward is a commit of this tracker alone on the same branch,
 on `394d40aa2`. Design 0.21.0, 0.22.0 and
 0.24.0 with their Appendix J records stay uncommitted in the main
-checkout. No other gap of the plan is built.
+checkout. On "Fast-forward main" `main` was fast-forwarded to that record
+commit, `d90c4b65c`. On "Start WS-30" G-60 and G-61 are built in the same
+worktree and not committed (§10.32): the two preference writes only
+update, and a missing object answers `500 internal_error` on the four
+preference routes and, on the maintainer's "Fail there too", at workbook
+startup; memberships in tests come from the fixtures, and the backend
+boundary lint refuses a membership insert anywhere else. G-62 was traced
+first. Unit OS-37 (startup) is adopted on "Adopt OS-37" and
+applied in the main checkout's working copies of Core 01, Core 04 and
+Appendix J, uncommitted. Unit OS-27 (a backup's migration position) is
+adopted on "Adopt OS-27" and applied the same way, uncommitted. On "Build
+G-62" the gap is built on that unit in the same worktree and not committed
+(§10.33): a backup's manifest records the migration position, a retained
+set at another position is selected by no command, a capture and a restore
+target at another position are refused, and the package migrates its
+verification database on every verification (F-114). The typed contracts
+and the product hold the generation Core 04 §16 names. On "Commit WS-30"
+the three gaps are one commit on the branch, on `d90c4b65c`; `main`, at
+`b9cc20ddd`, is not moved, and units OS-37 and OS-27 stay uncommitted in
+the main checkout. On "Rebase and check" that commit is replayed onto
+`main`'s tip, `ff8219245`, as `c5b2e583b`, and rechecked there: the
+package's three release smokes, the affected rows of `check` and 114 rows
+that only `ci` holds pass (§10.34). On "Yes, amend the commit with the
+record and fast forward main to it" the commit is amended with that
+record, replayed onto `b24ff314d`, and `main` is fast-forwarded to it by
+the step that follows the commit. F-112 and F-113 are recorded and not
+planned. No other gap of the plan is built.
 
 ## 1. How the walk was done
 
@@ -592,9 +618,9 @@ W-1 to W-3). These are added.
 | F-34 | **A panel header's inset differs from its panel's body by 1.6 px.** | `PanelHeader` keeps the drawer's `0.7rem 0.85rem`, which is 13.6 px at the side. The drawer's body and the Account settings tabs and panel use `--ct-spacing-md`, 12 px. Before G-33 the dialog's header was at 12 px too. From source and the captures of §9.24. | A title sits 1.6 px to the right of the content under it, in both panels now. One line of `PanelHeader` changes both. It was left because it moves the header in every capture that shows the Controls drawer, and G-33 is to leave the drawer as it looks. | Not planned. Planned on 2026-12-26 as G-51 (§10.3). |
 | F-35 | **An inspector accessibility row reads the section navigation before a viewport change has settled.** | Run `ws10-suite-accessibility-20261225a`: `module.workbook.accessibility.timeline_names_its_coordination_run_as_one_neste_33c65589f7` failed at `workbook-inspector.a11y.spec.ts` line 1333. After `setViewportSize(1280, 720)` the test asks `settledAlternative` which presentation shows; the folded `Sections:` chooser was still visible, the navigation then unfolded, and the press waited 15 s for a chooser that was gone. The row passed alone in `ws10-a11y-rerun-20261225a` and in the suite of §9.23. | The row fails some runs for a reason that is not the product's. `settledAlternative` waits until one presentation is visible, which is true at once after a resize, before the inspector has measured its new width. WS-10 changed nothing the row loads. I saw it fail once; I did not measure how often. | Not planned. Planned on 2026-12-26 as G-40 (§10.3). |
 | F-36 | **The incident summary's rows spread to the height of the card beside it.** | On `lifecycle-review` the tops of the summary's field labels are 64.8 px apart in the golden before §9.24 and 67.6 px after it, when the lifecycle card grew by its padding. Measured on the two captures; I did not read the rule that does it. | The distance between two fields of one card depends on the content of another card, so the summary reads looser whenever the lifecycle card holds a review or a recovery. | Not planned. Planned on 2026-12-26 as G-51 (§10.3). |
-| F-37 | **Some test fixtures write a membership by SQL with no preference object.** | `storetest.SeedIncidentMembershipSQL`, `networkflowsupport/authorization.go` and six tests (`importassembly`, Entities candidate discovery, three of Network Flow, `platform/jobs`) insert into `incident_memberships` directly. The composed fixture `storesupport.SeedMembership`, with 36 calls, writes both rows. From a search in §9.25. | Those tests run on a state the product can no longer produce. `SeedIncidentMembershipSQL` also leaves out the incident-wide object. | Not planned. Planned on 2026-12-26 as G-61 (§10.3). |
-| F-38 | **A backup from before migration 60 restores members without an object.** | Recovery binds a backup to the table catalog (`recovery_state_catalog_sha256`); I found no check of the migration version in `internal/modules/recovery`. Migration 60 changes no table, and `make generate` left the Recovery contracts unchanged. Read from source, not run. | After such a restore REQ-01-150 does not hold: those members' reads answer 404 again. No backup exists today (maintainer, 2026-12-06). | Not planned. Planned on 2026-12-26 as G-62 (§10.3). |
-| F-39 | **A current member's missing object is answered as `incident_not_found`.** | Both preference reads map a missing row to 404 `incident_not_found` after the membership check has passed (`routes_startup.go`). Since §9.25 a missing row is a broken invariant for a member's object, as it always was for the incident-wide one. | A server fault would be reported as a client error, and the client would recheck access. Core's `PUT` also still says it creates the object "if it does not yet exist", which no member can reach now; OS-8 recorded that choice. | Not planned. Planned on 2026-12-26 as G-60 (§10.3). |
+| F-37 | **Some test fixtures write a membership by SQL with no preference object.** | `storetest.SeedIncidentMembershipSQL`, `networkflowsupport/authorization.go` and six tests (`importassembly`, Entities candidate discovery, three of Network Flow, `platform/jobs`) insert into `incident_memberships` directly. The composed fixture `storesupport.SeedMembership`, with 36 calls, writes both rows. From a search in §9.25. | Those tests run on a state the product can no longer produce. `SeedIncidentMembershipSQL` also leaves out the incident-wide object. | Not planned. Planned on 2026-12-26 as G-61 (§10.3). **Settled in the session worktree on 2026-12-28 by G-61 (§10.32), not committed.** |
+| F-38 | **A backup from before migration 60 restores members without an object.** | Recovery binds a backup to the table catalog (`recovery_state_catalog_sha256`); I found no check of the migration version in `internal/modules/recovery`. Migration 60 changes no table, and `make generate` left the Recovery contracts unchanged. Read from source, not run. | After such a restore REQ-01-150 does not hold: those members' reads answer 404 again. No backup exists today (maintainer, 2026-12-06). | Not planned. Planned on 2026-12-26 as G-62 (§10.3). Traced on 2026-12-28 and confirmed; unit OS-27 is adopted the same day, and nothing is built (§10.32). |
+| F-39 | **A current member's missing object is answered as `incident_not_found`.** | Both preference reads map a missing row to 404 `incident_not_found` after the membership check has passed (`routes_startup.go`). Since §9.25 a missing row is a broken invariant for a member's object, as it always was for the incident-wide one. | A server fault would be reported as a client error, and the client would recheck access. Core's `PUT` also still says it creates the object "if it does not yet exist", which no member can reach now; OS-8 recorded that choice. | Not planned. Planned on 2026-12-26 as G-60 (§10.3). **Settled in the session worktree on 2026-12-28 by G-60 (§10.32), not committed.** |
 | F-40 | **A workbook collaboration row throws an uncaught `RangeError`.** | The measuring run of §9.26 (`ws6-measure-functional-20261225a`), `collaboration.spec.ts`, the test of multi-client live updates and delete and restore invalidation: `RangeError: Invalid index : 4` from `Array.prototype.with`, reached from the grid's `selectCell`. Seen once, in one run; the row passed. Not traced. | An exception in the grid's selection goes unreported; what the analyst sees then was not determined. No row fails on it, because workbook rows do not reject page errors (F-42). | Not planned. Planned on 2026-12-26 as G-38 (§10.3). |
 | F-41 | **The review tool reports a page error that its own setting causes.** | R-4. `tools/harness/browser/ui-review/browser.mjs` creates its context with `serviceWorkers: "block"`, which the harness specification requires. The browser driver implements the option with a script, run in every frame, that reads `navigator.serviceWorker`; in a frame sandboxed without `allow-same-origin` that read throws. With the same option a Report builder row fails on R-4's message (`ws6-mut-m3-r4-20261225a`); without it the message is absent from 641 rows. | Every review of a page that holds the diagram frame lists one error that is not the product's, so a clean console and a real error look alike at a glance. | Not planned. A change is to the review tool and starts from its specification. Planned on 2026-12-26 as G-65 (§10.3). |
 | F-42 | **Browser rows outside the three surfaces do not reject runtime errors.** | 135 of the 179 spec files do not set `runtimeErrors`. Ten of them call `rejectUnexpectedPageErrors` in single tests; it sees page errors only and fails a row with `feature.settle=1` and no text. Two more, `evidence-integration.spec.ts` and `timeline-range-selection.spec.ts`, keep a listener of their own. In the measuring run these files logged nothing unexpected except F-40. | Two mechanisms serve one purpose, and a page error or console error in most workbook rows fails nothing. | Not planned. Making `reject` the default for every row waits for F-40. Planned on 2026-12-26 as G-39 (§10.3). |
@@ -6899,6 +6925,9 @@ three come from the reads of §10.1.
 | F-109 | **Under text spacing a padded button is higher than a field of one line.** | Measured on 2026-12-28 in the captures of §10.29. With the line height of 1.5 that the text-spacing checks set, a padded button's label is 19.5 px and the button 35.5 px, drawn as 36 rows; a field of one line stays 32 px, and its text stays whole inside it. `reference-pack-recovery-spacing` shows the pair. Before the rule the field was 35 px there, so the two differed by one row. | With enlarged line spacing a field and the button beside it are 4 px apart in height. At default settings they are equal. | Follows from D-33: a button grows with its label and a field of one line does not. Not planned. A row that aligns its controls by their centres or lower edges shows no step. |
 | F-110 | **A field of one line is 4 px higher than the compact commands beside it.** | Read on 2026-12-28 in the captures of §10.29. A compact command and a quiet command take 28 px from `{components.button-quiet.minBlockSize}`. The view bar's `Group` select and the Report builder ribbon's `Row height` select stand in rows of such commands and are 32 px. Each row centres its controls. The layer has one size of field and Design names none. | In those two rows a select is higher than the commands around it, as the ribbon's was before part C. | Design question. Not planned: a compact field would be a second size of the family, for the maintainer to want or not. |
 | F-111 | **The dead-code gate reports a second unused export on `main`.** | Found on 2026-12-28 on `main`'s tip, `8f0d08aa6`, when the gate ran on the replayed commit of part C (§10.31). `apps/web/src/networkFlow/graphDrawing/graphDrawingScale.ts` exports `graphDrawingFaintAbove`, which only that file reads; the export came with `c6d2a6e34`. With `textLimit` (F-98) the gate's summary lists two findings there (`20261228T221458Z-p3887602`). This plan changes neither file. | The gate, which `ci` runs, fails on `main` for a second reason. | The Network Flow graph drawing thread's, and its tracker owns it. By its message of 2026-12-28 the export is removed in its worktree with its WS-4, built and not committed. Not changed here. **Settled on `main` by `394d40aa2`**, that thread's WS-4, which landed at 00:00 UTC on 2026-12-29 by its notice: in `main`'s copy of the file the constant is no longer exported. The gate was not run again here; by the notice its one web finding on `main` is now `textLimit` (F-98). |
+| F-112 | **The cause of a workbook `500` is dropped.** | Read on 2026-12-28 while building G-60 (§10.32). `internalAPIError` in `internal/modules/workbook/routes_common.go` (line 77) discards its error (`_ = err`) and returns the fixed envelope of REQ-01-229. The envelope is right; nothing in that function records which read failed. Whether the shared boundary logs the cause elsewhere was not traced. | A missing preference object now answers `500` on five routes, and an operator may have no record of which object or why. | Outside G-60's slice. Recorded, not planned. |
+| F-113 | **Most test incidents made by SQL have no incident-wide preference object.** | Counted on 2026-12-28 (§10.32). 50 Go files under `internal` and `cmd` insert an incident by SQL (`INTO incidents (`), 47 of them tests, and such an incident has no `incident_workbook_preferences` row unless the test adds one. The composed `storesupport.SeedIncidentMembershipSQL` writes it since G-61; the other sites do not. No file both inserts an incident by SQL and names a preference or startup route. | A test that later opens the workbook on such an incident gets `500` since G-60, and the cause is the fixture. REQ-01-151 says every incident has the object. | The incident analogue of F-37. Recorded, not planned. The rule of G-61 covers memberships only. |
+| F-114 | **The package migrates the restore-verification database only when it creates it.** After an upgrade that adds a migration, a deployment that has verified before keeps a verification database at the earlier schema, and `restore-verify due` restores into it. | `deploy/mvp/scripts/package-verification.sh` lines 9 to 17: `createdb`, the provision script and `restore-verify-migrate up` all sit inside the branch taken when the database count is 0. Read from the script on 2026-12-28 while rechecking unit OS-27; no upgrade was run. | After a migration that changes a captured table, verification restores rows into the older table shape and fails or, for a data-only migration, passes on a target without that migration's rows. No check names the cause. | A defect of the deployment package, outside WS-30. Recorded, not planned. It becomes part of G-62's build if unit OS-27 is adopted, since part d of that unit refuses such a target by name. **Built with G-62 on 2026-12-28 (§10.33):** the script migrates the verification database on every verification. Run in a package on 2026-12-29: the release smokes pass (§10.34). |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -8006,7 +8035,9 @@ in WS-20. Reread 2026-12-27.**
 #### Server and data (WS-30)
 
 **G-60. A member's missing object is a server fault, and `PUT` only updates
-(F-39). Needs D-15 and unit OS-26.**
+(F-39). Needs D-15 and unit OS-26. Built 2026-12-28 in the session worktree,
+with workbook startup on the maintainer's "Fail there too" (§10.32); unit
+OS-37 states startup and is adopted.**
 
 - Remediation: both preference reads answer a missing object, after the
   membership check has passed, as an internal error and not as
@@ -8028,7 +8059,8 @@ in WS-20. Reread 2026-12-27.**
   `make lint CHECK=backend-boundary` pass.
 
 **G-61. Test fixtures create a membership the way the product does (F-37).
-Tests only. The guard needs D-20.**
+Tests only. The guard needs D-20. Built 2026-12-28 in the session worktree,
+with the guard (§10.32).**
 
 - Remediation: `storetest.SeedIncidentMembershipSQL`,
   `networkflowsupport/authorization.go` and the six tests of F-37 create
@@ -8046,7 +8078,10 @@ Tests only. The guard needs D-20.**
   owner slices of the converted tests pass.
 
 **G-62. A backup is bound to the migration version (F-38). Needs D-16, and
-unit OS-27 if the Recovery NLSpec must say it. Trace first.**
+unit OS-27 if the Recovery NLSpec must say it. Trace first. Traced
+2026-12-28; unit OS-27 is adopted the same day in Core's Recovery text;
+built the same day on "Build G-62" in the session worktree (§10.33), and
+committed on the branch `ws29-part-a` on "Commit WS-30".**
 
 - Remediation: read the Recovery NLSpec and how a restore decides that a
   backup fits. A backup then records the migration version, and a restore
@@ -8063,6 +8098,10 @@ unit OS-27 if the Recovery NLSpec must say it. Trace first.**
 - Risk if left: a restore that brings back members whose reads fail.
 - Passes when: a Recovery test restores a backup marked with another
   version and gets the refusal; a backup of the current version restores.
+- As built under unit OS-27, which words the criterion differently (Core
+  04 AC-399): a retained set at another position is selected by no
+  command, a capture at another position publishes nothing, and a restore
+  into a target at another position is refused before the target changes.
 
 #### Wording (WS-31)
 
@@ -8523,8 +8562,8 @@ questions put after part C: "Same as commands", to the question that closed
 | ID | Question | Recommendation | If declined |
 | --- | --- | --- | --- |
 | D-14 | Do the rules of the units get criteria in Design §18 (G-66)? | Yes, one unit. | The rules stay outside a design-conformance claim, and G-66 is dropped. |
-| D-15 | What is a missing preference object (G-60)? | A server fault on read and on write, and both `PUT` clauses "create it if it does not yet exist" leave Core 01. | Only the read's error changes. The unreachable create path stays in Core and in the server. |
-| D-16 | Is a backup bound to the migration version (G-62)? | Yes: a restore refuses a backup of another version. This follows the decision of 2026-12-06 that older backups need not restore. | The effect is recorded only: a backup from before a data-only migration restores with that migration's invariant broken. |
+| D-15 | What is a missing preference object (G-60)? | A server fault on read and on write, and both `PUT` clauses "create it if it does not yet exist" leave Core 01. **Extended 2026-12-28, "Fail there too":** workbook startup fails on a missing object as well (unit OS-37, adopted the same day). | Only the read's error changes. The unreachable create path stays in Core and in the server. |
+| D-16 | Is a backup bound to the migration version (G-62)? | Yes: a restore refuses a backup of another version. This follows the decision of 2026-12-06 that older backups need not restore. **2026-12-28, "Draft the unit":** unit OS-27 is drafted; it passes over a backup at another position, as another generation's is, and does not refuse it by name (§10.32). **Adopted the same day on "Adopt OS-27".** | The effect is recorded only: a backup from before a data-only migration restores with that migration's invariant broken. |
 | D-17 | Do the two column widths of the rejected-rows grid change in the Network Flow presentation contract (G-55)? | Yes. | The two headers stay clipped, and G-55 is dropped. |
 | D-18 | Are the eight cursor lists traced for one model (G-58)? | Yes, in the baseline, and built only if one model serves all eight without an option per owner. | F-25 stays recorded and untraced. |
 | D-19 | Does the review use the same browser context as ordinary rows (G-65)? | Yes, by a harness specification unit, once the clause that sets the option is read. | Reviews keep listing the tool's own error, and G-65 is dropped. |
@@ -8557,7 +8596,7 @@ questions put after part C: "Same as commands", to the question that closed
 | WS-27 Account and shell | G-50 to G-52, and G-69 to G-71. | G-41 for G-50. Unit OS-29, which one part of G-71 needed, is adopted. | A redesign of Memberships that loses a recovery state. Its recovery rows run unchanged. | The rows of the six gaps pass. |
 | WS-28 Network Analysis | G-53 to G-55. | D-17 for G-55. | The contract of G-55 has readers the plan did not trace. | The rows of the three gaps pass. |
 | WS-29 The layer's remaining native parts | Reread and rewritten 2026-12-27 (§10.23). Three parts, each its own commit. Part A is built on 2026-12-28 in the session worktree (§10.25) and is one commit on `ws29-part-a`, `63934c67e`, to which `main` was fast-forwarded. Part B is built on 2026-12-28 (§10.26, §10.27), but for the two conflict marks of G-57, and is commit `357f795a2`, landed on `main` by fast-forward on 2026-12-28. Part C is built on 2026-12-28 (§10.28) and was not committed when its record was written. A: G-67, then G-59; no paint changes. B: G-56 and G-57. C: G-72. G-58 is closed unbuilt. | D-27 to D-31 are accepted (§10.4). Before any part this tracker is committed and the session worktree is made. A: nothing else; G-68 is built. B: units OS-34 and OS-35 are adopted, so its menus and disclosures wait for no unit; form A of unit OS-33 is adopted on 2026-12-28 for the labels and legends, after both forms were rendered. C: part B; unit OS-30 is adopted. Before each part the other threads' trackers are read again. | `main` moves under it: 22 commits of other threads in a day, two of those threads working in the Report builder and Network Analysis. C converts 151 fields in four areas, and many goldens differ at once. One refresh each for G-56, G-57 and G-72, after every difference is reviewed. | A: the unit rows of G-67 fail before the change and pass after it; the type lint and the dead-code gate pass. B: no native `fieldset`, no menu outside the layer's part, no suppression of the native-element rule and, with D-29, no native `summary`. C: no native `select` or `textarea` outside the layer and, with D-28, no native `input`. |
-| WS-30 Server and data | G-60 to G-62. | D-15, D-16, D-20; units OS-26 and OS-27. | A change to Recovery made without its specification read. G-62 starts with it. | The server tests of the three gaps pass. |
+| WS-30 Server and data | G-60 to G-62. G-60 and G-61 are built on 2026-12-28 in the session worktree and not committed (§10.32). G-62 is built the same day on its adopted unit OS-27, in the same worktree (§10.33). On "Commit WS-30" the three gaps are one commit on the branch `ws29-part-a`. On "Rebase and check" it is replayed onto `main`'s tip and rechecked there, with the package's release smokes (§10.34), and the landing on `main` follows the maintainer's word of 2026-12-29. | D-15, D-16, D-20; units OS-26, OS-27 and OS-37. | A change to Recovery made without its specification read. G-62 starts with it. | The server tests of the three gaps pass. |
 | WS-31 Wording | G-63. | The gaps that add or remove strings: G-48, G-50, G-52, G-53, and G-69 to G-71. | A string accepted in a table and wrong in its place. The proposal names each string's site and state. | The accepted strings are applied and the rule covers the client. |
 | WS-32 Goldens and the review tool | G-64, G-65. | Units OS-23 and OS-28; D-19. G-64's replacement comes after every workstream that refreshes goldens. | A replace step that weakens the update's guarantee. With no names it behaves as today, and a harness row proves that. | No capture differs from the product in a region; a review lists no error of its own. |
 | WS-33 Validation and handoff | The recipe of §9.32: scans and guards, `make test-slice SUITE=beyond-check`, the reached rows that only `make ci` holds, its operation rows by owner, one `make check`, the strict comparison, the source guides, the handoff record. | Everything above. | Reusing a cached pass for a changed input. The exact cache answers that. | Every gap is done or closed with a reason; the record is written. |
@@ -8703,6 +8742,14 @@ OS-18).
 | 2026-12-28 | "Rebase and land". | §10.31. The commit of the row above is replayed onto `main`'s tip, `8f0d08aa6`, five commits and 331 paths past its base. Only the generated render index conflicted, and `make generate` wrote it again; on the other 344 paths the change is the same as before. On the new base: format, types, the two frontend lints and both source checks pass; the affected rows of `check` for the commit's 345 paths (748), the accessibility suite (61), the visual suite (57, no golden changed), the functional suite (471) and the stateful suite (66) pass. The dead-code gate fails there on two findings of other threads, F-98 and the new F-111. `make lint-markdown` passes. The fast-forward of `main` to the replayed commit, which holds this row, is asked for by the same answer and follows it; its proofs are recorded after it. |
 | 2026-12-28 | "Rebase and land", the fast-forward. | `main` is fast-forwarded from `8f0d08aa6` to `d8ecb0f3f`, the replayed commit of the row above, at 23:03 UTC, on the first try of a script that held the harness's workspace lock of the main checkout. The commit's tree differs from the tree the checks ran on in this tracker alone. Proofs: `main`'s tree is the commit's tree, the 345 landed files equal the commit, and the main checkout's seven pending entries have the same status listing and the same patch identity before and after. No Make target ran there. The two other threads that work on `main` were sent a notice. This row and the part of §10.31 on the fast-forward were written in the worktree after it. `make lint-markdown` passes. |
 | 2026-12-28 | "Commit the record". | The record of the fast-forward is a commit of this tracker alone on the branch `ws29-part-a`, the commit that holds this row: the row above, the part of §10.31 on the fast-forward, and the notes that `main` moved on to `394d40aa2` and that F-111 is settled there. The branch was fast-forwarded to `394d40aa2` first, with the tracker's edits kept. No other file is in the commit. `make lint-markdown` passes. |
+| 2026-12-28 | "Fast-forward main". | `main` is fast-forwarded from `394d40aa2` to `d90c4b65c`, the record commit of the row above, under the harness's workspace lock, which another session's run held for about five and a half minutes. `main`'s tree is the commit's tree, and the main checkout's nine pending entries have the same status listing and patch id before and after. No Make target ran there. Both other sessions were told of the new tip. |
+| 2026-12-28 | "Start WS-30". | §10.32. Asked whether startup fails on a missing object too, the maintainer answered "Fail there too (Recommended)"; asked how G-62 goes on after its trace, "Draft the unit (Recommended)". G-60 and G-61 are built in the session worktree, each with a failing check first, and not committed. Units OS-37 and OS-27 are drafted in §10.11 and not adopted; G-62 is not built. F-112 and F-113 are recorded. `make lint-markdown` passes. |
+| 2026-12-28 | "Adopt OS-37". | Unit OS-37 is adopted as drafted, under the Appendix J record "Other surfaces OS-37": REQ-01-151.1 gains two sentences and AC-153 one. The recheck before applying read the three requirements, Core 03 §2.4 and both criteria whole and found nothing to correct. Applied by quoted text in the main checkout's working copies of Core 01, Core 04 and Appendix J, uncommitted; the ledger row of the twelve units gains a later-records entry. The documentation lint counts 1646 requirements, 712 criteria and 11711 pairs before and after, and left Appendix F as it was. Unit OS-27 stays drafted. `make lint-markdown` passes in both checkouts. |
+| 2026-12-28 | "Adopt OS-27". | Unit OS-27 is adopted in the approved words, under the Appendix J record "Other surfaces OS-27": seven parts in Core 01 REQ-01-661, REQ-01-648 and REQ-01-595 and Core 04 REQ-04-113, §16 and AC-399. Before the question the three items the draft listed as unread were read; one added a cost (F-114, recorded). The recheck before applying read REQ-01-573, REQ-01-575, REQ-01-595, REQ-04-113 and the package's steps whole. The words stand; the paragraph of part b stands as a paragraph of its own, after the paragraph it was drafted into, so that an adopted sentence keeps its antecedent. One point is open: the refused capture has no reason of its own. Applied by quoted text in the main checkout's working copies, uncommitted; one ledger row gains a later-records entry. The documentation lint counts 1647 requirements, 713 criteria and 11713 pairs before and after, and left Appendix F as it was. G-62 is not built, so the typed contracts and the product are behind the adopted text. `make lint-markdown` passes in both checkouts. |
+| 2026-12-28 | "Build G-62". | §10.33. Built on unit OS-27 in the session worktree, not committed: the Database Migrations owner states a database's position; the manifest is the fifth version and records it; the generation is `recovery.migration_position.v6`; a capture at another position publishes nothing; a retained set at another position is passed over by selection and left out of the due list; a restore target at another position is refused before it changes, with `target_migration_position_mismatch`; the package migrates its verification database on every verification (F-114). The package change had a failing run first; the Go checks were written with the build, and each is proved by a run with its change switched off (nine mutants killed; one survived, and its branch was removed as redundant). Lints, source checks, the 1,141 affected rows of `check` and 112 rows that only `ci` holds pass. Not covered: the package's recovery scripts in containers, whose release-only row cannot run on this base; 614 browser rows outside `check`; `make check` and `make ci`. Seven decisions taken in the build are listed for the maintainer. |
+| 2026-12-28 | "Commit WS-30". | G-60 and G-61 (§10.32) and G-62 (§10.33) are one commit on the branch `ws29-part-a`, on `d90c4b65c`, the commit that holds this row: 91 files, namely 57 under `internal/modules`, eight under `internal/app`, four under `internal/testutil`, one of `internal/platform`, three generated Go files, one SQL query file, five of `contracts/recovery` (two of them the manifest's schema and fixture renamed to the fifth version), the package's verification script, the contract generator, the package recovery tool, three files of the release evidence tools, the backend boundary policy, three catalog files, the regenerated render index and this tracker. No specification file and no migration is in it: units OS-37 and OS-27, which it is built on, are applied in the main checkout's working copies and uncommitted there. Before it `go vet` of the two packages the last mutation runs touched is clean and `source-check` `CHECK=generated` and `CHECK=catalog` pass; nothing else was run again, since no source file changed after the checks of §10.33. `make lint-markdown` passes. `main`, at `b9cc20ddd`, is not moved: the maintainer's word covered the commit. A landing replays the commit onto that tip first, where the package's recovery smoke can run. |
+| 2026-12-29 | "Rebase and check". | §10.34. The WS-30 commit is replayed onto `main`'s tip three times, because `main` moved twice during the work: onto `3d0de61d1`, `a09138b64` and `ff8219245`, where it is `c5b2e583b`. The first two conflicted in the generated render index only; `main`'s copy was taken and the index regenerated. Patch ids show the same change on all 91 paths but that index. On the new bases the Go tree type-checks, four lints and three source checks pass, the package's three release smokes pass (rows run by name, not `make release-check`), and on the last base the 1,141 affected rows of `check` and 114 rows that only `ci` holds pass. That settles the package item of §10.33's "Not covered". `main` is not moved; this record is uncommitted in the worktree, and the commit's message still describes the old base. |
+| 2026-12-29 | "Yes, amend the commit with the record and fast forward main to it". | `main` had moved once more, by a tracker of another thread, to `b24ff314d`. The WS-30 commit is amended with §10.34 and with a message that describes it on `main`'s tip, and replayed onto `b24ff314d` without conflict; it is the commit that holds this row. `make source-check CHECK=generated` and `make lint-markdown` pass on it; its tree differs from the tree the rows of §10.34 ran on by two trackers. The fast-forward of `main` follows the commit. It meets two pending entries of the main checkout, `tools/test_families/module.workbook.json` (another session's one line, 1,491 lines from this commit's) and the render index (that file's hash and the digest); both are carried, and the proofs are recorded after the fast-forward. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -8748,7 +8795,7 @@ under the Appendix J record "Other surfaces OS-36" (§10.30).
 | OS-24 | A3 | Core, the owner section of member-reference fields | Not drafted. Waits for the trace of G-49: how the server projects a label for a reference field, and Core's rules for `incident_member_user_ref_v1`. |
 | OS-25 | D-14 | Design §18 | Adopted 2026-12-26 for fourteen rows. `D-AC-100`, `D-AC-102` and `D-AC-104` are held with the `chip.conflict` row, OS-20 and OS-22. |
 | OS-26 | D-15 | Core 01 REQ-01-150 and REQ-01-151; Core 04 AC-153 | Adopted 2026-12-26, with one informative comment of Appendix C. |
-| OS-27 | D-16 | Recovery NLSpec | Not drafted. Waits for the trace of G-62: what a backup records about its schema today. The Recovery NLSpec is not read. |
+| OS-27 | D-16 | Core 01 REQ-01-661, REQ-01-648 and REQ-01-595; Core 04 REQ-04-113, §16 and AC-399 | Drafted 2026-12-28 in seven parts (§10.32). **Adopted and applied 2026-12-28** on "Adopt OS-27", in the approved words, under the Appendix J record "Other surfaces OS-27"; the paragraph of part b stands as a paragraph of its own. Recovery's adopted text is in Core, not in a specification of its own. A backup's manifest records the migration position; a backup at another position is passed over, not refused by name; a restore target at another position is refused with a new reason. It costs one new Recovery generation. Built 2026-12-28 as G-62 (§10.33), not committed. |
 | OS-28 | D-19 | Harness specification, the review context | Not drafted. Waits for the trace of G-65 and the read of the review-context clause. |
 | OS-29 | D-23 | Design §8.4, the paragraph on the view bar's `Clear contents`; §18.4 | Adopted 2026-12-26. One sentence, and criterion `D-AC-105`. |
 | OS-30 | D-24 | Design §12.1; §18.5 | Adopted 2026-12-26. One paragraph, and criterion `D-AC-106`. |
@@ -8758,6 +8805,7 @@ under the Appendix J record "Other surfaces OS-36" (§10.30).
 | OS-34 | A4, G-57 | Design §12.6 and §18.5 | Adopted 2026-12-27, as drafted (`D-AC-114`). A menu taller than its room stays inside the window and scrolls inside its surface, the rule `shared/menuRoom.ts` follows for two menus since G-25. The part's room rule on the other three surfaces waits for no unit. |
 | OS-35 | A4, D-29 | Design §12.1 and §18.5 | Adopted 2026-12-27, as drafted (`D-AC-115`). The command of a native disclosure is a quiet button, or a secondary one in a bar that holds secondary commands, and keeps the browser's marker. The conversion of the 37 waits for no unit. |
 | OS-36 | D-32, D-33, F-106, F-108 | Design §12.4, §12.5, §3.6, §4.5 and §18.5 | Drafted 2026-12-28 with two forms of one part. Adopted with form A and applied 2026-12-28 (Design 0.24.0, `D-AC-116`), the criterion and form A's sentence in corrected words. The height of a padded button, of a field of one line and of the Authentication pages' controls. |
+| OS-37 | D-15, G-60 | Core 01 REQ-01-151.1; Core 04 AC-153 | Drafted 2026-12-28 (§10.32). **Adopted and applied 2026-12-28** on "Adopt OS-37", as drafted, under the Appendix J record "Other surfaces OS-37". Workbook startup fails with `500 internal_error` on a missing preference object and does not continue down the fallback chain. The product does so since G-60. |
 
 Checks common to every drafted unit: each passage it changes was read
 whole; Core 01, Core 03, Core 04, Design and the harness specification were
@@ -9456,6 +9504,284 @@ What the checks found:
   object is missing. G-60 reads it before the build.
 - Migration 60 gave every existing membership its object, so no data
   changes with this unit.
+
+#### OS-27. Core 01 and Core 04: a backup records the migration position of its rows
+
+Drafted 2026-12-28 on the maintainer's "Draft the unit (Recommended)",
+after the trace of G-62 and a read of the adopted Recovery text (§10.32).
+**Adopted and applied 2026-12-28** on the maintainer's "Adopt OS-27", given
+to the question "Adopt unit OS-27 into Core 01 and Core 04?", under the
+Appendix J record "Other surfaces OS-27". All seven parts are adopted in the
+approved words. Nothing of it is built. It differs from the way the
+decision was put that day in one point, stated under "The form offered":
+the refusal of a backup has no reason code of its own. The maintainer was
+told so before the adoption question.
+
+What the adoption changed and what the recheck found:
+
+- **One placement differs from the draft.** Part b's paragraph was drafted
+  as an insertion after the sentence on the application crypto format.
+  That sentence opens a paragraph whose next sentence, "The affected
+  restore marker and verification proof formats advance to v5", depends on
+  it. The approved words stand as a paragraph of their own directly after
+  that paragraph, before "Persisted artifact selection MUST use the exact
+  schema ID". No word changed.
+- **Read whole before applying:** REQ-01-573, REQ-01-575, REQ-01-595 and
+  REQ-04-113 as they stood, and the package's `start`, `backup-create`,
+  `restore-bundle` and verification steps.
+- **REQ-01-573 holds.** Its "stays retained, and selectable" says
+  `retained_until` does not end selection. Step 2 of prune is a selection,
+  so it finds the newest intact set at the release's position; step 4
+  deletes every published set that sorts before it once `retained_until`
+  has passed, which disposes of sets at an earlier position by the
+  ordinary rule.
+- **The package captures after it migrates.** `start` runs `migrate up`
+  before the backup step, so capture reads a source at the release's
+  position. `backup-create` runs no migration: with a new release's image
+  on a database not yet migrated it now fails, and a backup before an
+  upgrade is taken with the running release. `restore-bundle` migrates
+  only a database without a migration ledger; an existing target at
+  another position is the case part d refuses.
+- **Open, reported to the maintainer.** The unit names no code for the
+  refused capture. REQ-01-595's reasons for `backup_create_failed` name
+  stages (`postgres_backup_failed` and six others) and hold none for a
+  source at another position. The build must take a listed reason, or a
+  further unit adds one.
+- **Open, carried by G-62.** F-114: the package must migrate the
+  verification target on every verification, or part d refuses the first
+  due verification after an upgrade that adds a migration.
+- **Later-records entry.** The ledger row "Core amendment sections and
+  history sentences" gains one for the paragraph of Core 04 §16. A search
+  of the ledger found no row that holds the other four changed passages.
+- **Applied by quoted text** in the main checkout's working copies of
+  Core 01, Core 04 and Appendix J, beside other sessions' pending lines
+  (RV-2 and GD-5 were adopted there the same evening). The documentation
+  lint counts 1647 requirements, 713 criteria and 11713 pairs before and
+  after, with no finding, and left Appendix F as it was. Nothing of it is
+  committed, and this worktree's Core files do not hold the words.
+- **Until G-62 is built** the adopted text is ahead of its projections:
+  `contracts/recovery` and the generation registry name the earlier
+  generation and the fourth version of the manifest, and no code records
+  or checks a migration position.
+
+Decision D-16. Gap G-62.
+
+The seven parts stand together: part a removes the sentence the others
+contradict.
+
+**Part a, Core 01 REQ-01-661.** Now:
+
+> The Recovery catalog and generation are therefore unchanged, and a backup taken on the v4 head restores into a v5 database.
+
+Proposed:
+
+> The Recovery catalog and generation are therefore unchanged. A backup taken on the v4 head does not restore into a v5 database: §2.1A defines no transition from another lineage, and a backup restores only at the migration position it records (REQ-01-648).
+
+**Part b, Core 01 REQ-01-648.** In the opening list of emitted artifacts,
+replace `cartulary.backup_integrity_manifest.v4` with
+`cartulary.backup_integrity_manifest.v5`. After the sentence "Backup
+integrity manifests and restore proofs bind
+`cartulary.application_crypto_format.v1` independently of the module
+version.", insert:
+
+> A backup integrity manifest also records the migration position of the database it was captured from: `migration_lineage_id`, the production DDL lineage of §2.1A, and `migration_version`, the greatest applied migration version. The Database Migrations owner supplies both, read inside the capture's snapshot; Recovery MUST NOT read the migration ledger itself. Capture MUST fail before publication when that position is not the release's own lineage and repository migration head. A retained `backup_set` whose manifest records another position than the release's is intact but is not that release's to restore: every rule of §12.1 and §12.2 that selects, inspects, exports, restores or verifies a retained `backup_set` applies to the sets at the release's position only, such a set stays stored until `backup_prune` disposes of it under REQ-01-573, and it requires its matching release under REQ-01-575. The matching condition on a restore target is item 3 of Core 04 REQ-04-113.
+
+**Part c, Core 01 REQ-01-595, the registry row of `unsafe_restore_target`.**
+Now:
+
+> `target_marker_missing`, `target_marker_invalid` |
+
+Proposed:
+
+> `target_marker_missing`, `target_marker_invalid`, `target_migration_position_mismatch` |
+
+**Part d, Core 04 REQ-04-113, item 3 of the target preflight.** Now:
+
+> 3. the target database is fresh, meaning it contains no application-owned Cartulary data except schema or migration bookkeeping required to admit the operation;
+
+Proposed:
+
+> 3. the target database is fresh, meaning it contains no application-owned Cartulary data except schema or migration bookkeeping required to admit the operation, and is at the migration position the selected backup records (Core 01 REQ-01-648); another position fails with `code='unsafe_restore_target'` and `reason_code='target_migration_position_mismatch'`;
+
+**Part e, Core 04 §16, the generation's name.** Now:
+
+> Recovery current generation `recovery.revision_history_order.v5` binds
+
+Proposed:
+
+> Recovery current generation `recovery.migration_position.v6` binds
+
+**Part f, Core 04 §16.** After the sentence "A catalog digest of another
+generation is rejected during immutable transfer preflight, before
+restore-target mutation.", insert:
+
+> The generation's integrity manifest records each backup's migration position under Core 01 REQ-01-648; a migration within the lineage changes the position a release admits and not the generation.
+
+**Part g, Core 04 AC-399.** After its sentence, which ends "change-set
+count, blob hashes, and evidence/blob lifecycle consistency.", insert:
+
+> A retained `backup_set` whose integrity manifest records another migration position than the release's is selected by no command; capture of a source database at another position publishes no `backup_set`; and a restore into a target database at another position fails before target mutation with `unsafe_restore_target` and `target_migration_position_mismatch`.
+
+The form offered. A backup at another position is passed over, as a backup
+of another generation is today, and is not refused by name:
+
+- After an upgrade that carries a migration, the retained backups are at
+  the older position. `backup inspect latest` then answers
+  `backup_set_not_found` with `no_successful_retained_backup`, which is the
+  one answer on which the package's start step captures a new backup
+  (`deploy/mvp/scripts/package.sh`, `package_backup_freshness`). Any other
+  answer ends the step.
+- `restore latest`, `restore-verify latest`, `backup export latest` and
+  `backup prune` use the same selection (`catalog.go`, lines 58 to 92;
+  prune by REQ-01-573). They need no rule of their own.
+- Due verification is the one place that needs the scoping sentence of
+  part b. Today its selection treats a backup whose manifest it cannot
+  admit as due, the attempt records a failed verification, and the batch
+  reports the first failure (`catalog.go`, lines 118 to 162). Without the
+  sentence every older backup would fail verification after an upgrade.
+- A portable set is exported through the same selection, so it carries a
+  backup at the exporter's position, and REQ-01-679 already requires the
+  restoring release to be that release. A set assembled otherwise fails as
+  an incompatible identity, `transfer_invalid` (REQ-01-678).
+- The only new refusal an operator can meet is the target's: a restore
+  target that is not at the backup's position. It gets the new reason of
+  part c.
+
+What it costs:
+
+- The manifest gains two members, and its schema forbids unknown members,
+  so by REQ-01-648's own rule ("Persisted artifact selection MUST use the
+  exact schema ID", no legacy decoder, converter or dual writer) it becomes
+  v5. The generation's codec registry lists the manifest's schema ID
+  (`contracts/recovery/fixtures/recovery-generation-registry.v1.json`), so
+  the codec digest changes and the generation with it, once. Parts e and f
+  rename it.
+- A backup of the present generation is not restorable after the change,
+  and a deployment that was restored under the present generation is not
+  admitted afterwards: its control record holds that generation's catalog
+  and codec digests (`target_state.go`, lines 129 to 143; Core 04 "Startup
+  compares the stored catalog/codec identities"). Core 04 §15 already says
+  another Recovery generation fails before mutation with no conversion. By
+  the maintainer's decisions of 2026-12-06 and 2026-12-27 no backup and no
+  development database exists.
+- After the change a migration costs nothing here: it moves the position a
+  release admits and leaves the generation alone.
+
+Forms read and not offered:
+
+- A named refusal of the backup on the live paths (`backup_integrity_failed`
+  with a new reason), as the decision was put. It needs the package's start
+  step and the due selection changed as well, and it gives the operator a
+  second answer for one remedy: take a new backup, or use the matching
+  release. The result's message can still name the cause; wording belongs
+  to the operator facade (REQ-01-595).
+- The position folded into the recovery-state catalog digest. Every
+  migration would then change the generation, and a restored deployment is
+  admitted only under the generation it was restored under, so it could
+  not take an ordinary upgrade. It would also state the release's head
+  where the manifest records what the captured database held.
+- The two ledger tables carried in the snapshot and compared at restore.
+  The due selection reads the manifest alone, and the contribution schema
+  would need a new restore action.
+
+What the checks found:
+
+- No backup artifact records a migration version, and no Recovery code
+  reads `goose_db_version` or `schema_migration_lineage`. A restore
+  compares the catalog and codec digests (`restore_service.go`, lines 264
+  to 272; `generation.go`, lines 53 to 57). The catalog digest covers
+  table names, owners and classifications, not columns and not a version.
+- REQ-01-647 keeps `goose_db_version` excluded from a backup, and the
+  Database Migrations contribution excludes `schema_migration_lineage` as
+  schema metadata. The unit leaves both exclusions: the position is two
+  values in the manifest, not ledger rows.
+- REQ-01-661's sentence that a v4 backup restores into a v5 database stands
+  beside §2.1A, which says the transition from another lineage "defines no
+  export/import transition, row transformation, data bridge". Part a makes
+  the two agree. No other sentence restates it: a sweep of `git ls-files
+  docs` and `contracts/recovery`, white space normalized, found "restores
+  into a v5" once. AC-542, which verifies REQ-01-661, does not mention a
+  backup.
+- §2.1A has the terms the unit uses: "production DDL lineage",
+  `cartulary.prod_ddl_rebaseline.v5`, and "repository migration head". The
+  Database Migrations owner already classifies a database as current,
+  behind or ahead of that head for startup (`migration_state.go`, lines 44
+  to 104), with the ledger's contiguity checked.
+- Core 04 REQ-04-113 item 3 lets a fresh target hold "schema or migration
+  bookkeeping required to admit the operation", and REQ-04-167's package
+  gates run `migration` before `restore`. No rule today says the target's
+  position must be the backup's. Part d adds it to that list, where the
+  target's other preflight conditions are, so the hazard cannot arise
+  from either side. REQ-04-113 is verified by AC-428 and AC-534, and
+  neither restates the list; "schema or migration bookkeeping" occurs
+  once in the specifications.
+- A capture that cannot admit its source fails today inside the PostgreSQL
+  stage, as `backup_create_failed` with `postgres_backup_failed`
+  (`failure_classification.go`, lines 116 to 129). A source at another
+  position would fail the same way. No reason is added for it.
+- Sentences that restate which backups are selected, read under part b's
+  scoping sentence and not edited: REQ-01-578 ("A successful retained
+  `backup_set` MUST undergo full restore verification", and its paragraph
+  on the due control), REQ-01-595 ("`restore_verify_due` MUST select
+  retained backups due by"), the command table of REQ-01-593, REQ-01-577
+  and AC-401.
+- REQ-01-573's obligation to hold a backup no older than 24 hours is
+  measured through latest selection (AC-398), so after an upgrade it is met
+  by the capture the package's start step makes.
+- The Recovery role can already read both ledger tables (migration 1
+  grants `SELECT` on `schema_migration_lineage` and `goose_db_version` to
+  `cartulary_recovery`), so the owner's read needs no grant.
+- The verification basis of REQ-01-578 is not changed. Every backup a
+  release verifies is at that release's position, so the position cannot
+  differ between two verifications by one release, and
+  `cartulary.restore_verification.v5` keeps its shape.
+- REQ-01-595's table is closed and
+  `contracts/recovery/operator-recovery-result.v2.schema.json` enumerates
+  its reasons. By the Appendix J record of OTEL-REQ-153, telemetry maps the
+  twelve codes, not the reasons; part c adds a reason under an existing
+  code.
+- Each `Now` quote and each anchor occurs once in its file, and no proposed
+  text is there already, in the worktree's copies and in the main
+  checkout's (check script, white space normalized).
+
+Not read or not settled:
+
+- Read on 2026-12-28, after "Adopt OS-37": the Extensions specification's
+  EXT-REQ-235 and the telemetry specification's OTEL-REQ-153. OTEL-REQ-153
+  maps each REQ-01-595 `code` to an error class and names no reason, so
+  part c changes nothing there. EXT-REQ-235 admits a restore only into a
+  target whose "migration ledger" is empty; that ledger is the Extensions
+  owner's record of applied profile migration definitions, not the DDL
+  position of part d, and the two conditions do not meet.
+- Whether an added reason gives `cartulary.operator_recovery_result.v2` a
+  new version. The schema's history shows no earlier addition to compare.
+- `deploy/mvp/scripts/package-verification.sh`, read the same day: the
+  package creates the verification database and runs
+  `restore-verify-migrate up` on it only when that database does not exist
+  (lines 9 to 17). A deployment that has verified once keeps the database,
+  so after an upgrade that adds a migration it stays at the earlier
+  position (F-114). Under part d the first due verification after such an
+  upgrade is refused with `target_migration_position_mismatch` until the
+  target is migrated. So the build of G-62 must run that migrate step on
+  every verification, outside the condition; the command applies only what
+  is missing. This is read from the script, not run.
+- Whether the generation keeps its name when its codec digest changes. The
+  draft renames it, because AC-657 admits "only the current generation
+  named in Core 04 §16" and one name for two codec sets would make that
+  name ambiguous. The new name is a proposal.
+- The typed contracts are named below, not drafted.
+- Numbers, criteria and Appendix J rows are read from the files at
+  adoption.
+
+What the build would touch, none of it started: `contracts/recovery` (the
+manifest's schema as v5 with its fixture, the index's current and retired
+IDs, the authored generation registry with its pinned codec digest, and
+the operator result's reason list); the generated
+bindings through `make generate`; a capability of the Database Migrations
+owner that returns a database's validated position inside a given
+snapshot; Recovery's capture, manifest validation, both selections, target
+admission, failure kinds and the operator's mapping; and their tests. No
+table changes, so no schema migration.
 
 #### OS-29. Design §8.4: `Clear contents` is unavailable while editing is withheld
 
@@ -10159,6 +10485,80 @@ at the end:
   - Every anchor and the row of part c still occurred once, the adopted
     words hold no excluded pattern of §2.1, and no tracked file outside
     `docs/` names either registry id.
+
+#### OS-37. Core 01 REQ-01-151.1 and Core 04 AC-153: workbook startup and a missing preference object
+
+Drafted 2026-12-28 on the maintainer's "Fail there too (Recommended)"
+(§10.32). **Adopted and applied 2026-12-28** on the maintainer's "Adopt
+OS-37", given to the question "Adopt unit OS-37 into Core 01 and Core 04?",
+under the Appendix J record "Other surfaces OS-37". Both parts are adopted
+as drafted. The product already does what it says, in the session worktree,
+since G-60 of that day.
+
+What the adoption changed and what the recheck read:
+
+- REQ-01-151.1 gains two sentences at the end of its first paragraph and
+  AC-153 one sentence. Both parts are insertions; no adopted word,
+  identifier, trailer, code or Appendix F row changes.
+- The ledger row "Other surfaces iteration 2, twelve units" gains a
+  later-records entry, because the `500` clause of AC-153 entered with
+  unit OS-26. The paragraph of REQ-01-151.1 is older than the ledger.
+- Read whole before applying: REQ-01-150, REQ-01-151, REQ-01-151.1, Core 03
+  §2.4, AC-150 and AC-153. REQ-03-031's "rather than failing workbook open"
+  names a pointer whose view cannot be used, not a missing object. The
+  route admits only a current member (`requireIncidentMembership`), and the
+  store reads both objects before it weighs any candidate, the explicit
+  pointer included.
+- Applied by quoted text in the main checkout's working copies of Core 01,
+  Core 04 and Appendix J, where Appendix J holds other pending records.
+  Core 01 and Core 04 were clean there and equal to this worktree's. The
+  documentation lint counts 1646 requirements, 712 criteria and 11711
+  pairs before and after, with no finding, and left Appendix F as it was.
+- Nothing of it is committed. This worktree's Core 01 and Core 04 do not
+  hold the sentences.
+
+Decision D-15, as extended to startup that day. Gap G-60.
+
+**Part a, Core 01 REQ-01-151.1.** After the sentence "The route MUST NOT
+treat an empty saved-view list as absence of any pack-independent
+base-profile surface identified by `view_schema`.", insert:
+
+> The route reads the caller's preference object of REQ-01-150 and the incident-wide object of REQ-01-151 and MUST NOT create either. A missing object is a server fault and not an absent pointer: the route MUST fail with `500` and `error.code = internal_error` under REQ-01-229, and MUST NOT continue down the fallback chain of Core 03 REQ-03-030.
+
+**Part b, Core 04 AC-153.** After the sentence "Automatic repair grants no
+non-admin capability to set or replace the incident default.", insert:
+
+> `GET /api/v1/incidents/{incident_id}/workbook-startup` fails with `500 error.code='internal_error'` when the caller's or the incident's preference object is missing, and selects no surface.
+
+What the checks found:
+
+- REQ-01-151.1 names the response's members, the pointer repair and the two
+  reason registries, and says nothing of a missing object. Until G-60 the
+  route read a missing object as an empty pointer and opened Timeline.
+- Core 03 REQ-03-031 says a pointer whose saved view or view schema is
+  missing, deleted, not visible or invalid is cleared and the chain
+  continues "rather than failing workbook open". That is about the view a
+  pointer names, not about the object that holds the pointer. Part a says
+  "not an absent pointer" so the two cannot be read as one case.
+- REQ-01-151.1 requires `Cache-Control: no-store` on every response to a
+  request that resolves to the route. The route's `500` carries it, and the
+  route test checks the header on that answer.
+- The OpenAPI source already declares `500` for
+  `GET …/workbook-startup`, with the shared internal-error response. No
+  contract changes.
+- `internal_error` is Core's registered `500` code, with the fixed envelope
+  of REQ-01-229. No code is added.
+- REQ-01-151.1 is verified by AC-150 and AC-153. AC-153 already holds the
+  missing-object clause of the two preference routes (OS-26), so part b
+  puts startup beside it.
+- No other sentence of the specifications says what startup does with a
+  missing object: a sweep of `git ls-files docs`, white space normalized,
+  for sentences that name the route with "missing", "absent", "create",
+  "fault", "500" or "null" found none.
+- Each quoted anchor occurs once in its file, and neither inserted sentence
+  is there already, in the worktree's copies and in the main checkout's
+  (check script, white space normalized).
+- Numbers and Appendix J rows are read from the files at adoption.
 
 ### 10.12 WS-20: the baseline, 2026-12-26
 
@@ -14701,3 +15101,468 @@ Not run: `make check` whole, `make ci` and `make release-check`.
   focused field shows both accent lines; the decisions taken in part C's
   build; F-101 and F-103 to F-105; the recovery row's bound, with its
   owner (F-107).
+
+### 10.32 WS-30: G-60 and G-61 built, G-62 traced and its unit drafted, 2026-12-28
+
+On the maintainer's "Start WS-30". Built in the session worktree
+`.claude/worktrees/ws29-part-a`, branch `ws29-part-a`, on `d90c4b65c`.
+**Nothing of it is committed.** `main` has since moved on three times, to
+`c8e96db84`, `06ecfb6c6` and `3b75c0d26`, by two other threads' notices of
+01:41, 01:54 and 01:57 UTC on 2026-12-29 (an HTTP/2 merge, two measurement
+rows for the Network Flow graph, and a tracker record). Of the paths they
+name only the regenerated render index is also changed here. Nothing was
+run on any of those tips.
+
+#### What was read first
+
+- `internal/AGENTS.md` and `tools/AGENTS.md`, whole.
+- G-60, G-61 and G-62 with D-15, D-16 and D-20, unit OS-26 as adopted, and
+  F-37 to F-39.
+- Core 01 REQ-01-150, REQ-01-151 and REQ-01-151.1 whole, with AC-150,
+  AC-153 and AC-478; Core 03 REQ-03-030 and REQ-03-031.
+- For the lint rule, the harness specification's text on
+  `tools/backend_module_boundaries.json`: "Every forbidden-source-token
+  rule MUST declare `match_kind` as `source_text` or `go_identifier`.
+  `source_text` matches literal source bytes, including strings and
+  comments, where those bytes are themselves contractual.", and the
+  selector grammar ("`*` matches zero or more characters within one path
+  component. A terminal `/**` matches the preceding path and its
+  descendants on a segment boundary."). The new rule uses only those
+  forms.
+- For G-62, Recovery's adopted text, which is in Core and not in a
+  specification of its own: Core 01 §2.1A, REQ-01-573, REQ-01-575 to
+  REQ-01-578, REQ-01-593 to REQ-01-595, REQ-01-647 (its first eight
+  paragraphs whole, the rest by a search for migration, lineage, release
+  and target terms), REQ-01-648 (opening, close and the same search),
+  REQ-01-661, REQ-01-678 and REQ-01-679; Core 04 §15 and §16, REQ-04-113,
+  REQ-04-167, REQ-04-176, AC-398 to AC-401, AC-428, AC-542, AC-601 and
+  AC-657. The Recovery code named in unit OS-27 was read at the lines it
+  cites, and a read-only agent traced the rest; its findings that bear on
+  the unit were checked in source before use.
+- The cross-owner thread's tracker in the main checkout: its second plan
+  proposes no check that keeps test SQL off another owner's tables, so the
+  rule of G-61 duplicates nothing there. The Recovery refactor thread's
+  tracker has nine changed lines pending in the main checkout. Read after
+  "Adopt OS-37", they are rows of its file inventory that follow renamed
+  files (`vnext_codec.go` to `backup_stream.go` and others) and say
+  nothing on which backup a release admits.
+
+#### The maintainer's two answers
+
+- **Startup.** `GET …/workbook-startup` reads the same two objects as the
+  four preference routes and read a missing one as an empty pointer.
+  REQ-01-151.1 does not say what it does then. Asked "Should startup fail
+  too?", the answer was "Fail there too (Recommended)". It is built, and
+  the sentence for REQ-01-151.1 is unit OS-37, adopted the same day on
+  "Adopt OS-37".
+- **G-62.** The trace confirmed the gap and found adopted text D-16 had
+  not weighed: REQ-01-661 says a v4 backup restores into a v5 database.
+  Asked how G-62 should go on, the answer was "Draft the unit
+  (Recommended)". Unit OS-27 is drafted, and adopted the same day on
+  "Adopt OS-27". Nothing of G-62 is built.
+
+#### G-60: a missing preference object is a server fault
+
+- `db/queries/workbook_startup_preferences.sql`: the two writes are
+  update-only and return the row. `internal/gen/sql` is regenerated.
+- `internal/modules/workbook/startup/store.go`: the sentinel
+  `ErrPreferenceObjectMissing`. `startup/postgres/repository.go`: both
+  reads, both writes and the startup session's two pointer reads return
+  it when the row is absent. The pointer reads returned "no pointer"
+  before.
+- `internal/modules/workbook/routes_startup.go`: both `GET` handlers send
+  every store error to the internal error; the `404` branch is gone.
+- No write creates either object. The bootstrap writers stay: the incident
+  and the membership create their objects, as REQ-01-132, REQ-01-163 and
+  REQ-01-609 say.
+- Effect on a running system: a member whose object is missing cannot open
+  the workbook, where a write used to create the object. Migration 60 gave
+  every membership its object, and by the maintainer's decisions no older
+  database or backup exists.
+
+Checks, failing first:
+
+- `ws30-g60-red-1`, before the change: the route test got `404
+  incident_not_found` where it wants `500`, and the store test found that
+  a write had created the missing object.
+- `ws30-g60-startup-red-1`, with the routes changed and the startup session
+  not: the store test got no error from `Resolve` on a missing object, and
+  the route test got `200` from startup.
+- After the change the route row, the store row and the startup fallback
+  row pass (`ws30-g60-startup-green-1`, `ws30-g60-startup-green-3`). The
+  route test also checks `Cache-Control: no-store` on startup's `500`;
+  that check was added after the build and is not proved by a mutation,
+  because the header was already there.
+- The rows of every other test that calls the preference or startup routes
+  pass: 17 rows of six owners (`ws30-g60-routes-1-*`): `app.server`,
+  `harness.browser`, `module.incidentbundles`, `module.incidents`,
+  `module.savedviews` and `module.workbook`.
+- One test's caller was not a member. `TestExtensionWorkspaceStartupRound
+  TripAndClaimLossFallback` resolved startup for a user with no membership
+  and so no object; it now makes that user a member through the composed
+  fixture. One test function is renamed
+  (`TestWorkbookStartupPreferencesBootstrapAndUpdate`), with its catalog
+  line.
+
+#### G-61: memberships come from the fixtures, and the lint keeps it so
+
+- The rule `incident-membership-inserts-are-owner-sql-or-the-owner-fixture`
+  in `tools/backend_module_boundaries.json`, a `source_text` rule on the
+  four spellings of `INTO incident_memberships` and `INTO
+  public.incident_memberships`, upper and lower case. It scans `internal`
+  and the test-support roots and allows two paths: Incidents' store
+  fixture, and the test of migration 60, which must build memberships
+  without objects.
+- Failing first: with the rule alone the lint named seven files, the six
+  tests and the Network Flow authorization fixture of F-37
+  (`lint-bb-g61-red-2.log`). A first form of the rule scanned `internal/**`
+  only and missed the fixture: test-support roots are checked only by a
+  pattern that matches no runtime file. After the conversions the lint
+  passes.
+- The composed fixture gains `storesupport.SeedIncidentMembershipSQL`,
+  which writes Incidents' rows through the owner fixture and both
+  preference objects through Workbook's. The auth and projections tests
+  that called the owner fixture directly call it instead. The six tests
+  call `storesupport.SeedMembership`.
+- Two sites put back a membership they had removed, by re-inserting the
+  captured row. They now call the owner fixture's new `RestoreMembership`,
+  which issues a new membership version. The member's preference object
+  outlives a removal, in the product too, so nothing is written for it.
+- The converted tests' rows pass: 25 rows of nine owners
+  (`ws30-g61-after-1-*`). No run of those rows was made on the unconverted
+  tree; the failing check of G-61 is the lint.
+
+Limits of the rule, as built:
+
+- It reads text. A statement that breaks the line between `INTO` and the
+  table name, or builds the name, is not seen.
+- It covers inserts into `incident_memberships`, which is what G-61 asks.
+  33 files outside Incidents, tests and one fixture, still change a role
+  or delete a membership by SQL; neither creates a member without an
+  object.
+
+#### Other checks
+
+- `make lint CHECK=backend-boundary` passes after every SQL text change,
+  tests included. `make lint CHECK=go` passes.
+- `make generate`, then `make source-check CHECK=generated`,
+  `CHECK=catalog` and `CHECK=schema` pass.
+- The affected rows of `check` for the whole change pass: 210 of 408
+  units, 1,007 rows (`ws30-affected-1`), beside another session's run.
+  The wider run had a reason: the change touches a generated SQL file that
+  most backend units compile, and three shared test fixtures whose other
+  callers the targeted rows do not cover. It ran on the tree as committed
+  work would hold it; only this tracker changed afterwards.
+
+#### G-62: traced, not built
+
+The trace holds F-38: no backup artifact records a migration version, no
+Recovery code reads the migration ledger, and a restore compares the
+table catalog and codec digests only. Three migrations change rows and no
+table (56, 58 and 60). What the adopted text and the code say beyond that,
+and the form the binding takes, are in unit OS-27 (§10.11). Its main
+points:
+
+- The manifest records the position; a backup at another position is
+  passed over, as another generation's is, so that the package's start
+  step and due verification keep working across an ordinary upgrade.
+- The change costs a new Recovery generation, once.
+- The unit has no reason code for a refused backup, against the way the
+  decision was put; it has one for a restore target at another position.
+
+#### Recorded, not planned
+
+F-112 and F-113 (§7).
+
+#### Not done
+
+- Nothing is committed. A landing meets two of the main checkout's pending
+  entries: `tools/test_families/module.workbook.json`, in which this work
+  changes one line and another session has one pending, and the render
+  index.
+- Unit OS-37 is adopted and applied in the main checkout, uncommitted
+  there. Unit OS-27 is adopted and applied the same way. G-62 is not built,
+  so the typed contracts, the generation registry and the product still
+  hold the earlier generation and the fourth version of the manifest.
+  Later the same day G-62 is built (§10.33).
+- `make check` and `make ci` were not run.
+
+### 10.33 WS-30: G-62 built on unit OS-27, 2026-12-28
+
+On the maintainer's "Build G-62". Built in the session worktree
+`.claude/worktrees/ws29-part-a`, branch `ws29-part-a`, on `d90c4b65c`, beside
+G-60 and G-61 (§10.32). **Nothing of it is committed.** `main` stands eight
+commits past that base, at `b9cc20ddd`. Of the 16 paths those commits
+change, only the regenerated render index is also changed here. Nothing was
+run on that tip.
+
+#### What was read first
+
+The saved notes on Recovery, contract and schema changes; the backend
+guidance; the Recovery thread's tracker, which has no pending change to
+these paths and whose record of its last generation change gave the list
+of checks; the boundary policy's rules on the Database Migrations owner;
+every caller of the capture service and the backup catalog; the package's
+start, backup, bundle restore and verification scripts.
+
+#### What is built
+
+- **Database Migrations owner**, `internal/modules/database_migrations/
+  position.go`: `Position`, `SourcePosition` (the head of a source) and
+  `ReadPosition` (the position a database's ledger records, judged against
+  no source). The classifier and the read share one function for the
+  applied version. A database with no applied migration, an invalid applied
+  history, or anything but one recorded lineage has no position.
+- **Contracts**: the integrity manifest is
+  `cartulary.backup_integrity_manifest.v5` with `migration_lineage_id` and
+  `migration_version`, both required; the generation is
+  `recovery.migration_position.v6` with a new codec registry digest; the
+  operator result's `unsafe_restore_target` gains
+  `target_migration_position_mismatch`, under result schema v2 as the
+  adopted text names it. The contract generator and the object-store
+  release evidence tool name the new manifest.
+- **Recovery module**: `MigrationPosition` and two sentinels. A capture
+  reads the position through a new method of its `Snapshot`, inside the
+  capture's transaction, and ends before its first phase when the source
+  is not at the release's position. The manifest records the position. A
+  manifest that names no position is invalid; an authentic manifest at
+  another position fails verification with its own sentinel, so due
+  verification can tell it from damage.
+- **Selection**: a set at another position fails verification, so the
+  existing selection loop passes it over; no branch was needed for it (a
+  mutation run showed the one first written changed only a message, and it
+  was removed). Due verification leaves such a set out of the due list and
+  counts it as readable, because its manifest authenticated. Inspect,
+  export, restore and prune select through the same catalog. Prune's
+  deletion rule is unchanged, so it still disposes of such a set by its
+  retention; that was read and no test of this build covers it.
+- **Restore target**: `requireTargetMigrationPosition` runs first in the
+  target inspection, which the preflight, the marker preparation and the
+  bundle restore all use, and again under the bundle restore's lease, where
+  a retry with a recorded intent skips the first inspection. The new
+  failure kind joins the closed list, the due batch's stop list (every
+  later attempt would meet the same target) and the operator's mapping.
+- **Composition**: Recovery does not import the Database Migrations owner
+  (the boundary policy forbids it). `internal/app/recoveryassembly` adapts
+  the owner's two functions, and the operator and the package's recovery
+  tool pass the release's position to the capture service and the catalog,
+  which now require it.
+- **Package** (F-114): `deploy/mvp/scripts/package-verification.sh`
+  migrates the verification database on every verification, not only when
+  it creates it. The gate is unchanged.
+
+#### Decisions taken in the build
+
+For the maintainer to confirm or change; each follows the adopted text
+where it speaks and a precedent in the code where it does not.
+
+1. A capture refused for its position reports `backup_create_failed` with
+   `backup_publication_failed`, as a source that is not serving does. Unit
+   OS-27 gives a refused capture no reason of its own.
+2. A restore target is compared with the release's position. A backup the
+   release selects records that position, so the two are the same value.
+3. The position is checked before freshness, because the freshness
+   inspection reads this release's tables.
+4. A target whose position cannot be read is refused with the same reason.
+5. A retained set at another position counts as readable in the due
+   selection's proof of the recovery key and the backup root.
+6. A bundle has no reason of its own for its position. It is bound to its
+   release already (REQ-01-575); one that passed that check with a backup
+   at another position fails verification as any unadmitted bundle does.
+   No test builds such a bundle.
+7. The package's bundle restore still migrates only a target with no
+   ledger. A prepared target at an earlier position is now refused by
+   name. The script's comment says existing targets are admitted without
+   migration writes, and that rule is kept.
+
+#### What a running system sees
+
+- A backup captured before this change has the fourth manifest and the
+  earlier generation, and no command selects it. By the maintainer's
+  decisions of 2026-12-06 and 2026-12-27 none exists.
+- The package's guide supports no move to another release in place. Where
+  a database is migrated to a later release all the same, the retained
+  sets stand at the earlier position: by the scripts as read, `package.sh
+  start` migrates, finds no backup of this release, captures one and
+  verifies it. That sequence was not run. The earlier sets stay stored
+  until prune disposes of them, and restoring one needs its release.
+- `backup-create` on a database that has not been migrated to the release
+  fails and publishes nothing.
+
+#### Checks
+
+Order. The package change had a failing run first: with the test changed
+and the script not, `harness.release.behavior.package_readiness_contract`
+failed on "start restore-verify-migrate up #1" (`g62-package-red-1`), and
+passed with the script changed (`g62-package-green-1`). The Go checks were
+written with the build, because the build changes the constructors and no
+Recovery test compiles against the earlier product. Each is proved the
+other way, by a run with its change switched off.
+
+New tests, each registered in the catalog:
+
+- `TestSourcePositionIsTheCanonicalLineageAndHead` and
+  `TestReadPositionReadsTheLedgerOfADatabase` (ten ledger states, one of
+  them read inside a transaction).
+- Four cases of the capture stage test: a source at an earlier or later
+  version, on another lineage, or with an unreadable position publishes
+  nothing and writes no artifact.
+- Position cases of the generation test: a manifest with no position is
+  invalid, and one at another position fails with the position sentinel.
+- `TestCatalogSelectsOnlyBackupsAtTheReleaseMigrationPosition_Integration`,
+  on a dedicated database: of three published sets the release selects
+  only its own, although it is the oldest; the other two verify with the
+  position sentinel alone; the due list holds only the release's own set,
+  and still holds it when that set is unreadable; a later release selects
+  nothing; the matching earlier release selects its set.
+- `TestRestoreTargetIsHeldToTheReleaseMigrationPosition_Unit`: seven target
+  states; a refused target has no store opened.
+- Operator process cases, with the real binary on real databases: `restore
+  latest`, `restore-verify latest` and `restore bundle` into a target
+  whose ledger lacks the head row end with exit 3,
+  `unsafe_restore_target` and `target_migration_position_mismatch`, and
+  the target is as it was; `backup create` on such a source ends with exit
+  4 and publishes no set and no manifest.
+- The due batch's stop list and the operator's mapping table each gain
+  their row.
+
+Mutation runs. Each mutant was compiled, run against the named rows and
+removed; a sweep afterwards finds none left.
+
+| Mutant | Switched off | Result |
+| --- | --- | --- |
+| `capture` | The capture's comparison with the release's position. | Killed: three capture stage cases, and the process test (`artifact_readback_failed` in place of the refusal). |
+| `manifest` | The manifest's comparison. | Killed: the generation test and the selection test, which selected the other lineage's set. |
+| `due` | The due list's branch. | Killed: the due list held all three sets. |
+| `readable` | The count of such a set as readable. | Killed: with the release's own set unreadable the due selection failed in place of listing it. |
+| `target` | The first target check. | Killed: the unit test, and the `restore latest` and `restore-verify latest` process cases, which restored (exit 0). |
+| `compare` | The target comparison in both of its calls. | Killed: the `restore bundle` process case restored. |
+| `lineage` | "Exactly one lineage" relaxed to "at least one". | Killed: the two-lineages case. |
+| `stop` | The new kind in the due batch's stop list. | Killed. |
+| `source` | The head version in the owner's source position, lowered by one. | Killed: the owner's unit test. |
+| `select` | A branch in latest selection for a set at another position. | **Survived.** The branch changed only the text of an error. It and its counter are removed; the loop's existing skip covers the case, and the selection test passes without it. |
+
+Lints and source checks on the final tree: `make lint CHECK=go`,
+`CHECK=backend-boundary`, `CHECK=shell` and `CHECK=scripts` pass; `make
+generate`, then `make source-check CHECK=generated`, `CHECK=catalog` and
+`CHECK=schema` pass. A search of the tree outside `docs/` finds no
+remaining mention of the fourth manifest, its digest domain, the earlier
+generation or its registry digest.
+
+Rows. The affected rows of `check` for the whole uncommitted change pass:
+1,141 rows in 296 units (`g62-affected-1`). The wider run had a reason:
+most backend units compile the regenerated contract package, and the
+constructors of the capture service and the catalog changed under other
+owners' tests. Outside `check` the change reaches 726 rows that `ci` holds.
+The 109 of them that are not browser rows, of 23 owners, and Recovery's
+three browser rows ran by owner and pass (24 runs, `g62-cionly-1-…`). No
+timing is claimed.
+
+#### Not covered
+
+- **The package's recovery scripts were not run in containers.** Only the
+  release-only row `harness.release.behavior.operational_recovery_package`
+  does that, and on this worktree's base it stops in the package tool's
+  prepare step before any server starts: the base holds merge `5efa0f2a4`
+  and not its repair `a5c1cbc95`, which is on `main`. The script change is
+  proved against the faked compose of the package readiness row, and the
+  operator's behaviour by the process tests. The row can judge this work
+  once it stands on `main`'s tip. Its open question is the migrate step on
+  a kept verification database that holds the rows of the last
+  verification; at the release's own position the step applies nothing.
+  **Run on 2026-12-29 after the replay onto `main`'s tip: it passes, with
+  the other two release smokes (§10.34).**
+- The bundle restore's second position check, under its lease, has no test
+  of its own. It is reached with a target at another position only when a
+  recorded intent skips the first inspection.
+- No test builds a bundle whose backup is at another position, and none
+  runs prune with a retained set at another position.
+- No database was migrated from one release to the next with retained
+  sets in place.
+- Of the 726 rows outside `check` that the change reaches, 617 are browser
+  rows, reached because the server they drive compiles the regenerated
+  contract package. The three that capture or restore
+  (`apps/web/e2e/restore.spec.ts`) ran; the other 614 did not.
+- `make check` and `make ci` were not run. The affected rows of `check`
+  are 279 of its 408 units.
+
+#### Not done
+
+- Nothing was committed when this was written: G-60, G-61 and G-62 were in
+  the worktree, 91 changed paths with this tracker among them. On "Commit
+  WS-30" they are one commit on the branch; `main` is not moved.
+- Units OS-37 and OS-27 are applied in the main checkout's working copies,
+  uncommitted there.
+- The package's guide (`deploy/mvp/README.md`) does not say that a restore
+  target must stand at the release's migration position. It was not
+  changed.
+
+### 10.34 WS-30 replayed onto `main`'s tip, rechecked, and the package's smokes run, 2026-12-29
+
+On the maintainer's "Rebase and check", given to the question "Want me to
+rebase the branch ws29-part-a onto main's tip, regenerate, and run the
+package recovery smoke row there, without moving main?". `main` was not
+moved by this work. It moved three times by another thread's commits while
+the work ran, so the commit was replayed three times. A fourth replay
+follows the maintainer's next word (below).
+
+#### The replays
+
+| Replay | `main`'s tip | What `main` had gained | Result |
+| --- | --- | --- | --- |
+| 1 | `3d0de61d1` | Eleven commits and 18 paths past `d90c4b65c`, among them the release smoke repair `a5c1cbc95`. | Conflict in the generated render index only. `main`'s copy taken, `make generate`, the regenerated index put into the commit: `49651660e`. |
+| 2 | `a09138b64` | One commit: one word of `tools/test_families/platform.ws.json`, and the render index. | The same conflict and the same resolution: `e16f039b2`. |
+| 3 | `ff8219245` | One commit: another thread's tracker. | No conflict: `c5b2e583b`. Its tree differs from the tree of replay 2 by that tracker alone. |
+| 4 | `b24ff314d` | One commit: the same tracker. | No conflict. Made after the amend below, so it is the commit that holds this section; its tree differs from the tree of replay 3 by the two trackers alone. |
+
+The replay is the same change. For each of the commit's 91 paths, the
+patch from `d90c4b65c` to the commit as made (`a49999bc8`) and the patch
+from `main` to the replayed commit have equal patch ids, except the
+regenerated render index.
+
+#### Checks on the new bases
+
+- After replay 1: `go vet` of the whole Go tree is clean; `make lint`
+  `CHECK=go`, `CHECK=backend-boundary`, `CHECK=scripts` and `CHECK=shell`
+  pass; `make source-check` `CHECK=generated`, `CHECK=catalog` and
+  `CHECK=schema` pass. After replay 2 the four lints and the three source
+  checks pass again. After replay 3 `CHECK=generated` passes.
+- **The package's three release smokes pass** on `e16f039b2`
+  (`g62-smoke-1`: `harness.release.behavior.standup_package`,
+  `reference_pack_package` and `operational_recovery_package`, 16 units,
+  none from cache). They are rows of the release selection, run by name;
+  `make release-check` was not run. In the operational recovery smoke the
+  package's `backup-create` succeeded, the latest inspection selected that
+  set, `restore-verify-due` succeeded and was run a second time, and the
+  bundle restore after the loss of the source passed. The reference pack
+  smoke captures, verifies, restores a bundle into a new installation and
+  starts it. Another session's run was active in another worktree when
+  the smokes began; no timing is claimed.
+- On `c5b2e583b`: the affected rows of `check` pass, 1,141 rows in 296
+  units (`g62r-affected-1`; 129 units from cache). Of the 726 rows that
+  only `ci` holds and the change reaches, the 111 that are not browser
+  rows and Recovery's three browser rows pass (24 runs by owner,
+  `g62r-cionly-1-…`).
+
+#### What this settles and what it leaves
+
+- It settles the first item of §10.33's "Not covered": the package's
+  recovery scripts ran in containers on this change. The repeated
+  verification restores into a verification database the first one left,
+  after the migrate step ran on it again.
+- Still not covered: the bundle restore's second position check on its
+  own, a bundle whose backup is at another position, prune with a set at
+  another position, a database migrated from one release to the next with
+  retained sets in place, and 612 browser rows outside `check`. `make
+  check` and `make ci` were not run.
+- When this section was written the branch's commit `c5b2e583b` stood on
+  `main`'s tip, `ff8219245`, with a message and a tracker row written on
+  the old base, and `main` was not moved to it.
+- On the maintainer's "Yes, amend the commit with the record and fast
+  forward main to it" the commit is amended with this section and a
+  message that describes it on `main`'s tip, and replayed a fourth time,
+  onto `b24ff314d`. On that base `make source-check CHECK=generated` and
+  `make lint-markdown` pass; nothing else ran again, since the tree
+  differs from the tree the rows ran on by two trackers. The fast-forward
+  of `main` follows this commit, and its proofs are recorded after it.
+- Units OS-37 and OS-27 are still uncommitted in the main checkout.

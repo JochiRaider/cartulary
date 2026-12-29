@@ -21,7 +21,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/enterpriseauthtest"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
-	incidentstoretest "github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
@@ -30,6 +29,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/securityassert"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func TestLoginSessionLifecycle_Integration(t *testing.T) {
@@ -206,7 +206,7 @@ func TestSessionRevocationClosesAttachedSocket_Integration(t *testing.T) {
 		defer db.Close()
 
 		userID := seedLocalUser(t, db, "socket-owner@example.test", "Socket Owner", "SocketPass123!", false)
-		incidentID := incidentstoretest.SeedIncidentMembershipSQL(t, db, userID, "authentication-i-1-02-logout")
+		incidentID := storesupport.SeedIncidentMembershipSQL(t, db, userID, "authentication-i-1-02-logout")
 		login := flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, "socket-owner@example.test", "SocketPass123!", nil)
 		socket := incidentwstest.ConnectAndHello(t, server.HTTP.URL, incidentID, incidentwstest.ConnectOptions{SessionToken: login.Session.Value})
 		defer socket.Close(websocket.StatusNormalClosure, "integration_cleanup")
@@ -227,7 +227,7 @@ func TestSessionRevocationClosesAttachedSocket_Integration(t *testing.T) {
 		defer db.Close()
 
 		userID := seedLocalUser(t, db, "socket-concurrency@example.test", "Socket Concurrency", "SocketConcurrencyPass1!", false)
-		incidentID := incidentstoretest.SeedIncidentMembershipSQL(t, db, userID, "authentication-i-1-02-concurrency")
+		incidentID := storesupport.SeedIncidentMembershipSQL(t, db, userID, "authentication-i-1-02-concurrency")
 		loginBase := time.Date(2026, time.April, 29, 19, 0, 0, 0, time.UTC)
 		appserver.SetClockFixed(t, server, loginBase)
 		login := flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, "socket-concurrency@example.test", "SocketConcurrencyPass1!", nil)
@@ -283,7 +283,7 @@ func TestSessionRevocationClosesAttachedSocket_Integration(t *testing.T) {
 		defer db.Close()
 
 		userID := seedLocalUser(t, db, "socket-enterprise@example.test", "Socket Enterprise", "SocketEnterprisePass1!", false)
-		incidentID := incidentstoretest.SeedIncidentMembershipSQL(t, db, userID, "authentication-i-1-02-enterprise-concurrency")
+		incidentID := storesupport.SeedIncidentMembershipSQL(t, db, userID, "authentication-i-1-02-enterprise-concurrency")
 		loginBase := time.Date(2026, time.April, 29, 19, 0, 0, 0, time.UTC)
 		appserver.SetClockFixed(t, server, loginBase)
 		login := flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, "socket-enterprise@example.test", "SocketEnterprisePass1!", nil)
@@ -503,7 +503,7 @@ func TestBootstrapTokenRouteBoundaries_Integration(t *testing.T) {
 	seedLocalUser(t, db, "bootstrap-boundary@example.test", "Bootstrap Boundary", "BootstrapRoute123!", true)
 	bootstrapToken := flowtest.RequireBootstrapLogin(t, http.DefaultClient, server.HTTP.URL, "bootstrap-boundary@example.test", "BootstrapRoute123!")
 	targetUserID := flowtest.SeedActor(t, db, flowtest.ActorAttributes{Email: "bootstrap-ws-target@example.test", DisplayName: "Bootstrap WS Target"}).ID.String()
-	incidentID := incidentstoretest.SeedIncidentMembershipSQL(t, db, targetUserID, "authentication-i-1-06-bootstrap")
+	incidentID := storesupport.SeedIncidentMembershipSQL(t, db, targetUserID, "authentication-i-1-06-bootstrap")
 
 	begin := flowtest.BeginTOTPEnrollment(t, http.DefaultClient, server.HTTP.URL, bootstrapToken, map[string]any{
 		"client_txn_id": "txn-bootstrap-boundary-begin",
@@ -782,7 +782,7 @@ func TestAdminCredentialActions_Integration(t *testing.T) {
 
 		targetSecret := "RPS5CE6AQ4OODIJC22FH374UBK33BGWY37H5TKC2UXA2ZQBGE6PA"
 		targetID := seedLocalUserWithActiveTOTP(t, db, "target-reset@example.test", "Target Reset", "TargetResetPass123!", true, false, targetSecret)
-		targetIncidentID := incidentstoretest.SeedIncidentMembershipSQL(t, db, targetID, "authentication-i-1-05-password-reset")
+		targetIncidentID := storesupport.SeedIncidentMembershipSQL(t, db, targetID, "authentication-i-1-05-password-reset")
 		targetLogin := flowtest.LoginLocalUserWithSecondFactor(t, server.HTTP.Client(), server.HTTP.URL, "target-reset@example.test", "TargetResetPass123!", flowtest.GenerateTOTPCode(t, targetSecret))
 		targetSocket := incidentwstest.ConnectAndHello(t, server.HTTP.URL, targetIncidentID, incidentwstest.ConnectOptions{SessionToken: targetLogin.Session.Value})
 		defer targetSocket.Close(websocket.StatusNormalClosure, "integration_cleanup")
@@ -835,7 +835,7 @@ func TestAdminCredentialActions_Integration(t *testing.T) {
 
 		targetSecret := "BSSBKZHRDS77C7GTONCVUS5RFAJC5DBQCIBOEDGFXWOJFXHRSYSA"
 		targetID := seedLocalUserWithActiveTOTP(t, db, "target-totp-reset@example.test", "Target TOTP Reset", "TargetTotpPass123!", true, false, targetSecret)
-		targetIncidentID := incidentstoretest.SeedIncidentMembershipSQL(t, db, targetID, "authentication-i-1-05-totp-reset")
+		targetIncidentID := storesupport.SeedIncidentMembershipSQL(t, db, targetID, "authentication-i-1-05-totp-reset")
 		targetLogin := flowtest.LoginLocalUserWithSecondFactor(t, server.HTTP.Client(), server.HTTP.URL, "target-totp-reset@example.test", "TargetTotpPass123!", flowtest.GenerateTOTPCode(t, targetSecret))
 		targetSocket := incidentwstest.ConnectAndHello(t, server.HTTP.URL, targetIncidentID, incidentwstest.ConnectOptions{SessionToken: targetLogin.Session.Value})
 		defer targetSocket.Close(websocket.StatusNormalClosure, "integration_cleanup")
@@ -877,7 +877,7 @@ func TestAdminCredentialActions_Integration(t *testing.T) {
 
 		targetSecret := "S4GWW6YHAXC6RLWWYI3NCCF2DRSYXEL5PJAPHEVCHL6HIZIQURZQ"
 		targetID := seedLocalUserWithActiveTOTP(t, db, "target-revoke-all@example.test", "Target Revoke All", "TargetRevokePass123!", true, false, targetSecret)
-		targetIncidentID := incidentstoretest.SeedIncidentMembershipSQL(t, db, targetID, "authentication-i-1-05-revoke-all")
+		targetIncidentID := storesupport.SeedIncidentMembershipSQL(t, db, targetID, "authentication-i-1-05-revoke-all")
 		targetLogin := flowtest.LoginLocalUserWithSecondFactor(t, server.HTTP.Client(), server.HTTP.URL, "target-revoke-all@example.test", "TargetRevokePass123!", flowtest.GenerateTOTPCode(t, targetSecret))
 		targetSocket := incidentwstest.ConnectAndHello(t, server.HTTP.URL, targetIncidentID, incidentwstest.ConnectOptions{SessionToken: targetLogin.Session.Value})
 		defer targetSocket.Close(websocket.StatusNormalClosure, "integration_cleanup")
@@ -1072,7 +1072,7 @@ func TestCredentialStateTransitions_Integration(t *testing.T) {
 	requireCookieCSRFRejected(t, server, http.MethodPost, "/api/v1/auth/password/change", changeRequest, login.Session, login.CSRF)
 	malformedChange := httptestx.DoRawJSON(t, http.DefaultClient, http.MethodPost, server.HTTP.URL+"/api/v1/auth/password/change", `{`, httptestx.WithCookies(login.Session, login.CSRF))
 	httptestx.RequireErrorEnvelope(t, malformedChange, http.StatusForbidden, "csrf_verification_failed")
-	incidentID := incidentstoretest.SeedIncidentMembershipSQL(t, db, userID, "auth-self-password-socket")
+	incidentID := storesupport.SeedIncidentMembershipSQL(t, db, userID, "auth-self-password-socket")
 	socket := incidentwstest.ConnectAndHello(t, server.HTTP.URL, incidentID, incidentwstest.ConnectOptions{SessionToken: login.Session.Value})
 	defer socket.Close(websocket.StatusNormalClosure, "integration_cleanup")
 	changeResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, server.HTTP.URL+"/api/v1/auth/password/change", changeRequest,

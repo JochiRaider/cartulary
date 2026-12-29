@@ -183,7 +183,8 @@
                     "target_object_namespace_not_fresh",
                     "target_serving_traffic",
                     "target_marker_missing",
-                    "target_marker_invalid"
+                    "target_marker_invalid",
+                    "target_migration_position_mismatch"
                   ]
                 }
               }

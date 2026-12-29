@@ -10,12 +10,15 @@ package_verify() {
   if [[ "$(package_step_stdout)" == 0 ]]; then
     package_step verification_target none compose exec -T --user postgres postgres createdb -U postgres "$RESTORE_VERIFY_POSTGRES_DB"
     package_step verification_target none compose exec -T --user postgres -e "PGDATABASE=${RESTORE_VERIFY_POSTGRES_DB}" postgres /docker-entrypoint-initdb.d/010-cartulary-provision.sh
-    package_step verification_target migrate compose run --rm --no-deps \
-      --volume "${TARGET_CONFIG_HOST}:${TARGET_CONFIG_CONTAINER}:ro" \
-      --volume "${TARGET_ROOT_HOST}:${TARGET_ROOT_CONTAINER}:ro" \
-      --entrypoint /usr/local/bin/cartulary-migrate \
-      restore-verify-migrate up
   fi
+  # The database is kept between verifications, and Recovery restores only
+  # into a target at this release's migration position. Migrate it every time,
+  # so that one an earlier release created is brought to this release's.
+  package_step verification_target migrate compose run --rm --no-deps \
+    --volume "${TARGET_CONFIG_HOST}:${TARGET_CONFIG_CONTAINER}:ro" \
+    --volume "${TARGET_ROOT_HOST}:${TARGET_ROOT_CONTAINER}:ro" \
+    --entrypoint /usr/local/bin/cartulary-migrate \
+    restore-verify-migrate up
   package_step verification_object_initialization objects package_initialize_objects run --rm --no-deps \
     --volume "${TARGET_CONFIG_HOST}:${TARGET_CONFIG_CONTAINER}:ro" \
     --volume "${TARGET_ROOT_HOST}:${TARGET_ROOT_CONTAINER}" \

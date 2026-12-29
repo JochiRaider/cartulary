@@ -18,12 +18,16 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
+// testReleasePosition stands for the release's migration position in tests
+// that read no database.
+var testReleasePosition = MigrationPosition{LineageID: "cartulary.test_lineage.v1", Version: 7}
+
 func TestRecoveryGenerationRegistryOwnsOneExactCurrentGeneration_Unit(t *testing.T) {
 	generation, err := loadCurrentRecoveryGeneration()
 	if err != nil {
 		t.Fatalf("load current Recovery generation: %v", err)
 	}
-	emittedCodecs := []string{BackupArtifactEnvelopeV3SchemaID, BackupIntegrityManifestV4SchemaID,
+	emittedCodecs := []string{BackupArtifactEnvelopeV3SchemaID, BackupIntegrityManifestV5SchemaID,
 		PostgresSnapshotArtifactV3SchemaID, postgresSnapshotUnitV1SchemaID, PostgresBindingProofV1SchemaID,
 		ObjectStoreBackupManifestV2SchemaID, ObjectStoreBackupSummaryV2SchemaID, RecoveryJournalPayloadSchemaID,
 		generation.registrySchemaID, generation.bindingSchemaID}
@@ -57,14 +61,16 @@ func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t 
 	if err != nil {
 		t.Fatalf("load current Recovery generation: %v", err)
 	}
-	service := &restoreService{generation: generation, extensions: &ExtensionBackupCatalog{}}
+	service := &restoreService{generation: generation, extensions: &ExtensionBackupCatalog{}, release: testReleasePosition}
 	projected := contractrecovery.CurrentRecoveryGeneration
 	integrity := BackupIntegrityManifest{
 		ApplicationCryptoFormat: ApplicationCryptoFormatID,
-		SchemaID:                BackupIntegrityManifestV4SchemaID, BackupSetID: "00000000-0000-0000-0000-000000000901",
+		SchemaID:                BackupIntegrityManifestV5SchemaID, BackupSetID: "00000000-0000-0000-0000-000000000901",
 		ConsistencyPointAt:         time.Date(2026, 8, 19, 6, 0, 0, 0, time.UTC),
 		CreatedAt:                  time.Date(2026, 8, 19, 6, 1, 0, 0, time.UTC),
 		RetainedUntil:              time.Date(2026, 9, 18, 6, 1, 0, 0, time.UTC),
+		MigrationLineageID:         testReleasePosition.LineageID,
+		MigrationVersion:           testReleasePosition.Version,
 		RecoveryStateCatalogSHA256: projected.CatalogDigestSHA256,
 		CodecRegistrySHA256:        projected.CodecRegistrySHA256,
 		PostgresSnapshotRef:        "postgres", ObjectStoreManifestRef: "objects",
@@ -76,6 +82,36 @@ func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t 
 	selected, err := service.validateIntegrityManifest(integrity)
 	if err != nil || selected != generation {
 		t.Fatalf("select integrity generation: selected=%v err=%v", selected, err)
+	}
+	// An authentic manifest at another migration position is intact and is
+	// not this release's to restore, which is a different answer from damage.
+	for name, move := range map[string]func(*BackupIntegrityManifest){
+		"earlier version": func(manifest *BackupIntegrityManifest) { manifest.MigrationVersion-- },
+		"later version":   func(manifest *BackupIntegrityManifest) { manifest.MigrationVersion++ },
+		"another lineage": func(manifest *BackupIntegrityManifest) { manifest.MigrationLineageID = "cartulary.other_lineage.v1" },
+	} {
+		elsewhere := integrity
+		move(&elsewhere)
+		// Unsigned, the moved manifest is damaged and proves no position.
+		if _, err := service.validateIntegrityManifest(elsewhere); !errors.Is(err, ErrInvalidBackup) || errors.Is(err, ErrBackupMigrationPosition) {
+			t.Fatalf("%s, unauthentic: got %v want %v alone", name, err, ErrInvalidBackup)
+		}
+		elsewhere.ManifestSHA256 = ""
+		if err := assignSelfDigest(integrityManifestDigestDomain, &elsewhere.ManifestSHA256, elsewhere); err != nil {
+			t.Fatalf("digest moved integrity manifest: %v", err)
+		}
+		if _, err := service.validateIntegrityManifest(elsewhere); !errors.Is(err, ErrBackupMigrationPosition) || errors.Is(err, ErrInvalidBackup) {
+			t.Fatalf("%s: got %v want %v alone", name, err, ErrBackupMigrationPosition)
+		}
+	}
+	// A manifest that names no position is invalid, signed or not.
+	unplaced := integrity
+	unplaced.MigrationVersion, unplaced.ManifestSHA256 = 0, ""
+	if err := assignSelfDigest(integrityManifestDigestDomain, &unplaced.ManifestSHA256, unplaced); err != nil {
+		t.Fatalf("digest unplaced integrity manifest: %v", err)
+	}
+	if _, err := service.validateIntegrityManifest(unplaced); !errors.Is(err, ErrInvalidBackup) || errors.Is(err, ErrBackupMigrationPosition) {
+		t.Fatalf("manifest with no migration position: got %v want %v alone", err, ErrInvalidBackup)
 	}
 
 	tables := generation.stateCatalog.RequiredTableNames()

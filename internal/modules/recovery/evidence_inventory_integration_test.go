@@ -238,6 +238,10 @@ func (snapshot evidenceInventorySnapshot) StreamCanonicalTableRows(
 	return fmt.Errorf("table streaming is outside the Evidence inventory fixture")
 }
 
+func (evidenceInventorySnapshot) MigrationPosition(context.Context) (recovery.MigrationPosition, error) {
+	return recovery.MigrationPosition{}, fmt.Errorf("the migration position is outside the Evidence inventory fixture")
+}
+
 func (snapshot evidenceInventorySnapshot) QueryRows(ctx context.Context, query sqlshape.Fragment, args ...any) (recovery.SnapshotRows, error) {
 	return snapshot.tx.Query(ctx, sqlshape.Text(query), args...)
 }

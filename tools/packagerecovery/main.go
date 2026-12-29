@@ -95,7 +95,11 @@ func run() error {
 		return err
 	}
 	defer proofScratch.Close()
-	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(pool), streaming, state, inventories, extension, proofScratch)
+	position, err := recoveryassembly.CurrentMigrationPosition()
+	if err != nil {
+		return err
+	}
+	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(pool), streaming, state, inventories, extension, proofScratch, position)
 	if err != nil {
 		return err
 	}
@@ -123,7 +127,7 @@ func run() error {
 		return err
 	}
 	defer destination.Close()
-	catalog := recovery.NewBackupCatalog(recovery.NewStore(pool), storage, extension, state)
+	catalog := recovery.NewBackupCatalog(recovery.NewStore(pool), storage, extension, state, position)
 	verified, err := catalog.VerifyBackupSet(ctx, backup)
 	if err != nil {
 		return err

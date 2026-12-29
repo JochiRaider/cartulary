@@ -224,7 +224,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 		_, err := recoveryPool.Exec(ctx, `UPDATE network_flow_graph_views SET display_name='Later source Ω' WHERE graph_view_id='nfgv_00000000000000000000000000000001'`)
 		return err
 	}}
-	capture, err := recovery.NewCaptureService(snapshotCuts, streaming, stateCatalog, inventories, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
+	capture, err := recovery.NewCaptureService(snapshotCuts, streaming, stateCatalog, inventories, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t), currentMigrationPosition(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +337,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 	}
 	t.Cleanup(targetPacks.Close)
 
-	structural, err := recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog).VerifyBackupSet(ctx, latestCreated)
+	structural, err := recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog, currentMigrationPosition(t)).VerifyBackupSet(ctx, latestCreated)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +374,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 		})
 	}
 	runner := recovery.NewRestoreRunner(testExtensionBackupCatalog(t), stateCatalog)
-	selected, err := selectedBackupSet(recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog).RestoreCandidateBackup(ctx, asOf))
+	selected, err := selectedBackupSet(recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog, currentMigrationPosition(t)).RestoreCandidateBackup(ctx, asOf))
 	if err != nil || selected.BackupSetID != latestID {
 		t.Fatalf("latest successful retained selection against real backing Postgres = %s, want %s: %v", selected.BackupSetID, latestID, err)
 	}
@@ -575,10 +575,10 @@ SELECT count(*)
 	if err := json.Unmarshal(manifestBody.Bytes(), &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if manifest.SchemaID != recovery.BackupIntegrityManifestV4SchemaID || manifest.BackupSetID != latestID.String() || reloaded.IntegrityManifestSHA256 != latestCaptured.IntegrityProof.PlaintextSHA256 {
+	if manifest.SchemaID != recovery.BackupIntegrityManifestV5SchemaID || manifest.BackupSetID != latestID.String() || reloaded.IntegrityManifestSHA256 != latestCaptured.IntegrityProof.PlaintextSHA256 {
 		t.Fatalf("persisted integrity manifest does not match reloaded metadata: %#v", manifest)
 	}
-	if _, err := recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog).VerifyBackupSet(ctx, reloaded); err != nil {
+	if _, err := recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog, currentMigrationPosition(t)).VerifyBackupSet(ctx, reloaded); err != nil {
 		t.Fatal(err)
 	}
 

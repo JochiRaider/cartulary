@@ -146,6 +146,9 @@ func (s *inventorySnapshot) QueryRows(context.Context, sqlshape.Fragment, ...any
 func (*inventorySnapshot) StreamCanonicalTableRows(context.Context, string, func(json.RawMessage) error) error {
 	return errors.New("unexpected table stream")
 }
+func (*inventorySnapshot) MigrationPosition(context.Context) (recovery.MigrationPosition, error) {
+	return recovery.MigrationPosition{}, errors.New("unexpected migration position read")
+}
 
 type inventoryBytes struct {
 	bodies  map[string][]byte

@@ -109,7 +109,7 @@ func TestGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit(t *testing.T)
 	for _, schemas := range retiredGraphRestoreSchemaPairs(t, projected) {
 		t.Run(schemas[0]+"-"+schemas[1], func(t *testing.T) {
 			storage := &graphRestoreArtifactStorage{bodies: map[string][]byte{}}
-			service := &restoreService{storage: storage, generation: generation}
+			service := &restoreService{storage: storage, generation: generation, release: testReleasePosition}
 			proofs := currentGraphRestoreProofs(projected)
 			registryProof := proofs["graph-registry-current"]
 			registryProof.SchemaID = "cartulary.graph_projection_restore_source_registry." + schemas[0]
@@ -151,8 +151,9 @@ func TestRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit(t *testing.
 			at := time.Date(2026, 8, 29, 20, 0, 0, 0, time.UTC)
 			manifest := BackupIntegrityManifest{
 				ApplicationCryptoFormat: ApplicationCryptoFormatID,
-				SchemaID:                BackupIntegrityManifestV4SchemaID, BackupSetID: "00000000-0000-0000-0000-000000009401",
+				SchemaID:                BackupIntegrityManifestV5SchemaID, BackupSetID: "00000000-0000-0000-0000-000000009401",
 				ConsistencyPointAt: at, CreatedAt: at.Add(time.Minute), RetainedUntil: at.Add(30 * 24 * time.Hour),
+				MigrationLineageID: testReleasePosition.LineageID, MigrationVersion: testReleasePosition.Version,
 				RecoveryStateCatalogSHA256: projected.CatalogDigestSHA256,
 				CodecRegistrySHA256:        projected.CodecRegistrySHA256,
 				PostgresSnapshotRef:        "postgres", ObjectStoreManifestRef: "postgres",
@@ -174,7 +175,7 @@ func TestRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit(t *testing.
 				"graph-binding-current":  []byte(projected.GraphImplementationBindingJSON),
 				"postgres":               []byte(`{}`),
 			}}
-			service := &restoreService{storage: storage, generation: generation}
+			service := &restoreService{storage: storage, generation: generation, release: testReleasePosition}
 			if _, err := service.validateIntegrityManifest(manifest); err != nil && schemas[0] != "reference_pack" {
 				t.Fatalf("negative fixture fails unrelated manifest admission: %v", err)
 			}
@@ -233,7 +234,7 @@ func TestGraphRestoreArtifactsFailClosedWhenMissingOrUnselected_Unit(t *testing.
 					// Still valid JSON, but not the generation's exact canonical bytes.
 					storage.bodies[ref] = append(storage.bodies[ref], ' ')
 				}
-				service := &restoreService{storage: storage, generation: generation}
+				service := &restoreService{storage: storage, generation: generation, release: testReleasePosition}
 				if _, err := resolveGraphRestoreArtifacts(context.Background(), service, generation, proofs); !errors.Is(err, ErrInvalidBackup) {
 					t.Fatalf("corrupted current Graph artifact admitted: %v", err)
 				}

@@ -10754,7 +10754,7 @@
         "package": "./internal/modules/workbook/startup",
         "tests": [
           "TestExtensionWorkspaceStartupRoundTripAndClaimLossFallback",
-          "TestWorkbookStartupPreferencesBootstrapAndUpsert"
+          "TestWorkbookStartupPreferencesBootstrapAndUpdate"
         ]
       },
       "evidence_class": "integration",

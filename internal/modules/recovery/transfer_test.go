@@ -33,7 +33,7 @@ func exerciseTransferClosure(t *testing.T, raw recovery.BackupStorage, key recov
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog := recovery.NewBackupCatalog(nil, storage, emptyExtensionBackupCatalog(t), state)
+	catalog := recovery.NewBackupCatalog(nil, storage, emptyExtensionBackupCatalog(t), state, currentMigrationPosition(t))
 	at := captured.IntegrityManifest.ConsistencyPointAt
 	backup := recovery.BackupSet{BackupSetID: captured.BackupSetID, ConsistencyPointAt: at, CreatedAt: captured.IntegrityManifest.CreatedAt, RetainedUntil: captured.IntegrityManifest.RetainedUntil,
 		PostgresArtifactKey: captured.PostgresProof.LogicalRef, PostgresArtifactSHA256: captured.PostgresProof.PlaintextSHA256, PostgresArtifactSizeBytes: captured.PostgresProof.PlaintextBytes,
@@ -183,7 +183,7 @@ func exerciseTransferClosure(t *testing.T, raw recovery.BackupStorage, key recov
 	if err != nil {
 		t.Fatal(err)
 	}
-	capturedVerified, err := recovery.NewBackupCatalog(nil, capturedStreaming, emptyExtensionBackupCatalog(t), state).VerifyBackupSet(ctx, backup)
+	capturedVerified, err := recovery.NewBackupCatalog(nil, capturedStreaming, emptyExtensionBackupCatalog(t), state, currentMigrationPosition(t)).VerifyBackupSet(ctx, backup)
 	if err != nil {
 		t.Fatal("captured closure verification", err)
 	}
@@ -514,7 +514,7 @@ func exerciseTransferBeyondRetiredCount(t *testing.T, key recovery.RecoveryEncry
 		if err != nil {
 			t.Fatal(err)
 		}
-		service, err := recovery.NewCaptureService(&snapshotRepositoryFake{rows: map[string][]json.RawMessage{}}, streaming, state, inventories, emptyExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
+		service, err := recovery.NewCaptureService(&snapshotRepositoryFake{rows: map[string][]json.RawMessage{}, position: currentMigrationPosition(t)}, streaming, state, inventories, emptyExtensionBackupCatalog(t), recoverytest.ProofScratch(t), currentMigrationPosition(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -527,7 +527,7 @@ func exerciseTransferBeyondRetiredCount(t *testing.T, key recovery.RecoveryEncry
 		}
 		return captured
 	}
-	catalog := recovery.NewBackupCatalog(nil, encrypted, emptyExtensionBackupCatalog(t), state)
+	catalog := recovery.NewBackupCatalog(nil, encrypted, emptyExtensionBackupCatalog(t), state, currentMigrationPosition(t))
 	release := strings.Repeat("a", 64)
 	export := func(captured recovery.CapturedBackup) (recovery.TransferDirectory, error) {
 		t.Helper()

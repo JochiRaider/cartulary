@@ -24,6 +24,7 @@ func (service Service) backupInspectLatest(ctx context.Context, parsed operation
 		source.backups,
 		service.ExtensionBackups,
 		service.RecoveryStateCatalog,
+		service.MigrationPosition,
 	).RestoreCandidateBackup(ctx, service.now())
 	if err != nil {
 		return Result{}, classifyAdmissionFailure(err)

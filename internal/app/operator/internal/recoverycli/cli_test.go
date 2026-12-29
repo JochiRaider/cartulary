@@ -225,6 +225,7 @@ func TestOperatorRecoveryFailureKindsMapExhaustivelyToClosedWirePairs(t *testing
 		{application.FailureSameObjectStoreBinding, "unsafe_restore_target", "same_object_store_binding", 3},
 		{application.FailureTargetDatabaseNotFresh, "unsafe_restore_target", "target_database_not_fresh", 3},
 		{application.FailureTargetObjectNamespaceNotFresh, "unsafe_restore_target", "target_object_namespace_not_fresh", 3},
+		{application.FailureTargetMigrationPosition, "unsafe_restore_target", "target_migration_position_mismatch", 3},
 		{application.FailureTargetServingTraffic, "unsafe_restore_target", "target_serving_traffic", 3},
 		{application.FailureTargetMarkerMissing, "unsafe_restore_target", "target_marker_missing", 3},
 		{application.FailureTargetMarkerInvalid, "unsafe_restore_target", "target_marker_invalid", 3},

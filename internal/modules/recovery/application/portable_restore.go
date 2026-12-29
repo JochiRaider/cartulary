@@ -197,7 +197,7 @@ func (service Service) captureBundle(ctx context.Context, request RestoreBundleR
 	}
 	input.stagedOpen = true
 	reportProgress(progress, "artifact_validate", 0, nil)
-	catalog := recovery.NewBackupCatalog(nil, nil, service.ExtensionBackups, service.RecoveryStateCatalog)
+	catalog := recovery.NewBackupCatalog(nil, nil, service.ExtensionBackups, service.RecoveryStateCatalog, service.MigrationPosition)
 	captured, manifest, digest, err := catalog.CaptureTransfer(ctx, source, input.work, key, release)
 	input.captured = captured
 	if err != nil {
@@ -375,7 +375,11 @@ func (service Service) restoreNewBundle(ctx context.Context, run bundleRestore, 
 		return Result{}, NewFailure(FailureRestoreProjectionRebuild, err)
 	}
 	admitted.generationID, admitted.target, admitted.opened = generation, target, true
-	// A still-valid proof is not evidence that target data remained empty.
+	// A still-valid proof is not evidence that target data remained empty or
+	// that the target stayed at its migration position.
+	if err := service.requireTargetMigrationPosition(prepared.Context(), prepared.TargetDatabase()); err != nil {
+		return Result{}, err
+	}
 	if err := recovery.InspectPristineRestoreTarget(prepared.Context(), target.RestoreTarget, service.ExtensionBackups, service.RecoveryStateCatalog); err != nil {
 		return Result{}, NewFailure(FailureTargetDatabaseNotFresh, err)
 	}

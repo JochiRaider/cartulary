@@ -112,6 +112,12 @@ type Service struct {
 	NewEvidenceRepository RecoveryEvidenceRepositoryFactory
 	NewTargetAdmission    TargetServingAdmissionFactory
 	InspectStoppedTarget  func(context.Context, PostgresPool) error
+	// MigrationPosition is the migration position of this release. A backup
+	// is captured, selected and restored only at it (Core 01 REQ-01-648).
+	MigrationPosition recovery.MigrationPosition
+	// ReadMigrationPosition reads a restore target's migration position
+	// through the Database Migrations owner.
+	ReadMigrationPosition func(context.Context, dbport.DB) (recovery.MigrationPosition, error)
 	// OpenLockSession takes one session of its own from the pool, for the
 	// recovery-operation lock.
 	OpenLockSession        func(context.Context, PostgresPool) (LockSession, error)

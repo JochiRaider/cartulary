@@ -420,7 +420,7 @@ func TestDurableCatalogSkipsMetadataWithMissingArtifacts_Unit(t *testing.T) {
 	catalog := recovery.NewBackupCatalog(fixture.Store, tamperedBackupStorage{
 		Inner:   fixture.BackupStorage,
 		Missing: map[string]bool{newer.IntegrityManifestKey: true},
-	}, testExtensionBackupCatalog(t), currentStateCatalog(t))
+	}, testExtensionBackupCatalog(t), currentStateCatalog(t), currentMigrationPosition(t))
 	selected, err := selectedBackupSet(catalog.RestoreCandidateBackup(ctx, asOf))
 	if err != nil {
 		t.Fatalf("select latest durable backup: %v", err)

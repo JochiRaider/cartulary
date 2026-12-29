@@ -98,6 +98,7 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 		json.RawMessage(`{"graph_view_id":"nfgv_00000000000000000000000000000001","semantic_query_json":` + string(currentSemantic) + `}`),
 	}
 	snapshots := &snapshotRepositoryFake{
+		position: currentMigrationPosition(t),
 		rows: map[string][]json.RawMessage{
 			stateCatalog.RequiredTableNames()[0]: {
 				json.RawMessage(`{"z":"last","a":"first"}`),
@@ -113,7 +114,7 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 		snapshots,
 		streamingStorage,
 		stateCatalog,
-		inventories, emptyExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
+		inventories, emptyExtensionBackupCatalog(t), recoverytest.ProofScratch(t), currentMigrationPosition(t))
 	if err != nil {
 		t.Fatalf("create capture: %v", err)
 	}
@@ -133,7 +134,7 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 	if got := len(captured.IntegrityManifest.Artifacts); got != wantArtifactProofs {
 		t.Fatalf("integrity artifact proofs = %d, want %d", got, wantArtifactProofs)
 	}
-	if captured.IntegrityManifest.SchemaID != recovery.BackupIntegrityManifestV4SchemaID {
+	if captured.IntegrityManifest.SchemaID != recovery.BackupIntegrityManifestV5SchemaID {
 		t.Fatalf("capture did not emit the current integrity schema")
 	}
 	graphArtifactCounts := map[string]int{}
@@ -165,7 +166,7 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 	})
 
 	algorithmIDs := recovery.RequiredRestoreAlgorithmIDs(stateCatalog)
-	verified, err := recovery.NewBackupCatalog(nil, streamingStorage, emptyExtensionBackupCatalog(t), stateCatalog).VerifyBackupSet(ctx, transferBackupSet(captured))
+	verified, err := recovery.NewBackupCatalog(nil, streamingStorage, emptyExtensionBackupCatalog(t), stateCatalog, currentMigrationPosition(t)).VerifyBackupSet(ctx, transferBackupSet(captured))
 	if err != nil {
 		t.Fatalf("verify backup: %v", err)
 	}
@@ -236,6 +237,7 @@ const recoveryMasterKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 
 type snapshotRepositoryFake struct {
 	rows         map[string][]json.RawMessage
+	position     recovery.MigrationPosition
 	transactions int
 }
 
@@ -245,14 +247,19 @@ func (repository *snapshotRepositoryFake) WithinCapture(
 	stored func() error,
 ) error {
 	repository.transactions++
-	if err := run(snapshotFake{rows: repository.rows}, recovery.TargetControl{SchemaID: recovery.TargetStateSchemaID, State: recovery.TargetInitialized, Revision: 1}); err != nil {
+	if err := run(snapshotFake{rows: repository.rows, position: repository.position}, recovery.TargetControl{SchemaID: recovery.TargetStateSchemaID, State: recovery.TargetInitialized, Revision: 1}); err != nil {
 		return err
 	}
 	return stored()
 }
 
 type snapshotFake struct {
-	rows map[string][]json.RawMessage
+	rows     map[string][]json.RawMessage
+	position recovery.MigrationPosition
+}
+
+func (snapshot snapshotFake) MigrationPosition(context.Context) (recovery.MigrationPosition, error) {
+	return snapshot.position, nil
 }
 
 func (snapshot snapshotFake) StreamCanonicalTableRows(

@@ -72,6 +72,7 @@ type CaptureService struct {
 	generation   *recoveryGeneration
 	extensions   *ExtensionBackupCatalog
 	proofScratch PrivateStaging // borrowed for this service's operation lifetime
+	release      MigrationPosition
 }
 
 func NewCaptureService(
@@ -81,9 +82,13 @@ func NewCaptureService(
 	inventories *ObjectInventoryCatalog,
 	extensions *ExtensionBackupCatalog,
 	proofScratch PrivateStaging,
+	release MigrationPosition,
 ) (*CaptureService, error) {
 	if snapshots == nil || storage == nil || stateCatalog == nil || inventories == nil || extensions == nil || proofScratch == nil {
 		return nil, fmt.Errorf("%w: capture dependencies are required", ErrInvalidBackup)
+	}
+	if !release.Valid() {
+		return nil, fmt.Errorf("%w: capture requires the release's migration position", ErrInvalidBackup)
 	}
 	if err := stateCatalog.ValidateFrozen(); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidBackup, err)
@@ -104,6 +109,7 @@ func NewCaptureService(
 	return &CaptureService{
 		snapshots: snapshots, storage: storage, state: stateCatalog, inventories: inventories,
 		generation: generation, extensions: extensions, proofScratch: proofScratch,
+		release: release,
 	}, nil
 }
 
@@ -160,7 +166,7 @@ func (service *CaptureService) Capture(
 		artifactProof("object_store_manifest", ObjectStoreBackupManifestV2SchemaID, objectManifestProof),
 		artifactProof("object_store_summary", ObjectStoreBackupSummaryV2SchemaID, objectSummaryProof),
 	)
-	integrity, integrityProof, err := service.writeIntegrityManifest(ctx, params, artifacts, postgresProof.LogicalRef, objectManifestProof.LogicalRef)
+	integrity, integrityProof, err := service.writeIntegrityManifest(ctx, params, snapshotted.position, artifacts, postgresProof.LogicalRef, objectManifestProof.LogicalRef)
 	if err != nil {
 		return CapturedBackup{}, captureStageFailure(CaptureStageIntegrityProof, err)
 	}
@@ -233,6 +239,7 @@ func (service *CaptureService) writeObjectManifest(ctx context.Context, params C
 func (service *CaptureService) writeIntegrityManifest(
 	ctx context.Context,
 	params CaptureParams,
+	position MigrationPosition,
 	artifacts []ArtifactProof,
 	postgresSnapshotRef string,
 	objectStoreManifestRef string,
@@ -261,11 +268,13 @@ func (service *CaptureService) writeIntegrityManifest(
 	})
 	integrity := BackupIntegrityManifest{
 		ApplicationCryptoFormat:    ApplicationCryptoFormatID,
-		SchemaID:                   BackupIntegrityManifestV4SchemaID,
+		SchemaID:                   BackupIntegrityManifestV5SchemaID,
 		BackupSetID:                params.BackupSetID.String(),
 		ConsistencyPointAt:         params.ConsistencyPointAt,
 		CreatedAt:                  params.CreatedAt,
 		RetainedUntil:              params.RetainedUntil,
+		MigrationLineageID:         position.LineageID,
+		MigrationVersion:           position.Version,
 		RecoveryStateCatalogSHA256: service.state.DigestSHA256(),
 		CodecRegistrySHA256:        service.generation.codecRegistrySHA256,
 		PostgresSnapshotRef:        postgresSnapshotRef,
@@ -276,7 +285,7 @@ func (service *CaptureService) writeIntegrityManifest(
 		return BackupIntegrityManifest{}, BackupArtifactStreamProof{}, err
 	}
 	proof, err := service.writeJSONArtifact(
-		ctx, params.BackupSetID, "integrity_manifest", BackupIntegrityManifestV4SchemaID, integrity,
+		ctx, params.BackupSetID, "integrity_manifest", BackupIntegrityManifestV5SchemaID, integrity,
 	)
 	if err != nil {
 		return BackupIntegrityManifest{}, BackupArtifactStreamProof{}, err
@@ -285,8 +294,10 @@ func (service *CaptureService) writeIntegrityManifest(
 }
 
 // snapshotCapture is what one repeatable-read snapshot yields: the Postgres
-// units and binding proofs, and the object inventory entries.
+// units and binding proofs, the object inventory entries, and the migration
+// position of the database it read.
 type snapshotCapture struct {
+	position      MigrationPosition
 	units         []PostgresUnitDescriptor
 	unitProofs    []ArtifactProof
 	bindingProofs []PostgresBindingProof
@@ -317,8 +328,18 @@ func (service *CaptureService) captureSnapshot(
 	if err := control.RequireServing(params.SourceBindings); err != nil {
 		return snapshotCapture{}, err
 	}
+	// A backup restores only at the position it records, and this release
+	// restores only at its own (Core 01 REQ-01-648). A source elsewhere fails
+	// like a source that is not serving: before any phase, with no stage.
+	position, err := snapshot.MigrationPosition(ctx)
+	if err != nil {
+		return snapshotCapture{}, fmt.Errorf("%w: %w", ErrSourceMigrationPosition, err)
+	}
+	if position != service.release {
+		return snapshotCapture{}, fmt.Errorf("%w: source at %s, release at %s", ErrSourceMigrationPosition, position, service.release)
+	}
 	params.Phases.start(PhasePostgresBackup)
-	captured := snapshotCapture{bindingProofs: make([]PostgresBindingProof, 0, len(service.extensions.bindings))}
+	captured := snapshotCapture{position: position, bindingProofs: make([]PostgresBindingProof, 0, len(service.extensions.bindings))}
 	for _, tableName := range service.state.RequiredTableNames() {
 		proof, rowCount, err := service.captureTableUnit(ctx, snapshot, params.BackupSetID, tableName)
 		if err != nil {

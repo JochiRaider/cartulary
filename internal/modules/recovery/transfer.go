@@ -169,7 +169,7 @@ func (catalog *BackupCatalog) validateTransfer(ctx context.Context, storage Tran
 	if err != nil {
 		return TransferManifest{}, nil, err
 	}
-	verified, err := verifyBackup(ctx, encrypted, catalog.stateCatalog, catalog.extensionBackups, manifest.Selection.BackupSet())
+	verified, err := verifyBackup(ctx, encrypted, catalog.stateCatalog, catalog.extensionBackups, catalog.release, manifest.Selection.BackupSet())
 	if err != nil {
 		if ctx.Err() != nil {
 			return TransferManifest{}, nil, err

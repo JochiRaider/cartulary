@@ -662,7 +662,7 @@ function buildBackupIntegrityCoverage({
   const currentSchemaIDs = new Set(registry.current_schema_ids ?? []);
   const requiredSchemaIDs = [
     "cartulary.backup_artifact_envelope.v3",
-    "cartulary.backup_integrity_manifest.v4",
+    "cartulary.backup_integrity_manifest.v5",
     "cartulary.object_store_backup_manifest.v2",
     "cartulary.object_store_backup_summary.v2",
   ];

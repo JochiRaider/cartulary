@@ -31,6 +31,17 @@ func SeedMembershipSQL(t testing.TB, db *sql.DB, incidentID, userID uuid.UUID, r
 	workbookstoretest.SeedUserPreferencesSQL(t, db, incidentID, userID)
 }
 
+// SeedIncidentMembershipSQL composes owner fixtures for a usable incident
+// with its first admin: Incidents' rows and both Workbook preference objects.
+func SeedIncidentMembershipSQL(t testing.TB, db *sql.DB, userID string, tag string) string {
+	t.Helper()
+	incidentID := incidentstoretest.SeedIncidentMembershipSQL(t, db, userID, tag)
+	incident, user := MustUUID(t, incidentID), MustUUID(t, userID)
+	workbookstoretest.SeedIncidentPreferencesSQL(t, db, incident, user)
+	workbookstoretest.SeedUserPreferencesSQL(t, db, incident, user)
+	return incidentID
+}
+
 func CreateMembershipInStore(
 	t testing.TB,
 	pool dbport.DB,

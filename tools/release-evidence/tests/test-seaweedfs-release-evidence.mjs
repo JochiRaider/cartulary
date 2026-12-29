@@ -330,7 +330,7 @@ assert.equal(backupIntegrity.result, "pass");
 assert.equal(backupIntegrity.schema_id, "cartulary.seaweedfs_backup_integrity_coverage.v1");
 assert.deepEqual(backupIntegrity.required_schema_ids, [
   "cartulary.backup_artifact_envelope.v3",
-  "cartulary.backup_integrity_manifest.v4",
+  "cartulary.backup_integrity_manifest.v5",
   "cartulary.object_store_backup_manifest.v2",
   "cartulary.object_store_backup_summary.v2",
 ]);

@@ -42,6 +42,11 @@ func (executor recoveryExecutor) runCLI(ctx context.Context, args []string) (boo
 		executor.transport.logger().Error("recovery state catalog is invalid", "error", err)
 		return true, 1
 	}
+	migrationPosition, err := recoveryassembly.CurrentMigrationPosition()
+	if err != nil {
+		executor.transport.logger().Error("migration source is invalid", "error", err)
+		return true, 1
+	}
 	telemetryBoundary := recoveryassembly.NewOperatorTelemetry(func(path string) (recoveryassembly.OperatorTelemetrySettings, error) {
 		loaded, err := executor.loadConfig(path)
 		if err != nil {
@@ -79,8 +84,12 @@ func (executor recoveryExecutor) runCLI(ctx context.Context, args []string) (boo
 					return recovery.LoadRecoveryEncryptionKey(nil)
 				})
 			},
-			NewTargetAdmission:     recoveryassembly.AcquireTargetServingAdmission,
-			InspectStoppedTarget:   recoveryassembly.InspectStoppedTarget,
+			NewTargetAdmission:   recoveryassembly.AcquireTargetServingAdmission,
+			InspectStoppedTarget: recoveryassembly.InspectStoppedTarget,
+			MigrationPosition:    migrationPosition,
+			ReadMigrationPosition: func(ctx context.Context, target dbport.DB) (recovery.MigrationPosition, error) {
+				return recoveryassembly.ReadMigrationPosition(ctx, target)
+			},
 			OpenLockSession:        recoveryassembly.OpenLockSession,
 			ProjectFailureEvidence: recoverycli.FailureEvidenceFields,
 			ExtensionBackups:       extensionBackups,
@@ -114,6 +123,7 @@ func (executor recoveryExecutor) runCLI(ctx context.Context, args []string) (boo
 					inventories,
 					extensionBackups,
 					proofScratch,
+					migrationPosition,
 				)
 			},
 			Now:      executor.now,

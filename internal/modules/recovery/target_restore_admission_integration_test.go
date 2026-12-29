@@ -42,7 +42,7 @@ func TestRestoreControlFencesAdmissionCompletionAndReset_Integration(t *testing.
 				defer cancel()
 				_ = admission.Release(settle)
 			})
-			verified, err := recovery.NewBackupCatalog(fixture.Store, fixture.BackupStorage, testExtensionBackupCatalog(t), fixture.state).VerifyBackupSet(ctx, fixture.BackupSet)
+			verified, err := recovery.NewBackupCatalog(fixture.Store, fixture.BackupStorage, testExtensionBackupCatalog(t), fixture.state, currentMigrationPosition(t)).VerifyBackupSet(ctx, fixture.BackupSet)
 			if err != nil {
 				t.Fatal(err)
 			}

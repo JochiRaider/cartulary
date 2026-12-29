@@ -220,7 +220,7 @@ VALUES ($1, $2, $3, 'capture', 'generic', 'csv', 'capture.csv', $4, 'text/csv', 
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = proofScratch.Close() })
-			capture, err := recovery.NewCaptureService(NewSnapshotRepository(recoveryDB), observedStorage, state, inventories, extensionCatalog, proofScratch)
+			capture, err := recovery.NewCaptureService(NewSnapshotRepository(recoveryDB), observedStorage, state, inventories, extensionCatalog, proofScratch, currentPosition(t))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -424,4 +424,15 @@ func (s *extensionCaptureStorage) WriteArtifactStream(ctx context.Context, reque
 		s.written = append(s.written, request.LogicalRef)
 	}
 	return proof, err
+}
+
+// currentPosition is the migration position of this release, which is the
+// position of every database the Postgres fixtures prepare.
+func currentPosition(t testing.TB) recovery.MigrationPosition {
+	t.Helper()
+	position, err := CurrentMigrationPosition()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return position
 }

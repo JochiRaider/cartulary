@@ -32,7 +32,7 @@ func (service Service) runRestoreVerifyDue(ctx context.Context, parsed operation
 	}
 	// The listing only chooses what to attempt. Each attempt reads its backup
 	// again through its own lock before it acts.
-	due, err := recovery.NewBackupCatalog(unlockedStore(live.sourcePool), live.backups, service.ExtensionBackups, service.RecoveryStateCatalog).
+	due, err := recovery.NewBackupCatalog(unlockedStore(live.sourcePool), live.backups, service.ExtensionBackups, service.RecoveryStateCatalog, service.MigrationPosition).
 		ListBackupsDueForRestoreVerification(ctx, service.now(), basis)
 	if err != nil {
 		return Result{}, classifyAdmissionFailure(err)

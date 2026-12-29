@@ -171,6 +171,10 @@ const (
 	FailureTargetServingTraffic          FailureKind = "target_serving_traffic"
 	FailureTargetMarkerMissing           FailureKind = "target_marker_missing"
 	FailureTargetMarkerInvalid           FailureKind = "target_marker_invalid"
+	// FailureTargetMigrationPosition reports a restore target that is not at
+	// the migration position the selected backup records (Core 04 REQ-04-113
+	// item 3).
+	FailureTargetMigrationPosition       FailureKind = "target_migration_position_mismatch"
 	FailureOperationLockUnavailable      FailureKind = "operation_lock_unavailable"
 	FailureTimeoutElapsed                FailureKind = "timeout_elapsed"
 	FailureBackupPostgres                FailureKind = "backup_postgres_failed"
@@ -214,6 +218,7 @@ var allFailureKinds = []FailureKind{
 	FailureSameObjectStoreBinding,
 	FailureTargetDatabaseNotFresh,
 	FailureTargetObjectNamespaceNotFresh,
+	FailureTargetMigrationPosition,
 	FailureTargetServingTraffic,
 	FailureTargetMarkerMissing,
 	FailureTargetMarkerInvalid,

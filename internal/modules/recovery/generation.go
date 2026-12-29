@@ -86,7 +86,7 @@ func loadRecoveryGeneration(projected contractrecovery.RecoveryGeneration) (*rec
 	}
 	codecSchemaIDs := append([]string(nil), projected.CodecSchemaIDs...)
 	requiredCodecs := contractrecovery.RequiredCodecSchemaIDs()
-	emittedCodecs := []string{BackupArtifactEnvelopeV3SchemaID, BackupIntegrityManifestV4SchemaID,
+	emittedCodecs := []string{BackupArtifactEnvelopeV3SchemaID, BackupIntegrityManifestV5SchemaID,
 		PostgresSnapshotArtifactV3SchemaID, postgresSnapshotUnitV1SchemaID, PostgresBindingProofV1SchemaID,
 		ObjectStoreBackupManifestV2SchemaID, ObjectStoreBackupSummaryV2SchemaID, RecoveryJournalPayloadSchemaID,
 		projected.GraphSourceRegistrySchemaID, projected.GraphImplementationBindingSchemaID}

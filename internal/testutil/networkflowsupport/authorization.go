@@ -2,7 +2,6 @@ package networkflowsupport
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	incidentstoretest "github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/storetest"
 	hc "github.com/JochiRaider/cartulary/internal/modules/networkflow/harnesscontrol"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -24,20 +24,24 @@ type AuthorizationBinding struct {
 }
 
 type AuthorizationFixture struct {
-	mu         sync.Mutex
-	registry   *hc.NetworkFlowAuthTransitionRegistry
-	db         dbport.DB
-	binding    AuthorizationBinding
-	membership json.RawMessage
-	now        func() time.Time
+	mu       sync.Mutex
+	registry *hc.NetworkFlowAuthTransitionRegistry
+	db       dbport.DB
+	binding  AuthorizationBinding
+	// The member's role and adder, read once, so a revoked membership can be
+	// put back as it was granted.
+	role    string
+	addedBy uuid.UUID
+	now     func() time.Time
 }
 
 func NewAuthorizationFixture(ctx context.Context, registry *hc.NetworkFlowAuthTransitionRegistry, db dbport.DB, b AuthorizationBinding, now func() time.Time) (*AuthorizationFixture, error) {
 	if registry == nil || db == nil || now == nil || b.ActorID == uuid.Nil || b.IncidentID == uuid.Nil {
 		return nil, errors.New("authorization fixture dependencies required")
 	}
-	var member json.RawMessage
-	if err := db.QueryRow(ctx, `SELECT to_jsonb(m) FROM incident_memberships m JOIN users u ON u.id=m.user_id JOIN incidents i ON i.id=m.incident_id WHERE m.incident_id=$1 AND m.user_id=$2`, b.IncidentID, b.ActorID).Scan(&member); err != nil {
+	var role string
+	var addedBy uuid.UUID
+	if err := db.QueryRow(ctx, `SELECT m.role, m.added_by_user_id FROM incident_memberships m JOIN users u ON u.id=m.user_id JOIN incidents i ON i.id=m.incident_id WHERE m.incident_id=$1 AND m.user_id=$2`, b.IncidentID, b.ActorID).Scan(&role, &addedBy); err != nil {
 		return nil, fmt.Errorf("resolve owned fixture membership: %w", err)
 	}
 	if b.SessionID != uuid.Nil {
@@ -56,7 +60,7 @@ func NewAuthorizationFixture(ctx context.Context, registry *hc.NetworkFlowAuthTr
 	if err := registry.BindFixture(b.ActorRef, b.IncidentRef, b.ResourceKind, b.ResourceRef, identity); err != nil {
 		return nil, err
 	}
-	return &AuthorizationFixture{registry: registry, db: db, binding: b, membership: member, now: now}, nil
+	return &AuthorizationFixture{registry: registry, db: db, binding: b, role: role, addedBy: addedBy, now: now}, nil
 }
 
 // Before runs immediately before the real HTTP request. The cursor boundary is
@@ -78,14 +82,7 @@ func (f *AuthorizationFixture) Before(ctx context.Context, boundary, correlation
 	case hc.NetworkFlowAuthTransitionKindIncidentMembershipRevoked:
 		_, err = f.db.Exec(ctx, `DELETE FROM incident_memberships WHERE incident_id=$1 AND user_id=$2`, b.IncidentID, b.ActorID)
 	case hc.NetworkFlowAuthTransitionKindIncidentMembershipRestored:
-		_, err = f.db.Exec(ctx, `WITH prior AS (SELECT * FROM jsonb_populate_record(NULL::incident_memberships,$1::jsonb)),
-issued AS (UPDATE incident_membership_versions v SET last_version=v.last_version+1 FROM prior p
-WHERE v.incident_id=p.incident_id AND v.user_id=p.user_id AND NOT EXISTS
-(SELECT 1 FROM incident_memberships m WHERE m.incident_id=p.incident_id AND m.user_id=p.user_id)
-RETURNING v.last_version)
-INSERT INTO incident_memberships(incident_id,user_id,role,joined_at,added_by_user_id,updated_at,updated_by_user_id,membership_version)
-SELECT p.incident_id,p.user_id,p.role,now(),p.added_by_user_id,now(),p.updated_by_user_id,i.last_version FROM prior p CROSS JOIN issued i
-ON CONFLICT(incident_id,user_id) DO NOTHING`, f.membership)
+		err = incidentstoretest.RestoreMembership(ctx, f.db, b.IncidentID, b.ActorID, f.role, f.addedBy)
 	case hc.NetworkFlowAuthTransitionKindIncidentDeleted:
 		_, err = f.db.Exec(ctx, `DELETE FROM incidents WHERE id=$1`, b.IncidentID)
 	case hc.NetworkFlowAuthTransitionKindSessionRevoked:

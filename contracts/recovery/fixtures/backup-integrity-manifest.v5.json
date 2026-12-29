@@ -1,9 +1,11 @@
 {
-  "schema_id": "cartulary.backup_integrity_manifest.v4",
+  "schema_id": "cartulary.backup_integrity_manifest.v5",
   "backup_set_id": "00000000-0000-0000-0000-000000000201",
   "consistency_point_at": "2026-07-29T11:00:00Z",
   "created_at": "2026-07-29T12:00:00Z",
   "retained_until": "2026-08-28T12:00:00Z",
+  "migration_lineage_id": "cartulary.prod_ddl_rebaseline.v5",
+  "migration_version": 62,
   "recovery_state_catalog_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
   "codec_registry_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
   "postgres_snapshot_ref": "backup/00000000-0000-0000-0000-000000000201/postgres/index",

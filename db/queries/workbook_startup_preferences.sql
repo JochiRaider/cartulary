@@ -9,27 +9,20 @@ FROM incident_workbook_preferences
 WHERE incident_id = $1;
 
 -- name: PutDefaultWorkbookPreferences :one
-INSERT INTO incident_workbook_preferences (
-    incident_id,
-    default_sheet_ref,
-    created_at,
-    updated_at,
-    updated_by_user_id
-)
-VALUES ($1, $2::jsonb, $3, $3, $4)
-ON CONFLICT (incident_id) DO UPDATE
+UPDATE incident_workbook_preferences
 SET
-    default_sheet_ref = EXCLUDED.default_sheet_ref,
+    default_sheet_ref = sqlc.narg(default_sheet_ref)::jsonb,
     updated_at = CASE
-        WHEN incident_workbook_preferences.default_sheet_ref IS NOT DISTINCT FROM EXCLUDED.default_sheet_ref
-        THEN incident_workbook_preferences.updated_at
-        ELSE EXCLUDED.updated_at
+        WHEN default_sheet_ref IS NOT DISTINCT FROM sqlc.narg(default_sheet_ref)::jsonb
+        THEN updated_at
+        ELSE sqlc.arg(changed_at)::timestamptz
     END,
     updated_by_user_id = CASE
-        WHEN incident_workbook_preferences.default_sheet_ref IS NOT DISTINCT FROM EXCLUDED.default_sheet_ref
-        THEN incident_workbook_preferences.updated_by_user_id
-        ELSE EXCLUDED.updated_by_user_id
+        WHEN default_sheet_ref IS NOT DISTINCT FROM sqlc.narg(default_sheet_ref)::jsonb
+        THEN updated_by_user_id
+        ELSE sqlc.arg(actor_user_id)::uuid
     END
+WHERE incident_id = sqlc.arg(incident_id)
 RETURNING
     incident_id,
     default_sheet_ref,
@@ -49,22 +42,16 @@ WHERE incident_id = $1
   AND user_id = $2;
 
 -- name: PutUserWorkbookPreferences :one
-INSERT INTO user_workbook_preferences (
-    incident_id,
-    user_id,
-    home_sheet_ref,
-    created_at,
-    updated_at
-)
-VALUES ($1, $2, $3::jsonb, $4, $4)
-ON CONFLICT (incident_id, user_id) DO UPDATE
+UPDATE user_workbook_preferences
 SET
-    home_sheet_ref = EXCLUDED.home_sheet_ref,
+    home_sheet_ref = sqlc.narg(home_sheet_ref)::jsonb,
     updated_at = CASE
-        WHEN user_workbook_preferences.home_sheet_ref IS NOT DISTINCT FROM EXCLUDED.home_sheet_ref
-        THEN user_workbook_preferences.updated_at
-        ELSE EXCLUDED.updated_at
+        WHEN home_sheet_ref IS NOT DISTINCT FROM sqlc.narg(home_sheet_ref)::jsonb
+        THEN updated_at
+        ELSE sqlc.arg(changed_at)::timestamptz
     END
+WHERE incident_id = sqlc.arg(incident_id)
+  AND user_id = sqlc.arg(user_id)
 RETURNING
     incident_id,
     user_id,

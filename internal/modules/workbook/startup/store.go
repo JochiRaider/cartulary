@@ -13,7 +13,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
-var ErrPreferencesNotFound = errors.New("workbook startup: preferences not found")
+// ErrPreferenceObjectMissing reports a preference object that is not stored.
+// Incident creation makes the incident-wide object and membership creation
+// makes the member's (Core 01 REQ-01-150, REQ-01-151), so a missing object is
+// a broken invariant: no read answers for it and no write creates it.
+var ErrPreferenceObjectMissing = errors.New("workbook startup: preference object is missing")
 
 // PreferenceStore is the non-transactional preference surface Workbook needs
 // for its public preference routes. The PostgreSQL implementation is owned by
@@ -27,6 +31,8 @@ type PreferenceStore interface {
 
 // Session is the deliberately small transaction-scoped capability required by
 // startup selection. It exposes neither pgx nor a general database handle.
+// The two pointer reads return a nil pointer for an object that holds none and
+// ErrPreferenceObjectMissing for an object that is not stored.
 type Session interface {
 	UserPreferenceRef(ctx context.Context, incidentID uuid.UUID, userID uuid.UUID) ([]byte, error)
 	DefaultPreferenceRef(ctx context.Context, incidentID uuid.UUID) ([]byte, error)

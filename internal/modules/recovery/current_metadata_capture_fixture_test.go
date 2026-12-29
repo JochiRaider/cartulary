@@ -29,6 +29,15 @@ func newCurrentMetadataCapture(t *testing.T, db dbport.DB) currentMetadataCaptur
 	if err != nil {
 		t.Fatal(err)
 	}
+	fixture := currentMetadataCaptureFixture{Store: recovery.NewStore(db), Storage: storage, db: db}
+	return fixture.At(t, currentMigrationPosition(t))
+}
+
+// At returns the fixture as a release at position has it: the capture
+// service of that release over a source database at that position, writing
+// to the same store and storage. A backup it captures records position.
+func (fixture currentMetadataCaptureFixture) At(t testing.TB, position recovery.MigrationPosition) currentMetadataCaptureFixture {
+	t.Helper()
 	state := currentStateCatalog(t)
 	var providers []recovery.ObjectInventoryProvider
 	for _, family := range state.Document().ObjectFamilies {
@@ -41,11 +50,12 @@ func newCurrentMetadataCapture(t *testing.T, db dbport.DB) currentMetadataCaptur
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := recovery.NewCaptureService(emptyMetadataSnapshotRepository{}, storage, state, inventories, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
+	service, err := recovery.NewCaptureService(emptyMetadataSnapshotRepository{position: position}, fixture.Storage, state, inventories, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t), position)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return currentMetadataCaptureFixture{Service: service, Store: recovery.NewStore(db), Storage: storage, db: db}
+	fixture.Service = service
+	return fixture
 }
 
 func (fixture currentMetadataCaptureFixture) CaptureAndPublish(ctx context.Context, params recovery.CaptureParams) (recovery.BackupSet, error) {
@@ -64,7 +74,7 @@ func (fixture currentMetadataCaptureFixture) CaptureAndPublish(ctx context.Conte
 // Catalog selects among this fixture's backups the way restore admission does.
 func (fixture currentMetadataCaptureFixture) Catalog(t testing.TB) *recovery.BackupCatalog {
 	t.Helper()
-	return recovery.NewBackupCatalog(fixture.Store, fixture.Storage, testExtensionBackupCatalog(t), currentStateCatalog(t))
+	return recovery.NewBackupCatalog(fixture.Store, fixture.Storage, testExtensionBackupCatalog(t), currentStateCatalog(t), currentMigrationPosition(t))
 }
 
 // selectedBackupSet returns the metadata of the backup a catalog selection
@@ -76,19 +86,30 @@ func selectedBackupSet(verified *recovery.VerifiedBackup, err error) (recovery.B
 	return verified.BackupSet(), nil
 }
 
-type emptyMetadataSnapshotRepository struct{}
+// emptyMetadataSnapshotRepository reads an empty database that stands at
+// position.
+type emptyMetadataSnapshotRepository struct {
+	position recovery.MigrationPosition
+}
 
-func (emptyMetadataSnapshotRepository) WithinCapture(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error, stored func() error) error {
+func (repository emptyMetadataSnapshotRepository) WithinCapture(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error, stored func() error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := run(emptyMetadataSnapshot{}, recovery.TargetControl{SchemaID: recovery.TargetStateSchemaID, State: recovery.TargetInitialized, Revision: 1}); err != nil {
+	if err := run(emptyMetadataSnapshot{position: repository.position}, recovery.TargetControl{SchemaID: recovery.TargetStateSchemaID, State: recovery.TargetInitialized, Revision: 1}); err != nil {
 		return err
 	}
 	return stored()
 }
 
-type emptyMetadataSnapshot struct{}
+type emptyMetadataSnapshot struct {
+	position    recovery.MigrationPosition
+	positionErr error
+}
+
+func (snapshot emptyMetadataSnapshot) MigrationPosition(context.Context) (recovery.MigrationPosition, error) {
+	return snapshot.position, snapshot.positionErr
+}
 
 func (emptyMetadataSnapshot) StreamCanonicalTableRows(ctx context.Context, _ string, _ func(json.RawMessage) error) error {
 	return ctx.Err()

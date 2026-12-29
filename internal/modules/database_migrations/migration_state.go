@@ -40,40 +40,9 @@ func classifyMigrationState(source *Source, snapshot migrationStateSnapshot) (mi
 	if err := validateSource(source); err != nil {
 		return migrationClassification{}, newMigrationFailure(reasonMigrationSourceInvalid, err)
 	}
-	if (!snapshot.LedgerTablePresent && len(snapshot.LedgerRows) != 0) ||
-		(!snapshot.LineageTablePresent && len(snapshot.LineageIDs) != 0) {
-		return migrationClassification{}, invalidMigrationHistory()
-	}
-
-	seenVersions := make(map[int64]struct{}, len(snapshot.LedgerRows))
-	expectedVersion := int64(1)
-	seenZero := false
-	currentVersion := int64(0)
-	for index, row := range snapshot.LedgerRows {
-		if !row.IsApplied {
-			return migrationClassification{}, invalidMigrationHistory()
-		}
-		if row.Version == 0 {
-			// Goose's single leading zero row is a control sentinel, not an
-			// authored migration version.
-			if seenZero || index != 0 || currentVersion != 0 {
-				return migrationClassification{}, invalidMigrationHistory()
-			}
-			seenZero = true
-			continue
-		}
-		if row.Version < 0 {
-			return migrationClassification{}, invalidMigrationHistory()
-		}
-		if _, duplicate := seenVersions[row.Version]; duplicate {
-			return migrationClassification{}, invalidMigrationHistory()
-		}
-		if row.Version != expectedVersion {
-			return migrationClassification{}, invalidMigrationHistory()
-		}
-		seenVersions[row.Version] = struct{}{}
-		currentVersion = row.Version
-		expectedVersion++
+	currentVersion, err := appliedMigrationVersion(snapshot)
+	if err != nil {
+		return migrationClassification{}, err
 	}
 
 	if currentVersion == 0 {
@@ -104,6 +73,48 @@ func classifyMigrationState(source *Source, snapshot migrationStateSnapshot) (mi
 	default:
 		return migrationClassification{State: migrationStateAhead}, nil
 	}
+}
+
+// appliedMigrationVersion returns the greatest version of an applied history,
+// and zero for a database with none. A history is valid only when every row is
+// applied and the versions run from one upwards without a gap or a repeat.
+func appliedMigrationVersion(snapshot migrationStateSnapshot) (int64, error) {
+	if (!snapshot.LedgerTablePresent && len(snapshot.LedgerRows) != 0) ||
+		(!snapshot.LineageTablePresent && len(snapshot.LineageIDs) != 0) {
+		return 0, invalidMigrationHistory()
+	}
+
+	seenVersions := make(map[int64]struct{}, len(snapshot.LedgerRows))
+	expectedVersion := int64(1)
+	seenZero := false
+	currentVersion := int64(0)
+	for index, row := range snapshot.LedgerRows {
+		if !row.IsApplied {
+			return 0, invalidMigrationHistory()
+		}
+		if row.Version == 0 {
+			// Goose's single leading zero row is a control sentinel, not an
+			// authored migration version.
+			if seenZero || index != 0 || currentVersion != 0 {
+				return 0, invalidMigrationHistory()
+			}
+			seenZero = true
+			continue
+		}
+		if row.Version < 0 {
+			return 0, invalidMigrationHistory()
+		}
+		if _, duplicate := seenVersions[row.Version]; duplicate {
+			return 0, invalidMigrationHistory()
+		}
+		if row.Version != expectedVersion {
+			return 0, invalidMigrationHistory()
+		}
+		seenVersions[row.Version] = struct{}{}
+		currentVersion = row.Version
+		expectedVersion++
+	}
+	return currentVersion, nil
 }
 
 func invalidMigrationHistory() error {

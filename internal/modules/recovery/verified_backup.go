@@ -43,9 +43,10 @@ func verifyBackup(
 	storage BackupStorage,
 	stateCatalog *recoverystate.Catalog,
 	extensions *ExtensionBackupCatalog,
+	release MigrationPosition,
 	backupSet BackupSet,
 ) (*VerifiedBackup, error) {
-	verified, err := openBackup(storage, stateCatalog, extensions, backupSet)
+	verified, err := openBackup(storage, stateCatalog, extensions, release, backupSet)
 	if err != nil {
 		return nil, err
 	}
@@ -65,9 +66,10 @@ func readBackupGeneration(
 	storage BackupStorage,
 	stateCatalog *recoverystate.Catalog,
 	extensions *ExtensionBackupCatalog,
+	release MigrationPosition,
 	backupSet BackupSet,
 ) (RecoveryGenerationIdentity, error) {
-	verified, err := openBackup(storage, stateCatalog, extensions, backupSet)
+	verified, err := openBackup(storage, stateCatalog, extensions, release, backupSet)
 	if err != nil {
 		return RecoveryGenerationIdentity{}, err
 	}
@@ -81,6 +83,7 @@ func openBackup(
 	storage BackupStorage,
 	stateCatalog *recoverystate.Catalog,
 	extensions *ExtensionBackupCatalog,
+	release MigrationPosition,
 	backupSet BackupSet,
 ) (*VerifiedBackup, error) {
 	if stateCatalog == nil {
@@ -90,7 +93,7 @@ func openBackup(
 	if err != nil {
 		return nil, err
 	}
-	service, err := newRestoreService(streaming, stateCatalog, extensions)
+	service, err := newRestoreService(streaming, stateCatalog, extensions, release)
 	if err != nil {
 		return nil, err
 	}

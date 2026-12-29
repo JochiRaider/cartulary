@@ -172,7 +172,7 @@ func TestRestoreRejectsMalformedKeyOrInvalidExtensionBindingEvidenceBeforeMutati
 		if err := malformedErr; !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
 			t.Fatalf("restore admitted malformed key %q: %v", key, err)
 		}
-		if _, err := recovery.NewBackupCatalog(fixture.Store, unread, testExtensionBackupCatalog(t), currentStateCatalog(t)).VerifyBackupSet(ctx, malformed); !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
+		if _, err := recovery.NewBackupCatalog(fixture.Store, unread, testExtensionBackupCatalog(t), currentStateCatalog(t), currentMigrationPosition(t)).VerifyBackupSet(ctx, malformed); !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
 			t.Fatalf("catalog accepted malformed key %q: %v", key, err)
 		}
 		if unread.Reads != 0 {
@@ -264,7 +264,7 @@ func TestRestoreRejectsMalformedKeyOrInvalidExtensionBindingEvidenceBeforeMutati
 			if err != nil {
 				t.Fatal(err)
 			}
-			manifest.ManifestSHA256 = digestHex(append([]byte("CARTULARY-BACKUP-INTEGRITY-MANIFEST-V4\n"), preimage...))
+			manifest.ManifestSHA256 = digestHex(append([]byte("CARTULARY-BACKUP-INTEGRITY-MANIFEST-V5\n"), preimage...))
 			encode := canonicaljson.MarshalExtension
 			if tc.encode != nil {
 				encode = tc.encode

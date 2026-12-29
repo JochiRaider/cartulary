@@ -3791,6 +3791,26 @@
       "match_kind": "source_text"
     },
     {
+      "id": "incident-membership-inserts-are-owner-sql-or-the-owner-fixture",
+      "tokens": [
+        "INTO incident_memberships",
+        "INTO public.incident_memberships",
+        "into incident_memberships",
+        "into public.incident_memberships"
+      ],
+      "scan_paths": [
+        "internal/**",
+        "internal/modules/*/testsupport/**",
+        "internal/testutil/**"
+      ],
+      "allowed_paths": [
+        "internal/modules/database_migrations/member_preference_backfill_test.go",
+        "internal/modules/incidents/testsupport/storetest/**"
+      ],
+      "production_only": false,
+      "match_kind": "source_text"
+    },
+    {
       "id": "retired-incidents-effect-routing-api",
       "tokens": [
         "CollaborationSessionPort",

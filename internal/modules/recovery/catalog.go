@@ -2,6 +2,7 @@ package recovery
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -11,11 +12,17 @@ import (
 	recoverystate "github.com/JochiRaider/cartulary/internal/platform/recoverystate"
 )
 
+// BackupCatalog selects among the retained backups of one release. A backup
+// whose integrity manifest records another migration position than the
+// release's is intact and is not this release's to restore, so every
+// selection passes it over and due verification leaves it out (Core 01
+// REQ-01-648). It stays stored until prune disposes of it.
 type BackupCatalog struct {
 	store            backupRepository
 	storage          BackupStorage
 	extensionBackups *ExtensionBackupCatalog
 	stateCatalog     *recoverystate.Catalog
+	release          MigrationPosition
 }
 
 const restoreVerificationMaximumAge = 7 * 24 * time.Hour
@@ -25,9 +32,11 @@ func NewBackupCatalog(
 	storage BackupStorage,
 	extensionBackups *ExtensionBackupCatalog,
 	stateCatalog *recoverystate.Catalog,
+	release MigrationPosition,
 ) *BackupCatalog {
 	return &BackupCatalog{
 		store: store, storage: storage, extensionBackups: extensionBackups, stateCatalog: stateCatalog,
+		release: release,
 	}
 }
 
@@ -76,6 +85,9 @@ func (catalog *BackupCatalog) IntactRetainedBackup(ctx context.Context, asOf tim
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return nil, ctxErr
 			}
+			// A candidate that fails verification is passed over. That
+			// covers a damaged backup and an intact one at another
+			// migration position, which is not this release's to restore.
 			if skipped == nil {
 				skipped = err
 			}
@@ -84,8 +96,9 @@ func (catalog *BackupCatalog) IntactRetainedBackup(ctx context.Context, asOf tim
 		return verified, nil
 	}
 	if skipped != nil {
-		// No candidate is intact. A key or storage error fails every candidate
-		// the same way, so the first failure stays in the message.
+		// No candidate is this release's to restore. A key or storage error
+		// fails every candidate the same way, so the first failure stays in
+		// the message.
 		return nil, fmt.Errorf("%w: %v", ErrNoSuccessfulRetainedBackup, skipped)
 	}
 	return nil, ErrNoSuccessfulRetainedBackup
@@ -105,7 +118,7 @@ func (catalog *BackupCatalog) VerifyBackupSet(ctx context.Context, backupSet Bac
 	if catalog == nil || catalog.storage == nil || catalog.extensionBackups == nil {
 		return nil, fmt.Errorf("%w: backup catalog requires backup storage", ErrInvalidBackupMetadata)
 	}
-	return verifyBackup(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
+	return verifyBackup(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, catalog.release, backupSet)
 }
 
 func (catalog *BackupCatalog) ListBackupsDueForRestoreVerification(
@@ -130,10 +143,18 @@ func (catalog *BackupCatalog) ListBackupsDueForRestoreVerification(
 	for _, backupSet := range backupSets {
 		// Only the integrity manifest is read here. The attempt on a due
 		// backup verifies the rest and records what it finds.
-		identity, err := readBackupGeneration(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
+		identity, err := readBackupGeneration(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, catalog.release, backupSet)
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return nil, ctxErr
+			}
+			// A backup at another migration position is not this release's
+			// to verify, so it is not due. Its manifest was read and is
+			// authentic, which proves the recovery key and the backup root
+			// as a readable backup does.
+			if errors.Is(err, ErrBackupMigrationPosition) {
+				readable++
+				continue
 			}
 			// A backup whose generation cannot be read cannot prove its basis
 			// current, so it is due. Its attempt records why it failed.

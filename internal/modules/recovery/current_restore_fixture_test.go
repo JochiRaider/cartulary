@@ -102,7 +102,7 @@ func prepareCurrentRestoreAdmission(t testing.TB, source capturedBackupContractF
 // the target is read.
 func (fixture *currentRestoreAdmissionFixture) admit(t testing.TB, storage recovery.BackupStorage, runner *recovery.RestoreRunner, target recovery.RestoreTarget, selected recovery.BackupSet) error {
 	t.Helper()
-	verified, err := recovery.NewBackupCatalog(nil, storage, testExtensionBackupCatalog(t), fixture.state).VerifyBackupSet(t.Context(), selected)
+	verified, err := recovery.NewBackupCatalog(nil, storage, testExtensionBackupCatalog(t), fixture.state, currentMigrationPosition(t)).VerifyBackupSet(t.Context(), selected)
 	if err != nil {
 		return err
 	}

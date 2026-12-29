@@ -72,7 +72,7 @@ func TestObjectStoreBackupManifestIsCanonicalAndSummaryRedacted_Unit(t *testing.
 func TestObjectStoreBackupRestoreRejectsDuplicateJSONMembers_Unit(t *testing.T) {
 	fixture, captured := captureCurrentObjects(t, nil)
 	body := readCurrentArtifact(t, fixture.storage, captured.IntegrityProof)
-	duplicate := append([]byte(`{"schema_id":"cartulary.backup_integrity_manifest.v4",`), body[1:]...)
+	duplicate := append([]byte(`{"schema_id":"cartulary.backup_integrity_manifest.v5",`), body[1:]...)
 	proof, err := fixture.storage.WriteArtifactStream(t.Context(), recovery.BackupArtifactStreamWriteRequest{
 		LogicalRef: "malformed/integrity", EnvelopeRef: "malformed/integrity.envelope.json",
 		ContentType: "application/json", Plaintext: bytes.NewReader(duplicate),
@@ -164,7 +164,7 @@ func captureCurrentObjects(t *testing.T, members []recovery.ObjectMember) (curre
 		t.Fatal(err)
 	}
 	extensions := emptyExtensionBackupCatalog(t)
-	capture, err := recovery.NewCaptureService(&snapshotRepositoryFake{}, storage, state, inventories, extensions, recoverytest.ProofScratch(t))
+	capture, err := recovery.NewCaptureService(&snapshotRepositoryFake{position: currentMigrationPosition(t)}, storage, state, inventories, extensions, recoverytest.ProofScratch(t), currentMigrationPosition(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func captureCurrentObjects(t *testing.T, members []recovery.ObjectMember) (curre
 	if err != nil {
 		t.Fatal(err)
 	}
-	return currentObjectCodecFixture{storage, recovery.NewBackupCatalog(nil, storage, extensions, state)}, captured
+	return currentObjectCodecFixture{storage, recovery.NewBackupCatalog(nil, storage, extensions, state, currentMigrationPosition(t))}, captured
 }
 
 func readCurrentArtifact(t testing.TB, storage recovery.StreamingBackupStorage, proof recovery.BackupArtifactStreamProof) []byte {

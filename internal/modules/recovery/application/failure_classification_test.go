@@ -65,7 +65,7 @@ func TestCaptureAndVerificationCausesMapToRegistryReasons_Unit(t *testing.T) {
 		{"lookup failed", retainedLookup{err: errors.New("injected lookup failure")}, FailureAttestationInvalid},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			catalog := recovery.NewBackupCatalog(test.lookup, nil, nil, nil)
+			catalog := recovery.NewBackupCatalog(test.lookup, nil, nil, nil, recovery.MigrationPosition{})
 			err := requireSelectedBackupRetained(context.Background(), catalog, recovery.BackupSet{BackupSetID: uuid.New(), RetainedUntil: now.Add(-time.Hour)})
 			if test.want == "" {
 				if err != nil {

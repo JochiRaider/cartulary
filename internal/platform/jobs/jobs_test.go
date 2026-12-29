@@ -18,6 +18,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/intenttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 const testJobKind = collaborationsupport.TestJobKind
@@ -737,12 +738,7 @@ VALUES ($1, $2, $2, 'Jobs Incident', 'active', $3, $3)
 `, incidentID, "jobs-"+incidentID.String(), actorID); err != nil {
 		t.Fatalf("insert incident: %v", err)
 	}
-	if _, err := db.Exec(context.Background(), `
-WITH issued AS (INSERT INTO incident_membership_versions(incident_id,user_id,last_version) VALUES($1,$2,1) ON CONFLICT DO NOTHING) INSERT INTO incident_memberships (incident_id, user_id, role, added_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'admin', $2, $2)
-`, incidentID, actorID); err != nil {
-		t.Fatalf("insert membership: %v", err)
-	}
+	storesupport.SeedMembership(t, db, incidentID, actorID, "admin", actorID)
 
 	catalog := collaborationsupport.NewJobCatalog()
 	transactions := collaborationsupport.NewJobTransactionsForCatalog(catalog)

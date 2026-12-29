@@ -85,7 +85,7 @@ func TestDueAttemptPastRetentionIsJournaledAndContinues_Unit(t *testing.T) {
 					return "backup_set_not_found", string(kind)
 				},
 			}
-			catalog := recovery.NewBackupCatalog(retainedLookup{}, nil, nil, nil)
+			catalog := recovery.NewBackupCatalog(retainedLookup{}, nil, nil, nil, recovery.MigrationPosition{})
 			_, ended := service.checkDueBackupBeforeAdmission(context.Background(), journalRoute{}, request, catalog, nil, backupSet, recovery.RestoreVerificationBasis{}, attemptID)
 			if ended == nil {
 				t.Fatal("disposed backup went on to target admission")

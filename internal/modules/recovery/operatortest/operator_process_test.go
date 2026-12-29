@@ -592,6 +592,7 @@ VALUES ($1, $2::uuid, now() - interval '1 minute', now(), 'failed', repeat('a', 
 		backupStorage,
 		operatorExtensionBackupCatalog(t),
 		stateCatalog,
+		recoverytest.MigrationPosition(t),
 	).RestoreCandidateBackup(ctx, time.Now().UTC().Add(time.Minute))
 	if err != nil {
 		t.Fatalf("created backup did not remain selectable and durable: %v", err)
@@ -1023,6 +1024,32 @@ func TestCanonicalOperatorRestoreLatest_Process(t *testing.T) {
 		t.Fatalf("release active-server fixture: %v", err)
 	}
 
+	// A target that is not at the migration position the selected backup
+	// records is refused before it is touched (Core 04 REQ-04-113 item 3).
+	elsewhereDB, elsewhereConfig := operatorDatabaseAtAnotherMigrationPosition(t, postgresHarness, "backup_restore-e-62-restore-elsewhere")
+	requireOperatorTargetRefusedUntouched(t, elsewhereDB.DSN, "restore_latest", func() (string, string, int) {
+		return runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
+			"restore", "latest",
+			"--source-config-file", sourceConfig.path,
+			"--target-config-file", elsewhereConfig.path,
+			"--confirm-backup-set-id", backupSetID.String(),
+		)
+	})
+	// A source that is not at this release's migration position gets no
+	// backup: the capture ends before it writes an artifact (Core 01
+	// REQ-01-648).
+	elsewhereStdout, elsewhereStderr, elsewhereExit := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
+		"backup", "create",
+		"--source-config-file", elsewhereConfig.path,
+	)
+	requireOperatorRecoveryFailure(t, elsewhereStdout, elsewhereStderr, elsewhereExit, "backup_create", 4, "backup_create_failed", "backup_publication_failed")
+	if published := countOperatorBackupSets(t, elsewhereDB.DSN); published != 0 {
+		t.Fatalf("%d backup sets are published from a source at another migration position", published)
+	}
+	if manifests, err := filepath.Glob(filepath.Join(elsewhereConfig.backupRoot, "backup_sets", "*", "integrity_manifest.json")); err != nil || len(manifests) != 0 {
+		t.Fatalf("capture of a source at another migration position wrote %v (%v)", manifests, err)
+	}
+
 	// A backup published between this command's selection and its restore
 	// would make its "latest" stale. The command takes the operation lock
 	// before it selects and keeps it, so while it is stopped at its first
@@ -1364,6 +1391,18 @@ func TestCanonicalOperatorRestoreVerifyLatest_Process(t *testing.T) {
 	)
 	requireOperatorRecoveryFailure(t, invalidMarkerStdout, invalidMarkerStderr, invalidMarkerExit, "restore_verify_latest", 3, "unsafe_restore_target", "target_marker_invalid")
 	requireOperatorRestoreTargetUnmutated(t, targetDB.DSN)
+
+	// A verification target that is not at the migration position the
+	// selected backup records gets no marker and no restore (Core 04
+	// REQ-04-113 item 3).
+	elsewhereDB, elsewhereConfig := operatorDatabaseAtAnotherMigrationPosition(t, postgresHarness, "backup_restore-e-62-verify-elsewhere")
+	requireOperatorTargetRefusedUntouched(t, elsewhereDB.DSN, "restore_verify_latest", func() (string, string, int) {
+		return runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
+			"restore-verify", "latest",
+			"--source-config-file", sourceConfig.path,
+			"--target-config-file", elsewhereConfig.path,
+		)
+	})
 
 	// Clear only the deliberately invalid fixture; the actual owner now issues
 	// the successful target's marker after inspecting pristine state.
@@ -1927,7 +1966,7 @@ func seedOperatorRecoveryBackupSet(t testing.TB, ctx context.Context, pool *pgxp
 		recoveryassembly.NewSnapshotRepository(pool),
 		streaming,
 		stateCatalog,
-		inventories, operatorExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
+		inventories, operatorExtensionBackupCatalog(t), recoverytest.ProofScratch(t), recoverytest.MigrationPosition(t))
 	if err != nil {
 		t.Fatalf("construct current Recovery capture service: %v", err)
 	}
@@ -2706,6 +2745,51 @@ func writeInvalidRestoreVerificationTargetMarker(t testing.TB, cfg configassembl
 	body := restoreTargetMarkerBody(t, cfg, application.RestoreVerificationTargetPurpose, generationID)
 	body = bytes.Replace(body, []byte(`"restore_verification_target"`), []byte(`"production_target"`), 1)
 	setRestoreTargetMarker(t, dsn, generationID, body)
+}
+
+// operatorDatabaseAtAnotherMigrationPosition prepares a fresh database whose
+// migration ledger stands one version behind this release's head, and a
+// deployment configuration for it.
+func operatorDatabaseAtAnotherMigrationPosition(t testing.TB, harness *pgtest.Harness, prefix string) (*pgtest.TestDatabase, operatorExplicitConfigFixture) {
+	t.Helper()
+	database := harness.PrepareIsolatedDatabaseT(t, prefix)
+	db, err := sql.Open("pgx", database.DSN)
+	if err != nil {
+		t.Fatalf("open database to move its migration ledger: %v", err)
+	}
+	defer db.Close()
+	moved, err := db.ExecContext(context.Background(), `DELETE FROM goose_db_version WHERE version_id = (SELECT max(version_id) FROM goose_db_version)`)
+	if err != nil {
+		t.Fatalf("move migration ledger back: %v", err)
+	}
+	if rows, err := moved.RowsAffected(); err != nil || rows != 1 {
+		t.Fatalf("moved %d migration ledger rows (%v); want the head's 1", rows, err)
+	}
+	return database, operatorExplicitConfig(t, database.DSN, postgres.PurposeRecovery)
+}
+
+// requireOperatorTargetRefusedUntouched runs one restore command against a
+// target at another migration position than the selected backup's. The
+// command must be refused with that reason, and the target must hold what it
+// held before: no restored row and the same target control row, so no marker.
+func requireOperatorTargetRefusedUntouched(t testing.TB, dsn string, operation string, run func() (string, string, int)) {
+	t.Helper()
+	ctx := context.Background()
+	pool := mustOpenOperatorPool(t, dsn)
+	before, err := recovery.ReadTargetControl(ctx, pool)
+	if err != nil {
+		t.Fatalf("read target control before the refused %s: %v", operation, err)
+	}
+	stdout, stderr, exitCode := run()
+	requireOperatorRecoveryFailure(t, stdout, stderr, exitCode, operation, 3, "unsafe_restore_target", "target_migration_position_mismatch")
+	requireOperatorRestoreTargetUnmutated(t, dsn)
+	after, err := recovery.ReadTargetControl(ctx, pool)
+	if err != nil {
+		t.Fatalf("read target control after the refused %s: %v", operation, err)
+	}
+	if after.State != before.State || after.Revision != before.Revision || after.TargetGenerationID != nil {
+		t.Fatalf("refused %s changed the target control row from %+v to %+v", operation, before, after)
+	}
 }
 
 func requireOperatorRestoreTargetUnmutated(t testing.TB, dsn string) {

@@ -40,7 +40,7 @@ func TestDueSelectionListsUnreadableBackupAsDue_Unit(t *testing.T) {
 		Missing: map[string]bool{middle.IntegrityManifestKey: true},
 	}
 
-	catalog := recovery.NewBackupCatalog(fixture.Store, unreadable, testExtensionBackupCatalog(t), currentStateCatalog(t))
+	catalog := recovery.NewBackupCatalog(fixture.Store, unreadable, testExtensionBackupCatalog(t), currentStateCatalog(t), currentMigrationPosition(t))
 	if _, err := catalog.VerifyBackupSet(ctx, middle); err == nil {
 		t.Fatal("tampered middle backup generation remained readable")
 	}
@@ -67,7 +67,7 @@ func TestDueSelectionListsUnreadableBackupAsDue_Unit(t *testing.T) {
 			middle.IntegrityManifestKey: true,
 			newest.IntegrityManifestKey: true,
 		},
-	}, testExtensionBackupCatalog(t), currentStateCatalog(t))
+	}, testExtensionBackupCatalog(t), currentStateCatalog(t), currentMigrationPosition(t))
 	if due, err := noneReadable.ListBackupsDueForRestoreVerification(ctx, asOf, basis); err == nil {
 		t.Fatalf("due selection listed %d backups although none is readable", len(due))
 	}
@@ -78,7 +78,7 @@ func TestDueSelectionListsUnreadableBackupAsDue_Unit(t *testing.T) {
 		tamperedBackupStorage: unreadable,
 		key:                   middle.IntegrityManifestKey,
 		cancel:                cancel,
-	}, testExtensionBackupCatalog(t), currentStateCatalog(t))
+	}, testExtensionBackupCatalog(t), currentStateCatalog(t), currentMigrationPosition(t))
 	if due, err := interrupting.ListBackupsDueForRestoreVerification(cancelled, asOf, basis); !errors.Is(err, context.Canceled) {
 		t.Fatalf("interrupted due selection got %d backups and error %v want %v", len(due), err, context.Canceled)
 	}

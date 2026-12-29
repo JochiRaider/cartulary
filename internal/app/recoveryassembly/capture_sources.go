@@ -115,6 +115,12 @@ func (snapshot snapshot) StreamCanonicalTableRows(
 	return nil
 }
 
+// MigrationPosition reads the position inside the capture's transaction, so
+// it is the position of the rows the capture reads.
+func (snapshot snapshot) MigrationPosition(ctx context.Context) (recovery.MigrationPosition, error) {
+	return ReadMigrationPosition(ctx, snapshot.tx)
+}
+
 func (snapshot snapshot) QueryRows(
 	ctx context.Context,
 	query sqlshape.Fragment,

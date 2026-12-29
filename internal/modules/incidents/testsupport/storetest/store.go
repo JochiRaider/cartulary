@@ -275,6 +275,16 @@ func SeedMembershipSQL(t testing.TB, db *sql.DB, incidentID, userID uuid.UUID, r
 	}, incidentID, userID, role, addedByUserID)
 }
 
+// RestoreMembership puts a removed membership back under a newly issued
+// version, as adding the member again does in the product. It reports a
+// failure instead of ending a test, for fixtures that run without testing.TB.
+// The member's Workbook preference object outlives a removal, in the product
+// and here, so the restored member has it.
+func RestoreMembership(ctx context.Context, db dbport.DB, incidentID, userID uuid.UUID, role string, addedByUserID uuid.UUID) error {
+	_, err := db.Exec(ctx, writeMembership, incidentID, userID, role, addedByUserID)
+	return err
+}
+
 func seedMembership(
 	t testing.TB,
 	exec func(string, ...any) error,
@@ -285,7 +295,12 @@ func seedMembership(
 ) {
 	t.Helper()
 
-	if err := exec(`
+	if err := exec(writeMembership, incidentID, userID, role, addedByUserID); err != nil {
+		t.Fatalf("seed incident membership: %v", err)
+	}
+}
+
+const writeMembership = `
 WITH issued AS (
     INSERT INTO incident_membership_versions (incident_id, user_id, last_version)
     VALUES ($1, $2, 1)
@@ -305,11 +320,11 @@ SET role = EXCLUDED.role,
     membership_version = EXCLUDED.membership_version,
     updated_at = now(),
     updated_by_user_id = EXCLUDED.updated_by_user_id
-`, incidentID, userID, role, addedByUserID); err != nil {
-		t.Fatalf("seed incident membership: %v", err)
-	}
-}
+`
 
+// SeedIncidentMembershipSQL writes Incidents' rows only: an incident and its
+// first admin. A test that needs a usable incident takes the composed
+// storesupport fixture of the same name, which adds Workbook's objects.
 func SeedIncidentMembershipSQL(t testing.TB, db *sql.DB, userID string, tag string) string {
 	t.Helper()
 

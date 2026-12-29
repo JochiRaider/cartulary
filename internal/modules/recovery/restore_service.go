@@ -58,6 +58,9 @@ type restoreService struct {
 	storage    StreamingBackupStorage
 	generation *recoveryGeneration
 	extensions *ExtensionBackupCatalog
+	// release is the migration position of this release, the only position
+	// whose backups it admits.
+	release MigrationPosition
 }
 
 type restoreVerificationEvidence struct {
@@ -72,9 +75,13 @@ func newRestoreService(
 	storage StreamingBackupStorage,
 	stateCatalog *recoverystate.Catalog,
 	extensions *ExtensionBackupCatalog,
+	release MigrationPosition,
 ) (*restoreService, error) {
 	if storage == nil || stateCatalog == nil || extensions == nil {
 		return nil, fmt.Errorf("%w: restore dependencies are required", ErrInvalidBackup)
+	}
+	if !release.Valid() {
+		return nil, fmt.Errorf("%w: restore composition requires the release's migration position", ErrInvalidBackup)
 	}
 	if err := stateCatalog.ValidateFrozen(); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidBackup, err)
@@ -90,7 +97,7 @@ func newRestoreService(
 		return nil, err
 	}
 	return &restoreService{
-		storage: storage, generation: generation, extensions: extensions,
+		storage: storage, generation: generation, extensions: extensions, release: release,
 	}, nil
 }
 
@@ -265,9 +272,10 @@ func (service *restoreService) validateIntegrityManifest(
 	manifest BackupIntegrityManifest,
 ) (*recoveryGeneration, error) {
 	generation := service.generation
-	if manifest.ApplicationCryptoFormat != ApplicationCryptoFormatID || manifest.SchemaID != BackupIntegrityManifestV4SchemaID ||
+	position := manifest.MigrationPosition()
+	if manifest.ApplicationCryptoFormat != ApplicationCryptoFormatID || manifest.SchemaID != BackupIntegrityManifestV5SchemaID ||
 		!generation.admits(manifest.RecoveryStateCatalogSHA256, manifest.CodecRegistrySHA256) ||
-		len(manifest.Artifacts) < 3 || len(manifest.Artifacts) > 4096 {
+		len(manifest.Artifacts) < 3 || len(manifest.Artifacts) > 4096 || !position.Valid() {
 		return nil, fmt.Errorf("%w: integrity manifest facts mismatch", ErrInvalidBackup)
 	}
 	actual := manifest.ManifestSHA256
@@ -275,6 +283,12 @@ func (service *restoreService) validateIntegrityManifest(
 	copyValue.ManifestSHA256 = ""
 	if err := validateSelfDigest(integrityManifestDigestDomain, actual, copyValue); err != nil {
 		return nil, err
+	}
+	// The manifest is authentic. One that records another position is intact
+	// and is not this release's to restore (Core 01 REQ-01-648), which is a
+	// different answer from damage.
+	if position != service.release {
+		return nil, fmt.Errorf("%w: backup at %s, release at %s", ErrBackupMigrationPosition, position, service.release)
 	}
 	return generation, nil
 }

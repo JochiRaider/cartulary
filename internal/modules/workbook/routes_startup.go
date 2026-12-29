@@ -1,7 +1,6 @@
 package workbook
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
@@ -41,11 +40,9 @@ func (s *service) handleGetDefaultWorkbookPreferences(w http.ResponseWriter, r *
 		writeAPIError(w, r, apiErr)
 		return
 	}
+	// A missing object is a server fault here, not an absent incident
+	// (workbookstartup.ErrPreferenceObjectMissing).
 	record, err := s.startupStore.GetDefaultPreferences(r.Context(), incidentID)
-	if errors.Is(err, workbookstartup.ErrPreferencesNotFound) {
-		writeAPIError(w, r, httpapi.NotFound("incident_not_found"))
-		return
-	}
 	if err != nil {
 		writeAPIError(w, r, internalAPIError(err))
 		return
@@ -110,11 +107,9 @@ func (s *service) handleGetUserWorkbookPreferences(w http.ResponseWriter, r *htt
 		writeAPIError(w, r, apiErr)
 		return
 	}
+	// A current member's missing object is a server fault
+	// (workbookstartup.ErrPreferenceObjectMissing).
 	record, err := s.startupStore.GetUserPreferences(r.Context(), incidentID, principal.User.ID)
-	if errors.Is(err, workbookstartup.ErrPreferencesNotFound) {
-		writeAPIError(w, r, httpapi.NotFound("incident_not_found"))
-		return
-	}
 	if err != nil {
 		writeAPIError(w, r, internalAPIError(err))
 		return

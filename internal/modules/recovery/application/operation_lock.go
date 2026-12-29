@@ -325,5 +325,5 @@ func (service Service) selectLatestUnderLock(ctx context.Context, live *restoreR
 // lockedCatalog reads backup metadata through the lock and artifacts from
 // storage.
 func (service Service) lockedCatalog(lock *operationLock, storage recovery.BackupStorage) *recovery.BackupCatalog {
-	return recovery.NewBackupCatalog(lock.store(), storage, service.ExtensionBackups, service.RecoveryStateCatalog)
+	return recovery.NewBackupCatalog(lock.store(), storage, service.ExtensionBackups, service.RecoveryStateCatalog, service.MigrationPosition)
 }

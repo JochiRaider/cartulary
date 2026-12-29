@@ -3,7 +3,7 @@
   "schema_id": "cartulary.recovery_contract_registry.v3",
   "current_schema_ids": [
     "cartulary.backup_artifact_envelope.v3",
-    "cartulary.backup_integrity_manifest.v4",
+    "cartulary.backup_integrity_manifest.v5",
     "cartulary.extension_postgres_binding_proof.v1",
     "cartulary.graph_projection_restore_implementation_binding.v9",
     "cartulary.graph_projection_restore_rebuild_result.v6",
@@ -31,7 +31,7 @@
   },
   "schemas": [
     "backup-artifact-envelope.v3.schema.json",
-    "backup-integrity-manifest.v4.schema.json",
+    "backup-integrity-manifest.v5.schema.json",
     "common.v2.schema.json",
     "extension-postgres-binding-proof.v1.schema.json",
     "graph-projection-restore-implementation-binding.v9.schema.json",
@@ -57,7 +57,7 @@
   ],
   "canonical_fixtures": [
     "fixtures/backup-artifact-envelope.v3.json",
-    "fixtures/backup-integrity-manifest.v4.json",
+    "fixtures/backup-integrity-manifest.v5.json",
     "fixtures/graph-projection-restore-implementation-binding.v9.json",
     "fixtures/graph-projection-restore-rebuild-result.v6.json",
     "fixtures/graph-projection-restore-source-registry.v6.json",
@@ -81,7 +81,7 @@
   ],
   "codec_schemas": {
     "backup_artifact_envelope": "cartulary.backup_artifact_envelope.v3",
-    "backup_integrity_manifest": "cartulary.backup_integrity_manifest.v4",
+    "backup_integrity_manifest": "cartulary.backup_integrity_manifest.v5",
     "extension_postgres_binding_proof": "cartulary.extension_postgres_binding_proof.v1",
     "graph_projection_restore_implementation_binding": "cartulary.graph_projection_restore_implementation_binding.v9",
     "graph_projection_restore_source_registry": "cartulary.graph_projection_restore_source_registry.v6",

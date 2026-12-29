@@ -205,27 +205,20 @@ func (q *Queries) InsertIncidentWorkbookPreferencesBootstrap(ctx context.Context
 }
 
 const putDefaultWorkbookPreferences = `-- name: PutDefaultWorkbookPreferences :one
-INSERT INTO incident_workbook_preferences (
-    incident_id,
-    default_sheet_ref,
-    created_at,
-    updated_at,
-    updated_by_user_id
-)
-VALUES ($1, $2::jsonb, $3, $3, $4)
-ON CONFLICT (incident_id) DO UPDATE
+UPDATE incident_workbook_preferences
 SET
-    default_sheet_ref = EXCLUDED.default_sheet_ref,
+    default_sheet_ref = $1::jsonb,
     updated_at = CASE
-        WHEN incident_workbook_preferences.default_sheet_ref IS NOT DISTINCT FROM EXCLUDED.default_sheet_ref
-        THEN incident_workbook_preferences.updated_at
-        ELSE EXCLUDED.updated_at
+        WHEN default_sheet_ref IS NOT DISTINCT FROM $1::jsonb
+        THEN updated_at
+        ELSE $2::timestamptz
     END,
     updated_by_user_id = CASE
-        WHEN incident_workbook_preferences.default_sheet_ref IS NOT DISTINCT FROM EXCLUDED.default_sheet_ref
-        THEN incident_workbook_preferences.updated_by_user_id
-        ELSE EXCLUDED.updated_by_user_id
+        WHEN default_sheet_ref IS NOT DISTINCT FROM $1::jsonb
+        THEN updated_by_user_id
+        ELSE $3::uuid
     END
+WHERE incident_id = $4
 RETURNING
     incident_id,
     default_sheet_ref,
@@ -235,18 +228,18 @@ RETURNING
 `
 
 type PutDefaultWorkbookPreferencesParams struct {
+	DefaultSheetRef []byte             `json:"default_sheet_ref"`
+	ChangedAt       pgtype.Timestamptz `json:"changed_at"`
+	ActorUserID     pgtype.UUID        `json:"actor_user_id"`
 	IncidentID      pgtype.UUID        `json:"incident_id"`
-	Column2         []byte             `json:"column_2"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedByUserID pgtype.UUID        `json:"updated_by_user_id"`
 }
 
 func (q *Queries) PutDefaultWorkbookPreferences(ctx context.Context, arg PutDefaultWorkbookPreferencesParams) (IncidentWorkbookPreference, error) {
 	row := q.db.QueryRow(ctx, putDefaultWorkbookPreferences,
+		arg.DefaultSheetRef,
+		arg.ChangedAt,
+		arg.ActorUserID,
 		arg.IncidentID,
-		arg.Column2,
-		arg.CreatedAt,
-		arg.UpdatedByUserID,
 	)
 	var i IncidentWorkbookPreference
 	err := row.Scan(
@@ -260,22 +253,16 @@ func (q *Queries) PutDefaultWorkbookPreferences(ctx context.Context, arg PutDefa
 }
 
 const putUserWorkbookPreferences = `-- name: PutUserWorkbookPreferences :one
-INSERT INTO user_workbook_preferences (
-    incident_id,
-    user_id,
-    home_sheet_ref,
-    created_at,
-    updated_at
-)
-VALUES ($1, $2, $3::jsonb, $4, $4)
-ON CONFLICT (incident_id, user_id) DO UPDATE
+UPDATE user_workbook_preferences
 SET
-    home_sheet_ref = EXCLUDED.home_sheet_ref,
+    home_sheet_ref = $1::jsonb,
     updated_at = CASE
-        WHEN user_workbook_preferences.home_sheet_ref IS NOT DISTINCT FROM EXCLUDED.home_sheet_ref
-        THEN user_workbook_preferences.updated_at
-        ELSE EXCLUDED.updated_at
+        WHEN home_sheet_ref IS NOT DISTINCT FROM $1::jsonb
+        THEN updated_at
+        ELSE $2::timestamptz
     END
+WHERE incident_id = $3
+  AND user_id = $4
 RETURNING
     incident_id,
     user_id,
@@ -285,18 +272,18 @@ RETURNING
 `
 
 type PutUserWorkbookPreferencesParams struct {
-	IncidentID pgtype.UUID        `json:"incident_id"`
-	UserID     pgtype.UUID        `json:"user_id"`
-	Column3    []byte             `json:"column_3"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	HomeSheetRef []byte             `json:"home_sheet_ref"`
+	ChangedAt    pgtype.Timestamptz `json:"changed_at"`
+	IncidentID   pgtype.UUID        `json:"incident_id"`
+	UserID       pgtype.UUID        `json:"user_id"`
 }
 
 func (q *Queries) PutUserWorkbookPreferences(ctx context.Context, arg PutUserWorkbookPreferencesParams) (UserWorkbookPreference, error) {
 	row := q.db.QueryRow(ctx, putUserWorkbookPreferences,
+		arg.HomeSheetRef,
+		arg.ChangedAt,
 		arg.IncidentID,
 		arg.UserID,
-		arg.Column3,
-		arg.CreatedAt,
 	)
 	var i UserWorkbookPreference
 	err := row.Scan(

@@ -586,6 +586,8 @@ func failureMappingForKind(kind application.FailureKind) (failureMapping, bool) 
 		return failureMapping{"unsafe_restore_target", "target_marker_missing", "restore target marker is missing", 3}, true
 	case application.FailureTargetMarkerInvalid:
 		return failureMapping{"unsafe_restore_target", "target_marker_invalid", "restore target marker is invalid", 3}, true
+	case application.FailureTargetMigrationPosition:
+		return failureMapping{"unsafe_restore_target", "target_migration_position_mismatch", "restore target is at another migration position than the backup", 3}, true
 	case application.FailureOperationLockUnavailable:
 		return failureMapping{"recovery_operation_in_progress", "operation_lock_unavailable", "another recovery operation is in progress", 3}, true
 	case application.FailureTimeoutElapsed:

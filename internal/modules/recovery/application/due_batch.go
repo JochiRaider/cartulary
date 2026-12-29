@@ -92,6 +92,7 @@ func dueAttemptMustStop(err error) bool {
 			FailureTargetServingTraffic,
 			FailureTargetDatabaseNotFresh,
 			FailureTargetObjectNamespaceNotFresh,
+			FailureTargetMigrationPosition,
 			FailureTargetMarkerMissing,
 			FailureTargetMarkerInvalid,
 			FailureOperationLockUnavailable,

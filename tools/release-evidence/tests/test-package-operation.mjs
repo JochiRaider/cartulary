@@ -320,7 +320,7 @@ function verificationSteps(operation, extra = {}) {
     { operation, env: extra, match: "FROM pg_database", gate: "verification_target" },
     { operation, env: { ...extra, TARGET_DB_PRESENT: "0" }, match: "createdb -U postgres", gate: "verification_target" },
     { operation, env: { ...extra, TARGET_DB_PRESENT: "0" }, match: "010-cartulary-provision.sh", gate: "verification_target" },
-    { operation, env: { ...extra, TARGET_DB_PRESENT: "0" }, match: "restore-verify-migrate up", stderr: "schema_version_ahead", gate: "verification_target", reason: "schema_version_ahead" },
+    { operation, env: extra, match: "restore-verify-migrate up", stderr: "schema_version_ahead", gate: "verification_target", reason: "schema_version_ahead" },
     { operation, env: extra, match: "object-store init -config", stderr: "invalid_deployment_config", gate: "verification_object_initialization", reason: "invalid_deployment_config" },
     { operation, env: extra, match: "restore-verify due", stdout: recoveryFailure("workbook_probe_failed"), gate: "verification", reason: "workbook_probe_failed", published: operation === "restore-verify-due" },
   ];
@@ -451,6 +451,18 @@ test("every package step fails under its own gate with only its declared reason"
     const uninitialized = fixture.run("restore-bundle", { WAS_RUNNING: "0", TARGET_INITIALIZED: "f" }, [path.join(fixture.work, "bundle"), backupID]);
     assert.ok(uninitialized.calls.indexOf("goose_db_version") < uninitialized.calls.indexOf("--no-deps migrate up"));
     assert.ok(uninitialized.calls.indexOf("--no-deps migrate up") < uninitialized.calls.indexOf("restore bundle"));
+    // The package keeps its verification database between verifications, and
+    // Recovery restores only into a target at this release's migration
+    // position. So every verification migrates the database, whether this
+    // run created it or an earlier release's run did.
+    for (const present of ["1", "0"]) {
+      const verified = fixture.run("restore-verify-due", { TARGET_DB_PRESENT: present }, []);
+      assert.equal(verified.status, 0, verified.stderr);
+      assert.equal(verified.calls.includes("createdb -U postgres"), present === "0", `created when absent only (present=${present})`);
+      assert.ok(verified.calls.includes("restore-verify-migrate up"), `verification database migrated (present=${present})`);
+      assert.ok(verified.calls.indexOf("FROM pg_database") < verified.calls.indexOf("restore-verify-migrate up"));
+      assert.ok(verified.calls.indexOf("restore-verify-migrate up") < verified.calls.indexOf("restore-verify due"));
+    }
   } finally {
     fixture.dispose();
   }

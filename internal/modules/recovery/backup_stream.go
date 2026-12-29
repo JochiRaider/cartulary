@@ -23,12 +23,12 @@ const (
 	postgresSnapshotUnitV1SchemaID      = "cartulary.postgres_snapshot_unit.v1"
 	ObjectStoreBackupManifestV2SchemaID = "cartulary.object_store_backup_manifest.v2"
 	ObjectStoreBackupSummaryV2SchemaID  = "cartulary.object_store_backup_summary.v2"
-	BackupIntegrityManifestV4SchemaID   = "cartulary.backup_integrity_manifest.v4"
+	BackupIntegrityManifestV5SchemaID   = "cartulary.backup_integrity_manifest.v5"
 	snapshotTransactionIsolation        = "repeatable_read_read_only"
 	codecRegistryDomain                 = "CARTULARY-RECOVERY-CODEC-REGISTRY-V1\n"
 	postgresSnapshotDigestDomain        = "CARTULARY-POSTGRES-SNAPSHOT-ARTIFACT-V3\n"
 	objectManifestDigestDomain          = "CARTULARY-OBJECT-STORE-BACKUP-MANIFEST-V2\n"
-	integrityManifestDigestDomain       = "CARTULARY-BACKUP-INTEGRITY-MANIFEST-V4\n"
+	integrityManifestDigestDomain       = "CARTULARY-BACKUP-INTEGRITY-MANIFEST-V5\n"
 	ndjsonContentType                   = "application/x-ndjson"
 	jsonContentType                     = "application/json"
 )
@@ -45,6 +45,9 @@ type Snapshot interface {
 		visit func(json.RawMessage) error,
 	) error
 	QueryRows(context.Context, sqlshape.Fragment, ...any) (SnapshotRows, error)
+	// MigrationPosition reports the migration position of the database as
+	// this snapshot sees it. The Database Migrations owner reads it.
+	MigrationPosition(context.Context) (MigrationPosition, error)
 }
 
 type SnapshotRows interface {
@@ -142,12 +145,20 @@ type BackupIntegrityManifest struct {
 	ConsistencyPointAt         time.Time       `json:"consistency_point_at"`
 	CreatedAt                  time.Time       `json:"created_at"`
 	RetainedUntil              time.Time       `json:"retained_until"`
+	MigrationLineageID         string          `json:"migration_lineage_id"`
+	MigrationVersion           int64           `json:"migration_version"`
 	RecoveryStateCatalogSHA256 string          `json:"recovery_state_catalog_sha256"`
 	CodecRegistrySHA256        string          `json:"codec_registry_sha256"`
 	PostgresSnapshotRef        string          `json:"postgres_snapshot_ref"`
 	ObjectStoreManifestRef     string          `json:"object_store_manifest_ref"`
 	Artifacts                  []ArtifactProof `json:"artifacts"`
 	ManifestSHA256             string          `json:"manifest_sha256"`
+}
+
+// MigrationPosition is the migration position of the database the backup was
+// captured from.
+func (manifest BackupIntegrityManifest) MigrationPosition() MigrationPosition {
+	return MigrationPosition{LineageID: manifest.MigrationLineageID, Version: manifest.MigrationVersion}
 }
 
 type CapturedBackup struct {

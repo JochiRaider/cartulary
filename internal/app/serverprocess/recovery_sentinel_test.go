@@ -272,7 +272,7 @@ func captureRestoreSourceWithNetworkFlow(t testing.TB, prefix string, prepare fu
 	if err != nil {
 		t.Fatal(err)
 	}
-	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(sourcePool), streaming, catalog, inventories, recoveryExtensionCatalog(t), recoverytest.ProofScratch(t))
+	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(sourcePool), streaming, catalog, inventories, recoveryExtensionCatalog(t), recoverytest.ProofScratch(t), recoverytest.MigrationPosition(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +477,7 @@ func admitProcessRestore(t testing.TB, source sourceBackupFixture, target proces
 	if err != nil {
 		t.Fatal(err)
 	}
-	backups := recovery.NewBackupCatalog(source.SourceStore, source.BackupStorage, recoveryExtensionCatalog(t), catalog)
+	backups := recovery.NewBackupCatalog(source.SourceStore, source.BackupStorage, recoveryExtensionCatalog(t), catalog, recoverytest.MigrationPosition(t))
 	verified, err := backups.RestoreCandidateBackup(ctx, source.AsOf)
 	if err != nil {
 		t.Fatal(err)

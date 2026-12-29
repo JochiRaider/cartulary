@@ -3,6 +3,7 @@ package startup_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -13,9 +14,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/storetest"
 	workbookstartup "github.com/JochiRaider/cartulary/internal/modules/workbook/startup"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
+	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
-func TestWorkbookStartupPreferencesBootstrapAndUpsert(t *testing.T) {
+func TestWorkbookStartupPreferencesBootstrapAndUpdate(t *testing.T) {
 	harness := storetest.StartStore(t, "workbook-startup-prefs")
 	emptyWorkspaces := workbookstartup.NewWorkspaceRegistryFromPublication(nil)
 	var typedNilDB *pgxpool.Pool
@@ -88,20 +90,15 @@ func TestWorkbookStartupPreferencesBootstrapAndUpsert(t *testing.T) {
 	noOpTime := firstTime.Add(time.Hour)
 	changeTime := firstTime.Add(2 * time.Hour)
 
-	if _, err := harness.DB.Exec(ctx, `
-DELETE FROM user_workbook_preferences
- WHERE incident_id = $1
-   AND user_id = $2
-`, result.Incident.ID, actor.ID); err != nil {
-		t.Fatalf("delete bootstrap user workbook preferences: %v", err)
-	}
-	userCreated, err := store.PutUserPreferences(ctx, result.Incident.ID, actor.ID, timelineRef, firstTime)
+	// REQ-01-150: the route replaces only the pointer of the object that
+	// membership creation made, so a first write is an update of that object.
+	userSet, err := store.PutUserPreferences(ctx, result.Incident.ID, actor.ID, timelineRef, firstTime)
 	if err != nil {
-		t.Fatalf("create user workbook preferences: %v", err)
+		t.Fatalf("set user workbook preferences: %v", err)
 	}
-	requireWorkbookSheetRefID(t, userCreated.HomeSheetRef, "cartulary.view.timeline.v2")
-	if !userCreated.CreatedAt.Equal(firstTime) || !userCreated.UpdatedAt.Equal(firstTime) {
-		t.Fatalf("unexpected created user preference timestamps: %#v", userCreated)
+	requireWorkbookSheetRefID(t, userSet.HomeSheetRef, "cartulary.view.timeline.v2")
+	if !userSet.CreatedAt.Equal(userPrefs.CreatedAt) || !userSet.UpdatedAt.Equal(firstTime) {
+		t.Fatalf("a first set must update the bootstrap object: bootstrap=%#v set=%#v", userPrefs, userSet)
 	}
 
 	userNoOp, err := store.PutUserPreferences(ctx, result.Incident.ID, actor.ID, timelineRefReordered, noOpTime)
@@ -121,22 +118,16 @@ DELETE FROM user_workbook_preferences
 		t.Fatalf("effective user update must advance updated_at once: %#v", userChanged)
 	}
 
-	if _, err := harness.DB.Exec(ctx, `
-DELETE FROM incident_workbook_preferences
- WHERE incident_id = $1
-`, result.Incident.ID); err != nil {
-		t.Fatalf("delete bootstrap default workbook preferences: %v", err)
-	}
-	defaultCreated, err := store.PutDefaultPreferences(ctx, result.Incident.ID, actor.ID, timelineRef, firstTime)
+	defaultSet, err := store.PutDefaultPreferences(ctx, result.Incident.ID, actor.ID, timelineRef, firstTime)
 	if err != nil {
-		t.Fatalf("create default workbook preferences: %v", err)
+		t.Fatalf("set default workbook preferences: %v", err)
 	}
-	requireWorkbookSheetRefID(t, defaultCreated.DefaultSheetRef, "cartulary.view.timeline.v2")
-	if defaultCreated.UpdatedByUserID == nil || *defaultCreated.UpdatedByUserID != actor.ID {
-		t.Fatalf("default preference create must attribute admin actor: %#v", defaultCreated)
+	requireWorkbookSheetRefID(t, defaultSet.DefaultSheetRef, "cartulary.view.timeline.v2")
+	if defaultSet.UpdatedByUserID == nil || *defaultSet.UpdatedByUserID != actor.ID {
+		t.Fatalf("default preference set must attribute admin actor: %#v", defaultSet)
 	}
-	if !defaultCreated.CreatedAt.Equal(firstTime) || !defaultCreated.UpdatedAt.Equal(firstTime) {
-		t.Fatalf("unexpected created default preference timestamps: %#v", defaultCreated)
+	if !defaultSet.CreatedAt.Equal(defaultPrefs.CreatedAt) || !defaultSet.UpdatedAt.Equal(firstTime) {
+		t.Fatalf("a first set must update the bootstrap object: bootstrap=%#v set=%#v", defaultPrefs, defaultSet)
 	}
 
 	defaultNoOp, err := store.PutDefaultPreferences(ctx, result.Incident.ID, secondActor.ID, timelineRefReordered, noOpTime)
@@ -154,6 +145,66 @@ DELETE FROM incident_workbook_preferences
 	requireWorkbookSheetRefID(t, defaultChanged.DefaultSheetRef, "cartulary.view.hosts.v1")
 	if !defaultChanged.UpdatedAt.Equal(changeTime) || defaultChanged.UpdatedByUserID == nil || *defaultChanged.UpdatedByUserID != secondActor.ID {
 		t.Fatalf("effective default update must advance timestamp and actor once: %#v", defaultChanged)
+	}
+
+	// A missing object is a broken invariant: no read answers for it and no
+	// write creates it.
+	for _, object := range []struct {
+		name   string
+		remove string
+		count  string
+		args   []any
+		read   func() error
+		write  func() error
+	}{
+		{
+			name:   "incident",
+			remove: `DELETE FROM incident_workbook_preferences WHERE incident_id = $1`,
+			count:  `SELECT COUNT(*) FROM incident_workbook_preferences WHERE incident_id = $1`,
+			args:   []any{result.Incident.ID},
+			read: func() error {
+				_, err := store.GetDefaultPreferences(ctx, result.Incident.ID)
+				return err
+			},
+			write: func() error {
+				_, err := store.PutDefaultPreferences(ctx, result.Incident.ID, actor.ID, timelineRef, changeTime)
+				return err
+			},
+		},
+		{
+			name:   "member",
+			remove: `DELETE FROM user_workbook_preferences WHERE incident_id = $1 AND user_id = $2`,
+			count:  `SELECT COUNT(*) FROM user_workbook_preferences WHERE incident_id = $1 AND user_id = $2`,
+			args:   []any{result.Incident.ID, actor.ID},
+			read: func() error {
+				_, err := store.GetUserPreferences(ctx, result.Incident.ID, actor.ID)
+				return err
+			},
+			write: func() error {
+				_, err := store.PutUserPreferences(ctx, result.Incident.ID, actor.ID, timelineRef, changeTime)
+				return err
+			},
+		},
+	} {
+		t.Run("missing object/"+object.name, func(t *testing.T) {
+			if _, err := harness.DB.Exec(ctx, object.remove, object.args...); err != nil {
+				t.Fatalf("remove the object: %v", err)
+			}
+			if err := object.read(); !errors.Is(err, workbookstartup.ErrPreferenceObjectMissing) {
+				t.Fatalf("read of a missing object: got %v, want ErrPreferenceObjectMissing", err)
+			}
+			if err := object.write(); !errors.Is(err, workbookstartup.ErrPreferenceObjectMissing) {
+				t.Fatalf("write to a missing object: got %v, want ErrPreferenceObjectMissing", err)
+			}
+			if got := storetest.QueryCount(t, harness.DB, object.count, object.args...); got != 0 {
+				t.Fatalf("a write created the missing object: %d row(s)", got)
+			}
+			// The incident's object goes first, while the member's is still
+			// stored, so startup fails for each object alone.
+			if _, err := store.Resolve(ctx, result.Incident.ID, actor.ID, "admin", nil, changeTime); !errors.Is(err, workbookstartup.ErrPreferenceObjectMissing) {
+				t.Fatalf("startup with a missing object: got %v, want ErrPreferenceObjectMissing", err)
+			}
+		})
 	}
 }
 
@@ -232,7 +283,10 @@ func TestExtensionWorkspaceStartupRoundTripAndClaimLossFallback(t *testing.T) {
 		t.Fatalf("claim-loss clear did not persist: %s", persisted.HomeSheetRef)
 	}
 
+	// Startup is a member's route, so the caller that triggers the repair is
+	// a member with its own preference object.
 	caller := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "workbook-startup-extension-caller@example.test", DisplayName: "Workbook Startup Extension Caller"})
+	storesupport.CreateMembershipInStore(t, harness.DB, actor, result.Incident.ID, caller, "txn-workbook-startup-extension-caller", "admin")
 	defaultSetAt := now.Add(3 * time.Minute)
 	if _, err := claimedStore.PutDefaultPreferences(context.Background(), result.Incident.ID, actor.ID, extensionRef, defaultSetAt); err != nil {
 		t.Fatalf("persist extension workspace default pointer: %v", err)

@@ -2,7 +2,7 @@
   "schema_id": "cartulary.recovery_generation_registry.v1",
   "generations": [
     {
-      "generation_id": "recovery.revision_history_order.v5",
+      "generation_id": "recovery.migration_position.v6",
       "catalog": {
         "artifact_path": "fixtures/recovery-state-catalog.v3.json",
         "schema_id": "cartulary.recovery_state_catalog.v3",
@@ -16,7 +16,7 @@
       "codec_registry": {
         "schema_ids": [
           "cartulary.backup_artifact_envelope.v3",
-          "cartulary.backup_integrity_manifest.v4",
+          "cartulary.backup_integrity_manifest.v5",
           "cartulary.extension_postgres_binding_proof.v1",
           "cartulary.graph_projection_restore_implementation_binding.v9",
           "cartulary.graph_projection_restore_source_registry.v6",
@@ -26,7 +26,7 @@
           "cartulary.postgres_snapshot_artifact.v3",
           "cartulary.postgres_snapshot_unit.v1"
         ],
-        "digest_sha256": "83ceb6d3a7011f4fda0562d503f78305fa432834a70b425098217c17a518dbbd"
+        "digest_sha256": "b8f2d8ee91f2d8de070161bf8273efbccd1fc8b32d3ff4109a4f6fabc4a329b3"
       },
       "graph": {
         "algorithm_id": "graphprojection.restore_rebuild.v5",

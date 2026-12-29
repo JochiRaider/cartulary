@@ -111,7 +111,7 @@ func (runtime *Runtime) CaptureCurrent(t testing.TB, source *ServerHarness) *Cur
 	if err != nil {
 		t.Fatal(err)
 	}
-	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(sourcePool), streaming, state, inventory, extensions, recoverytest.ProofScratch(t))
+	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(sourcePool), streaming, state, inventory, extensions, recoverytest.ProofScratch(t), recoverytest.MigrationPosition(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func (capture *CurrentCapture) RestoreServer(t testing.TB, options ServerOptions
 		params := CurrentRestoreParams{
 			Source: capture.sourcePool, Target: target,
 			Runner:  recovery.NewRestoreRunner(capture.extensions, capture.state),
-			Catalog: recovery.NewBackupCatalog(capture.store, capture.storage, capture.extensions, capture.state),
+			Catalog: recovery.NewBackupCatalog(capture.store, capture.storage, capture.extensions, capture.state, recoverytest.MigrationPosition(t)),
 			Backup:  capture.backup, Key: capture.key, Bindings: bindings,
 		}
 		selected.Database, selected.ObjectStore, selected.Env, selected.loaded = targetDB, targetObjects, env, &loaded

@@ -144,6 +144,34 @@
       "reuse_exception": "whole_repository"
     },
     {
+      "row_id": "module.recovery.integration.a_retained_backup_set_at_another_migration_posit_5551565132",
+      "owner_id": "module.recovery",
+      "family_id": "module.recovery.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.recovery.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/recovery",
+        "tests": [
+          "TestCatalogSelectsOnlyBackupsAtTheReleaseMigrationPosition_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "estimated_work_ms": 6000,
+      "runtime_profile_id": "default",
+      "resource_profile_id": "postgres_heavy",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.recovery.integration.attack_production_recovery",
       "owner_id": "module.recovery",
       "family_id": "module.recovery.integration",
@@ -1073,6 +1101,33 @@
           "TestEvidenceArtifactUsesPrivatePermissions_Unit",
           "TestEvidenceLocationRejectsNestedExecutionSegments_Unit",
           "TestTargetFixtureCopiesCallerEnvironment_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.recovery.unit.a_restore_target_at_another_migration_position_t_c6db6b1355",
+      "owner_id": "module.recovery",
+      "family_id": "module.recovery.unit",
+      "collaborator_ids": [
+        "platform.postgres"
+      ],
+      "verification_ids": [
+        "module.recovery.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/recovery/application",
+        "tests": [
+          "TestRestoreTargetIsHeldToTheReleaseMigrationPosition_Unit"
         ]
       },
       "evidence_class": "unit",

@@ -17,6 +17,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/crossownertransaction"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
+	incidentstoretest "github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
@@ -47,10 +48,6 @@ func AssertIndicatorLinkReplayAdmission(t *testing.T, store *store, incidentID, 
 	reader := authn.NewStore(store.pool)
 	original, err := reader.GetRouteIdempotency(ctx, key)
 	if err != nil {
-		t.Fatal(err)
-	}
-	var membership string
-	if err := store.pool.QueryRow(ctx, "SELECT row_to_json(m)::text FROM incident_memberships m WHERE incident_id=$1 AND user_id=$2", incidentID, actorID).Scan(&membership); err != nil {
 		t.Fatal(err)
 	}
 	target, err := indicatorIDFromLinkPayload(expected)
@@ -124,7 +121,10 @@ func AssertIndicatorLinkReplayAdmission(t *testing.T, store *store, incidentID, 
 					if changed {
 						switch tc.change {
 						case "membership":
-							exec("INSERT INTO incident_memberships SELECT * FROM json_populate_record(NULL::incident_memberships,$1::json)", membership)
+							// The actor's preference object outlives the removal.
+							if err := incidentstoretest.RestoreMembership(ctx, store.pool, incidentID, actorID, "admin", actorID); err != nil {
+								t.Fatal(err)
+							}
 						case "role":
 							exec("UPDATE incident_memberships SET role='admin' WHERE incident_id=$1 AND user_id=$2", incidentID, actorID)
 						case "closure":
