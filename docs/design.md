@@ -439,6 +439,29 @@ Version 0.19.1 adds the names of the owner's deck icon list to the suggestions
 of the drawer's Mermaid text field (§13.2), under the Appendix J record "Report
 builder authoring libraries AL-4a". It changes no other sentence, token or
 fixture.
+Version 0.20.0 adopts Network Flow graph drawing unit GD-2 under the Appendix J
+record "Network Flow graph drawing GD-1 and GD-2". The Graph view of Network
+Analysis shows an accepted result as a drawing or as its lists, chosen by two
+tabs. Eleven paragraphs and one table give the drawing's marks, their sizes by
+the number of lines, its labels, selection, faint lines, keys, motion, states
+and colors (§13.1). Five contrast pairs are added (§14.3) and five acceptance
+criteria (§18.3). It adds no token, component variant or fixture, and no member
+of `contracts/design/presentation.v2.json` changes with it.
+Version 0.23.0 adopts Network Flow graph drawing unit GD-4 under the Appendix
+J record "Network Flow graph drawing GD-4". In the drawing of the Graph view a
+label offered in descending flow count is drawn only where it also covers no
+part of a vertex whose flow count is at least its own vertex's (§13.1), and
+`D-AC-113` names the rule (§18.3). It adds no token, component variant,
+fixture or acceptance criterion, and no member of
+`contracts/design/presentation.v2.json` changes with it.
+Version 0.25.0 adopts Network Flow graph drawing unit GD-5 under the Appendix
+J record "Network Flow graph drawing GD-5". In the Graph view of Network
+Analysis the query controls are collapsed at every size to one row with their
+command, the Graph view and the saved result viewer fill the work area without
+scrolling it, and the viewer lays its list of saved graphs, its result and its
+contributor drawer side by side (§13.1). One acceptance criterion is added
+(§18.3). It adds no token, component variant or fixture, and no member of
+`contracts/design/presentation.v2.json` changes with it.
 Version 0.25.1 measures the contrast of a slide text color against the fill
 the text is drawn on (§13.2), under the Appendix J record "Report builder
 authoring libraries AL-6". It changes no other sentence, token or fixture.
@@ -3113,6 +3136,147 @@ Design contract. Graph count labels MUST distinguish query-wide totals and verte
 
 Design contract. Graph drawer focus return MUST resolve the selected semantic control in the current presentation. If it is absent, focus returns to visible object-page navigation, then temporal navigation, then the graph region, then the existing workspace fallback. Explicit Reveal navigates to and focuses the selected semantic control. Newer interaction, result replacement, subview departure, and authority loss invalidate obsolete focus intentions. Bucket/page changes and selection clearing use concise polite announcements; inactive exploration emits no active announcement.
 
+External dependency. Network Flow Activity NF-REQ-054h owns which objects
+a graph drawing holds, what a line stands for, selection from a mark, the
+cases in which no drawing is shown, and the rule that positions are never
+stored. The paragraphs below give the drawing's appearance and
+interaction.
+
+Design contract. The Graph view MUST show one presentation of an accepted
+result at a time, chosen by a tablist of two tabs of the §12.1 Tab family,
+`Drawing` and `Lists`, in that order. `Lists` holds the Vertices and Edges
+lists. Both tabs stay enabled while a result is shown. The two
+presentations fill the same region beside the contributor drawer, so that
+choosing a tab moves no surrounding control, and the saved result viewer
+has the same two tabs.
+
+Design contract. In the Graph view the query controls MUST be collapsed at
+every size to one row that names the applied query, with its graph scope
+and aggregation, and offers one command to open them. Opened, they overlay
+the work area and take none of its block size; applying or closing them
+returns focus to their command. The Graph view MUST fill the work area, and
+the work area MUST NOT scroll: the presentations' region takes the block
+size that the rows above it leave, and neither it nor the open contributor
+drawer extends below the work area. A presentation or a drawer whose
+content needs more block size than it has scrolls inside itself.
+
+Design contract. The saved result viewer MUST arrange a saved result as the
+Graph view arranges an accepted one. The list of saved graphs, the result
+and the open contributor drawer lie side by side in that order, and the
+result's two presentations fill one region. The viewer MUST fill the work
+area, and the work area MUST NOT scroll: the region takes the block size
+that the result's rows above it leave, and neither the list, the region nor
+the open drawer extends below the work area. A list, a presentation or a
+drawer whose content needs more block size than it has scrolls inside
+itself.
+
+Design contract. The drawing's surface is `{colors.surface-1}`. A vertex is
+a filled circle in `{colors.ink-muted}`. Its diameter is a least diameter
+plus a span times the square root of its flow count over the greatest flow
+count in the result, so that its area follows the count. In a temporal
+result that count is the query-wide count, and a vertex keeps its size
+from bucket to bucket. A line is drawn in `{colors.ink-subtle}`. Its width
+is a least width plus a span times the square root of its row count over
+the greatest row count among the lines of every bucket of the result. The
+table gives the least values, the spans and a line's opacity by the number
+of lines in the drawing. A result takes the second row when its drawing,
+or the drawing of any one of its buckets, holds more than 1,000 lines, and
+then takes it in every bucket. Zooming changes no row and no figure. A
+line of `client → server` or `source → destination` edges ends in an
+arrowhead at its second endpoint. A line of unknown direction has no
+arrowhead at either end. Lines between the same two vertices follow
+separate curved paths, so that none covers another, and a line whose two
+endpoints are one vertex is a loop at that vertex.
+
+| Lines in the drawing | Vertex diameter, least and span | Line width, least and span | Line opacity |
+| --- | --- | --- | --- |
+| At most 1,000 | 6 CSS px and 22 CSS px | 1 CSS px and 5 CSS px | 1 |
+| More than 1,000 | 3 CSS px and 19 CSS px | 1 CSS px and 2 CSS px | 0.25 |
+
+Design contract. A vertex's label is its endpoint address in
+`{typography.metadata}` and `{colors.ink}` on a backdrop of
+`{colors.surface-1}`. Labels are drawn for the selected vertex, for the
+two endpoints of the selected line, for the vertex under the pointer, and
+then for other vertices in descending flow count, each only where it
+covers no label already drawn and no part of a vertex whose flow count is
+at least its own vertex's. A label covers no part of its own vertex or of
+the selected vertex's ring. Every vertex's address is in `Lists`.
+
+Design contract. A press on a vertex or on a line that stands for one edge
+selects it as its Select control in `Lists` does, and the selection shows
+in both presentations. The selected vertex is drawn in `{colors.ink}` with
+a ring of `{colors.ink}` 2 CSS px wide at a 2 CSS px gap. The selected
+line is drawn in `{colors.ink}`, 2 CSS px wider. The marks joined to the
+selection keep their color and size: for a vertex, its lines and the
+vertices at their other ends; for a line, its two endpoints. Every other
+mark is drawn in `{colors.ink-tertiary}` at the least diameter or width,
+beneath the others. The mark under the pointer is drawn in `{colors.ink}`, and for a
+line the labels of its two endpoints are drawn. A mark's hit area extends
+4 CSS px beyond its drawn edge. A mark is not a control: the Select
+control in `Lists` provides the same function and meets the target size of
+§8.3A.
+
+Design contract. A line painted at the table's opacity of 0.25 is a faint
+line, and its arrowhead has the same opacity. Faint lines that cross add
+up, so that the drawing shows where lines gather. Every other mark is
+opaque. Under the table's second row a line is painted at full opacity
+while it is selected, while it is under the pointer, and while it is
+joined to the selection; every other line stays faint. A faint line is not a state marker and
+has no pair in §14.3: one faint line is not required to be told from the
+surface. What it stands for MUST stay reachable at full strength: pointing
+at the line or selecting either of its endpoints paints it at full
+opacity, and `Lists` holds its edges.
+
+Design contract. A press on a line that stands for several edges opens the
+adjacent drawer on a list of those edges. The drawer's heading names the
+line's two endpoints and its direction, and each row gives an edge's
+semantic label and flow count with a Select control. While that list is
+open no object is selected and the line is drawn as selected. Selecting a
+row shows that edge's contributors in the same drawer.
+
+Design contract. The drawing's region is one tab stop with the accessible
+name `Graph drawing`. Its description states the number of vertices and of
+edges drawn, the selected object by its semantic label when one is
+selected, and that `Lists` holds the same objects. Inside the region the
+arrow keys move the view by one eighth of the region's size in that
+direction, `+` and `-` zoom about the region's center by a factor of 1.5,
+and `0` fits every mark in the region; the region handles no other key.
+Dragging the surface moves the view, and the wheel zooms about the
+pointer. A `Fit` button precedes the region in focus order. When the
+selected mark lies outside the shown part of the drawing, the drawer
+states that the selected object is outside the view and exposes `Center
+selected object`. Vertices are not moved by dragging, and the view does
+not rotate. While `Drawing` is shown, the drawing's region is the selected
+semantic control of this subsection's drawer focus return.
+
+Design contract. While positions are computed, the `Drawing` panel shows a
+static pending marker with the text `Arranging N vertices`, where `N` is
+their number. Outside reduced-motion mode the drawing MAY show positions
+as they are computed. Omission behavior: the drawing appears when
+arranging ends. A view change started by a key or a command completes
+within `{motion.duration-normal}`. In reduced-motion mode the drawing MUST
+appear once, with its final positions, and a view change MUST complete
+within `{motion.duration-reduced-max}`.
+
+Design contract. The drawing takes the Graph view's loading, stale, failed
+and empty states and shows none of its own for them; an empty object set
+shows the Graph view's empty state and no canvas. In each case in which
+the owner shows no drawing, the `Drawing` panel shows one
+`banner_inline.info` message in the drawing's place, `Lists` is the
+presentation shown first, and the `Drawing` tab stays enabled. The
+messages are `This browser cannot draw the graph. Lists shows the same
+result.`; `The drawing stopped. Lists shows the same result.` with the
+command `Draw again`; and `This result has N vertices and M edges. A
+drawing holds at most 5,000 vertices and 10,000 edges. Lists shows the
+whole result.`
+
+Design contract. Every color the drawing paints is one of
+`{colors.surface-1}`, `{colors.ink}`, `{colors.ink-muted}`,
+`{colors.ink-subtle}` and `{colors.ink-tertiary}`, with
+`{components.focus-ring.border}` for the region's focus. Each is painted
+at full opacity, but for a faint line. The drawing MUST NOT color a mark
+by protocol, port, table, direction or count.
+
 Non-goal. This subsection does not define Network Flow route behavior, WebSocket payloads, table lifecycle, authorization, graph algorithms, fixture conformance, adoption status, storage behavior, or public wire shapes. Product conformance remains owned by Core owner documents and any adopted Network Flow owner document, not by design-direction evidence.
 
 ### 13.2 Report builder extension workspace direction
@@ -3278,6 +3442,11 @@ Design contract. Required foreground/background pairings are closed to this matr
 | `cp.body.surface4` | `{colors.ink}` | `{colors.surface-4}` | Pressed | 4.5:1 | Normal | None | Neutral control text when pressed | None; computed from tokens under `D-AC-087` |
 | `cp.destructive.surface2` | `{colors.semantic-destructive}` | `{colors.surface-2}` | Hover | 4.5:1 | Normal | None | Destructive action label on hover | None; computed from tokens under `D-AC-087` |
 | `cp.destructive.pressed` | `{colors.on-accent}` | `{colors.semantic-destructive}` | Pressed | 4.5:1 | Normal | None | Destructive action label when pressed | None; computed from tokens under `D-AC-087` |
+| `cp.graph-vertex.surface1` | `{colors.ink-muted}` | `{colors.surface-1}` | Mark | 3:1 | Non-text | None | Graph drawing vertex | None; computed from tokens under `D-AC-109` |
+| `cp.graph-line.surface1` | `{colors.ink-subtle}` | `{colors.surface-1}` | Mark | 3:1 | Non-text | None | Graph drawing line and arrowhead at full opacity | None; computed from tokens under `D-AC-109` |
+| `cp.graph-muted.surface1` | `{colors.ink-tertiary}` | `{colors.surface-1}` | Mark outside the selection | 3:1 | Non-text | None | Graph drawing vertex, and line at full opacity, not joined to the selection | None; computed from tokens under `D-AC-109` |
+| `cp.graph-selected.surface1` | `{colors.ink}` | `{colors.surface-1}` | Selected or pointed-at mark | 3:1 | Non-text | None | Graph drawing selected vertex, its ring, the selected line and the mark under the pointer | None; computed from tokens under `D-AC-109` |
+| `cp.graph-label.surface1` | `{colors.ink}` | `{colors.surface-1}` | Text | 4.5:1 | Normal | None | Graph drawing label on its backdrop | None; computed from tokens under `D-AC-109` |
 
 Design contract. Alpha colors MUST be composited against the declared background before contrast calculation. Disabled states that communicate information MUST meet the declared text or non-text target for that state. Focus indicators MUST be evaluated against adjacent colors, not only against the main background.
 
@@ -3565,6 +3734,12 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-026` | §§7.1–7.5, 15.2A | Workbench fixture review | Footer bands, single dock, exact boundary tiers and each named state variant satisfy Core 04 AC-593. | Independent sidebars, clipped save state, hidden query scope or stale geometry. |
 | `D-AC-027` | §§8.3A, 8.5 | Keyboard/accessibility review | Commands borrowing, one-layer Escape and overlay/adjacent focus satisfy Core 04 AC-573–576. | Draft submission/discard on opening, stale retargeting or cascading Escape. |
 | `D-AC-090` | §13.1 | Responsive geometry test | At every supported size the Network Analysis rows view shows its header row and at least three data rows at `{density.default-mode}` when the table has them; with less block size the query controls collapse to one row that names the applied query. | Fewer than three data rows shown while the table has them, or query controls that take the grid's block size when opened. |
+| `D-AC-109` | §13.1 and §14.3 | Token and contrast test | Every color the graph drawing paints is one of the tokens §13.1 names, at full opacity but for a faint line at 0.25; no default color of the drawing library is painted; and each `cp.graph-*` pair meets its ratio. | A painted color outside the named tokens, a third opacity, a mark colored by protocol, port, table, direction or count, or a pair below its ratio. |
+| `D-AC-110` | §13.1 | Interaction test | With `Drawing` shown, the region is one tab stop; moving the view, zooming, fitting and centering the selected object each have the keyboard path §13.1 names; a selection made in `Lists` is drawn selected, and a mark selected by pointer is the pressed Select control in `Lists`. | A pointer action with no keyboard path, a second tab stop inside the region, or a selection shown in one presentation only. |
+| `D-AC-111` | §13.1 | State test | A selected mark differs from the resting mark by a cue other than color; a mark not joined to the selection is drawn at the least diameter or width; a line of unknown direction has no arrowhead; a several-edge line opens its list of edges; each case with no drawing shows its message and leaves `Lists` working. | A state told by color alone, an arrowhead on a line of unknown direction, or a missing drawing with no message. |
+| `D-AC-112` | §13.1 and §6.3 | Reduced-motion test | In reduced-motion mode the drawing appears once with its final positions and no view change outlasts `{motion.duration-reduced-max}`; in every mode the pending state is a static marker with text. | Marks that move while arranging in reduced-motion mode, or a spinner as the only pending cue. |
+| `D-AC-113` | §13.1 | Large-drawing test | A result whose drawing holds 1,000 lines takes the first row of the §13.1 table, and one whose drawing holds 1,001 takes the second, in every bucket and at every zoom. Under the second row a line that is selected, under the pointer or joined to the selection is at full opacity and every other line is faint. A label covers no part of the selected vertex's ring. A label drawn in descending flow count covers no part of a vertex whose flow count is at least its own vertex's. | Sizes or an opacity that change between buckets or with zoom, a faint line that is selected, pointed at or joined to the selection, a label over the ring, or a label drawn in descending flow count over a vertex whose flow count is at least its own vertex's. |
+| `D-AC-117` | §13.1 | Responsive geometry test | At every supported size the Graph view's query controls are one row with their command, and opening them changes no box below that row. With a result shown and the contributor drawer open, the work area does not scroll, and the presentations' region and the drawer end inside it, in the Graph view and in the saved result viewer. In the viewer the list of saved graphs, the result and the drawer lie side by side. | Query controls shown open in the Graph view without their command, a work area that scrolls, a region, a drawer or a list of saved graphs that extends below the work area, or a viewer's drawer laid below its result. |
 | `D-AC-099` | §7.1 | Text-spacing geometry test | With enlarged text spacing at each band's least width, no control of the View bar lies over another and the parts give way in the stated order. | An overlap, or the actions control cut. |
 
 ### 18.4 State and interaction criteria

@@ -1,7 +1,7 @@
 ---
 title: Network Flow Activity NLSpec
 status: adopted/current
-document_version: 11.3.0
+document_version: 11.4.0
 contract_major: 11
 profile_id: network_flow_activity
 document_class: nlspec
@@ -9,7 +9,23 @@ document_class: nlspec
 
 ## 1. Status, scope, authority, and extension profile
 
-Version `11.3.0` is adopted/current. The maintainer adopted it on 2026-12-13
+Version `11.4.0` is adopted/current. The maintainer adopted it on 2026-12-27
+with the answer "Adopt both", given to the question whether to adopt units GD-1
+and GD-2 of the Network Flow graph drawing plan. The Graph panel presents one
+accepted graph result in two presentations, its object lists and a graph
+drawing (§7.5, NF-REQ-054h). The drawing holds exactly the objects the lists
+present, the lists stay complete without it, and layout positions are never
+stored, sent or used as identity. Table 1-A gains a minor-version class for a
+new presentation of an existing result. Table 4-A gains a scope row, the Graph
+panel row of Table 7-A names the two presentations, NF-REQ-054d gains one
+sentence, the mounted bound of NF-REQ-199 and NF-AC-120 names the elements of
+the object lists, and NF-AC-131 is added. NF-REQ-181 names this document
+version. Contract major 11, state 7, configuration major 2, every route, wire
+contract, schema identifier, row object, digest, limit, Network Flow error code
+and closed wire token, and every earlier requirement and acceptance-criterion
+identifier, are unchanged.
+
+Version `11.3.0` was adopted on 2026-12-13
 with the answer "Confirm and adopt", when Core 01 REQ-01-716 gave every public
 JSON request body an encoded byte bound. A Network Flow request body is at most
 8,388,608 encoded bytes (Table 20-B). The bound is met before strict JSON
@@ -194,6 +210,7 @@ Network Flow MUST NOT define or emit profile-local contract-discovery metadata. 
 | Editorial correction that changes no observable behavior | Increment patch version only. |
 | New immutable source profile advertised through discovery | Increment minor version. |
 | New workspace entry behavior that adds no route, request member, response member, error code, closed wire token, persisted resource, or state, and changes no existing default | Increment minor version. |
+| New presentation of an existing result in the workspace, including which presentation is shown first, that adds no route, request member, response member, error code, closed wire token, persisted resource, or state, and changes no default of a request, response, limit, or stored resource | Increment minor version. |
 | New additive capability | Requires a later adopted Extensions capability contract and the version action that contract assigns; contract major `11` advertises none. |
 | New public route, request member, response member, error code, or closed token not explicitly reserved as additive | Increment contract major and affected schema IDs. |
 | Changed durable storage form of retained state, with a new logical row contract version, that every read rebuilds into unchanged routes, wire members, schemas, persisted resources, identifiers, digests, error codes and closed tokens | Increment minor version. |
@@ -310,6 +327,7 @@ The implementation MUST enforce the scope and omission behavior in Table 4-A.
 | Time-bucketed graph output | Current. | NF-REQ-188–191 define UTC-epoch buckets, temporal identity and result metadata. |
 | Binding list/read routes | Out of scope in v1. | Bindings are observable through the link-route response and created/reused audit events only. A later revision MAY add read routes. Omission behavior: v1 exposes no binding list, get, search, or indicator-centric binding route. |
 | Workspace entry seed | Current. NF-REQ-054g admits one entry target, `network_flow.endpoint_ip`, handed over by a Core record-context entry. | Any other target, an invalid value, or a workspace with no active table gives an unseeded load. No deep link, URL parameter, stored state, or server resource carries a seed. |
+| Graph drawing | Current. NF-REQ-054h defines a drawing of an accepted graph result as a second presentation beside the object lists. | Where NF-REQ-054h shows no drawing, the object lists are the complete presentation. Positions are never stored or sent, and no image export exists. |
 
 ## 5. Common public boundary, JSON admission, envelopes, and idempotency
 
@@ -773,7 +791,7 @@ The `Network Analysis` workspace MUST contain the regions in Table 7-A.
 | Flow table grid | Displays accepted rows for the active table using `field_key`-bound columns. |
 | Diagnostics summary | Displays accepted-row count, rejected-row count, mapping profile, parser profile, diagnostics truncation state, and source filename display value. |
 | Filter selector | Displays table scope, time filters, endpoint filters, protocol/counter filters, and advanced field filters. In graph mode, table-selection controls are mandatory. |
-| Graph panel | Displays the derived graph for the current `network_flow_graph_query`. It is unavailable until at least one active table exists. |
+| Graph panel | Displays the derived graph for the current `network_flow_graph_query` in the two presentations of NF-REQ-054h: the object lists and the graph drawing. It is unavailable until at least one active table exists. |
 | Contributing rows drawer | Displays graph vertex or edge contributors grouped by table when the user pivots from graph to rows. |
 | Seeded flow results | Displays the accepted rows that match an entry seed across the seeded table scope, grouped by table, under NF-REQ-054g. Absent when no seed is applied. |
 | Indicator-link affordance | Starts explicit linking from selected endpoint, row value, graph vertex, or graph edge. |
@@ -874,9 +892,12 @@ ranges and copy canonical semantic scalar values. Omission behavior: an
 authorized user who does not make a selection performs no copy action and no
 selection state is retained. The workspace MUST NOT expose
 editor, paste, fill, draft/create, row-reorder, bulk-selection, local
-authoritative filtering/sorting, or client aggregation behavior. Graph
-visualization remains Network Flow-owned and MUST NOT be compiled through the
-grid adapter; only contributor rows and seeded flow results use grid grouping.
+authoritative filtering/sorting, or client aggregation behavior.
+Graph visualization remains Network Flow-owned and MUST NOT be compiled
+through the grid adapter; only contributor rows and seeded flow results
+use grid grouping. NF-REQ-054h governs the graph drawing and the one
+figure it derives for a line, which is not client aggregation of grid
+rows.
 
 **NF-REQ-054e**
 Column visibility, order, and width are session-memory state keyed by extension
@@ -941,6 +962,84 @@ fact: it is not a wire schema, it is not listed in the contract index, and it
 is not a fact of the Extensions owner fragment, so the descriptor and binding
 digests do not change. The Core record-context generator reads it to admit a
 registry row.
+
+### 7.5 Graph drawing
+
+**NF-REQ-054h**
+The Graph panel presents one accepted graph result in two presentations.
+The object lists are the paged lists of its vertices and edges. The graph
+drawing shows, on one canvas, a shape for each vertex and a line for each
+group of edges defined below. Both presentations follow the same result
+under NF-REQ-054a, NF-REQ-170, NF-REQ-199 and NF-REQ-208, and the saved
+result viewer of NF-REQ-170e offers both. The panel shows one presentation
+at a time: the drawing first when this requirement shows one, otherwise
+the object lists. The chosen presentation is session memory. It MUST NOT
+be stored in table metadata, a saved graph view, browser storage, or a
+server resource, and it does not survive a browser reload.
+
+The object lists are complete without the drawing. Every vertex, every
+edge and every action on them MUST remain reachable through the object
+lists whether or not a drawing is shown, and every action the drawing
+offers by pointer MUST have a keyboard path. Selecting an object by
+keyboard is through the object lists.
+
+The drawing MUST hold exactly the vertices and edges that the object lists
+present, over all their pages, for the same result and, in temporal mode,
+the same selected bucket. It MUST NOT omit an object, add one, or present
+a part of a result.
+
+A line stands for the edges in the drawing that share `direction_kind`,
+`src_endpoint_id` and `dst_endpoint_id` (Table 14-F); for `unknown` edges
+the two endpoints match in either order. Each edge belongs to exactly one
+line. A line of `client_to_server` or `source_to_destination` edges is
+directed from the first endpoint to the second. A line of `unknown` edges
+is undirected and MUST NOT be drawn as bidirectional (NF-REQ-135). The
+browser derives one figure for a line, its row count: the sum of
+`flow_row_count` over the edges the line stands for. The row count is
+presentation of the one accepted result. It MUST NOT be sent in a request,
+stored, or used as identity, filter, or sort input, and the browser MUST
+NOT derive any other figure for a vertex, an edge or a line. The drawing
+sizes and paints its marks from the counts of the result, the greatest of
+them and the number of its lines; none of these is sent or stored.
+
+A press on a vertex's shape is the vertex selection of NF-REQ-168. A press
+on a line that stands for one edge is the edge selection of NF-REQ-169. A
+press on a line that stands for several edges MUST list those edges, each
+with its semantic label and its own `flow_row_count`, and choosing one of
+them is the edge selection of NF-REQ-169. A line is not a graph selector
+and MUST NOT appear in a request. A selection made in either presentation
+is the selection of both.
+
+Layout positions are computed in the browser for an accepted result and
+are presentation state only. They MUST NOT be used as identity
+(NF-REQ-052), MUST NOT be stored in table metadata, a saved graph view,
+browser storage, or a server resource (NF-REQ-068), and MUST NOT appear in
+a request or a digest (NF-REQ-047b). The layout MUST NOT use a random
+source, so that one result arranges the same way each time in one browser.
+In temporal mode one layout MUST serve every bucket of the result, so that
+a vertex keeps its position from bucket to bucket. Positions are kept
+while the accepted result they were computed for remains the panel's
+result, including across the Saved/Explore switch of NF-REQ-199 and the
+refresh and polling of NF-REQ-208, and are discarded when that result is
+replaced or cleared. Computing positions is local presentation work and
+MUST NOT change the Table 7-B token.
+
+A shape or a line on the canvas is not a mounted element. The bounds of
+NF-REQ-170e and NF-REQ-199 govern the elements of the object lists. For an
+object set with no vertex the panel shows that set's empty state and no
+canvas. Otherwise the drawing is withheld in exactly the three cases
+below. In each the panel MUST state the reason in the drawing's place,
+MUST NOT draw a part of the result, and MUST keep the object lists
+working.
+
+| Case | Statement |
+| --- | --- |
+| The browser supplies no graphics context the drawing can use. | That this browser cannot draw the graph. |
+| The graphics context is lost and is not restored. | That the drawing stopped, with a command that draws it again. |
+| The accepted result holds more than 5,000 vertices or more than 10,000 edges. | The result's vertex and edge counts and the two bounds. |
+
+The drawing adds no route, request or response member, error code, or
+Table 7-B token, and issues no request of its own.
 
 ## 8. Table-tab lifecycle and table registry
 
@@ -4095,7 +4194,7 @@ require one row, selector, or fixture annotation per criterion.
 | `NF-AC-117` | Failed refresh preserves the prior selected result, while initial failure produces `network_flow_graph_view_not_materialized`. |
 | `NF-AC-118` | Table rename preserves saved results; table soft delete preserves historical selected results and frozen consumer inputs while ordinary table queries remain active-only. |
 | `NF-AC-119` | Graph v2 retry and Recovery reproduce exact result, vertex, edge, and digest identities. |
-| `NF-AC-120` | The graph workspace is accessible, role-aware, stale-response safe, and mounts no more than 500 vertices and 1,000 edges at once. Exploration preserves semantic selection across pages, Reveal avoids contributor refetch, Close/Escape restore semantic focus, and Saved/Explore and metadata refresh preserve valid context under NF-REQ-199. |
+| `NF-AC-120` | The graph workspace is accessible, role-aware, stale-response safe, and mounts no more than 500 vertex elements and 1,000 edge elements in its object lists at once. Exploration preserves semantic selection across pages, Reveal avoids contributor refetch, Close/Escape restore semantic focus, and Saved/Explore and metadata refresh preserve valid context under NF-REQ-199. |
 | `NF-AC-121` | Every retained Network Flow family mutation and Incident Bundle publication serialize on the same incident boundary; export captures one consistent snapshot including active and soft-deleted state; unsupported destinations reject before publication. |
 | `NF-AC-122` | Both successor profiles bind closed endpoint derivations by ordinal; orientation columns cannot be ignored, while blank and partial roles remain accepted. Unsupported/conflicting roles produce correctly attributed bounded diagnostics. Unrelated invalid or oversized cells do not suppress valid role-conflict diagnostics; preview and both apply passes agree on ordered diagnostic IDs and count each rejected observation once. Independent known-answer vectors establish diagnostic-ID v2, and current admission rejects v1 IDs. |
 | `NF-AC-123` | Preview and both apply passes produce identical neutral endpoints, direction and evidence before digests. IPv4/IPv6, null ports and identical tuples follow canonical ordering; export reversal preserves tuple associations and conversation totals. |
@@ -4105,6 +4204,7 @@ require one row, selector, or fixture annotation per criterion.
 | `NF-AC-127` | The independently calculated Cisco corpus preserves all 4,500 observations, 3,903,637,992 bytes and 4,412,353 packets across overlapping imports. The original 1,200-row source keeps exact bytes and has a successor expectation revision with 875 semantic edges. |
 | `NF-AC-128` | A seeded entry with a valid IPv4 or IPv6 value applies exactly one removable `network_flow.endpoint_ip` `eq` filter and lists the matching rows of every active table in scope, grouped by table, with no other rows. It states the covered scope when the active tables exceed the selected-table limit, and it starts no graph query, indicator link, or row selection. An unknown target, an invalid value, or a workspace with no active table gives an unseeded load and no request that carries the value. The value appears in no URL, stored state, or server resource. |
 | `NF-AC-129` | A row query sorted by `network_flow_table_order` returns each table's rows contiguously, with tables in workspace order, on a fixture whose table identifier order differs from its creation order. A continuation that crosses a table boundary returns no duplicate and no gap, and a seeded result groups its matches in that order. |
+| `NF-AC-131` | For one accepted result the graph drawing holds exactly the objects of the object lists for the same result and bucket, with each edge in exactly one line and each `unknown` line undirected. A press on a vertex or on a one-edge line issues the contributor query of NF-REQ-168 or NF-REQ-169 with the stable selector and no position, label, or line value; a press on a several-edge line lists its edges and issues no request. A selection made in either presentation shows in the other. A vertex present in two buckets has one position in both, two layouts of one result give the same positions, and no request, stored resource, or browser storage holds a position. With no usable graphics context, after an unrestored context loss, and for a result over 5,000 vertices or 10,000 edges, the panel states the reason, draws no part of the result, and keeps the object lists working. Computing positions does not change the status-strip token. |
 
 
 ## 24. Core amendments and adoption blocker checklist
@@ -4139,7 +4239,7 @@ This NLSpec may remain `adopted/current` only while the adoption checklist in Ta
 
 **NF-REQ-181**
 The primary owner document identity is
-`cartulary.network_flow_activity.current.v11`, version `11.3.0`. Its runtime
+`cartulary.network_flow_activity.current.v11`, version `11.4.0`. Its runtime
 dependency is `profile_id='import'`, `required_contract_major=1`, bound to the
 exact Import owner manifest version and digest selected by the Extensions
 dependency declaration set. The recognized profile is claimable at contract
@@ -4630,8 +4730,9 @@ time-bucket backlog row is retired by this section.
 The major-10 Network Analysis workspace provides default/time-bucket mode,
 complete-range validation, fixed-width selection, ordered bucket navigation,
 empty-bucket state, saved lifecycle, job/failure state, and contributor pivots.
-It mounts at most 500 vertices and 1,000 edges and shows a selected bucket or
-bounded summary when the exact result is larger. Keyboard, focus, accessible
+Its object lists mount at most 500 vertex elements and 1,000 edge elements
+and show a selected bucket or bounded summary when the exact result is
+larger. NF-REQ-054h bounds the graph drawing. Keyboard, focus, accessible
 names, status announcements, stale-response rejection, and role-aware controls
 remain mandatory.
 

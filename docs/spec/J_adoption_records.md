@@ -4409,6 +4409,99 @@ main line at commit `a95e59b84` meets none of the three units, by the probes
 above. Workstreams WS-6, WS-7 and WS-8 of the tracker hold the changes, and
 none has started.
 
+The maintainer's 2026-12-27 answer "Adopt both", given to the question "Adopt
+GD-1 and GD-2 into the Network Flow NLSpec and Design?", adopts units GD-1 and
+GD-2 of §7 of the [Network Flow graph drawing
+tracker](../handoffs/network-flow-graph-drawing-tracker.md). The message that
+asked the question gave GD-2's table of sizes and its rule for faint lines,
+named three corrections made to the drafts that day, and said that the figures
+of the table are first values. It did not show the words of the units, which
+were in §7 of the tracker.
+
+GD-1 adopts Network Flow 11.4.0. A new §7.5 holds NF-REQ-054h, the graph
+drawing. The Graph panel presents one accepted graph result in two
+presentations: the object lists, and a drawing with a shape for each vertex
+and a line for each group of edges that share direction kind and endpoints.
+The lists stay complete without the drawing, and the drawing holds exactly the
+objects the lists present. A press on a shape or on a one-edge line is the
+selection of NF-REQ-168 or NF-REQ-169, and a several-edge line lists its
+edges. The browser derives one figure for a line, its row count. Layout
+positions are presentation state: they use no random source, serve every
+bucket of a temporal result, and are never stored, sent or used as identity.
+The drawing is withheld whole, with a stated reason, when the browser supplies
+no usable graphics context, when a lost context is not restored, and for a
+result over 5,000 vertices or 10,000 edges. Table 1-A gains a minor-version
+class for a new presentation of an existing result. The unit was adopted with
+that class as drafted, in place of a contract-major increment; the session had
+named that choice to the maintainer when the unit was drafted. Table 4-A gains
+a scope row, the Graph panel row of Table 7-A names the two presentations,
+NF-REQ-054d gains one sentence, NF-REQ-199 and NF-AC-120 name the elements of
+the object lists in their mounted bound, and NF-AC-131 is added to Table 23-A.
+NF-REQ-181, the Core 00 §4.2 profile table and Extensions EXT-REQ-170 name
+Network Flow 11.4.0; Extensions stays at 0.14.15.
+
+GD-2 adopts Design 0.20.0. Eleven paragraphs and one table join §13.1 after
+the paragraph on drawer focus return. The Graph view shows one presentation at
+a time, chosen by the tabs `Drawing` and `Lists`. A vertex is a circle sized
+by its flow count and a line is sized by its row count, with an arrowhead on a
+directed line, separate curved paths for lines that share two endpoints and a
+loop for a line from a vertex to itself. A label is drawn where it fits. A
+selection shows in both presentations, with a ring for a vertex and added
+width for a line, and the marks not joined to it are set back. The region is
+one tab stop with keys for moving, zooming and fitting. Arranging shows a
+static marker, and reduced motion shows the drawing once. Each case with no
+drawing shows one message. The drawing paints five named tokens and colors no
+mark by a value. §14.3 gains the pairs `cp.graph-vertex.surface1`,
+`cp.graph-line.surface1`, `cp.graph-muted.surface1`,
+`cp.graph-selected.surface1` and `cp.graph-label.surface1`, and §18.3 gains
+`D-AC-109` to `D-AC-113`. The unit adds no token, component variant, fixture
+or §3.6 registry row, and no member of
+`contracts/design/presentation.v2.json` changes.
+
+A drawing of more than 1,000 lines draws vertices from 3 to 22 CSS px and
+lines from 1 to 3 CSS px and paints its lines at an opacity of 0.25. A line
+that is selected, under the pointer or joined to the selection is painted at
+full opacity. The maintainer chose that form on 2026-12-27 with the answer
+"Take form B" to decision Q-8 of the tracker, after captures showed a drawing
+at the bounds to be one mass with lines at full strength. One faint line is
+1.55:1 against `{colors.surface-1}`, under every ratio of §14.3. The unit says
+that a faint line is not a state marker and has no pair in §14.3, and it
+requires that what the line stands for stay reachable at full strength. That
+rule is new to Design. It rests on the reading that one line of such a drawing
+is not a part required to understand it, which the unit takes and does not
+prove. The figures of the sizes table are first values from captures of one
+synthetic graph drawn in software; no real result and no accelerated browser
+was drawn.
+
+Passages read beside the units, none of which changes. NF-REQ-138 and
+NF-AC-038 fail an over-limit graph before partial output, and the drawing
+holds every object or none. NF-REQ-135 keeps `unknown` edges undirected, and a
+line groups by direction kind. NF-REQ-047b, NF-REQ-052 and NF-REQ-068 already
+keep layout positions out of digests, identity and stored state. NF-REQ-208
+preserves a successful result through refresh, and positions are kept with it.
+Table 7-B gives `graph_pending` to a pending request, and computing positions
+is not one. Design §12.2 reserves the tab family for a control that selects a
+section, so the two presentations are tabs; §6.1 does not list a selected mark
+among the uses of `{colors.accent}`, so selection is drawn in `{colors.ink}`;
+§12.1 and §15.1 gain no row. The tracker's §7.2 and §7.3 list the rest.
+
+The pre-adoption recheck changed one version step. The tracker had the
+Extensions NLSpec take a patch version with its pin. The records of Network
+Flow 11.1.0, 11.2.0 and 11.3.0 each left Extensions at its version while
+EXT-REQ-170 named the new one, and this adoption follows them. The recheck
+found no other document that restates a changed line. Domain gains no glossary
+row: its glossary holds none for the workspace entry seed either, and "graph
+layout" is already among the things a saved graph is not.
+
+Contract major 11, state 7, configuration major 2, every route, wire contract,
+schema identifier, row object, digest, limit, error code and closed wire token
+are unchanged. NF-REQ-054h, NF-AC-131 and `D-AC-109` to `D-AC-113` are new; no
+other requirement or acceptance-criterion identifier, typed contract or
+Appendix F row changes. At adoption the main line at commit `a95e59b84` draws
+no graph: the Graph view shows the two lists only, so it meets neither
+NF-REQ-054h nor the new Design paragraphs. Workstreams WS-1 to WS-5 of the
+tracker hold the build, and none has started.
+
 The maintainer's 2026-12-27 instruction "adopt AL-1a (font manifest digest) and
 AL-12 (text drawn without variation selectors)" adopts part AL-1a of unit AL-1
 and unit AL-12, in sections 7.11 and 7.12 of the [report builder authoring
@@ -5538,6 +5631,70 @@ pointers at repository files and technique rules", whose scope names Core 01
 §2.1A, gains a later-records entry, as it has one for the record that reworded
 other sentences of that section.
 
+The maintainer's 2026-12-28 instruction "Do step 1, then stop: Adopt GD-4 into
+Design: a label stays off a vertex as busy as its own (Q-11, form A)" adopts
+unit GD-4 of §7.4 of the [Network Flow graph drawing
+tracker](../handoffs/network-flow-graph-drawing-tracker.md), and answers
+decision Q-11 of that tracker with form A. The message before the instruction
+gave the rule in one sentence and recommended it. It did not show the words of
+the unit, which were in §7.4 of the tracker. Two captures of one result, drawn
+by the sentence as it stood and by the unit's rule, went to the maintainer
+earlier that day.
+
+In Design, GD-4 replaces one sentence of §13.1, in the paragraph on a vertex's
+label. Labels are drawn, as before, for the selected vertex, for the two
+endpoints of the selected line and for the vertex under the pointer, and then
+for other vertices in descending flow count. The sentence drew each only where
+it covers no label already drawn. It now draws each only where it also covers
+no part of a vertex whose flow count is at least its own vertex's. In §18.3
+the pass cell of `D-AC-113` gains one sentence on that rule and its failure
+cell gains one case. Design is 0.23.0.
+
+The sentence as it stood drew a label over most vertices of a result in which
+many vertices have one small flow count. Workstream WS-2 of the tracker drew
+such a result in the product: two busy vertices with 500 one-flow neighbors
+each, 1,002 vertices and 1,001 lines. Labels covered most of both clusters,
+and a one-flow vertex's label lay on the two busiest vertices. By the unit's
+rule the same result shows a label on each of the two busiest vertices, along
+the right rim of each cluster and in the clear band round each hub. A label
+still covers a vertex less busy than its own, so the busiest vertices keep
+their labels. That one synthetic result, drawn in software in the harness's
+browser, is the evidence; no real result was drawn.
+
+One reading is recorded with the adoption. The sentence says "each only
+where", and the unit takes "each" to bind the vertices offered in descending
+flow count, as the tracker read the sentence before the unit. The new
+condition therefore does not bind the labels of the selected vertex, of the
+two endpoints of the selected line or of the vertex under the pointer, nor
+the labels of the two endpoints of the line under the pointer, which the
+paragraph on selection draws. The new sentence of `D-AC-113` names "a label
+drawn in descending flow count", which is that reading. The next sentence of
+the paragraph, by which a label covers no part of its own vertex or of the
+selected vertex's ring, is not changed and is stated of every label.
+
+The recheck before adoption read Design as it stood in the working tree, at
+version 0.22.0: the paragraphs of §13.1 on the drawing whole, and the rows
+`D-AC-109` to `D-AC-113`. No sentence of them is contradicted. A sweep of the
+text files under `docs`, `contracts`, `packages/ui-contracts/src` and
+`tools/docs`, with white space normalized, found the replaced sentence and the
+two replaced cells restated nowhere outside Design and the tracker. The
+Network Flow NLSpec does not change: its §7.5, which holds NF-REQ-054h, says
+nothing of a label drawn for a vertex. The words of the unit hold none of the
+excluded patterns of Design §2.1.
+
+The unit adds no token, component variant, fixture, contrast pair or
+acceptance criterion, and changes no identifier, heading, Core requirement,
+trailer or member of `contracts/design/presentation.v2.json`. The ledger row
+"Network Flow graph drawing GD-1 and GD-2", which adopted the sentence and
+`D-AC-113`, gains a later-records entry. The build that draws by the rule is
+workstream WS-2 of the tracker. It is in a worktree and not on the main line
+when this record is written. There, a unit row fails when the rule is kept
+for busier vertices only, and a browser row fails when the rule is taken out.
+
+The documentation lint counts 1645 requirements, 711 criteria and 11710 pairs
+with no finding, and it changed no file. Rows of Design §18 are outside those
+counts.
+
 The maintainer's 2026-12-28 answer "State today's scope (Recommended)", given
 to one question put after the recheck that precedes an adoption, adopts unit
 TH-1 of the [cross-owner residual gaps
@@ -5783,6 +5940,80 @@ missing preference object, and none that says startup cannot fail. The contract
 source declares `500` for the operation. The product has answered so since gap
 G-60 of the same iteration was built, the same day (§10.32 of the tracker).
 
+The maintainer's 2026-12-28 answer "Adopt GD-5 (Recommended)", given to the
+question "Adopt unit GD-5 into Design? It states your answers to Q-10 and
+Q-13: two new paragraphs in section 13.1 and one criterion (D-AC-117), with no
+size figure. The full draft is section 7.5 of the Network Flow graph drawing
+tracker.", adopts unit GD-5 of §7.5 of the Network Flow graph drawing tracker,
+which is linked below. The question showed the two paragraphs and both cells
+of the criterion in full. Two answers of the same day came first, to decisions
+Q-10 and Q-13 of that tracker: "Always (Recommended)", to the question when
+the Graph view's query controls are collapsed, and "Like exploration
+(Recommended)", to the question how the saved result viewer arranges a saved
+result. The tracker is the [Network Flow graph drawing
+tracker](../handoffs/network-flow-graph-drawing-tracker.md).
+
+In Design, GD-5 adds two paragraphs to §13.1 after the paragraph on the two
+presentations, and the row `D-AC-117` to §18.3. In the Graph view the query
+controls are collapsed at every size to one row that names the applied query,
+with its graph scope and aggregation, and offers one command to open them.
+Opened, they overlay the work area. The Graph view fills the work area, which
+does not scroll. The saved result viewer arranges a saved result the same way,
+with the list of saved graphs, the result and the open contributor drawer side
+by side. Design is 0.25.0.
+
+The evidence is a measurement of 2026-12-28, in §8.9 of the tracker. A
+temporary probe in a browser test read both views at eight window sizes from
+768 by 640 to 1920 by 1080, on a four-vertex test result drawn in software in
+the harness's browser. With its query controls open the Graph view showed 120
+CSS px of the drawing's region at 1280 by 720, and its work area scrolled at
+six of the eight sizes. With the product's own collapse rules applied to the
+page the whole region showed, 300 CSS px tall. In the viewer the contributor
+drawer opened wholly below the window at every size under 1920 by 1080. No
+analyst's data was drawn.
+
+The unit states no least size, which is the form the maintainer chose for
+Q-10. The region takes what the rows above it leave. Rows the unit does not
+bound, such as a result's bucket navigation and a saved graph's notices,
+leave it less.
+
+One reading is recorded with the adoption. §13.1 already says that Network
+Analysis flows "MUST keep surrounding controls stable during mode changes" and
+that "Graph/table transitions MUST avoid layout jumps". With the unit, moving
+between the rows view and the Graph view changes the block size of the query
+band at each size where the rows view keeps its controls open. The band's
+block size already differed by view: by the same measurement it was 229 CSS px
+over an unsaved exploration and 37 over the saved graphs at 1280 by 720. The
+unit reads the two sentences as the product was built under them: the header,
+the table tabs, the view tabs and the diagnostics line keep their places, and
+the band is the view's own. Neither sentence is changed.
+
+The recheck before adoption read Design as it stood in the working tree, at
+version 0.24.0: §13.1 whole, §2.1, §7.1, §7.3, the size states of §7.4, and the
+rows `D-AC-090` and `D-AC-109` to `D-AC-113`. No sentence of them is against
+the unit. §7.1 gives the workbook the same rule: the grid and its attached
+destination fill the remaining work area with independent internal scrolling
+and no document-level scrolling. A search of the tracked text files under
+`docs`, `contracts`, `packages/ui-contracts/src` and `tools/docs`, the
+handoffs apart, found the rows view's rule for its query controls nowhere
+outside Design and that rule's own adoption record, and the saved result
+viewer named nowhere outside Design and the Network Flow NLSpec. The NLSpec
+does not change: its §7.5 and NF-REQ-170e say nothing of where the Graph panel
+or the viewer place their parts. The two paragraphs hold none of the excluded
+patterns of Design §2.1 and no figure, so §3.6 has nothing to register.
+
+The unit adds one acceptance criterion and no token, component variant,
+fixture or contrast pair, and changes no adopted sentence, identifier,
+heading, Core requirement, trailer or member of
+`contracts/design/presentation.v2.json`. The build is workstream WS-7 of the
+tracker. It is not built when this record is written: until it lands, the
+product keeps the query controls open in the Graph view at the sizes where
+the rows view does, and the viewer's drawer opens below its result.
+
+The documentation lint counts 1647 requirements, 713 criteria and 11713 pairs
+with no finding, as before the unit, and it changed no file. Rows of Design
+§18 are outside those counts.
+
 The maintainer's 2026-12-28 answer "Adopt OS-27", given to the question "Adopt
 unit OS-27 into Core 01 and Core 04?", adopts unit OS-27 of the other-surfaces
 second iteration, in §10.11 of the [other surfaces review findings
@@ -5987,7 +6218,7 @@ records are in §J.1 or in the document the row names.
 | Finding draft rule | 2026-12-03 | Contextual draft rule extended to the Finding action | The second paragraph of Core 03 REQ-03-256 names the contextual Finding action beside Task Request and Decision, so the `create_related.finding` draft adopted with Unit H is retained, verified, and replayed under the same rule. The maintainer approved this on 2026-12-03; the record is this row. | None |
 | Inspector connection closure, Units I and L | 2026-12-03 | Units I and L adopted; Units J, K and M remain proposed | Core 02 REQ-02-274 and §6.6; Core 03 REQ-03-327 and the trailer of REQ-03-323; Core 04 REQ-04-173, the second paragraph of REQ-04-127, AC-639, AC-640 and AC-648, and the `Verifies` lines of AC-453 and AC-460. The record is the "Adopt I and L" paragraph of §J.1. | Editorial patch of 2026-12-03 (normalization wording and trailers), for the REQ-04-127 trailer; Closure follow-on traceability and claims, for the `Verifies` lines of AC-453 and AC-460 |
 | Inspector connection closure, Unit J | 2026-12-03 | Unit J adopted; Units K and M remain proposed | The REQ-00-079 owner row; Core 01 REQ-01-711 member table, vocabularies, generation rules, eligibility conditions and row table; Core 03 REQ-03-321 steps 1 and 3 and its seed paragraph; Core 04 REQ-04-171 seed-operand paragraph, AC-641 and AC-642; the `docs/domain.md` glossary token. The record is the "Adopt J" paragraph of §J.1. | Inspector connection closure, Unit K, for REQ-00-079, REQ-01-711, REQ-03-321 and REQ-04-171 |
-| Inspector connection closure, Unit K | 2026-12-03 | Unit K adopted with Network Flow 10.1.0 and Extensions 0.14.10; Unit M remains proposed | The §4.2 Network Flow profile row and the REQ-00-079 owner row; Core 01 REQ-01-711 second registry row, vocabularies and closing sentence; Core 03 REQ-03-321 step 5 and trailer; Core 04 REQ-04-171 trailer and AC-643 through AC-647; Network Flow 10.1.0 with NF-REQ-054g, NF-REQ-054b through NF-REQ-054d, Tables 1-A, 1-B, 4-A, 7-A, 7-C and 23-A, and NF-REQ-181; Extensions 0.14.10 with EXT-REQ-170; Design 0.7.3 §12.7A. The record is the "Adopt K" paragraph of §J.1. | Closure follow-on Network Flow major 11, for the Network Flow and Extensions versions |
+| Inspector connection closure, Unit K | 2026-12-03 | Unit K adopted with Network Flow 10.1.0 and Extensions 0.14.10; Unit M remains proposed | The §4.2 Network Flow profile row and the REQ-00-079 owner row; Core 01 REQ-01-711 second registry row, vocabularies and closing sentence; Core 03 REQ-03-321 step 5 and trailer; Core 04 REQ-04-171 trailer and AC-643 through AC-647; Network Flow 10.1.0 with NF-REQ-054g, NF-REQ-054b through NF-REQ-054d, Tables 1-A, 1-B, 4-A, 7-A, 7-C and 23-A, and NF-REQ-181; Extensions 0.14.10 with EXT-REQ-170; Design 0.7.3 §12.7A. The record is the "Adopt K" paragraph of §J.1. | Closure follow-on Network Flow major 11, for the Network Flow and Extensions versions; Network Flow graph drawing GD-1 and GD-2, for one sentence added to NF-REQ-054d and the Graph panel row of Table 7-A |
 | Inspector connection closure, Unit M | 2026-12-03 | Unit M adopted without the Create related grouping; no closure unit remains proposed | Appendix A closure rationale; Appendix E §E.1.5 table of closed items, verification-debt note and tracker reference. Supporting material only: no requirement, acceptance criterion or document version changes. The Create related grouping of Design §16.6 stays a proposed candidate. The record is the "Adopt M" paragraph of §J.1. | Inspector connection closure, Create related sub-group, for the Design §16.6 candidate |
 | Editorial patch | 2026-12-03 | Stale normalization wording and trailers corrected; two glossary rows added | Core 03 REQ-03-246 no longer words a `stub -> canonical` transition as a current permission, and the first item of REQ-03-323 no longer cites that permission; both point to Core 02 REQ-02-274. The Core 02 REQ-02-035 row says a created Host or Identity starts in `stub` whether or not its identifiers are complete. The Core 04 REQ-04-127 trailer lists AC-459 and AC-460 and the Core 03 REQ-03-318 trailer lists AC-627, matching the `Verifies` lines of those criteria. `docs/domain.md` §11 and §11.1 gain rows for the record-reference read and the evidence anchor. The maintainer approved the corrections with "Yes, fix them". The Core 00 §8.2 entry for stub entity and the `docs/domain.md` Stub entity row no longer define a stub by incomplete detail; both follow REQ-02-274, approved with "Yes, align them". The §8.2 entry for canonical entity names the reserved `canonical` state and says a requirement that names canonical entities applies to records in either state, approved with "Yes, align it". `docs/domain.md` §11.1 gains the twenty context-map rows it lacked for existing §11 terms, so that every term maps once, approved with "Yes, add them". No behavior, acceptance criterion, or document version changes. | Closure follow-on traceability and claims, for the REQ-03-318 and REQ-04-127 trailers |
 | Inspector connection closure, Create related sub-group | 2026-12-03 | Redrawn candidate adopted; no inspector closure text remains proposed | Design 0.7.4 §12.7A: two Design contract paragraphs, one rationale paragraph and one validation sentence, with REQ-01-674 added to the §12.7A owner list; Design §16.6 holds no candidate. Presentation only: no Core requirement, acceptance criterion, registry row, or key order changes. The record is the "Adopt it" paragraph of §J.1. | None |
@@ -6148,6 +6379,7 @@ records are in §J.1 or in the document the row names.
 | Assessments subject after a merge AS-9 | 2026-12-27 | Maintainer instruction "Do step 2, then stop: A3-2: adopt AS-9; a merge carries every assessment of the loser", given to the question whether to adopt unit AS-9 and start workstream A3-2 | Core 02 REQ-02-066 and Core 01 REQ-01-191, third bullet of each, and Core 04 AC-186, one clause: "active assessments" becomes "assessments whether or not soft-deleted". Core 02 REQ-02-066, one paragraph added: a soft-deleted Assessment that a merge repoints stays soft-deleted and is active on the survivor once restored; after the merge commits no Assessment of the incident names the losing entity; the merge's whole-`change_set` rollback returns each repointed Assessment to the losing entity with its deletion state unchanged. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-9. | Cross-owner residual gaps EN-1 to EN-3, for two list items added to REQ-01-191 after the item on the merge's `change_set` and one clause added to AC-186 after the clause on repointing |
 | Report builder authoring libraries AL-1b | 2026-12-27 | Maintainer answer "Adopt AL-1b (Recommended)" to the question whether to adopt the unit | Testing Harness NLSpec, which carries no document version: TH-HARNESS-REQ-886, one clause of the first sentence and one new paragraph, both marked with the date and AL-1; the key sentence of the report renderer paragraph of TH-HARNESS-REQ-060, one clause, its mark extended with the date and AL-1; TH-HARNESS-AC-228, one case, one result and one failure. The reporting runtime takes the report deck's vendored faces, the font files that the vendored font manifest lists for the report deck and that the pinned packages do not provide, from the repository's vendored files, each copied only with the manifest's size and SHA-256, and the build's input key holds the manifest and those files. Parts AL-1a and AL-1c of the unit are not adopted. No other requirement, criterion, identifier, trailer or typed contract changes. The record is the "adopts part AL-1b of unit AL-1" paragraph of §J.1. | None |
 | Cross-owner residual gaps EN-1 to EN-3 | 2026-12-27 | Maintainer answer "Adopt all three", given to the question whether to adopt units EN-1, EN-2 and EN-3 as drafted | Core 01 REQ-01-108, one paragraph added (EN-1): a `change_set` that changes the merge lineage of a Host or Identity reverses only as a whole, so a `history_entry` request that names one of its entries fails with `rollback_precondition_failed` and `reason_code = entry_requires_change_set` and history does not offer `history_entry` on the item; whole-row restore is not legal for a Host or Identity revision whose retained merge lineage differs from the current one, history offers neither `row_restore` nor `revision_no` on it, and the request fails with `reason_code = target_not_reversible`. Core 01 REQ-01-191, two list items added (EN-2): the merge increments `row_version` on the survivor, the loser and each Assessment it repoints, soft-deleted or not, and appends one `record_revisions` entry for each. Core 02 REQ-02-220, one paragraph added (EN-3): a rollback that would leave a live mention resolution or live link, written by one of its inverses, naming a Host or Identity in state `merged` is rejected with `rollback_precondition_failed` and `reason_code=target_not_reversible`, history does not offer it, and the rollback of a merge's whole `change_set` is legal. Core 04 AC-412, two sentences added (EN-1, EN-3), and AC-186, one clause added (EN-2). No requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name EN-1 to EN-3. | None |
+| Network Flow graph drawing GD-1 and GD-2 | 2026-12-27 | Maintainer answer "Adopt both", given to the question whether to adopt units GD-1 and GD-2 | Network Flow 11.4.0: the status paragraph, the Table 1-A class for a new presentation of an existing result, a Table 4-A scope row, the Graph panel row of Table 7-A, the new §7.5 with NF-REQ-054h, one sentence added to NF-REQ-054d, one sentence of NF-REQ-199 and one clause of NF-AC-120 (the mounted bound names the elements of the object lists), NF-AC-131 and NF-REQ-181. The §4.2 profile table and Extensions EXT-REQ-170 name 11.4.0; Extensions stays at 0.14.15. Design 0.20.0 front matter and version paragraph; §13.1: eleven paragraphs and one table after the paragraph on drawer focus return; §14.3: five `cp.graph-*` pairs; §18.3: `D-AC-109` to `D-AC-113`. The Graph panel presents a result as its object lists or as a drawing; a drawing of more than 1,000 lines paints its lines at an opacity of 0.25, and such a line has no pair in §14.3. No route, wire member, schema, state, limit, error code, token, fixture or typed contract changes. The record is the 2026-12-27 paragraphs of §J.1 that name GD-1 and GD-2. | Network Flow graph drawing GD-4, for the sentence of Design §13.1 on the labels drawn in descending flow count and for the pass and failure cells of `D-AC-113`, which GD-4 replaces |
 | Report builder authoring libraries AL-1a and AL-12 | 2026-12-27 | Maintainer instruction "adopt AL-1a (font manifest digest) and AL-12 (text drawn without variation selectors)", and the answer "As drafted (Recommended)" to the question how AL-12 is adopted | Testing Harness NLSpec, which carries no document version: the vendored-font manifest SHA-256 in the visual renderer profile paragraph of TH-HARNESS-REQ-255. Report Composition 2.10.0: front matter, §1, the new REQ-RC-108 in §8 and Table 16-A (`RC-FIX-128`). The font manifest lists five more families for the report deck; a character with the Unicode property `Variation_Selector` is stored as typed and not drawn, in slide text and in the text handed to Mermaid. Core 04 REQ-04-046d and AC-680 are unchanged. No route, deck document member, limit, error code, criterion, trailer or typed contract changes. The record is the "adopts part AL-1a of unit AL-1 and unit AL-12" paragraph of §J.1. | None |
 | Report builder authoring libraries AL-13 | 2026-12-27 | Maintainer instruction "adopt AL-13a (the font files), with or without AL-13b (the members already sent)", and the answer "Both, short form (Recommended)" to the question whether AL-13b is adopted with it | Core 04 REQ-04-046e, the sentence on what the diagram frame receives: the deck font files it draws with and, for each diagram, members of its block (Report Composition Tables 7-E and 7-F2), where it named a diagram's text. The first form of AL-13b, which listed five members, is not adopted. AC-684 and the requirement's trailer are unchanged. No requirement, criterion, identifier, route, schema or typed contract changes. | None |
 | Assessments bundle import AS-10 | 2026-12-27 | Maintainer answer "Adopt AS-10", given to the question whether to adopt unit AS-10 and start workstream A4-1 | Core 01 REQ-01-691: in the paragraph on Apply, the proof of a row's subject gains "not in state `merged`", and one sentence is added, that a subject in state `merged` is admissible for no row, soft-deleted or not; in the paragraph on Validate, the recheck of envelope and subject scope includes that no subject is in state `merged`. Core 01 REQ-01-640, the Assessments cell of the table of invariant meanings: the subject "is not merged". A merged subject selects the existing `assessments.subject_type_scope`. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-10. | None |
@@ -6161,9 +6393,11 @@ records are in §J.1 or in the document the row names.
 | Report builder authoring libraries AL-14 | 2026-12-28 | Maintainer instruction "WS-S: adopt AL-14a (static file answers), with or without AL-14b (the root document)", and the answer "Both parts (Recommended)" to the question whether AL-14b is adopted with it | Core 01 REQ-01-722, new, in §1 after the paragraph on packaged deployments. Core 04 AC-703, new, at the end of §9.1A. AL-14a: every `2xx` and `304` response for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` receives `304`, and no `304` is given on a date. AL-14b: every `200` response that carries the browser-bootstrap response carries `Cache-Control: no-cache`. Trailer `Profiles: base`, `Verified by: AC-703`; claim `base`. The server does not meet REQ-01-722 at adoption; the tracker's workstream WS-16 builds it. The record is the "adopts part AL-14a" paragraphs of §J.1. | None |
 | Cross-owner residual gaps WB-2 | 2026-12-28 | Maintainer instruction "Do step 1, then stop: Adopt unit WB-2 (the 404 for an unregistered view in the path), then change the five view-scoped routes" and answers "Reword the row (Recommended)" and "All six, as drafted (Recommended)" | Core 01 REQ-01-707 (WB-2a): two sentences added after the sentence on `uuid` parameters; a `view_schema_id` path parameter accepts only the identifier of a standardized current-profile view schema, and its not-found response is `404` `view_schema_not_found` with empty details on every operation that carries it, the discovery read included. Core 01 §3.3.6.2 (WB-2b): the row of `unknown_view_schema` in the `invalid_mutation_payload` table is narrowed to an identifier that the request body carries. Core 04 AC-617 (WB-2c): one line added on the five view-scoped routes. Core 01 §3.3.6.1 (WB-2d): the row of `view_schema_not_found` names any request path, names REQ-01-707 beside REQ-01-032 and gains AC-614 and AC-617. No requirement or acceptance-criterion identifier, heading, requirement or criterion trailer, typed contract or document version changes, and no code changes with the adoption; the typed contracts and the code follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name WB-2. | None |
 | Cross-owner residual gaps DB-1 | 2026-12-28 | Maintainer answers "Reworded, nine indexes (Recommended)", "Authorize one migration (Recommended)" and "Leave and record (Recommended)" | Core 01 §2.1A (DB-1): one sentence added to the foreign-key paragraph; source generation rejects a non-partial B-tree index without included columns whose keys are all plain columns in ascending order with nulls last and equal, in declared order, the key columns of a unique or primary-key constraint of the same table. Nine indexes of seven owners meet the sentence at head; one appended migration that drops them is authorized, and ten indexes that are a strict leading part of a longer index stay. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no code changes with the adoption; the migration and the generator rule follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name DB-1. | None |
+| Network Flow graph drawing GD-4 | 2026-12-28 | Maintainer instruction "Do step 1, then stop: Adopt GD-4 into Design: a label stays off a vertex as busy as its own (Q-11, form A)" | Design 0.23.0 front matter and version paragraph; §13.1, one sentence of the paragraph on a vertex's label; §18.3, the pass and failure cells of `D-AC-113`. A label offered in descending flow count is drawn only where it covers no label already drawn and no part of a vertex whose flow count is at least its own vertex's. The labels of the selected vertex, of the two endpoints of the selected line, of the vertex under the pointer and of the two endpoints of the line under the pointer are not bound by the new condition. No token, component variant, fixture, contrast pair, criterion identifier, Core requirement, trailer or typed contract changes, and the Network Flow NLSpec does not change. The record is the 2026-12-28 paragraphs of §J.1 that name GD-4. | None |
 | Cross-owner residual gaps TH-1 | 2026-12-28 | Maintainer answer "State today's scope (Recommended)" to the question which form of the unit is adopted | Testing Harness NLSpec, which carries no document version: two sentences added to the second paragraph of the section "SQL architecture analysis completeness", the first marked with the date and TH-1. A `sql_table_access` rule that declares test grants binds the test-support files inside its scan scope, under those grants; a rule that declares none binds production source only; Go test files are outside every such rule. The drafted form, which bound Go test files, was not adopted: the checker's parser refuses 37 test files and does not resolve the SQL of 227 more. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no rule reports anything new; the checker's selection by declared test grants and exact-package test grants follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name TH-1. | None |
 | Report builder authoring libraries AL-15 | 2026-12-28 | Maintainer instruction "WS-S: adopt AL-15a (HTTP/2 offer), with or without AL-15b (HTTP/1.1 limits)", and the answer "Both parts, corrected (Recommended)" to the question whether AL-15b is adopted with it | Core 04 REQ-04-177, new, in §12.3.5 after the paragraph on the application's certificate and key files. Core 04 AC-704, new, at the end of §9.1A. AL-15a: an application network listener offers `h2` and `http/1.1` through TLS application-layer protocol negotiation and serves HTTP/2 or HTTP/1.1 as selected; a WebSocket opens over HTTP/1.1 only; an HTTP/2 connection with no open request for 120 seconds receives `GOAWAY` with `NO_ERROR` and is closed. AL-15b: over HTTP/1.1 a first request header has 5 seconds from the TLS handshake, and after a response a connection without an open WebSocket is closed when 120 seconds pass without the first four bytes of a further request, or when that request's header is not complete 5 seconds after them. Three passages differ from the draft in section 7.16 of the tracker, as the record says. Trailer `Profiles: base`, `Verified by: AC-704`; claim `base`. The listener does not meet REQ-04-177 at adoption; the tracker's workstream WS-17 builds it. The record is the "adopts part AL-15a" paragraphs of §J.1. | None |
 | Other surfaces OS-37 | 2026-12-28 | Maintainer answer "Adopt OS-37", given to the question "Adopt unit OS-37 into Core 01 and Core 04?" | Core 01 REQ-01-151.1, two sentences at the end of its first paragraph; Core 04 AC-153, one sentence after its sentence on automatic repair and the incident default. Workbook startup reads the caller's preference object and the incident-wide one and creates neither; a missing object is a server fault that fails with `500` and `internal_error`, and startup does not continue down the fallback chain. Both parts are insertions. No adopted word, requirement, criterion, identifier, trailer, error code, reason code, registry row or Appendix F row changes. The record is the 2026-12-28 "Adopt OS-37" paragraphs of §J.1. | None |
+| Network Flow graph drawing GD-5 | 2026-12-28 | Maintainer answer "Adopt GD-5 (Recommended)", given to the question "Adopt unit GD-5 into Design? It states your answers to Q-10 and Q-13: two new paragraphs in section 13.1 and one criterion (D-AC-117), with no size figure. The full draft is section 7.5 of the Network Flow graph drawing tracker.", after the answers "Always (Recommended)" to decision Q-10 and "Like exploration (Recommended)" to decision Q-13 of the tracker | Design 0.25.0 front matter and version paragraph; §13.1, two paragraphs after the paragraph on the two presentations; §18.3, the new row `D-AC-117`. In the Graph view the query controls are collapsed at every size to one row that names the applied query, with its graph scope and aggregation, and offers one command to open them. The Graph view and the saved result viewer fill the work area, which does not scroll, and the viewer lays the list of saved graphs, the result and the open contributor drawer side by side. The unit states no least size. No adopted sentence, token, component variant, fixture, contrast pair, Core requirement, trailer or typed contract changes, and the Network Flow NLSpec does not change. The record is the 2026-12-28 paragraphs of §J.1 that name GD-5. | None |
 | Other surfaces OS-27 | 2026-12-28 | Maintainer answer "Adopt OS-27", given to the question "Adopt unit OS-27 into Core 01 and Core 04?" | Core 01 REQ-01-661, one sentence replaced; REQ-01-648, the identifier of the integrity manifest in the opening list and one new paragraph after the paragraph on the application crypto format; REQ-01-595, the row of `unsafe_restore_target`, which gains `target_migration_position_mismatch`. Core 04 REQ-04-113, item 3 of the target preflight; §16, the name of the current generation, `recovery.migration_position.v6`, and one new sentence; AC-399, one new sentence. A backup's integrity manifest, `cartulary.backup_integrity_manifest.v5`, records the migration lineage and version of the database it was captured from. A release selects, inspects, exports, restores and verifies only the retained sets at its own position; capture of a source at another position publishes nothing; a restore target at another position is refused before mutation. The approved paragraph of REQ-01-648 stands as a paragraph of its own, after the paragraph it was drafted into. No identifier of a requirement or criterion, trailer, operator `code` or Appendix F row changes. The record is the 2026-12-28 "Adopt OS-27" paragraphs of §J.1. | None |
 | Report builder authoring libraries AL-6 | 2026-12-29 | Maintainer instruction "Yes continue the plan", to the plan's steps that named the adoption of AL-6a with or without AL-6b, and the answer "Both parts, corrected (Recommended)" | Report Composition 2.12.0: front matter, §1, Table 4-C (`code_language`), Table 7-F1b (`language`), the new REQ-RC-100a, one clause of REQ-RC-109 and Table 16-A (`RC-FIX-130`). Design 0.25.1: front matter and version paragraph; §13.2, the contrast sentence. A code block names its language or `null`, and a block with a language draws each token in the color of its kind, without moving a character and with work in proportion to its text. A text color of the slide theme is measured against the fill the text is drawn on. Contract major `3` and the deck document identifier are kept under a pre-release cutover: a document whose code block lacks `language` is not a supported input. Part AL-6c of the draft is not adopted. No route, error code, schema identifier, criterion identifier, trailer or Appendix F row changes. The record is the "adopt unit AL-6" paragraphs of §J.1. | None |
 
