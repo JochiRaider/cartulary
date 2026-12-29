@@ -5,7 +5,7 @@ import test from "node:test";
 import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { createScratch } from "../../harness/test-support/scratch.mjs";
-import { rendererProbe } from "../package-platform.mjs";
+import { rendererProbe, stageRenderFixtures } from "../package-platform.mjs";
 import { packageOperationResult } from "../../harness/test-support/documents.mjs";
 
 test("renderer platform probe preserves confinement observations and exact owned cleanup", t => {
@@ -88,6 +88,21 @@ test("renderer platform probe preserves confinement observations and exact owned
    }
   }
  } finally { childProcess.spawnSync = original; syncBuiltinESMExports(); }
+});
+
+test("render probe fixtures are staged read-only under the names the probe reads", t => {
+ const work = createScratch(t, "cartulary-render-fixtures-");
+ const staged = stageRenderFixtures(work);
+ assert.equal(staged, path.join(work, "render-fixtures"));
+ assert.equal(fs.statSync(staged).mode & 0o777, 0o755);
+ assert.deepEqual(fs.readdirSync(staged).sort(), ["contract-deck.json", "reporting-vector.json"]);
+ for (const name of fs.readdirSync(staged)) assert.equal(fs.statSync(path.join(staged, name)).mode & 0o777, 0o444, name);
+ // What the probe requires of each before it renders anything: Reporting's
+ // two slides with their source lines, and a deck with a slide.
+ const vector = JSON.parse(fs.readFileSync(path.join(staged, "reporting-vector.json"), "utf8"));
+ assert.equal(vector.deck.slides.length, 2); assert.ok(vector.source_lines.length > 0);
+ const deck = JSON.parse(fs.readFileSync(path.join(staged, "contract-deck.json"), "utf8"));
+ assert.ok(deck.slides.length > 0);
 });
 
 test("package platform CLI keeps private errors behind fixed typed diagnostics", t => {

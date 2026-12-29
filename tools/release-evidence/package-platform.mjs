@@ -26,6 +26,30 @@ function command(binary,args,options={}) {
 }
 const save=(artifacts,name,value)=>writeFileSync(path.join(artifacts,name),JSON.stringify(value,null,2)+"\n",{mode:0o600});
 
+// What the render probe reads under /probe-fixtures, and the repository file
+// staged as each. The probe takes no path, so a name is part of its interface
+// (tools/renderprobe): it says what the file is for, not which version of a
+// contract it holds, and a fixture's new version changes one line here.
+//cartulary:reads contracts/reporting/fixtures/slidev-source.v2.json contracts/report-composition/fixtures/full-map.v3.json
+const renderFixtures=[
+  // Reporting's serializer vector, rendered as Reporting's two stages.
+  ["reporting-vector.json","contracts/reporting/fixtures/slidev-source.v2.json"],
+  // A contract deck with a diagram and text, exported as decks are (BR-9.4).
+  ["contract-deck.json","contracts/report-composition/fixtures/full-map.v3.json"],
+];
+const repositoryRoot=path.resolve(import.meta.dirname,"../..");
+
+// Stages the render probe's fixtures, read-only, in the folder rendererProbe
+// mounts, and returns that folder.
+export function stageRenderFixtures(work) {
+  const fixtures=path.join(work,"render-fixtures");mkdirSync(fixtures,{mode:0o755});chmodSync(fixtures,0o755);
+  for(const [name,source] of renderFixtures) {
+    const staged=path.join(fixtures,name);
+    copyFileSync(path.join(repositoryRoot,source),staged);chmodSync(staged,0o444);
+  }
+  return fixtures;
+}
+
 export function rendererProbe(work, artifacts, project, image, host, lsm) {
   assert.equal(host.Privileged,false,"renderer qualification forbids privileged containers");
   assert.ok(!host.CapAdd?.length,"renderer qualification forbids added host capabilities");
@@ -115,12 +139,7 @@ async function main() {
    goOutput(go,["build","-o",renderer,"./tools/renderprobe"],{...env,GOOS:"linux",GOARCH:"amd64"});
    chmodSync(renderer,0o555);
    save(artifacts,"renderer-probe.crypto.json",buildReceipt(go,renderer,env));
-   const fixtures=path.join(work,"render-fixtures");mkdirSync(fixtures,{mode:0o755});chmodSync(fixtures,0o755);
-   const vector=path.join(fixtures,"slidev-source.v2.json");
-   copyFileSync("contracts/reporting/fixtures/slidev-source.v2.json",vector);chmodSync(vector,0o444);
-   // A contract deck with a diagram and text, exported as decks are (BR-9.4).
-   const deck=path.join(fixtures,"deck.v3.json");
-   copyFileSync("contracts/report-composition/fixtures/full-map.v3.json",deck);chmodSync(deck,0o444);
+   stageRenderFixtures(work);
    return;
  }
  if(operation!=="observe" && operation!=="replace") throw new Error("unsupported package platform operation");

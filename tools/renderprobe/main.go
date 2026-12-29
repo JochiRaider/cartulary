@@ -62,7 +62,9 @@ func qualify() (map[string]any, error) {
 	if err != nil {
 		return nil, errors.New("installation_admission_failed")
 	}
-	data, err := os.ReadFile("/probe-fixtures/slidev-source.v2.json")
+	// Each fixture arrives under a fixed name that says what it is for;
+	// tools/release-evidence/package-platform.mjs stages both.
+	data, err := os.ReadFile("/probe-fixtures/reporting-vector.json")
 	if err != nil {
 		return nil, errors.New("fixture_unavailable")
 	}
@@ -75,7 +77,7 @@ func qualify() (map[string]any, error) {
 	if json.Unmarshal(data, &fixture) != nil || len(fixture.Deck.Slides) != 2 || len(fixture.SourceLines) == 0 {
 		return nil, errors.New("fixture_invalid")
 	}
-	deck, err := os.ReadFile("/probe-fixtures/deck.v3.json")
+	deck, err := os.ReadFile("/probe-fixtures/contract-deck.json")
 	if err != nil {
 		return nil, errors.New("fixture_unavailable")
 	}
