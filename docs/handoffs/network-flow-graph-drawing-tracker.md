@@ -93,8 +93,13 @@ open item below (WS-8 to WS-16, and a closing WS-V2), names the decision
 each waits on and says how to start. Gaps G-14 to G-19 of section 5 are
 new with it. Taken up the same day by the session that built the plan,
 in the worktree `nf-graph-ws1`: the maintainer answered Q-12, Q-14, Q-15
-and Q-16 (section 6), WS-13 is built and landed (section 8.12), and the Design units
-that WS-8 to WS-10 wait on are drafted.
+and Q-16 (section 6), WS-13 is built and landed (section 8.12), and the
+Design units that WS-8 to WS-10 build are adopted.
+
+Adopted on 2026-12-29: units GD-6, GD-7 and GD-8, as Design 0.28.0 with
+`D-AC-118` to `D-AC-120`, on the maintainer's "Adopt GD-6, GD-7 and GD-8
+into Design" (sections 7.6 to 7.8). GD-6 was corrected first, by their
+answer. Nothing of the three is built.
 
 Open:
 
@@ -106,9 +111,8 @@ Open:
 - One case in which WS-2's build and Design differ, found at the recheck
   for GD-4: a label that is always drawn may cover the selected vertex's
   ring (section 8.6, "Readings of Design that are this plan's own").
-- The adoption of GD-6, GD-7 and GD-8 (sections 7.6 to 7.8), drafted on
-  2026-12-29 from the answers to Q-15, Q-12 and Q-14. WS-8, WS-9 and
-  WS-10 wait on them, one each.
+- The builds of GD-6, GD-7 and GD-8: WS-8, WS-9 and WS-10. Until they
+  land, the product does not meet these three units of Design.
 - G-20, which WS-13 found: the limit a refused graph names can differ
   from the one the Network Flow NLSpec orders first.
 - WS-4's six readings of the adopted text (section 8.7), any of which
@@ -650,8 +654,8 @@ took in on 2026-12-29 (Q-16, form A).**
   output. No duration is asserted (Q-7).
 
 **G-14. Which mark answers a press (found by WS-2 and WS-5, sections 8.6
-and 8.8). Q-15 is answered (form D). Waits on a Design unit. Not
-built.**
+and 8.8). Q-15 is answered (form D). Design states it since GD-6
+(section 7.6). Not built.**
 
 - Remediation: by Q-15's answer. The vertex whose drawn shape holds the
   point answers, the topmost first; then the vertex whose drawn edge is
@@ -683,8 +687,8 @@ built.**
   (`pickingDownSizingRatio` 1) to cost nothing measurable.
 
 **G-15. A label at the region's edge and at the selected ring (found by
-WS-2, section 8.6). Q-12 is answered (form A). Waits on a Design unit.
-Not built.**
+WS-2, section 8.6). Q-12 is answered (form A). Design states it since
+GD-7 (section 7.7). Not built.**
 
 - Remediation: by Q-12's answer. A label lies to the left of its vertex
   where the region has no room for it on the right, stated in Design.
@@ -711,7 +715,8 @@ Not built.**
   proven by mutation.
 
 **G-16. Selection in the saved result viewer (found by WS-4, section
-8.7). Q-14 is answered (form A). Waits on a Design unit. Not built.**
+8.7). Q-14 is answered (form A). Design states it since GD-8 (section
+7.8). Not built.**
 
 - Remediation: by Q-14's answer. Design states for the viewer the three
   rules it states for unsaved exploration: a bucket change clears the
@@ -1191,6 +1196,11 @@ GD-5 was drafted on 2026-12-28 from the answers to Q-10 and Q-13
 (section 7.5). The maintainer adopted it the same day as Design 0.25.0,
 under the Appendix J record "Network Flow graph drawing GD-5".
 
+GD-6, GD-7 and GD-8 were drafted on 2026-12-29 from the answers to Q-15,
+Q-12 and Q-14 (sections 7.6 to 7.8). The maintainer adopted them the same
+day as Design 0.28.0, under the Appendix J record "Network Flow graph
+drawing GD-6, GD-7 and GD-8".
+
 | Unit | Document | Change | Waits on | Serves | State |
 | --- | --- | --- | --- | --- | --- |
 | GD-1 | Network Flow NLSpec | A new §7.5 with NF-REQ-054h, the graph drawing; a Table 1-A class that makes it a minor version; a Table 4-A scope row; the Table 7-A Graph panel row; a pointer in NF-REQ-054d; the mounted bound of NF-REQ-199 and NF-AC-120 named as the object lists'; a new NF-AC-131. | Nothing | G-1, G-3, G-5, G-7, G-8 | **Adopted 2026-12-27** as Network Flow 11.4.0 |
@@ -1198,6 +1208,9 @@ under the Appendix J record "Network Flow graph drawing GD-5".
 | GD-3 | Testing Harness NLSpec | Only if WS-0 finds that the browser lane gives no WebGL 2 context: the clause that fixes how the lane's browser is launched. | Nothing | G-10 | Not needed: the lane gives a context (WS-0 item 2) |
 | GD-4 | Design §13.1, §18 | One sentence of §13.1 on what a label may cover, and the pass and failure cells of `D-AC-113`. A Design minor. | Nothing | G-4 | **Adopted 2026-12-28** as Design 0.23.0 |
 | GD-5 | Design §13.1, §18 | Two paragraphs of §13.1 on the Graph view's closed query controls and the room of the Graph view and of the saved result viewer, and the criterion `D-AC-117`. A Design minor. | Q-10, Q-13 | G-12 | **Adopted 2026-12-28** as Design 0.25.0 |
+| GD-6 | Design §13.1, §18 | Three sentences of §13.1 on which mark answers a press where hit areas overlap, and the criterion `D-AC-118`. A Design minor with the other two. | Q-15 | G-14 | **Adopted 2026-12-29** as Design 0.28.0 |
+| GD-7 | Design §13.1, §18 | Two sentences of §13.1 on the side of its vertex a label lies on, and the criterion `D-AC-119`. A Design minor with the other two. | Q-12 | G-15 | **Adopted 2026-12-29** as Design 0.28.0 |
+| GD-8 | Design §13.1, §18 | One paragraph of §13.1 on a selection in the saved result viewer, and the criterion `D-AC-120`. A Design minor with the other two. | Q-14 | G-16 | **Adopted 2026-12-29** as Design 0.28.0 |
 
 ### 7.1 How the drafts are written and checked
 
@@ -1951,7 +1964,25 @@ pairs, with no finding, as before the unit.
 ### 7.6 GD-6, which mark answers a press in Design
 
 Drafted on 2026-12-29 from the maintainer's answer to Q-15 (section 6).
-Offered, not adopted. WS-8 builds it once it is.
+**Adopted 2026-12-29** as Design 0.28.0, with
+`D-AC-118`, under the Appendix J record "Network Flow graph drawing GD-6,
+GD-7 and GD-8". WS-8 builds it. The `Now` quotes give Design 0.27.0, the
+text before adoption, and the `Proposed` blocks are in Design word for
+word. Read Design, not this section, for what governs.
+
+Corrected at adoption. The draft said "the mark a press selects" in the
+last sentence, "the mark the press selects" in the pass cell, and "a mark
+drawn as pointed at that the press does not select" in the fail cell. A
+press on a line that stands for several edges selects nothing and opens a
+list of them (Design §13.1, NF-REQ-054h), so a correct build would have
+failed the criterion. The three places now say "acts on". Asked "Which
+GD-6 should I adopt, together with GD-7 and GD-8 as drafted?", the
+maintainer answered "The corrected one (Recommended)". The blocks below
+hold the corrected words.
+
+A reading for the build. The selected vertex is a circle with a ring.
+"Circle" and "drawn edge" are the filled circle's and not the ring's,
+since Design calls a vertex a filled circle and draws the ring around it.
 
 Why. Each mark answers a press up to 4 CSS px beyond its drawn edge, so
 in a dense drawing one point lies in the hit areas of several marks.
@@ -1978,7 +2009,7 @@ Proposed, as three new sentences after that sentence, which stays as it is:
 > uppermost of them where several circles hold it; where no circle holds
 > it, the vertex whose drawn edge is nearest to the pointer answers. The
 > mark that answers is the mark under the pointer and the mark a press
-> selects.
+> acts on.
 
 Part 2, Design §18.3, after the row of `D-AC-117`. Now, the end of that row:
 
@@ -1986,12 +2017,16 @@ Part 2, Design §18.3, after the row of `D-AC-117`. Now, the end of that row:
 
 Proposed, as a new row after that row, which stays as it is:
 
-> | `D-AC-118` | §13.1 | Interaction test | In a drawing whose hit areas overlap, a press at any point of a vertex's circle that no other circle covers selects that vertex, whatever was drawn after it. A press within 4 CSS px of several vertices and on none selects the one whose edge is nearest, and a press within the hit areas of a vertex and of a line selects the vertex. The mark drawn as pointed at is the mark the press selects. | A press on a vertex's circle that selects another vertex or a line, a press beside several vertices that selects one whose edge is farther, or a mark drawn as pointed at that the press does not select. |
+> | `D-AC-118` | §13.1 | Interaction test | In a drawing whose hit areas overlap, a press at any point of a vertex's circle that no other circle covers selects that vertex, whatever was drawn after it. A press within 4 CSS px of several vertices and on none selects the one whose edge is nearest, and a press within the hit areas of a vertex and of a line selects the vertex. The mark drawn as pointed at is the mark the press acts on. | A press on a vertex's circle that selects another vertex or a line, a press beside several vertices that selects one whose edge is farther, or a press that acts on a mark other than the one drawn as pointed at. |
 
 ### 7.7 GD-7, the side a label lies on in Design
 
 Drafted on 2026-12-29 from the maintainer's answer to Q-12 (section 6).
-Offered, not adopted. WS-9 builds it once it is.
+**Adopted 2026-12-29** as Design 0.28.0, with
+`D-AC-119`, under the Appendix J record "Network Flow graph drawing GD-6,
+GD-7 and GD-8". WS-9 builds it. The `Now` quotes give Design 0.27.0, the
+text before adoption, and the `Proposed` blocks are in Design word for
+word. Read Design, not this section, for what governs.
 
 Why. A label lies to the right of its vertex, which is the library's
 default and no sentence of Design. In a fitted drawing the rightmost
@@ -2030,7 +2065,11 @@ Proposed, as a new row, with the next free number:
 ### 7.8 GD-8, a selection in the saved result viewer in Design
 
 Drafted on 2026-12-29 from the maintainer's answer to Q-14 (section 6).
-Offered, not adopted. WS-10 builds it once it is.
+**Adopted 2026-12-29** as Design 0.28.0, with
+`D-AC-120`, under the Appendix J record "Network Flow graph drawing GD-6,
+GD-7 and GD-8". WS-10 builds it. The `Now` quotes give Design 0.27.0, the
+text before adoption, and the `Proposed` blocks are in Design word for
+word. Read Design, not this section, for what governs.
 
 Why. Design states three rules for a selection in unsaved exploration
 and names the saved result viewer in none of them. In the viewer a
@@ -2085,7 +2124,9 @@ Design already, so §3.6 has nothing to register.
 Read before the units were offered: Design §13.1 whole; §2.1; the rows
 `D-AC-109` to `D-AC-113` and `D-AC-117`; and in the Network Flow NLSpec
 every sentence with "press", "selection", "off-page" or "selected
-object". None is against a unit. NF-REQ-054h calls a press on a vertex's
+object". This section said that none is against a unit. That was wrong of
+GD-6 as drafted, which the recheck before adoption found (section 7.6),
+and holds of the adopted words. NF-REQ-054h calls a press on a vertex's
 shape the vertex selection, which GD-6 makes true where shapes crowd.
 
 Check. `units_check.py`, in the session's scratch folder, does for these
@@ -2105,9 +2146,9 @@ three units what section 7.5 describes for GD-5.
 | WS-6 Example row references | G-11 | None | DONE: built and landed 2026-12-28 as `d2a394a3c` (section 8.5) |
 | WS-7 Room for the Graph view | G-12 | Q-10, Q-13 and the adoption of a Design unit | DONE: built and landed 2026-12-29 as `90e312b81` (section 8.9), under GD-5, adopted 2026-12-28 (section 7.5) |
 | WS-V Closing validation | All | Every workstream above | DONE 2026-12-29 on `90e312b81` (section 8.10) |
-| WS-8 Which mark answers a press | G-14 | The adoption of GD-6; Q-15 is answered (form D) | TODO (section 8.11) |
-| WS-9 A label at the edge and at the ring | G-15 | The adoption of GD-7; Q-12 is answered (form A); after WS-8 | TODO (section 8.11) |
-| WS-10 Selection in the saved result viewer | G-16 | The adoption of GD-8; Q-14 is answered (form A) | TODO (section 8.11) |
+| WS-8 Which mark answers a press | G-14 | None; GD-6 is adopted and Q-15 is answered (form D) | TODO (section 8.11) |
+| WS-9 A label at the edge and at the ring | G-15 | None; GD-7 is adopted and Q-12 is answered (form A); after WS-8 | TODO (section 8.11) |
+| WS-10 Selection in the saved result viewer | G-16 | None; GD-8 is adopted and Q-14 is answered (form A) | TODO (section 8.11) |
 | WS-11 Rows that come and go above a saved result | G-17 | Q-18; after WS-10 | TODO (section 8.11) |
 | WS-12 Room in the states not measured | G-18 | None to measure; the maintainer's word before a merge of rows | TODO (section 8.11) |
 | WS-13 The graph read's columns and sort | G-13 | None; Q-16 is answered (form A) | DONE: built and landed 2026-12-29 (section 8.12) |
@@ -4717,13 +4758,12 @@ raised, and the proofs no run reached.
   render index, and `3c93b9580` commits another plan's Design text. Up
   to `3c93b9580` no commit after `90e312b81` changes Network Flow
   source, client or server, as read on 2026-12-29.
-- Network Flow is 11.4.0 and Design 0.25.1 on the main line. Units
-  GD-1, GD-2, GD-4 and GD-5 are adopted and GD-3 was not needed, so the
-  next unit is GD-6. Design's last criterion on the main line is
-  `D-AC-117`, and its history is whole from 0.19.1 to 0.25.1 since
-  `3c93b9580`. Read `version:` and the last `D-AC` number again right
-  before a unit is offered or applied, since other sessions adopt into
-  Design.
+- Network Flow is 11.5.0 and Design 0.28.0 on the main line, since the
+  commit that adds the text of GD-6 to GD-8. Units GD-1, GD-2 and GD-4
+  to GD-8 are adopted and GD-3 was not needed, so the next unit is GD-9.
+  Design's last criterion is `D-AC-120`. Read `version:` and
+  the last `D-AC` number again right before a unit is offered or
+  applied, since other sessions adopt into Design.
 - The drawing is under `apps/web/src/networkFlow/graphDrawing/`. One
   component, `GraphDrawingSurface.tsx`, owns every call into the
   library. Its two hosts are `NetworkFlowExplorationPanel.tsx` and
@@ -4773,7 +4813,8 @@ raised, and the proofs no run reached.
 
 **Decisions.** Section 6 has each in full with its forms. Four were
 answered on 2026-12-29. Q-12, Q-14 and Q-15 each need a Design unit
-adopted before anything is built; the units are drafted and offered.
+adopted before anything is built; the units are adopted (sections 7.6 to
+7.8).
 
 | Decision | Answer, or the recommendation recorded | Workstream |
 | --- | --- | --- |
@@ -4794,7 +4835,7 @@ workstreams. One that is overturned becomes one.
 **The workstreams.** Each exit is the "Passes when" of its gap in
 section 5, the new rows proven by mutation, and this tracker updated.
 
-- **WS-8. Which mark answers a press (G-14).** Waits on GD-6. The
+- **WS-8. Which mark answers a press (G-14).** GD-6 is adopted. The
   library's picking image cannot give the order GD-6 states, since a
   vertex's margin is painted over the vertex before it (Q-15), so the
   surface decides from the vertices' positions and drawn sizes. It is
@@ -4806,11 +4847,13 @@ section 5, the new rows proven by mutation, and this tracker updated.
   over the limit beside four runs (section 8.12). A canvas that lies at a fraction of a pixel is drawn
   on whole pixels, so the library may place the pointer up to half a CSS
   px off (section 8.6); read it in the product while here.
-- **WS-9. A label at the edge and at the ring (G-15).** Waits on GD-7.
+- **WS-9. A label at the edge and at the ring (G-15).** GD-7 is adopted.
   After WS-8, since both change
   `GraphDrawingSurface.tsx`. A label that changes side moves in the
-  goldens that show a drawing.
-- **WS-10. Selection in the saved result viewer (G-16).** Waits on GD-8.
+  goldens that show a drawing. The surface chooses its labels again when
+  the zoom or the region's size changes and not when the view moves;
+  `D-AC-119` names a move of the view too.
+- **WS-10. Selection in the saved result viewer (G-16).** GD-8 is adopted.
   It adds the first browser row that opens a
   saved temporal result.
 - **WS-11. Rows that come and go above a saved result (G-17).** Waits on
@@ -4871,8 +4914,8 @@ section 5, the new rows proven by mutation, and this tracker updated.
   its port to another session's run: run the suite again and the rest
   is reused.
 
-**A suggested order.** The three units first, in one sitting. Then WS-8,
-WS-9, WS-10, WS-11 and WS-12 one at a time, since they share files.
+**A suggested order.** The three units are adopted. WS-8, WS-9, WS-10,
+WS-11 and WS-12 follow one at a time, since they share files.
 WS-14 at any time. WS-16's first item whenever the maintainer can open a
 served page, then WS-15, and WS-V2 last.
 
@@ -5482,3 +5525,17 @@ since no client file changed.
   ws13 and land it on main", in the commit that adds this entry,
   replayed onto `b30023381` and rechecked there (section 8.12).
   Check: `make lint-markdown` passed in the worktree.
+- **2026-12-29. GD-6, GD-7 and GD-8 adopted (sections 7.6 to 7.8).** The
+  maintainer's instruction was "Do step 1, then stop: Adopt GD-6, GD-7
+  and GD-8 into Design". The recheck before the write found a fault in
+  GD-6 as drafted, put to the maintainer with both wordings; the answer
+  was "The corrected one (Recommended)". Applied in the main checkout
+  over `4d1be5ae1`: Design 0.28.0 from 0.27.0, with `D-AC-118` to
+  `D-AC-120`, and the Appendix J record "Network Flow graph drawing
+  GD-6, GD-7 and GD-8". No adopted sentence changes, and no code,
+  contract or generated file. WS-8, WS-9 and WS-10 can start and are not
+  started. Check: `make lint-markdown` passed in the main
+  checkout, beside another session's pending text, and changed no file.
+  Committed the same day on the maintainer's word ("Do step 1, then
+  stop: Commit the adopted Design text, its record and the tracker on
+  main"), in the commit that adds this entry.

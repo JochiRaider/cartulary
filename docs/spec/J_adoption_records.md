@@ -6932,6 +6932,77 @@ changes. The documentation lint counts 1649 requirements, 715 criteria and
 with no finding, and it wrote ten lines of Appendix F: the rows of REQ-01-725
 and AC-707, the row of AC-231 and the seven claim rows.
 
+The maintainer's 2026-12-29 instruction "Do step 1, then stop: Adopt GD-6, GD-7
+and GD-8 into Design", and the answer of the same day "The corrected one
+(Recommended)" to the question which wording of GD-6 to adopt "together with
+GD-7 and GD-8 as drafted", adopt units GD-6, GD-7 and GD-8 of §7.6 to §7.8 of
+the [Network Flow graph drawing
+tracker](../handoffs/network-flow-graph-drawing-tracker.md). Three answers of
+that day came first, to decisions of the tracker: "The mark you see
+(Recommended)" to Q-15, on which mark answers a press; "Left of its vertex
+(Recommended)" to Q-12, on a label the region's edge cuts; and "Yes, same rules
+(Recommended)" to Q-14, on whether a saved graph follows the selection rules of
+an unsaved one.
+
+Design is 0.28.0. GD-6 adds three sentences to §13.1 after the sentence on a
+mark's hit area, and the row `D-AC-118`. Where hit areas overlap a vertex
+answers before a line; of several vertices the one whose circle holds the
+pointer answers, the uppermost first; and where no circle holds it, the vertex
+with the nearest edge answers. GD-7 adds two sentences to §13.1 in the
+paragraph on a vertex's label, and the row `D-AC-119`. A label lies to the
+right of its vertex, and to the left where the region would cut it on the right
+and holds it whole on the left. A label that neither side holds stays on the
+right, which the draft added to the maintainer's answer. GD-8 adds a paragraph
+to §13.1 after the one on unsaved exploration, and the row `D-AC-120`. The
+saved result viewer holds a selection to the same policies: identity shown with
+temporal context, a change of bucket that clears the selection and its drawer,
+and an off-page selection named as such with `Reveal selected object`.
+
+GD-6 was adopted in corrected words. As drafted, its last sentence called the
+mark that answers "the mark a press selects", and its criterion failed a mark
+drawn as pointed at "that the press does not select". §13.1 and Network Flow
+NF-REQ-054h have a press on a line that stands for several edges list those
+edges, and §13.1 says that no object is selected while that list is open, so a
+build that met them would have failed the criterion. The recheck before this
+adoption found it. The adopted words say "acts on" in both cells and in the
+sentence. Which mark answers does not differ between the two wordings.
+
+The evidence is in the tracker. On a test result of 1,002 vertices, in four of
+ten runs the vertex that answered the pointer was not the one whose drawn shape
+it was on (§8.6), because the drawing library paints each vertex's hit area
+over the vertices drawn before it (Q-15). In a fitted drawing beside the open
+contributor drawer the label `10.0.0.4` read `10.0.0.` (§8.6). In the viewer a
+selection and its drawer stay open over a bucket that does not hold the object
+(§8.7). All of it was drawn in software from test results.
+
+The recheck read Design as committed at `4d1be5ae1`, at version 0.27.0: §13.1
+whole, §2.1, the `cp.graph-*` rows of §14.3, the rows `D-AC-109` to `D-AC-113`
+and `D-AC-117`, and every sentence with the units' key words; and in the
+Network Flow NLSpec NF-REQ-054h, NF-REQ-170e, NF-REQ-199 and NF-AC-131. Apart
+from the fault above no sentence is against a unit. NF-REQ-199 has a selection
+survive paging "Within the same accepted exploration result", which GD-8 keeps,
+and the NLSpec does not change. The added paragraphs and sentences hold none of
+the excluded patterns of §2.1. The 4 CSS px of a hit area stood in §13.1
+already, so §3.6 has nothing to register.
+
+One reading is recorded with the adoption. The selected vertex is a circle with
+a ring around it. "Circle" and "drawn edge" in GD-6 are the filled circle's and
+not the ring's, since §13.1 calls a vertex a filled circle and draws the ring
+around it.
+
+The units add three acceptance criteria and no token, component variant,
+fixture or contrast pair, and change no adopted sentence, identifier, heading,
+Core requirement, trailer or member of `contracts/design/presentation.v2.json`.
+The builds are workstreams WS-8, WS-9 and WS-10 of the tracker, and none is
+started when this record is written. Until they land, a press can select a
+neighbor of the vertex under the pointer, every label lies on the right, and
+the viewer keeps a selection from bucket to bucket.
+
+At `4d1be5ae1` the documentation lint counts 1649 requirements, 715 criteria
+and 11715 pairs. With the units applied beside another session's pending Core
+text, which adds AC-708, it counts 716 criteria and 11716 pairs, with no
+finding, and it changed no file. Rows of Design §18 are outside those counts.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -7166,6 +7237,7 @@ records are in §J.1 or in the document the row names.
 | Cross-owner residual gaps WB-3 | 2026-12-29 | Maintainer instruction "Start ws20 here by rechecking wb3" and answers "Reworded (Recommended)" and "Yes, version 11.5.0 (Recommended)" | Core 01 REQ-01-724 (new, WB-3a): a JSON request body requires one `Content-Type` header that names `application/json`, with no parameter or `charset=utf-8`; any other request fails with `415` `unsupported_media_type` and empty details before the byte bound and every malformed-body class. Core 01 §3.3.6.1 (WB-3b): the row of `unsupported_media_type`. Core 01 §3.3.6.2 (WB-3c): the reason `invalid_content_type` leaves the `invalid_mutation_payload` table, which holds 64 codes. Core 04 AC-706 (new, WB-3d). OpenTelemetry Instrumentation NLSpec OTEL-REQ-142 (WB-3e): the code in the `request_invalid` row. Core 01 REQ-01-486 (WB-3f): the code in the list of shared platform codes. Network Flow 11.5.0 (WB-3g to WB-3k): NF-REQ-020, Table 21-C precedence 4, the status paragraph and NF-REQ-181; the Core 00 §4.2 profile table and Extensions EXT-REQ-170 name 11.5.0, and Extensions stays at 0.14.15. Appendix F navigation. No other requirement or acceptance-criterion identifier, contract major, state or schema identifier changes; the code, the typed registries and the declared responses follow with the build. The record is the 2026-12-29 paragraphs of §J.1 that name WB-3. | None |
 | Report builder authoring libraries AL-7 | 2026-12-29 | Maintainer instruction "Start the next phase of the plan on a work tree" and the answer "All three parts (Recommended)" | Report Composition 2.13.0: front matter, §1, REQ-RC-109 (replaced whole), the last sentence of REQ-RC-105 and Table 16-A (`RC-FIX-131`, `RC-FIX-132`). Core 04 REQ-04-046d, one clause. Design 0.26.0: front matter and version paragraph; §13.2, one new paragraph on in-place text editing. A character typed or pasted into a text block is stored as that character, the builder's commands give text its forms, a block in edit stays drawn as the slide kit draws it, and the builder numbers a list from its start, which the analyst can set. No member, route, error code, schema identifier, criterion identifier, trailer or Appendix F row changes. The record is the "adopt unit AL-7" paragraphs of §J.1. | None |
 | Other surfaces, six units | 2026-12-29 | Maintainer answer "Adopt all six", with form A in OS-20 and OS-24, and the answers "The corrected one (Recommended)", "Both corrections (Recommended)" and "The corrected one (Recommended)" to the three questions of the recheck | Core 01 the new REQ-01-725, one clause each in REQ-01-034 and REQ-01-288, two in REQ-01-310 and one in REQ-01-615a; Core 03 REQ-03-218 and §2.3A, one sentence each; Core 04 REQ-04-127a, two sentences, and the new AC-707; Appendix F, the rows that follow; Design 0.27.0 front matter and version paragraph, §5.3, §7.5, §8.2, §8.6, §10.1, §10.5, §10.8, §12.1, §12.2, §12.5, §18.4 and §18.5; Testing Harness TH-HARNESS-REQ-255, two passages, the command input table, one row, TH-HARNESS-REQ-415 and TH-HARNESS-AC-105. Units OS-17 (its held row), OS-20, OS-22, OS-23, OS-24 and OS-28: the in-cell conflict mark is a chip variant; `Alt+Enter` inserts the line break of a multiline editor and `Shift+Enter` commits and moves up in the grid; the status strip carries `Review recovery` and no work-area notice repeats it; `browser-e2e-visual-update` takes the golden paths to replace by name; a field whose value is a user carries that user's current display name, and its sort follows the name; a reviewed page bypasses service workers. Criteria `D-AC-100`, `D-AC-102` and `D-AC-104` are adopted, the last two in corrected words. Form B of OS-20 and of OS-24 is not adopted. No token, fixture, typed contract, existing identifier or trailer changes. The record is the 2026-12-29 "Adopt all six" paragraphs of §J.1. | None |
+| Network Flow graph drawing GD-6, GD-7 and GD-8 | 2026-12-29 | Maintainer instruction "Do step 1, then stop: Adopt GD-6, GD-7 and GD-8 into Design", and the answer "The corrected one (Recommended)" to the question which wording of GD-6 to adopt together with GD-7 and GD-8 as drafted, after the answers "The mark you see (Recommended)", "Left of its vertex (Recommended)" and "Yes, same rules (Recommended)" to decisions Q-15, Q-12 and Q-14 of the tracker | Design 0.28.0 front matter and version paragraph; §13.1, three sentences after the sentence on a mark's hit area (GD-6), two in the paragraph on a vertex's label (GD-7) and one paragraph after the paragraph on unsaved exploration (GD-8); §18.3, the new rows `D-AC-118`, `D-AC-119` and `D-AC-120`. Where hit areas overlap, the vertex whose circle holds the pointer answers a press, then the vertex with the nearest edge, and a line only where no vertex does. A label that the region would cut on the right lies to the left of its vertex where it fits there. The saved result viewer holds a selection to the policies of unsaved exploration. No adopted sentence, token, component variant, fixture, contrast pair, Core requirement, trailer or typed contract changes, and the Network Flow NLSpec does not change. The record is the 2026-12-29 paragraphs of §J.1 that name GD-6, GD-7 and GD-8. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

@@ -1,5 +1,5 @@
 ---
-version: 0.27.0
+version: 0.28.0
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -502,6 +502,15 @@ strip carries the command `Review recovery`, and no work-area notice repeats
 its message (§5.3, §7.5, §10.1, §10.5 and §10.8). A submitted user shows the
 name it was chosen by (§8.2). Three acceptance criteria are added (§18.4 and
 §18.5). It adds no token and no fixture, and no member of
+`contracts/design/presentation.v2.json` changes with it.
+Version 0.28.0 adopts Network Flow graph drawing units GD-6, GD-7 and GD-8
+under the Appendix J record "Network Flow graph drawing GD-6, GD-7 and
+GD-8". Where the hit areas of a graph drawing's marks overlap, the vertex
+whose circle holds the pointer answers a press. A label that the region's
+edge would cut on the right lies to the left of its vertex where it fits
+there. The saved result viewer holds a selection to the policies of unsaved
+exploration (§13.1). Three acceptance criteria are added (§18.3). It adds
+no token, component variant or fixture, and no member of
 `contracts/design/presentation.v2.json` changes with it.
 
 ## 2. Normative language and statement classes
@@ -3217,6 +3226,15 @@ Design contract. Stale, invalidated, unauthorized, superseded, and partially una
 
 Design contract. Unsaved graph exploration MUST present selected-object identity and visible temporal context together. Changing the selected bucket clears the prior object interaction and resets bounded object pages. Moving between object pages in the same bucket preserves a valid selection, identifies it as off-page when absent, and exposes `Reveal selected object`. Closing the contributor drawer, including through Escape, clears the object interaction. These local UI policies refine the existing Network Flow navigation surface; they do not change server graph or contributor semantics.
 
+Design contract. The saved result viewer MUST hold a selection in a saved
+result to the policies of the paragraph above. It presents the selected
+object's identity and its temporal context together. Changing the selected
+bucket clears the object interaction, with its contributor drawer, and
+resets the bounded object pages. Moving between object pages in the same
+bucket preserves the selection, identifies it as off-page when absent, and
+exposes `Reveal selected object`. Closing the drawer, including through
+Escape, clears the object interaction.
+
 Design contract. Graph count labels MUST distinguish query-wide totals and vertex flow counts from server-issued bucket totals and temporal-edge counts. A temporal vertex's contributor context MUST identify the full query range; a temporal edge's context MUST identify its exact bucket. An empty bucket MUST have an explicit local empty state distinct from a missing, loading, failed, or stale graph.
 
 Design contract. Graph drawer focus return MUST resolve the selected semantic control in the current presentation. If it is absent, focus returns to visible object-page navigation, then temporal navigation, then the graph region, then the existing workspace fallback. Explicit Reveal navigates to and focuses the selected semantic control. Newer interaction, result replacement, subview departure, and authority loss invalidate obsolete focus intentions. Bucket/page changes and selection clearing use concise polite announcements; inactive exploration emits no active announcement.
@@ -3284,8 +3302,11 @@ Design contract. A vertex's label is its endpoint address in
 two endpoints of the selected line, for the vertex under the pointer, and
 then for other vertices in descending flow count, each only where it
 covers no label already drawn and no part of a vertex whose flow count is
-at least its own vertex's. A label covers no part of its own vertex or of
-the selected vertex's ring. Every vertex's address is in `Lists`.
+at least its own vertex's. A label lies to the right of its vertex. Where
+the region ends before the label does on the right and holds the whole
+label on the left, the label lies to the left. A label covers no part of
+its own vertex or of the selected vertex's ring. Every vertex's address is
+in `Lists`.
 
 Design contract. A press on a vertex or on a line that stands for one edge
 selects it as its Select control in `Lists` does, and the selection shows
@@ -3296,10 +3317,14 @@ selection keep their color and size: for a vertex, its lines and the
 vertices at their other ends; for a line, its two endpoints. Every other
 mark is drawn in `{colors.ink-tertiary}` at the least diameter or width,
 beneath the others. The mark under the pointer is drawn in `{colors.ink}`, and for a
-line the labels of its two endpoints are drawn. A mark's hit area extends
-4 CSS px beyond its drawn edge. A mark is not a control: the Select
-control in `Lists` provides the same function and meets the target size of
-§8.3A.
+line the labels of its two endpoints are drawn. A mark's hit area extends 4
+CSS px beyond its drawn edge. Where hit areas overlap, a vertex answers
+before a line. Of several vertices the one whose circle holds the pointer
+answers, and the uppermost of them where several circles hold it; where no
+circle holds it, the vertex whose drawn edge is nearest to the pointer
+answers. The mark that answers is the mark under the pointer and the mark a
+press acts on. A mark is not a control: the Select control in `Lists`
+provides the same function and meets the target size of §8.3A.
 
 Design contract. A line painted at the table's opacity of 0.25 is a faint
 line, and its arrowhead has the same opacity. Faint lines that cross add
@@ -3827,6 +3852,9 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-112` | §13.1 and §6.3 | Reduced-motion test | In reduced-motion mode the drawing appears once with its final positions and no view change outlasts `{motion.duration-reduced-max}`; in every mode the pending state is a static marker with text. | Marks that move while arranging in reduced-motion mode, or a spinner as the only pending cue. |
 | `D-AC-113` | §13.1 | Large-drawing test | A result whose drawing holds 1,000 lines takes the first row of the §13.1 table, and one whose drawing holds 1,001 takes the second, in every bucket and at every zoom. Under the second row a line that is selected, under the pointer or joined to the selection is at full opacity and every other line is faint. A label covers no part of the selected vertex's ring. A label drawn in descending flow count covers no part of a vertex whose flow count is at least its own vertex's. | Sizes or an opacity that change between buckets or with zoom, a faint line that is selected, pointed at or joined to the selection, a label over the ring, or a label drawn in descending flow count over a vertex whose flow count is at least its own vertex's. |
 | `D-AC-117` | §13.1 | Responsive geometry test | At every supported size the Graph view's query controls are one row with their command, and opening them changes no box below that row. With a result shown and the contributor drawer open, the work area does not scroll, and the presentations' region and the drawer end inside it, in the Graph view and in the saved result viewer. In the viewer the list of saved graphs, the result and the drawer lie side by side. | Query controls shown open in the Graph view without their command, a work area that scrolls, a region, a drawer or a list of saved graphs that extends below the work area, or a viewer's drawer laid below its result. |
+| `D-AC-118` | §13.1 | Interaction test | In a drawing whose hit areas overlap, a press at any point of a vertex's circle that no other circle covers selects that vertex, whatever was drawn after it. A press within 4 CSS px of several vertices and on none selects the one whose edge is nearest, and a press within the hit areas of a vertex and of a line selects the vertex. The mark drawn as pointed at is the mark the press acts on. | A press on a vertex's circle that selects another vertex or a line, a press beside several vertices that selects one whose edge is farther, or a press that acts on a mark other than the one drawn as pointed at. |
+| `D-AC-119` | §13.1 | Interaction test | A label whose vertex has room for it on the right lies there. A label that the region's edge would cut on the right and that the region holds on the left lies on the left, after a fit, a zoom, a move of the view and a change of the region's size. A label that neither side holds lies on the right. | A label cut by the region's edge that the other side holds whole, or a label on the left that the right holds. |
+| `D-AC-120` | §13.1 | State test | In the saved result viewer, as in unsaved exploration: the drawer names the selected object with its temporal context; a change of bucket leaves no object selected, no contributor drawer open and both lists on their first page; a selection absent from the list page shown is identified as off-page, and `Reveal selected object` shows its page and focuses its Select control. | A selection or a contributor drawer that outlives a change of bucket, a selected temporal object with no temporal context, or an absent selection with no `Reveal selected object`. |
 | `D-AC-099` | §7.1 | Text-spacing geometry test | With enlarged text spacing at each band's least width, no control of the View bar lies over another and the parts give way in the stated order. | An overlap, or the actions control cut. |
 
 ### 18.4 State and interaction criteria
