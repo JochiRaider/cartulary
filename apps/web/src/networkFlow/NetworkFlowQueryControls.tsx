@@ -93,6 +93,9 @@ export function NetworkFlowAcceptedQueryControls({
   appliedQuery,
   graphMode,
   graphControls,
+  graphApplied,
+  graphTabs,
+  graphNote,
   graphDirty = false,
   temporal = false,
   tableLabel,
@@ -105,6 +108,15 @@ export function NetworkFlowAcceptedQueryControls({
   readonly graphDirty?: boolean;
   readonly graphMode: boolean;
   readonly graphControls?: ReactNode;
+  /** The applied graph scope and aggregation, for the band's first row. */
+  readonly graphApplied?: ReactNode;
+  /** The Graph view's own tablist, which shares the band's first row. */
+  readonly graphTabs?: ReactNode;
+  /**
+   * What the Graph view says in place of its query controls while it shows
+   * results that have queries of their own.
+   */
+  readonly graphNote?: string | undefined;
   readonly temporal?: boolean;
   readonly tableLabel: string;
 } & Feedback) {
@@ -112,7 +124,10 @@ export function NetworkFlowAcceptedQueryControls({
   const nextID = useRef(0);
   const [editing, setEditing] = useState<string | null>(null);
   const root = useRef<HTMLElement | null>(null);
-  const disclosure = useQueryControlsDisclosure();
+  const noted = graphMode && graphNote !== undefined;
+  const disclosure = useQueryControlsDisclosure(
+    noted ? "noted" : graphMode ? "graph" : "rows",
+  );
   const focusRequested = useRef(false);
   useLayoutEffect(() => {
     if (!focusRequested.current || issues.length === 0) return;
@@ -176,8 +191,11 @@ export function NetworkFlowAcceptedQueryControls({
       acceptedQueryIdentity(appliedQuery);
   return (
     <NetworkFlowQueryBand
+      closed={graphMode}
       disclosure={disclosure}
       label="Network Flow filters"
+      lead={graphMode ? graphTabs : null}
+      note={noted ? graphNote : undefined}
       rootRef={root}
       testId={networkAnalysisTestId("filters")}
       summary={
@@ -192,6 +210,7 @@ export function NetworkFlowAcceptedQueryControls({
             status={status}
             dirty={dirty || (graphMode && graphDirty)}
           />
+          {graphMode ? graphApplied : null}
           <AppliedAcceptedQuery appliedQuery={appliedQuery} />
         </>
       }
@@ -416,20 +435,25 @@ function AppliedAcceptedQuery({
 
 /**
  * Whether a view's query controls are open where the chrome has closed them
- * to one row. Closing returns focus to the command that opened them.
+ * to one row. Closing returns focus to the command that opened them. Controls
+ * that serve two views are open only in the view they were opened in, and a
+ * view is entered with its controls closed.
  */
-function useQueryControlsDisclosure() {
-  const [open, setOpen] = useState(false);
+function useQueryControlsDisclosure(view = "") {
+  const [held, setHeld] = useState({ view, open: false });
+  // Another view: what was open in the one left is closed.
+  if (held.view !== view) setHeld({ view, open: false });
+  const open = held.view === view && held.open;
   const command = useRef<HTMLButtonElement | null>(null);
   return {
     close: () => {
       if (!open) return;
-      setOpen(false);
+      setHeld({ view, open: false });
       command.current?.focus();
     },
     command,
     open,
-    toggle: () => setOpen((current) => !current),
+    toggle: () => setHeld({ view, open: !open }),
   };
 }
 
@@ -438,30 +462,46 @@ function useQueryControlsDisclosure() {
  * query, then the controls. Where the surface is short or compact, the
  * chrome's style rules close the controls to that row and show its command,
  * which opens them over the work area without taking any of its block size.
- * Both forms have the same content, so nothing here knows which is shown.
+ * Both forms have the same content, so nothing here knows which is shown. A
+ * `closed` band has the closed form at every size. A `lead` shares the first
+ * row while the row keeps a stated inline size beside it, and stands over it
+ * otherwise. A `note` stands in the row in place of the controls, which are
+ * then not rendered; the lead keeps its place when the note comes or goes.
  */
 function NetworkFlowQueryBand({
   children,
+  closed = false,
   disclosure,
   label,
+  lead,
+  note,
   rootRef,
   summary,
   testId,
 }: {
   readonly children: ReactNode;
+  readonly closed?: boolean;
   readonly disclosure: ReturnType<typeof useQueryControlsDisclosure>;
   readonly label: string;
+  readonly lead?: ReactNode;
+  readonly note?: string | undefined;
   readonly rootRef: RefObject<HTMLElement | null>;
   readonly summary: ReactNode;
   readonly testId?: string | undefined;
 }) {
   const fieldsId = useId();
+  const noted = note !== undefined;
   return (
     <section
       ref={rootRef}
-      aria-label={label}
-      className="network-flow-query-band network-flow-query-band--controls"
-      data-testid={testId}
+      aria-label={noted ? undefined : label}
+      className={
+        noted
+          ? "network-flow-query-band network-flow-query-note"
+          : "network-flow-query-band network-flow-query-band--controls" +
+            (closed ? " network-flow-query-band--closed" : "")
+      }
+      data-testid={noted ? undefined : testId}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !disclosure.open) return;
         event.stopPropagation();
@@ -469,25 +509,34 @@ function NetworkFlowQueryBand({
       }}
     >
       <div className="network-flow-query-meta">
-        <div className="network-flow-query-summary">{summary}</div>
-        <Button
-          ref={disclosure.command}
-          tone="secondary"
-          aria-controls={fieldsId}
-          aria-expanded={disclosure.open}
-          className="network-flow-query-command"
-          onClick={disclosure.toggle}
+        {lead}
+        {noted ? (
+          <p className="network-flow-query-row">{note}</p>
+        ) : (
+          <div className="network-flow-query-row">
+            <div className="network-flow-query-summary">{summary}</div>
+            <Button
+              ref={disclosure.command}
+              tone="secondary"
+              aria-controls={fieldsId}
+              aria-expanded={disclosure.open}
+              className="network-flow-query-command"
+              onClick={disclosure.toggle}
+            >
+              Query controls
+            </Button>
+          </div>
+        )}
+      </div>
+      {noted ? null : (
+        <div
+          className="network-flow-query-fields"
+          data-open={disclosure.open ? "" : undefined}
+          id={fieldsId}
         >
-          Query controls
-        </Button>
-      </div>
-      <div
-        className="network-flow-query-fields"
-        data-open={disclosure.open ? "" : undefined}
-        id={fieldsId}
-      >
-        {children}
-      </div>
+          {children}
+        </div>
+      )}
     </section>
   );
 }
@@ -895,31 +944,70 @@ export function NetworkFlowRejectedQueryControls({
     </NetworkFlowQueryBand>
   );
 }
+/** A table's name in the graph controls, or what stands for one withdrawn. */
+function graphTableLabel(
+  tables: readonly NetworkFlowTable[],
+  id: string,
+): string {
+  return (
+    tables.find((t) => t.network_flow_table_id === id)?.display_name ??
+    "Unavailable table (" + id + ")"
+  );
+}
+
+/**
+ * The applied graph scope and aggregation, for the first row of the Graph
+ * view's query band (Design §13.1). It is one line. Where the row has less
+ * room the scope is cut short and the aggregation stays whole, and the title
+ * keeps both whole.
+ */
+export function NetworkFlowAppliedGraphQuery({
+  applied,
+  tables,
+  activeTableId,
+}: {
+  readonly applied: GraphQuerySettings;
+  readonly tables: readonly NetworkFlowTable[];
+  readonly activeTableId: string | null;
+}) {
+  const scope =
+    applied.scopeMode === "all_active_tables"
+      ? "All active tables"
+      : applied.scopeMode === "selected_tables"
+        ? applied.selectedTableIds
+            .map((id) => graphTableLabel(tables, id))
+            .join(", ")
+        : graphTableLabel(tables, activeTableId ?? "");
+  const aggregation =
+    applied.aggregation.mode === "time_bucket_v1"
+      ? applied.aggregation.bucket_width_seconds + " second buckets"
+      : "default flow edges";
+  return (
+    <span
+      className="network-flow-applied-graph-query"
+      title={`Applied graph scope: ${scope}. Aggregation: ${aggregation}.`}
+    >
+      <span className="network-flow-truncate">Applied scope: {scope}</span>
+      <span>· {aggregation}</span>
+    </span>
+  );
+}
+
 export function NetworkFlowGraphQueryControls({
   draft,
-  applied,
   onChange,
   tables,
   activeTableId,
   issues,
 }: {
   readonly draft: GraphQuerySettings;
-  readonly applied: GraphQuerySettings;
   readonly onChange: (draft: GraphQuerySettings) => void;
   readonly tables: readonly NetworkFlowTable[];
   readonly activeTableId: string | null;
   readonly issues: readonly QueryIssue[];
 }) {
   const scopeError = issues.find((v) => v.path === "scope")?.message;
-  const label = (id: string) =>
-    tables.find((t) => t.network_flow_table_id === id)?.display_name ??
-    "Unavailable table (" + id + ")";
-  const appliedScope =
-    applied.scopeMode === "all_active_tables"
-      ? "All active tables"
-      : applied.scopeMode === "selected_tables"
-        ? applied.selectedTableIds.map(label).join(", ")
-        : label(activeTableId ?? "");
+  const label = (id: string) => graphTableLabel(tables, id);
   return (
     <div className="network-flow-graph-query-controls">
       <FieldGroup
@@ -1046,13 +1134,6 @@ export function NetworkFlowGraphQueryControls({
           </NetworkFlowField>
         ) : null}
       </FieldGroup>
-      <span>
-        Applied graph scope: {appliedScope}. Aggregation:{" "}
-        {applied.aggregation.mode === "time_bucket_v1"
-          ? applied.aggregation.bucket_width_seconds + " second buckets"
-          : "default flow edges"}
-        .
-      </span>
     </div>
   );
 }

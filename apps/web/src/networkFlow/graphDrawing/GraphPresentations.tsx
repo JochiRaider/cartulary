@@ -61,6 +61,7 @@ export function useGraphPresentations({
   const [selectionInView, setSelectionInView] = useState(true);
   const region = useRef<HTMLDivElement | null>(null);
   const centerPort = useRef<(() => void) | null>(null);
+  const fitPort = useRef<(() => void) | null>(null);
   const supported = graphDrawingSupported();
   const overBound = graphDrawingOverBound(counts);
   // The drawing is shown first where one can be shown (NF-REQ-054h).
@@ -84,6 +85,7 @@ export function useGraphPresentations({
      */
     region,
     centerPort,
+    fitPort,
     setFault,
     setAttempt,
     setSelectionInView,
@@ -126,6 +128,40 @@ export function GraphPresentationTabs({
         presentations.session.choose(presentation);
       }}
     />
+  );
+}
+
+/**
+ * The command that fits every mark in the region (Design §13.1), for the
+ * host's bar. It is offered while a drawing is shown. The host places it last
+ * in the bar, so that it precedes the region in focus order.
+ */
+export function GraphDrawingFit({
+  presentations,
+  drawn,
+}: {
+  readonly presentations: GraphPresentations;
+  /** Whether the host's result has an object to draw. */
+  readonly drawn: boolean;
+}) {
+  if (
+    !drawn ||
+    presentations.identity === null ||
+    presentations.shown !== "drawing" ||
+    !presentations.supported ||
+    presentations.overBound ||
+    presentations.fault !== null
+  )
+    return null;
+  return (
+    <Button
+      size="compact"
+      tone="secondary"
+      style={fitStyle}
+      onClick={() => presentations.fitPort.current?.()}
+    >
+      Fit
+    </Button>
   );
 }
 
@@ -250,6 +286,7 @@ export function GraphPresentationPanel({
                 }Lists holds the same objects.`}
                 regionRef={presentations.region}
                 centerPort={presentations.centerPort}
+                fitPort={presentations.fitPort}
                 onPressVertex={pressVertex}
                 onPressLine={pressLine}
                 onSelectionInView={presentations.setSelectionInView}
@@ -298,6 +335,9 @@ const tabsStyle = {
   alignItems: "center",
   gap: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
+
+/** The command stands at the end of its bar. */
+const fitStyle = { marginInlineStart: "auto" } satisfies CSSProperties;
 
 const presentationStyle = {
   flex: "1 1 0",

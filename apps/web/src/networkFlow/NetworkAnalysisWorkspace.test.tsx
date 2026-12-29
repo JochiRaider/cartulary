@@ -212,6 +212,13 @@ const sourceDigest =
 const sourceRowDigest =
   "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
 
+/**
+ * Opens the Graph view's query controls. They are closed to one row until
+ * their command opens them (Design §13.1), and an applied query closes them.
+ */
+const openGraphQueryControls = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Query controls" }));
+
 describe("NetworkAnalysisWorkspace", () => {
   afterEach(() => {
     cleanup();
@@ -256,12 +263,32 @@ describe("NetworkAnalysisWorkspace", () => {
     // header row of its own.
     expect(await screen.findAllByText("flows.csv")).toHaveLength(2);
     expect(await screen.findByText("192.0.2.10")).toBeTruthy();
+    // One row holds the workspace's name, its tables and the commands on
+    // the active table; the views' row holds the table's import facts.
+    const header = screen.getByTestId(
+      networkAnalysisTestId("workspace-header"),
+    );
+    const parts = (of: Element | undefined) =>
+      Array.from(of?.children ?? []).map(
+        (part) => part.getAttribute("role") ?? part.tagName.toLowerCase(),
+      );
+    // The name and the tables are one part, so the commands are what gives
+    // way to the tabs.
+    expect(parts(header)).toEqual(["div", "div"]);
+    expect(parts(header.children[0])).toEqual(["h2", "tablist"]);
     expect(
-      screen.getByTestId(networkAnalysisTestId("workspace-header")),
+      within(header).getByRole("tablist", { name: "Network Flow tables" }),
+    ).toBe(header.children[0]?.children[1]);
+    expect(
+      within(header).getByRole("button", { name: "Refresh tables" }),
     ).toBeTruthy();
     expect(
-      screen.getByTestId(networkAnalysisTestId("diagnostics-summary")),
-    ).toBeTruthy();
+      screen.getByTestId(networkAnalysisTestId("diagnostics-summary"))
+        .parentElement,
+    ).toBe(
+      screen.getByRole("tablist", { name: "Network Analysis views" })
+        .parentElement,
+    );
     expect(screen.getByTestId(networkAnalysisTestId("filters"))).toBeTruthy();
     expect(
       screen.getByTestId(networkAnalysisTestId("accepted-grid")),
@@ -426,6 +453,7 @@ describe("NetworkAnalysisWorkspace", () => {
       },
     });
 
+    openGraphQueryControls();
     fireEvent.click(screen.getByLabelText("Selected tables"));
     fireEvent.click(screen.getByRole("button", { name: "Apply query" }));
     await waitFor(() => {
@@ -434,6 +462,7 @@ describe("NetworkAnalysisWorkspace", () => {
         selected_table_ids: [tableId],
       });
     });
+    openGraphQueryControls();
     fireEvent.click(screen.getByLabelText("All active tables"));
     fireEvent.click(screen.getByRole("button", { name: "Apply query" }));
     await waitFor(() => {
@@ -441,6 +470,7 @@ describe("NetworkAnalysisWorkspace", () => {
         mode: "all_active_tables",
       });
     });
+    openGraphQueryControls();
     fireEvent.click(screen.getByLabelText("Active table"));
     fireEvent.click(screen.getByRole("button", { name: "Apply query" }));
     await screen.findByTestId(networkAnalysisEdgeTestId(edgeId));
@@ -1424,11 +1454,26 @@ describe("NetworkAnalysisWorkspace", () => {
       within(savedGraphPanel).getByRole("button", { name: "Refresh" }),
     );
     await user.click(screen.getByRole("button", { name: "Refresh graph" }));
-    expect(
-      await screen.findByText(
-        "Showing the last successful result while refresh continues.",
+    // A build over a shown result is said in the result's one line of state,
+    // beside its name, and takes no row of its own above the result.
+    const resultState = await screen.findByText(
+      /\S Showing the last successful result while refresh continues\.$/u,
+    );
+    expect(resultState.getAttribute("aria-live")).toBe("polite");
+    expect(resultState.classList.contains("network-flow-truncate")).toBe(true);
+    expect(resultState.getAttribute("title")).toBe(resultState.textContent);
+    // It holds no element: one inside the line would run past its cut.
+    expect(resultState.childElementCount).toBe(0);
+    expect(resultState.previousElementSibling).toBe(
+      within(savedGraphPanel).getByTestId(
+        networkAnalysisTestId("saved-graph-heading"),
       ),
-    ).toBeTruthy();
+    );
+    expect(
+      resultState
+        .closest("header")
+        ?.nextElementSibling?.getAttribute("data-testid"),
+    ).toBe(networkAnalysisTestId("saved-graph-result"));
     expect(
       screen.getAllByTestId(networkAnalysisSavedGraphVertexTestIdPattern()),
     ).toHaveLength(2);
@@ -1480,7 +1525,9 @@ describe("NetworkAnalysisWorkspace", () => {
 
     await screen.findByTestId(networkAnalysisTableTabTestId(tableId));
     await user.click(screen.getByTestId(networkAnalysisTestId("mode-graph")));
+    openGraphQueryControls();
     await user.click(screen.getByLabelText("Time buckets"));
+    // A refused query leaves the controls open on its fields.
     await user.click(screen.getByRole("button", { name: "Apply query" }));
     expect(
       screen.getByRole("alert", {
@@ -1552,6 +1599,7 @@ describe("NetworkAnalysisWorkspace", () => {
     expect(screen.getByText("Bucket 2 of 2")).toBeTruthy();
     expect(graphRequestBodies(fetchSpy)).toHaveLength(requestsBeforeSubview);
 
+    openGraphQueryControls();
     await user.selectOptions(screen.getByLabelText("Bucket width"), "300");
     await user.click(screen.getByRole("button", { name: "Apply query" }));
     await waitFor(() => {
@@ -2082,6 +2130,34 @@ describe("NetworkAnalysisWorkspace", () => {
     expect(
       screen.getByRole("tabpanel", { name: "Unsaved exploration" }).id,
     ).toBe(surfaces[0]?.getAttribute("aria-controls"));
+    // Design §13.1: the Graph view's band is closed to one row, which the
+    // view's own tablist leads and which names the applied graph query.
+    const band = screen.getByTestId(networkAnalysisTestId("filters"));
+    expect(band.classList.contains("network-flow-query-band--closed")).toBe(
+      true,
+    );
+    const queryCommand = within(band).getByRole("button", {
+      name: "Query controls",
+    });
+    expect(queryCommand.getAttribute("aria-expanded")).toBe("false");
+    expect(
+      within(band).getByRole("tablist", { name: "Graph workspace mode" })
+        .nextElementSibling,
+    ).toBe(queryCommand.parentElement);
+    expect(queryCommand.parentElement?.textContent).toMatch(
+      /Applied scope: .+· default flow edges/u,
+    );
+    // The scope is the part that may be cut short; the aggregation is not.
+    const aggregation = within(band).getByText("· default flow edges");
+    expect(aggregation.classList.contains("network-flow-truncate")).toBe(false);
+    expect(
+      aggregation.previousElementSibling?.classList.contains(
+        "network-flow-truncate",
+      ),
+    ).toBe(true);
+    expect(aggregation.parentElement?.title).toMatch(
+      /^Applied graph scope: .+\. Aggregation: default flow edges\.$/u,
+    );
     tables[0] = {
       ...tableResource(),
       display_name: "Renamed source",

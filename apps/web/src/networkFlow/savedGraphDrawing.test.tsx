@@ -1,3 +1,4 @@
+import { networkAnalysisTestId } from "@cartulary/ui-contracts";
 import {
   act,
   cleanup,
@@ -239,9 +240,24 @@ describe("Saved result presentations", () => {
     expect(screen.queryByRole("list", { name: "Saved graph edges" })).toBe(
       null,
     );
+    // The presentations' bar offers Fit while the drawing is shown, before
+    // the region in focus order, and Fit is the surface's own command.
+    const fit = vi.fn();
+    drawn().fitPort.current = fit;
+    const fitCommand = screen.getByRole("button", { name: "Fit" });
+    expect(
+      fitCommand.compareDocumentPosition(screen.getByRole("application")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(tab("Drawing").parentElement?.parentElement).toBe(
+      fitCommand.parentElement,
+    );
+    fireEvent.click(fitCommand);
+    expect(fit).toHaveBeenCalledTimes(1);
 
     fireEvent.click(tab("Lists"));
     expect(screen.queryByRole("application")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Fit" })).toBeNull();
     expect(
       listed("Saved graph vertices").map((entry) => entry.textContent),
     ).toEqual(vertices);
@@ -264,6 +280,21 @@ describe("Saved result presentations", () => {
     );
     // The request names the object by its selector and nothing of a mark.
     expect(asked()).toEqual(vertex.selector);
+    // Design §13.1: the list of saved graphs, the result and the drawer are
+    // the viewer's parts, in that order.
+    const viewerParts = Array.from(
+      screen.getByTestId(networkAnalysisTestId("saved-graphs")).children,
+    );
+    expect(viewerParts).toHaveLength(3);
+    expect(viewerParts[0]).toBe(
+      screen.getByRole("navigation", { name: "Saved graphs" }),
+    );
+    expect(
+      viewerParts[1]?.contains(
+        screen.getByTestId(networkAnalysisTestId("saved-graph-result")),
+      ),
+    ).toBe(true);
+    expect(viewerParts[2]).toBe(drawer("Saved graph contributors"));
     expect(drawn().selectedVertex).toBe(vertex.object.vertex_id);
     expect(drawn().selectedLine).toBeNull();
     expect(drawn().description).toContain(`Selected: vertex ${vertex.label}.`);

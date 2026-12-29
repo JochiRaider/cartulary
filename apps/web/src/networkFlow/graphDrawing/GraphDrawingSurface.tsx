@@ -22,7 +22,6 @@ import {
   sdfCircle,
 } from "sigma/rendering";
 import type { CameraState } from "sigma/types";
-import { Button } from "../../shared/controls/controls";
 import type { GraphResultIndex } from "../networkFlowGraphObjects";
 import { GraphDrawingPending } from "./GraphDrawingPending";
 import {
@@ -83,6 +82,8 @@ export type GraphDrawingSurfaceProps = {
   readonly regionRef: RefObject<HTMLDivElement | null>;
   /** Receives the command that centers the selected mark. */
   readonly centerPort: RefObject<(() => void) | null>;
+  /** Receives the command that fits every mark in the region. */
+  readonly fitPort: RefObject<(() => void) | null>;
   readonly onPressVertex: (vertexId: string) => void;
   readonly onPressLine: (lineKey: string) => void;
   readonly onSelectionInView: (inView: boolean) => void;
@@ -330,6 +331,7 @@ function GraphDrawingCanvas({
   description,
   regionRef,
   centerPort,
+  fitPort,
   onPressVertex,
   onPressLine,
   onSelectionInView,
@@ -664,9 +666,11 @@ function GraphDrawingCanvas({
           y: (first.y + second.y) / 2,
         }));
     };
+    fitPort.current = () => moveView(fitted);
     showSelection(current.current.selectedVertex, current.current.selectedLine);
     return () => {
       centerPort.current = null;
+      fitPort.current = null;
       resized.disconnect();
       drawing.current = null;
       sigma.kill();
@@ -675,6 +679,7 @@ function GraphDrawingCanvas({
     positions,
     scale,
     centerPort,
+    fitPort,
     moveView,
     reportInView,
     showSelection,
@@ -713,7 +718,6 @@ function GraphDrawingCanvas({
     staleLabels,
   ]);
 
-  const fitView = () => moveView(() => ({ x: 0.5, y: 0.5, ratio: 1 }));
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const step = {
@@ -740,7 +744,7 @@ function GraphDrawingCanvas({
       moveView(({ ratio }) => ({
         ratio: event.key === "+" ? ratio / zoomStep : ratio * zoomStep,
       }));
-    else if (event.key === "0") fitView();
+    else if (event.key === "0") moveView(fitted);
     else return;
     event.preventDefault();
   };
@@ -749,55 +753,36 @@ function GraphDrawingCanvas({
     goal.current = null;
   };
 
+  // The region takes the keys that move its view, so it is an application
+  // to assistive technology; its marks are not controls. The host's bar holds
+  // the `Fit` command, so the region has the surface's whole block size.
   return (
-    <div style={surfaceStyle}>
-      <div style={barStyle}>
-        <Button size="compact" tone="secondary" onClick={fitView}>
-          Fit
-        </Button>
-      </div>
-      {/* The region takes the keys that move its view, so it is an
-          application to assistive technology; its marks are not controls. */}
-      <div
-        ref={regionRef}
-        role="application"
-        aria-label="Graph drawing"
-        aria-describedby={descriptionId}
-        className="network-flow-graph-drawing"
-        style={regionStyle}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: the region is the drawing's one tab stop (Design §13.1).
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-        onPointerDownCapture={ownView}
-        onWheelCapture={ownView}
-      >
-        <div ref={container} style={canvasStyle} />
-        <span id={descriptionId} hidden>
-          {description}
-        </span>
-      </div>
+    <div
+      ref={regionRef}
+      role="application"
+      aria-label="Graph drawing"
+      aria-describedby={descriptionId}
+      className="network-flow-graph-drawing"
+      style={regionStyle}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the region is the drawing's one tab stop (Design §13.1).
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onPointerDownCapture={ownView}
+      onWheelCapture={ownView}
+    >
+      <div ref={container} style={canvasStyle} />
+      <span id={descriptionId} hidden>
+        {description}
+      </span>
     </div>
   );
 }
 
-const surfaceStyle = {
-  flex: "1 1 0",
-  display: "grid",
-  gridTemplateRows: "auto minmax(0, 1fr)",
-  minBlockSize: 0,
-  minInlineSize: 0,
-} satisfies CSSProperties;
-
-const barStyle = {
-  display: "flex",
-  alignItems: "center",
-  gap: "var(--ct-spacing-xs)",
-  padding: "var(--ct-spacing-xs) var(--ct-spacing-md)",
-  borderBlockEnd: "var(--ct-border-hairline)",
-  background: "var(--ct-colors-surface-1)",
-} satisfies CSSProperties;
+/** The view that shows every mark in the region. */
+const fitted = () => ({ x: 0.5, y: 0.5, ratio: 1 });
 
 const regionStyle = {
+  flex: "1 1 0",
   position: "relative",
   minBlockSize: 0,
   minInlineSize: 0,

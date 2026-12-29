@@ -615,6 +615,212 @@ export async function expectOneNetworkAnalysisPrimary(
 }
 
 /**
+ * The Graph view at the page's size (Design §13.1), for an accepted result
+ * in the exploration panel or a saved one in the saved result viewer. Nothing
+ * between the presentations' region and the work area holds more than it
+ * shows, the region and the open contributor drawer end inside the work
+ * area, and the drawer stands beside the region. The exploration panel's
+ * query controls are one row with their command, and opening them changes no
+ * box below that row. In the viewer the list of saved graphs, the result and
+ * the drawer lie side by side, and nothing in the list runs past its own
+ * inline edge. The workspace's commands give way to its table tabs, which
+ * show their names whole while one line can hold them.
+ */
+export async function expectNetworkAnalysisGraphRoom(
+  page: Page,
+  view: "exploration" | "saved",
+  drawer: "open" | "closed",
+) {
+  const workspace = page.getByTestId(networkAnalysisTestId("workspace"));
+  const workArea = workspace.getByRole("tabpanel", {
+    name: "Graph",
+    exact: true,
+  });
+  const region = workspace.getByRole("tabpanel", {
+    name: /^(?:Drawing|Lists)$/u,
+  });
+  const drawerPart = page.getByTestId(
+    networkAnalysisTestId(
+      view === "exploration"
+        ? "contributor-drawer"
+        : "saved-graph-contributors",
+    ),
+  );
+  const list = workspace.getByRole("navigation", {
+    name: "Saved graphs",
+    exact: true,
+  });
+  const box = async (part: Locator) => {
+    const value = await part.boundingBox();
+    if (value === null) throw new Error("A part of the Graph view has no box");
+    return {
+      bottom: value.y + value.height,
+      left: value.x,
+      right: value.x + value.width,
+      top: value.y,
+    };
+  };
+  const measure = async () => ({
+    drawer: drawer === "open" ? await box(drawerPart) : null,
+    list: view === "saved" ? await box(list) : null,
+    // The list and each part of it that holds more inline size than it
+    // shows, with the excess in px. A part that cuts its own text short does
+    // so on purpose and is not counted.
+    listPartsRunningPastTheirEdge:
+      view === "saved"
+        ? await list.evaluate((column) => {
+            const found: string[] = [];
+            for (const part of [
+              column,
+              ...column.querySelectorAll<HTMLElement>("*"),
+            ]) {
+              const excess = part.scrollWidth - part.clientWidth;
+              if (part.clientWidth === 0 || excess <= 1) continue;
+              if (
+                part !== column &&
+                getComputedStyle(part).overflowX !== "visible"
+              )
+                continue;
+              const said = (part.textContent ?? "").trim().slice(0, 32);
+              found.push(`${part.tagName.toLowerCase()} "${said}" ${excess}`);
+            }
+            return found;
+          })
+        : [],
+    // Each part from the region's parent to the work area that holds more
+    // block size than it shows, with the excess in px.
+    partsHoldingMoreThanTheyShow: await workArea.evaluate((area) => {
+      const panels = area.querySelectorAll<HTMLElement>('[role="tabpanel"]');
+      const found: string[] = [];
+      for (
+        let part: HTMLElement | null =
+          panels[panels.length - 1]?.parentElement ?? null;
+        part !== null;
+        part = part.parentElement
+      ) {
+        const excess = part.scrollHeight - part.clientHeight;
+        if (excess > 1) found.push(`${part.tagName.toLowerCase()} ${excess}`);
+        if (part === area) break;
+      }
+      return found;
+    }),
+    region: await box(region),
+    // The table tab strip and each part of a tab that holds more inline size
+    // than it shows: a strip that scrolls, or a name cut short.
+    tableTabsCutShort: await workspace
+      .getByRole("tablist", { name: "Network Flow tables", exact: true })
+      .evaluate((strip) => {
+        const found: string[] = [];
+        for (const part of [
+          strip,
+          ...strip.querySelectorAll<HTMLElement>("*"),
+        ]) {
+          const excess = part.scrollWidth - part.clientWidth;
+          if (part.clientWidth === 0 || excess <= 1) continue;
+          const said = (part.textContent ?? "").trim().slice(0, 32);
+          found.push(`${part.tagName.toLowerCase()} "${said}" ${excess}`);
+        }
+        return found;
+      }),
+    workArea: await box(workArea),
+  });
+  const size = page.viewportSize();
+  const at = `${view}, drawer ${drawer}, at ${size?.width}x${size?.height}`;
+  type Measured = Awaited<ReturnType<typeof measure>>;
+  const read = (now: Measured) => {
+    const below = (part: { readonly bottom: number } | null) =>
+      part === null
+        ? 0
+        : Math.round(Math.max(0, part.bottom - now.workArea.bottom - 0.5));
+    // A part beside the region covers the region's whole block size.
+    const beside = (part: { readonly top: number; readonly bottom: number }) =>
+      part.top <= now.region.top + 0.5 &&
+      part.bottom >= now.region.bottom - 0.5;
+    return {
+      drawerBelowTheWorkArea: below(now.drawer),
+      drawerBesideTheRegion:
+        now.drawer === null ||
+        (now.drawer.left >= now.region.right - 0.5 && beside(now.drawer)),
+      listBelowTheWorkArea: below(now.list),
+      listBesideTheRegion:
+        now.list === null ||
+        (now.list.right <= now.region.left + 0.5 && beside(now.list)),
+      listPartsRunningPastTheirEdge: now.listPartsRunningPastTheirEdge,
+      partsHoldingMoreThanTheyShow: now.partsHoldingMoreThanTheyShow,
+      regionBelowTheWorkArea: below(now.region),
+      regionHasBlockSize: now.region.bottom > now.region.top,
+      tableTabsCutShort: now.tableTabsCutShort,
+    };
+  };
+  // The drawing takes its region's new size a frame after the page does, so
+  // the view is read until it has settled.
+  await expect
+    .poll(async () => read(await measure()), `Graph view, ${at}, in px`)
+    .toEqual({
+      drawerBelowTheWorkArea: 0,
+      drawerBesideTheRegion: true,
+      listBelowTheWorkArea: 0,
+      listBesideTheRegion: true,
+      listPartsRunningPastTheirEdge: [],
+      partsHoldingMoreThanTheyShow: [],
+      regionBelowTheWorkArea: 0,
+      regionHasBlockSize: true,
+      tableTabsCutShort: [],
+    });
+  if (view !== "exploration") return;
+  const command = workspace.getByRole("button", {
+    name: "Query controls",
+    exact: true,
+  });
+  const apply = page.getByTestId(networkAnalysisTestId("accepted-query-apply"));
+  await expect(command, at).toBeVisible();
+  await expect(command, at).toHaveAttribute("aria-expanded", "false");
+  await expect(apply, at).toBeHidden();
+  const settled = await measure();
+  // One row: the command's row is as tall as the command.
+  const row = command.locator("xpath=..");
+  const commandBox = await box(command);
+  const rowBox = await box(row);
+  expect(
+    Math.round(
+      rowBox.bottom - rowBox.top - (commandBox.bottom - commandBox.top),
+    ),
+    `block size of the query row beyond its command, ${at}, in px`,
+  ).toBe(0);
+  // The row names the applied aggregation whole, whatever it cuts short
+  // before it.
+  const aggregation = row.getByText(
+    /^· (?:default flow edges|\d+ second buckets)$/u,
+  );
+  await expect(aggregation, at).toBeVisible();
+  const [named, statement] = [
+    await box(aggregation),
+    await box(aggregation.locator("xpath=..")),
+  ];
+  expect(
+    {
+      cutShort: await aggregation.evaluate(
+        (part) => part.scrollWidth - part.clientWidth > 1,
+      ),
+      pastTheStatement: Math.round(
+        Math.max(0, named.right - statement.right - 0.5),
+      ),
+      pastTheRow: Math.round(Math.max(0, statement.right - rowBox.right - 0.5)),
+    },
+    `the applied aggregation in the query row, ${at}`,
+  ).toEqual({ cutShort: false, pastTheStatement: 0, pastTheRow: 0 });
+  await command.focus();
+  await command.press("Enter");
+  await expect(apply, at).toBeVisible();
+  expect(await measure(), `with the query controls open, ${at}`).toEqual(
+    settled,
+  );
+  await page.keyboard.press("Escape");
+  await expect(command, at).toBeFocused();
+  await expect(apply, at).toBeHidden();
+}
+
+/**
  * The Saved graphs view at the page's size: everything in it lies inside the
  * workspace's inline margin, the focus ring of its primary command is drawn
  * whole, and a result entry is one line that keeps its complete text.

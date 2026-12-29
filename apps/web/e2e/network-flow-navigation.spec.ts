@@ -14,6 +14,7 @@ import {
   importNetworkFlowCSV,
   openClaimedNetworkAnalysis,
   openGraphLists,
+  openGraphQueryControls,
 } from "./support/extensions/network_flow_activity/workspace";
 import { responseBarrier } from "./support/runtime/cleanup";
 import {
@@ -61,6 +62,7 @@ async function temporalGraph(page: Page, large = false) {
   await expect(
     page.getByRole("button", { name: /^Select vertex/u }).first(),
   ).toBeVisible();
+  await openGraphQueryControls(page);
   await page.getByLabel("Time buckets", { exact: true }).check();
   await page.getByLabel("Flow starts at or after").fill("2026-07-10T00:00:00Z");
   await page.getByLabel("Flow starts before").fill("2026-07-10T03:00:00Z");

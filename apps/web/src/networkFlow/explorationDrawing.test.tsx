@@ -201,6 +201,21 @@ describe("Graph panel presentations", () => {
       screen.queryByRole("button", { name: /^Select vertex/u }),
     ).toBeNull();
 
+    // The presentations' bar offers Fit while the drawing is shown, before
+    // the region in focus order, and Fit is the surface's own command.
+    const fit = vi.fn();
+    drawn().fitPort.current = fit;
+    const fitCommand = screen.getByRole("button", { name: "Fit" });
+    expect(
+      fitCommand.compareDocumentPosition(screen.getByRole("application")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(tab("Drawing").parentElement?.parentElement).toBe(
+      fitCommand.parentElement,
+    );
+    fireEvent.click(fitCommand);
+    expect(fit).toHaveBeenCalledTimes(1);
+
     // Positions are kept for the result while it remains the panel's.
     const identity = state?.identity ?? "";
     const kept = new Map([["a", { x: 1, y: 2 }]]);
@@ -211,6 +226,7 @@ describe("Graph panel presentations", () => {
 
     fireEvent.click(tab("Lists"));
     expect(screen.queryByRole("application")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Fit" })).toBeNull();
     // The choice and the positions are the workspace's memory: both hold
     // while the panel is away, as on the Saved/Explore switch.
     act(() => showPanel(false));

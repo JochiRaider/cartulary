@@ -17,6 +17,7 @@ import { Button, MenuItem, TextField } from "../shared/controls/controls";
 import { countNoun } from "../shared/countNoun";
 import { indexPaging, ListPaging } from "../shared/ListPaging";
 import {
+  GraphDrawingFit,
   GraphPresentationPanel,
   GraphPresentationTabs,
   GraphSelectionOutsideView,
@@ -82,6 +83,19 @@ export function NetworkFlowSavedGraphPanel({
   const selectedObservation = controller.selectedGraph?.latest_job_id
     ? controller.observations[controller.selectedGraph.latest_job_id]
     : undefined;
+  const statusMessage = savedGraphStatusMessage(
+    controller.selectedGraph,
+    selectedObservation,
+    bindingWithdrawn,
+  );
+  // One sentence or two in one text: an element inside the line would have
+  // a box of its own that runs past the place where the line is cut.
+  const resultState =
+    controller.selectedGraph?.selected_result_binding != null &&
+    selectedObservation?.state === "observing" &&
+    selectedObservation.job?.status !== "succeeded"
+      ? `${statusMessage} ${retainedWhileBuildingNote}`
+      : statusMessage;
   const contributorGroups = useMemo(() => {
     const groups = new Map<
       string,
@@ -209,15 +223,31 @@ export function NetworkFlowSavedGraphPanel({
       ref={root}
       aria-label="Saved Network Flow graphs"
       data-testid={networkAnalysisTestId("saved-graphs")}
-      style={panelStyle}
+      style={{
+        ...viewerStyle,
+        gridTemplateColumns: drawerShown
+          ? `${listColumn} minmax(0, 1fr) ${drawerColumn}`
+          : `${listColumn} minmax(0, 1fr)`,
+      }}
     >
-      <header style={headerStyle}>
-        <div>
+      <nav
+        aria-label="Saved graphs"
+        className="network-flow-saved-list"
+        style={listColumnStyle}
+      >
+        <div style={listHeaderStyle}>
           <h3 style={titleStyle}>Saved graphs</h3>
-          <p style={mutedStyle}>
-            A result does not change. Refreshing a saved graph builds a new
-            result.
-          </p>
+          <Button
+            tone="secondary"
+            ref={reloadRef}
+            disabled={controller.listState === "loading"}
+            pending={controller.listState === "loading"}
+            onClick={() => {
+              void controller.loadGraphs();
+            }}
+          >
+            Reload
+          </Button>
         </div>
         {canCreate ? (
           <Button
@@ -235,35 +265,23 @@ export function NetworkFlowSavedGraphPanel({
             Save current graph
           </Button>
         ) : null}
-      </header>
-
-      <div className="network-flow-saved-workspace">
-        <nav aria-label="Saved graphs" className="network-flow-saved-list">
-          <div style={listHeaderStyle}>
-            <strong>{controller.graphs.length} saved</strong>
-            <Button
-              tone="secondary"
-              ref={reloadRef}
-              disabled={controller.listState === "loading"}
-              pending={controller.listState === "loading"}
-              onClick={() => {
-                void controller.loadGraphs();
-              }}
-            >
-              Reload
-            </Button>
-          </div>
-          {controller.listState === "loading" ? (
-            <p role="status">Loading saved graphs…</p>
-          ) : null}
-          {controller.listError ? (
-            <p role="alert">{controller.listError.message}</p>
-          ) : null}
-          {controller.graphs.length === 0 ? (
-            controller.listState === "ready" ? (
-              <p>No saved graphs yet.</p>
-            ) : null
-          ) : (
+        <strong>{controller.graphs.length} saved</strong>
+        {controller.listState === "loading" ? (
+          <p role="status" style={statementStyle}>
+            Loading saved graphs…
+          </p>
+        ) : null}
+        {controller.listError ? (
+          <p role="alert" style={statementStyle}>
+            {controller.listError.message}
+          </p>
+        ) : null}
+        {controller.graphs.length === 0 ? (
+          controller.listState === "ready" ? (
+            <p style={statementStyle}>No saved graphs yet.</p>
+          ) : null
+        ) : (
+          <div>
             <ul style={plainListStyle}>
               {controller.graphs.map((graph) => (
                 <li key={graph.graph_view_id}>
@@ -300,338 +318,359 @@ export function NetworkFlowSavedGraphPanel({
                 </li>
               ))}
             </ul>
-          )}
-        </nav>
+          </div>
+        )}
+        {/* What the saved graphs' operations report stands with the list, so
+            that it takes no room from the result. */}
+        {controller.notice ? (
+          <p
+            aria-live="polite"
+            className="network-flow-status"
+            role="status"
+            style={noticeStyle}
+          >
+            {controller.notice}
+          </p>
+        ) : null}
+        <SavedGraphOtherJobs controller={controller} />
+        {controller.operation?.phase === "acknowledged" ? (
+          <SavedGraphAcknowledgement controller={controller} />
+        ) : null}
+        {controller.operation !== null &&
+        !controller.dialogOpen &&
+        controller.operation.phase !== "acknowledged" ? (
+          <div role="status" style={noticeStyle}>
+            <p style={statementStyle}>
+              {controller.operation.intent.kind} ·{" "}
+              {controller.operation.intent.target?.display_name ??
+                controller.operation.draft}
+              : {controller.operation.phase.replaceAll("_", " ")}. Closing a
+              dialog does not cancel server work.
+            </p>
+            <Button tone="secondary" onClick={controller.reopenOperation}>
+              Review saved graph operation
+            </Button>
+          </div>
+        ) : null}
+        <p style={listNoteStyle}>
+          A result does not change. Refreshing a saved graph builds a new
+          result.
+        </p>
+      </nav>
 
-        <div className="network-flow-saved-result">
-          {controller.selectedGraph === null ? (
-            <div style={emptyStyle}>
-              <strong>
-                {controller.listState === "loading" ||
-                controller.listState === "idle"
-                  ? "Loading saved graphs…"
-                  : controller.listError
-                    ? "Saved graphs are unavailable. Reload to review current access."
-                    : "Select or create a saved graph."}
-              </strong>
-              <span>
-                Unsaved exploration remains available in the current graph view.
-              </span>
-            </div>
-          ) : (
-            <>
-              <header style={resultHeaderStyle}>
-                <div>
-                  <h4
-                    data-testid={networkAnalysisTestId("saved-graph-heading")}
-                    style={titleStyle}
-                  >
-                    {controller.selectedGraph.display_name}
-                  </h4>
-                  <p aria-live="polite" style={mutedStyle}>
-                    {savedGraphStatusMessage(
-                      controller.selectedGraph,
-                      selectedObservation,
-                      bindingWithdrawn,
-                    )}
-                  </p>
-                </div>
-                <NetworkFlowActionGroup>
-                  {canCreate ? (
-                    <>
-                      <Button
-                        tone="secondary"
-                        disabled={controller.mutationPending}
-                        onClick={() => controller.openAction("rename")}
-                      >
-                        Rename
-                      </Button>
-                      <Button
-                        tone="secondary"
-                        disabled={controller.mutationPending}
-                        onClick={() => controller.openAction("refresh")}
-                      >
-                        Refresh
-                      </Button>
-                    </>
-                  ) : null}
-                  {canRetire ? (
-                    <Button
-                      tone="danger"
-                      disabled={controller.mutationPending}
-                      onClick={() => controller.openAction("retire")}
-                    >
-                      Retire
-                    </Button>
-                  ) : null}
-                </NetworkFlowActionGroup>
-              </header>
-
-              {controller.notice ? (
+      <div style={resultColumnStyle}>
+        {controller.selectedGraph === null ? (
+          <div style={emptyStyle}>
+            <strong>
+              {controller.listState === "loading" ||
+              controller.listState === "idle"
+                ? "Loading saved graphs…"
+                : controller.listError
+                  ? "Saved graphs are unavailable. Reload to review current access."
+                  : "Select or create a saved graph."}
+            </strong>
+            <span>
+              Unsaved exploration remains available in the current graph view.
+            </span>
+          </div>
+        ) : (
+          <>
+            <header style={resultHeaderStyle}>
+              <div style={resultTitleStyle}>
+                <h4
+                  className="network-flow-truncate"
+                  data-testid={networkAnalysisTestId("saved-graph-heading")}
+                  style={resultNameStyle}
+                  title={controller.selectedGraph.display_name}
+                >
+                  {controller.selectedGraph.display_name}
+                </h4>
                 <p
                   aria-live="polite"
-                  className="network-flow-status"
-                  role="status"
-                  style={noticeStyle}
+                  className="network-flow-truncate"
+                  style={resultStateStyle}
+                  title={resultState}
                 >
-                  {controller.notice}
+                  {resultState}
                 </p>
-              ) : null}
-              {controller.selectedGraph.selected_result_binding !== null &&
-              selectedObservation?.state === "observing" &&
-              selectedObservation.job?.status !== "succeeded" ? (
-                <p
-                  className="network-flow-status"
-                  data-tone="stale"
-                  role="status"
-                  style={noticeStyle}
-                >
-                  Showing the last successful result while refresh continues.
-                </p>
-              ) : null}
-              {selectedObservation?.state === "paused" ? (
-                <div role="status" style={noticeStyle}>
-                  <p>{selectedObservation.message}</p>
-                  <Button
-                    tone="secondary"
-                    onClick={() => controller.resumeObservation()}
-                  >
-                    Resume updates
-                  </Button>
-                </div>
-              ) : null}
-              {controller.resultError || bindingWithdrawn ? (
-                <div role="alert" style={noticeStyle}>
-                  <p>
-                    {controller.resultError?.message ??
-                      controller.contributorError?.message ??
-                      "Access to this result was withdrawn. Reload the saved graph to see its current result."}
-                  </p>
-                  <Button
-                    tone="secondary"
-                    onClick={() => void controller.loadResult()}
-                  >
-                    {controller.identity === null
-                      ? "Reload saved graph"
-                      : "Retry result"}
-                  </Button>
-                </div>
-              ) : null}
-              {result === null && controller.resultState === "loading" ? (
-                <p role="status">Loading graph result…</p>
-              ) : result === null ? (
-                <div style={emptyStyle}>
-                  <strong>
-                    {bindingWithdrawn
-                      ? "Result access requires review."
-                      : controller.resultError
-                        ? "The result could not be loaded."
-                        : controller.selectedGraph.last_failure_code !== null ||
-                            selectedObservation?.job?.status === "failed"
-                          ? "The graph could not be built; it has no result."
-                          : "No result yet."}
-                  </strong>
-                  <span>
-                    {bindingWithdrawn || controller.resultError
-                      ? "Use the recovery action above to read the authorized result."
-                      : controller.selectedGraph.last_failure_code !== null
-                        ? `The last attempt failed${controller.selectedGraph.last_failure_code ? ` (${controller.selectedGraph.last_failure_code})` : ""}. Refresh to retry.`
-                        : "The result appears when the graph has been built."}
-                  </span>
-                </div>
-              ) : (
-                <div
-                  data-testid={networkAnalysisTestId("saved-graph-result")}
-                  data-graph-view-id={result.graph_view_id}
-                  data-projection-result-id={result.projection_result_id}
-                >
-                  <div style={presentationBarStyle}>
-                    <GraphPresentationTabs presentations={presentations} />
-                    <p style={summaryStyle}>
-                      Result ·{" "}
-                      {countNoun(vertices.length, "vertex", "vertices")} ·{" "}
-                      {countNoun(edges.length, "edge", "edges")}
-                    </p>
-                  </div>
-                  {selectedBucket === null ? null : (
-                    <nav
-                      aria-label="Saved graph time bucket navigation"
-                      style={pagerStyle}
+              </div>
+              <NetworkFlowActionGroup>
+                {canCreate ? (
+                  <>
+                    <Button
+                      tone="secondary"
+                      disabled={controller.mutationPending}
+                      onClick={() => controller.openAction("rename")}
                     >
-                      <Button
-                        tone="secondary"
-                        disabled={bucketIndex === 0}
-                        onClick={() => setBucket(bucketIndex - 1)}
-                      >
-                        Previous bucket
-                      </Button>
-                      <strong>
-                        Bucket {bucketIndex + 1} of {timeBuckets.length}
-                      </strong>
-                      <span>
-                        [{selectedBucket.start_utc}, {selectedBucket.end_utc}) ·{" "}
-                        {countNoun(
-                          selectedBucket.unique_vertex_count,
-                          "vertex",
-                          "vertices",
-                        )}{" "}
-                        ·{" "}
-                        {countNoun(selectedBucket.edge_count, "edge", "edges")}{" "}
-                        ·{" "}
-                        {countNoun(
-                          selectedBucket.contributing_row_count,
-                          "row",
-                          "rows",
-                        )}
-                      </span>
-                      <Button
-                        tone="secondary"
-                        disabled={bucketIndex + 1 >= timeBuckets.length}
-                        onClick={() => setBucket(bucketIndex + 1)}
-                      >
-                        Next bucket
-                      </Button>
-                    </nav>
-                  )}
-                  {emptySet ? (
-                    <p className="network-flow-status">
-                      {index?.temporal
-                        ? "No flows start in this bucket."
-                        : "This graph has no matching flows."}
-                    </p>
-                  ) : null}
-                  <GraphPresentationPanel
+                      Rename
+                    </Button>
+                    <Button
+                      tone="secondary"
+                      disabled={controller.mutationPending}
+                      onClick={() => controller.openAction("refresh")}
+                    >
+                      Refresh
+                    </Button>
+                  </>
+                ) : null}
+                {canRetire ? (
+                  <Button
+                    tone="danger"
+                    disabled={controller.mutationPending}
+                    onClick={() => controller.openAction("retire")}
+                  >
+                    Retire
+                  </Button>
+                ) : null}
+              </NetworkFlowActionGroup>
+            </header>
+
+            {selectedObservation?.state === "paused" ? (
+              <div role="status" style={noticeStyle}>
+                <p>{selectedObservation.message}</p>
+                <Button
+                  tone="secondary"
+                  onClick={() => controller.resumeObservation()}
+                >
+                  Resume updates
+                </Button>
+              </div>
+            ) : null}
+            {controller.resultError || bindingWithdrawn ? (
+              <div role="alert" style={noticeStyle}>
+                <p>
+                  {controller.resultError?.message ??
+                    controller.contributorError?.message ??
+                    "Access to this result was withdrawn. Reload the saved graph to see its current result."}
+                </p>
+                <Button
+                  tone="secondary"
+                  onClick={() => void controller.loadResult()}
+                >
+                  {controller.identity === null
+                    ? "Reload saved graph"
+                    : "Retry result"}
+                </Button>
+              </div>
+            ) : null}
+            {result === null && controller.resultState === "loading" ? (
+              <p role="status" style={statementStyle}>
+                Loading graph result…
+              </p>
+            ) : result === null ? (
+              <div style={emptyStyle}>
+                <strong>
+                  {bindingWithdrawn
+                    ? "Result access requires review."
+                    : controller.resultError
+                      ? "The result could not be loaded."
+                      : controller.selectedGraph.last_failure_code !== null ||
+                          selectedObservation?.job?.status === "failed"
+                        ? "The graph could not be built; it has no result."
+                        : "No result yet."}
+                </strong>
+                <span>
+                  {bindingWithdrawn || controller.resultError
+                    ? "Use the recovery action above to read the authorized result."
+                    : controller.selectedGraph.last_failure_code !== null
+                      ? `The last attempt failed${controller.selectedGraph.last_failure_code ? ` (${controller.selectedGraph.last_failure_code})` : ""}. Refresh to retry.`
+                      : "The result appears when the graph has been built."}
+                </span>
+              </div>
+            ) : (
+              <div
+                data-testid={networkAnalysisTestId("saved-graph-result")}
+                data-graph-view-id={result.graph_view_id}
+                data-projection-result-id={result.projection_result_id}
+                style={resultBodyStyle}
+              >
+                <div style={presentationBarStyle}>
+                  <GraphPresentationTabs presentations={presentations} />
+                  <p style={summaryStyle}>
+                    Result · {countNoun(vertices.length, "vertex", "vertices")}{" "}
+                    · {countNoun(edges.length, "edge", "edges")}
+                  </p>
+                  <GraphDrawingFit
                     presentations={presentations}
-                    style={presentationPanelStyle}
-                    lists={
-                      <div>
-                        {vertices.length > vertexPageSize ||
-                        edges.length > edgePageSize ? (
-                          <p style={mutedStyle}>
-                            Large results are paged: at most {vertexPageSize}{" "}
-                            vertices and {edgePageSize} edges are mounted at
-                            once.
-                          </p>
-                        ) : null}
-                        {/* The list's name stays; its paging is drawn beside
-                            it only while there is another page (Design
-                            §12.8). */}
-                        <div style={pagerStyle}>
-                          <strong>vertices</strong>
-                          <ListPaging
-                            {...indexPaging({
-                              go: setVertexPage,
-                              page: vertexPage,
-                              pageCount: Math.ceil(
-                                vertices.length / vertexPageSize,
-                              ),
-                            })}
-                            focusList={() => vertexList.current?.focus()}
-                            label="vertices navigation"
-                            style={pagingRowStyle}
-                          />
-                        </div>
-                        <ul
-                          ref={vertexList}
-                          aria-label="Saved graph vertices"
-                          className="network-flow-object-list"
-                          style={objectListStyle}
-                          tabIndex={-1}
-                        >
-                          {visibleVertices.map((vertex) => (
-                            <li
-                              data-testid={networkAnalysisSavedGraphVertexTestId(
-                                vertex.object.vertex_id,
-                              )}
-                              key={vertex.object.vertex_id}
-                            >
-                              <SavedObjectEntry
-                                label={vertex.label}
-                                selected={vertex === selectedVertex}
-                                selector={vertex.selector}
-                                onSelect={select}
-                              />
-                            </li>
-                          ))}
-                        </ul>
-                        <div style={pagerStyle}>
-                          <strong>edges</strong>
-                          <ListPaging
-                            {...indexPaging({
-                              go: setEdgePage,
-                              page: edgePage,
-                              pageCount: Math.ceil(edges.length / edgePageSize),
-                            })}
-                            focusList={() => edgeList.current?.focus()}
-                            label="edges navigation"
-                            style={pagingRowStyle}
-                          />
-                        </div>
-                        <ul
-                          ref={edgeList}
-                          aria-label="Saved graph edges"
-                          className="network-flow-object-list"
-                          style={edgeListStyle}
-                          tabIndex={-1}
-                        >
-                          {visibleEdges.map((edge) => (
-                            <li
-                              data-testid={networkAnalysisSavedGraphEdgeTestId(
-                                edge.object.edge_id,
-                              )}
-                              key={edge.object.edge_id}
-                            >
-                              <SavedObjectEntry
-                                label={edge.label}
-                                selected={edge === selectedEdge}
-                                selector={edge.selector}
-                                onSelect={select}
-                              />
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    }
-                    drawing={
-                      index === null || emptySet
-                        ? null
-                        : {
-                            index,
-                            model,
-                            selectedVertex:
-                              selectedVertex?.object.vertex_id ?? null,
-                            selectedLine:
-                              openLine?.key ??
-                              (selectedEdge === null
-                                ? null
-                                : graphDrawingLineKey(selectedEdge)),
-                            selected:
-                              openLine !== null
-                                ? `line ${graphDrawingLineLabel(openLine)}`
-                                : selectedVertex !== null
-                                  ? `vertex ${selectedVertex.label}`
-                                  : selectedEdge !== null
-                                    ? `edge ${selectedEdge.label}`
-                                    : null,
-                            onSelect: select,
-                            onOpenLine: (line) => {
-                              // No object is selected while a line's edges
-                              // are listed.
-                              if (selection !== null)
-                                void controller.selectObject(null);
-                              setPressedLine({
-                                identity: controller.identity,
-                                key: line.key,
-                              });
-                            },
-                          }
-                    }
+                    drawn={index !== null && !emptySet}
                   />
                 </div>
-              )}
-            </>
-          )}
-        </div>
+                {selectedBucket === null ? null : (
+                  <nav
+                    aria-label="Saved graph time bucket navigation"
+                    style={pagingRowStyle}
+                  >
+                    <Button
+                      tone="secondary"
+                      disabled={bucketIndex === 0}
+                      onClick={() => setBucket(bucketIndex - 1)}
+                    >
+                      Previous bucket
+                    </Button>
+                    <strong>
+                      Bucket {bucketIndex + 1} of {timeBuckets.length}
+                    </strong>
+                    <span>
+                      [{selectedBucket.start_utc}, {selectedBucket.end_utc}) ·{" "}
+                      {countNoun(
+                        selectedBucket.unique_vertex_count,
+                        "vertex",
+                        "vertices",
+                      )}{" "}
+                      · {countNoun(selectedBucket.edge_count, "edge", "edges")}{" "}
+                      ·{" "}
+                      {countNoun(
+                        selectedBucket.contributing_row_count,
+                        "row",
+                        "rows",
+                      )}
+                    </span>
+                    <Button
+                      tone="secondary"
+                      disabled={bucketIndex + 1 >= timeBuckets.length}
+                      onClick={() => setBucket(bucketIndex + 1)}
+                    >
+                      Next bucket
+                    </Button>
+                  </nav>
+                )}
+                {emptySet ? (
+                  <p className="network-flow-status">
+                    {index?.temporal
+                      ? "No flows start in this bucket."
+                      : "This graph has no matching flows."}
+                  </p>
+                ) : null}
+                <GraphPresentationPanel
+                  presentations={presentations}
+                  style={presentationPanelStyle}
+                  lists={
+                    <div style={listsScrollStyle}>
+                      {vertices.length > vertexPageSize ||
+                      edges.length > edgePageSize ? (
+                        <p style={mutedStyle}>
+                          Large results are paged: at most {vertexPageSize}{" "}
+                          vertices and {edgePageSize} edges are mounted at once.
+                        </p>
+                      ) : null}
+                      {/* The list's name stays; its paging is drawn beside
+                            it only while there is another page (Design
+                            §12.8). */}
+                      <div style={pagerStyle}>
+                        <strong>vertices</strong>
+                        <ListPaging
+                          {...indexPaging({
+                            go: setVertexPage,
+                            page: vertexPage,
+                            pageCount: Math.ceil(
+                              vertices.length / vertexPageSize,
+                            ),
+                          })}
+                          focusList={() => vertexList.current?.focus()}
+                          label="vertices navigation"
+                          style={pagingRowStyle}
+                        />
+                      </div>
+                      <ul
+                        ref={vertexList}
+                        aria-label="Saved graph vertices"
+                        className="network-flow-object-list"
+                        style={objectListStyle}
+                        tabIndex={-1}
+                      >
+                        {visibleVertices.map((vertex) => (
+                          <li
+                            data-testid={networkAnalysisSavedGraphVertexTestId(
+                              vertex.object.vertex_id,
+                            )}
+                            key={vertex.object.vertex_id}
+                          >
+                            <SavedObjectEntry
+                              label={vertex.label}
+                              selected={vertex === selectedVertex}
+                              selector={vertex.selector}
+                              onSelect={select}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                      <div style={pagerStyle}>
+                        <strong>edges</strong>
+                        <ListPaging
+                          {...indexPaging({
+                            go: setEdgePage,
+                            page: edgePage,
+                            pageCount: Math.ceil(edges.length / edgePageSize),
+                          })}
+                          focusList={() => edgeList.current?.focus()}
+                          label="edges navigation"
+                          style={pagingRowStyle}
+                        />
+                      </div>
+                      <ul
+                        ref={edgeList}
+                        aria-label="Saved graph edges"
+                        className="network-flow-object-list"
+                        style={edgeListStyle}
+                        tabIndex={-1}
+                      >
+                        {visibleEdges.map((edge) => (
+                          <li
+                            data-testid={networkAnalysisSavedGraphEdgeTestId(
+                              edge.object.edge_id,
+                            )}
+                            key={edge.object.edge_id}
+                          >
+                            <SavedObjectEntry
+                              label={edge.label}
+                              selected={edge === selectedEdge}
+                              selector={edge.selector}
+                              onSelect={select}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  }
+                  drawing={
+                    index === null || emptySet
+                      ? null
+                      : {
+                          index,
+                          model,
+                          selectedVertex:
+                            selectedVertex?.object.vertex_id ?? null,
+                          selectedLine:
+                            openLine?.key ??
+                            (selectedEdge === null
+                              ? null
+                              : graphDrawingLineKey(selectedEdge)),
+                          selected:
+                            openLine !== null
+                              ? `line ${graphDrawingLineLabel(openLine)}`
+                              : selectedVertex !== null
+                                ? `vertex ${selectedVertex.label}`
+                                : selectedEdge !== null
+                                  ? `edge ${selectedEdge.label}`
+                                  : null,
+                          onSelect: select,
+                          onOpenLine: (line) => {
+                            // No object is selected while a line's edges
+                            // are listed.
+                            if (selection !== null)
+                              void controller.selectObject(null);
+                            setPressedLine({
+                              identity: controller.identity,
+                              key: line.key,
+                            });
+                          },
+                        }
+                  }
+                />
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {drawerShown ? (
@@ -649,8 +688,8 @@ export function NetworkFlowSavedGraphPanel({
             }
           }}
         >
-          <header style={listHeaderStyle}>
-            <strong>
+          <header style={drawerHeaderStyle}>
+            <strong style={drawerTitleStyle}>
               {openLine === null
                 ? `Contributors · ${controller.selectedGraph?.display_name}`
                 : `Line ${graphDrawingLineLabel(openLine)}`}
@@ -662,7 +701,7 @@ export function NetworkFlowSavedGraphPanel({
           <GraphSelectionOutsideView presentations={presentations} />
           {openLine !== null ? (
             <>
-              <p>
+              <p style={statementStyle}>
                 This line stands for{" "}
                 {countNoun(openLine.edges.length, "edge", "edges")}. Select one
                 to see its contributors.
@@ -676,10 +715,12 @@ export function NetworkFlowSavedGraphPanel({
           ) : (
             <>
               {controller.contributorState === "loading" ? (
-                <p role="status">Loading contributors…</p>
+                <p role="status" style={statementStyle}>
+                  Loading contributors…
+                </p>
               ) : controller.contributors.length === 0 &&
                 controller.contributorState !== "error" ? (
-                <p>No contributors were returned.</p>
+                <p style={statementStyle}>No contributors were returned.</p>
               ) : (
                 <div ref={contributorList} tabIndex={-1}>
                   {contributorGroups.map(([id, contributors]) => (
@@ -705,7 +746,9 @@ export function NetworkFlowSavedGraphPanel({
                 </div>
               )}
               {controller.contributorError ? (
-                <p role="alert">{controller.contributorError.message}</p>
+                <p role="alert" style={statementStyle}>
+                  {controller.contributorError.message}
+                </p>
               ) : null}
               <ListPaging
                 focusList={() => contributorList.current?.focus()}
@@ -721,7 +764,7 @@ export function NetworkFlowSavedGraphPanel({
                   controller.nextContributorCursor !== null
                 }
                 position={`Page ${controller.contributorPage + 1}`}
-                style={pagerStyle}
+                style={pagingRowStyle}
               >
                 <Button
                   tone="secondary"
@@ -736,36 +779,6 @@ export function NetworkFlowSavedGraphPanel({
         </aside>
       ) : null}
 
-      {controller.notice && controller.selectedGraph === null ? (
-        <p
-          className="network-flow-status"
-          data-tone="info"
-          role="status"
-          style={noticeStyle}
-        >
-          {controller.notice}
-        </p>
-      ) : null}
-      <SavedGraphOtherJobs controller={controller} />
-      {controller.operation?.phase === "acknowledged" ? (
-        <SavedGraphAcknowledgement controller={controller} />
-      ) : null}
-      {controller.operation !== null &&
-      !controller.dialogOpen &&
-      controller.operation.phase !== "acknowledged" ? (
-        <div role="status" style={noticeStyle}>
-          <p>
-            {controller.operation.intent.kind} ·{" "}
-            {controller.operation.intent.target?.display_name ??
-              controller.operation.draft}
-            : {controller.operation.phase.replaceAll("_", " ")}. Closing a
-            dialog does not cancel server work.
-          </p>
-          <Button tone="secondary" onClick={controller.reopenOperation}>
-            Review saved graph operation
-          </Button>
-        </div>
-      ) : null}
       {controller.dialogOpen && controller.operation !== null ? (
         <SavedGraphDialog
           controller={controller}
@@ -1161,57 +1174,128 @@ function shortIdentity(value: string): string {
     : `${value.slice(0, 10)}…${value.slice(-6)}`;
 }
 
+// Design §13.1: the viewer arranges a saved result as the Graph view arranges
+// an accepted one. The list of saved graphs, the result and the open
+// contributor drawer lie side by side and fill the work area, which does not
+// scroll. Each scrolls inside itself where its content needs more room.
 // The view pads itself by the workspace's inline margin, as each band does.
-/**
- * The panel's rows take their own heights and stand at its start. Rows that
- * shared the panel's spare height gave it up when the drawer opened, and the
- * result moved under the pointer that had just pressed it.
- */
-const panelStyle = {
+const viewerStyle = {
   display: "grid",
-  alignContent: "start",
-  gap: "var(--ct-spacing-md)",
-  minHeight: 320,
+  gridTemplateRows: "minmax(0, 1fr)",
+  blockSize: "100%",
+  minBlockSize: 0,
   minWidth: 0,
-  padding: "var(--ct-spacing-md)",
-} as const;
-const headerStyle = {
+  paddingInline: "var(--ct-spacing-md)",
+  borderBlockStart: "var(--ct-border-hairline)",
+} satisfies CSSProperties;
+/**
+ * The list's column: a part of the viewer's inline size, within two bounds.
+ * The lower one keeps `Save current graph` on one line.
+ */
+const listColumn = "clamp(11rem, 18%, 15rem)";
+/** The drawer's column. Its rows are short, so it is narrower than the Graph view's. */
+const drawerColumn = "min(40%, var(--ct-layout-inspectorDefaultWidth))";
+// A part that scrolls inside itself keeps the room of a focus indicator
+// around what it holds, so that it cuts none.
+const scrollInsetStyle = {
+  minBlockSize: 0,
+  minInlineSize: 0,
+  overflow: "auto",
+  padding: "var(--ct-spacing-xs)",
+} satisfies CSSProperties;
+/**
+ * The list's column: the saved graphs, the command that saves one and what
+ * their operations report. Its rows take their own heights from its start.
+ */
+const listColumnStyle = {
+  ...scrollInsetStyle,
   display: "flex",
-  justifyContent: "space-between",
-  gap: "var(--ct-spacing-lg)",
-  alignItems: "start",
-  flexWrap: "wrap",
-} as const;
+  flexDirection: "column",
+  gap: "var(--ct-spacing-sm)",
+  paddingBlock: "var(--ct-spacing-sm)",
+  paddingInlineEnd: "var(--ct-spacing-sm)",
+  borderInlineEnd: "var(--ct-border-hairline)",
+} satisfies CSSProperties;
+const resultColumnStyle = {
+  ...scrollInsetStyle,
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--ct-spacing-sm)",
+  padding: "var(--ct-spacing-sm)",
+} satisfies CSSProperties;
+/** The result's tabs and rows take their own heights; its presentation fills the rest. */
+const resultBodyStyle = {
+  flex: "1 1 0",
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--ct-spacing-sm)",
+  minBlockSize: 0,
+  minWidth: 0,
+} satisfies CSSProperties;
 const titleStyle = { margin: 0 } as const;
 const mutedStyle = {
   color: "var(--ct-colors-ink-muted)",
   margin: "var(--ct-spacing-xs) 0 0",
 } as const;
+/** A sentence that is a row of its column: the column's gap spaces it. */
+const statementStyle = { margin: 0 } as const;
 const listHeaderStyle = {
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
+  flexWrap: "wrap",
   gap: "var(--ct-spacing-sm)",
 } as const;
 const plainListStyle = {
   listStyle: "none",
-  margin: "var(--ct-spacing-sm) 0 0",
+  margin: 0,
   padding: 0,
   display: "grid",
   gap: "var(--ct-spacing-xs)",
 } as const;
+const listNoteStyle = {
+  color: "var(--ct-colors-ink-muted)",
+  fontSize: "var(--ct-typography-metadata-fontSize)",
+  margin: 0,
+} as const;
+/**
+ * The result's name and state, then its commands. A build begins and ends
+ * while its result is shown, and what the state says then changes length.
+ * The header's block size must not follow it, or the region below would
+ * change size and every drawn mark would move under the pointer. So the
+ * commands take a second line by the header's inline size alone, and the
+ * state keeps one line.
+ */
 const resultHeaderStyle = {
   display: "flex",
   justifyContent: "space-between",
-  gap: "var(--ct-spacing-md)",
-  alignItems: "start",
+  gap: "var(--ct-spacing-sm) var(--ct-spacing-md)",
+  alignItems: "center",
   flexWrap: "wrap",
 } as const;
+/** The name whole while it fits, then the state in the inline size left. */
+const resultTitleStyle = {
+  display: "flex",
+  alignItems: "baseline",
+  flex: "1 1 18rem",
+  gap: "var(--ct-spacing-sm)",
+  minInlineSize: 0,
+} as const;
+const resultNameStyle = { flex: "0 1 auto", margin: 0 } as const;
+const resultStateStyle = {
+  color: "var(--ct-colors-ink-muted)",
+  flex: "1 1 0",
+  margin: 0,
+} as const;
+/** Said after the state while a build runs over a result that is shown. */
+const retainedWhileBuildingNote =
+  "Showing the last successful result while refresh continues.";
 const noticeStyle = {
   padding: "var(--ct-spacing-sm)",
   borderRadius: "var(--ct-rounded-sm)",
   background: "var(--ct-colors-surface-2)",
 } as const;
+
 const emptyStyle = {
   minHeight: 120,
   display: "grid",
@@ -1230,18 +1314,22 @@ const presentationBarStyle = {
   alignItems: "center",
   flexWrap: "wrap",
   gap: "var(--ct-spacing-sm)",
-  margin: "var(--ct-spacing-md) 0",
 } satisfies CSSProperties;
 /**
- * The panel of the presentation tablist. Its least block size is the Graph
- * panel's, so that a drawing has that room here too; lists longer than that
- * take what they need.
+ * The panel of the presentation tablist: the block size that the result's
+ * rows above it leave, with no least of its own, as in the Graph view.
  */
 const presentationPanelStyle = {
+  flex: "1 1 0",
   display: "flex",
   flexDirection: "column",
-  minBlockSize: "24rem",
+  minBlockSize: 0,
   minWidth: 0,
+} satisfies CSSProperties;
+/** The lists fill the panel and scroll inside it. */
+const listsScrollStyle = {
+  ...scrollInsetStyle,
+  flex: "1 1 0",
 } satisfies CSSProperties;
 const pagerStyle = {
   display: "flex",
@@ -1273,7 +1361,21 @@ const edgeListStyle = {
   gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 40rem), 1fr))",
 } as const;
 const drawerStyle = {
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-md)",
-  padding: "var(--ct-spacing-md)",
+  ...scrollInsetStyle,
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--ct-spacing-sm)",
+  padding: "var(--ct-spacing-sm)",
+  borderInlineStart: "var(--ct-border-hairline)",
+  background: "var(--ct-component-inspector-backgroundColor)",
+} satisfies CSSProperties;
+const drawerHeaderStyle = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: "var(--ct-spacing-sm)",
+} as const;
+const drawerTitleStyle = {
+  minInlineSize: 0,
+  overflowWrap: "anywhere",
 } as const;

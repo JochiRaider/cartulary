@@ -596,6 +596,7 @@
       "selector": {
         "file": "apps/web/src/networkFlow/NetworkFlowQueryControls.test.tsx",
         "titles": [
+          "Network Flow query authoring integrity closes the Graph view's controls at every size, names the applied graph query in their row, and enters each view with them closed",
           "Network Flow query authoring integrity opens the query controls from their command and returns focus to it on Apply and Escape",
           "Network Flow query authoring integrity retains protocol lists and complete counter predicates on unchanged Apply"
         ],

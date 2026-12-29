@@ -106,4 +106,60 @@ describe("Network Flow query authoring integrity", () => {
     fireEvent.click(apply);
     expect(document.activeElement).not.toBe(command);
   });
+
+  it("closes the Graph view's controls at every size, names the applied graph query in their row, and enters each view with them closed", () => {
+    const query: NetworkFlowAcceptedQuery = {
+      filters: [],
+      sort: [],
+      timeWindow: null,
+    };
+    const controls = (graphMode: boolean) => (
+      <NetworkFlowAcceptedQueryControls
+        graphMode={graphMode}
+        tableLabel="Table A"
+        draft={reconstructAcceptedQuery(query)}
+        onDraftChange={vi.fn()}
+        appliedQuery={query}
+        issues={[]}
+        status="applied"
+        onClear={vi.fn()}
+        onApply={() => true}
+        graphTabs={<div role="tablist" aria-label="Graph workspace mode" />}
+        graphApplied={<span>Applied graph scope: Table A.</span>}
+      />
+    );
+    const { rerender } = render(controls(false));
+    const band = screen.getByRole("region", { name: "Network Flow filters" });
+    const command = screen.getByRole("button", { name: "Query controls" });
+    const row = command.parentElement;
+    // The rows view's band closes by the surface's size alone, and holds
+    // nothing of the Graph view.
+    expect(band.classList.contains("network-flow-query-band--closed")).toBe(
+      false,
+    );
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByText("Applied graph scope: Table A.")).toBeNull();
+    fireEvent.click(command);
+    expect(command.getAttribute("aria-expanded")).toBe("true");
+
+    // The Graph view: closed whatever the size, and entered closed. Its own
+    // tablist leads the row that names what is applied.
+    rerender(controls(true));
+    expect(band.classList.contains("network-flow-query-band--closed")).toBe(
+      true,
+    );
+    expect(command.getAttribute("aria-expanded")).toBe("false");
+    expect(row?.textContent).toContain("Applied graph scope: Table A.");
+    const tabs = screen.getByRole("tablist", { name: "Graph workspace mode" });
+    expect(tabs.parentElement).toBe(row?.parentElement);
+    expect(tabs.nextElementSibling).toBe(row);
+    fireEvent.click(command);
+    expect(command.getAttribute("aria-expanded")).toBe("true");
+
+    // Back in the rows view, what was open in either view is closed.
+    rerender(controls(false));
+    expect(command.getAttribute("aria-expanded")).toBe("false");
+    rerender(controls(true));
+    expect(command.getAttribute("aria-expanded")).toBe("false");
+  });
 });

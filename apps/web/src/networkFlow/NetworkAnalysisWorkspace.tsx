@@ -41,6 +41,7 @@ import type { NetworkFlowImportController } from "./NetworkFlowImportController"
 import type { NetworkFlowIndicatorLinkController } from "./NetworkFlowIndicatorLinkController";
 import {
   NetworkFlowAcceptedQueryControls,
+  NetworkFlowAppliedGraphQuery,
   NetworkFlowGraphQueryControls,
   NetworkFlowRejectedQueryControls,
 } from "./NetworkFlowQueryControls";
@@ -618,6 +619,33 @@ function NetworkAnalysisWorkspaceContent({
   });
 
   const WorkAreaFrame = workAreaFrame;
+  // The Graph view's own tablist, while the view shows its panel. It shares
+  // the query band's first row, so the view has no bar of its own for it.
+  const graphSurfaceTabs =
+    mode === "graph" && blockingState === null && !empty ? (
+      <ViewTabs
+        label="Graph workspace mode"
+        panelId={graphSurfacePanelId}
+        tabId={viewTabId}
+        selected={graphSurface}
+        style={viewTabsStyle}
+        tabs={[
+          {
+            value: "explore",
+            testId: networkAnalysisTestId("graph-surface-explore"),
+            enabled: true,
+            content: "Unsaved exploration",
+          },
+          {
+            value: "saved",
+            testId: networkAnalysisTestId("graph-surface-saved"),
+            enabled: true,
+            content: "Saved graphs",
+          },
+        ]}
+        onSelect={changeGraphSurface}
+      />
+    ) : null;
   return (
     <section
       aria-label="Network Analysis"
@@ -634,18 +662,57 @@ function NetworkAnalysisWorkspaceContent({
           data-testid={networkAnalysisTestId("workspace-header")}
           style={workspaceHeaderStyle}
         >
-          <div>
+          <div style={workspaceLeadStyle}>
             <h2 style={workspaceTitleStyle}>Network Analysis</h2>
-            <span style={mutedTextStyle}>
-              {countNoun(
-                tableController.tables.length,
-                "active table",
-                "active tables",
-              )}
-              {tableController.activeTable === null
-                ? ""
-                : ` · ${tableController.activeTable.display_name}`}
-            </span>
+            <div
+              aria-label="Network Flow tables"
+              role="tablist"
+              style={tabsStyle}
+            >
+              {tableController.tables.map((table, index) => {
+                const selected =
+                  table.network_flow_table_id === tableController.activeTableId;
+                return (
+                  <Tab
+                    key={table.network_flow_table_id}
+                    aria-controls={workAreaId}
+                    data-network-flow-table-id={table.network_flow_table_id}
+                    aria-selected={selected}
+                    data-testid={networkAnalysisTableTabTestId(
+                      table.network_flow_table_id,
+                    )}
+                    role="tab"
+                    tabIndex={selected ? 0 : -1}
+                    onKeyDown={(event) =>
+                      followTabListKey(
+                        event,
+                        index,
+                        tableController.tables.map(() => true),
+                        (target) => {
+                          const targetTable = tableController.tables[target];
+                          if (targetTable === undefined) return;
+                          tableController.selectTable(
+                            targetTable.network_flow_table_id,
+                          );
+                          setSeed(null);
+                          setMode("rows");
+                        },
+                      )
+                    }
+                    onClick={() => {
+                      tableController.selectTable(table.network_flow_table_id);
+                      setSeed(null);
+                      setMode("rows");
+                    }}
+                  >
+                    <span className="network-flow-truncate">
+                      {table.display_name}
+                    </span>
+                    <small style={tabCountStyle}>{index + 1}</small>
+                  </Tab>
+                );
+              })}
+            </div>
           </div>
           <div style={viewActionsStyle}>
             <TableLifecycleControls controller={tableOperation} />
@@ -688,58 +755,6 @@ function NetworkAnalysisWorkspaceContent({
             ) : null}
           </div>
         </header>
-        <div style={viewBarStyle}>
-          <div
-            aria-label="Network Flow tables"
-            role="tablist"
-            style={tabsStyle}
-          >
-            {tableController.tables.map((table, index) => {
-              const selected =
-                table.network_flow_table_id === tableController.activeTableId;
-              return (
-                <Tab
-                  key={table.network_flow_table_id}
-                  aria-controls={workAreaId}
-                  data-network-flow-table-id={table.network_flow_table_id}
-                  aria-selected={selected}
-                  data-testid={networkAnalysisTableTabTestId(
-                    table.network_flow_table_id,
-                  )}
-                  role="tab"
-                  tabIndex={selected ? 0 : -1}
-                  onKeyDown={(event) =>
-                    followTabListKey(
-                      event,
-                      index,
-                      tableController.tables.map(() => true),
-                      (target) => {
-                        const targetTable = tableController.tables[target];
-                        if (targetTable === undefined) return;
-                        tableController.selectTable(
-                          targetTable.network_flow_table_id,
-                        );
-                        setSeed(null);
-                        setMode("rows");
-                      },
-                    )
-                  }
-                  onClick={() => {
-                    tableController.selectTable(table.network_flow_table_id);
-                    setSeed(null);
-                    setMode("rows");
-                  }}
-                >
-                  <span className="network-flow-truncate">
-                    {table.display_name}
-                  </span>
-                  <small style={tabCountStyle}>{index + 1}</small>
-                </Tab>
-              );
-            })}
-          </div>
-        </div>
-
         <div style={modeBarStyle}>
           {workbookNavigation}
           <ViewTabs
@@ -780,6 +795,9 @@ function NetworkAnalysisWorkspaceContent({
             ]}
             onSelect={setMode}
           />
+          {tableController.activeTable === null ? null : (
+            <DiagnosticsSummary table={tableController.activeTable} />
+          )}
         </div>
 
         <div style={queryBandsStyle}>
@@ -798,14 +816,17 @@ function NetworkAnalysisWorkspaceContent({
               </Button>
             </p>
           ) : null}
-          {tableController.activeTable === null ? null : (
-            <DiagnosticsSummary table={tableController.activeTable} />
-          )}
         </div>
 
         {/* The view's query band: a child of the body's grid, so that its
             opened controls can lie in the work area's row. */}
-        {tableController.activeTable === null ? null : mode === "rejected" ? (
+        {tableController.activeTable === null ? (
+          graphSurfaceTabs === null ? null : (
+            <div className="network-flow-query-band network-flow-query-note">
+              <div className="network-flow-query-meta">{graphSurfaceTabs}</div>
+            </div>
+          )
+        ) : mode === "rejected" ? (
           <NetworkFlowRejectedQueryControls
             draft={queryAuthoring.rejectedDraft}
             onDraftChange={queryAuthoring.setRejectedDraft}
@@ -815,14 +836,17 @@ function NetworkAnalysisWorkspaceContent({
             issues={queryAuthoring.rejectedIssues}
             status={queryAuthoring.rejectedStatus}
           />
-        ) : mode === "graph" && graphSurface === "saved" ? (
-          <p className="network-flow-query-band network-flow-query-note">
-            Saved graphs use their saved queries. Your unsaved exploration draft
-            is kept.
-          </p>
         ) : (
+          // One band serves the rows view and both surfaces of the Graph
+          // view, so the Graph view's tablist keeps its place, and focus,
+          // across its two surfaces.
           <NetworkFlowAcceptedQueryControls
             graphMode={mode === "graph"}
+            graphNote={
+              mode === "graph" && graphSurface === "saved"
+                ? "Saved graphs use their saved queries. Your unsaved exploration draft is kept."
+                : undefined
+            }
             graphDirty={queryAuthoring.graphDirty}
             temporal={
               mode === "graph" &&
@@ -843,10 +867,17 @@ function NetworkAnalysisWorkspaceContent({
             appliedQuery={queryAuthoring.appliedAccepted}
             issues={queryAuthoring.acceptedIssues}
             status={queryAuthoring.acceptedStatus}
+            graphTabs={graphSurfaceTabs}
+            graphApplied={
+              <NetworkFlowAppliedGraphQuery
+                applied={queryAuthoring.appliedGraph}
+                tables={tableController.tables}
+                activeTableId={tableController.activeTableId}
+              />
+            }
             graphControls={
               <NetworkFlowGraphQueryControls
                 draft={queryAuthoring.graphDraft}
-                applied={queryAuthoring.appliedGraph}
                 onChange={queryAuthoring.setGraphDraft}
                 tables={tableController.tables}
                 activeTableId={tableController.activeTableId}
@@ -881,30 +912,6 @@ function NetworkAnalysisWorkspaceContent({
                 aria-label="Network Flow graph workspace"
                 style={graphWorkspaceStyle}
               >
-                <div style={graphSurfaceBarStyle}>
-                  <ViewTabs
-                    label="Graph workspace mode"
-                    panelId={graphSurfacePanelId}
-                    tabId={viewTabId}
-                    selected={graphSurface}
-                    style={viewTabsStyle}
-                    tabs={[
-                      {
-                        value: "explore",
-                        testId: networkAnalysisTestId("graph-surface-explore"),
-                        enabled: true,
-                        content: "Unsaved exploration",
-                      },
-                      {
-                        value: "saved",
-                        testId: networkAnalysisTestId("graph-surface-saved"),
-                        enabled: true,
-                        content: "Saved graphs",
-                      },
-                    ]}
-                    onSelect={changeGraphSurface}
-                  />
-                </div>
                 <div
                   aria-labelledby={viewTabId(graphSurface)}
                   id={graphSurfacePanelId}
@@ -1424,12 +1431,13 @@ function DiagnosticsSummary({ table }: { readonly table: NetworkFlowTable }) {
   );
 }
 
-// The workspace's rows: the header, the table tabs, the view toggles, the
-// notices, the query band, the work area and, last, the status strip.
+// The workspace's rows: the header with the table tabs, the views with the
+// active table's import facts, the notices, the query band, the work area
+// and, last, the status strip.
 const workspaceStyle = {
   display: "grid",
   gridTemplateRows:
-    "auto var(--ct-layout-viewBarHeight) auto auto auto minmax(0, 1fr) var(--ct-layout-statusStripHeight)",
+    "auto auto auto auto minmax(0, 1fr) var(--ct-layout-statusStripHeight)",
   blockSize: "100%",
   minBlockSize: 0,
   minWidth: 0,
@@ -1453,47 +1461,53 @@ const queryBandsStyle = {
   minWidth: 0,
 } satisfies CSSProperties;
 
+// One row of the View bar's height (Design §7.1): the workspace's name, its
+// tables and the commands on the active table. The commands go to a line of
+// their own where the row cannot hold them beside every table's tab.
 const workspaceHeaderStyle = {
   alignItems: "center",
   background: "var(--ct-colors-surface-1)",
   borderBlockEnd: "var(--ct-border-hairline)",
   display: "flex",
   flexWrap: "wrap",
+  gap: "var(--ct-spacing-xs) var(--ct-spacing-md)",
+  minBlockSize: "var(--ct-layout-viewBarHeight)",
+  padding: "var(--ct-spacing-xs) var(--ct-spacing-md)",
+} satisfies CSSProperties;
+
+// The workspace's name and its table tabs, which stay on one line.
+const workspaceLeadStyle = {
+  alignItems: "center",
+  display: "flex",
+  flex: "1 1 auto",
   gap: "var(--ct-spacing-md)",
-  justifyContent: "space-between",
-  padding: "var(--ct-spacing-sm) var(--ct-spacing-md)",
+  minWidth: 0,
 } satisfies CSSProperties;
 
 const workspaceTitleStyle = {
+  flex: "none",
   fontSize: "1rem",
   margin: 0,
 } satisfies CSSProperties;
 
+// The active table's import facts follow the views in their row, and go to a
+// line of their own where the row has no room for them.
 const diagnosticsSummaryStyle = {
   alignItems: "center",
-  background: "var(--ct-colors-surface-1)",
-  borderBlockEnd: "var(--ct-border-hairline)",
   display: "flex",
+  flex: "1 1 auto",
   flexWrap: "wrap",
   fontSize: "0.75rem",
-  gap: "var(--ct-spacing-md)",
-  padding: "var(--ct-spacing-xs) var(--ct-spacing-md)",
+  gap: "var(--ct-spacing-xs) var(--ct-spacing-md)",
+  minInlineSize: 0,
   overflowWrap: "anywhere",
 } satisfies CSSProperties;
 
-const viewBarStyle = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) auto",
-  alignItems: "center",
-  gap: "var(--ct-spacing-sm)",
-  paddingInline: "var(--ct-spacing-md)",
-  borderBlockEnd: "var(--ct-border-hairline)",
-  background: "var(--ct-colors-surface-1)",
-  minWidth: 0,
-} satisfies CSSProperties;
-
+// The tab strip takes its tabs' inline size, so that the commands give way to
+// it. It scrolls only where a whole line cannot hold its tabs.
 const tabsStyle = {
   display: "flex",
+  flex: "0 1 auto",
   gap: "var(--ct-spacing-xs)",
   minWidth: 0,
   overflowX: "auto",
@@ -1510,6 +1524,7 @@ const viewActionsStyle = {
   flexWrap: "wrap",
   gap: "var(--ct-spacing-xs)",
   justifyContent: "flex-end",
+  marginInlineStart: "auto",
   minWidth: 0,
 } satisfies CSSProperties;
 
@@ -1517,16 +1532,10 @@ const modeBarStyle = {
   display: "flex",
   flexWrap: "wrap",
   alignItems: "center",
-  gap: "var(--ct-spacing-xs)",
+  gap: "var(--ct-spacing-xs) var(--ct-spacing-md)",
   padding: "var(--ct-spacing-xs) var(--ct-spacing-md)",
   borderBlockEnd: "var(--ct-border-hairline)",
   background: "var(--ct-colors-surface-1)",
-} satisfies CSSProperties;
-
-/** The graph workspace's bar: the mode bar's surface, with no boundary. */
-const graphSurfaceBarStyle = {
-  padding: modeBarStyle.padding,
-  background: modeBarStyle.background,
 } satisfies CSSProperties;
 
 /** A tablist of views: its tabs in a line, spaced as the bar's other controls. */
@@ -1534,7 +1543,7 @@ const viewTabsStyle = {
   display: "flex",
   flexWrap: "wrap",
   alignItems: "center",
-  gap: modeBarStyle.gap,
+  gap: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 
 /** The panel of the graph's tablist: one cell that its surface fills. */
@@ -1554,13 +1563,15 @@ const workAreaStyle = {
   overflow: "hidden",
 } satisfies CSSProperties;
 
+// Design §13.1: the Graph view fills the work area, which does not scroll.
+// What needs more room than its part of the view has scrolls inside itself.
 const graphWorkspaceStyle = {
   blockSize: "100%",
   display: "grid",
-  gridTemplateRows: "auto minmax(0, 1fr)",
+  gridTemplateRows: "minmax(0, 1fr)",
   minBlockSize: 0,
   minWidth: 0,
-  overflow: "auto",
+  overflow: "hidden",
 } satisfies CSSProperties;
 
 const emptyStateStyle = {

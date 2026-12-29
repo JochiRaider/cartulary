@@ -163,6 +163,20 @@ export async function openGraphLists(page: Page) {
     .click();
 }
 
+/**
+ * Opens the Graph view's query controls. They are closed to one row until
+ * their command opens them (Design §13.1), on entering the view and again
+ * after a query is applied.
+ */
+export async function openGraphQueryControls(page: Page) {
+  const command = page
+    .getByTestId(networkAnalysisTestId("workspace"))
+    .getByRole("button", { name: "Query controls", exact: true });
+  await expect(command).toHaveAttribute("aria-expanded", "false");
+  await command.click();
+  await expect(command).toHaveAttribute("aria-expanded", "true");
+}
+
 export function expectNetworkFlowRuntimeProfile(
   expected: "default" | "network_flow_claimed",
 ) {

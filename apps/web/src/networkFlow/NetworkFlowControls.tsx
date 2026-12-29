@@ -15,7 +15,7 @@ export const networkFlowChromeRootClassName = "network-flow-chrome";
  * work area may share a row, and an item placed by row alone would move to a
  * second column to avoid the other.
  */
-export const networkFlowWorkspaceRows = { query: 5, workArea: 6 } as const;
+export const networkFlowWorkspaceRows = { query: 4, workArea: 5 } as const;
 
 export function NetworkFlowField({
   children,
@@ -80,6 +80,66 @@ function joinClassNames(
   return names.filter(Boolean).join(" ");
 }
 
+/**
+ * A query band closed to its first row (Design §13.1). The band then also
+ * covers the work-area row, without taking pointer input there, and its
+ * opened fields are placed in that row over the work area, scrolling inside
+ * it. Nothing here is positioned, so the filter editor keeps the workspace
+ * body as the box it is placed in.
+ */
+function closedQueryBandRules(band: string): string {
+  return `
+  ${band} {
+    grid-area: ${networkFlowWorkspaceRows.query} / 1 / span 2;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    gap: 0;
+    border: 0;
+    padding: 0;
+    background: none;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  ${band} > .network-flow-query-meta,
+  ${band} > .network-flow-query-fields {
+    border-block-end: ${cssToken("--ct-border-hairline")};
+    padding: ${cssToken("--ct-spacing-sm")} ${cssToken("--ct-spacing-md")};
+    background: ${cssToken("--ct-colors-surface-2")};
+    pointer-events: auto;
+  }
+
+  ${band} > .network-flow-query-meta {
+    grid-row: 1;
+  }
+
+  /* The row names the applied query; the selected tab names its table. */
+  ${band} .network-flow-query-scope {
+    display: none;
+  }
+
+  ${band} > .network-flow-query-fields {
+    grid-row: 2;
+    align-self: start;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+    align-items: end;
+    gap: ${cssToken("--ct-spacing-sm")};
+    max-block-size: 100%;
+    overflow: auto;
+    box-shadow: ${cssToken("--ct-elevation-popover")};
+  }
+
+  ${band} > .network-flow-query-fields:not([data-open]) {
+    display: none;
+  }
+
+  ${band} .network-flow-query-command {
+    display: inline-flex;
+  }
+`;
+}
+
 export const networkFlowChromeCssText = `
 .${networkFlowChromeRootClassName} {
   color: ${cssToken("--ct-colors-ink")};
@@ -101,6 +161,13 @@ export const networkFlowChromeCssText = `
 
 .${networkFlowChromeRootClassName} [data-ct-control="icon_button"] {
   min-inline-size: 32px;
+}
+
+/* The saved result viewer's list of saved graphs is a narrow column beside
+   the result (Design §13.1). A command in it wraps its label rather than run
+   past the column's edge. */
+.${networkFlowChromeRootClassName} .network-flow-saved-list [data-ct-control="button"] {
+  white-space: normal;
 }
 
 /* The control layer names a choice and leaves its box to its owner. */
@@ -216,9 +283,22 @@ export const networkFlowChromeCssText = `
 }
 
 /* The band's first row: what is applied, and the command that opens the
-   controls where they are closed. The command keeps its place at the end. */
+   controls where they are closed. The command keeps its place at the end.
+   What leads the row, such as the Graph view's own tablist, shares it while
+   the row keeps a stated inline size beside it, and stands over it otherwise.
+   The size is stated, so that what is applied does not move the row. */
 .${networkFlowChromeRootClassName} .network-flow-query-meta {
   grid-column: 1 / -1;
+  min-inline-size: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${cssToken("--ct-spacing-sm")};
+  align-items: center;
+}
+.${networkFlowChromeRootClassName} .network-flow-query-row {
+  flex: 1 1 36rem;
+  min-inline-size: 0;
+  margin: 0;
   display: flex;
   gap: ${cssToken("--ct-spacing-sm")};
   align-items: center;
@@ -234,7 +314,33 @@ export const networkFlowChromeCssText = `
 .${networkFlowChromeRootClassName} .network-flow-query-summary > details {
   margin-inline-start: auto;
 }
+/* Design §13.1: the Graph view's row is one line. Its parts keep their own
+   sizes, and the applied graph scope is cut short where the line has less
+   room than the row needs. */
+.${networkFlowChromeRootClassName} .network-flow-query-band--closed .network-flow-query-summary {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+}
+.${networkFlowChromeRootClassName} .network-flow-query-band--closed .network-flow-query-summary > * {
+  flex: none;
+}
+.${networkFlowChromeRootClassName} .network-flow-query-band--closed .network-flow-query-summary > .network-flow-applied-graph-query {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
 .${networkFlowChromeRootClassName} .network-flow-query-command {
+  flex: none;
+}
+/* The applied graph scope and aggregation: the scope gives way, and the
+   aggregation after it stays whole. */
+.${networkFlowChromeRootClassName} .network-flow-applied-graph-query {
+  min-inline-size: 0;
+  display: flex;
+  gap: ${cssToken("--ct-spacing-xs")};
+  overflow: hidden;
+  white-space: nowrap;
+}
+.${networkFlowChromeRootClassName} .network-flow-applied-graph-query > :last-child {
   flex: none;
 }
 .${networkFlowChromeRootClassName} .network-flow-endpoint-input {
@@ -342,22 +448,6 @@ export const networkFlowChromeCssText = `
   gap: ${cssToken("--ct-spacing-xs")};
 }
 
-.${networkFlowChromeRootClassName} .network-flow-saved-workspace {
-  min-inline-size: 0;
-  display: grid;
-  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
-  gap: ${cssToken("--ct-spacing-md")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-saved-list,
-.${networkFlowChromeRootClassName} .network-flow-saved-result {
-  min-inline-size: 0;
-  border: ${cssToken("--ct-border-hairline")};
-  border-radius: ${cssToken("--ct-rounded-md")};
-  padding: ${cssToken("--ct-spacing-md")};
-  background: ${cssToken("--ct-colors-surface-1")};
-}
-
 .${networkFlowChromeRootClassName} .network-flow-object-list [data-ct-control] {
   inline-size: 100%;
   min-inline-size: 0;
@@ -434,62 +524,15 @@ export const networkFlowChromeCssText = `
 
 /* Design §13.1: at compact width, or below base height, the controls above
    the grid can leave it less than its header and three rows. There the query
-   controls close to the band's first row. The band then also covers the
-   work-area row, without taking pointer input there, and its opened fields
-   are placed in that row over the work area, scrolling inside it. Nothing
-   here is positioned, so the filter editor keeps the workspace body as the
-   box it is placed in. */
-@media (width < ${workbookLayoutMetrics(0).narrowMinWidthCssPx}px), (height < ${workbookLayoutMetrics(0).baseMinHeightCssPx}px) {
-  .${networkFlowChromeRootClassName} .network-flow-query-band--controls {
-    grid-area: ${networkFlowWorkspaceRows.query} / 1 / span 2;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: subgrid;
-    gap: 0;
-    border: 0;
-    padding: 0;
-    background: none;
-    pointer-events: none;
-    z-index: 1;
-  }
+   controls close to the band's first row. */
+@media (width < ${workbookLayoutMetrics(0).narrowMinWidthCssPx}px), (height < ${workbookLayoutMetrics(0).baseMinHeightCssPx}px) {${closedQueryBandRules(
+  `.${networkFlowChromeRootClassName} .network-flow-query-band--controls`,
+)}}
 
-  .${networkFlowChromeRootClassName} .network-flow-query-band--controls > .network-flow-query-meta,
-  .${networkFlowChromeRootClassName} .network-flow-query-fields {
-    border-block-end: ${cssToken("--ct-border-hairline")};
-    padding: ${cssToken("--ct-spacing-sm")} ${cssToken("--ct-spacing-md")};
-    background: ${cssToken("--ct-colors-surface-2")};
-    pointer-events: auto;
-  }
-
-  .${networkFlowChromeRootClassName} .network-flow-query-band--controls > .network-flow-query-meta {
-    grid-row: 1;
-  }
-
-  /* The row names the applied query; the selected tab names its table. */
-  .${networkFlowChromeRootClassName} .network-flow-query-scope {
-    display: none;
-  }
-
-  .${networkFlowChromeRootClassName} .network-flow-query-fields {
-    grid-row: 2;
-    align-self: start;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
-    align-items: end;
-    gap: ${cssToken("--ct-spacing-sm")};
-    max-block-size: 100%;
-    overflow: auto;
-    box-shadow: ${cssToken("--ct-elevation-popover")};
-  }
-
-  .${networkFlowChromeRootClassName} .network-flow-query-fields:not([data-open]) {
-    display: none;
-  }
-
-  .${networkFlowChromeRootClassName} .network-flow-query-command {
-    display: inline-flex;
-  }
-}
-
+/* Design §13.1: the Graph view's query controls are closed at every size. */
+${closedQueryBandRules(
+  `.${networkFlowChromeRootClassName} .network-flow-query-band--closed`,
+)}
 @media (max-width: 1024px) {
   .${networkFlowChromeRootClassName} .network-flow-field {
     flex: 1 1 12rem;
@@ -497,10 +540,6 @@ export const networkFlowChromeCssText = `
 
   .${networkFlowChromeRootClassName} .network-flow-popover.network-flow-advanced__editor {
     inset-inline: ${cssToken("--ct-spacing-lg")};
-  }
-
-  .${networkFlowChromeRootClassName} .network-flow-saved-workspace {
-    grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
   }
 
   .${networkFlowChromeRootClassName} .network-flow-mapping-row {
@@ -521,10 +560,6 @@ export const networkFlowChromeCssText = `
   .${networkFlowChromeRootClassName} .network-flow-dialog {
     max-block-size: calc(100vh - 2 * ${cssToken("--ct-spacing-sm")});
     padding: ${cssToken("--ct-spacing-md")};
-  }
-
-  .${networkFlowChromeRootClassName} .network-flow-saved-workspace {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .${networkFlowChromeRootClassName} .network-flow-mapping-row {

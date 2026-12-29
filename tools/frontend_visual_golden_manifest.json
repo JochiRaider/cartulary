@@ -692,43 +692,43 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-accepted-inspector-linux.png",
-      "sha256": "0e7043e300daf880e0bdac3768b7c18c38da2a2f3e228ede9e4f592c090e7857"
+      "sha256": "a5a41a27be8c6f53dd547558ca192015cbcd2bf01779b381e6b5cf4cb5a26d53"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-compact-saved-graphs-linux.png",
-      "sha256": "82714dbbf0179a2e96aec8ca83e800bb0518d8841c1848eb437be455cba61080"
+      "sha256": "2f693db4f5f35bd11308cd6ce6f5c8d34dbdcfe5a69be682763c6ddb381e6f39"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-delete-dialog-linux.png",
-      "sha256": "ebb4a8f13bffe3a41788ed1602df120dde018cfcae807d2d66fef1c62e5d1d5e"
+      "sha256": "366259180e447feafdebe71c066724913a64793164a2299a65702173688f8fae"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-filtered-empty-grid-linux.png",
-      "sha256": "d45d5e41068373722f714bcfaf3f4f9690929f9ae55d87ba770427d4e70f1599"
+      "sha256": "099d8e2fb0a77e214fa1f6350edf7bdb32e04b35b3eaaf7242ccea2c2b5439b9"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-graph-contributors-linux.png",
-      "sha256": "a919659856021a013dab4a723b2f6a870a0d420bf68277a931599a171415425d"
+      "sha256": "b6f344d3a95a13b1dd31a7aedeb644868ea1a454a8b8e4fb39b6e79ff9b30633"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-mapping-dialog-linux.png",
-      "sha256": "d5afb979f9b53a6de809703c621ce68f4885a13d34e20aa33aff708363b238d8"
+      "sha256": "9af7cce6539104e8ced9387b9d18dc178297f925768aa85a54b5c9a06142bddd"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-narrow-query-controls-linux.png",
-      "sha256": "e669e0465da8b97c6752daecb4e5977b02be023fd1a2ab8ad205c84402b09bab"
+      "sha256": "5e4b0d9d522b3e8a6f98590bda4947a793a3c376d199be2c057055bd6d3cd263"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-rejected-diagnostics-linux.png",
-      "sha256": "9e3bb662ba1cb4aeb63e775c77c3b4741cedfc558ee53c512dfcea08cbc01c05"
+      "sha256": "0c8f2a605585ff671b19c23084a6a0d49ef705b14eb00ec8f46d63416dcbf5de"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-saved-graph-result-linux.png",
-      "sha256": "2f69fff0b0e64aee9ed1d6cc52f460da910c651df216d714a010e3ea71ac7483"
+      "sha256": "23dd8f7142a75d3bb79c8a0c05cb4fe1f91f07c19b411b2d76115c4787262d24"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-seeded-arrival-linux.png",
-      "sha256": "cd0e4053c430be352b4b98439151a46e8b5a52036ea0e4a11fb0dc88e2b202e9"
+      "sha256": "74749d34e3863a514209f4a599d754e27a37e6826ed0ce3a3a0b68004ff50ba1"
     },
     {
       "path": "apps/web/e2e/visual-goldens/ordinary-closed-retained-narrow-linux.png",

@@ -25,7 +25,9 @@ import {
 import {
   importNetworkFlowCSV,
   openClaimedNetworkAnalysis,
+  openGraphQueryControls,
 } from "./support/extensions/network_flow_activity/workspace";
+import { expectNetworkAnalysisGraphRoom } from "./support/workbook/presentationGeometry";
 
 const graphRoute = /\/network-flow\/graphs\/query$/;
 const contributorRoute = /\/network-flow\/graphs\/contributors\/query$/;
@@ -64,6 +66,18 @@ const chain = [
   flow(0, 8, 3, 4, 53),
 ];
 
+/** The window in which the drawing rows read their marks. */
+const drawingSize = { width: 1280, height: 1100 };
+/** The corners of the supported sizes, and the ordinary window. */
+const supportedSizes = [
+  [1440, 900],
+  [1280, 720],
+  [1024, 720],
+  [1024, 640],
+  [768, 720],
+  [768, 640],
+] as const;
+
 const cannotDraw =
   "This browser cannot draw the graph. Lists shows the same result.";
 const stopped = "The drawing stopped. Lists shows the same result.";
@@ -75,10 +89,15 @@ function tab(page: Page, presentation: "drawing" | "lists") {
 }
 
 /** Imports the flows and opens the Graph view, which queries their graph. */
-async function openGraph(page: Page, prefix: string, rows: readonly string[]) {
-  // Tall enough that the whole drawing is in view below the query controls,
-  // so a capture of its region holds nothing but the drawing.
-  await page.setViewportSize({ width: 1280, height: 1100 });
+async function openGraph(
+  page: Page,
+  prefix: string,
+  rows: readonly string[],
+  displayName = "drawing-source",
+) {
+  // One size for every drawing row, which gives the region a block size well
+  // above the ordinary window's.
+  await page.setViewportSize(drawingSize);
   const assets: string[] = [];
   page.on("request", (request) => {
     const { pathname } = new URL(request.url());
@@ -87,7 +106,7 @@ async function openGraph(page: Page, prefix: string, rows: readonly string[]) {
   });
   await openClaimedNetworkAnalysis(page, prefix);
   await importNetworkFlowCSV(page, {
-    displayName: "drawing-source",
+    displayName,
     file: {
       name: "drawing.csv",
       mimeType: "text/csv",
@@ -928,6 +947,7 @@ test("Network Analysis keeps a drawing's positions across buckets, the Saved swi
     ).toBe(true);
 
   // One layout serves every bucket of a temporal result.
+  await openGraphQueryControls(page);
   await page.getByLabel("Time buckets", { exact: true }).check();
   await page.getByLabel("Flow starts at or after").fill("2026-07-10T00:00:00Z");
   await page.getByLabel("Flow starts before").fill("2026-07-10T04:00:00Z");
@@ -1091,8 +1111,8 @@ test("Network Analysis draws a saved graph's result, selects from its drawing an
   ).toHaveLength(1);
   await expect(region).toBeFocused();
 
-  // The viewer's drawer opens below its result and takes no room from the
-  // region, so the marks keep their places while each is pressed.
+  // The viewer's drawer stands beside its result and takes room from the
+  // region, so the marks keep their places for as long as it stays open.
   const positions = new Map<string, DrawnPoint>();
   for (const mark of (await settledMarks(page, 4)).vertices)
     positions.set(await pressVertex(page, mark), mark);
@@ -1209,7 +1229,22 @@ test("Network Analysis draws a saved graph's result, selects from its drawing an
   await closeList.press("Escape");
   await expect(lineList).toHaveCount(0);
   await expect(region).toBeFocused();
-  expect(allAtRest(await settledMarks(page, 4))).toBe(true);
+  const withoutDrawer = await settledMarks(page, 4);
+  expect(allAtRest(withoutDrawer)).toBe(true);
+
+  // The closed drawer gave its room back to the region, so the marks moved.
+  // A press on any vertex opens it again, and they return to the places
+  // they have beside it.
+  const [anyMark] = withoutDrawer.vertices;
+  if (!anyMark) throw new Error("No vertex is drawn");
+  await pressDrawing(page, anyMark);
+  await expect(drawer).toBeVisible();
+  const besideDrawer = await settledMarks(page, 4);
+  for (const [endpoint, point] of positions)
+    expect(
+      besideDrawer.vertices.some((mark) => near(mark, point, 1)),
+      `${endpoint} returned to its position beside the drawer`,
+    ).toBe(true);
 
   // Choosing a listed edge is that edge's selection.
   await pressDrawing(
@@ -1254,7 +1289,8 @@ test("Network Analysis draws a saved graph's result, selects from its drawing an
   await drawer.getByRole("button", { name: "Close", exact: true }).click();
   await expect(drawer).toHaveCount(0);
   await expect(region).toBeFocused();
-  expect(allAtRest(await settledMarks(page, 4))).toBe(true);
+  const closed = await settledMarks(page, 4);
+  expect(allAtRest(closed)).toBe(true);
 
   // The saved result's positions are kept across the Explore switch, with
   // no layout.
@@ -1267,12 +1303,8 @@ test("Network Analysis draws a saved graph's result, selects from its drawing an
   await page.getByTestId(networkAnalysisTestId("graph-surface-saved")).click();
   await expect(viewer).toBeVisible();
   await expect(region).toBeVisible();
-  const returned = await settledMarks(page, 4);
-  for (const [endpoint, point] of positions)
-    expect(
-      returned.vertices.some((mark) => near(mark, point, 1)),
-      `${endpoint} kept its position across the Explore switch`,
-    ).toBe(true);
+  // The drawer is closed, so the marks are where they were without it.
+  expect(sameMarks(await settledMarks(page, 4), closed)).toBe(true);
   expect(layouts()).toBe(2);
   // Nothing of the drawing is kept in browser storage.
   expect(await stored()).toBe(storedBefore);
@@ -1290,6 +1322,78 @@ test("Network Analysis draws a saved graph's result, selects from its drawing an
   await expect(
     page.getByRole("button", { name: /^Select vertex/u }),
   ).toHaveCount(4);
+});
+
+test("Network Analysis keeps the Graph view and the saved result viewer inside the work area at every supported size, with the query controls closed to one row", async ({
+  page,
+}) => {
+  // A table whose name is longer than the narrow sizes can show whole: its
+  // tab and the applied scope both have to give way somewhere.
+  await openGraph(
+    page,
+    "GNDRAWROOM",
+    chain,
+    "room-source-with-a-name-longer-than-a-narrow-row",
+  );
+  const region = graphDrawingRegion(page);
+  await expect(region).toBeVisible();
+  // Design §13.1: the view at each supported size, then back at the size the
+  // marks are read in.
+  const room = async (
+    view: "exploration" | "saved",
+    drawer: "open" | "closed",
+  ) => {
+    for (const [width, height] of supportedSizes) {
+      await page.setViewportSize({ width, height });
+      await expectNetworkAnalysisGraphRoom(page, view, drawer);
+    }
+    await page.setViewportSize(drawingSize);
+  };
+  const pressAnyVertex = async () => {
+    const [mark] = (await settledMarks(page, 4)).vertices;
+    if (!mark) throw new Error("No vertex is drawn");
+    await pressDrawing(page, mark);
+  };
+
+  // An accepted result: its drawing alone, then beside the contributor
+  // drawer, then its lists beside the drawer.
+  await room("exploration", "closed");
+  await pressAnyVertex();
+  const explorationDrawer = page.getByTestId(
+    networkAnalysisTestId("contributor-drawer"),
+  );
+  await expect(explorationDrawer).toBeVisible();
+  await room("exploration", "open");
+  await tab(page, "lists").click();
+  await expect(region).toHaveCount(0);
+  await room("exploration", "open");
+  await tab(page, "drawing").click();
+  await expect(region).toBeVisible();
+  await page.getByTestId(networkAnalysisTestId("contributor-close")).click();
+  await expect(explorationDrawer).toHaveCount(0);
+
+  // A saved result in the viewer, in the same three states.
+  await page.getByTestId(networkAnalysisTestId("graph-surface-saved")).click();
+  const panel = page.getByTestId(networkAnalysisTestId("saved-graphs"));
+  await panel.getByTestId(networkAnalysisTestId("saved-graph-create")).click();
+  await page
+    .getByTestId(networkAnalysisTestId("saved-graph-name"))
+    .fill("Roomy saved graph");
+  await page.getByRole("button", { name: "Save graph" }).click();
+  await expect(panel.getByText("Graph built.", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(region).toBeVisible();
+  await room("saved", "closed");
+  await pressAnyVertex();
+  const savedDrawer = page.getByTestId(
+    networkAnalysisTestId("saved-graph-contributors"),
+  );
+  await expect(savedDrawer).toBeVisible();
+  await room("saved", "open");
+  await tab(page, "lists").click();
+  await expect(region).toHaveCount(0);
+  await room("saved", "open");
 });
 
 test("Network Analysis shows the lists and states why where the browser cannot draw", async ({
@@ -1430,10 +1534,15 @@ test("Network Analysis arranges a drawing in a worker that leaves typing free an
   await expect(page.getByTestId(networkAnalysisTestId("status"))).toContainText(
     "graph available",
   );
+  // Typing in the opened query controls is free while positions are
+  // computed. Escape closes them again, off the drawing's region.
+  await openGraphQueryControls(page);
   const endpoint = page.getByLabel("Endpoint IP value");
   await endpoint.fill("10.0.0.2");
   await expect(endpoint).toHaveValue("10.0.0.2");
   await expect(pending).toBeVisible();
+  await endpoint.press("Escape");
+  await expect(endpoint).toBeHidden();
 
   await page.evaluate(() => (window as Held).releaseWorkers?.());
   await expect(region).toBeVisible();

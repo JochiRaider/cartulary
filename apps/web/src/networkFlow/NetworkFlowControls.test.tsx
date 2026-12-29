@@ -67,5 +67,29 @@ describe("Network Flow control presentation seam", () => {
     expect(networkFlowChromeCssText).toMatch(
       /\.network-flow-query-command \{[^}]*display: none;/u,
     );
+    // The Graph view's band is closed at every size: the same rules, under
+    // no condition of size.
+    const unconditional = networkFlowChromeCssText.replace(
+      /@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/gu,
+      "",
+    );
+    expect(unconditional).not.toContain("@media");
+    expect(unconditional).toMatch(
+      /\.network-flow-query-band--closed > \.network-flow-query-fields:not\(\[data-open\]\) \{\s*display: none;/u,
+    );
+    expect(unconditional).toMatch(
+      /\.network-flow-query-band--closed \.network-flow-query-command \{\s*display: inline-flex;/u,
+    );
+    expect(unconditional).not.toMatch(
+      /\.network-flow-query-band--controls > \.network-flow-query-fields:not\(\[data-open\]\)/u,
+    );
+    // A command keeps its label on one line, but for the saved result
+    // viewer's narrow list, where it wraps.
+    expect(unconditional).toMatch(
+      /\[data-ct-control="tab"\]\) \{\s*min-block-size: 32px;\s*white-space: nowrap;/u,
+    );
+    expect(unconditional).toMatch(
+      /\.network-flow-saved-list \[data-ct-control="button"\] \{\s*white-space: normal;/u,
+    );
   });
 });

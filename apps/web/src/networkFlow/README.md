@@ -39,7 +39,7 @@ Measurement fixtures live in [measurement](../measurement/README.md).
 | File | Responsibility |
 | --- | --- |
 | [explorationContinuity.test.tsx](explorationContinuity.test.tsx) | Tests exploration selection retention, hidden-read pausing, and stale contributor rejection. |
-| [explorationDrawing.test.tsx](explorationDrawing.test.tsx) | Tests the panel's two presentations: which shows first, the kept choice and positions, the cases with no drawing, and selection from the drawing. |
+| [explorationDrawing.test.tsx](explorationDrawing.test.tsx) | Tests the panel's two presentations: which shows first, the kept choice and positions, the `Fit` command, the cases with no drawing, and selection from the drawing. |
 | [explorationFocus.test.tsx](explorationFocus.test.tsx) | Tests safe focus withdrawal on graph removal and superseded semantic focus intents. |
 | [explorationTestSupport.ts](explorationTestSupport.ts) | Deterministic graph exploration fixture for continuity and focus tests. |
 | [networkFlowExplorationNavigation.node.test.ts](networkFlowExplorationNavigation.node.test.ts) | Tests bucket transitions, off-page selection, and semantic reveal/close focus planning. |
@@ -69,12 +69,12 @@ shown.
 | [graphDrawing/graphDrawingModel.node.test.ts](graphDrawing/graphDrawingModel.node.test.ts) | Tests the grouping of edges into lines, a line's row count, line labels, and the drawing's bound. |
 | [graphDrawing/graphDrawingModel.ts](graphDrawing/graphDrawingModel.ts) | Pure drawing model of one object set: its vertices, its lines with the edges and the row count each stands for, and the bound. |
 | [graphDrawing/GraphDrawingPending.tsx](graphDrawing/GraphDrawingPending.tsx) | The marker shown while positions are computed. |
-| [graphDrawing/GraphPresentations.tsx](graphDrawing/GraphPresentations.tsx) | What both hosts share of the two presentations: the Drawing and Lists tabs, which shows first, the cases with no drawing, what a press on a mark selects, and the statement of a selection outside the view. |
+| [graphDrawing/GraphPresentations.tsx](graphDrawing/GraphPresentations.tsx) | What both hosts share of the two presentations: the Drawing and Lists tabs, which shows first, the cases with no drawing, what a press on a mark selects, the statement of a selection outside the view, and the `Fit` command, which each host places last in its presentations' bar. |
 | [graphDrawing/graphDrawingScale.ts](graphDrawing/graphDrawingScale.ts) | Pure sizes of one accepted result: the row of Design's table it takes, its greatest counts, and a vertex's diameter and a line's width from a count. |
 | [graphDrawing/graphDrawingSession.ts](graphDrawing/graphDrawingSession.ts) | Session memory for the Graph panel's one chosen presentation and for the positions of each host's result, discarded when that result is replaced. |
 | [graphDrawing/graphDrawingStyles.ts](graphDrawing/graphDrawingStyles.ts) | What the library draws a vertex and a line as in each state: size, token color, layer, arrowhead, label and ring. Imports the library's types only. |
 | [graphDrawing/graphDrawingSupport.ts](graphDrawing/graphDrawingSupport.ts) | Whether this browser gives the graphics context a drawing needs. |
-| [graphDrawing/GraphDrawingSurface.tsx](graphDrawing/GraphDrawingSurface.tsx) | The drawing itself: one canvas of marks at the result's positions, the selected, joined and pointed-at marks, the labels that fit the view, pointer and keyboard view movement, and context loss. |
+| [graphDrawing/GraphDrawingSurface.tsx](graphDrawing/GraphDrawingSurface.tsx) | The drawing itself: one canvas of marks at the result's positions, the selected, joined and pointed-at marks, the labels that fit the view, pointer and keyboard view movement, and context loss. It is the drawing's region alone, and hands its host the commands that center the selection and fit the view. |
 
 ## Indicator linking
 
@@ -95,7 +95,7 @@ shown.
 | File | Responsibility |
 | --- | --- |
 | [NetworkAnalysisWorkspace.test.tsx](NetworkAnalysisWorkspace.test.tsx) | Network Analysis workspace behavior tests. |
-| [NetworkAnalysisWorkspace.tsx](NetworkAnalysisWorkspace.tsx) | Network Analysis presentation/composition facade over feature-specific controllers. Its table tabs, its three views (`Network Analysis views`) and the graph's two surfaces (`Graph workspace mode`) are tablists that select as the arrows move; the work area and the graph's surface are their named panels. |
+| [NetworkAnalysisWorkspace.tsx](NetworkAnalysisWorkspace.tsx) | Network Analysis presentation/composition facade over feature-specific controllers. Its table tabs, its three views (`Network Analysis views`) and the graph's two surfaces (`Graph workspace mode`) are tablists that select as the arrows move; the work area and the graph's surface are their named panels. Above the work area it has one row for its name, its table tabs and the commands on the active table, one for the views and the table's import facts, and the view's query band. The commands take a second line where the first cannot hold them beside every table's tab, and the import facts likewise. The graph's two surfaces have no bar of their own: their tablist leads the query band's first row. The Graph view fills the work area, which does not scroll (Design §13.1). |
 | [networkFlowBoundaryPolicy.node.test.ts](networkFlowBoundaryPolicy.node.test.ts) | Static enforcement for controller composition, generated-decoder ownership, and browser projection-input exclusion. |
 | [networkFlowClient.test.ts](networkFlowClient.test.ts) | Tests for extension route admission, cancellation, CSRF, and generated response decoding at the client boundary. |
 | [networkFlowClient.ts](networkFlowClient.ts) | Decoded Network Flow feature operations over the profile-and-route-scoped owner-neutral browser transport. |
@@ -130,8 +130,8 @@ removable filter. Removing the filter returns the unseeded view.
 
 | File | Responsibility |
 | --- | --- |
-| [NetworkFlowControls.test.tsx](NetworkFlowControls.test.tsx) | Tests field and invalid input semantics, that the chrome's stylesheet paints no field of its own, and the scoped chrome rules, including the rule that closes the query controls. |
-| [NetworkFlowControls.tsx](NetworkFlowControls.tsx) | Network Flow's field frame (`NetworkFlowField`), action group and chrome stylesheet. Buttons, tabs, list entries, fields and choices are the shared control layer's; this file holds only their layout inside the chrome. It also names the workspace body's placed rows (`networkFlowWorkspaceRows`) and holds the one rule that closes the query controls to their first row below narrow width or base height (Design §13.1), where the opened fields take the work area's row and none of its block size. |
+| [NetworkFlowControls.test.tsx](NetworkFlowControls.test.tsx) | Tests field and invalid input semantics, that the chrome's stylesheet paints no field of its own, and the scoped chrome rules, including the rules that close the query controls by size and, for the Graph view, at every size. |
+| [NetworkFlowControls.tsx](NetworkFlowControls.tsx) | Network Flow's field frame (`NetworkFlowField`), action group and chrome stylesheet. Buttons, tabs, list entries, fields and choices are the shared control layer's; this file holds only their layout inside the chrome. It also names the workspace body's placed rows (`networkFlowWorkspaceRows`) and holds the one rule that closes the query controls to their first row below narrow width or base height (Design §13.1), where the opened fields take the work area's row and none of its block size. The same rule closes the Graph view's band at every size. |
 | [networkFlowPresentation.node.test.ts](networkFlowPresentation.node.test.ts) | Tests for extension grid metadata, row identities, formatting, diagnostic localization, grouping, and projection reuse. |
 | [networkFlowPresentation.tsx](networkFlowPresentation.tsx) | Extension-owned grid metadata, semantic row projections, value formatting, diagnostic localization, and column compilation. |
 | [NetworkFlowSemanticGrid.test.tsx](NetworkFlowSemanticGrid.test.tsx) | Semantic-grid accessibility tests for the `Row` gutter header named `Source row`, the read-only description with no state drawn over the rows, focus recovery and keyboard column reordering announcements. |
@@ -160,8 +160,8 @@ removable filter. Removing the filter returns the unseeded view.
 | --- | --- |
 | [networkFlowPageRecovery.test.tsx](networkFlowPageRecovery.test.tsx) | Tests contributor replacement fencing and consistent accepted/rejected-row page recovery. |
 | [networkFlowQueryAuthoring.node.test.ts](networkFlowQueryAuthoring.node.test.ts) | Tests exact query predicate round trips, unsigned integer bounds, and scalar validation. |
-| [NetworkFlowQueryControls.test.tsx](NetworkFlowQueryControls.test.tsx) | Tests unchanged Apply preserves protocol lists and complete counter predicates, and that the `Query controls` command opens the fields and takes focus back on an accepted Apply and on Escape. |
-| [NetworkFlowQueryControls.tsx](NetworkFlowQueryControls.tsx) | Accepted-row and rejected-row filter, sort, time-window, and reset controls, each in one query band (`NetworkFlowQueryBand`): a first row that names the applied query, then the fields. Both forms of the band have the same content; the chrome's rules decide whether the fields are closed behind the row's `Query controls` command. |
+| [NetworkFlowQueryControls.test.tsx](NetworkFlowQueryControls.test.tsx) | Tests unchanged Apply preserves protocol lists and complete counter predicates, that the `Query controls` command opens the fields and takes focus back on an accepted Apply and on Escape, and that the Graph view's band is closed at every size, names the applied graph query, and is entered closed. |
+| [NetworkFlowQueryControls.tsx](NetworkFlowQueryControls.tsx) | Accepted-row and rejected-row filter, sort, time-window, and reset controls, each in one query band (`NetworkFlowQueryBand`): a first row that names the applied query, then the fields. Both forms of the band have the same content; the chrome's rules decide whether the fields are closed behind the row's `Query controls` command. The Graph view's band is closed at every size: the view's own tablist leads its first row, which names the applied graph scope and aggregation, and for saved graphs a note stands in the row in place of the controls. |
 | [networkFlowQueryModel.node.test.ts](networkFlowQueryModel.node.test.ts) | Tests for exact initial and continuation queries plus owner-identity reconciliation. |
 | [networkFlowQueryModel.ts](networkFlowQueryModel.ts) | Accepted/rejected query request compilation, the aggregation the Graph view asks for (no example row references), continuation construction, and owner-identity result reconciliation. |
 | [NetworkFlowQueryPagination.test.tsx](NetworkFlowQueryPagination.test.tsx) | Tests committed-page feedback and distinct destination, refresh, and recovery actions. |
@@ -179,10 +179,10 @@ removable filter. Removing the filter returns the unseeded view.
 
 | File | Responsibility |
 | --- | --- |
-| [NetworkFlowSavedGraphPanel.tsx](NetworkFlowSavedGraphPanel.tsx) | Saved graph catalog, declaration editing, action review, and the result viewer: the Drawing and Lists tabs over its lists, selection from either, a line's edges, and contributor pages. |
+| [NetworkFlowSavedGraphPanel.tsx](NetworkFlowSavedGraphPanel.tsx) | Saved graph catalog, declaration editing, action review, and the result viewer: the Drawing and Lists tabs over its lists, selection from either, a line's edges, and contributor pages. The list of saved graphs with what their operations report, the result and the contributor drawer are three parts side by side that fill the work area; each scrolls inside itself (Design §13.1). The result's state is one line beside its name, so a build that begins or ends over a shown result changes no box below it. |
 | [SavedGraphController.node.test.ts](SavedGraphController.node.test.ts) | Tests saved graph operation capture, duplicate admission, and bounded observation scheduling. |
 | [SavedGraphController.ts](SavedGraphController.ts) | Saved graph catalog and captured lifecycle operations with job observation and explicit recovery. |
-| [savedGraphDrawing.test.tsx](savedGraphDrawing.test.tsx) | Tests the saved result viewer's two presentations: which shows first, selection from the drawing and the lists alike, a line's edges, focus return, the bucket shown, the bound, and the kept choice and positions. |
+| [savedGraphDrawing.test.tsx](savedGraphDrawing.test.tsx) | Tests the saved result viewer's two presentations: which shows first, selection from the drawing and the lists alike, a line's edges, focus return, the bucket shown, the bound, the kept choice and positions, the `Fit` command, and the order of the viewer's three parts. |
 | [savedGraphObservation.node.test.ts](savedGraphObservation.node.test.ts) | Tests serial bounded job observation, scoped terminal references, and interrupted reads. |
 | [savedGraphObservation.ts](savedGraphObservation.ts) | Validates saved graph job targets and performs bounded serial job observation. |
 | [savedGraphOperation.ts](savedGraphOperation.ts) | Saved graph authority, intent, immutable attempts, and receipt correlation. |

@@ -20,6 +20,7 @@ import {
   networkFlowFixtureSetup,
   openClaimedNetworkAnalysis,
   openGraphLists,
+  openGraphQueryControls,
   openNetworkFlowIncident,
 } from "./support/extensions/network_flow_activity/workspace";
 import { currentLifecycle, lifecycleAction } from "./support/incidentLifecycle";
@@ -316,6 +317,7 @@ test("Network Analysis authors lossless typed queries and applies exact row and 
       0,
     ),
   ).toBe(4);
+  await openGraphQueryControls(page);
   await page.getByLabel("Time buckets").check();
   const temporalResponse = page.waitForResponse((r) =>
     r.url().endsWith("/graphs/query"),
@@ -337,6 +339,7 @@ test("Network Analysis authors lossless typed queries and applies exact row and 
   await expect(
     page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
   ).toBeVisible();
+  await openGraphQueryControls(page);
   const scope = page.getByTestId(networkAnalysisTestId("graph-scope"));
   await scope.getByLabel("Selected tables", { exact: true }).check();
   await scope.getByLabel("query-a", { exact: true }).check();
@@ -853,7 +856,10 @@ test("Network Analysis graph mode exposes table selection controls", async ({
   await expectStatusStripIntact(page);
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
 
+  // The view opens with its query controls closed to one row.
   const scope = page.getByTestId(networkAnalysisTestId("graph-scope"));
+  await expect(scope).toBeHidden();
+  await openGraphQueryControls(page);
   await expect(scope).toBeVisible();
   await scope.getByLabel("Selected tables").check();
   await expect(scope.getByRole("checkbox", { name: "scope-b" })).toBeChecked();
@@ -883,6 +889,7 @@ test("Network Analysis table graph defaults to active-table scope", async ({
   expect(
     String((body.table_scope as { active_table_id?: string }).active_table_id),
   ).toMatch(/^nft_[a-z0-9]+$/);
+  await openGraphQueryControls(page);
   await expect(
     page
       .getByTestId(networkAnalysisTestId("graph-scope"))
@@ -929,6 +936,7 @@ test("Network Analysis edge selection opens ordered contributor drawer", async (
     file: networkFlowMinimalCSV,
   });
   await openGraphLists(page);
+  await openGraphQueryControls(page);
   await page
     .getByTestId(networkAnalysisTestId("graph-scope"))
     .getByLabel("All active tables")
@@ -956,7 +964,9 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
   await expect(
     page.getByTestId(networkAnalysisVertexTestIdPattern()).first(),
   ).toBeVisible();
+  await openGraphQueryControls(page);
   await page.getByLabel("Time buckets").check();
+  // A refused query leaves the controls open on its fields.
   await page.getByRole("button", { name: "Apply query", exact: true }).click();
   await expect(
     page.getByTestId(networkAnalysisTestId("workspace")).getByRole("alert"),
@@ -1057,6 +1067,17 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
     panel.getByTestId(networkAnalysisTestId("saved-graph-heading")),
   ).toHaveText("Renamed evidence graph");
 
+  // A build begins and ends while its result is shown. What the result's
+  // state says then changes, and the region under it keeps its box, at an
+  // inline size too small for the longest statement beside the commands.
+  const lifecycleSize = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize({ width: 768, height: 640 });
+  const savedRegion = panel
+    .getByTestId(networkAnalysisTestId("saved-graph-result"))
+    .getByRole("tabpanel");
+  const regionBuilt = await savedRegion.boundingBox();
+  expect(regionBuilt?.height).toBeGreaterThan(0);
+
   const refreshObservationBarrier = responseBarrier(page);
   const releaseRefreshObservation = refreshObservationBarrier.release;
   const refreshObservation = refreshObservationBarrier.promise;
@@ -1079,6 +1100,10 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
         "Showing the last successful result while refresh continues.",
       ),
     ).toBeVisible();
+    expect(await savedRegion.boundingBox()).toEqual(regionBuilt);
+    // The statement is cut where its line ends, and no part of it lies
+    // past the panel's edge.
+    await expectNetworkAnalysisSavedGraphsGeometry(page);
     await expect(
       page.getByTestId(networkAnalysisSavedGraphVertexTestIdPattern()).first(),
     ).toBeVisible();
@@ -1090,6 +1115,8 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
   await expect(panel.getByText("Graph built.", { exact: true })).toBeVisible({
     timeout: 15_000,
   });
+  expect(await savedRegion.boundingBox()).toEqual(regionBuilt);
+  await page.setViewportSize(lifecycleSize);
 
   await panel.getByRole("button", { name: "Retire" }).click();
   await page.getByRole("button", { name: "Retire graph" }).click();
@@ -2086,7 +2113,15 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
   );
   await openGraphLists(page);
   const graph = (await (await queryResponse).json()).data;
+  // The Graph view's query controls are closed at every size, so its primary
+  // command shows once their command has opened them.
+  await expect(queryCommand).toBeVisible();
+  await expect(applyQuery).toBeHidden();
+  await openGraphQueryControls(page);
   await expectOneNetworkAnalysisPrimary(page, "Apply query");
+  await page.keyboard.press("Escape");
+  await expect(queryCommand).toBeFocused();
+  await expect(applyQuery).toBeHidden();
   expect(graph.source_table_refs).toHaveLength(1);
   expect(graph.source_table_refs[0]).toMatchObject({
     row_count_accepted: 1200,

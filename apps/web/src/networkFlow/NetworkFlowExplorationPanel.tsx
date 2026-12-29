@@ -12,6 +12,7 @@ import { Icon } from "../shared/controls/icons";
 import { countNoun } from "../shared/countNoun";
 import { useWorkbookSecondaryPanel } from "../shared/WorkbookRecoveryBoundary";
 import {
+  GraphDrawingFit,
   GraphPresentationPanel,
   GraphPresentationTabs,
   GraphSelectionOutsideView,
@@ -160,6 +161,7 @@ export function NetworkFlowExplorationPanel({
     graph !== null &&
     objects.edges.length === 0 &&
     objects.vertices.length === 0;
+  const drawable = graph !== null && navigation.index !== null && !emptySet;
   const selectedLineKey =
     openLine?.key ??
     (selectedEdgeEntry === null
@@ -338,6 +340,7 @@ export function NetworkFlowExplorationPanel({
               {graphStale ? "Recompute graph" : "Retry graph"}
             </Button>
           ) : null}
+          <GraphDrawingFit presentations={presentations} drawn={drawable} />
         </div>
         {emptySet ? (
           <p className="network-flow-status">
@@ -365,7 +368,7 @@ export function NetworkFlowExplorationPanel({
             />
           }
           drawing={
-            graph === null || navigation.index === null || emptySet
+            !drawable || navigation.index === null
               ? null
               : {
                   index: navigation.index,
@@ -534,12 +537,16 @@ export function NetworkFlowExplorationPanel({
   );
 }
 
+// Design §13.1: the panel fills the work area, at whatever block size the
+// rows above the work area leave it, and the drawer has the panel's whole
+// block size beside the presentations.
 const graphLayoutStyle = {
   position: "relative",
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
+  gridTemplateRows: "minmax(0, 1fr)",
   blockSize: "100%",
-  minBlockSize: "24rem",
+  minBlockSize: 0,
   minWidth: 0,
 } satisfies CSSProperties;
 
@@ -563,10 +570,11 @@ const graphSummaryStyle = {
 
 /**
  * The panel of the presentation tablist. A statement takes its own height
- * and a presentation fills the rest, beside the contributor drawer.
+ * and a presentation fills the rest, beside the contributor drawer: the
+ * block size that the rows above it leave, with no least of its own.
  */
 const presentationPanelStyle = {
-  flex: "1 0 12rem",
+  flex: "1 1 0",
   display: "flex",
   flexDirection: "column",
   minBlockSize: 0,
