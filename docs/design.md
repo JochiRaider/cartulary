@@ -1,5 +1,5 @@
 ---
-version: 0.25.1
+version: 0.26.0
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -489,6 +489,10 @@ contributor drawer side by side (§13.1). One acceptance criterion is added
 Version 0.25.1 measures the contrast of a slide text color against the fill
 the text is drawn on (§13.2), under the Appendix J record "Report builder
 authoring libraries AL-6". It changes no other sentence, token or fixture.
+Version 0.26.0 has slide text edited on the slide as it is drawn, with text
+tools in the ribbon (§13.2), under the Appendix J record "Report builder
+authoring libraries AL-7". It adds one contract paragraph and no token,
+component variant, fixture or acceptance criterion.
 
 ## 2. Normative language and statement classes
 
@@ -3355,6 +3359,8 @@ Design contract. An open deck MUST use four regions: a header band; a slide list
 Design contract. The canvas MUST show the slide drawn by the owner's slide kit at the slide's own proportions, scaled to fit the region, so the builder shows what the export prints. The slide's light theme and its colors `red`, `blue`, `navy`, `grey`, and `dashed` are deck content, not design tokens; tokens apply only around the slide. Rows, columns, widths, heights, and block order MUST be editable on the canvas, and a block MUST be movable to another column or row. Text blocks, slide titles, and speaker notes MUST be edited in place, with no edit dialog.
 
 Design contract. Every text color of the slide theme MUST have a contrast ratio of at least 4.5:1 against the fill the text is drawn on, which is the slide background where the slide kit draws no fill under the text, and every mark color at least 3:1 against the slide background. The slide kit chooses the colors; this rule binds the choice. Content the analyst dims (Report Composition REQ-RC-107) is exempt from these ratios; content left undimmed keeps them.
+
+Design contract. A text block in in-place edit MUST stay drawn as the owner's slide kit draws its content: starting the edit moves no character that the block draws by more than 1 CSS px, and neither does leaving it while the content holds all that the editor shows. The editor shows a paragraph, a line of a paragraph, a badge, a swatch, or a strip segment without characters, which the content does not hold, only while the caret stands in it. While a text block is in edit, the ribbon shows the text tools: Bold, Italic, Code, Bulleted list, Numbered list, Code block, Strip, Badge, and Swatch. Each is the owner's command for the form it names (Report Composition REQ-RC-109): it gives that form to the selected text, or to the whole of each line the selection touches for a list, a code block, and a strip, and takes the form away from a selection that has it. With nothing selected, Bold, Italic, and Code set the form of the text typed next. A text tool is `selected` under §12.1 while the selection has its form. With the caret in a code block the ribbon also shows the Language menu, which lists the owner's code languages (Report Composition REQ-RC-100a) and offers `No language`; with the caret in a badge, a swatch, or a strip segment, the Color menu sets its color. With the caret in a numbered list the ribbon also shows `Start at`, an instance of the Text input/editor family of §12.1 that holds the number the list starts from; Enter in it sets that number (Report Composition REQ-RC-109) and returns focus to the text, and focus in it keeps the edit as focus on a text tool does. Moving focus to a text tool or to one of these menus, by pointer or by keyboard, does not end the edit or change its selection. Using a text tool, or choosing from one of these menus, acts on that selection and returns focus to the text. Each use is one change for Undo.
 
 Design contract. A diagram block's Mermaid text MUST be editable in the drawer, and the drawing on the slide MUST update within 500 ms after typing pauses. When the text does not parse, the last good drawing stays on the slide and the error shows its line next to the text; saving continues. When text parses but layout fails, the drawer MUST say `Diagram not drawn. The diagram could not be laid out.` and leave drawing editing. When the owner's small-text condition holds, the drawer MUST show a local message styled with `{colors.semantic-caution}` that offers to split the slide; the message MUST NOT block saving, presenting, or export. Apart from that message, the reasons a diagram or image is not drawn or shown, and the changed-record markers and marked differences described below, the builder MUST NOT warn about, refuse, or mark deck content.
 

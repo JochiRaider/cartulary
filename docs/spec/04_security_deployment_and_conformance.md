@@ -1480,8 +1480,9 @@ title, slide titles, text blocks, speaker notes, and the words of images,
 badges and marks, HTML, Vue expressions and Slidev components MUST be shown as
 the characters typed and never interpreted. Report Composition NLSpec 2.0.0 §8
 defines the content a text block stores, whose text members hold characters
-only, and the forms the builder's text field reads from typing; a web address in
-deck text is shown as text, not as a link.
+only, and has the builder store what is typed or pasted into one as
+characters and read no form from them; a web address in deck text is shown as
+text, not as a link.
 
 In a diagram label, HTML tags and Vue expressions MUST be drawn as the
 characters typed and never interpreted, as in text blocks; Mermaid's `<br>`

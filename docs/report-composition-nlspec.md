@@ -3,7 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 2.12.0
+document_version: 2.13.0
 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
@@ -75,6 +75,10 @@ had still not been released, so `language` joins the deck document
 whose code block lacks the member is not a supported input, and nothing
 converts one, because no deployment holds a deck. It changes no route or
 error code.
+Version 2.13.0 ends the forms that the builder's text field read from
+typing (REQ-RC-109): a character typed or pasted into a text block is stored
+as that character, and the builder's commands give text its forms. It changes
+no member, route or error code.
 
 **REQ-RC-001**
 This NLSpec owns:
@@ -667,21 +671,42 @@ list item hangs in the margin, in place of the bullet or the marker. A swatch
 draws a color sample followed by its `text`, for a key.
 
 **REQ-RC-109**
-The builder's text field shows a text block's content as text and reads what
-the analyst types there into content: paragraphs separated by an empty line,
-`**bold**`, `*italic*`, `` `inline code` ``, a code block between lines of
-three backticks, whose opening line also holds the block's `language` when it
-has one, as a name of Table 4-C's `code_language` directly after the
-backticks, a bulleted list of lines that start with `- `, a numbered
-list of lines that start with a number of at most 15 digits, `.` and a space,
-and line breaks inside a paragraph. `:badge[label]{.color}` reads as a badge
-and `:swatch[words]{.color}` as a swatch, and a line made only of
-`:seg[words]{.color}` items, separated by spaces, reads as a strip; the
-bracketed text is 1 to 200 scalar values without `]` or LF. Anything else,
-an item with an unknown color or a malformed form among it, is read as the
-characters typed. An edit in the field stores the content read from the
-field's whole text. These forms belong to that field alone: the server and
-the slide kit read no form out of a stored character.
+The builder MUST NOT read a character that the analyst types or pastes into a
+text block, other than a line end, or a run of such characters, as a form of
+Tables 7-F1 to 7-F1h. What it stores of them it stores as those characters,
+in the member they were typed or pasted into: `**`, a backtick, `- ` at the
+start of a line and `:badge[x]{.red}` stay the characters typed. A line end
+is stored as LF in a code block; anywhere else it is not stored as a
+character and ends the line, the paragraph, the list item or the strip
+segment it stands in. Text copied from a text block of the builder is pasted
+into a text block with its forms, as far as the place it is pasted into takes
+them; text copied from anywhere else is pasted as its characters, without the
+formatting it had there.
+
+Forms come from the builder's commands. The builder MUST offer the analyst a
+command for each: a paragraph, a code block and its `language`, a bulleted
+list, a numbered list, a strip, the `kind` of a run, a badge, a swatch, and
+the `color` of a badge, a swatch and a strip segment. A command that gives
+text a form, changes its form or takes it away MUST keep every character of
+the `text` members it works on, other than a line end, in order, and MUST NOT
+join the text of two lines, list items or strip segments. Apart from a list's
+numbers, below, editing a text block MUST leave every character and every
+form that the analyst did not change as it was, and a text block that is
+opened for editing and left without a change MUST NOT change the deck.
+
+The builder numbers a numbered list. When the analyst makes one, or adds,
+removes or moves an item of one, the builder gives each of its items, in order,
+a `marker` of a number followed by `.`, counting up by one from the list's
+start. A list made from text that was not in a numbered list starts at 1. Any
+other list starts at the number that the `marker` of its first item held before
+the change, when that marker was 1 to 14 digits followed by `.`, and at 1
+otherwise. The builder MUST also offer a command that sets a list's start to a
+whole number of at most 14 digits; it then numbers the list's items from that
+number. The builder MUST NOT renumber a list in a case this paragraph does not
+name, so a list that continues another, such as the key of an event map
+(REQ-RC-143), keeps its numbers while its text is edited.
+
+The server and the slide kit read no form out of a stored character.
 
 **REQ-RC-103**
 Slide titles, notes, captions, alt text, badge labels and mark labels are plain
@@ -703,7 +728,8 @@ slide's step count is its highest step plus one.
 **REQ-RC-105**
 The builder MAY copy text from the incident into a deck. A copy is ordinary deck
 text: it MUST NOT change when the record changes. The builder MUST store the
-record's characters as characters: none is read as a form of REQ-RC-109.
+record's characters as characters: none is read as a form of Tables 7-F1 to
+7-F1h.
 
 **REQ-RC-106**
 A `sources` entry records where copied content came from: the record, the
@@ -1320,6 +1346,8 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-FIX-128` | A slide whose text and diagram labels hold symbols, an emoji written with a variation selector, and a character no deck font holds. | It saves with its selectors, draws without them and exports; the PDF page matches the builder's drawing within 1 px. |
 | `RC-FIX-129` | A record whose text holds `*`, backticks, `- ` at a line start and `:badge[x]{.red}`, copied into a text block; and documents whose text content breaks each rule of Tables 7-F1 to 7-F1h and each text bound of Table 13-A. | The copy is stored and drawn as its characters; each such document is refused, naming the member. |
 | `RC-FIX-130` | A code block in each language of Table 4-C's `code_language` and one with `null`; code blocks at the text bound, in each language, whose `text` is one character or one pair repeated, as one line and as many; and documents whose code block lacks `language` or holds another value. | Each block saves, draws and exports. A block with a language shows its kinds of token in colors, with each character where the `null` block draws it, and its PDF page matches the builder's drawing within 1 px. Coloring one of those texts repeated sixteen times takes less than sixty-four times as long as coloring it once. Each such document is refused with `composition_schema_invalid`. |
+| `RC-FIX-131` | A text block into which the analyst types and pastes `**a**`, a backtick, `- ` at a line start and `:badge[x]{.red}`; pastes bold text copied outside the builder and bold text copied from a text block; uses each command of REQ-RC-109 on selected text and takes each form away again; adds, removes and moves an item of a numbered list whose first `marker` is `31.`, then edits the text of one item; and opens a text block for editing and leaves it unchanged. | The typed and pasted characters are stored and drawn as those characters. The outside text is stored plain and the builder's copy bold. Each command stores the form it names with every character of the selected text in order, and taking the form away leaves those characters. After each change of its items the list is numbered from 31 in order, and the edit of one item's text changes no `marker`. The unchanged block changes nothing in the deck. |
+| `RC-FIX-132` | A numbered list whose start the analyst sets to 7, and to which the analyst then adds an item. | Its items are numbered from 7 in order, before and after the item is added. |
 
 **Table 16-B. Acceptance Criteria**
 
