@@ -84,8 +84,14 @@ Committed on 2026-12-29 on the maintainer's word ("Commit the plans
 adopt text and tracker"): the adopted text of GD-1, GD-2, GD-4 and GD-5,
 its Appendix J records and this tracker, in the commit that adds this
 file. Another plan's units, adopted into Design between this plan's
-as 0.21.0, 0.22.0 and 0.24.0, are still uncommitted in the main
-checkout with their records (section 11).
+as 0.21.0, 0.22.0 and 0.24.0, were committed later the same day as
+`3c93b9580`.
+
+Remaining work, set out on 2026-12-29 at the maintainer's request for
+another thread to take up: section 8.11. It makes a workstream of every
+open item below (WS-8 to WS-16, and a closing WS-V2), names the decision
+each waits on and says how to start. Gaps G-14 to G-19 of section 5 are
+new with it. None of it is built.
 
 Open:
 
@@ -638,6 +644,166 @@ maintainer takes it in (Q-16).**
   not use; the graph rows of the module pass with no expectation
   changed; the measurement row of section 8.8 records the smaller
   output. No duration is asserted (Q-7).
+
+**G-14. Which mark answers a press (found by WS-2 and WS-5, sections 8.6
+and 8.8). Waits on Q-15 and a Design unit. Not built.**
+
+- Remediation: by Q-15's answer. Under the recommended form B a vertex
+  answers before a line, and of two vertices the one with more flows,
+  which is also drawn over the other, so the mark seen on top is the
+  mark that answers. Design gives each mark a hit area 4 CSS px beyond
+  its drawn edge and speaks of "the mark under the pointer" as if there
+  were one, so the order is stated in Design first.
+- Area: under `apps/web/src/networkFlow/graphDrawing/`.
+  `GraphDrawingSurface.tsx` sets the library's picking
+  (`nodePickingPadding`, `edgePickingPadding`). The browser rows are
+  `graph_drawing_selection` and `graph_drawing_marks`.
+- Rationale: on the large test result, in four of ten runs the vertex
+  that answered was not the one whose drawn shape held the pointer, and
+  in one run its center was 7.3 CSS px away. At the fitted view of a
+  result at the caps a point lies in ten or more hit areas.
+- Long-term benefit: the picture and the press agree at every density.
+- Compatibility and migration: nothing stored or sent changes. A press
+  where hit areas overlap may select another mark than it does today.
+- Risk if left: in a dense drawing a press selects a neighbor, and the
+  analyst reads its contributors as the pointed-at vertex's.
+- Passes when: where two vertices' hit areas hold the pointer the one
+  drawn on top is selected, in ten of ten repeats; where a vertex's and
+  a line's do, the vertex is; the mutation that restores the library's
+  order fails the row. The picking image's cell size is settled with
+  it: one software run at the caps found full resolution
+  (`pickingDownSizingRatio` 1) to cost nothing measurable.
+
+**G-15. A label at the region's edge and at the selected ring (found by
+WS-2, section 8.6). Waits on Q-12 and a Design unit. Not built.**
+
+- Remediation: by Q-12's answer. Under the recommended form A a label
+  lies to the left of its vertex where the region has no room for it on
+  the right, stated in Design. The same unit settles the one case in
+  which the build and Design differ: Design says "A label covers no
+  part of its own vertex or of the selected vertex's ring" of every
+  label, and the build draws the label of the vertex under the pointer,
+  and of a pointed-at line's endpoints, where it covers that ring.
+- Area: `graphDrawingLabels.ts` and the label drawing of
+  `GraphDrawingSurface.tsx`. The rows are `graph_drawing_marks`, the
+  browser one and the unit one.
+- Rationale: with the contributor drawer open, `10.0.0.4` read
+  `10.0.0.`. An IPv6 address is several times as wide.
+- Long-term benefit: a label that is drawn can be read whole.
+- Compatibility and migration: none.
+- Risk if left: the rightmost vertices of every fitted drawing are named
+  in part, and the analyst opens `Lists` to read them.
+- Passes when: at the fitted view of the test results no label's box
+  ends past the region or under the open drawer; no drawn label covers
+  the selected vertex's ring, with the pointer on a neighbor of the
+  selected vertex; and the labels of a pointed-at line's two endpoints
+  are proven on a drawing in which an endpoint has no label at rest and
+  its line can be pointed at alone (section 8.6, "Not proven"). Each is
+  proven by mutation.
+
+**G-16. Selection in the saved result viewer (found by WS-4, section
+8.7). Waits on Q-14 and a Design unit. Not built.**
+
+- Remediation: by Q-14's answer. Under the recommended form A Design
+  states for the viewer the three rules it states for unsaved
+  exploration: a bucket change clears the object interaction, the
+  selected object's identity is shown with its temporal context, and a
+  selection on a list page not shown is said to be off-page and has
+  `Reveal selected object`. The viewer is then built to them, sharing
+  the exploration panel's parts where it can. One sentence may bind the
+  viewer today: Design's "A temporal vertex's contributor context MUST
+  identify the full query range; a temporal edge's context MUST identify
+  its exact bucket" names no host, and the viewer's drawer states
+  neither. Read it at the recheck before the unit is drafted.
+- Area: `NetworkFlowSavedGraphPanel.tsx`;
+  `NetworkFlowExplorationPanel.tsx`, which holds the three rules for
+  exploration; and `graphDrawing/GraphPresentations.tsx`. The rows are
+  `graph_drawing_saved`, the browser one and the unit one, and the
+  `saved_graph_` rows.
+- Rationale: since the drawing, a selection in the viewer can be of an
+  object on a list page not shown. `Lists` then marks nothing and offers
+  no way to it. A bucket change keeps the selection and its drawer, and
+  the drawer names the saved graph and not the selected object.
+- Long-term benefit: one drawing in two hosts with one set of rules.
+- Compatibility and migration: nothing stored or sent changes.
+- Risk if left: a drawer stays open over a bucket that does not hold its
+  object, and an analyst cannot find in `Lists` what the drawing shows
+  selected.
+- Passes when: each of the three rules has a row for the viewer; a saved
+  temporal result is opened in a real browser, which no row does today;
+  each new assertion is proven by mutation.
+
+**G-17. Rows that come and go above a saved result (found by WS-7,
+section 8.9). Waits on Q-18. Not built.**
+
+- Remediation: by Q-18's answer. The recommended form A keeps the
+  build: a paused observation and a failed load each add a row with its
+  recovery command above the presentations' region. What is then
+  missing is proof, since no browser row reaches either state with a
+  drawing shown.
+- Area: `NetworkFlowSavedGraphPanel.tsx`. The nearest rows are
+  `saved_graph_read_recovery`, `saved_graph_observation` and
+  `graph_view_room`.
+- Rationale: each such row makes the region smaller, the drawing is
+  fitted again and every mark moves. `D-AC-117` has the work area not
+  scroll and the region and the drawer end inside it, and it was proven
+  without these rows.
+- Long-term benefit: `D-AC-117` is proven in the states that change the
+  rows above a drawing.
+- Compatibility and migration: none.
+- Risk if left: a state that pushes the region or the drawer below the
+  work area goes unseen until an analyst meets it.
+- Passes when: a browser row reaches a paused observation and a failed
+  load with a drawing shown, and finds the work area not scrolling, the
+  region and the drawer inside it and the recovery command whole; the
+  row is proven by mutation.
+
+**G-18. Room in the states the room check has not measured (found by
+WS-7, section 8.9). Needs no decision to measure. Not built.**
+
+- Remediation: measure first. The room check's result has one table, no
+  buckets and no notice. Its probe is extended to a temporal result,
+  whose bucket row lies between the query band and the presentations'
+  bar and was not merged; to a result with a notice; to several
+  selected tables; and to a long applied scope; each at the eight
+  window sizes of section 8.9. A merge is proposed only where a figure
+  shows a loss, and built on the maintainer's word. Whether Design
+  states a least size is the maintainer's: GD-5 states none, by the
+  form the maintainer chose.
+- Area: the room check in `apps/web/e2e/network-flow-drawing.spec.ts`,
+  `apps/web/e2e/support/workbook/presentationGeometry.ts`,
+  `NetworkFlowExplorationPanel.tsx` and `NetworkAnalysisWorkspace.tsx`.
+- Rationale: at 768 px wide the rows above the drawing wrap to 251 px,
+  for 131 at 1280. At 768 by 640 with the drawer open the viewer's
+  region is 135 px tall, and 124 in the lifecycle row.
+- Long-term benefit: the room is known for every state an analyst
+  meets, and not for one.
+- Compatibility and migration: none.
+- Risk if left: a temporal result, which every bucketed query gives, has
+  less room than was measured, by an amount nobody has read.
+- Passes when: the regions' heights for the four states at the eight
+  sizes stand beside the table of section 8.9; the row asserts
+  `D-AC-117` in each; and any merge has its goldens refreshed under the
+  maintenance guide.
+
+**G-19. A selection draws five pictures (found by WS-5, section 8.8).
+Needs no decision. Not built.**
+
+- Remediation: read which of the five pictures a selection needs, and
+  draw those. An accelerated browser's figure comes first if WS-16 has
+  one, since it may show the cost to be nothing an analyst sees.
+- Area: `GraphDrawingSurface.tsx` and `graphDrawingEmphasis.ts`,
+  measured by `module.networkflow.measurement.graph_drawing_caps`.
+- Rationale: at the caps, in software, a selection takes 1.2 s for its
+  five pictures.
+- Long-term benefit: a selection answers sooner at every size.
+- Compatibility and migration: none.
+- Risk if left: the cost stands; how large it is in an accelerated
+  browser is not known.
+- Passes when: the measurement row records fewer pictures for a
+  selection; the selection and marks rows pass with no expectation
+  changed; and a mutation that drops a picture the selection needs
+  fails a row.
 
 ## 6. Decisions for the maintainer
 
@@ -1742,6 +1908,16 @@ pairs, with no finding, as before the unit.
 | WS-6 Example row references | G-11 | None | DONE: built and landed 2026-12-28 as `d2a394a3c` (section 8.5) |
 | WS-7 Room for the Graph view | G-12 | Q-10, Q-13 and the adoption of a Design unit | DONE: built and landed 2026-12-29 as `90e312b81` (section 8.9), under GD-5, adopted 2026-12-28 (section 7.5) |
 | WS-V Closing validation | All | Every workstream above | DONE 2026-12-29 on `90e312b81` (section 8.10) |
+| WS-8 Which mark answers a press | G-14 | Q-15 and the adoption of a Design unit | TODO (section 8.11) |
+| WS-9 A label at the edge and at the ring | G-15 | Q-12 and the adoption of a Design unit; after WS-8 | TODO (section 8.11) |
+| WS-10 Selection in the saved result viewer | G-16 | Q-14 and the adoption of a Design unit | TODO (section 8.11) |
+| WS-11 Rows that come and go above a saved result | G-17 | Q-18; after WS-10 | TODO (section 8.11) |
+| WS-12 Room in the states not measured | G-18 | None to measure; the maintainer's word before a merge of rows | TODO (section 8.11) |
+| WS-13 The graph read's columns and sort | G-13 | Q-16 | TODO (section 8.11) |
+| WS-14 The answer's size, to the platform's owner | Q-17 | Q-17 | TODO (section 8.11) |
+| WS-15 Fewer pictures for a selection | G-19 | None; better after WS-16's first item | TODO (section 8.11) |
+| WS-16 Proofs no run has reached | G-10's remainder | The maintainer's browser, for its first item | TODO (section 8.11) |
+| WS-V2 Closing validation | All of WS-8 to WS-16 | Every one of them that was built | TODO (section 8.11) |
 
 WS-1 is one step and not several, for two reasons. A package with no
 importer and a module that only tests reach both fail the dead-code pass,
@@ -4323,6 +4499,215 @@ WS-7's readings and choices. The commit of the adopted text, its
 records and this tracker waited for the maintainer's word when this was
 written, and followed the same day (section 11).
 
+### 8.11 Remaining work, for the thread that takes it up
+
+The maintainer's instruction of 2026-12-29 was "Update the tracker with
+all of the remaining work streams left in the plan for another thread
+to finish the work". This section is that list. **Nothing in it is
+built, and no decision in it is answered.** Everything the plan set out
+to build is on the main line. What is left is what the workstreams
+found on the way and did not build, the decisions those findings
+raised, and the proofs no run reached.
+
+**Where things stand.**
+
+- The main line holds the work as six commits, `b3cce9846`,
+  `d2a394a3c`, `c6d2a6e34`, `394d40aa2`, `06ecfb6c6` and `90e312b81`,
+  and the adopted text with this tracker as `4c2218370`.
+- The closing validation is of `90e312b81` (section 8.10). The main
+  line has moved since: `46999753b` merges another plan's work and
+  regenerates the browser batch manifest, the golden manifest and the
+  render index, and `3c93b9580` commits another plan's Design text. Up
+  to `3c93b9580` no commit after `90e312b81` changes Network Flow
+  source, client or server, as read on 2026-12-29.
+- Network Flow is 11.4.0 and Design 0.25.1 on the main line. Units
+  GD-1, GD-2, GD-4 and GD-5 are adopted and GD-3 was not needed, so the
+  next unit is GD-6. Design's last criterion on the main line is
+  `D-AC-117`, and its history is whole from 0.19.1 to 0.25.1 since
+  `3c93b9580`. Read `version:` and the last `D-AC` number again right
+  before a unit is offered or applied, since other sessions adopt into
+  Design.
+- The drawing is under `apps/web/src/networkFlow/graphDrawing/`. One
+  component, `GraphDrawingSurface.tsx`, owns every call into the
+  library. Its two hosts are `NetworkFlowExplorationPanel.tsx` and
+  `NetworkFlowSavedGraphPanel.tsx`, one folder up.
+- The browser rows are in `apps/web/e2e/network-flow-drawing.spec.ts`.
+  They read the canvas through
+  `apps/web/e2e/support/extensions/network_flow_activity/drawing.ts`;
+  section 8.6 says how, and which five faults that reading had.
+- The rows of owner `module.networkflow` that prove the drawing are the
+  `browser_stateful` rows `graph_drawing_faint_lines`,
+  `graph_drawing_layout_worker`, `graph_drawing_marks`,
+  `graph_drawing_no_context`, `graph_drawing_positions`,
+  `graph_drawing_saved`, `graph_drawing_selection`,
+  `graph_drawing_stopped` and `graph_view_room`, and the row
+  `accessibility.graph_drawing_keyboard`. Owner `web.networkflow` has
+  the `regression` rows `graph_drawing_arrangement`,
+  `graph_drawing_marks`, `graph_drawing_model`,
+  `graph_drawing_presentations` and `graph_drawing_saved`.
+- Two measurement rows, run only by name, give the figures of section
+  8.8: `module.networkflow.measurement.graph_drawing_caps` for the
+  browser, and for the server the row of owner `module.imports` whose
+  identifier begins
+  `module.imports.measurement.network_flow_graph_query_over_the_default`.
+- The session that built this worked in the worktree `nf-graph-ws1`
+  with scripts in its own scratch folder. Neither carries over. A new
+  thread works from the main line in a worktree of its own. Sections
+  8.2 to 8.10 describe each method, so a script can be written again.
+
+**How to start.**
+
+1. Read section 2, whose rules all stand, then section 6 from Q-12 on,
+   and this section.
+2. Put the open decisions below to the maintainer. A recommendation in
+   this tracker is not an answer, and a workstream that waits on a
+   decision does not start before it.
+3. Run `make task-guide OWNER=module.networkflow`, then the drawing's
+   rows above by name, on the main line as it then stands. Take the
+   visual baseline before any change to how a view is drawn.
+4. Reread a workstream's gap against the main line before starting it.
+   Other threads land there daily, and "if the code contradicts this
+   file, trust the code and correct this file".
+5. For a workstream that needs a unit, draft it in section 7 in the
+   form of section 7.1. It is adopted only by name, and recorded in
+   Appendix J and in section 11.
+6. Build, prove each new assertion by mutation, record the workstream
+   here, and land only on the maintainer's word.
+
+**Decisions to ask first.** Section 6 has each in full with its forms.
+
+| Decision | Recommendation recorded | Workstream that waits |
+| --- | --- | --- |
+| Q-15. Which mark answers a press where hit areas overlap | Form B: a vertex before a line, and the busier of two vertices | WS-8 |
+| Q-12. Where a label goes that the region's edge cuts | Form A: to the left of its vertex where the right has no room | WS-9 |
+| Q-14. Whether the saved result viewer follows Design's selection rules for exploration | Form A: it does, by a Design unit | WS-10 |
+| Q-18. Where a saved result's paused observation and failed load stand | Form A: as built, a row above the region | WS-11 |
+| Q-16. Whether the remedy of G-13 comes into this plan | Form A: yes, as server work started on the maintainer's word | WS-13 |
+| Q-17. Whether a large answer is compressed on the wire | Form A: hand the figure to the platform's owner, build nothing | WS-14 |
+
+The readings the builds took also stand until the maintainer overturns
+one: five of Design in section 8.6, six of the adopted text in section
+8.7, three in section 8.8 and eleven in section 8.9. The first of
+section 8.9 reaches the rows view and the rejected view. The third of
+section 8.7, a shared box of 24rem, was overtaken by GD-5. They are not
+workstreams. One that is overturned becomes one.
+
+**The workstreams.** Each exit is the "Passes when" of its gap in
+section 5, the new rows proven by mutation, and this tracker updated.
+
+- **WS-8. Which mark answers a press (G-14).** Waits on Q-15, then on a
+  Design unit that states the order. It is first among the client
+  workstreams because a press on the wrong mark misleads, and the
+  others only inconvenience. With it: the selection row
+  (`graph_drawing_selection`) takes 36 to 46 s alone against a limit of
+  60 s and failed at 72 s beside another session's run, so give it room
+  or split it. A canvas that lies at a fraction of a pixel is drawn on
+  whole pixels, so the library may place the pointer up to half a CSS
+  px off (section 8.6); read it in the product while here.
+- **WS-9. A label at the edge and at the ring (G-15).** Waits on Q-12,
+  then on a Design unit. After WS-8, since both change
+  `GraphDrawingSurface.tsx`. A label that changes side moves in the
+  goldens that show a drawing.
+- **WS-10. Selection in the saved result viewer (G-16).** Waits on Q-14,
+  then on a Design unit. It adds the first browser row that opens a
+  saved temporal result.
+- **WS-11. Rows that come and go above a saved result (G-17).** Waits on
+  Q-18. After WS-10, which changes the same panel. Under form A it is
+  one browser row and no product change.
+- **WS-12. Room in the states not measured (G-18).** The measuring
+  needs no decision and can start at once. A merge of rows waits on the
+  maintainer's word, and a stated least size on a Design unit. Any
+  change to a row above the region changes the region's block size and
+  so moves every mark of every drawing (section 8.9).
+- **WS-13. The graph read's columns and sort (G-13).** Waits on Q-16.
+  Server work in `internal/modules/networkflow`, so the
+  [backend instructions](../../internal/AGENTS.md) apply. It shares no
+  file with the client workstreams and
+  can run beside them. Read the closure follow-on tracker's W-13 first.
+  Check whether the statement's shape is pinned by a test before its
+  column list changes. No migration is planned: if an index proves to
+  be needed, stop and ask. The server's measurement row records the
+  output before and after. With it, if the maintainer wants the figure:
+  two graph queries at the limit at once, which no run has made. Each
+  writes 0.88 GB of temporary files today, and the test database's data
+  directory is 1 GiB.
+- **WS-14. The answer's size, to the platform's owner (Q-17).** Waits on
+  Q-17. Under form A it builds nothing: the figures of section 8.8
+  (28.5 MB sent, 4.6 MB under gzip, 0.7 s on one host) and the reason
+  the decision is not this plan's go into the tracker the platform's
+  owner reads. Which tracker that is was not looked for.
+- **WS-15. Fewer pictures for a selection (G-19).** No decision. Better
+  after WS-16's first item, which may show it is not worth doing.
+- **WS-16. Proofs no run has reached (the remainder of G-10).** None
+  changes the product unless it finds a fault.
+  - An accelerated browser: how a drawing at the caps moves, and what
+    it looks like there. Every picture and figure of this plan is from
+    software drawing. The browsers of the host this plan ran on cannot
+    be given the graphics device, and one attempt reset that host
+    (2026-12-27), so the figure needs the maintainer's own browser on a
+    served page.
+  - Real traffic. The measurement's graph is regular; a capture has a
+    few vertices with most of the edges. Q-9's form A asked for a look
+    at the widths, sizes, labels and faint lines on an analyst's data,
+    and only two test results and the repository's Cisco example were
+    looked at.
+  - 400,000 rows through the browser, from the press to the picture, as
+    one run. The two rows of section 8.8 measure the halves.
+  - A temporal graph at the caps, a filtered one, one over several
+    tables, and a saved result at the caps.
+  - Two device pixels to a CSS pixel: the drawing rows, the vertex and
+    ring conversions, and the cell size the repaired selection row
+    assumes. Also a larger region, since a software picture's cost
+    grows with the pixels drawn.
+  - A result over the drawing's bound, in a browser. The default caps
+    equal the bound, so it needs raised caps.
+  - In the saved result viewer, a lost graphics context and a browser
+    that cannot draw. The exploration rows prove both for the shared
+    component.
+  - A row of its own for a selection made in a superseded result. A
+    unit test and the stale-result tests cover the parts.
+  - What the graphics context holds at the caps, and memory at raised
+    caps (K-10).
+- **WS-V2. Closing validation.** After the workstreams that were built.
+  The recipe is section 8.10: size the paths with `make test-affected`
+  for `check` and for `ci`, run the `beyond-check` suite, run by owner
+  the rows neither holds, compare the goldens strictly, and end with
+  one `make check`. A browser group that ends `resource_conflict` lost
+  its port to another session's run: run the suite again and the rest
+  is reused.
+
+**A suggested order.** The decisions first, in one sitting. Then WS-13
+alone or beside the rest. Then WS-8, WS-9, WS-10, WS-11 and WS-12 one
+at a time, since they share files. WS-14 at any time. WS-16's first
+item whenever the maintainer can open a served page, then WS-15, and
+WS-V2 last.
+
+**What this plan met that the next thread will meet.**
+
+- A drawing is fitted to its region. Whatever changes the region's
+  block size moves every mark, and with it every golden that shows a
+  drawing (section 8.9).
+- A mark on the canvas is not an element. The rows find marks by
+  reading pixels and the picking image, and five faults in that reading
+  cost more time than the product changes they tested (section 8.6).
+  Prove a drawing row with ten repeats before trusting it.
+- The picking image has cells of 2 CSS px, so a row holds a vertex's
+  hit area to about 1 CSS px and a line's to about 1.5, and no finer
+  (section 8.5).
+- A golden is refreshed only under the maintenance guide, and a visual
+  difference alone does not authorize it.
+- The dead-code pass runs only in `make ci`. Run
+  `make frontend-fallow-static` before landing a change to the web
+  client's exports.
+- Design and Appendix J in the main checkout hold other sessions'
+  uncommitted text most days. Compare before applying a unit, and
+  commit only this plan's lines (section 11, the last entries).
+
+**Not in this list.** Reduction of a large graph on the server, which
+K-11 calls the real answer to a tangle of 5,000 vertices, and the items
+of section 10. Each is outside the plan's scope and would be a plan of
+its own.
+
 ## 9. Risks
 
 | Risk | Effect | Handling |
@@ -4738,3 +5123,19 @@ written, and followed the same day (section 11).
   counts of the main line before it (1,646 requirements, 712 criteria,
   11,711 pairs), and left Appendix F as it was. It passed in the main
   checkout too.
+- **2026-12-29. The remaining work set out for another thread (section
+  8.11).** The maintainer's instruction was "Update the tracker with all
+  of the remaining work streams left in the plan for another thread to
+  finish the work". Every open item of sections 8.4 to 8.10 was read
+  again and is now a workstream, WS-8 to WS-16 with a closing WS-V2, in
+  the table of section 8 and in section 8.11. Six gaps are new in
+  section 5, G-14 to G-19, and G-13 has its workstream. Each workstream
+  names the decision it waits on (Q-12, Q-14 to Q-18), whether it needs
+  a Design unit, where its code and rows are, and what proves it done.
+  The open items were checked against the main line at `3c93b9580`: no
+  commit after `90e312b81` changes Network Flow source, and no other
+  plan's tracker in the main checkout takes up any of them. Nothing was
+  built and no decision was answered. Committed the same day on the
+  maintainer's word ("Yes, commit the updated tracker to main"), this
+  file alone. Check: `make lint-markdown` passed in the main checkout
+  and on the tree to be committed, and changed no file.
