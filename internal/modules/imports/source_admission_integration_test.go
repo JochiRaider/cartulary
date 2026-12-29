@@ -55,10 +55,16 @@ type sourceAdmissionTiming struct {
 type sourceAdmissionDiagnostics struct {
 	t      testing.TB
 	timing *sourceAdmissionTiming
+	// reads, where a test gives one, observes the statements the server runs.
+	reads *graphReadCapture
 }
 
 func (d sourceAdmissionDiagnostics) WrapDatabase(db dbport.DB) dbport.DB {
-	return singleSourcePassDB{DB: db, t: d.t}
+	var wrapped dbport.DB = singleSourcePassDB{DB: db, t: d.t}
+	if d.reads != nil {
+		wrapped = d.reads.wrap(wrapped)
+	}
+	return wrapped
 }
 
 // A unit transaction reads its protected source once: the pass that produces
@@ -172,6 +178,13 @@ func (f sourceAdmissionObservedFacade) TranslateImportUnitError(err error) (impo
 
 func sourceAdmissionHarness(t *testing.T, overrides map[string]string) (*appsupport.ServerHarness, authcookietest.AuthCookies, string) {
 	t.Helper()
+	return sourceAdmissionHarnessObserving(t, overrides, nil)
+}
+
+// sourceAdmissionHarnessObserving is sourceAdmissionHarness with the server's
+// statements observed by reads, where it is given.
+func sourceAdmissionHarnessObserving(t *testing.T, overrides map[string]string, reads *graphReadCapture) (*appsupport.ServerHarness, authcookietest.AuthCookies, string) {
+	t.Helper()
 	env := map[string]string{
 		"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED":                "true",
 		"CARTULARY__NETWORK_FLOW_ACTIVITY__KEY_RING_MANIFEST_PATH": fixtures.Path("network-flow", "key-rings.json"),
@@ -204,7 +217,7 @@ func sourceAdmissionHarness(t *testing.T, overrides map[string]string) (*appsupp
 	runtime := appsupport.StartRuntime(t)
 	h := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "target-neutral-source", Env: env, TestRouteMode: appserver.TestRouteModeDisabled,
 		ConfigureRuntime: func(options *server.Options) {
-			options.NetworkFlowComposition = sourceAdmissionDiagnostics{t: t, timing: timing}
+			options.NetworkFlowComposition = sourceAdmissionDiagnostics{t: t, timing: timing, reads: reads}
 		},
 	})
 	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)

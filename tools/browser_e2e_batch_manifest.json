@@ -1920,6 +1920,35 @@
       "state_scope": "measurement",
       "project": "chromium",
       "config": "playwright.config.ts",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_measurement_quiet",
+      "fixture_capability": "browser_stack",
+      "service_requirement": "test-services",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "preparation_operations": [],
+      "name": "partition-a4eeaee35564498272871469d001613a235b9b82e3647cb38d6019d7a94ec698",
+      "browser_session_group": "partition-a4eeaee35564498272871469d001613a235b9b82e3647cb38d6019d7a94ec698",
+      "selected_row_ids": [
+        "module.networkflow.measurement.graph_drawing_caps"
+      ],
+      "specs": [
+        "apps/web/e2e/measurement/network-flow-drawing.spec.ts"
+      ]
+    },
+    {
+      "target": "browser-e2e-measurement",
+      "kind": "measurement",
+      "execution_stage": "measurement",
+      "frontend_artifact_id": "measurement",
+      "scheduler_needs": [],
+      "workers": "1",
+      "state_scope": "measurement",
+      "project": "chromium",
+      "config": "playwright.config.ts",
       "runtime_profile_id": "default",
       "resource_profile_id": "browser_measurement_quiet",
       "fixture_capability": "browser_stack",
@@ -3287,6 +3316,12 @@
           "partition": "partition-a2cf23c839ae912df315d02ab4ea711a8e61d359aebdcf40750eee5e440bedc4",
           "selected_row_ids": [
             "module.imports.measurement.csv_discovery"
+          ]
+        },
+        {
+          "partition": "partition-a4eeaee35564498272871469d001613a235b9b82e3647cb38d6019d7a94ec698",
+          "selected_row_ids": [
+            "module.networkflow.measurement.graph_drawing_caps"
           ]
         },
         {

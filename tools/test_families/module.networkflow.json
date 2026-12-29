@@ -3383,6 +3383,44 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.networkflow.measurement.graph_drawing_caps",
+      "owner_id": "module.networkflow",
+      "family_id": "module.networkflow.measurement",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.graphprojection",
+        "web.networkflow"
+      ],
+      "verification_ids": [
+        "module.networkflow.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/measurement/network-flow-drawing.spec.ts",
+        "project_id": "chromium",
+        "stage": "measurement",
+        "scenario_ids": [
+          "network_flow_measurement_graph_drawing_caps"
+        ],
+        "titles": [
+          "measures the Graph view's drawing of a result at the default caps of 5,000 vertices and 10,000 edges"
+        ]
+      },
+      "evidence_class": "measurement",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_measurement_quiet",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "measurement",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.networkflow.measurement.measure_bounded_dom_growth_and_semantic_reachabi_297b6a7322",
       "owner_id": "module.networkflow",
       "family_id": "module.networkflow.measurement",
