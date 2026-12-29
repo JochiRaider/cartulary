@@ -897,7 +897,7 @@ function withText(
 }
 
 /** Table 13-A's two bounds on a text block, in words an analyst reads. */
-export function textLimit(content: TextContent): EditRefusal | null {
+function textLimit(content: TextContent): EditRefusal | null {
   const size = textSize(content);
   if (size.characters > deckLimits.textCharacters)
     return {
