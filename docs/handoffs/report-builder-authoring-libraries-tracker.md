@@ -49,7 +49,9 @@ that ships, and the `elkjs` text ships with a legal reading still owed
 the Go license texts ship as files in the image (Q-7); `gcc-16-base` is
 pinned (Q-8); the system package pin moved (Q-9).
 
-Open: Q-4 in section 6. Q-13, which WS-15 raised, was answered on
+Open: no question of section 6. Q-4 was answered on 2026-12-28: colored
+code, then visual text editing, then tables (D-79). Q-13, which WS-15
+raised, was answered on
 2026-12-28: the server labels every file of the web build with its
 digest, and a browser checks before it uses a kept copy. The Core
 requirement for it, unit AL-14, was adopted the same day in both parts
@@ -82,8 +84,13 @@ on `main` by fast-forward the same day. On its tree the three smoke
 rows pass, with the packaged image behind the HTTP/2 listener (F-100,
 D-75, K-67). The whole release check has not run on it. K-67 was
 answered on 2026-12-28: the tool's own test, which every `make ci`
-runs, is to perform the fixture copy. That is WS-19, not built (F-101,
-D-76). A
+runs, is to perform the fixture copy. WS-19 built that on 2026-12-28:
+the copy is one function that the test runs, and the two staged files
+have fixed names that carry no version (F-102, D-77). It is commit
+`c309dd686`, on `main` by fast-forward the same day, with K-58's
+one-word repair above it (`cfe4d69c0`, F-104). K-65 was answered the
+same day: the WebSocket wrapper's row is to move into `make check`,
+as WS-20, not built (F-103, D-78). A
 browser row of Recovery failed on `main` from
 WS-8's merge until 2026-12-28, in a fixture this plan did not update
 (F-90, K-61). The repair is commit `af5eb6585` (D-68), on `main` by
@@ -1926,6 +1933,155 @@ gap.
     affected set from 66 to 97 units, once (2026-12-01).
   - Not run: nothing is built. The probes were ten planning
     listings and two runs.
+- **F-102. The package tool's fixture copy runs in its own test.**
+  Class: build finding, WS-19, 2026-12-28; branch
+  `rb-authoring-ws19-package-staging-test` at `b9cc20ddd`, three
+  files, since committed as `c309dd686`.
+  - The render probe takes no argument, by design. Its package
+    comment has "It accepts no commands, credentials, paths or product
+    data.", and it answers any argument with `unexpected_arguments`.
+    The option the maintainer chose for K-67 said the tool would pass
+    the staged paths as arguments. That sentence was written before
+    the probe was read and should not have been offered (D-77).
+  - Built in `tools/release-evidence/package-platform.mjs`: one table
+    of the two staged names and the repository file staged as each,
+    with a reads directive that names both files, and an exported
+    `stageRenderFixtures`, which `prepare` calls. A source is found
+    from the tool's own place in the tree, no longer from the working
+    directory.
+  - The staged names are now `reporting-vector.json` and
+    `contract-deck.json`; they were `slidev-source.v2.json` and
+    `deck.v3.json`. `tools/renderprobe/main.go` reads the new names.
+    No other tracked file outside `docs/` held the old staged names
+    or the folder's two names.
+  - New case in `tools/release-evidence/tests/test-package-platform.mjs`:
+    it stages into a scratch folder and checks the folder's mode, the
+    two names, each file's read-only mode, and what the probe requires
+    of each file before it renders: two slides and source lines in the
+    vector, a slide in the deck.
+  - Runs, each through Make in the worktree:
+    `make lint CHECK=scripts`, pass;
+    the release owner's three rows of `ci` by name
+    (`package_readiness_contract`, `release_license_report`,
+    `release_sbom`), pass in 131 s;
+    `make test-slice AFFECTED=check` over the three files, pass,
+    29 rows.
+  - Three planted defects, each in the tool's table, each restored
+    with the tree's difference compared afterwards. Each time the
+    readiness row failed, `test_assertion_failure`, in the new case
+    alone:
+    the deck under its old name `full-map.v2.json`, which is K-66's
+    defect, "ENOENT: no such file or directory, copyfile";
+    the deck staged as `deck.v3.json`, the comparison of the two
+    names;
+    the vector's source swapped for the deck, a `TypeError` at the
+    vector's check, not an assertion's message.
+  - The three smoke rows, once, run id
+    `rb-ws19-release-smokes-20261228a`: pass in 519 s, beside three other sessions' harness runs with the
+    host's CPU pressure low (3.3 over the last minute at the start).
+    `standup_package` took 302 s, `operational_recovery_package` 347 s
+    and `reference_pack_package` 409 s. The packaged probe read both
+    files under their new names: its qualification passed, and the
+    deck's PDF is 62,758 bytes, as in F-100.
+  - The affected listing on the built tree: a change to the deck picks the
+    readiness unit for `TARGET=ci`, 93 units, and no unit of it for
+    `TARGET=check`, 49; a change to the Reporting vector, 77 units for
+    `ci` with the unit and 45 for `check` without. The unit is listed
+    as affected by the change, about 144 s estimated, not as always
+    selected.
+  - What stays outside every test before the smokes: the two paths
+    the probe reads, in Go. A name changed in the probe alone stops
+    the smokes and nothing earlier.
+  - Seen in passing, not examined: the task surface's target
+    `credential-capacity-assessment` lists the tool, the probe and the
+    Reporting vector among its backing scripts, and not the contract
+    deck (K-68).
+  - Not run: `make check`, `make ci` and `make release-check` as
+    wholes.
+- **F-103. No adopted clause keeps the WebSocket wrapper's row out of
+  `make check`; one sentence can be read to ask for a unit first.**
+  Class: reading finding, K-65, 2026-12-28.
+  - The row is
+    `platform.ws.support_unit.generic_transport_frame_io_and_origin_f9129f9942`
+    in `tools/test_families/platform.ws.json`: Go, the package
+    `./internal/platform/ws`, evidence class `unit`, no service,
+    placed `full`.
+  - TH-HARNESS-REQ-800: "Every active test-family row MUST declare
+    exactly one `aggregate_placement` from the closed set `fast`,
+    `standard`, `full`, or `explicit_only`." A placement is the row's
+    own declaration.
+  - TH-HARNESS-REQ-054 names what MUST be `full`: "Other
+    browser-support self-tests; Go fixture, lifecycle, and
+    test-service self-tests; command-surface, evidence-accounting,
+    and catalog regression suites; and shared test-utils self-tests",
+    and "Raw Go groups testing configuration fixtures, suite services
+    and failure helpers, integration helpers, and process helpers".
+    The wrapper is product code under `internal/platform` and is none
+    of these. The specification names neither the wrapper, its
+    package nor its row.
+  - TH-HARNESS-REQ-066 has "A move that changes command grammar,
+    result schema, authorization outcome, runtime-binary use, public
+    target membership, aggregate placement, graph topology, fixture
+    lifecycle, or retained artifact shape is a public harness behavior
+    change and MUST be specified in this NLSpec before
+    implementation." The requirement opens "When production code or
+    tests move across packages", and the sentence before this one is
+    about "A path-only test move". Read so, it binds a test that
+    moves, and this row's test stays where it is. Read wider, it
+    binds any change of a placement, and K-65 then needs a unit of the
+    harness specification first. The plan takes the first reading;
+    the second is the maintainer's to name (D-78).
+  - Counted in the family files: of the 97 Go unit rows of platform
+    owners, 92 are `fast`, 4 `full` and 1 `standard`; of the 40 rows
+    in families named `support_unit`, 12 are `fast`. The listener's
+    row for AC-704, added by WS-17, is `fast`.
+  - Six commits since 2026-11-24 changed the placement of a row that
+    existed, two of them rows of product modules (`ffcc13d71`,
+    `f7484bd7a`). Whether a specification change went with each was
+    not read.
+  - REQ-066's table gives the validation of a catalog-only change:
+    "`make source-check CHECK=schema`, `make source-check
+    CHECK=catalog`, and the affected owner slice"; a generated
+    artifact adds `make source-check CHECK=generated`.
+  - Not read: why the row was placed `full`.
+- **F-104. The unused export is removed; a report builder test met on
+  the way waits one timer tick for a digest.** Class: build finding,
+  K-58, 2026-12-28; the worktree, one file beside WS-19's three,
+  since committed as `cfe4d69c0` above WS-19's commit.
+  - `textLimit` in `apps/web/src/reportBuilder/model/deckEdits.ts`
+    loses its `export` keyword. `setTextContent`, in the same file,
+    is its one caller. A search of every tracked file finds no other
+    mention outside this tracker.
+  - Runs, each through Make in the worktree:
+    `make lint CHECK=types`, pass;
+    `make frontend-fallow-static`, pass, where it had reported the
+    export on `main` (K-58);
+    `make test-slice AFFECTED=check` over the file, 150 rows in 40
+    units: 149 pass and one fails.
+  - The failing row is
+    `module.reportcomposition.frontend.open_deck_holds_the_deck_states_regions_drawer_c_71c091dbf1`,
+    in the case "inserts a record as a text block with a sources
+    entry per copied field, and lists the drawing insertions as
+    unavailable" of `deck/OpenDeck.test.tsx`: "expected [ '' ] to
+    deeply equal [ '', …(1) ]" at line 1581, after 33 ms. One block
+    where two are expected.
+  - Read in the test and the product: the case selects the insertion
+    and waits one zero-delay timer. The insertion first awaits a
+    SHA-256 of the copied text from `crypto.subtle.digest`
+    (`model/sha256.ts`), which does not end within a tick by any
+    rule. When it ends after the timer, the block is not yet added.
+    The lines are from `ffcc13d71` (2026-12-19); line 1648 of the
+    file waits the same way.
+  - When the unit was admitted, the host's CPU pressure was 23
+    percent, with two other sessions' runs active.
+  - Run alone on the same tree, the row passes: executed, not
+    answered from the cache, in 2 s.
+  - So, by reading: the failure is the case's own race, and not the
+    removed keyword. It is not proved by a forced ordering (K-69).
+  - Not run: the further 60 units that the listing gives the file for
+    `ci`, 31 browser groups among them. The change removes a keyword
+    that no file imports, and the types lint and the dead-code
+    analysis are the checks that can tell.
 
 ## 5. Gap register
 
@@ -3378,6 +3534,13 @@ D-13 settle the version and the marks.**
   puts the work that needs no adoption first and the text form last. The
   survey ranked the libraries by benefit, ProseMirror first; that order
   would start with the largest change and its migration.
+  **Answered 2026-12-28: colored code, then visual text editing, then
+  tables.** Asked once the text form was on `main`, so the question
+  was the order of WS-9, WS-10 and WS-13. Read first: a stored code
+  block holds no language and the text tree has no table, so colored
+  code and tables each add to the deck document, and the editor
+  changes no stored data. Two other orders stood beside it: the
+  editor first, and both document changes drafted as one (D-79).
 - **Q-5. What must the notices cover, and who reviews `elkjs`?**
   Recommendation: cover the browser bundle and the three binaries now, and
   the renderer's packages and browser if WS-0 finds their own license files
@@ -4114,6 +4277,36 @@ changes it.
   Why the test and not a directive alone: F-101.
   Not chosen: sizing a row in `make check` first; leaving it.
   `make check` therefore stays without a run of the copy.
+  Corrected by D-77: the staged paths are not passed as arguments.
+- **D-77.** WS-19 is built on 2026-12-28 as D-76 has it, but for one
+  part. The staged paths are not passed to the render probe as
+  arguments: the probe refuses every argument by design (F-102), and
+  a probe that opens the paths it is handed is a wider interface than
+  one that reads two fixed files. Each staged file has a fixed name
+  that says what the file is for and carries no version,
+  `reporting-vector.json` and `contract-deck.json`. A fixture's next
+  version then changes one line, in the tool's table, and the new
+  case runs that line. The names stay written on both sides, as the
+  mount point is. Passing arguments stays open to the maintainer: it
+  would write the names once, and would overturn the probe's rule.
+- **D-78.** K-65 is answered by the maintainer on 2026-12-28: "Move
+  it into check (Recommended)". To build, as WS-20, on its own branch
+  once WS-19 is committed: the row's `aggregate_placement` becomes
+  `fast` in `tools/test_families/platform.ws.json`, and `make
+  generate` writes the render index. Proof: the three source checks
+  of REQ-066's table and of the generated file, the owner's slice,
+  and a `check` selection that holds the row. The answer was given
+  on the plan's reading of TH-HARNESS-REQ-066, which the question did
+  not quote; F-103 has the sentence and both readings, and the
+  maintainer is told of it with this record. Not chosen: leaving the
+  row in `ci`.
+- **D-79.** Q-4 is answered by the maintainer on 2026-12-28: "Code,
+  editor, tables (Recommended)". The order is WS-9, WS-10, WS-13.
+  The deck document therefore gains twice, a code block's language
+  with AL-6 and the table with AL-9. Next in that order: the draft of
+  AL-6. Shiki, ProseMirror and its tables package stay unauthorized
+  until each is asked for. Not chosen: the editor first; AL-6 and
+  AL-9 drafted together so that the document changes once.
 
 ## 7. Specification units
 
@@ -6345,7 +6538,8 @@ Checks made, each run before its line was written:
 | WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | DONE 2026-12-28, on `main` since the merge `6a1bcda09`: commit `4cd3a1874` on `rb-authoring-ws16-static-file-answers`, above `6fbf2418a` (G-3, F-79 to F-83, D-63, D-64, section 12) |
 | WS-17 HTTP/2 offer | K-54 | None since AL-15 was adopted on 2026-12-28 (D-69) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `7e0f6cb07` on `rb-authoring-ws17-http2-offer`, above `8f0d08aa6`; the listener meets Core 04 REQ-04-177, and a row placed `fast` tests AC-704. Owner `platform.httpruntime`, outside the builder (F-93 to F-96, D-70, D-71, K-62 to K-64, Q-14, section 12) |
 | WS-18 WebSocket answer over HTTP/2 | K-62 | None: Q-14 was answered on 2026-12-28, and no unit is needed (F-97, D-72) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `85050982b` on `rb-authoring-ws17-http2-offer`, above `7e0f6cb07`; `ws.Accept` answers a request that did not arrive over HTTP/1.x with a plain `400`, before the library; a case in the wrapper's registered test proves it over HTTP/2, and the cases beside it open a WebSocket over HTTP/1.1 as before. Owner `platform.ws`, outside the builder (F-98, D-73, K-65, section 12) |
-| WS-19 Package tool staging test | K-67 | None: K-67 was answered on 2026-12-28, and no unit is needed (F-101, D-76) | Not started. On its own branch at the maintainer's word: the fixture copy as one exported function with a reads directive, the staged paths passed to the render probe as arguments, and a case in the tool's own test that performs the copy. Proved by the row `package_readiness_contract`, a planted stale path and the three smoke rows. Owner `harness.release`, outside the builder |
+| WS-19 Package tool staging test | K-67 | None: K-67 was answered on 2026-12-28, and no unit is needed (F-101, D-76) | DONE 2026-12-28, on `main` since the fast-forward of that day: commit `c309dd686` on `rb-authoring-ws19-package-staging-test`. The fixture copy as one exported function with a reads directive, fixed staged names in place of arguments (D-77), and a case in the tool's own test that performs the copy. Proved by the row `package_readiness_contract`, three planted defects and the three smoke rows (F-102). Owner `harness.release`, outside the builder |
+| WS-20 WebSocket wrapper row in `make check` | K-65 | WS-19 committed, met 2026-12-28; no unit by the plan's reading of TH-HARNESS-REQ-066 (F-103) | TODO: one word in the row's family file and the regenerated render index (D-78). Owner `platform.ws`, outside the builder |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -6527,16 +6721,18 @@ image's contents, which is the reason to ask.
 | K-55. A browser that kept files from a build without AL-14a is not reached by it (F-78). | Such a browser keeps the earlier frame document, font files and `fonts.css` until its cache drops them, as today. The maintainer's answers of 2026-12-28 (no deck outside tests; the text form as a cutover before release) treat the builder as not released, and this plan knows of no released build. | WS-16 is built before the first release that holds the builder. If a released build already serves the files with fixed names, the maintainer decides whether their addresses change once; that is not planned. |
 | K-56. `main` moved after WS-16's branch point. | `main` is at `76f7a3ceb`, two commits above the branch point: `357f795a2` (other-surfaces WS-29 part B: 332 files, no Go file, two test family files and the render index among them) and a tracker of that thread. WS-16's branch is cut at `6fbf2418a`. The generated render index differs on both sides and is regenerated at the merge. | Closed 2026-12-28: merged as `6a1bcda09` at `76f7a3ceb`, with the render index regenerated. No file of WS-16 is in `main`'s two commits. |
 | K-57. The product's static file handler is proved without a browser row (F-83). | A fault that only a browser shows against the Go server would pass every row. The scratch runs of F-81 and F-82 and of the kept copy use the real handler and the built archive, and are not kept in the tree. | Open. A release check starts the image and asks for two files; it was not run for WS-16. |
-| K-58. `make frontend-fallow-static` reports an unused export on `main`. | `textLimit` in `apps/web/src/reportBuilder/model/deckEdits.ts` is exported and called only in its own file, since WS-8's commit `8a5920047`. Fallow runs in `ci` only, so `check` passes. Another session reported it on 2026-12-28; a search confirms it. | Open. WS-16 changes no web file and does not fix it; the fix is one word, at the maintainer's word. |
+| K-58. `make frontend-fallow-static` reports an unused export on `main`. | `textLimit` in `apps/web/src/reportBuilder/model/deckEdits.ts` is exported and called only in its own file, since WS-8's commit `8a5920047`. Fallow runs in `ci` only, so `check` passes. Another session reported it on 2026-12-28; a search confirms it. | Closed 2026-12-28: commit `cfe4d69c0`, on `main` by fast-forward the same day. The `export` keyword is removed, and `make frontend-fallow-static` passes (F-104). |
 | K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection that has sent no complete request header is closed after five seconds. One whose request has been answered is kept without limit today (F-89). | Closed 2026-12-28, on `main` since the merge `c8e96db84`: every case of AC-704 passes at 120 and 5 seconds on the test clock (F-93) and on the real clock (F-94). What the limit does not cover is in section 7.16, note 6. |
 | K-60. The other-surfaces thread's part C changes the builder's fields. | From that thread on 2026-12-28, on `main` since `d8ecb0f3f` of that day: the classes `rb-input`, `rb-select` and `rb-textarea` go, fields become the control layer's `TextField`, `TextArea` and `Select`, the frontend lint rejects a native `input`, `select` or `textarea`, and the Mermaid field's frame moves to the layer (its G-72), which changes the golden `report-builder-diagram-drawer-linux.png`. | Part C is on `main` since `d8ecb0f3f` (2026-12-28). What stays: WS-9 and WS-10 are reread against `main` before they start. |
 | K-61. A browser row of Recovery failed on `main` from WS-8's merge until 2026-12-28 (F-90). | The fixture's deck was refused, so the row that captures a retained restore failed before its own assertions. The functional browser suite reported it; this plan's runs did not include the row. | Closed 2026-12-28: commit `af5eb6585` (D-68), on `main` by fast-forward the same day (section 12). The row fails on the tree before the commit and passes on the commit's tree, as do the package's own two rows and the 28 check rows the file reaches; the runs were in the worktree, not in the main checkout, which holds other sessions' pending work. The rule that keeps a later change of form from the same miss is in section 9. |
 | K-62. A WebSocket request over HTTP/2 gets an answer that HTTP/2 forbids (F-95). | A signed-in member's hand-made request to the WebSocket route over HTTP/2 is answered `426` with an `Upgrade` field, and a strict client such as `curl` reports a protocol error for it. No browser sends one. Reachable once WS-17 is merged. | Closed 2026-12-28, on `main` since the merge `c8e96db84`: the transport answers a plain `400` (Q-14, D-72, F-98). |
 | K-63. The release smokes and the readiness probes now speak HTTP/2, and no run of WS-17 holds the smokes. | They call `curl` without naming a version, and `curl` selects HTTP/2 from the built listener (F-94). By reading, each request is answered as before, the package smoke's two WebSocket probes among them (F-95). Those two no longer travel as a browser's WebSocket request does; `--http1.1` on them would keep them on that path. Only `make release-check` runs the smokes. | Answered 2026-12-28 (D-74): the three smoke rows. On `3b75c0d26` they failed before any server started, on a defect of WS-8 (F-99, K-66). On the repaired tree they pass, with the packaged image behind the HTTP/2 listener (F-100); the run records no protocol for a request, and the whole release check is not run. Closed 2026-12-28 for the smokes: K-66's commit `a5c1cbc95` is on `main` (section 12). |
 | K-64. The threat model has no entry for abuse of HTTP/2 itself. | One connection now carries up to 250 requests at once, as the listener's settings announce (F-89), and HTTP/2 has floods of its own: resets, settings, unfinished header blocks. What bounds them is Go's server at its defaults, neither read nor run here beyond that number. The idle limit closes only a connection with no open request (section 7.16, note 6). | Open: the maintainer's review of the model (D-71). |
-| K-65. The case that proves the WebSocket answer over HTTP/2 runs outside `make check`. | The wrapper's one row is placed `full`, so `make ci` and an owner's slice run it and `make check` does not (F-98). A change to the wrapper or to the WebSocket library that brings the forbidden field back passes `make check`. | Open: the maintainer's call. The row's placement was not changed in WS-18; placing it `fast` is a one-word change to its family file and a regenerated render index. |
+| K-65. The case that proves the WebSocket answer over HTTP/2 runs outside `make check`. | The wrapper's one row is placed `full`, so `make ci` and an owner's slice run it and `make check` does not (F-98). A change to the wrapper or to the WebSocket library that brings the forbidden field back passes `make check`. | Answered 2026-12-28 (D-78): the row moves into `make check`, as WS-20. Open until WS-20 is built. One sentence of TH-HARNESS-REQ-066 can be read to ask for a specification unit first (F-103); the plan reads it as binding a test that moves. |
 | K-66. The release smokes fail on `main` since WS-8's merge (F-99). | `make release-check` and the three smoke rows stop in the package tool's prepare step, in every session and whatever the change under test. No check or ci run meets it. | Repaired 2026-12-28 by commit `a5c1cbc95` on the branch `rb-authoring-k66-package-tool-deck`, above `3b75c0d26` (D-75): three lines in the tool and the render probe, and the three smoke rows pass on its tree (F-100). Closed 2026-12-28: on `main` by fast-forward the same day (section 12). |
-| K-67. The package tool's prepare step runs only in the release smokes (F-99, F-100). | A path, a file name or a copy that `prepare` gets wrong passes `make check` and `make ci` and stops every release smoke, as K-66 did. Section 9's rule is a search a person runs. | Answered 2026-12-28 (D-76): the tool's own test performs the copy, in the row every `make ci` runs; no catalog edit is needed (F-101). Open until WS-19 is built. `make check` stays without such a run, by the maintainer's choice. |
+| K-67. The package tool's prepare step runs only in the release smokes (F-99, F-100). | A path, a file name or a copy that `prepare` gets wrong passes `make check` and `make ci` and stops every release smoke, as K-66 did. Section 9's rule is a search a person runs. | Answered 2026-12-28 (D-76): the tool's own test performs the copy, in the row every `make ci` runs; no catalog edit is needed (F-101). WS-19 built it the same day: commit `c309dd686`, on `main` by fast-forward (F-102, D-77). Closed for the copy. What stays: the two paths the render probe reads, in Go, meet no test before the smokes; `make check` has no such run, by the maintainer's choice. |
+| K-68. A task surface target names the package tool's inputs without the contract deck (F-102). | `credential-capacity-assessment` in `tools/task_surface_owner.json` lists the tool, the render probe and the Reporting vector as backing scripts. What the missing deck costs was not examined. | Open: not examined. Adding the file is a catalog edit. |
+| K-69. A report builder unit test waits one timer tick for a digest (F-104). | The Incident panel's insertion case in `deck/OpenDeck.test.tsx`: when the digest ends after the timer, the row fails with one block where two are expected. It failed once in 150 rows on 2026-12-28, beside two other sessions' runs, and passes alone. A failure of this row in `make check` or `make ci` may be this and not the change under test. | Open: the case should wait for the block and not for a tick, at lines 1578 and 1648. Not changed: a test edit was not among the steps, and the race is read, not forced. |
 
 ## 11. Considered and not planned
 
@@ -8422,4 +8618,102 @@ lockfile holds 1.18.0.
   file, Markdown only.
   Next: WS-19; then, at the maintainer's word, K-65 and K-58. Q-4
   stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-19 built: the package tool's test performs the
+  fixture copy.** At the maintainer's word ("Yes continue the plan",
+  to the steps that named WS-19, this tracker's K-67 record, K-65,
+  K-58 and Q-4).
+  First the K-67 record, commit `b9cc20ddd`, was fast-forwarded onto
+  `main` from `2f2b6a4ac`: this one file, Markdown only. It waited on
+  another session's run in the main checkout and landed at the
+  seventh try. The 45 pending entries there are as they were: the
+  same status listing, the same patch id, the 42 modified files byte
+  for byte. No Make ran there. Three sessions were sent a notice, as
+  information only.
+  Then WS-19, on the branch `rb-authoring-ws19-package-staging-test`
+  cut at `b9cc20ddd`: three files (F-102). One part of D-76 was not
+  built. The render probe takes no argument by design,
+  so the staged files have fixed names in place of paths passed as
+  arguments (D-77).
+  Proved in the worktree, through Make: the scripts lint; the release
+  owner's three `ci` rows; three planted defects, each of which fails
+  the readiness row in the new case; the 29 check rows the three
+  files reach; the three smoke rows once, which pass in 519 s.
+  Not done in that step: WS-19's commit and its merge. The record of
+  the merge below has both.
+  Not run: `make check`, `make ci` and `make release-check` as wholes.
+  New here: F-102, D-77, K-68.
+  Checked with `make lint-markdown`.
+- **2026-12-28, K-65 and Q-4 answered.** At the maintainer's word
+  (the same message). Both were asked while WS-19's checks ran.
+  K-65. Read first: the row, the placements in the family files, and
+  three requirements of the harness specification (F-103). Two
+  choices were put: move the row into `make check`; leave it in `ci`.
+  The maintainer chose the first (D-78). The question said that the
+  specification's list of suites that must stay out of `make check`
+  does not name the row, and promised a reading clause by clause
+  before the build. That reading found one sentence of
+  TH-HARNESS-REQ-066 that the question did not quote and that can be
+  read to ask for a unit first. The maintainer is told of it with
+  this record.
+  Q-4. Read first: the stored text tree in the module's API contract,
+  and the entries of G-9, G-10 and G-13. Three orders were put. The
+  maintainer chose the plan's: colored code, then visual text
+  editing, then tables (D-79).
+  Nothing is built for either. New here: F-103, D-78, D-79, WS-20.
+  No question of section 6 is open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, K-58: the unused export is removed.** At the
+  maintainer's word (the same message, whose steps named K-58 on its
+  own branch).
+  One word in `apps/web/src/reportBuilder/model/deckEdits.ts`, in the
+  worktree beside WS-19's three files (F-104). It had no branch of
+  its own in that step: a branch is cut at a commit, and WS-19's
+  commit was not among the steps. Committed above WS-19, its tree is
+  the tree the checks read.
+  Proved in the worktree, through Make: the types lint; the dead-code
+  analysis, which reported the export before; the 150 check rows the
+  file reaches, of which 149 pass.
+  The one failure was looked into before anything ran again. It is a
+  case of `OpenDeck.test.tsx` that waits one timer tick for a digest;
+  the row passes alone on the same tree (F-104, K-69). The case was
+  not changed.
+  Not run: the `ci`-only units the file reaches; `make check`,
+  `make ci` and `make release-check` as wholes.
+  New here: F-104, K-69.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-19 and K-58 committed and merged into `main`.** At
+  the maintainer's word ("Yes continue the plan", to the steps that
+  named the two commits, their merge, this tracker's records, WS-20
+  and the draft of AL-6).
+  Before the commits, each build's files were compared with what its
+  runs read: the same, by the digest of the difference that each
+  check script kept. `make source-check CHECK=generated` passed on
+  that tree: no generated file follows the four.
+  WS-19 is commit `c309dd686` on
+  `rb-authoring-ws19-package-staging-test`, three files. K-58 is
+  commit `cfe4d69c0` on `rb-authoring-k58-text-limit-export`, cut at
+  WS-19's commit, one file.
+  `main` was fast-forwarded from `b9cc20ddd` to `cfe4d69c0`. It had
+  not moved since the branch was cut, so there was nothing to join.
+  The main checkout held 45 pending entries of other sessions; none
+  of the four paths was one. The landing script held the harness's
+  workspace lock for the moment of the fast-forward and landed at the
+  first try. Read back afterwards: the tree of `main`'s tip is the
+  commit's; the status listing there is the same before and after;
+  the patch id of the pending changes is the same; the 42 modified
+  files are byte for byte as they were; the four landed files are the
+  commit's. No Make ran in the main checkout.
+  Nothing was run again: the tree of `cfe4d69c0` is the tree F-104's
+  runs read, but for this tracker, which no test reads.
+  Three sessions were sent a notice of the move, as information only,
+  with the test case of K-69.
+  Closed by the merge: K-58, and K-67 for the copy. Open: K-65 until
+  WS-20; K-68; K-69; K-64; K-55, K-57.
+  Not done: nothing is pushed. Not run on `main`'s tip: `make check`,
+  `make ci`, `make release-check` as wholes.
+  This record and the three above are one commit above `cfe4d69c0`,
+  at the maintainer's word (the same message): this one file,
+  Markdown only.
+  Next, in the order the maintainer agreed: WS-20; the draft of AL-6.
   Checked with `make lint-markdown`.
