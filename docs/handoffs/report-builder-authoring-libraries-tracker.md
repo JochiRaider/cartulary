@@ -49,8 +49,9 @@ that ships, and the `elkjs` text ships with a legal reading still owed
 the Go license texts ship as files in the image (Q-7); `gcc-16-base` is
 pinned (Q-8); the system package pin moved (Q-9).
 
-Open: Q-15, which tokenizer colors a code block, raised by the draft
-of AL-6 (F-107). Q-4 was answered on 2026-12-28: colored
+Open: no question of section 6. Q-15, which tokenizer colors a code
+block, was answered on 2026-12-29: the slide kit's own readers, and Shiki
+is not added (F-109, D-81). Q-4 was answered on 2026-12-28: colored
 code, then visual text editing, then tables (D-79). Its first unit,
 AL-6, is drafted in three parts and not adopted (section 7.17). Q-13, which WS-15
 raised, was answered on
@@ -2196,6 +2197,52 @@ gap.
   - Not checked: every text of every diagram type against the fill
     under it.
 
+- **F-109. A prototype of the slide kit's own readers, measured
+  beside the library.** Class: measurement for Q-15, 2026-12-29, in scratch
+  space; nothing in the project changed and no dependency was added.
+  Node on this host, not a browser.
+  - The prototype: one scanner that passes over the text once, and a
+    table for each of the seven languages (its comment marks, its
+    string forms, a keyword list, a few flags). 125 lines, 8.4 KB,
+    3.0 KB gzipped, no tests. Kinds: comment, string, constant,
+    keyword, variable and command; the rest is plain.
+  - Hostile lines of 5,000 scalar values: the 1,359 of F-107 and 60
+    more aimed at this reader's own patterns. The worst took 2.1 ms
+    (PowerShell); the other six languages stayed under 1.5 ms. The
+    library's worst was 23.6 s.
+  - Growth, on lines of 100,000 to 400,000 values, 68 per language: a
+    fourfold line took at most 7.2 times as long. Proportional is 4
+    and quadratic is 16. Why it is above 4 was not examined; the list
+    of tokens grows with the line.
+  - A full block of ordinary text, a sample repeated to 5,000 values:
+    the prototype 0.3 to 0.8 ms, the library 0.8 to 4.3 ms. First use
+    of a language: the library 2 to 69 ms, the prototype under 3 ms.
+  - One trap met while writing it. A pattern for `${name}` that
+    required the closing brace scanned to the line's end and failed,
+    at every `$`: quadratic. The form that takes the brace as optional
+    cannot fail after a long scan. The rule this gives WS-9: every
+    step consumes at least one character, and no pattern scans without
+    bound and then fails.
+  - What the library reads and the prototype does not: text inside
+    `$( )` within a string, a here-document (the prototype reads its
+    body as commands), PowerShell member names and hashtable keys, SQL
+    column references.
+  - Compared kind for kind through one scope map, the two agree on 52
+    to 97 percent of the characters of seven samples. The figure
+    depends on that map, which was written in minutes. The library's
+    grammars name their scopes differently (the log grammar marks a
+    time stamp as a comment), so the kit would need a map for each.
+  - The library's stock light theme uses nine colors on the samples,
+    and four are under 4.5:1 on the code background (4.36, 4.19, 4.14
+    and 3.16). Trial colors for the six kinds were all 6.4:1 or more
+    there; they are not chosen.
+  - Of the files the library would bundle, seven grammars and ten
+    packages, only the SPL grammar holds a word the telemetry check
+    refuses (F-106).
+  - A picture of the seven samples colored both ways was shown to the
+    maintainer with the question. The scratch files do not outlive the
+    session; this entry is what remains of them.
+
 ## 5. Gap register
 
 **G-1. Diagram colors (F-1). Needs no decision.**
@@ -3264,9 +3311,14 @@ Follows G-8.**
   and the PDF agree within 1 px; typing in a text block that holds a code
   block of the largest allowed size still meets AC-693's budget; the text
   is drawn only as text nodes (REQ-RC-101).
-- Since 2026-12-28: AL-6 is drafted (section 7.17). Q-15 asks which
-  tokenizer colors the code; this entry names Shiki as planned and
-  waits on that answer (F-106, F-107).
+- Since 2026-12-28: AL-6 is drafted (section 7.17). Q-15 asked which
+  tokenizer colors the code (F-106, F-107).
+- Since 2026-12-29: Q-15 is answered with the slide kit's own readers
+  (D-81), so the second sentence of the remediation above is replaced:
+  the slide kit reads the text itself, in one pass, with a reader for
+  each language, and Shiki is not added. The rest of this entry
+  stands, and "Passes when" gains the cases of `RC-FIX-130` once
+  AL-6a is adopted.
 
 **G-10. Visual text editing (F-10). Needs AL-7. Follows G-8.**
 
@@ -3876,6 +3928,12 @@ D-13 settle the version and the marks.**
   library go with it. The library is defensible if finer coloring
   matters more than those.
   WS-9 waits on the answer. The adoption of AL-6a and AL-6b does not.
+  **Answered 2026-12-29: the slide kit's own readers.** Asked after a
+  prototype of them was written in scratch space and measured beside
+  the library on the same inputs (F-109), with a picture of seven
+  samples colored both ways. Two other options stood beside it: Shiki
+  under the line bound, and leaving code uncolored. What follows is
+  D-81.
 
 ### 6.1 Settled by recommendation
 
@@ -4460,6 +4518,23 @@ changes it.
   - A token color's contrast is Design's to state, as part AL-6b
     (F-108).
 
+- **D-81.** Q-15 is answered by the maintainer on 2026-12-29: "Own
+  readers (Recommended)". What follows:
+  - Shiki is not added, and its authorization is not asked for. No
+    grammar is patched. K-33 closes.
+  - AL-6c is not offered. AL-6a and AL-6b stand as drafted and wait
+    for adoption.
+  - WS-9 builds the readers in the slide kit, with a fixture and a
+    golden for each language (G-9) and the cases of `RC-FIX-130`. It
+    keeps the rule of F-109: every step consumes at least one
+    character, and no pattern scans without bound and then fails.
+  - What a reader does not read (F-109 lists what the prototype left)
+    is drawn as plain text or as one string, never marked. The
+    analyst guide says so when WS-9 is built.
+  - A further language is a reader to write, and a minor revision of
+    Composition (D-5).
+  Not chosen: Shiki under a line bound; leaving code uncolored.
+
 ## 7. Specification units
 
 Five units are adopted and applied: AL-2, AL-3, AL-4, AL-8 and AL-10.
@@ -4478,7 +4553,7 @@ and applied the same day (section 7.10).
 | AL-3 | Composition NLSpec, Core 04, Design §13.2 | Table 9-A's `icon` row becomes two rows with their real grounds; a new REQ-RC-119 holds the deck icon list and the rule that its glyphs ship with the hosts; Core 04 REQ-04-046d, AC-681 and AC-684 stop refusing a listed icon; the shape tool offers icons. A Composition minor and a Design minor. | None | G-6 | Adopted 2026-12-26 as Composition 2.8.0, Core 04, Design 0.19.0; section 7.3 |
 | AL-4 | Design §13.2 | The diagram text field shows line numbers, marks a known line in place and may offer suggestions. §12.1 needs no row. A Design minor. | None | G-7 | Adopted 2026-12-26 as Design 0.19.0; section 7.4 |
 | AL-5 | Composition NLSpec, Core 04, `docs/domain.md` | AL-5a: the deck document becomes `cartulary.report_composition.v3`; Table 7-F1 holds `content`, with eight new tables for its nodes and inline items; REQ-RC-100 and REQ-RC-102 state how stored content is drawn; a new REQ-RC-109 keeps the typed forms for the builder's text field; REQ-RC-037, REQ-RC-105, Table 4-C, Table 13-A and Table 16-A gain a sentence or a row. AL-5b: one sentence of Core 04 REQ-04-046d and one clause of AC-680. AL-5c: one glossary cell. A Composition minor under a pre-release cutover, not the major this row first named (F-73). | Q-1 and Q-2, answered 2026-12-28 | G-8 | Adopted 2026-12-28 as drafted (section 7.14); on `main` as Report Composition 2.11.0, commit `c21a987b4` |
-| AL-6 | Composition NLSpec §§1, 4, 7, 8 and 16; Design §13.2 (part AL-6b) | A code block's language, the closed list, the rule that token colors carry no meaning, and the bound on the work of coloring. | AL-5 | G-9 | Drafted 2026-12-28 in three parts (section 7.17); not adopted. AL-6c waits on Q-15 |
+| AL-6 | Composition NLSpec §§1, 4, 7, 8 and 16; Design §13.2 (part AL-6b) | A code block's language, the closed list, the rule that token colors carry no meaning, and the bound on the work of coloring. | AL-5 | G-9 | Drafted 2026-12-28 in three parts (section 7.17); not adopted. AL-6c is not offered since 2026-12-29 (D-81) |
 | AL-7 | Design §13.2 | Text tools in the ribbon, their keyboard paths, and in-place editing that shows the text as it prints. | AL-5 | G-10 | Waiting |
 | AL-8 | Composition NLSpec | REQ-RC-110 gains three types (the plan's fishbone is Mermaid's `ishikawa`); Table 9-A gains their bounds; REQ-RC-112 gains the Sankey's link color; Table 16-A gains a scenario. Offered beside AL-2. A minor version. | None | G-12 | Adopted 2026-12-26 as Composition 2.9.0; section 7.5 |
 | AL-9 | Composition NLSpec, Design §13.2 | The text tree gains a table, with its bounds in Table 13-A; the ribbon gains the table actions and the keys that move between cells. Offered beside AL-5. | AL-5 | G-13 | Waiting |
@@ -6794,6 +6869,10 @@ it holds at adoption.
 
 #### AL-6c, a long line under a library's bound
 
+Not offered since 2026-12-29: Q-15 was answered with the slide kit's own
+readers (D-81), which need no line bound. The words stay as the record
+of what the library would have needed.
+
 In REQ-RC-100a as AL-6a has it, one new sentence after this one. After:
 
 > text the slide kit reads as no kind is drawn as in a
@@ -6933,7 +7012,7 @@ Proposed:
 | WS-6 Diagram icons | G-6 | WS-1, WS-4, AL-3 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `baf9fa7de` on `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b` |
 | WS-7 Diagram text editor | G-7 | WS-4, AL-4 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `cd4625356` on `rb-authoring-ws7-diagram-text-editor`, above `baf9fa7de` |
 | WS-8 Text form | G-8 | Q-1 and Q-2, answered 2026-12-28; AL-5, adopted 2026-12-28 | DONE 2026-12-28, on `main` since the merge `5efa0f2a4`: commit `8a5920047` on `rb-authoring-ws8-text-form`, above `f2e547249` (G-8, section 12) |
-| WS-9 Colored code | G-9 | WS-4, WS-8, AL-6, Q-15 | TODO: waits on the adoption of AL-6a and on Q-15. Shiki needs authorizing only if Q-15 takes the library |
+| WS-9 Colored code | G-9 | WS-4, WS-8, AL-6; Q-15 answered 2026-12-29 (D-81) | TODO: waits on the adoption of AL-6a. The slide kit's own readers; no dependency to authorize |
 | WS-10 Visual text editing | G-10 | WS-2, WS-4, WS-8, AL-7 | TODO |
 | WS-11 Renderer PDF library | G-11 | WS-0, Q-6 | NOT PLANNED: Q-6 answered 2026-12-27, the renderer stays on `pdf-lib` 1.17.1 |
 | WS-12 Further diagram types | G-12 | WS-1, WS-5, AL-8 | DONE 2026-12-27, commit `ecfbc60d2` on `rb-authoring-ws12-diagram-types` above WS-5's commit, on `main` since the merge `0ce536b91` |
@@ -7101,7 +7180,7 @@ image's contents, which is the reason to ask.
 | K-30. A change to the installation's build tool alone is not retested (F-39). | The renderer row reports a cached pass over an installation it did not read. | After such a change, run `module.reporting.integration.renderer_slidev` with `CARTULARY_HARNESS_CACHE_MODE=off`. The key is harness work outside this plan and waits on the maintainer. |
 | K-31. The deck icon glyphs are a copy of one release of the family (D-26). | A glyph corrected upstream does not arrive, and the copy must keep its license text. | The renderer row checks the license lines in the installed file, and the kit's test holds the glyph table to a digest, so no glyph changes unnoticed. A refresh copies from a chosen release and is reviewed as deck content, since it changes what decks print. |
 | K-32. The Shape menu is long (F-43). | 55 items scroll, and an icon is found by the arrow keys or by scrolling. | The icons keep Table 9-C's group order. AL-4a's suggestions offer the names in the text field since WS-7. A grouped or searchable picker would be a Design change. |
-| K-33. A Shiki grammar or theme holds a word the telemetry check refuses (F-48). | D-5 lists Splunk, and `splunk` is one of the refused words, so WS-9's build would fail the conformance check on a grammar's name. | WS-9 reads its grammars for the listed words before it adds them. A grammar that holds one is renamed in a patch as Mermaid's parser was (WS-5), or the rule is narrowed by a specification unit; the maintainer chooses. Since F-106 (2026-12-28): the same check binds the stored name and every label, and one grammar holds the word 19 times. The draft of AL-6 stores `spl`, and Q-15 asks whether the library is used at all. |
+| K-33. A Shiki grammar or theme holds a word the telemetry check refuses (F-48). | D-5 lists Splunk, and `splunk` is one of the refused words, so WS-9's build would fail the conformance check on a grammar's name. | WS-9 reads its grammars for the listed words before it adds them. A grammar that holds one is renamed in a patch as Mermaid's parser was (WS-5), or the rule is narrowed by a specification unit; the maintainer chooses. Since F-106 (2026-12-28): the same check binds the stored name and every label, and one grammar holds the word 19 times. The draft of AL-6 stores `spl`, and Q-15 asks whether the library is used at all. Closed 2026-12-29: the library is not used (D-81). The word list still binds the stored name and every label (F-106). |
 | K-34. A chunk that fails to load is not answered (F-48). | If the text field's chunk cannot be fetched, the drawer of a diagram block throws when it opens, as the builder does when its own chunk cannot. | D-31 starts the load with the builder's, so the two fail or arrive together. An answer for a failed chunk is application work outside this plan. |
 | K-35. The field leans on the library's unbound keys, class names and focus habits (D-32, D-36, F-45 to F-47). | An upgrade that binds Tab, renames a class the styles name or changes when it measures would change the field without a type error. | The four packages are exact pins. The unit rows and the browser row hold Tab, Escape, the marks on their lines under zoom and text spacing, and the presses; an upgrade reruns them. |
 | K-36. The bound rests on the library's `maxEditLength` (D-38, F-49). | An upgrade of `diff` that changes what the bound counts, or drops it, would bring back the long comparison without a type error. | `diff` is an exact pin. A unit title holds the bound from both sides, one edit within it and one past it; an upgrade reruns it and the timing script. |
@@ -7138,7 +7217,7 @@ image's contents, which is the reason to ask.
 | K-67. The package tool's prepare step runs only in the release smokes (F-99, F-100). | A path, a file name or a copy that `prepare` gets wrong passes `make check` and `make ci` and stops every release smoke, as K-66 did. Section 9's rule is a search a person runs. | Answered 2026-12-28 (D-76): the tool's own test performs the copy, in the row every `make ci` runs; no catalog edit is needed (F-101). WS-19 built it the same day: commit `c309dd686`, on `main` by fast-forward (F-102, D-77). Closed for the copy. What stays: the two paths the render probe reads, in Go, meet no test before the smokes; `make check` has no such run, by the maintainer's choice. |
 | K-68. A task surface target names the package tool's inputs without the contract deck (F-102). | `credential-capacity-assessment` in `tools/task_surface_owner.json` lists the tool, the render probe and the Reporting vector as backing scripts. What the missing deck costs was not examined. | Open: not examined. Adding the file is a catalog edit. |
 | K-69. A report builder unit test waits one timer tick for a digest (F-104). | The Incident panel's insertion case in `deck/OpenDeck.test.tsx`: when the digest ends after the timer, the row fails with one block where two are expected. It failed once in 150 rows on 2026-12-28, beside two other sessions' runs, and passes alone. A failure of this row in `make check` or `make ci` may be this and not the change under test. | Open: the case should wait for the block and not for a tick, at lines 1578 and 1648. Not changed: a test edit was not among the steps, and the race is read, not forced. |
-| K-70. A hostile line of code holds the builder or an export (F-107). | Under the library's shell grammar one line of 5,000 `<` takes 23.6 s to color, and the 4 MiB document bound leaves room for about 800 such lines in one deck. It can arise only once WS-9 is built, and only with a tokenizer whose work is not bounded by the text's length. | AL-6a's last sentence forbids it. Q-15 decides how that is met: the slide kit's own readers, or the library under the line bound of AL-6c. Open until WS-9. |
+| K-70. A hostile line of code holds the builder or an export (F-107). | Under the library's shell grammar one line of 5,000 `<` takes 23.6 s to color, and the 4 MiB document bound leaves room for about 800 such lines in one deck. It can arise only once WS-9 is built, and only with a tokenizer whose work is not bounded by the text's length. | AL-6a's last sentence forbids it. Q-15 decided on 2026-12-29 how that is met: the slide kit's own readers (D-81). A reader can still be written badly, as the prototype's first form of one pattern was (F-109), so WS-9 proves each with the cases of `RC-FIX-130`. Open until WS-9. |
 
 ## 11. Considered and not planned
 
@@ -9203,4 +9282,24 @@ lockfile holds 1.18.0.
   fast-forward main to it"): this one file, Markdown only.
   Next, in the order the maintainer agreed: Q-15, which tokenizer
   colors a code block; then the adoption of AL-6.
+  Checked with `make lint-markdown`.
+- **2026-12-29, Q-15 answered.** At the maintainer's word ("Do step 1,
+  then stop: Q-15: decide which tokenizer colors a code block (Shiki
+  or the slide kit's own readers)"). The question's entry said that
+  the kit's own readers were neither written nor sized, so that came
+  first, in scratch space: a prototype for the seven languages, timed
+  on the hostile lines of F-107 and on ordinary text beside the
+  library, compared with it kind for kind, and drawn beside it in one
+  picture that the maintainer was shown (F-109).
+  Asked with three options. Answered: "Own readers (Recommended)".
+  What follows is D-81: Shiki is not added, AL-6c is not offered, K-33
+  closes, and WS-9 waits on the adoption of AL-6a alone.
+  Nothing in the project changed but this tracker. No dependency was
+  added.
+  Not done: AL-6 is not adopted; no reader is written in the slide
+  kit; the prototype had no tests and does not outlive the session.
+  New here: F-109, D-81.
+  This record is one commit above `ff8219245`, at the maintainer's
+  word ("Yes continue the plan", to the steps that named this commit,
+  the adoption of AL-6 and WS-9): this one file, Markdown only.
   Checked with `make lint-markdown`.
