@@ -4654,6 +4654,66 @@ of invariant meanings of REQ-01-640:
 
 > The subject is a same-incident host or identity of the admitted type;
 
+The maintainer's 2026-12-27 answer "Yes, Adopt OS-34 and OS-35", given to
+the question "Adopt OS-34 and OS-35 into Design as drafted?", adopts those
+two units of the other-surfaces second iteration, in §10.11 of the [other
+surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). Decision
+D-29 of that tracker (§10.4), which OS-35 states, was accepted earlier that
+day with the answer "Accept all five".
+
+In Design, OS-34 adds one paragraph to §12.6, after its first paragraph. The
+surface of an open menu lies inside the window and inside every ancestor
+that clips it. When its items need more block size than the room on the side
+of its control where it opens, the surface takes that room and the items
+scroll inside it, and neither the page nor a region under the menu scrolls.
+An edge of the surface that cuts items shows a band inside the surface, the
+surface and its items keep the paint of §12.2, and the item that takes
+keyboard focus is brought inside the surface by scrolling the menu alone.
+Criterion `D-AC-114` (§18.5) is added. The paragraph states no number: the
+band's own paint is not given. It is a rule for menus, and it says nothing
+of the room of a popover, which §12.6 also governs.
+
+OS-35 adds one paragraph to §12.1, after the paragraph on text fields and
+selects. The command that opens and closes a native disclosure is an
+instance of the Button family: `quiet`, and `secondary` in a bar that holds
+`secondary` commands. It takes its visual properties, pointer states, focus
+indicator, focusability and precedence from its variant's rows of §12.2, its
+activation opens or closes its region, the browser's disclosure marker
+stands before its label as its only cue of open and closed, and its region
+takes no paint from it. Criterion `D-AC-115` (§18.5) is added. The variant
+matrix of §12.1 gains no family and no variant. Regions whose command is an
+ordinary button with an expanded state, which Design also calls disclosures
+(§12.7A, §12.4), are outside the paragraph.
+
+Design is 0.21.0. No adopted sentence changes. No token, fixture or member
+of `contracts/design/presentation.v2.json` changes, and no Core requirement,
+criterion, identifier or trailer changes.
+
+The recheck before adoption read five adopted passages that the drafts had
+not cited, and the approved words stood beside each. Design §3.10 requires
+one outline icon family in the workbook shell and forbids filled icons; the
+marker of OS-35 is the browser's own part of a native element, as the arrow
+of the native select that §12.1 admits is, and it is no icon of that family
+and has no row in the registry of §3.11. Design §12.6 anchors a menu to its
+invoking control, while §13.2 also offers a menu at a drop point on the
+canvas and in a list's context menu; "its control" in OS-34 is read as what
+the menu is anchored to, and the first sentence of the paragraph binds every
+menu. The suggestion list of §13.2 is "the field's owned child popup" whose
+entries are Menu items; OS-34 names menus and does not reach it. Design
+§8.3A allows one submenu level; a submenu is a menu, and its surface is
+bound as well. Design §3.2 says "Elevation MUST NOT encode semantic state";
+the band is no elevation token and states nothing but that items are cut.
+
+The units rest on a reading of adopted text and of production source;
+nothing was rendered or run for them. At adoption the product does not meet
+either. Of the five menu surfaces two take their room this way (`More views`
+and the account menu); the Report builder's menu button, the top bar's menu
+and the Sort menu set no limit. 37 native disclosures stand outside the
+control layer, 32 of them with the browser's paint, and of the three on the
+layer one shows the marker (gap G-57 of the tracker). Unit OS-33, drafted
+the same day in two forms, is not adopted.
+
 The maintainer's 2026-12-28 instruction "Adopt IN-1 and start WS-2" adopts unit
 IN-1 of §16.3 of the [cross-owner residual gaps
 tracker](../handoffs/cross-owner-residual-gaps-tracker.md) as drafted. The
@@ -5060,6 +5120,62 @@ nowhere outside REQ-01-326. Two ledger rows gain a later-records entry:
 "Cross-owner residual gaps HI-1 and HI-2", whose part HI-2e adopted the entry
 line that HI-2h replaces, and "Display names under host and identity reuse",
 which adopted the paragraph that HI-2i extends.
+
+The maintainer's 2026-12-28 answer "Adopt form A", given to the question
+"Want me to adopt form A of unit OS-33 into Design so G-56 can start?",
+adopts form A of unit OS-33 of the other-surfaces second iteration, in
+§10.11 of the [other surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). The unit
+was drafted on 2026-12-27 in two forms, on the answer "Accept all five" to
+five decisions of that tracker (§10.4). Two sheets that show both forms
+rendered, in the query controls and in the mapping dialog of Network
+Analysis, were sent to the maintainer before the answer. Form B is not
+adopted.
+
+In Design, form A replaces one row of the type table of §6.2: the required
+use of `{typography.compact-metadata}` gains the label of a field and the
+legend of a group of fields. It adds one paragraph to §12.5, after its last
+paragraph. The label of a text field or a select, and the legend of a group
+of fields, use `{typography.compact-metadata}` in `{colors.ink-muted}`. A
+label that stands beside its control in a row of commands uses
+`{typography.button}`, as those commands do.
+
+Design is 0.22.0. The row of §6.2 is the one adopted line that changes. No
+token, component variant, fixture, acceptance criterion or member of
+`contracts/design/presentation.v2.json` changes, and no Core requirement,
+criterion, identifier, trailer or Appendix F row. No ledger row gains a
+later-records entry: the row of §6.2 entered Design on 2026-05-31, before
+the earliest record of the ledger, and the new paragraph extends no adopted
+paragraph.
+
+The recheck before adoption read Design as it stood in the working tree, at
+version 0.21.0, and the approved words stood. §6.2 opens "Typography MUST
+use the registry roles below", and its table is the one place that says
+where a role is used. §12.5 was read whole and holds no sentence on a label.
+The `text_input.default` row of §12.2 names "Label or placeholder" as the
+control's cue and takes its accessible name from the label, and it says
+nothing of the label's type. A sweep of the paragraphs of Design found no
+sentence on a legend, a field set or a group of fields, and none that gives
+the label of a field a type role; the condensed face is named only where the
+token is defined. A sweep of the tracked files under `docs`, `contracts`,
+`packages/ui-contracts/src` and `tools/docs`, with white space normalized,
+found the replaced cell restated nowhere outside Design and the tracker. The
+words of form A hold none of the excluded patterns of Design §2.1.
+
+Two readings are recorded with the adoption. The paragraph binds the label
+of every text field and every select, in every area of the product, the
+workbook's inspector included, and not only the fields that the shared
+control layer draws today. And it binds the role whole. The layer's rule for
+a legend and for the label of a field takes the role's size, weight and line
+height and leaves the family inherited, so under form A the face of every
+such label and legend becomes the role's family, those already on the layer
+included. The label of a checkbox or a radio button is not stated, and stays
+default interface text under the `{typography.ui}` row.
+
+At adoption the product does not meet the paragraph. Gap G-56 of the tracker
+builds it: the layer's rule takes the role whole, the workbook's groups of
+fields use the layer's group, and the labels of form fields use the layer's
+label.
 
 The maintainer's 2026-12-28 answer "Do step 1, then stop: Adopt unit HI-3
 (parts HI-3a, HI-3b, HI-3c) into Core 01 and Core 02", given to the question
@@ -5780,6 +5896,81 @@ finding, and it left Appendix F as it was. The paragraph the sentences join
 entered the NLSpec with commit `0a4708625` of 2026-11-10, which no ledger row
 names, so no row gains a later-records entry.
 
+The maintainer's 2026-12-28 answer "Adopt with form A", given to the question
+"Adopt unit OS-36 into Design, and in which form for the sign-in pages?",
+adopts unit OS-36 of the other-surfaces second iteration, in §10.11 of the
+[other surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md), with form A of
+its part for the Authentication pages. The unit was drafted the same day, after
+the maintainer's answers "Same as commands" and "Both 32 px" gave a text field
+of one line and a padded button one height, and after the rule was built and
+measured (§10.29 of the tracker). Form B, under which the Authentication pages
+take 32 pixels, is not adopted.
+
+The recheck before adoption found two faults in the approved words, and both
+were put to the maintainer before anything was applied. The criterion of part d
+said that each single-line text field is 32 CSS pixels high on every page,
+which form A contradicts for the Authentication pages. The sentence of form A
+named "the page's action", and an Authentication page holds more than one
+button, each of which the pages size at 44 pixels. The maintainer answered "The
+corrected one (Recommended)" to each of the two questions, and the criterion
+and the sentence are adopted in the corrected words.
+
+In Design the unit adds one paragraph to §12.4, after the paragraph that names
+the Button components. A button that keeps the padding of
+`{components.button-primary}`, `{components.button-secondary}` or
+`{components.button-danger}` is at least 32 pixels high, the default control
+height of §8.3A, wherever it stands, and it grows with the lines of its label.
+It adds one paragraph to §12.5, after its last. A single-line text field and a
+native select that shows one value are 32 pixels high in every state of §12.2;
+a multiline text field and a native select that lists its options take their
+block size from their rows. It adds one paragraph to §4.5, after the paragraph
+on live announcement sources. On the Authentication pages a single-line text
+field and a primary or secondary button are 44 pixels high, and §12.5's 32
+pixels does not apply to them. In the design literal registry of §3.6 the row
+of `literal.workbench.dock.control` gains §12.5 among its owning sections and
+names the default control height of a dock control, a padded button and a
+single-line text field or select, and the row `literal.authentication.control`,
+44px, is new. §18.5 gains `D-AC-116`.
+
+Design is 0.24.0. The row of `literal.workbench.dock.control` is the one
+adopted line that changes. No token, component variant, fixture or member of
+`contracts/design/presentation.v2.json` changes, and no Core requirement,
+existing criterion, identifier, trailer or Appendix F row. That registry row
+entered Design with version 0.6.0, so the ledger row "§1.1" gains a
+later-records entry. The three new paragraphs extend no adopted paragraph. The
+documentation lint counts 1645 requirements, 711 criteria and 11710 pairs, as
+before, with no finding, and it left Appendix F as it was.
+
+The recheck read Design as it stood in the working tree, at version 0.23.0, and
+but for the two corrected passages the approved words stood. §3.6 requires a
+scalar literal of normative prose to be a token reference or a row of its
+registry, and both sizes have a row. §8.3A says "default dock controls are 32
+pixels high", and §12.4 keeps 28 pixels as "the dense field-action minimum";
+the unit changes neither sentence. §12.1 says which controls are text fields
+and that a grid-mode cell editor and an editor on the slide canvas are not
+instances, so the paragraph of §12.5 does not reach them and §3.9's rule for a
+cell editor stands. §12.5 and §4.5 were read whole and hold no sentence on the
+size of a control. §7.3's "fixed-height clipping is invalid" binds the
+inspector's persistent region. A sweep of the specification documents found 44
+pixels stated nowhere, and no sentence that gives a text field, a select or a
+padded button a height. A search of the tracked files outside `docs` found no
+reader of either registry identifier. The adopted words hold none of the
+excluded patterns of Design §2.1.
+
+Three readings are recorded with the adoption. A command that takes
+`{components.button-quiet}`'s padding, as a compact command of a bar does, and
+a command with a box of its own, as one inside a grid cell has, keep no padded
+component's padding, so the paragraph of §12.4 does not reach them. The buttons
+of the Authentication pages state a padding of their own, and the sentence of
+§4.5 gives them their height. And a native select that has a `size` greater
+than one lists its options whether or not it takes more than one choice. The
+product's rule for the 32 pixels, built before the unit in the shared control
+layer and not committed at adoption, misses that last reading at one site: the
+single-choice list of candidates of a reference field. Its correction, the
+pages' own rule and the exact check of `D-AC-116` follow with the build, which
+the tracker records.
+
 The maintainer's 2026-12-28 instruction "WS-S: adopt AL-15a (HTTP/2 offer),
 with or without AL-15b (HTTP/1.1 limits)" adopts part AL-15a of unit AL-15, in
 section 7.16 of the [report builder authoring libraries
@@ -6188,7 +6379,7 @@ records are in §J.1 or in the document the row names.
 
 | Record | Date | Adoption decision | Scope adopted on that date | Later records that amend it |
 | --- | --- | --- | --- | --- |
-| §1.1 | 2026-10-06 | Investigation workbench amendment | Core 00 REQ-00-077; Core 01 REQ-01-680 through REQ-01-684 and §3.3.1; Core 03 REQ-03-311 through REQ-03-318, §2 and §14.9; Core 04 REQ-04-169, REQ-04-170 and AC-572 through AC-597; Design 0.6.0. Source baseline commit `886750d965278a32452dbbeced77f55910f758f5`. | Editorial patch of 2026-12-03 (normalization wording and trailers), for the REQ-03-318 trailer; Core amendment sections and history sentences, for the locate-route paragraph and REQ-03-311; Core 03 and Core 04 history and difference wording, for two sentences of REQ-03-311; Criteria that tested a one-time change, for one sentence of AC-596; Slogans and hedges, for one sentence of Core 03 §14.9; Workbook interaction feedback IF-1 to IF-14, for one clause of REQ-03-314 and one sentence of §14.9 |
+| §1.1 | 2026-10-06 | Investigation workbench amendment | Core 00 REQ-00-077; Core 01 REQ-01-680 through REQ-01-684 and §3.3.1; Core 03 REQ-03-311 through REQ-03-318, §2 and §14.9; Core 04 REQ-04-169, REQ-04-170 and AC-572 through AC-597; Design 0.6.0. Source baseline commit `886750d965278a32452dbbeced77f55910f758f5`. | Editorial patch of 2026-12-03 (normalization wording and trailers), for the REQ-03-318 trailer; Core amendment sections and history sentences, for the locate-route paragraph and REQ-03-311; Core 03 and Core 04 history and difference wording, for two sentences of REQ-03-311; Criteria that tested a one-time change, for one sentence of AC-596; Slogans and hedges, for one sentence of Core 03 §14.9; Workbook interaction feedback IF-1 to IF-14, for one clause of REQ-03-314 and one sentence of §14.9; Other surfaces OS-36, for the row of `literal.workbench.dock.control` in the registry of Design §3.6 |
 | §1.2 | 2026-10-28 | Incident hard cutover and coordinated Reporting adoption | Reporting 1.4.0 and Report Composition 1.3.0 with the reviewed incident amendments in Core 00 through Core 04. Reviewed candidate commit `6d3472ff6758100c963d8dafc20eb03189188885`. | §1.7 for the Reporting source and render boundaries; Core 01 history and difference wording, for the removed §10.4 paragraph that cited it; Reporting job-control companion, for the two Reporting blocks that kept their proposed mark; Editorial patch of 2026-12-15 (Reporting Table 5-C history), for the Report Composition and Reporting derivation profile rows of Reporting Table 5-C; Reporting 1.6.0, for the composition mismatch sentences after REQ-RPT-027f and Table 23-F |
 | §1.3 | 2026-10-29 | Network Flow bounded-import adoption | Network Flow 8.0.0 (major 8, state 5), Extensions 0.13.0, and their coordinated amendments in Core 00, Core 01, Core 03 and Core 04. Candidate prepared from commit `b6d073974802489edfeb892d39f48b128b9d00c4`. | §1.5, §1.5.1, complete incident portability |
 | §1.4 | 2026-10-29 | Target-neutral CSV source admission | Core 01 §17.2, Core 03 §11, Core 04 AC-262 through AC-264A, Network Flow §10.1, and the Extensions §1 coordination statement. | §1.5; Core amendment sections and history sentences, for REQ-03-170 |
@@ -6383,11 +6574,13 @@ records are in §J.1 or in the document the row names.
 | Report builder authoring libraries AL-1a and AL-12 | 2026-12-27 | Maintainer instruction "adopt AL-1a (font manifest digest) and AL-12 (text drawn without variation selectors)", and the answer "As drafted (Recommended)" to the question how AL-12 is adopted | Testing Harness NLSpec, which carries no document version: the vendored-font manifest SHA-256 in the visual renderer profile paragraph of TH-HARNESS-REQ-255. Report Composition 2.10.0: front matter, §1, the new REQ-RC-108 in §8 and Table 16-A (`RC-FIX-128`). The font manifest lists five more families for the report deck; a character with the Unicode property `Variation_Selector` is stored as typed and not drawn, in slide text and in the text handed to Mermaid. Core 04 REQ-04-046d and AC-680 are unchanged. No route, deck document member, limit, error code, criterion, trailer or typed contract changes. The record is the "adopts part AL-1a of unit AL-1 and unit AL-12" paragraph of §J.1. | None |
 | Report builder authoring libraries AL-13 | 2026-12-27 | Maintainer instruction "adopt AL-13a (the font files), with or without AL-13b (the members already sent)", and the answer "Both, short form (Recommended)" to the question whether AL-13b is adopted with it | Core 04 REQ-04-046e, the sentence on what the diagram frame receives: the deck font files it draws with and, for each diagram, members of its block (Report Composition Tables 7-E and 7-F2), where it named a diagram's text. The first form of AL-13b, which listed five members, is not adopted. AC-684 and the requirement's trailer are unchanged. No requirement, criterion, identifier, route, schema or typed contract changes. | None |
 | Assessments bundle import AS-10 | 2026-12-27 | Maintainer answer "Adopt AS-10", given to the question whether to adopt unit AS-10 and start workstream A4-1 | Core 01 REQ-01-691: in the paragraph on Apply, the proof of a row's subject gains "not in state `merged`", and one sentence is added, that a subject in state `merged` is admissible for no row, soft-deleted or not; in the paragraph on Validate, the recheck of envelope and subject scope includes that no subject is in state `merged`. Core 01 REQ-01-640, the Assessments cell of the table of invariant meanings: the subject "is not merged". A merged subject selects the existing `assessments.subject_type_scope`. No requirement or acceptance-criterion identifier, heading, trailer, typed contract, document version or Appendix F row changes. The record is the 2026-12-27 paragraphs of §J.1 that name AS-10. | None |
+| Other surfaces OS-34 and OS-35 | 2026-12-27 | Maintainer answer "Yes, Adopt OS-34 and OS-35", given to the question whether to adopt the two units as drafted | Design 0.21.0 front matter; §12.6, one paragraph after its first; §12.1, one paragraph after the paragraph on text fields and selects; §18.5, two criteria. An open menu's surface lies inside the window and every clipping ancestor, takes the room it has, scrolls its items inside itself, marks a cut edge with a band and keeps the focused item in view. The command of a native disclosure is a `quiet` button, or a `secondary` one in a bar that holds `secondary` commands, with the browser's disclosure marker as its only cue of open and closed. No adopted sentence, Core requirement, criterion, identifier, trailer or Appendix F row changes. The record is the "Yes, Adopt OS-34 and OS-35" paragraphs of §J.1. | None |
 | Cross-owner residual gaps IN-1 | 2026-12-28 | Maintainer instruction "Adopt IN-1 and start WS-2" | Core 01 REQ-01-061, first paragraph replaced (IN-1): Indicator and Assessment row-create receipts have one comparison, the normalized comparison, over the normalized admitted create fields without `client_txn_id` and route scope members; the requirement of a second comparison for Indicator receipts written with an earlier digest is removed; the sentence that an original request is not inferred from a returned record or from current canonical state stays. No requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract, document version or Appendix F row changes. The record is the 2026-12-28 paragraphs of §J.1 that name IN-1. | None |
 | Cross-owner residual gaps RV-1 | 2026-12-28 | Maintainer answer "Yes, adopt rv1" | Core 01 REQ-01-098, two sentences added (RV-1a): no rollback target kind changes a record's soft-delete state, which the Records envelope holds; a revision retained while the record was soft-deleted is a whole-row restore target on the same terms as any other revision once the record is live again, and restoring it writes the retained row-backed fields and leaves the record live. Core 02 REQ-02-207, one sentence added (RV-1b): soft-delete state is not a row-backed field. Core 04 AC-217, one clause added after its clause on `row_restore` (RV-1c). One clause of RV-1a as drafted, that only delete and restore write that state, was withheld by the pre-adoption recheck, because Incident Bundle import writes it for a record it creates. No requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract, document version or Appendix F row changes. The record is the 2026-12-28 paragraphs of §J.1 that name RV-1. | None |
 | Report builder authoring libraries AL-5 | 2026-12-28 | Maintainer instruction "Yes, adopt AL-5", and the answer "Yes, use a cut over" to the question of the unit's version class | Report Composition 2.11.0: front matter, §1, the deck document identifier at version 3 in its ten places, Table 4-C (`inline_text`), REQ-RC-037, Table 7-F1 and the new Tables 7-F1a to 7-F1h, REQ-RC-100, REQ-RC-102, the new REQ-RC-109, REQ-RC-105, Table 13-A and Table 16-A (`RC-FIX-129`). Core 04 REQ-04-046d, one sentence, and AC-680, one clause. Domain §11, the identifier in the Deck row. A text block stores its content as paragraphs, code blocks, lists and strips whose text members hold characters only, and the typed forms belong to the builder's text field. Contract major `3` is kept under a pre-release cutover: a deck stored in the earlier form is not a supported input. No route, error code, route schema identifier, criterion identifier or trailer changes. The record is the "adopts unit AL-5" paragraphs of §J.1. | None |
 | Cross-owner residual gaps HI-1 and HI-2 | 2026-12-28 | Maintainer answer "Yes, adopt units HI-1 and HI-2 into Core 01, so that you can start WS-4" | Core 01 REQ-01-323 and REQ-01-326 (HI-1): the eight clearable Host and Identity text fields bind `single_line_title_v1` with `clearable=true`, and the two proposed blocks that held the unit since 2026-12-13 are removed. Core 01 REQ-01-495a, new (HI-2a): `entity_identifier_text_v1`, the Host and Identity identifier text contract, at most 256 Unicode scalar values, comparison left to Core 02 REQ-02-270, with the trailer `Profiles: base` and `Verified by: AC-118`. Core 01 REQ-01-323 and REQ-01-326 (HI-2b to HI-2g): `host.hostname`, `identity.upn` and `identity.sam_account_name` bind the new contract, `identity.email` binds `email_address_v1`, and one bullet in each requirement names the create-only identifier fields `host.fqdn`, `host.aad_device_id`, `identity.aad_object_id` and `identity.sid` with the same binding. Appendix F navigation gains the new requirement's row. No existing requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract or document version changes. The record is the 2026-12-28 paragraphs of §J.1 that name HI-1 and HI-2. | Cross-owner residual gaps HI-2h and HI-2i, for the `identity.email` entry of REQ-01-326, which HI-2h replaces |
 | Cross-owner residual gaps HI-2h and HI-2i | 2026-12-28 | Maintainer answer "Yes, adopt parts HI-2h and HI-2i into Core 01 and Core 02" | Core 01 REQ-01-326 (HI-2h): the writable-field entry of `identity.email` states that `email_address_v1` is a required binding, under which explicit `null`, a value that normalizes to `null` under the contract and text that the Core 02 REQ-02-270 `email` normalizer rejects are invalid. Core 02 REQ-02-061 (HI-2i): two sentences added to the end of its second paragraph, by which a derived display name satisfies `display_name_line_v1` and a request whose derived display name does not is rejected as an invalid value of the display-name field. No requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract or document version changes, and no code changes. The record is the 2026-12-28 paragraphs of §J.1 that name HI-2h and HI-2i. | None |
+| Other surfaces OS-33 | 2026-12-28 | Maintainer answer "Adopt form A", given to the question whether to adopt form A of the unit | Design 0.22.0 front matter; §6.2, the Compact metadata row of the type table; §12.5, one paragraph after its last. The required use of `{typography.compact-metadata}` gains the label of a field and the legend of a group of fields. The label of a text field or a select, and the legend of a group of fields, use that role in `{colors.ink-muted}`; a label that stands beside its control in a row of commands uses `{typography.button}`. Form B of the unit is not adopted. No other adopted sentence, token, criterion, Core requirement, identifier, trailer or Appendix F row changes. The record is the 2026-12-28 "Adopt form A" paragraphs of §J.1 that name unit OS-33. | None |
 | Cross-owner residual gaps HI-3 | 2026-12-28 | Maintainer answer "Do step 1, then stop: Adopt unit HI-3 (parts HI-3a, HI-3b, HI-3c) into Core 01 and Core 02" | Core 01 REQ-01-666 (HI-3a): one paragraph after the paragraph on deletion clocks, by which each of the nine text members of a Host row and of an Identity row of an Incident Bundle is already the value its field's string contract stores, `null` or non-empty text, whatever the record's state, and a member that is not fails `entities.source_identity_admitted` without repair. Core 01 REQ-01-666 (HI-3b): the first row of the invariant table names that rule. Core 02 REQ-02-265 (HI-3c): one paragraph after the paragraph on Party snapshots, by which snapshot admission and retained-source validation hold the same members of a Host or Identity snapshot to the same rule, and rollback rejects with `target_not_reversible` an inverse whose retained member fails it. No requirement or acceptance-criterion identifier, heading, trailer, registry row, typed contract or document version changes, and no code changes. The record is the 2026-12-28 paragraphs of §J.1 that name HI-3. | None |
 | Cross-owner residual gaps WB-1 | 2026-12-28 | Maintainer answers "Adopt, reworded (Recommended)", "404, as discovery does (Recommended)" and "One answer (Recommended)" | Core 01 §3.3.6.2 (WB-1a): the paragraph on `minimum_create_signal_missing` is replaced by a table that lists 65 `invalid_mutation_payload` reason codes with one meaning each, which makes the code a listed family under REQ-01-238, and the sentence on the retired spelling `missing_minimum_create_signal` is kept; four rows (`request_not_object`, `invalid_value`, `unsupported_field_key`, `no_effective_change`) are in the words that the pre-adoption recheck put to the maintainer. Core 01 REQ-01-335 (WB-1c): the bulk sentence of the third bullet names `error.details.reason_code='unsupported_view_schema'`. Core 04 AC-518 (WB-1d): the bulk sentence names the same reason. Part WB-1b, a `400` with `unknown_view_schema` for a view identifier of the request path outside the registry, is withdrawn: the maintainer chose `404 view_schema_not_found` for the five view-scoped routes, which no adopted sentence states yet. No requirement or acceptance-criterion identifier, heading, trailer, §3.3.6.1 registry row, typed contract or document version changes, and no code changes. The record is the 2026-12-28 paragraphs of §J.1 that name WB-1. | Cross-owner residual gaps WB-2, for the row of `unknown_view_schema` in the `invalid_mutation_payload` table of §3.3.6.2, which WB-2b replaces |
 | Report builder authoring libraries AL-14 | 2026-12-28 | Maintainer instruction "WS-S: adopt AL-14a (static file answers), with or without AL-14b (the root document)", and the answer "Both parts (Recommended)" to the question whether AL-14b is adopted with it | Core 01 REQ-01-722, new, in §1 after the paragraph on packaged deployments. Core 04 AC-703, new, at the end of §9.1A. AL-14a: every `2xx` and `304` response for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` receives `304`, and no `304` is given on a date. AL-14b: every `200` response that carries the browser-bootstrap response carries `Cache-Control: no-cache`. Trailer `Profiles: base`, `Verified by: AC-703`; claim `base`. The server does not meet REQ-01-722 at adoption; the tracker's workstream WS-16 builds it. The record is the "adopts part AL-14a" paragraphs of §J.1. | None |
@@ -6395,6 +6588,7 @@ records are in §J.1 or in the document the row names.
 | Cross-owner residual gaps DB-1 | 2026-12-28 | Maintainer answers "Reworded, nine indexes (Recommended)", "Authorize one migration (Recommended)" and "Leave and record (Recommended)" | Core 01 §2.1A (DB-1): one sentence added to the foreign-key paragraph; source generation rejects a non-partial B-tree index without included columns whose keys are all plain columns in ascending order with nulls last and equal, in declared order, the key columns of a unique or primary-key constraint of the same table. Nine indexes of seven owners meet the sentence at head; one appended migration that drops them is authorized, and ten indexes that are a strict leading part of a longer index stay. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no code changes with the adoption; the migration and the generator rule follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name DB-1. | None |
 | Network Flow graph drawing GD-4 | 2026-12-28 | Maintainer instruction "Do step 1, then stop: Adopt GD-4 into Design: a label stays off a vertex as busy as its own (Q-11, form A)" | Design 0.23.0 front matter and version paragraph; §13.1, one sentence of the paragraph on a vertex's label; §18.3, the pass and failure cells of `D-AC-113`. A label offered in descending flow count is drawn only where it covers no label already drawn and no part of a vertex whose flow count is at least its own vertex's. The labels of the selected vertex, of the two endpoints of the selected line, of the vertex under the pointer and of the two endpoints of the line under the pointer are not bound by the new condition. No token, component variant, fixture, contrast pair, criterion identifier, Core requirement, trailer or typed contract changes, and the Network Flow NLSpec does not change. The record is the 2026-12-28 paragraphs of §J.1 that name GD-4. | None |
 | Cross-owner residual gaps TH-1 | 2026-12-28 | Maintainer answer "State today's scope (Recommended)" to the question which form of the unit is adopted | Testing Harness NLSpec, which carries no document version: two sentences added to the second paragraph of the section "SQL architecture analysis completeness", the first marked with the date and TH-1. A `sql_table_access` rule that declares test grants binds the test-support files inside its scan scope, under those grants; a rule that declares none binds production source only; Go test files are outside every such rule. The drafted form, which bound Go test files, was not adopted: the checker's parser refuses 37 test files and does not resolve the SQL of 227 more. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no rule reports anything new; the checker's selection by declared test grants and exact-package test grants follow with the build. The record is the 2026-12-28 paragraphs of §J.1 that name TH-1. | None |
+| Other surfaces OS-36 | 2026-12-28 | Maintainer answer "Adopt with form A", given to the question "Adopt unit OS-36 into Design, and in which form for the sign-in pages?", and the answer "The corrected one (Recommended)" to each of the two questions of the recheck | Design 0.24.0 front matter and version paragraph; §3.6, the row of `literal.workbench.dock.control` and the new row `literal.authentication.control`; §4.5, one paragraph after the paragraph on live announcement sources; §12.4, one paragraph after the paragraph that names the Button components; §12.5, one paragraph after its last; §18.5, the new `D-AC-116`. A button that keeps a padded component's padding is at least 32 pixels high, and a single-line text field and a native select that shows one value are 32 pixels high; on the Authentication pages a single-line text field and a primary or secondary button are 44 pixels high. The criterion of part d and the sentence of form A are adopted in the words corrected at the recheck. Form B of the unit is not adopted. No token, component variant, fixture, typed contract, Core requirement, existing criterion, identifier, trailer or Appendix F row changes. The record is the 2026-12-28 "Adopt with form A" paragraphs of §J.1 that name unit OS-36. | None |
 | Report builder authoring libraries AL-15 | 2026-12-28 | Maintainer instruction "WS-S: adopt AL-15a (HTTP/2 offer), with or without AL-15b (HTTP/1.1 limits)", and the answer "Both parts, corrected (Recommended)" to the question whether AL-15b is adopted with it | Core 04 REQ-04-177, new, in §12.3.5 after the paragraph on the application's certificate and key files. Core 04 AC-704, new, at the end of §9.1A. AL-15a: an application network listener offers `h2` and `http/1.1` through TLS application-layer protocol negotiation and serves HTTP/2 or HTTP/1.1 as selected; a WebSocket opens over HTTP/1.1 only; an HTTP/2 connection with no open request for 120 seconds receives `GOAWAY` with `NO_ERROR` and is closed. AL-15b: over HTTP/1.1 a first request header has 5 seconds from the TLS handshake, and after a response a connection without an open WebSocket is closed when 120 seconds pass without the first four bytes of a further request, or when that request's header is not complete 5 seconds after them. Three passages differ from the draft in section 7.16 of the tracker, as the record says. Trailer `Profiles: base`, `Verified by: AC-704`; claim `base`. The listener does not meet REQ-04-177 at adoption; the tracker's workstream WS-17 builds it. The record is the "adopts part AL-15a" paragraphs of §J.1. | None |
 | Other surfaces OS-37 | 2026-12-28 | Maintainer answer "Adopt OS-37", given to the question "Adopt unit OS-37 into Core 01 and Core 04?" | Core 01 REQ-01-151.1, two sentences at the end of its first paragraph; Core 04 AC-153, one sentence after its sentence on automatic repair and the incident default. Workbook startup reads the caller's preference object and the incident-wide one and creates neither; a missing object is a server fault that fails with `500` and `internal_error`, and startup does not continue down the fallback chain. Both parts are insertions. No adopted word, requirement, criterion, identifier, trailer, error code, reason code, registry row or Appendix F row changes. The record is the 2026-12-28 "Adopt OS-37" paragraphs of §J.1. | None |
 | Network Flow graph drawing GD-5 | 2026-12-28 | Maintainer answer "Adopt GD-5 (Recommended)", given to the question "Adopt unit GD-5 into Design? It states your answers to Q-10 and Q-13: two new paragraphs in section 13.1 and one criterion (D-AC-117), with no size figure. The full draft is section 7.5 of the Network Flow graph drawing tracker.", after the answers "Always (Recommended)" to decision Q-10 and "Like exploration (Recommended)" to decision Q-13 of the tracker | Design 0.25.0 front matter and version paragraph; §13.1, two paragraphs after the paragraph on the two presentations; §18.3, the new row `D-AC-117`. In the Graph view the query controls are collapsed at every size to one row that names the applied query, with its graph scope and aggregation, and offers one command to open them. The Graph view and the saved result viewer fill the work area, which does not scroll, and the viewer lays the list of saved graphs, the result and the open contributor drawer side by side. The unit states no least size. No adopted sentence, token, component variant, fixture, contrast pair, Core requirement, trailer or typed contract changes, and the Network Flow NLSpec does not change. The record is the 2026-12-28 paragraphs of §J.1 that name GD-5. | None |

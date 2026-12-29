@@ -447,6 +447,21 @@ the number of lines, its labels, selection, faint lines, keys, motion, states
 and colors (§13.1). Five contrast pairs are added (§14.3) and five acceptance
 criteria (§18.3). It adds no token, component variant or fixture, and no member
 of `contracts/design/presentation.v2.json` changes with it.
+Version 0.21.0 adopts other-surfaces units OS-34 and OS-35 under the Appendix
+J record "Other surfaces OS-34 and OS-35". An open menu stays inside the
+window, and scrolls inside its surface when its items need more block size
+than its room (§12.6). The command of a native disclosure is an instance of
+the Button family, `quiet` or `secondary`, and the browser's disclosure marker
+is its cue of open and closed (§12.1). Two acceptance criteria are added
+(§18.5). It changes no adopted sentence, no token and no fixture, and no
+member of `contracts/design/presentation.v2.json` changes with it.
+Version 0.22.0 adopts form A of other-surfaces unit OS-33 under the Appendix J
+record "Other surfaces OS-33". The label of a text field or a select and the
+legend of a group of fields use the compact metadata role in the muted ink,
+and a label that stands beside its control in a row of commands uses the
+button role (§12.5). The required use of the compact metadata role names them
+(§6.2). It adds no token, component variant, fixture or acceptance criterion,
+and no member of `contracts/design/presentation.v2.json` changes with it.
 Version 0.23.0 adopts Network Flow graph drawing unit GD-4 under the Appendix
 J record "Network Flow graph drawing GD-4". In the drawing of the Graph view a
 label offered in descending flow count is drawn only where it also covers no
@@ -454,6 +469,15 @@ part of a vertex whose flow count is at least its own vertex's (§13.1), and
 `D-AC-113` names the rule (§18.3). It adds no token, component variant,
 fixture or acceptance criterion, and no member of
 `contracts/design/presentation.v2.json` changes with it.
+Version 0.24.0 adopts other-surfaces unit OS-36, with form A of its part for
+the Authentication pages, under the Appendix J record "Other surfaces OS-36". A
+button that keeps the padding of a primary, secondary or danger button is at
+least 32 pixels high (§12.4), and a single-line text field and a native select
+that shows one value are 32 pixels high (§12.5). On the Authentication pages a
+single-line text field and a primary or secondary button are 44 pixels high
+(§4.5). The design literal registry names both sizes (§3.6), and one acceptance
+criterion is added (§18.5). It adds no token, component variant or fixture, and
+no member of `contracts/design/presentation.v2.json` changes with it.
 Version 0.25.0 adopts Network Flow graph drawing unit GD-5 under the Appendix
 J record "Network Flow graph drawing GD-5". In the Graph view of Network
 Analysis the query controls are collapsed at every size to one row with their
@@ -667,7 +691,8 @@ Design contract. A scalar literal that controls design output and appears in nor
 | `literal.workbench.safe.minimum` | `320px` | §7.4 | Degraded usable-dock lower boundary. | Non-token support boundary. |
 | `literal.workbench.tooltip.delay` | `400ms` | §8.3A | Pointer tooltip dwell. | Non-token interaction delay. |
 | `literal.workbench.dense.target` | `24px` | §8.3A | Ordinary dense control target floor. | Accessibility design constant. |
-| `literal.workbench.dock.control` | `32px` | §§8.3A, 12.4 | Default dock control height. | Product control rhythm independent of row density. |
+| `literal.workbench.dock.control` | `32px` | §§8.3A, 12.4, 12.5 | Default control height: a dock control, a padded button, and a single-line text field or select. | Product control rhythm independent of row density. |
+| `literal.authentication.control` | `44px` | §4.5 | Control height of the Authentication pages. | Product choice for the pages that precede a session. |
 
 ### 3.7 CSS variable interface
 
@@ -939,6 +964,10 @@ associated with their inputs; diagnostic metadata and background copies MUST NOT
 announce the same event again. Modal operation feedback belongs to the active
 dialog while it is open.
 
+Design contract. On the Authentication pages a single-line text field and a
+primary or secondary button are 44 pixels high, and §12.5's 32 pixels does not
+apply to them.
+
 Design contract. Authenticator enrollment MUST show the usable setup key with
 manual-entry instructions, code entry and completion feedback. Bootstrap-token
 bookkeeping and enrollment identifiers MUST NOT be rendered as user instructions.
@@ -1053,7 +1082,7 @@ Design contract. Typography MUST use the registry roles below.
 | Alternate mono profile | `{typography.alternate-mono}` | Future optional alternate mono profile only; no runtime selector is exposed in this revision. |
 | Narrative report prose | `{typography.report-narrative}` | Future report preview or export prose, not workbook hot-path text. |
 | Accessibility reading profile | `{typography.accessible-reading}` | Explicit readable-content profile activated only by a reading-profile selector. |
-| Compact metadata | `{typography.compact-metadata}` | Constrained metadata labels and dense status summaries. |
+| Compact metadata | `{typography.compact-metadata}` | Constrained metadata labels, dense status summaries, the label of a field and the legend of a group of fields. |
 
 Design contract. `record_id`, `field_key`, route names, storage names, and hash text MUST NOT be the primary label for ordinary users. If shown, they MUST use `{typography.mono}` and appear as secondary technical metadata.
 
@@ -2374,6 +2403,14 @@ take their box from the content they edit: a grid-mode cell editor under
 §3.9, and an editor on the slide canvas under §13.2. A checkbox, a radio
 button and a file chooser are not instances of this family.
 
+Design contract. The command that opens and closes a native disclosure is an
+instance of the Button family. It is `quiet`. In a bar that holds `secondary`
+commands it is `secondary`. From its variant's rows of §12.2 it takes its
+visual properties, pointer states, focus indicator, focusability and
+precedence, and its activation opens or closes its region. It shows the
+browser's disclosure marker before its label, and that marker is its only cue
+of open and closed. Its region takes no paint from it.
+
 ### 12.2 Component-state property matrix
 
 Design contract. Every required component state MUST map to visual properties, accessible state, activation, focusability, motion, and precedence through this matrix.
@@ -2516,6 +2553,11 @@ Density comes from alignment and spacing, not smaller text.
 
 Design contract. Primary buttons MUST use `{components.button-primary}`. Secondary buttons MUST use `{components.button-secondary}`. Destructive buttons MUST use `{components.button-danger}` or a destructive dialog action row in §12.2.
 
+Design contract. A button that keeps the padding of
+`{components.button-primary}`, `{components.button-secondary}` or
+`{components.button-danger}` is at least 32 pixels high, the default control
+height of §8.3A, wherever it stands. It grows with the lines of its label.
+
 Design contract. Destructive action controls MUST include destructive verb text. Icon-only destructive actions are invalid.
 
 Design contract. Loading buttons MUST preserve their accessible name and add pending state. Disabled buttons MUST NOT submit actions.
@@ -2594,9 +2636,28 @@ and shows the chosen file's name beside it, or that no file is chosen. A
 command that opens the chooser and acts on the choice has no empty submission
 and is outside this rule.
 
+Design contract. The label of a text field or a select, and the legend of a
+group of fields, use `{typography.compact-metadata}` in `{colors.ink-muted}`.
+A label that stands beside its control in a row of commands uses
+`{typography.button}`, as those commands do.
+
+Design contract. A single-line text field and a native select that shows one
+value are 32 pixels high, the default control height of §8.3A, in every state
+of §12.2. A multiline text field and a native select that lists its options
+take their block size from their rows.
+
 ### 12.6 Menus and popovers
 
 Design contract. Menus and popovers MUST be anchored to invoking controls, close through §8.5, and restore focus through §8.5.
+
+Design contract. The surface of an open menu MUST lie inside the window and
+inside every ancestor that clips it. When its items need more block size than
+the room on the side of its control where it opens, the surface takes that
+room and the items scroll inside it; the page and the regions the menu lies
+over do not scroll. An edge of the surface that cuts items shows a band inside
+the surface, and the surface and its items keep the paint §12.2 gives them.
+The item that takes keyboard focus is brought inside the surface by scrolling
+the menu alone.
 
 Design contract. Menu items that open nested UI MUST state that result in accessible name or description.
 
@@ -3784,6 +3845,9 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-093` | §13.2 | Header state test | The Report builder's header shows `Deck` followed by `Syncing`, `Conflict` or `Saved` in one accessible text, and the status strip's primary label does not change with the deck's state. | A save label without `Deck`, or a strip label that follows the deck. |
 | `D-AC-106` | §12.1 | Field paint review | A single-line text field, a multiline text field and a native select that stand as controls of their own take the `text_input` rows in each state they enter. | A field that keeps the browser's default border or a paint of its own. |
 | `D-AC-108` | §12.8 | Appending-list interaction test | On a list that appends, the command that reads the next page keeps keyboard focus through its read and no added row takes focus; after the last page the command stays, unavailable, while it holds focus and is not drawn once focus has left; a failed read keeps the loaded rows and offers Retry. | Focus on the document body or on an added row after an append, or a failed read that removes loaded rows. |
+| `D-AC-114` | §12.6 | Menu room test | In a window with less block size than a menu's items need, the open menu's box lies inside the window and inside every ancestor that clips it; each item that takes keyboard focus lies inside that box; an edge that cuts items shows its band; and the scroll positions of the page and of the regions under the menu are those from before it opened. | A menu's box that crosses an edge of the window or of a clipping ancestor, a focused item outside the box, or a page that scrolled. |
+| `D-AC-115` | §12.1 and §12.2 | Disclosure command review | The command of every native disclosure resolves the resting, hover and pressed paint of its Button variant, shows the disclosure marker before its label, and has the same paint open and closed. | A disclosure command with the browser's default paint, without its marker, or with a paint of its own for the open state. |
+| `D-AC-116` | §4.5, §12.4 and §12.5 | Control height test | On every page the accessibility suite names controls on, each shown button that keeps a padded component's padding is at least 32 CSS px high. Outside the Authentication pages each shown single-line text field and each shown select of one value is 32 CSS px high; on them each shown single-line text field and each shown primary or secondary button is 44 CSS px high. | A text field and a select of one row with different block sizes, a padded button under 32 CSS px, or a field or a primary or secondary button of an Authentication page that is not 44 CSS px high. |
 
 ### 18.6 Accessibility criteria
 
