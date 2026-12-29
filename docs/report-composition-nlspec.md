@@ -3,7 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 2.11.0
+document_version: 2.12.0
 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
@@ -67,6 +67,14 @@ released, so the new form replaces the `markdown` member under a
 pre-release cutover: a deck stored as v2 is not a supported input, and
 nothing converts or removes one, because no deployment holds a deck. It
 changes no route or error code.
+Version 2.12.0 lets a code block name its language (Table 7-F1b,
+REQ-RC-100a): a block whose `language` is a name of Table 4-C's
+`code_language` draws its text colored by kind of token. Contract major `3`
+had still not been released, so `language` joins the deck document
+`cartulary.report_composition.v3` under a pre-release cutover: a document
+whose code block lacks the member is not a supported input, and nothing
+converts one, because no deployment holds a deck. It changes no route or
+error code.
 
 **REQ-RC-001**
 This NLSpec owns:
@@ -227,6 +235,7 @@ Route requests, route responses, deck documents and export documents MUST import
 | `line_text` | JSON string without Unicode controls (general category `Cc`: C0, U+007F and C1). Length is counted in Unicode scalar values. |
 | `block_text` | JSON string whose only controls are LF (U+000A) and HT (U+0009). CR is invalid; line ends are LF. Length is counted in Unicode scalar values. |
 | `inline_text` | A `block_text` of at least 1 scalar value without LF: one line of characters. HT is valid. |
+| `code_language` | One of `powershell`, `shell`, `kql`, `spl`, `log`, `json`, `sql`: PowerShell, a Unix shell, the Kusto Query Language, the Search Processing Language, the lines of a log, JSON and SQL. |
 | `client_txn_id` | Nonblank JSON string of at most 128 UTF-8 bytes without Unicode controls (general category `Cc`). Its identity is exact. |
 
 **REQ-RC-019b**
@@ -508,6 +517,7 @@ invalid.
 | --- | --- | ---: | --- |
 | `kind` | string | No | Exact `code`. |
 | `text` | `block_text` | No | 0 or more scalar values, drawn in the mono face with its line ends and spaces kept. |
+| `language` | `code_language` | Yes | The language the text is colored as (REQ-RC-100a), or `null` to draw it in one color. |
 
 **Table 7-F1c. List**
 
@@ -630,6 +640,20 @@ segments as equal parts of one row, such as a row of dates. A run draws its
 `marker` holds characters only: no character in one is read as a mark, as a
 format or as the end of its member.
 
+**REQ-RC-100a**
+A code block whose `language` is not `null` draws its `text` with each token in
+the color of its kind, such as a comment, a string, a number or a keyword of
+that language. The slide kit decides the kinds and their colors. Coloring MUST
+NOT move, resize, add or drop a character: the block draws the characters that
+the same block with a `null` `language` draws, each where that block draws it.
+A color tells a token's kind and nothing else: coloring MUST NOT mark text as
+wrong, unknown or unsafe, and text the slide kit reads as no kind is drawn as
+in a block with `null`. Every element, class and color that coloring adds MUST
+come from the slide kit's own fixed sets, and none from the text. The work to
+color a block MUST grow no faster than in proportion to the number of its
+scalar values, so that no text Table 13-A admits holds up the builder or an
+export.
+
 **REQ-RC-101**
 Text MUST NOT be interpreted as HTML, Vue, Slidev or Mermaid syntax, and web
 addresses MUST be shown as text, never as links. Text is drawn only as text
@@ -646,7 +670,9 @@ draws a color sample followed by its `text`, for a key.
 The builder's text field shows a text block's content as text and reads what
 the analyst types there into content: paragraphs separated by an empty line,
 `**bold**`, `*italic*`, `` `inline code` ``, a code block between lines of
-three backticks, a bulleted list of lines that start with `- `, a numbered
+three backticks, whose opening line also holds the block's `language` when it
+has one, as a name of Table 4-C's `code_language` directly after the
+backticks, a bulleted list of lines that start with `- `, a numbered
 list of lines that start with a number of at most 15 digits, `.` and a space,
 and line breaks inside a paragraph. `:badge[label]{.color}` reads as a badge
 and `:swatch[words]{.color}` as a swatch, and a line made only of
@@ -1293,6 +1319,7 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-FIX-127` | A quadrant chart, a Sankey diagram and a fishbone diagram, each at its Table 9-A bound and one past it. | At its bound each saves, draws and exports, two drawings are byte-identical, and the Sankey's drawing holds no gradient. One past it each saves and is not drawn, and the builder and a failed export name its construct. |
 | `RC-FIX-128` | A slide whose text and diagram labels hold symbols, an emoji written with a variation selector, and a character no deck font holds. | It saves with its selectors, draws without them and exports; the PDF page matches the builder's drawing within 1 px. |
 | `RC-FIX-129` | A record whose text holds `*`, backticks, `- ` at a line start and `:badge[x]{.red}`, copied into a text block; and documents whose text content breaks each rule of Tables 7-F1 to 7-F1h and each text bound of Table 13-A. | The copy is stored and drawn as its characters; each such document is refused, naming the member. |
+| `RC-FIX-130` | A code block in each language of Table 4-C's `code_language` and one with `null`; code blocks at the text bound, in each language, whose `text` is one character or one pair repeated, as one line and as many; and documents whose code block lacks `language` or holds another value. | Each block saves, draws and exports. A block with a language shows its kinds of token in colors, with each character where the `null` block draws it, and its PDF page matches the builder's drawing within 1 px. Coloring one of those texts repeated sixteen times takes less than sixty-four times as long as coloring it once. Each such document is refused with `composition_schema_invalid`. |
 
 **Table 16-B. Acceptance Criteria**
 

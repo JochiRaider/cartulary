@@ -1,5 +1,5 @@
 ---
-version: 0.19.1
+version: 0.25.1
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -439,6 +439,9 @@ Version 0.19.1 adds the names of the owner's deck icon list to the suggestions
 of the drawer's Mermaid text field (§13.2), under the Appendix J record "Report
 builder authoring libraries AL-4a". It changes no other sentence, token or
 fixture.
+Version 0.25.1 measures the contrast of a slide text color against the fill
+the text is drawn on (§13.2), under the Appendix J record "Report builder
+authoring libraries AL-6". It changes no other sentence, token or fixture.
 
 ## 2. Normative language and statement classes
 
@@ -3126,7 +3129,7 @@ Design contract. An open deck MUST use four regions: a header band; a slide list
 
 Design contract. The canvas MUST show the slide drawn by the owner's slide kit at the slide's own proportions, scaled to fit the region, so the builder shows what the export prints. The slide's light theme and its colors `red`, `blue`, `navy`, `grey`, and `dashed` are deck content, not design tokens; tokens apply only around the slide. Rows, columns, widths, heights, and block order MUST be editable on the canvas, and a block MUST be movable to another column or row. Text blocks, slide titles, and speaker notes MUST be edited in place, with no edit dialog.
 
-Design contract. Every text color of the slide theme MUST have a contrast ratio of at least 4.5:1 against the slide background, and every mark color at least 3:1. The slide kit chooses the colors; this rule binds the choice. Content the analyst dims (Report Composition REQ-RC-107) is exempt from these ratios; content left undimmed keeps them.
+Design contract. Every text color of the slide theme MUST have a contrast ratio of at least 4.5:1 against the fill the text is drawn on, which is the slide background where the slide kit draws no fill under the text, and every mark color at least 3:1 against the slide background. The slide kit chooses the colors; this rule binds the choice. Content the analyst dims (Report Composition REQ-RC-107) is exempt from these ratios; content left undimmed keeps them.
 
 Design contract. A diagram block's Mermaid text MUST be editable in the drawer, and the drawing on the slide MUST update within 500 ms after typing pauses. When the text does not parse, the last good drawing stays on the slide and the error shows its line next to the text; saving continues. When text parses but layout fails, the drawer MUST say `Diagram not drawn. The diagram could not be laid out.` and leave drawing editing. When the owner's small-text condition holds, the drawer MUST show a local message styled with `{colors.semantic-caution}` that offers to split the slide; the message MUST NOT block saving, presenting, or export. Apart from that message, the reasons a diagram or image is not drawn or shown, and the changed-record markers and marked differences described below, the builder MUST NOT warn about, refuse, or mark deck content.
 

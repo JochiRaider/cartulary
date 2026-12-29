@@ -5880,6 +5880,71 @@ that adds a migration is refused until the package migrates that target on every
 verification; gap G-62 carries that change. Whether an added reason gives
 `cartulary.operator_recovery_result.v2` a new version is not settled.
 
+The maintainer's 2026-12-29 instruction "Yes continue the plan", given to the
+plan's steps that named the adoption of AL-6a with or without AL-6b, and the
+answer "Both parts, corrected (Recommended)" adopt unit AL-6, parts AL-6a and
+AL-6b, in section 7.17 of the [report builder authoring libraries
+tracker](../handoffs/report-builder-authoring-libraries-tracker.md). The unit
+serves gap G-9 of the tracker. A code block held its text and nothing else, so
+the deck document had no place for a language, and no adopted sentence said how
+colored code is drawn. A code block now names its language, or `null`, and a
+block with a language draws each token in the color of its kind. Part AL-6c of
+the draft, a bound on the length of a colored line, is not adopted: it was
+drafted for a tokenizer library, and the maintainer's answer of the same day to
+the tracker's question Q-15, "Own readers (Recommended)", has the slide kit
+read the text itself.
+Report Composition 2.12.0 is a minor that keeps contract major `3` of
+`snapshot_reporting` and the deck document identifier
+`cartulary.report_composition.v3`, under a pre-release cutover as versions
+2.3.0 and 2.11.0 used. Contract major `3` has not been released, REQ-RC-019b
+requires every member of the deck document, and a document whose code block
+lacks `language` is not a supported input. Nothing converts one, on the
+maintainer's word of 2026-12-28 that no deck exists outside tests.
+AL-6a changes Report Composition: the front matter and one version sentence in
+§1; a new `code_language` row in Table 4-C, with the seven names `powershell`,
+`shell`, `kql`, `spl`, `log`, `json` and `sql`; a new `language` row in Table
+7-F1b; a new REQ-RC-100a after REQ-RC-100; one clause of REQ-RC-109, by which
+the text field's opening line of three backticks also holds the language; and
+one row of Table 16-A (`RC-FIX-130`). AL-6b changes one sentence of Design
+§13.2, in Design 0.25.1: a text color of the slide theme is measured against the
+fill the text is drawn on, which is the slide background where the slide kit
+draws no fill under the text. The sentence it replaces measured every text
+color against the slide background, which a badge's white label on its colored
+fill does not meet, and which says nothing of text on a code block's own
+background.
+A recheck before applying corrected two sentences of AL-6a, and the maintainer
+adopted the corrected words. The draft of REQ-RC-100a said that every character
+of a colored block is drawn; REQ-RC-108 stores a variation selector and does
+not draw it, so the requirement says that a colored block draws the characters
+that the same block with `null` draws, each where that block draws it. The
+draft of `RC-FIX-130` compared the time to color 5,000 scalar values with the
+time for 2,500 and asked for less than three times as long. Run on a reader
+that passes over the text once, that comparison failed on 1 to 7 of 3,059
+texts, by the timer's noise on runs of a tenth of a millisecond. The row
+compares a text repeated sixteen times with the text once and asks for less
+than sixty-four times as long, where work in proportion gives 16 and quadratic
+work 256; the largest ratio in two passes over 3,087 texts was 28.1.
+Read beside the unit and left as adopted: REQ-RC-101, by which a token is still
+drawn as a text node; REQ-RC-142, since a color is drawing and REQ-RC-100a
+keeps it from marking text as wrong; Table 13-A, whose text bound counts `text`
+and `marker` members and not `language`; Table 15-A, by which a missing member
+and a name outside the list are `composition_schema_invalid`; Core 04
+REQ-04-046d and AC-680; and the sentence of Design §13.2 by which the builder
+marks no deck content, which is about the builder's own marks. The stored name
+`spl` stands for the Search Processing Language: the longer name of that
+language is a word the telemetry contract refuses in browser source, so no
+stored name and no label of the builder holds it. Not checked before adopting
+AL-6b: every text of every diagram type against the fill under it, so a finding
+is possible.
+No route, error code, schema identifier, criterion identifier, trailer or
+Appendix F row changes; the deck document's typed contract changes with the
+build. At adoption the main line at commit `b24ff314d` stores a code block
+without `language` and does not meet this text. The build is workstream WS-9 of
+the tracker and is not started.
+In the main checkout, beside other sessions' pending lines, the documentation
+lint counts 1647 requirements, 713 criteria and 11713 requirement and criterion
+pairs, as it did before the unit, with no finding, and it wrote no file.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -6047,7 +6112,7 @@ records are in §J.1 or in the document the row names.
 | Report builder unit SU-21 | 2026-12-17 | "Adopt SU-21" | Design 0.8.1: §13.2 open-deck paragraph and drag keyboard-path paragraph |
 | Report builder unit SU-12 | 2026-12-17 | "Adopt SU-12 (Recommended)" | Design 0.9.0: §13.2 diagram, drawing editing, Incident panel, screenshot picker and drag keyboard-path paragraphs, §8.5 rows 11 to 13, three §14.2 rows; Report Composition 2.2.0 REQ-RC-141; Core 04 REQ-04-046e |
 | Report builder unit SU-22 | 2026-12-17 | "Adopt SU-22 (Recommended)" | Core 01 REQ-01-719, REQ-01-720 and the synthetic predicate lines of the Timeline, Hosts, Identities, Evidence, Notes and Findings schema sections; Core 04 AC-694 and AC-695 |
-| Report builder unit SU-23 | 2026-12-18 | "Adopt SU-23 (Recommended)"; migration "Approve 00056 (Recommended)" | Design 0.10.0: §13.2 contrast, diagram, drawing editing, steps and dimming, Incident panel, image, changed-record, keyboard-path and semantic-state paragraphs, §8.5 row 11, three §14.2 rows; Report Composition 2.3.0: §1, Tables 7-E, 7-F2, 7-F3, 7-H and 13-A, REQ-RC-106, REQ-RC-107, REQ-RC-116, REQ-RC-120, REQ-RC-123, REQ-RC-142, REQ-RC-143, Tables 16-A and 16-B | Report builder unit SU-24, for REQ-RC-106 and the changed-record paragraph of Design §13.2; Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10, for the diagram and drawing editing paragraphs of Design §13.2 |
+| Report builder unit SU-23 | 2026-12-18 | "Adopt SU-23 (Recommended)"; migration "Approve 00056 (Recommended)" | Design 0.10.0: §13.2 contrast, diagram, drawing editing, steps and dimming, Incident panel, image, changed-record, keyboard-path and semantic-state paragraphs, §8.5 row 11, three §14.2 rows; Report Composition 2.3.0: §1, Tables 7-E, 7-F2, 7-F3, 7-H and 13-A, REQ-RC-106, REQ-RC-107, REQ-RC-116, REQ-RC-120, REQ-RC-123, REQ-RC-142, REQ-RC-143, Tables 16-A and 16-B | Report builder unit SU-24, for REQ-RC-106 and the changed-record paragraph of Design §13.2; Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10, for the diagram and drawing editing paragraphs of Design §13.2; Report builder authoring libraries AL-6, for the contrast paragraph of Design §13.2 |
 | Report builder unit SU-24 | 2026-12-18 | "Adopt SU-24" | Design 0.10.1: §13.2 changed-record paragraph and version history; Report Composition 2.3.1: §1 and REQ-RC-106 | Report builder authoring libraries AL-2, AL-3, AL-4, AL-8 and AL-10, for the changed-record paragraph of Design §13.2 |
 | Report builder unit SU-25 | 2026-12-18 | "Adopt SU-25 (Recommended)" | Core 01: REQ-01-478b, REQ-01-479; Core 04: AC-682; Design 0.10.2: §13.2 and version history; Report Composition 2.3.2: §1, Table 4-C, REQ-RC-022a, REQ-RC-027, Table 9-A, REQ-RC-114, REQ-RC-120, REQ-RC-121, Table 13-A, REQ-RC-135, REQ-RC-143 |
 | Report builder unit SU-26 | 2026-12-18 | "Yes, adopt SU-26, including the one-export-per-process change, and then build it" | Extensions 0.14.15: §1, EXT-AC-159; Report Composition 2.4.0: §1, REQ-RC-123, REQ-RC-130, REQ-RC-131, Table 13-A, Table 15-A, Table 16-A (RC-FIX-109, RC-FIX-124) |
@@ -6100,6 +6165,7 @@ records are in §J.1 or in the document the row names.
 | Report builder authoring libraries AL-15 | 2026-12-28 | Maintainer instruction "WS-S: adopt AL-15a (HTTP/2 offer), with or without AL-15b (HTTP/1.1 limits)", and the answer "Both parts, corrected (Recommended)" to the question whether AL-15b is adopted with it | Core 04 REQ-04-177, new, in §12.3.5 after the paragraph on the application's certificate and key files. Core 04 AC-704, new, at the end of §9.1A. AL-15a: an application network listener offers `h2` and `http/1.1` through TLS application-layer protocol negotiation and serves HTTP/2 or HTTP/1.1 as selected; a WebSocket opens over HTTP/1.1 only; an HTTP/2 connection with no open request for 120 seconds receives `GOAWAY` with `NO_ERROR` and is closed. AL-15b: over HTTP/1.1 a first request header has 5 seconds from the TLS handshake, and after a response a connection without an open WebSocket is closed when 120 seconds pass without the first four bytes of a further request, or when that request's header is not complete 5 seconds after them. Three passages differ from the draft in section 7.16 of the tracker, as the record says. Trailer `Profiles: base`, `Verified by: AC-704`; claim `base`. The listener does not meet REQ-04-177 at adoption; the tracker's workstream WS-17 builds it. The record is the "adopts part AL-15a" paragraphs of §J.1. | None |
 | Other surfaces OS-37 | 2026-12-28 | Maintainer answer "Adopt OS-37", given to the question "Adopt unit OS-37 into Core 01 and Core 04?" | Core 01 REQ-01-151.1, two sentences at the end of its first paragraph; Core 04 AC-153, one sentence after its sentence on automatic repair and the incident default. Workbook startup reads the caller's preference object and the incident-wide one and creates neither; a missing object is a server fault that fails with `500` and `internal_error`, and startup does not continue down the fallback chain. Both parts are insertions. No adopted word, requirement, criterion, identifier, trailer, error code, reason code, registry row or Appendix F row changes. The record is the 2026-12-28 "Adopt OS-37" paragraphs of §J.1. | None |
 | Other surfaces OS-27 | 2026-12-28 | Maintainer answer "Adopt OS-27", given to the question "Adopt unit OS-27 into Core 01 and Core 04?" | Core 01 REQ-01-661, one sentence replaced; REQ-01-648, the identifier of the integrity manifest in the opening list and one new paragraph after the paragraph on the application crypto format; REQ-01-595, the row of `unsafe_restore_target`, which gains `target_migration_position_mismatch`. Core 04 REQ-04-113, item 3 of the target preflight; §16, the name of the current generation, `recovery.migration_position.v6`, and one new sentence; AC-399, one new sentence. A backup's integrity manifest, `cartulary.backup_integrity_manifest.v5`, records the migration lineage and version of the database it was captured from. A release selects, inspects, exports, restores and verifies only the retained sets at its own position; capture of a source at another position publishes nothing; a restore target at another position is refused before mutation. The approved paragraph of REQ-01-648 stands as a paragraph of its own, after the paragraph it was drafted into. No identifier of a requirement or criterion, trailer, operator `code` or Appendix F row changes. The record is the 2026-12-28 "Adopt OS-27" paragraphs of §J.1. | None |
+| Report builder authoring libraries AL-6 | 2026-12-29 | Maintainer instruction "Yes continue the plan", to the plan's steps that named the adoption of AL-6a with or without AL-6b, and the answer "Both parts, corrected (Recommended)" | Report Composition 2.12.0: front matter, §1, Table 4-C (`code_language`), Table 7-F1b (`language`), the new REQ-RC-100a, one clause of REQ-RC-109 and Table 16-A (`RC-FIX-130`). Design 0.25.1: front matter and version paragraph; §13.2, the contrast sentence. A code block names its language or `null`, and a block with a language draws each token in the color of its kind, without moving a character and with work in proportion to its text. A text color of the slide theme is measured against the fill the text is drawn on. Contract major `3` and the deck document identifier are kept under a pre-release cutover: a document whose code block lacks `language` is not a supported input. Part AL-6c of the draft is not adopted. No route, error code, schema identifier, criterion identifier, trailer or Appendix F row changes. The record is the "adopt unit AL-6" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 
