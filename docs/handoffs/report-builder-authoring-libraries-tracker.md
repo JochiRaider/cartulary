@@ -49,8 +49,10 @@ that ships, and the `elkjs` text ships with a legal reading still owed
 the Go license texts ship as files in the image (Q-7); `gcc-16-base` is
 pinned (Q-8); the system package pin moved (Q-9).
 
-Open: no question of section 6. Q-4 was answered on 2026-12-28: colored
-code, then visual text editing, then tables (D-79). Q-13, which WS-15
+Open: Q-15, which tokenizer colors a code block, raised by the draft
+of AL-6 (F-107). Q-4 was answered on 2026-12-28: colored
+code, then visual text editing, then tables (D-79). Its first unit,
+AL-6, is drafted in three parts and not adopted (section 7.17). Q-13, which WS-15
 raised, was answered on
 2026-12-28: the server labels every file of the web build with its
 digest, and a browser checks before it uses a kept copy. The Core
@@ -90,7 +92,9 @@ have fixed names that carry no version (F-102, D-77). It is commit
 `c309dd686`, on `main` by fast-forward the same day, with K-58's
 one-word repair above it (`cfe4d69c0`, F-104). K-65 was answered the
 same day: the WebSocket wrapper's row is to move into `make check`,
-as WS-20, not built (F-103, D-78). A
+as WS-20 (F-103, D-78). WS-20 built it on 2026-12-28 in the worktree
+and committed it on its branch on 2026-12-29 (`a09138b64`, F-105), and
+`main` was fast-forwarded to that commit the same day. A
 browser row of Recovery failed on `main` from
 WS-8's merge until 2026-12-28, in a fixture this plan did not update
 (F-90, K-61). The repair is commit `af5eb6585` (D-68), on `main` by
@@ -2083,6 +2087,115 @@ gap.
     that no file imports, and the types lint and the dead-code
     analysis are the checks that can tell.
 
+- **F-105. The WebSocket wrapper's row is in the plan of `make
+  check`.** Class: build finding, WS-20, 2026-12-28; the worktree,
+  branch `rb-authoring-ws20-ws-row-in-check` cut at `3d0de61d1`, two
+  files. Committed there on 2026-12-29 as `a09138b64`, on the tree the
+  runs below passed on, and on `main` since the same day.
+  - `tools/test_families/platform.ws.json`: the family's one row,
+    `platform.ws.support_unit.generic_transport_frame_io_and_origin_f9129f9942`,
+    has `aggregate_placement` `fast` where it had `full`.
+    `make generate` then wrote two lines of
+    `tools/execution_topology_render_index.json`, the input digest
+    and one hash, and no other file.
+  - `make target-plan` lists the row, placed `fast`, in the plans of
+    `check`, `test-fast` and `ci`. The plan of `check` holds 2,110
+    rows in 409 units.
+  - `make test-affected` over the two files names 34 units for
+    `check` and 65 for `ci`. Neither listing names the wrapper's own
+    Go unit: the placement is not among that unit's inputs, so its
+    key is the one WS-18's runs had.
+  - Runs, each through Make in the worktree, in the order
+    TH-HARNESS-REQ-066's table gives for a catalog change:
+    `make source-check CHECK=schema`, pass;
+    `make source-check CHECK=catalog`, pass;
+    `make source-check CHECK=generated`, pass;
+    `make test-slice OWNER=platform.ws`, pass, its one unit answered
+    from the cache;
+    the same slice with `CARTULARY_HARNESS_CACHE_MODE=off`, pass, the
+    row executed in 397 ms;
+    `make test-slice AFFECTED=ci` over the two files, pass: 56 rows in
+    86 units, of which 32 executed on a cache miss, 5 were answered
+    from the cache and 49 ran outside it, in 172 s.
+  - The `ci` selection was run in place of the `check` one because
+    five Go harness units that read the two files are in `ci` only
+    (owners `harness.evidence_accounting`, `harness.browser` and
+    `harness.command_surface`).
+  - The run held 86 units where the listing names 65. Which units
+    make the difference was not examined.
+  - The host's CPU pressure was 2 percent when the runs ended.
+  - Not run: `make check` and `make ci` as wholes. That `make check`
+    runs the row rests on the planner's listing and on the owner's
+    slice, not on a run of `make check`.
+
+- **F-106. The telemetry check keeps one language's usual name out of
+  the builder.** Class: constraint, found on 2026-12-28 while AL-6 was
+  drafted. Read in `contracts/otel/import_boundary.json` and
+  `tools/otel/check-otel-conformance.mjs`.
+  - The check reads every authored source file under `apps/web/src`
+    and `packages`, tests and generated files apart, and every text
+    file of the built bundle. It lowers the text and refuses fifteen
+    substrings, `splunk` among them.
+  - The slide kit and the builder are under those two roots. So
+    neither a stored value nor a label of the builder can hold that
+    word, in any letter case.
+  - The installed Shiki grammar for the language holds the word 19
+    times, in its name and its scope names (K-33).
+  - D-5 named the seven languages and not their stored names. The
+    draft of AL-6 stores `spl`, the language's own short name (D-80).
+
+- **F-107. The installed tokenizer takes cubic time on one hostile
+  line of shell.** Class: hazard, measured in scratch space on
+  2026-12-28 while AL-6 was drafted; nothing in the project changed.
+  Shiki 4.5.0 from the lockfile's install, its JavaScript regex
+  engine, the seven grammars of D-5, the library's own limits off.
+  - Each grammar read 1,359 lines of about 5,000 scalar values: each
+    of the 95 printable ASCII characters repeated, and 1,264 pairs and
+    short sequences repeated.
+  - Shell: a line of 5,000 `<` took 23.6 s. Halving the line divides
+    the time by about eight: 2,500 took 3.0 s, 1,250 took 374 ms and
+    625 took 54 ms. 77 of the 95 one-character lines and 535 of the
+    1,264 others took over 50 ms, and four took over a second.
+  - The other six stayed under 65 ms on every line tried: PowerShell
+    65, SPL 57, log 25, SQL 21, Kusto 12, JSON 9.
+  - The search is not a proof. A grammar is some hundreds of patterns
+    for a backtracking engine, and another line may cost more in any
+    of the seven.
+  - Why it matters: a text block holds 5,000 scalar values and a whole
+    document 4 MiB (Table 13-A), so one deck has room for about 800
+    such lines, and Core 04 REQ-04-046d names deck documents hostile
+    input. A deck saved without the builder could hold the tab of
+    everyone who opens it, and its export.
+  - The library has two limits. By default it gives up on a line after
+    500 ms, so a drawing would depend on the machine, and the builder
+    and an export could color one deck differently. The other is a
+    line length at which a line is left in one color; it is off by
+    default. Tried at 160 and 320: the long line is one uncolored
+    token, and the lines after it keep their colors.
+  - With lines of at most 160 the worst block found took 34 ms, with
+    320 it took 103 ms, and with 640 it took 363 ms.
+  - So the draft of AL-6 requires the work to grow in proportion to
+    the text, and Q-15 asks which tokenizer WS-9 uses (K-70).
+
+- **F-108. Design measures slide text against the slide background,
+  and the slide kit draws text on fills too.** Class: specification
+  gap, found on 2026-12-28 while AL-6 was drafted.
+  - Design §13.2: "Every text color of the slide theme MUST have a
+    contrast ratio of at least 4.5:1 against the slide background".
+  - A code block's background is `#f0f4f8`, not the paper. A color at
+    exactly 4.5:1 on the paper is 4.07:1 there.
+  - Read as written, the sentence fails text the kit draws today: a
+    badge's white label stands on its fill and has no contrast with
+    the paper. The kit's tests measure such text against its fill
+    (`drawing.test.ts`, `flowchart-edit.test.ts`).
+  - The theme's four inks on the code background: red 5.91, blue 7.37,
+    navy 13.92, grey 6.99.
+  - G-9's criterion asks for 4.5:1 "on the code background". Only a
+    Design sentence makes that a rule: Composition states no contrast
+    and never cites Design. Part AL-6b drafts it.
+  - Not checked: every text of every diagram type against the fill
+    under it.
+
 ## 5. Gap register
 
 **G-1. Diagram colors (F-1). Needs no decision.**
@@ -3151,6 +3264,9 @@ Follows G-8.**
   and the PDF agree within 1 px; typing in a text block that holds a code
   block of the largest allowed size still meets AC-693's budget; the text
   is drawn only as text nodes (REQ-RC-101).
+- Since 2026-12-28: AL-6 is drafted (section 7.17). Q-15 asks which
+  tokenizer colors the code; this entry names Shiki as planned and
+  waits on that answer (F-106, F-107).
 
 **G-10. Visual text editing (F-10). Needs AL-7. Follows G-8.**
 
@@ -3740,6 +3856,27 @@ D-13 settle the version and the marks.**
   sentence of this question that asked for one was wrong (F-97). The
   build is WS-18 (section 8).
 
+- **Q-15. Which tokenizer colors a code block?** Raised by the draft
+  of AL-6 on 2026-12-28 (F-106, F-107). G-9 planned Shiki. Two forms.
+  The library: Shiki's grammars under a line bound. It needs the
+  maintainer's authorization as a dependency, 77 KB gzipped with seven
+  languages (WS-0); a patch to one grammar, which holds a word the
+  telemetry check refuses 19 times (K-33); and the line bound of
+  AL-6c, so that a long line stays in one color. It leaves AL-6a's
+  growth rule resting on a search, since a bound cannot be read out of
+  several hundred backtracking patterns. It gives the finest kinds.
+  The slide kit's own readers: one small reader for each language that
+  passes over the text once. No dependency, no patch and no line
+  bound; the growth rule holds by construction, and the kinds are the
+  deck's own. Its costs: seven readers to write and keep, and coarser
+  kinds, such as comment, string, number, keyword, variable and
+  operator. None is written or sized.
+  Recommended: the slide kit's own readers. The measurement changed
+  this plan's view: they design the hazard out, and three costs of the
+  library go with it. The library is defensible if finer coloring
+  matters more than those.
+  WS-9 waits on the answer. The adoption of AL-6a and AL-6b does not.
+
 ### 6.1 Settled by recommendation
 
 These are details the plan settles. Each stands unless the maintainer
@@ -4308,6 +4445,21 @@ changes it.
   until each is asked for. Not chosen: the editor first; AL-6 and
   AL-9 drafted together so that the document changes once.
 
+- **D-80.** The draft of AL-6 (section 7.17), 2026-12-28, makes these
+  choices. Each is the maintainer's to change at adoption.
+  - The stored names are `powershell`, `shell`, `kql`, `spl`, `log`,
+    `json` and `sql`. F-106 forces `spl`. `kql` is the draft's own, so
+    that the three query languages are named alike.
+  - `language` is a required, nullable member of the code block in the
+    v3 document, under a pre-release cutover, as Composition 2.3.0
+    added its members. Not drafted: a new document identifier.
+  - The unit says what coloring does and bounds its work by the
+    text's length. It names no tokenizer, so it holds under either
+    answer to Q-15. Only AL-6c depends on that answer.
+  - The text field reads the seven names only, in lowercase.
+  - A token color's contrast is Design's to state, as part AL-6b
+    (F-108).
+
 ## 7. Specification units
 
 Five units are adopted and applied: AL-2, AL-3, AL-4, AL-8 and AL-10.
@@ -4326,7 +4478,7 @@ and applied the same day (section 7.10).
 | AL-3 | Composition NLSpec, Core 04, Design §13.2 | Table 9-A's `icon` row becomes two rows with their real grounds; a new REQ-RC-119 holds the deck icon list and the rule that its glyphs ship with the hosts; Core 04 REQ-04-046d, AC-681 and AC-684 stop refusing a listed icon; the shape tool offers icons. A Composition minor and a Design minor. | None | G-6 | Adopted 2026-12-26 as Composition 2.8.0, Core 04, Design 0.19.0; section 7.3 |
 | AL-4 | Design §13.2 | The diagram text field shows line numbers, marks a known line in place and may offer suggestions. §12.1 needs no row. A Design minor. | None | G-7 | Adopted 2026-12-26 as Design 0.19.0; section 7.4 |
 | AL-5 | Composition NLSpec, Core 04, `docs/domain.md` | AL-5a: the deck document becomes `cartulary.report_composition.v3`; Table 7-F1 holds `content`, with eight new tables for its nodes and inline items; REQ-RC-100 and REQ-RC-102 state how stored content is drawn; a new REQ-RC-109 keeps the typed forms for the builder's text field; REQ-RC-037, REQ-RC-105, Table 4-C, Table 13-A and Table 16-A gain a sentence or a row. AL-5b: one sentence of Core 04 REQ-04-046d and one clause of AC-680. AL-5c: one glossary cell. A Composition minor under a pre-release cutover, not the major this row first named (F-73). | Q-1 and Q-2, answered 2026-12-28 | G-8 | Adopted 2026-12-28 as drafted (section 7.14); on `main` as Report Composition 2.11.0, commit `c21a987b4` |
-| AL-6 | Composition NLSpec §8 | A code block's language, the closed list, and the rule that token colors carry no meaning. | AL-5 | G-9 | Waiting |
+| AL-6 | Composition NLSpec §§1, 4, 7, 8 and 16; Design §13.2 (part AL-6b) | A code block's language, the closed list, the rule that token colors carry no meaning, and the bound on the work of coloring. | AL-5 | G-9 | Drafted 2026-12-28 in three parts (section 7.17); not adopted. AL-6c waits on Q-15 |
 | AL-7 | Design §13.2 | Text tools in the ribbon, their keyboard paths, and in-place editing that shows the text as it prints. | AL-5 | G-10 | Waiting |
 | AL-8 | Composition NLSpec | REQ-RC-110 gains three types (the plan's fishbone is Mermaid's `ishikawa`); Table 9-A gains their bounds; REQ-RC-112 gains the Sankey's link color; Table 16-A gains a scenario. Offered beside AL-2. A minor version. | None | G-12 | Adopted 2026-12-26 as Composition 2.9.0; section 7.5 |
 | AL-9 | Composition NLSpec, Design §13.2 | The text tree gains a table, with its bounds in Table 13-A; the ribbon gains the table actions and the keys that move between cells. Offered beside AL-5. | AL-5 | G-13 | Waiting |
@@ -6514,6 +6666,259 @@ Checks made, each run before its line was written:
   two in F-89. Together they hold every case of AC-704 and of
   AL-15b's sentence.
 
+### 7.17 AL-6, a code block's language (G-9)
+
+Drafted on 2026-12-28, at the maintainer's word ("Yes continue the
+plan", to the steps that named this draft), after Q-4 put colored code
+first (D-79). Proposed and not adopted: no specification file holds a
+word of it. `After` quotes the unchanged text a new passage follows,
+`Now` the text a passage replaces, and `Proposed` the unit's own words.
+
+Why adopted text changes. Composition Table 7-F1b gives a code block
+two members, `kind` and `text`, and REQ-RC-100 draws the text in the
+mono face, in one color. The deck document has no place for a
+language, and no adopted sentence says how colored code is drawn (F-9).
+
+Version class, the draft's reading and the maintainer's to confirm at
+adoption: a Composition minor, the next after 2.11.0, that keeps
+contract major `3` and the document identifier
+`cartulary.report_composition.v3`. REQ-RC-037 makes every member
+required, so a v3 document stored without `language` stops being a
+supported input. Composition 2.3.0 added required members to the v2
+document the same way, under a pre-release cutover, and the
+maintainer's word of 2026-12-28 stands: no deck exists outside tests,
+and none is converted. Not drafted: a new identifier, which would also
+change the eleven places of Composition that name it, the Deck row of
+the domain glossary and the names of nine fixture files.
+
+The unit has three parts. AL-6a is Report Composition and stands
+alone. AL-6b is one sentence of Design §13.2; it can be adopted with
+AL-6a, without it, or not at all. AL-6c is one sentence more in
+AL-6a's requirement; it is offered only with AL-6a, and only if Q-15
+is answered with the library.
+
+#### AL-6a, Report Composition
+
+In §1, one new sentence after the sentence of version 2.11.0. After:
+
+> pre-release cutover: a deck stored as v2 is not a supported input, and
+> nothing converts or removes one, because no deployment holds a deck. It
+> changes no route or error code.
+
+Proposed:
+
+> Version 2.12.0 lets a code block name its language (Table 7-F1b,
+> REQ-RC-100a): a block whose `language` is a name of Table 4-C's
+> `code_language` draws its text colored by kind of token. Contract major `3`
+> had still not been released, so `language` joins the deck document
+> `cartulary.report_composition.v3` under a pre-release cutover: a document
+> whose code block lacks the member is not a supported input, and nothing
+> converts one, because no deployment holds a deck. It changes no route or
+> error code.
+
+The front matter's `document_version` becomes the next minor, `2.12.0`
+as the file stands; the apply script reads the number from the file.
+The new sentence names the document identifier, so the identifier then
+stands in twelve places of Composition.
+
+In Table 4-C, one new row after the row of `inline_text`. After:
+
+> | `inline_text` | A `block_text` of at least 1 scalar value without LF: one line of characters. HT is valid. |
+
+Proposed:
+
+> | `code_language` | One of `powershell`, `shell`, `kql`, `spl`, `log`, `json`, `sql`: PowerShell, a Unix shell, the Kusto Query Language, the Search Processing Language, the lines of a log, JSON and SQL. |
+
+In Table 7-F1b, one new row after the row of `text`. After:
+
+> | `text` | `block_text` | No | 0 or more scalar values, drawn in the mono face with its line ends and spaces kept. |
+
+Proposed:
+
+> | `language` | `code_language` | Yes | The language the text is colored as (REQ-RC-100a), or `null` to draw it in one color. |
+
+In §8, one new requirement after REQ-RC-100's paragraph and before `**REQ-RC-101**`. The number 100a is free. After:
+
+> Every `text` and
+> `marker` holds characters only: no character in one is read as a mark, as a
+> format or as the end of its member.
+
+Proposed:
+
+> **REQ-RC-100a**
+> A code block whose `language` is not `null` draws its `text` with each token
+> in the color of its kind, such as a comment, a string, a number or a keyword
+> of that language. The slide kit decides the kinds and their colors. Coloring
+> MUST NOT move or resize a character: every character of the block is drawn,
+> and stands where the same block with a `null` `language` draws it. A color
+> tells a token's kind and nothing else: coloring MUST NOT mark text as wrong,
+> unknown or unsafe, and text the slide kit reads as no kind is drawn as in a
+> block with `null`. Every element, class and color that coloring adds MUST
+> come from the slide kit's own fixed sets, and none from the text. The work to
+> color a block MUST grow no faster than in proportion to the number of its
+> scalar values, so that no text Table 13-A admits holds up the builder or an
+> export.
+
+In §8, REQ-RC-109, one clause. Now:
+
+> a code block between lines of
+> three backticks, a bulleted list of lines that start with `- `,
+
+Proposed:
+
+> a code block between lines of
+> three backticks, whose opening line also holds the block's `language` when it
+> has one, as a name of Table 4-C's `code_language` directly after the
+> backticks, a bulleted list of lines that start with `- `,
+
+In Table 16-A, one new row after the row of `RC-FIX-129`. After:
+
+> | `RC-FIX-129` | A record whose text holds `*`, backticks, `- ` at a line start and `:badge[x]{.red}`, copied into a text block;
+
+Proposed:
+
+> | `RC-FIX-130` | A code block in each language of Table 4-C's `code_language` and one with `null`; code blocks at the text bound, in each language, whose `text` is one character or one pair repeated, as one line and as many; and documents whose code block lacks `language` or holds another value. | Each block saves, draws and exports. A block with a language shows its kinds of token in colors, with every character where the `null` block draws it, and its PDF page matches the builder's drawing within 1 px. Coloring 5,000 scalar values takes less than three times as long as coloring 2,500 of the same. Each such document is refused with `composition_schema_invalid`. |
+
+#### AL-6b, Design §13.2
+
+In §13.2, one sentence. Now:
+
+> Every text color of the slide theme MUST have a contrast ratio of at least 4.5:1 against the slide background, and every mark color at least 3:1.
+
+Proposed:
+
+> Every text color of the slide theme MUST have a contrast ratio of at least 4.5:1 against the fill the text is drawn on, which is the slide background where the slide kit draws no fill under the text, and every mark color at least 3:1 against the slide background.
+
+Design takes a patch version for a reworded sentence, on the version
+it holds at adoption.
+
+#### AL-6c, a long line under a library's bound
+
+In REQ-RC-100a as AL-6a has it, one new sentence after this one. After:
+
+> text the slide kit reads as no kind is drawn as in a
+> block with `null`.
+
+Proposed:
+
+> A line of more than 160 scalar values is drawn as in a block with
+> `null`, and the lines before and after it keep their colors.
+
+#### What the maintainer should know before adopting
+
+1. Two stored names are not D-5's words. The telemetry check refuses
+   one language's usual name, in any letter case, in every source file
+   and built file of the browser (F-106), so the document stores `spl`
+   and no label of the builder can show the longer name. `kql` is the
+   draft's own choice, so that the three query languages are named
+   alike; `kusto` is free to use.
+2. The cutover. Once WS-9 is built, a deck saved by an earlier build,
+   and an unsaved change such a build kept in a browser, is refused
+   with `composition_schema_invalid`. Only test data and developers'
+   browsers hold either.
+3. The last sentence of REQ-RC-100a is a rule for hostile input. The
+   installed library takes 23.6 s to color one line a deck may hold
+   (F-107). The sentence names no tokenizer. Q-15 asks which one WS-9
+   uses, and WS-9 waits on that answer; AL-6a does not.
+4. AL-6c is needed only under the library. Its 160 comes from one
+   grammar's measured cost and from a search that is not a proof. The
+   library counts UTF-16 units and leaves a line uncolored at its
+   number or above, so the build would set the number to match the
+   sentence. With the slide kit's own readers no line is left
+   uncolored and AL-6c is not offered.
+5. The text field reads the seven names only, in lowercase, as it
+   reads a color's name today. A first line of three backticks and any
+   other word stays what it is today, a line of typed characters
+   (`readTyped` in `slideText.ts` takes only a line of exactly three
+   backticks as a fence). Other names an analyst may type, `bash` or
+   `ps1`, are not read. WS-10 replaces the typing with a menu.
+6. AL-6b changes a sentence that binds all slide text. Read as
+   written, the adopted sentence fails text the slide kit draws today:
+   a badge's white label has no contrast with the paper, and the kit's
+   tests measure such text against its fill (F-108). Checked against
+   the new words: the theme's four inks on the code background (5.91
+   to 13.92), white on the four badge fills (6.54 to 15.39), and the
+   pairs the kit's two test files hold. Not checked: every text of
+   every diagram type against the fill under it. Adopting AL-6b
+   before that list exists may be followed by a finding.
+7. "Coloring MUST NOT move or resize a character" leaves a kind's
+   weight and slant to the slide kit, as long as every character stays
+   where the uncolored block draws it.
+8. The unit lists no kinds and counts no colors: "The slide kit
+   decides the kinds and their colors." No theme of token colors
+   exists yet.
+
+#### Notes for the reader of the draft
+
+- What the unit leaves as adopted. REQ-RC-100: its sentence that a
+  code block draws "in the mono face, with its line ends and spaces
+  kept" holds for a colored block. REQ-RC-101: a token is still a text
+  node. REQ-RC-108: the characters drawn are the stored ones without
+  variation selectors, with a language as without. REQ-RC-142:
+  coloring is drawing, not a notice on content, and REQ-RC-100a keeps
+  a color from marking text as wrong. REQ-RC-037: a code block and a
+  `code` run share the `kind` value and differ by place, a node or an
+  inline item; only the node gains the member. Table 13-A: the text
+  bound counts every `text` and `marker`, and `language` is neither.
+  Table 15-A: a missing member and a name outside the list are
+  `composition_schema_invalid` already. Table 16-B: `RC-AC-TEXT-001`
+  and `RC-AC-BUILDER-001` stand.
+- Core 04 stands. REQ-04-046d and AC-680 speak of text blocks, whose
+  hostile content is shown as the characters typed; a colored block is
+  that. The sentence that the server refuses "a member that Report
+  Composition NLSpec 2.0.0 §7 does not define" follows §7 by itself.
+  AC-693 names a fixture; whether that fixture holds a code block with
+  a language was not read. G-9's own criterion measures typing beside
+  a code block of the largest size.
+- Design §13.2 otherwise stands. Its rule that the builder "MUST NOT
+  warn about, refuse, or mark deck content" is about the builder's
+  own marks; colored code is the slide kit's drawing, the same in the
+  builder, in presenting and in the PDF.
+- The domain glossary has no row for a text node. AL-5 added none for
+  the paragraph, the list or the strip, and this draft adds none.
+- Every other document cites this one as "Report Composition NLSpec
+  2.0.0", and no minor changed a citation. This unit leaves them.
+- The analyst guide describes the product as built and changes with
+  WS-9, not with this unit. So do the module's API contract, whose
+  code block holds `kind` and `text` only, and the fixtures: one of the
+  eleven JSON files that name the v3 document holds a code block, and
+  nine tracked files write a `code` kind, one a fixture and one
+  generated.
+
+#### Checks made, each run before its line was written
+
+- Read whole: Composition §1, §7, §8, §13, §14 and §15, Table 4-C,
+  REQ-RC-007, REQ-RC-019b, REQ-RC-141 and REQ-RC-142; Core 04
+  REQ-04-046d, AC-680 and AC-693; Design §2.1's table. Read in part:
+  Composition Tables 16-A and 16-B with their long rows cut, and of
+  Design §13.2 the paragraphs that name a color, a contrast, text or
+  the slide kit.
+- A script matched each of the seven quotes of AL-6a and AL-6b, white
+  space normalized: each occurs once in the text committed on `main`
+  and once in the main checkout's working copy. AL-6c's quote occurs
+  once in AL-6a's words. No proposed block stands in a specification
+  file.
+- `REQ-RC-100a`, `RC-FIX-130` and `code_language` are unused in both
+  copies of Composition, and in every tracked file outside this
+  tracker.
+- The eight proposed blocks hold none of Design §2.1's patterns, and no
+  lowercase `may`, `should` or `can`.
+- Restatements: 47 documents under `docs` were searched, white space
+  normalized, for seven patterns; the handoffs, the archive and the
+  refactor digest were left out. Outside Composition the patterns
+  occur in Appendix J's history of AL-5, in a guide's sentence on the
+  application's own mono faces, and in a research report. No adopted
+  sentence outside Composition restates a code block.
+- Composition holds the word "contrast" nowhere and never cites
+  Design, so AL-6a states no contrast.
+- When drafted: Composition is 2.11.0 in both copies, with nothing
+  pending in the main checkout. Design is 0.19.1 as committed and
+  0.25.0 in the main checkout's working copy, where other sessions'
+  adoptions are pending.
+- Scratch runs: F-107's timings and the line bound, and F-108's
+  contrast figures by the WCAG formula. Nothing in the project
+  changed, and no dependency was added.
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -6528,7 +6933,7 @@ Checks made, each run before its line was written:
 | WS-6 Diagram icons | G-6 | WS-1, WS-4, AL-3 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `baf9fa7de` on `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b` |
 | WS-7 Diagram text editor | G-7 | WS-4, AL-4 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `cd4625356` on `rb-authoring-ws7-diagram-text-editor`, above `baf9fa7de` |
 | WS-8 Text form | G-8 | Q-1 and Q-2, answered 2026-12-28; AL-5, adopted 2026-12-28 | DONE 2026-12-28, on `main` since the merge `5efa0f2a4`: commit `8a5920047` on `rb-authoring-ws8-text-form`, above `f2e547249` (G-8, section 12) |
-| WS-9 Colored code | G-9 | WS-4, WS-8, AL-6 | TODO |
+| WS-9 Colored code | G-9 | WS-4, WS-8, AL-6, Q-15 | TODO: waits on the adoption of AL-6a and on Q-15. Shiki needs authorizing only if Q-15 takes the library |
 | WS-10 Visual text editing | G-10 | WS-2, WS-4, WS-8, AL-7 | TODO |
 | WS-11 Renderer PDF library | G-11 | WS-0, Q-6 | NOT PLANNED: Q-6 answered 2026-12-27, the renderer stays on `pdf-lib` 1.17.1 |
 | WS-12 Further diagram types | G-12 | WS-1, WS-5, AL-8 | DONE 2026-12-27, commit `ecfbc60d2` on `rb-authoring-ws12-diagram-types` above WS-5's commit, on `main` since the merge `0ce536b91` |
@@ -6539,7 +6944,7 @@ Checks made, each run before its line was written:
 | WS-17 HTTP/2 offer | K-54 | None since AL-15 was adopted on 2026-12-28 (D-69) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `7e0f6cb07` on `rb-authoring-ws17-http2-offer`, above `8f0d08aa6`; the listener meets Core 04 REQ-04-177, and a row placed `fast` tests AC-704. Owner `platform.httpruntime`, outside the builder (F-93 to F-96, D-70, D-71, K-62 to K-64, Q-14, section 12) |
 | WS-18 WebSocket answer over HTTP/2 | K-62 | None: Q-14 was answered on 2026-12-28, and no unit is needed (F-97, D-72) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `85050982b` on `rb-authoring-ws17-http2-offer`, above `7e0f6cb07`; `ws.Accept` answers a request that did not arrive over HTTP/1.x with a plain `400`, before the library; a case in the wrapper's registered test proves it over HTTP/2, and the cases beside it open a WebSocket over HTTP/1.1 as before. Owner `platform.ws`, outside the builder (F-98, D-73, K-65, section 12) |
 | WS-19 Package tool staging test | K-67 | None: K-67 was answered on 2026-12-28, and no unit is needed (F-101, D-76) | DONE 2026-12-28, on `main` since the fast-forward of that day: commit `c309dd686` on `rb-authoring-ws19-package-staging-test`. The fixture copy as one exported function with a reads directive, fixed staged names in place of arguments (D-77), and a case in the tool's own test that performs the copy. Proved by the row `package_readiness_contract`, three planted defects and the three smoke rows (F-102). Owner `harness.release`, outside the builder |
-| WS-20 WebSocket wrapper row in `make check` | K-65 | WS-19 committed, met 2026-12-28; no unit by the plan's reading of TH-HARNESS-REQ-066 (F-103) | TODO: one word in the row's family file and the regenerated render index (D-78). Owner `platform.ws`, outside the builder |
+| WS-20 WebSocket wrapper row in `make check` | K-65 | WS-19 committed, met 2026-12-28; no unit by the plan's reading of TH-HARNESS-REQ-066 (F-103) | DONE: built 2026-12-28 in the worktree, committed on 2026-12-29 as `a09138b64` and on `main` since that day: one word in the row's family file and the regenerated render index (D-78, F-105). Owner `platform.ws`, outside the builder |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -6696,7 +7101,7 @@ image's contents, which is the reason to ask.
 | K-30. A change to the installation's build tool alone is not retested (F-39). | The renderer row reports a cached pass over an installation it did not read. | After such a change, run `module.reporting.integration.renderer_slidev` with `CARTULARY_HARNESS_CACHE_MODE=off`. The key is harness work outside this plan and waits on the maintainer. |
 | K-31. The deck icon glyphs are a copy of one release of the family (D-26). | A glyph corrected upstream does not arrive, and the copy must keep its license text. | The renderer row checks the license lines in the installed file, and the kit's test holds the glyph table to a digest, so no glyph changes unnoticed. A refresh copies from a chosen release and is reviewed as deck content, since it changes what decks print. |
 | K-32. The Shape menu is long (F-43). | 55 items scroll, and an icon is found by the arrow keys or by scrolling. | The icons keep Table 9-C's group order. AL-4a's suggestions offer the names in the text field since WS-7. A grouped or searchable picker would be a Design change. |
-| K-33. A Shiki grammar or theme holds a word the telemetry check refuses (F-48). | D-5 lists Splunk, and `splunk` is one of the refused words, so WS-9's build would fail the conformance check on a grammar's name. | WS-9 reads its grammars for the listed words before it adds them. A grammar that holds one is renamed in a patch as Mermaid's parser was (WS-5), or the rule is narrowed by a specification unit; the maintainer chooses. |
+| K-33. A Shiki grammar or theme holds a word the telemetry check refuses (F-48). | D-5 lists Splunk, and `splunk` is one of the refused words, so WS-9's build would fail the conformance check on a grammar's name. | WS-9 reads its grammars for the listed words before it adds them. A grammar that holds one is renamed in a patch as Mermaid's parser was (WS-5), or the rule is narrowed by a specification unit; the maintainer chooses. Since F-106 (2026-12-28): the same check binds the stored name and every label, and one grammar holds the word 19 times. The draft of AL-6 stores `spl`, and Q-15 asks whether the library is used at all. |
 | K-34. A chunk that fails to load is not answered (F-48). | If the text field's chunk cannot be fetched, the drawer of a diagram block throws when it opens, as the builder does when its own chunk cannot. | D-31 starts the load with the builder's, so the two fail or arrive together. An answer for a failed chunk is application work outside this plan. |
 | K-35. The field leans on the library's unbound keys, class names and focus habits (D-32, D-36, F-45 to F-47). | An upgrade that binds Tab, renames a class the styles name or changes when it measures would change the field without a type error. | The four packages are exact pins. The unit rows and the browser row hold Tab, Escape, the marks on their lines under zoom and text spacing, and the presses; an upgrade reruns them. |
 | K-36. The bound rests on the library's `maxEditLength` (D-38, F-49). | An upgrade of `diff` that changes what the bound counts, or drops it, would bring back the long comparison without a type error. | `diff` is an exact pin. A unit title holds the bound from both sides, one edit within it and one past it; an upgrade reruns it and the timing script. |
@@ -6728,11 +7133,12 @@ image's contents, which is the reason to ask.
 | K-62. A WebSocket request over HTTP/2 gets an answer that HTTP/2 forbids (F-95). | A signed-in member's hand-made request to the WebSocket route over HTTP/2 is answered `426` with an `Upgrade` field, and a strict client such as `curl` reports a protocol error for it. No browser sends one. Reachable once WS-17 is merged. | Closed 2026-12-28, on `main` since the merge `c8e96db84`: the transport answers a plain `400` (Q-14, D-72, F-98). |
 | K-63. The release smokes and the readiness probes now speak HTTP/2, and no run of WS-17 holds the smokes. | They call `curl` without naming a version, and `curl` selects HTTP/2 from the built listener (F-94). By reading, each request is answered as before, the package smoke's two WebSocket probes among them (F-95). Those two no longer travel as a browser's WebSocket request does; `--http1.1` on them would keep them on that path. Only `make release-check` runs the smokes. | Answered 2026-12-28 (D-74): the three smoke rows. On `3b75c0d26` they failed before any server started, on a defect of WS-8 (F-99, K-66). On the repaired tree they pass, with the packaged image behind the HTTP/2 listener (F-100); the run records no protocol for a request, and the whole release check is not run. Closed 2026-12-28 for the smokes: K-66's commit `a5c1cbc95` is on `main` (section 12). |
 | K-64. The threat model has no entry for abuse of HTTP/2 itself. | One connection now carries up to 250 requests at once, as the listener's settings announce (F-89), and HTTP/2 has floods of its own: resets, settings, unfinished header blocks. What bounds them is Go's server at its defaults, neither read nor run here beyond that number. The idle limit closes only a connection with no open request (section 7.16, note 6). | Open: the maintainer's review of the model (D-71). |
-| K-65. The case that proves the WebSocket answer over HTTP/2 runs outside `make check`. | The wrapper's one row is placed `full`, so `make ci` and an owner's slice run it and `make check` does not (F-98). A change to the wrapper or to the WebSocket library that brings the forbidden field back passes `make check`. | Answered 2026-12-28 (D-78): the row moves into `make check`, as WS-20. Open until WS-20 is built. One sentence of TH-HARNESS-REQ-066 can be read to ask for a specification unit first (F-103); the plan reads it as binding a test that moves. |
+| K-65. The case that proves the WebSocket answer over HTTP/2 runs outside `make check`. | The wrapper's one row is placed `full`, so `make ci` and an owner's slice run it and `make check` does not (F-98). A change to the wrapper or to the WebSocket library that brings the forbidden field back passes `make check`. | Answered 2026-12-28 (D-78): the row moves into `make check`, as WS-20. Closed 2026-12-29: built 2026-12-28, committed as `a09138b64` and on `main` (F-105). One sentence of TH-HARNESS-REQ-066 can be read to ask for a specification unit first (F-103); the plan reads it as binding a test that moves. |
 | K-66. The release smokes fail on `main` since WS-8's merge (F-99). | `make release-check` and the three smoke rows stop in the package tool's prepare step, in every session and whatever the change under test. No check or ci run meets it. | Repaired 2026-12-28 by commit `a5c1cbc95` on the branch `rb-authoring-k66-package-tool-deck`, above `3b75c0d26` (D-75): three lines in the tool and the render probe, and the three smoke rows pass on its tree (F-100). Closed 2026-12-28: on `main` by fast-forward the same day (section 12). |
 | K-67. The package tool's prepare step runs only in the release smokes (F-99, F-100). | A path, a file name or a copy that `prepare` gets wrong passes `make check` and `make ci` and stops every release smoke, as K-66 did. Section 9's rule is a search a person runs. | Answered 2026-12-28 (D-76): the tool's own test performs the copy, in the row every `make ci` runs; no catalog edit is needed (F-101). WS-19 built it the same day: commit `c309dd686`, on `main` by fast-forward (F-102, D-77). Closed for the copy. What stays: the two paths the render probe reads, in Go, meet no test before the smokes; `make check` has no such run, by the maintainer's choice. |
 | K-68. A task surface target names the package tool's inputs without the contract deck (F-102). | `credential-capacity-assessment` in `tools/task_surface_owner.json` lists the tool, the render probe and the Reporting vector as backing scripts. What the missing deck costs was not examined. | Open: not examined. Adding the file is a catalog edit. |
 | K-69. A report builder unit test waits one timer tick for a digest (F-104). | The Incident panel's insertion case in `deck/OpenDeck.test.tsx`: when the digest ends after the timer, the row fails with one block where two are expected. It failed once in 150 rows on 2026-12-28, beside two other sessions' runs, and passes alone. A failure of this row in `make check` or `make ci` may be this and not the change under test. | Open: the case should wait for the block and not for a tick, at lines 1578 and 1648. Not changed: a test edit was not among the steps, and the race is read, not forced. |
+| K-70. A hostile line of code holds the builder or an export (F-107). | Under the library's shell grammar one line of 5,000 `<` takes 23.6 s to color, and the 4 MiB document bound leaves room for about 800 such lines in one deck. It can arise only once WS-9 is built, and only with a tokenizer whose work is not bounded by the text's length. | AL-6a's last sentence forbids it. Q-15 decides how that is met: the slide kit's own readers, or the library under the line bound of AL-6c. Open until WS-9. |
 
 ## 11. Considered and not planned
 
@@ -8716,4 +9122,85 @@ lockfile holds 1.18.0.
   at the maintainer's word (the same message): this one file,
   Markdown only.
   Next, in the order the maintainer agreed: WS-20; the draft of AL-6.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-20 built.** At the maintainer's word ("Yes continue
+  the plan", to the steps that named WS-20 and the draft of AL-6). In
+  the worktree, on branch `rb-authoring-ws20-ws-row-in-check` cut at
+  `main`'s tip `3d0de61d1`: the WebSocket wrapper's row is placed
+  `fast`, and `make generate` rewrote two lines of the render index.
+  Two files, not committed.
+  Read first: `tools/AGENTS.md`, and TH-HARNESS-REQ-800, REQ-054 and
+  REQ-066 as F-103 records them.
+  Runs and results are in F-105: the three source checks, the owner's
+  slice from the cache and once with the cache off, and the `ci`
+  selection for the two files, 56 rows in 86 units. All pass.
+  Not run: `make check` and `make ci` as wholes.
+  Open: K-65 until the two files are on `main`. The commit and the
+  merge are steps of their own.
+  New here: F-105.
+  Checked with `make lint-markdown`.
+- **2026-12-28, AL-6 drafted.** At the maintainer's word ("Yes continue
+  the plan", to the steps that named WS-20 and this draft). Section
+  7.17 holds the unit in three parts: AL-6a, Report Composition; AL-6b,
+  one sentence of Design §13.2; AL-6c, one sentence that is offered
+  only under one answer to Q-15. Nothing is adopted, and no
+  specification file changed.
+  Read first: the whole of the saved drafting rules; the last units of
+  section 7 for their form; and the adopted text the checks of
+  section 7.17 list.
+  Found on the way, each before a word was offered: the telemetry
+  check keeps one language's usual name out of every browser file, so
+  the draft stores `spl` (F-106); the installed tokenizer takes 23.6 s
+  on one hostile line of shell, so the draft bounds the work of
+  coloring and Q-15 asks which tokenizer WS-9 uses (F-107, K-70);
+  Design measures slide text against the paper, where a code block has
+  its own background (F-108, part AL-6b).
+  Scratch only: two timing scripts and one script for the library's
+  line bound, run with the pinned Node on the lockfile's install. No
+  dependency was added and no project file changed.
+  Not done: AL-6 is not adopted or applied; Shiki is not authorized;
+  no reader of the slide kit's own is written or sized; the list of
+  every diagram text against its fill does not exist (AL-6b).
+  New here: F-106 to F-108, D-80, Q-15, K-70, section 7.17.
+  Checked with `make lint-markdown`.
+- **2026-12-29, WS-20 committed.** At the maintainer's word ("Do step 1,
+  then stop: Commit WS-20 (two files) on its branch in the worktree").
+  `a09138b64` on branch `rb-authoring-ws20-ws-row-in-check`, above
+  `main`'s tip `3d0de61d1`: the row's family file and the render
+  index, and nothing else. Before the commit the digest of the two
+  files' difference was the one the checks of F-105 recorded, and no
+  run was active in the worktree.
+  Not done: the merge into `main`, and the commit of this tracker's
+  records of WS-20 and of the AL-6 draft; each is a step of its own.
+  Open: K-65 until the commit is on `main`.
+  Checked with `make lint-markdown`.
+- **2026-12-29, WS-20 on `main`.** At the maintainer's word ("Do step 1,
+  then stop: Merge WS-20 into main, with no run active there"). `main`
+  had not moved since the checks of F-105, so nothing was replayed and
+  nothing was run again: a fast-forward from `3d0de61d1` to
+  `a09138b64`, under an exclusive hold of the workspace lock, on the
+  first try.
+  One file of the commit was pending in the main checkout: the
+  generated render index, with one input hash of another session, for
+  its change to `tools/test_families/module.workbook.json`. That line
+  is kept. The file on disk there is the commit's copy with that hash
+  carried over and the digest recomputed by the generator's formula,
+  as in the merges of WS-16 and WS-17; a dry pass built the same file
+  before anything was written. No Make ran in the main checkout.
+  Proofs, each taken by the landing script: the tree of `main`'s tip
+  is the commit's; the status listing there is the same before and
+  after, 61 entries; the patch id of the other pending changes is
+  equal before and after; the 56 other modified files have the same
+  SHA-256; the family file there equals the commit's; the index's
+  pending difference is the other session's hash line and the digest,
+  four lines, and that hash is the SHA-256 of its pending file.
+  The three other sessions were sent a notice, for information only.
+  Closed: K-65. Nothing is pushed. Not run on `main`'s tip: `make
+  check` and `make ci` as wholes.
+  This record, the three above it and the draft of AL-6 (section 7.17)
+  are one commit above `a09138b64`, at the maintainer's word ("Do step
+  1, then stop: Commit the tracker's WS-20 record and AL-6 draft, and
+  fast-forward main to it"): this one file, Markdown only.
+  Next, in the order the maintainer agreed: Q-15, which tokenizer
+  colors a code block; then the adoption of AL-6.
   Checked with `make lint-markdown`.
