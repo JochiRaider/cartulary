@@ -80,7 +80,10 @@ fail on `main` since WS-8's merge (F-99, D-74, K-66). The repair,
 three lines in the tool and the render probe, is commit `a5c1cbc95`,
 on `main` by fast-forward the same day. On its tree the three smoke
 rows pass, with the packaged image behind the HTTP/2 listener (F-100,
-D-75, K-67). The whole release check has not run on it. A
+D-75, K-67). The whole release check has not run on it. K-67 was
+answered on 2026-12-28: the tool's own test, which every `make ci`
+runs, is to perform the fixture copy. That is WS-19, not built (F-101,
+D-76). A
 browser row of Recovery failed on `main` from
 WS-8's merge until 2026-12-28, in a fixture this plan did not update
 (F-90, K-61). The repair is commit `af5eb6585` (D-68), on `main` by
@@ -1880,6 +1883,49 @@ gap.
   - What stays. `prepare` still runs nowhere before the release
     smokes: the tool's own test does not call it, and no check or ci
     unit holds the deck it copies (K-67).
+- **F-101. What can meet a stale path of the package tool before
+  release.** Class: reading and planning finding, K-67, 2026-12-28;
+  the tree of `2f2b6a4ac`, with one probe line in one file for each
+  probe, restored afterwards.
+  - The tool's own test runs in every `make ci`.
+    `tools/release-evidence/tests/test-package-platform.mjs` is a
+    backing script of the operation
+    `harness.assurance_release_readiness_evidence`, the row
+    `harness.release.behavior.package_readiness_contract`, placed
+    `full`. The unit's cache policy is `none`, so it runs each time it
+    is selected, about 140 s. The test imports `rendererProbe` alone
+    and never reaches `prepare`.
+  - `prepare` cannot be called from a test as it stands: the copy of
+    the two fixtures sits inside the tool's `main`, after the Go
+    archive check and two probe builds.
+  - The staged names are written twice: in the tool's copy, and in the
+    render probe's read paths, in Go.
+  - A reads directive alone catches nothing here. The harness
+    specification has "A directive that names nothing in the snapshot
+    fails planning with a configuration error naming the file; it
+    never widens a key." That holds for a unit with a closure. This
+    unit has none, since its result is never reused. Run with a
+    directive in the tool that named the deck's old name: the
+    readiness row passed (142 s), and so did the check rows the deck
+    reaches (71 rows in 64 units). `make test-affected` listed the
+    unit as `closure_unknown`, always selected, and reported no error.
+  - What a directive does: the affected listing follows it. With one
+    that names the two fixtures, a change to either picks the
+    readiness unit for `TARGET=ci`: the deck, 92 to 93 units; the
+    Reporting vector, 76 to 77; about 144 s estimated. For
+    `TARGET=check` nothing changes, 49 units either way: no check unit
+    follows the tool's module closure.
+  - A smoke cannot join `check` or `ci` without a specification
+    change. The harness specification has "`release-check` selects
+    release-only work (the package producer and consumers, supply
+    chain, cryptographic policy and SeaweedFS)" and "each through a
+    fixed selection with no catalog tier".
+  - A row in `make check` for a staging test would need a new
+    operation in `tools/harness_work_graph_owner.json` and a catalog
+    row. Not sized. An earlier edit of that file took the `ci`
+    affected set from 66 to 97 units, once (2026-12-01).
+  - Not run: nothing is built. The probes were ten planning
+    listings and two runs.
 
 ## 5. Gap register
 
@@ -4048,6 +4094,26 @@ changes it.
   adopted sentence names the probe's deck. Nothing in the harness
   catalog is changed and no guard is added: what would let a run
   before release meet such a miss is K-67, the maintainer's call.
+- **D-76.** K-67 is answered by the maintainer on 2026-12-28: "Test
+  it in the ci row (Recommended)". To build, as WS-19, on its own
+  branch:
+  - the copy of the two fixtures becomes one exported function of the
+    tool, which `prepare` calls, with a reads directive that names
+    both files;
+  - the staged names are written once, in the tool, which passes the
+    two paths to the render probe as arguments; the probe reads the
+    paths it is given;
+  - the tool's own test stages into a scratch folder and checks both
+    files, and its existing case checks the arguments.
+
+  Proof: the readiness row; a planted stale path, which the row must
+  fail on; the three smoke rows once, since `prepare` and the probe
+  change. No catalog file and no specification unit: no adopted
+  sentence names the probe's files or its arguments, and the reads
+  directive is the adopted way for code to say what it reads.
+  Why the test and not a directive alone: F-101.
+  Not chosen: sizing a row in `make check` first; leaving it.
+  `make check` therefore stays without a run of the copy.
 
 ## 7. Specification units
 
@@ -6279,6 +6345,7 @@ Checks made, each run before its line was written:
 | WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | DONE 2026-12-28, on `main` since the merge `6a1bcda09`: commit `4cd3a1874` on `rb-authoring-ws16-static-file-answers`, above `6fbf2418a` (G-3, F-79 to F-83, D-63, D-64, section 12) |
 | WS-17 HTTP/2 offer | K-54 | None since AL-15 was adopted on 2026-12-28 (D-69) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `7e0f6cb07` on `rb-authoring-ws17-http2-offer`, above `8f0d08aa6`; the listener meets Core 04 REQ-04-177, and a row placed `fast` tests AC-704. Owner `platform.httpruntime`, outside the builder (F-93 to F-96, D-70, D-71, K-62 to K-64, Q-14, section 12) |
 | WS-18 WebSocket answer over HTTP/2 | K-62 | None: Q-14 was answered on 2026-12-28, and no unit is needed (F-97, D-72) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `85050982b` on `rb-authoring-ws17-http2-offer`, above `7e0f6cb07`; `ws.Accept` answers a request that did not arrive over HTTP/1.x with a plain `400`, before the library; a case in the wrapper's registered test proves it over HTTP/2, and the cases beside it open a WebSocket over HTTP/1.1 as before. Owner `platform.ws`, outside the builder (F-98, D-73, K-65, section 12) |
+| WS-19 Package tool staging test | K-67 | None: K-67 was answered on 2026-12-28, and no unit is needed (F-101, D-76) | Not started. On its own branch at the maintainer's word: the fixture copy as one exported function with a reads directive, the staged paths passed to the render probe as arguments, and a case in the tool's own test that performs the copy. Proved by the row `package_readiness_contract`, a planted stale path and the three smoke rows. Owner `harness.release`, outside the builder |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -6469,7 +6536,7 @@ image's contents, which is the reason to ask.
 | K-64. The threat model has no entry for abuse of HTTP/2 itself. | One connection now carries up to 250 requests at once, as the listener's settings announce (F-89), and HTTP/2 has floods of its own: resets, settings, unfinished header blocks. What bounds them is Go's server at its defaults, neither read nor run here beyond that number. The idle limit closes only a connection with no open request (section 7.16, note 6). | Open: the maintainer's review of the model (D-71). |
 | K-65. The case that proves the WebSocket answer over HTTP/2 runs outside `make check`. | The wrapper's one row is placed `full`, so `make ci` and an owner's slice run it and `make check` does not (F-98). A change to the wrapper or to the WebSocket library that brings the forbidden field back passes `make check`. | Open: the maintainer's call. The row's placement was not changed in WS-18; placing it `fast` is a one-word change to its family file and a regenerated render index. |
 | K-66. The release smokes fail on `main` since WS-8's merge (F-99). | `make release-check` and the three smoke rows stop in the package tool's prepare step, in every session and whatever the change under test. No check or ci run meets it. | Repaired 2026-12-28 by commit `a5c1cbc95` on the branch `rb-authoring-k66-package-tool-deck`, above `3b75c0d26` (D-75): three lines in the tool and the render probe, and the three smoke rows pass on its tree (F-100). Closed 2026-12-28: on `main` by fast-forward the same day (section 12). |
-| K-67. The package tool's prepare step runs only in the release smokes (F-99, F-100). | A path, a file name or a copy that `prepare` gets wrong passes `make check` and `make ci` and stops every release smoke, as K-66 did. Section 9's rule is a search a person runs. | Open: the maintainer's call. One form: the tool's own test, which the row `package_readiness_contract` runs in `ci`, stages the fixtures through the function `prepare` uses, and its operation holds the two fixtures as inputs. That is a harness catalog edit, not sized, and its owning clause of the harness specification is not yet read. |
+| K-67. The package tool's prepare step runs only in the release smokes (F-99, F-100). | A path, a file name or a copy that `prepare` gets wrong passes `make check` and `make ci` and stops every release smoke, as K-66 did. Section 9's rule is a search a person runs. | Answered 2026-12-28 (D-76): the tool's own test performs the copy, in the row every `make ci` runs; no catalog edit is needed (F-101). Open until WS-19 is built. `make check` stays without such a run, by the maintainer's choice. |
 
 ## 11. Considered and not planned
 
@@ -8332,4 +8399,27 @@ lockfile holds 1.18.0.
   and fast-forward main to it"): this one file, Markdown only.
   Next, at the maintainer's word: the decisions that K-67 and K-65
   name; K-58. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, K-67 answered: the tool's own test is to perform the
+  copy.** At the maintainer's word ("K-67: decide whether a run before
+  release should exercise the package tool's prepare step").
+  Read first: the tooling instructions, the tool and its test, the
+  work graph's entries for the readiness operation and a smoke, the
+  planner's handling of reads directives, and the harness
+  specification's clauses on reads directives and on what
+  `release-check` selects.
+  Probed in the worktree by planning and two runs, each on a tree with
+  one probe line that was restored (F-101). The first form of K-67,
+  an operation that holds the fixtures as inputs, is not needed: the
+  readiness unit is never cached, so it has no inputs to hold.
+  Three choices were put: the test in the row every `make ci` runs;
+  sizing a row in `make check` first; leaving it. The maintainer
+  chose the first (D-76).
+  Nothing is built: WS-19 is new and not started.
+  New here: F-101, D-76, WS-19.
+  This record is one commit above `2f2b6a4ac`, at the maintainer's
+  word ("Yes continue the plan", to the steps that named it): this one
+  file, Markdown only.
+  Next: WS-19; then, at the maintainer's word, K-65 and K-58. Q-4
+  stays open.
   Checked with `make lint-markdown`.
