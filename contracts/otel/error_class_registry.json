@@ -16,6 +16,7 @@
         "invalid_blob_create_request",
         "invalid_incident_create",
         "request_body_too_large",
+        "unsupported_media_type",
         "invalid_incident_patch",
         "invalid_incident_lifecycle_request",
         "invalid_rollback_request",

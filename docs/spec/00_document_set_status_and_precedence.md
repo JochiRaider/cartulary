@@ -166,7 +166,7 @@ With `docs/extension-subsystem-nlspec.md` and every companion named by its coord
 | `enterprise_authentication` | `true` | `1` | Enterprise Authentication owner sections in Core 01/Core 04 | `[]` |
 | `import` | `true` | `1` | Import owner sections in Core 01 | `[]` |
 | `incident_portability` | `true` | `1` | Incident Portability owner sections in Core 01 | `[]` |
-| `network_flow_activity` | `true` | `11` | `docs/network-flow-activity-nlspec.md` version `11.4.0` | exactly `import@1` |
+| `network_flow_activity` | `true` | `11` | `docs/network-flow-activity-nlspec.md` version `11.5.0` | exactly `import@1` |
 | `reference_pack` | `true` | `4` | Reference Pack owner sections in Core 01, specialized by the coordinated Reference Pack NLSpec, version `0.7.1` | `[]` |
 | `snapshot_reporting` | `true` | `3` | adopted Reporting and Report Composition owner documents | `[]` |
 

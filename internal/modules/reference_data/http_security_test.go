@@ -125,6 +125,7 @@ func (fixture *familyAdmissionFixture) serve(t *testing.T, method, target string
 	t.Helper()
 	body := &admissionBodyProbe{}
 	r := httptest.NewRequest(method, target, body)
+	r.Header.Set("Content-Type", "application/json")
 	if cookie {
 		r.AddCookie(&http.Cookie{Name: authn.SessionCookieName, Value: "fixture-session"})
 		if csrf {

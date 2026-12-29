@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
+	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/gen/openapioperations"
 	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
@@ -67,6 +69,13 @@ func validJSONBodyFailureClass(class JSONBodyFailureClass) bool {
 // malformed-body response; error.code and reason_code carry its meaning.
 const malformedJSONBodyMessage = "request body must be one JSON object"
 
+// A request without the JSON media type is answered with this status, code and
+// message, and with empty details (Core 01 REQ-01-724).
+const (
+	unsupportedMediaTypeCode    = "unsupported_media_type"
+	unsupportedMediaTypeMessage = "request body must be sent as application/json"
+)
+
 // A body over its operation's byte bound is answered with this status, code
 // and message, and with the bound as the only detail (Core 01 REQ-01-716).
 const (
@@ -99,12 +108,16 @@ func holdJSONBody(r *http.Request, metadata OperationMetadata) *http.Request {
 }
 
 // AdmitJSONBody admits the request body of the bound operation that declares a
-// JSON body (Core 01 REQ-01-715 and REQ-01-716): exactly one duplicate-free
-// JSON object with no trailing data, within the declared byte bound; an
-// operation that declares EmptyBodyObject admits an empty or whitespace-only
-// body as {}. It returns the object's members as raw JSON for the owner's own
-// member admission, or the answer for the failure, which the handler writes
-// without any further effect.
+// JSON body (Core 01 REQ-01-715, REQ-01-716 and REQ-01-724): exactly one
+// duplicate-free JSON object with no trailing data, sent as application/json,
+// within the declared byte bound; an operation that declares EmptyBodyObject
+// admits an empty or whitespace-only body as {}. It returns the object's
+// members as raw JSON for the owner's own member admission, or the answer for
+// the failure, which the handler writes without any further effect.
+//
+// The media type is decided first and from the header alone. An operation that
+// declares EmptyBodyObject needs none when the request sends no body byte,
+// which takes at most one byte to tell.
 //
 // A body over the bound is refused before any of it is parsed: from the
 // request's declared length alone when that exceeds the bound, and otherwise
@@ -123,6 +136,12 @@ func AdmitJSONBody(r *http.Request) (map[string]json.RawMessage, *APIError) {
 		return nil, InternalAPIError(nil)
 	}
 	declaration := *metadata.JSONBody
+	if !sentAsJSON(r.Header) {
+		if declaration.EmptyBodyObject && r.ContentLength <= 0 && holdsNoByte(body) {
+			return map[string]json.RawMessage{}, nil
+		}
+		return nil, unsupportedMediaType()
+	}
 	if r.ContentLength > declaration.MaxBytes {
 		return nil, overBoundJSONBody(declaration.MaxBytes)
 	}
@@ -145,6 +164,42 @@ func AdmitJSONBody(r *http.Request) (map[string]json.RawMessage, *APIError) {
 		return nil, malformedJSONBody(declaration, jsonBodyFailureClass(err))
 	}
 	return members, nil
+}
+
+// sentAsJSON reports whether header holds exactly one Content-Type line and it
+// names the JSON media type.
+func sentAsJSON(header http.Header) bool {
+	lines := header.Values("Content-Type")
+	return len(lines) == 1 && isJSONMediaType(lines[0])
+}
+
+// isJSONMediaType reports whether a Content-Type value is application/json, in
+// any letter case, with no parameter or with charset=utf-8 alone. It is the one
+// rule for a JSON request body (Core 01 REQ-01-724) and for the metadata part
+// of a multipart one (REQ-01-550).
+func isJSONMediaType(value string) bool {
+	mediaType, params, err := mime.ParseMediaType(value)
+	if err != nil || mediaType != "application/json" {
+		return false
+	}
+	return len(params) == 0 || len(params) == 1 && strings.EqualFold(params["charset"], "utf-8")
+}
+
+// holdsNoByte reports whether body ends before its first byte.
+func holdsNoByte(body io.Reader) bool {
+	_, err := io.ReadFull(body, make([]byte, 1))
+	return errors.Is(err, io.EOF)
+}
+
+// unsupportedMediaType is every operation's answer to a request without the
+// JSON media type.
+func unsupportedMediaType() *APIError {
+	return &APIError{
+		Status:  http.StatusUnsupportedMediaType,
+		Code:    unsupportedMediaTypeCode,
+		Message: unsupportedMediaTypeMessage,
+		Details: map[string]any{},
+	}
 }
 
 // jsonBodyFailureClass classifies a strictjson failure. strictjson reads the
@@ -202,10 +257,11 @@ func jsonBodyDetails(static map[string]string, nulls []string, reason string) ma
 
 // validateJSONBody checks a declaration against its operation's declared error
 // codes and its own shape: it has a byte bound, and an operation whose codes
-// Core 01 REQ-01-702 governs declares the malformed-body code at 400 and the
-// over-bound code at 413. An operation whose owner registry governs its codes
-// had its malformed-body code checked against that registry when its catalog
-// was generated; the over-bound code is the platform's, not that registry's.
+// Core 01 REQ-01-702 governs declares the malformed-body code at 400, the
+// over-bound code at 413 and the media type code at 415. An operation whose
+// owner registry governs its codes had its malformed-body code checked against
+// that registry when its catalog was generated; the other two codes are the
+// platform's, not that registry's.
 func validateJSONBody(operationID string, declared OperationMetadata, body *JSONBodyDeclaration) error {
 	governed := declared.GovernedByDeclaredErrorCodes()
 	if body.ErrorCode == "" || governed && !declared.DeclaresErrorCode(http.StatusBadRequest, body.ErrorCode) {
@@ -216,6 +272,9 @@ func validateJSONBody(operationID string, declared OperationMetadata, body *JSON
 	}
 	if governed && !declared.DeclaresErrorCode(http.StatusRequestEntityTooLarge, overBoundJSONBodyCode) {
 		return fmt.Errorf("generated operation %q declares a JSON body without %s at 413", operationID, overBoundJSONBodyCode)
+	}
+	if governed && !declared.DeclaresErrorCode(http.StatusUnsupportedMediaType, unsupportedMediaTypeCode) {
+		return fmt.Errorf("generated operation %q declares a JSON body without %s at 415", operationID, unsupportedMediaTypeCode)
 	}
 	for index, member := range body.NullDetails {
 		_, static := body.Details[member]

@@ -4424,6 +4424,27 @@ operation's size limit.
 Profiles: base
 Verified by: AC-673
 
+**REQ-01-724**
+Every public operation whose request body is declared as JSON MUST
+require the media type `application/json` and MUST decide it from the
+`Content-Type` header alone, without parsing the body. The header occurs
+once. Its media type is compared without regard to letter case, and it
+carries either no parameter or the one parameter `charset` with the
+value `utf-8`, in any letter case. A request whose header is absent,
+repeated or cannot be parsed, names another media type or carries
+another parameter MUST fail with `415`, `error.code =
+unsupported_media_type` and empty `error.details`. The failure takes the
+place of body admission under REQ-01-715: it precedes the byte bound of
+REQ-01-716 and every malformed-body failure class, stays where that
+admission is relative to session, CSRF, path-parameter and role
+admission, and has the same absence of effects. An operation that admits
+an empty body applies the check only when the body holds at least one
+byte; every other operation applies it to an empty body too. The
+`metadata` part of a multipart operation stays under §17.1.1, and an
+operation whose request body is not JSON is unaffected.
+Profiles: base
+Verified by: AC-706
+
 ##### 3.3.6.1 Canonical public error-code registry
 
 **REQ-01-234**
@@ -4442,6 +4463,7 @@ Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-
 | `invalid_blob_create_request` | `400` | `false` | A blob-slot create request is malformed, omits required members, violates create-time field validation, attempts to set server-managed state, or includes an unknown top-level member. |  |  |  |
 | `blob_create_rejected` | `413` | `false` | A blob-slot create request is structurally valid but exceeds the configured declared-size ceiling for `POST /api/v1/object-blobs`. `error.details.reason_code` MUST use the `blob_create_rejected` registry in §3.3.6.2. |  |  |  |
 | `request_body_too_large` | `413` | `false` | A request body exceeds its byte ceiling. For a JSON request body, the bound of REQ-01-716 applies and details contain only `limit_bytes`; for an object upload, the contracted `byte_size` applies and details are those of REQ-01-246. | REQ-01-166b, REQ-01-246, REQ-01-716 | base | AC-015..AC-016, AC-102..AC-103, AC-128, AC-154..AC-155, AC-170..AC-175, AC-178, AC-211..AC-214, AC-219..AC-220, AC-418, AC-421, AC-543, AC-610, AC-673 |
+| `unsupported_media_type` | `415` | `false` | An operation that declares a JSON request body received a request whose `Content-Type` is absent, is repeated or is not `application/json` as REQ-01-724 admits it. `error.details` is empty. | REQ-01-724 | base | AC-706 |
 | `invalid_incident_create` | `400` | `false` | An incident-create request is malformed, omits required members, includes an unknown top-level member, violates create-time field validation, attempts to set server-managed state, or includes a rejected collaborator-seeding payload. |  |  |  |
 | `invalid_incident_patch` | `400` | `false` | An incident-metadata patch request is malformed, omits or malforms required `base_incident_version`, violates mutable-field validation, attempts to mutate an immutable or server-managed incident field, or includes unknown top-level members. |  |  |  |
 | `invalid_incident_lifecycle_request` | `400` | `false` | An incident lifecycle action request is malformed, omits a required member, supplies `null` for a required member, violates required reason validation, includes unknown top-level members, or malforms `base_incident_version` or `client_txn_id`. | REQ-01-586 | base | AC-418, AC-421 |
@@ -4758,7 +4780,6 @@ Lifecycle guard identifiers carried in `illegal_transition` `error.details.viola
 | `reason_code` | Canonical meaning |
 | --- | --- |
 | `request_not_object` | The request body is not exactly one duplicate-free JSON object (REQ-01-715). |
-| `invalid_content_type` | The request's `Content-Type` is not `application/json`. |
 | `missing_required_field` | A required member is absent. |
 | `field_not_nullable` | A member that does not admit `null` is `null`. |
 | `unknown_field` | The request holds a member that its contract does not declare. |
@@ -14774,10 +14795,12 @@ The incident-bundle route family's own error codes are exactly
 `incident_bundle_import_rejected`. Its routes also return shared platform codes
 under the requirements that own them: the authentication, admission and
 `internal_error` codes of every route, `client_txn_conflict` for a reused
-`client_txn_id` with a different normalized request, `invalid_pagination_request`
-on the two singleton reads under REQ-01-240, and `request_body_too_large` for an
-export request body past its Table 3.3.6-C bound under REQ-01-716. They return
-no other route family's own code.
+`client_txn_id` with a different normalized request,
+`invalid_pagination_request` on the two singleton reads under REQ-01-240,
+`unsupported_media_type` for an export request without the JSON media type
+under REQ-01-724, and `request_body_too_large` for an export request body past
+its Table 3.3.6-C bound under REQ-01-716. They return no other route family's
+own code.
 `extension_capability_not_supported` MUST use status `409`, `retryable=false`,
 and exact `details={"profile_id":"incident_portability"}`. It applies to every
 structurally valid nonempty request or manifest `required_capabilities[]` and

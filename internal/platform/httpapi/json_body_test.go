@@ -11,14 +11,16 @@ import (
 )
 
 // TestAdmitJSONBody covers platform JSON request-body admission (Core 01
-// REQ-01-715 and REQ-01-716) through a bound operation: a declared body admits
-// exactly one duplicate-free JSON object within its byte bound; every
-// malformed class receives the operation's declared malformed-body code, the
-// reason it declares for that failure class and its static details, with no
-// effect; a body over the bound receives 413 request_body_too_large with the
-// bound as its only detail, before any malformed class and from no more than
-// the bound plus one bytes; and an operation that declares no JSON body cannot
-// admit one.
+// REQ-01-715, REQ-01-716 and REQ-01-724) through a bound operation: a declared
+// body admits exactly one duplicate-free JSON object within its byte bound;
+// every malformed class receives the operation's declared malformed-body code,
+// the reason it declares for that failure class and its static details, with
+// no effect; a body over the bound receives 413 request_body_too_large with
+// the bound as its only detail, before any malformed class and from no more
+// than the bound plus one bytes; a request without the JSON media type
+// receives 415 unsupported_media_type with empty details, before the bound and
+// without a byte of its body read; and an operation that declares no JSON body
+// cannot admit one.
 func TestAdmitJSONBody(t *testing.T) {
 	declared := &JSONBodyDeclaration{ErrorCode: "invalid_fixture_request", ReasonCode: "request_not_object", MaxBytes: 4096}
 	operations := []ContractOperation{
@@ -56,8 +58,23 @@ func TestAdmitJSONBody(t *testing.T) {
 	serve := func(path string, body string) *httptest.ResponseRecorder {
 		admitted = nil
 		recorder := httptest.NewRecorder()
-		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+		handler.ServeHTTP(recorder, jsonFixtureRequest(path, strings.NewReader(body)))
 		return recorder
+	}
+	// send serves a body through a reader that counts what admission takes
+	// from it, with the given declared length (-1 is unknown) and, when any
+	// is given, those Content-Type lines in place of the JSON one.
+	send := func(path string, body io.Reader, contentLength int64, mediaTypes ...string) (*httptest.ResponseRecorder, *countingReader) {
+		admitted = nil
+		counted := &countingReader{reader: body}
+		request := jsonFixtureRequest(path, counted)
+		request.ContentLength = contentLength
+		if len(mediaTypes) > 0 {
+			request.Header["Content-Type"] = mediaTypes
+		}
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		return recorder, counted
 	}
 
 	t.Run("one object admits its members", func(t *testing.T) {
@@ -123,7 +140,7 @@ func TestAdmitJSONBody(t *testing.T) {
 		}
 		readHandler := withRequestID(readRegistry.Handler(readMux), nil)
 		for _, path := range []string{"/api/v1/fixtures/read", "/api/v1/fixtures/read-undeclared"} {
-			readHandler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"a": 1}`)))
+			readHandler.ServeHTTP(httptest.NewRecorder(), jsonFixtureRequest(path, strings.NewReader(`{"a": 1}`)))
 		}
 		if len(reads["readFixture"]) != 0 || !reflect.DeepEqual(members, map[string]json.RawMessage{"a": json.RawMessage(`1`)}) {
 			t.Fatalf("declared operation: handler read %q, admission gave %q", reads["readFixture"], members)
@@ -174,17 +191,6 @@ func TestAdmitJSONBody(t *testing.T) {
 				requireOverBound(t, serve("/api/v1/fixtures/classed", body), 64)
 			})
 		}
-		// send serves a body through a reader that counts what admission
-		// takes from it, with the given declared length (-1 is unknown).
-		send := func(path string, body io.Reader, contentLength int64) (*httptest.ResponseRecorder, *countingReader) {
-			admitted = nil
-			counted := &countingReader{reader: body}
-			request := httptest.NewRequest(http.MethodPost, path, counted)
-			request.ContentLength = contentLength
-			recorder := httptest.NewRecorder()
-			handler.ServeHTTP(recorder, request)
-			return recorder, counted
-		}
 		t.Run("a declared length over the bound is refused unread", func(t *testing.T) {
 			recorder, counted := send("/api/v1/fixtures/bounded", strings.NewReader(`{"a":"123456789"}`), 17)
 			requireOverBound(t, recorder, 16)
@@ -221,6 +227,87 @@ func TestAdmitJSONBody(t *testing.T) {
 			recorder, counted := send("/api/v1/fixtures/bounded", strings.NewReader(`{"a":"12345678"}`), -1)
 			if recorder.Code != http.StatusOK || len(admitted) != 1 || counted.read != 16 {
 				t.Fatalf("status = %d, admissions = %d, read = %d: %s", recorder.Code, len(admitted), counted.read, recorder.Body)
+			}
+		})
+	})
+	t.Run("media type", func(t *testing.T) {
+		const valid = `{"a":1}`
+		for _, mediaType := range []string{
+			"application/json", "Application/JSON", "application/json;", "application/json; charset=utf-8",
+			"application/json;Charset=UTF-8", `application/json; charset="utf-8"`,
+		} {
+			t.Run("admits "+mediaType, func(t *testing.T) {
+				if recorder, _ := send("/api/v1/fixtures", strings.NewReader(valid), int64(len(valid)), mediaType); recorder.Code != http.StatusOK || len(admitted) != 1 {
+					t.Fatalf("status = %d, admissions = %d: %s", recorder.Code, len(admitted), recorder.Body)
+				}
+			})
+		}
+		refused := map[string][]string{
+			"absent":                         nil,
+			"empty":                          {""},
+			"repeated":                       {"application/json", "application/json"},
+			"repeated with another type":     {"application/json", "text/plain"},
+			"two types in one line":          {"application/json, application/json"},
+			"unparseable":                    {"application/json; charset"},
+			"another type":                   {"text/plain"},
+			"another JSON type":              {"application/problem+json"},
+			"a form":                         {"application/x-www-form-urlencoded"},
+			"another charset":                {"application/json; charset=iso-8859-1"},
+			"another parameter":              {"application/json; profile=fixture"},
+			"another parameter with charset": {"application/json; charset=utf-8; profile=fixture"},
+		}
+		// Each body would be admitted or be refused by a later check, and
+		// none is read.
+		bodies := map[string]struct {
+			path, body string
+		}{
+			"a valid body":              {"/api/v1/fixtures", valid},
+			"an empty body":             {"/api/v1/fixtures", ``},
+			"a malformed body":          {"/api/v1/fixtures/classed", `{"a": 1, "a": 2}`},
+			"a body over the bound":     {"/api/v1/fixtures/bounded", `{"a":"123456789"}`},
+			"a view query with a body":  {"/api/v1/fixtures/query", valid},
+			"a view query over a bound": {"/api/v1/fixtures/query", `{"a":"` + strings.Repeat("x", 4096) + `"}`},
+		}
+		for name, mediaTypes := range refused {
+			for label, target := range bodies {
+				t.Run(name+" with "+label, func(t *testing.T) {
+					body := &countingReader{reader: strings.NewReader(target.body)}
+					admitted = nil
+					request := httptest.NewRequest(http.MethodPost, target.path, body)
+					request.ContentLength = int64(len(target.body))
+					request.Header["Content-Type"] = mediaTypes
+					recorder := httptest.NewRecorder()
+					handler.ServeHTTP(recorder, request)
+					requireUnsupportedMediaType(t, recorder)
+					if len(admitted) != 0 || body.read != 0 {
+						t.Fatalf("admissions = %q after %d body bytes read, want none", admitted, body.read)
+					}
+				})
+			}
+		}
+		// A view query without one body byte needs no media type; the first
+		// byte, even whitespace, makes the header required.
+		withoutHeader := func(body string, contentLength int64) (*httptest.ResponseRecorder, *countingReader) {
+			admitted = nil
+			counted := &countingReader{reader: strings.NewReader(body)}
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/fixtures/query", counted)
+			request.ContentLength = contentLength
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, request)
+			return recorder, counted
+		}
+		for name, contentLength := range map[string]int64{"declared": 0, "undeclared": -1} {
+			t.Run("a view query without a body, length "+name, func(t *testing.T) {
+				if recorder, _ := withoutHeader("", contentLength); recorder.Code != http.StatusOK || len(admitted) != 1 || len(admitted[0]) != 0 {
+					t.Fatalf("status = %d, admissions = %q: %s", recorder.Code, admitted, recorder.Body)
+				}
+			})
+		}
+		t.Run("a view query with whitespace, length undeclared", func(t *testing.T) {
+			recorder, counted := withoutHeader("  ", -1)
+			requireUnsupportedMediaType(t, recorder)
+			if len(admitted) != 0 || counted.read > 1 {
+				t.Fatalf("admissions = %q after %d body bytes read, want none and at most 1", admitted, counted.read)
 			}
 		})
 	})
@@ -307,7 +394,24 @@ func TestAdmitJSONBody(t *testing.T) {
 		if err := validateContractOperation(undeclared); err != nil {
 			t.Errorf("an owner-registry operation without a 413 declaration: validate = %v", err)
 		}
+		// The same holds for the media type answer.
+		undeclared = fixtureBodyOperation("admitFixture", "/api/v1/fixtures", &JSONBodyDeclaration{ErrorCode: "invalid_fixture_request", MaxBytes: 8})
+		delete(undeclared.ErrorCodes, http.StatusUnsupportedMediaType)
+		if err := validateContractOperation(undeclared); err == nil || !strings.Contains(err.Error(), "without unsupported_media_type at 415") {
+			t.Errorf("validate = %v, want the missing 415 declaration", err)
+		}
+		undeclared.ErrorCodeRegistry = "fixture_errors"
+		if err := validateContractOperation(undeclared); err != nil {
+			t.Errorf("an owner-registry operation without a 415 declaration: validate = %v", err)
+		}
 	})
+}
+
+// jsonFixtureRequest is a POST of body with the JSON media type.
+func jsonFixtureRequest(path string, body io.Reader) *http.Request {
+	request := httptest.NewRequest(http.MethodPost, path, body)
+	request.Header.Set("Content-Type", "application/json")
+	return request
 }
 
 func fixtureBodyOperation(operationID string, path string, body *JSONBodyDeclaration) ContractOperation {
@@ -320,8 +424,19 @@ func fixtureBodyOperation(operationID string, path string, body *JSONBodyDeclara
 		Availability:    BaseOperationAvailability,
 		StateChanging:   true,
 		SuccessStatuses: []int{http.StatusOK},
-		ErrorCodes:      map[int][]string{http.StatusBadRequest: {"invalid_fixture_request"}, http.StatusConflict: {"fixture_conflict"}, http.StatusRequestEntityTooLarge: {"request_body_too_large"}},
+		ErrorCodes:      map[int][]string{http.StatusBadRequest: {"invalid_fixture_request"}, http.StatusConflict: {"fixture_conflict"}, http.StatusRequestEntityTooLarge: {"request_body_too_large"}, http.StatusUnsupportedMediaType: {"unsupported_media_type"}},
 		JSONBody:        body,
+	}
+}
+
+func requireUnsupportedMediaType(t *testing.T, recorder *httptest.ResponseRecorder) {
+	t.Helper()
+	var envelope ErrorEnvelope
+	if err := json.Unmarshal(recorder.Body.Bytes(), &envelope); err != nil || recorder.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("status = %d, decode = %v: %s", recorder.Code, err, recorder.Body)
+	}
+	if envelope.Error.Code != "unsupported_media_type" || envelope.Error.Status != http.StatusUnsupportedMediaType || envelope.Error.Retryable || len(envelope.Error.Details) != 0 {
+		t.Fatalf("envelope = %#v, want 415 unsupported_media_type with empty details", envelope.Error)
 	}
 }
 

@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"mime"
 	"net/http"
 	"reflect"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -206,10 +204,6 @@ func (s *service) handleCreateObservation(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	if apiErr := requireJSON(r); apiErr != nil {
-		writeAPIError(w, r, apiErr)
-		return
-	}
 	members, apiErr := platformhttpapi.AdmitJSONBody(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
@@ -262,10 +256,6 @@ func (s *service) handleObservationAction(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if _, apiErr := requireIncidentAdmission(r.Context(), s.incidents, observation.IncidentID, principal.User.ID, admission.RolesEditorReviewerAdmin, "editor|reviewer|admin", observationNotFoundError); apiErr != nil {
-		writeAPIError(w, r, apiErr)
-		return
-	}
-	if apiErr := requireJSON(r); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
@@ -354,10 +344,6 @@ func (s *service) handleAppendLifecycle(w http.ResponseWriter, r *http.Request) 
 	}
 	envelope, apiErr := s.admitMutationTarget(r.Context(), principal.User.ID, indicatorID, indicatorNotFoundError)
 	if apiErr != nil {
-		writeAPIError(w, r, apiErr)
-		return
-	}
-	if apiErr := requireJSON(r); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
@@ -450,14 +436,6 @@ func (s *service) writeMutation(w http.ResponseWriter, r *http.Request, principa
 
 func (s *service) slide(ctx context.Context, principal *httpauth.Principal) error {
 	return httpauth.SlideSessionIfNeeded(ctx, s.sessions, principal, s.now)
-}
-
-func requireJSON(r *http.Request) *platformhttpapi.APIError {
-	mediaType, _, err := mime.ParseMediaType(strings.TrimSpace(r.Header.Get("Content-Type")))
-	if err != nil || !strings.EqualFold(mediaType, "application/json") {
-		return platformhttpapi.InvalidMutationPayload("", mutationreason.InvalidContentType)
-	}
-	return nil
 }
 
 func writeAPIError(w http.ResponseWriter, r *http.Request, apiErr *platformhttpapi.APIError) {

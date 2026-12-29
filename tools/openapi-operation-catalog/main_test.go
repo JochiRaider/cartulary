@@ -120,9 +120,10 @@ func TestPathParameterProjection(t *testing.T) {
 // operation without one projects nil, and an incomplete or inconsistent
 // declaration fails generation. A declaration without a Table 3.3.6-C bound,
 // one that names its own over-bound answer, and a JSON body whose operation
-// declares no 413 request_body_too_large are among the failures.
+// declares no 413 request_body_too_large or no 415 unsupported_media_type are
+// among the failures.
 func TestRequestBodyProjection(t *testing.T) {
-	errorCodes := map[int][]string{400: {"invalid_rollback_request"}, 409: {"thing_rejected"}, 413: {"request_body_too_large"}}
+	errorCodes := map[int][]string{400: {"invalid_rollback_request"}, 409: {"thing_rejected"}, 413: {"request_body_too_large"}, 415: {"unsupported_media_type"}}
 	withDeclaration := func(declaration any) map[string]any {
 		return map[string]any{"requestBody": map[string]any{
 			"required":              true,
@@ -213,9 +214,13 @@ func TestRequestBodyProjection(t *testing.T) {
 			t.Errorf("%s: error = %v, want substring %q", tc.name, err, tc.wantError)
 		}
 	}
-	withoutOverBoundResponse := map[int][]string{400: errorCodes[400], 413: {"thing_rejected"}}
+	withoutOverBoundResponse := map[int][]string{400: errorCodes[400], 413: {"thing_rejected"}, 415: errorCodes[415]}
 	if _, err := projectRequestBody(with("strict_unicode", true), withoutOverBoundResponse); err == nil || !strings.Contains(err.Error(), "requires a 413 response that declares request_body_too_large") {
 		t.Errorf("no 413 request_body_too_large: error = %v", err)
+	}
+	withoutMediaTypeResponse := map[int][]string{400: errorCodes[400], 413: errorCodes[413], 415: {"thing_rejected"}}
+	if _, err := projectRequestBody(with("strict_unicode", true), withoutMediaTypeResponse); err == nil || !strings.Contains(err.Error(), "requires a 415 response that declares unsupported_media_type") {
+		t.Errorf("no 415 unsupported_media_type: error = %v", err)
 	}
 	generated, err := render(catalogMetadata{DocumentVersion: "2.0.0", SHA256: "fixture"}, []operation{{OperationID: "rollbackThing", Method: "POST", RequestBody: want}, {OperationID: "createThing", Method: "POST", RequestBody: wantFull}, {OperationID: "readThing", Method: "GET"}})
 	if err != nil {

@@ -4552,6 +4552,8 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-673**: For each public operation with a JSON request body, a body one byte longer than the operation's Core 01 REQ-01-716 bound fails with `413`, `error.code = request_body_too_large` and `error.details.limit_bytes` equal to the bound, whether or not the request declares its length, and leaves no mutation, projection, history, idempotency, lock or collaboration effect; a valid body padded with whitespace to exactly the bound is not refused for its size.
   - Claim: `base`
+- **AC-706**: For each public operation with a JSON request body, a request under an absent, repeated or unparseable `Content-Type`, under a media type other than `application/json`, or with a parameter other than `charset=utf-8` fails with `415` and `error.code='unsupported_media_type'` with empty details, before the body is parsed and before any idempotency lookup, and leaves no mutation, projection, history, idempotency, lock or collaboration effect; `Application/JSON` and `application/json; charset=UTF-8` are admitted; and a view query whose body is empty is admitted without the header.
+  - Claim: `base`
 
 ### 9.11 Incident Portability Extension Profile criteria
 

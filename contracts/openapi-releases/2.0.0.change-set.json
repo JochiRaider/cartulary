@@ -2686,10 +2686,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "cd1913fbde72205eaf7e6c4dbff72e6da6ff59149a9db32213d9c3626791852d",
+      "fingerprint": "65b3ed326dcf764d0910b5fc1cd1dc0c867417912c2e74a55399388ed4c6f43c",
       "classification": "additive",
       "owner_id": "module.indicators",
-      "rationale": "Add the Indicator observation dismiss operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): dismissIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Add the Indicator observation dismiss operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): dismissIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "bdfb244b6edb89fc04e6acfafb1b091f3e92b159c5003df151aab84a4557a700",
@@ -2704,10 +2704,10 @@
       "rationale": "Account explicitly for dismissIndicatorObservation (POST /api/v1/indicator-observations/{observation_id}/dismiss) declaring x-cartulary-state-changing=true under Core 01. The existing structural addition remains separately reviewed; mutation semantics are independent of HTTP method and cookie-CSRF requirements."
     },
     {
-      "fingerprint": "22c7b2e04962b7086268be65e3673e70937693eda84d68e41771baee724ddb29",
+      "fingerprint": "bb0693606f3cdbbb913dcc751f02394ca98a2fe41958d885117769c39b48427d",
       "classification": "additive",
       "owner_id": "module.indicators",
-      "rationale": "Add the Indicator observation resolve operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. Its 404 declares only the codes it can emit (incident_not_found, indicator_observation_not_found, resolved_indicator_not_found) instead of the shared Indicator not-found response (REQ-01-702). S-1101 (REQ-01-702): resolveIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): resolveIndicatorObservation's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_observation_not_found, identical to a missing observation (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Add the Indicator observation resolve operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. Its 404 declares only the codes it can emit (incident_not_found, indicator_observation_not_found, resolved_indicator_not_found) instead of the shared Indicator not-found response (REQ-01-702). S-1101 (REQ-01-702): resolveIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): resolveIndicatorObservation's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_observation_not_found, identical to a missing observation (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "ae9c78edc04c2e2f0dcdbf9602f463d869cf6ca5cc5eca0fb0491c98fa70277e",
@@ -2722,10 +2722,10 @@
       "rationale": "Account explicitly for resolveIndicatorObservation (POST /api/v1/indicator-observations/{observation_id}/resolve) declaring x-cartulary-state-changing=true under Core 01. The existing structural addition remains separately reviewed; mutation semantics are independent of HTTP method and cookie-CSRF requirements."
     },
     {
-      "fingerprint": "eea23a9b8a0e38837c79ce0353216e5e4840de23e88e3985a9b6c5d1cc19d18e",
+      "fingerprint": "f6461d05292501862de4e7f9e6ce5e0dc6f4e4309f5de792978e026f840e3f8e",
       "classification": "additive",
       "owner_id": "module.indicators",
-      "rationale": "Add the Indicator observation restore operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): restoreIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Add the Indicator observation restore operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): restoreIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "b8bb9e4eb9db2c9688608f701b76c2cece544e4630580eb4a56e42e7675fa109",
@@ -3970,10 +3970,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
-      "fingerprint": "1c0eb8c429c8d5139f352859cd9f23d95711d289f6604977d175056ffd3262bc",
+      "fingerprint": "cc18d649738761b6969015d4788d88972eecf5c6b3ceaa73527456991706667a",
       "classification": "additive",
       "owner_id": "module.imports",
-      "rationale": "Add the operator-region creation operation without changing an existing route. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): createImportUnitRegion 400 also declares invalid_pagination_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240). createImportUnitRegion 403 also declares authorization_denied, which its handler emits: authorization_denied when a visible caller lacks the required role. createImportUnitRegion 409 also declares import_state_conflict, incident_closed, which its handler emits: import_state_conflict when the import session or unit is not in a state that admits the action (REQ-01-475); incident_closed when the incident is closed (REQ-01-590, REQ-01-591). createImportUnitRegion 413 also declares import_source_rejected, which its handler emits: import_source_rejected when re-indexing the stored source exceeds the configured archive limits (REQ-01-475). S-1075 (REQ-01-704): createImportUnitRegion 404 declares import_session_not_found, which its handler emits when the import session is absent and, identically, when the caller cannot see its incident, decided before the session, base unit, idempotency replay or request body is classified; and import_unit_not_found, which it emits when a visible session has no such base unit (REQ-01-475). It declares no incident_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): createImportUnitRegion declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Add the operator-region creation operation without changing an existing route. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): createImportUnitRegion 400 also declares invalid_pagination_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240). createImportUnitRegion 403 also declares authorization_denied, which its handler emits: authorization_denied when a visible caller lacks the required role. createImportUnitRegion 409 also declares import_state_conflict, incident_closed, which its handler emits: import_state_conflict when the import session or unit is not in a state that admits the action (REQ-01-475); incident_closed when the incident is closed (REQ-01-590, REQ-01-591). createImportUnitRegion 413 also declares import_source_rejected, which its handler emits: import_source_rejected when re-indexing the stored source exceeds the configured archive limits (REQ-01-475). S-1075 (REQ-01-704): createImportUnitRegion 404 declares import_session_not_found, which its handler emits when the import session is absent and, identically, when the caller cannot see its incident, decided before the session, base unit, idempotency replay or request body is classified; and import_unit_not_found, which it emits when a visible session has no such base unit (REQ-01-475). It declares no incident_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): createImportUnitRegion declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "23ee322cc55e96d45f9508e9e8a1b9463b9290ea9c7874270f2747fa717b621b",
@@ -4120,10 +4120,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1069 (REQ-01-702): skipImportUnit 409 also declares client_txn_conflict, import_state_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request; import_state_conflict when the import session or unit is not in a state that admits the action (REQ-01-475)."
     },
     {
-      "fingerprint": "b51a53d331f5b84f3a724e04acbce096db817c7584fb28aba3dbfc5f91207f6a",
+      "fingerprint": "3732746f5e4e544984e5e55ee729090cf763d6db2e83e24f787f2b5fc10f6924",
       "classification": "additive",
       "owner_id": "module.imports",
-      "rationale": "Publish target-owned header inspection without a mapping candidate under the adopted target-neutral CSV source admission contract. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): inspectImportUnitExtensionSource 400 also declares invalid_pagination_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240). S-1075 (REQ-01-704): inspectImportUnitExtensionSource 404 declares import_session_not_found, which its handler emits when the import session is absent and, identically, when the caller cannot see its incident, decided before the session, unit or request body is classified; and import_unit_not_found, which it emits when a visible session has no such unit (REQ-01-475). S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): inspectImportUnitExtensionSource declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Publish target-owned header inspection without a mapping candidate under the adopted target-neutral CSV source admission contract. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): inspectImportUnitExtensionSource 400 also declares invalid_pagination_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240). S-1075 (REQ-01-704): inspectImportUnitExtensionSource 404 declares import_session_not_found, which its handler emits when the import session is absent and, identically, when the caller cannot see its incident, decided before the session, unit or request body is classified; and import_unit_not_found, which it emits when a visible session has no such unit (REQ-01-475). S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): inspectImportUnitExtensionSource declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "2b98f7b76310eb0c7cfea074fad06749401cb32c4504b5e1f199c57799b5edcf",
@@ -4210,10 +4210,10 @@
       "rationale": "REQ-01-685: publish incident-scoped immutable committed-source metadata and streamed original bytes, restricted to the existing mapping-approval role; no workflow capability or mutation is exposed. S-1069 (REQ-01-702): getCommittedImportSourceContent 404 also declares committed_source_not_found, which its handler emits: committed_source_not_found when the committed source is absent (REQ-01-685). S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): getCommittedImportSourceContent declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): getCommittedImportSourceContent's 400 no longer declares invalid_import_request. Only the pre-admission path parse that S-1092 removed emitted it; a malformed identifier now receives the declared not-found (REQ-01-707), and the route emits only invalid_pagination_request at 400."
     },
     {
-      "fingerprint": "e0441d17fd634e023994dc14eb73cef459178057b47ab600bcdbbb8de59178d6",
+      "fingerprint": "56fff9432dfddce87a7324e1d3ae78ce849d9e90f69ccf6be1579cc42a7c3adb",
       "classification": "additive",
       "owner_id": "module.evidence",
-      "rationale": "Add the Core 01 REQ-01-328a incident-member metadata query with ordinary session and CSRF admission, no handle issuance and no product mutation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): queryEvidenceMetadata declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Add the Core 01 REQ-01-328a incident-member metadata query with ordinary session and CSRF admission, no handle issuance and no product mutation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): queryEvidenceMetadata declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "dca0a3428bf31e1c53d77563b2fe149fa27cd24a379e8e6821205b0848fba3d0",
@@ -4564,10 +4564,10 @@
       "rationale": "Declare the error codes this response can emit (REQ-01-702). S-1069 (REQ-01-702): pasteWorkbookClipboard 409 also declares entity_match_conflict, illegal_transition, incident_closed, row_version_conflict, which its handler emits: entity_match_conflict when submitted Host or Identity identifiers match active claims on more than one record (REQ-02-270); illegal_transition when the record lifecycle does not admit the action; incident_closed when the incident is closed (REQ-01-590, REQ-01-591); row_version_conflict when the base row version is stale. Core 02 REQ-02-277 (G-14): it also declares reversible_change_set_limit_exceeded, which the route answers when the request would commit a reversible change set above the safety ceiling; nothing is committed."
     },
     {
-      "fingerprint": "9e4da43436ee6d9ba5ca756b8cd8e044603658caf531ca3992c6e189e6ffd669",
+      "fingerprint": "07a97f18ea2ae44f30b90f0d85dfb90cd0c9cca31121d87931ba15be0a199314",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Adopted bounded locator: read-only standardized view location, disjoint non-disclosing outcomes and ordinary query cursors; source write contracts are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): locateWorkbookViewRecord 400 also declares invalid_view_query, which its handler emits: invalid_view_query when the locate query is invalid for the view. locateWorkbookViewRecord 404 also declares incident_not_found, which its handler emits: incident_not_found when the incident is missing or the caller is not a member, which is concealed as not found. S-1101 (REQ-01-702): locateWorkbookViewRecord declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. REQ-01-707: locateWorkbookViewRecord 404 also declares view_schema_not_found, the not-found response of the view_schema_id path parameter."
+      "rationale": "Adopted bounded locator: read-only standardized view location, disjoint non-disclosing outcomes and ordinary query cursors; source write contracts are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): locateWorkbookViewRecord 400 also declares invalid_view_query, which its handler emits: invalid_view_query when the locate query is invalid for the view. locateWorkbookViewRecord 404 also declares incident_not_found, which its handler emits: incident_not_found when the incident is missing or the caller is not a member, which is concealed as not found. S-1101 (REQ-01-702): locateWorkbookViewRecord declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. REQ-01-707: locateWorkbookViewRecord 404 also declares view_schema_not_found, the not-found response of the view_schema_id path parameter. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "92da9bd0c05c7126dd2c5373440543dcf06151951a41ed1a0c7554fbf03b3405",
@@ -4780,10 +4780,10 @@
       "rationale": "Add the Indicator-scoped observation collection operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): listIndicatorObservations declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
     },
     {
-      "fingerprint": "5ca605310e1f6ed0d47d802b0aa4ce84602a386d7b373e302123441bf12fbf87",
+      "fingerprint": "82a18e8b4539f978f2079faca33a42302add008bcff7a82cde935aa873bb3971",
       "classification": "additive",
       "owner_id": "module.indicators",
-      "rationale": "Add the Indicator lifecycle collection and append operations. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. The append operation declares only the codes it can emit: 404 incident_not_found and indicator_not_found, and 409 without illegal_transition, which no lifecycle append can raise (REQ-01-702). S-1080 (REQ-01-705): appendIndicatorStateInterval 409 also declares record_deleted_use_restore, which its handler emits when the addressed Indicator is soft-deleted, after incident visibility and role and before the record type is classified; a missing Indicator remains indicator_not_found. S-1101 (REQ-01-702): listIndicatorStateIntervals declares 500 internal_error, 503 service_unavailable; appendIndicatorStateInterval declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): appendIndicatorStateInterval's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_not_found, identical to a missing Indicator (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Add the Indicator lifecycle collection and append operations. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. The append operation declares only the codes it can emit: 404 incident_not_found and indicator_not_found, and 409 without illegal_transition, which no lifecycle append can raise (REQ-01-702). S-1080 (REQ-01-705): appendIndicatorStateInterval 409 also declares record_deleted_use_restore, which its handler emits when the addressed Indicator is soft-deleted, after incident visibility and role and before the record type is classified; a missing Indicator remains indicator_not_found. S-1101 (REQ-01-702): listIndicatorStateIntervals declares 500 internal_error, 503 service_unavailable; appendIndicatorStateInterval declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): appendIndicatorStateInterval's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_not_found, identical to a missing Indicator (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "bfdf2b583d3e575bda84893467d0bfbe79f6daf9853f18bf349a7ccd92717a4c",
@@ -4864,10 +4864,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). REQ-01-716: it also declares request_body_too_large, the answer to a JSON body over the operation's encoded byte bound."
     },
     {
-      "fingerprint": "fe614f752ffb63acb684f07d0de94832b64d39971efd6d28aae45d0b1676830f",
+      "fingerprint": "f6b90b7e50b65e142990ca6da14b2067fbabf55449ae6e7ad303c327cc39ad3e",
       "classification": "additive",
       "owner_id": "module.evidence",
-      "rationale": "Core 01 REQ-01-452a adds explicit cancelable stored-object verification before atomic Evidence finalization. The pre-production client must await this Job; neither finalization route hashes object bytes. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): verifyObjectBlob 400 also declares invalid_mutation_payload, which its handler emits: invalid_mutation_payload when the request body is empty or malformed. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): verifyObjectBlob declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Core 01 REQ-01-452a adds explicit cancelable stored-object verification before atomic Evidence finalization. The pre-production client must await this Job; neither finalization route hashes object bytes. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): verifyObjectBlob 400 also declares invalid_mutation_payload, which its handler emits: invalid_mutation_payload when the request body is empty or malformed. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): verifyObjectBlob declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "80bce3bbeccd54489172eca3e1c454b58ea5efd3a2294ec85139fec5c34f9a26",
@@ -4930,10 +4930,10 @@
       "rationale": "Declare the error codes this response can emit (REQ-01-702). The object write maps adapter failures through objectStoreDependencyAPIError: unavailable, deadline-exceeded and retry-exhausted failures to object_store_unavailable and access-rejected failures to object_store_access_rejected. S-1101 (REQ-01-702): uploadObjectBlobContent declares 503 service_unavailable. service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
     },
     {
-      "fingerprint": "565da46f98b0b151ac93f4eb6b91a7920cb9b7a765c26c70d42ce20a8a1e19fb",
+      "fingerprint": "5b7469975498a5186e8ded228959d6b1de59bdcbadbc83ff6eb6e116aef3b794",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Publish the Artifacts-owned Notes association resource under Core 01 REQ-01-675, including deterministic GET list/pagination errors, cursor-bound continuation limits, strict atomic actions and retained no-op receipts. Coordinate the error correction with generated clients without a legacy error mode. This route is additive to the immutable 1.0.0 baseline; successful payloads and stored relationship identities are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1080 (REQ-01-705): mutateNoteAssociations 409 also declares record_deleted_use_restore, which its handler emits when the addressed Note is soft-deleted, before the incident-lifecycle and row-version checks; a missing Note remains incident_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): listNoteAssociations declares 500 internal_error, 503 service_unavailable; mutateNoteAssociations declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702, REQ-01-675): listNoteAssociations no longer declares 403 authorization_denied. Any incident member may read Note associations, so the read's role gate cannot deny, and a caller who cannot see the incident receives incident_not_found (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Publish the Artifacts-owned Notes association resource under Core 01 REQ-01-675, including deterministic GET list/pagination errors, cursor-bound continuation limits, strict atomic actions and retained no-op receipts. Coordinate the error correction with generated clients without a legacy error mode. This route is additive to the immutable 1.0.0 baseline; successful payloads and stored relationship identities are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1080 (REQ-01-705): mutateNoteAssociations 409 also declares record_deleted_use_restore, which its handler emits when the addressed Note is soft-deleted, before the incident-lifecycle and row-version checks; a missing Note remains incident_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): listNoteAssociations declares 500 internal_error, 503 service_unavailable; mutateNoteAssociations declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702, REQ-01-675): listNoteAssociations no longer declares 403 authorization_denied. Any incident member may read Note associations, so the read's role gate cannot deny, and a caller who cannot see the incident receives incident_not_found (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "85769508d70015616a66dd5884113c7d30610099eeb45c8c5aa93cb5b26e0aa6",
@@ -5194,10 +5194,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1069 (REQ-01-702): supersedeRecord 409 also declares incident_closed, record_deleted_use_restore, row_version_conflict, which its handler emits: incident_closed when the incident is closed (REQ-01-590, REQ-01-591); record_deleted_use_restore when the record is soft-deleted and must be restored first; row_version_conflict when the base row version is stale."
     },
     {
-      "fingerprint": "0b48ed987c195ed4472ded1e0856fc6ed821b8aa015d663e772d46651508d692",
+      "fingerprint": "ff0d8a3ba578d70e404003ed24e577d81092993b8decfa874d279cc29ae1f5af",
       "classification": "additive",
       "owner_id": "module.indicators",
-      "rationale": "Add the source-record observation collection and manual capture operations. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. Manual capture declares only the codes it can emit: 404 incident_not_found, indicator_source_record_not_found and resolved_indicator_not_found, and 409 without illegal_transition, which observation creation never raises (REQ-01-702). S-1080 (REQ-01-705): createManualIndicatorObservation 409 also declares record_deleted_use_restore, which its handler emits when the addressed source record is soft-deleted, after incident visibility and role; a missing source remains indicator_source_record_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): listSourceRecordIndicatorObservations declares 500 internal_error, 503 service_unavailable; createManualIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): createManualIndicatorObservation's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_source_record_not_found, identical to a missing source record (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Add the source-record observation collection and manual capture operations. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. Manual capture declares only the codes it can emit: 404 incident_not_found, indicator_source_record_not_found and resolved_indicator_not_found, and 409 without illegal_transition, which observation creation never raises (REQ-01-702). S-1080 (REQ-01-705): createManualIndicatorObservation 409 also declares record_deleted_use_restore, which its handler emits when the addressed source record is soft-deleted, after incident visibility and role; a missing source remains indicator_source_record_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): listSourceRecordIndicatorObservations declares 500 internal_error, 503 service_unavailable; createManualIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): createManualIndicatorObservation's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_source_record_not_found, identical to a missing source record (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "746876905faf27df60e5b0598c60bf79623051579ed457017455fccfeac408a0",
@@ -5338,10 +5338,10 @@
       "rationale": "Declare the error codes this response can emit (REQ-01-702). S-1069 (REQ-01-702): disableReferencePackVersion 409 also declares client_txn_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request."
     },
     {
-      "fingerprint": "3bbfdcb09a7708aca946dbda06ffbe040348be2993294a9b465a169e82358c88",
+      "fingerprint": "b7da01e3bb99a57a3ef25487523887f13311a44d0eef2a2e221f16307e0f1f82",
       "classification": "additive",
       "owner_id": "module.reference_data",
-      "rationale": "Project Reference Pack family admission, exact methods and versions, and closed queries. Classify original and structurally cleaned escaped paths before admission; reject noncanonical family paths after authorization without redirects. Successful operation envelopes and stored pack identities are unchanged. S-1069 (REQ-01-702): removeReferencePackVersion 409 also declares client_txn_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request. S-1081 (REQ-01-706, REQ-01-707): the pack_key path parameter declares the canonical pack-key syntax (pattern ^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){1,7}$, length 3 to 128) that every admitted pack key already satisfies. A malformed key receives reference_pack_not_found, identical to a well-formed key that names no pack, never internal_error. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): removeReferencePackVersion declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1121 (Core 01 Table 17.4-A): the 200 response description names the removed version instead of a disabled one; the response schema is unchanged. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
+      "rationale": "Project Reference Pack family admission, exact methods and versions, and closed queries. Classify original and structurally cleaned escaped paths before admission; reject noncanonical family paths after authorization without redirects. Successful operation envelopes and stored pack identities are unchanged. S-1069 (REQ-01-702): removeReferencePackVersion 409 also declares client_txn_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request. S-1081 (REQ-01-706, REQ-01-707): the pack_key path parameter declares the canonical pack-key syntax (pattern ^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){1,7}$, length 3 to 128) that every admitted pack key already satisfies. A malformed key receives reference_pack_not_found, identical to a well-formed key that names no pack, never internal_error. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): removeReferencePackVersion declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1121 (Core 01 Table 17.4-A): the 200 response description names the removed version instead of a disabled one; the response schema is unchanged. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "5b6ea30582af9f888f069d715b531ea652b5d56308a78a4ce74a4def4b2d38fc",
@@ -8566,10 +8566,10 @@
       "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export request, delete body, export view and its envelopes are new."
     },
     {
-      "fingerprint": "57fda3690a479ab8f5d2759eb4eead2bec6ece2ccf738e6e2bc5741bd0c3529a",
+      "fingerprint": "38b1f0977075fc78d938dedfe87db45770eb4ab7f1b0f08d137447c56e96468c",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export routes start, list, read, download and delete a deck's PDF exports; the list takes the Core cursor paging members."
+      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export routes start, list, read, download and delete a deck's PDF exports; the list takes the Core cursor paging members. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "d8a9f769bd32830131c742ae2874baaee90444c910ae7f14bad42f99e2b63a7e",
@@ -8596,10 +8596,10 @@
       "rationale": "Report Composition 2.0.0 (§5.2 Table 6-A, BW-5.3): the export start and delete routes change state; the export reads do not."
     },
     {
-      "fingerprint": "d349138707c73f6c477d93a247e36cc95a26250e553918d1bceb47247e8ba115",
+      "fingerprint": "195f0bff2d6910611dba4b1d29d77414a271016a39d0b385e489a6eb8725a771",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export routes start, list, read, download and delete a deck's PDF exports."
+      "rationale": "Report Composition 2.0.0 (§11, BW-5.3): the deck export routes start, list, read, download and delete a deck's PDF exports. Core 01 REQ-01-724: its operations with a JSON body now declare 415 unsupported_media_type."
     },
     {
       "fingerprint": "9fb4e5b226e1da597c3de6eb93f0b2e9883f4b4e651e7e6eb83cc67c55964a55",
@@ -8708,6 +8708,390 @@
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+    },
+    {
+      "fingerprint": "d9a0c6158627680b50a19c1f23bedf7855e0051b8c3385a156bac410a679b4b4",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "e681323603ad4299c097b697769ef2b8a1f3d5636c809d9070071c50144b1ea5",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "597cb7c8faffa8b51326fd80bcde0a3541c6b21085361b3a572a07693178bce7",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "b2588d604b4d41181cbb549cf4e48ab15ca35826bd48f5f0fc3c9c11624f102a",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "b4e5342a88648aa7787e02a2925b497d7f43d67d2b8ae8edf5530d5c2cd50278",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "bd0ed7abb9bd97bbc8c97017acfef22844b99dc1e6c24330cc2ecd9b5aa5ffab",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "93ceabb23c87b8460a69725d4b56f25b4dfbb19077ba061b1adc896510805b5e",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "bb6baa809310a7fbdf0180df320e3ae7e55b430dacad7b3ee4064a05c57d28d5",
+      "classification": "additive",
+      "owner_id": "module.entities",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "0e152f86d4616251c2290ad7ae821a906436d11e7bab521a5fde18af9e9df7c2",
+      "classification": "additive",
+      "owner_id": "module.evidence",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "fc9c157348c4676449ff98bc2b6509cbc00e47e1338c83ba96839eba4654060b",
+      "classification": "additive",
+      "owner_id": "module.evidence",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "dce38cf9d8f08460b89508f42c099d289f03245ba74d148d131226e639ca82bb",
+      "classification": "additive",
+      "owner_id": "module.evidence",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "654b9343cdc0aef6cabb7cf7a9bc19d6ad0cc869c1a2f9e6b31df650db9a7864",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "e1b716c095ece4999ab30fca38a53e59941c4c7d0ce2441fcc1800b19bb96561",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "38d8b61cb72944b8a46f3c6bf0e16740ab50a5dd874c17df4d4c88b9ca6077e2",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "b2c8b65787a7bd108ffea7e997d8533ed1c2ca9ac1cf2e509b56be5bca13ade0",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "881680264e46a6f29f2f0d9ae0cc7d8885032d124dfbef7e42a2b8099e0a0c14",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "e75e8c8cfa20eb6c98904ad9df0457ab9a69603879327da311d4602030103b10",
+      "classification": "additive",
+      "owner_id": "module.incidentbundles",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "0b119fdfe2da4a6bda37fc5a9b6e8d0cc07ca58af30ca6c0af48005db2a571ec",
+      "classification": "additive",
+      "owner_id": "module.incidents",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "bb396b7f1277a86346f61c34b3d6ae84ced88fd0cd770509acdfd053e0ac5b25",
+      "classification": "additive",
+      "owner_id": "module.incidents",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "b7203e2e2863f8d6a902a98a609abad1a9c566585f5fc4ba1dd0777bf360f8e1",
+      "classification": "additive",
+      "owner_id": "module.incidents",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "db8b6fb66d7992dd748e08c790a4c5b0c8e77b1a11dd488e194b9401599a0910",
+      "classification": "additive",
+      "owner_id": "module.incidents",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "666f4609351a4d725c091f624b5b392709d8024160cf9e2a34ba05e44895288b",
+      "classification": "additive",
+      "owner_id": "module.incidents",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "bee582ea038e8565fb36ec5a5e0121b32db596eb87896ba5547d3ef78102c71c",
+      "classification": "additive",
+      "owner_id": "module.incidents",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "40c05c5eecc7a359e6ada6ad9ab601d8b6cc0477389e51c1b5c7eac43bc3b1c1",
+      "classification": "additive",
+      "owner_id": "module.incidents",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "9455ae477879b15144165d1f35517c6d45eb4986d7dd2dd7608674135392d708",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "2c0938e8afff30a81f5430a124ecb43b3e8b57d72a1f0a7a751a039a9858b20c",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "747e9bd53cfcafdb11865bbcf876ee2b5362a21b6a41faaf26313d2646b07d77",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "f1f4ae455cf749d6107095ca222855298d8c8045caf91119aa17593ac22e40ce",
+      "classification": "additive",
+      "owner_id": "module.savedviews",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "4b6d2aafc3bd119f307131e4fd0d176d29aeb177df31143ffa0d3e09a0755089",
+      "classification": "additive",
+      "owner_id": "module.savedviews",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "f361d6e09dd67a42b1280fdecabc22d4d9b0f66e3b911a5e96944c029da921d4",
+      "classification": "additive",
+      "owner_id": "module.timeline",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "84aafeb02f7c21a49a904c1084caad44cd94cb14f804df3fb7a67f5ee9536cd8",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "036fc3062042f652bf427b76a10a0670c3eb2d305252cb274dabf5552614eda2",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "f0e4e2df02552878eb82bacfcf56c693c9770c418c53e9cb950fc97d2edcc2a3",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "78b4b581c03b118945c150d00a9bdff83292d9c1c675d51e01213c5e935ba873",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "6ff40112a413a76a375475f7836beced303e46fdeba396c41449497f81a839c6",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "4ba5e40250ea6ee2621f0fd3ec56900360116f30a02f8b81efb29f6db63f2e79",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "737c7f1e60b87f6a2021feb257a0a3e7e7a75f1fe61b69b0671c1887d8bff061",
+      "classification": "additive",
+      "owner_id": "module.jobapi",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "cbbd8f5632a2fe2cbaacad30d5847cc4c607fc6257bd432590f10771d14bd170",
+      "classification": "additive",
+      "owner_id": "module.evidence",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "8daa16b9d33c5993b8c4733067436676006b17e37fe245132bc09efe5ca1f829",
+      "classification": "additive",
+      "owner_id": "module.revisions",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "fb6caed03a3bb420d25109ce782ce7640d540521eb5183d27f388a90e55e73e1",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "ba0e768078b85ec8518d30d0f0373c632be0c80186f59ec928a57aa2a9f99048",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "dbcb79ecd240ec2ed6e367ab141bb5b7e62d0ead3a64969e2fae7a108036fa74",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "ccf0ead03d585341a3e238128f064921723efe75a7fe6fb241297ad5b9e4784f",
+      "classification": "additive",
+      "owner_id": "module.timeline",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "96566facf4bc5c8c6f8169d26bcf54490a4781373a8a6e5f8f4658c4cd576e49",
+      "classification": "additive",
+      "owner_id": "module.revisions",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "bcdab6329479d74797f65fa9cc3ce3400380b11e8e24c2ae42e2c12b1029dded",
+      "classification": "additive",
+      "owner_id": "module.revisions",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "82d5422e81b7b04aa76c78347baf3f419fdb63ea89bf8faf357e5b9d56a594c6",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "e6e959c3ea67bd2849ce72c3b90e394b393c27871176bf7082d225ee26cda84e",
+      "classification": "additive",
+      "owner_id": "module.entities",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "63d65e5f0f43794f7a064a3e030a80e366bf856aeac682b32247418209ac68cf",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "08170a3e874b44f41e5b3e21fdb42630184fc1f4d6bcae62c35bd26fd85efc24",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "7e8e9957ff0c91bd9d9230d5a8c7d20d44906af6ce274aa58597d95ffc51c747",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "3ead31f668a906500eb2e0cc8dd87cedd4d1555d849b52d29adc651ffe6ad920",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "b60f0bf003903a6abfa06e509a9b7b0abff06d39bcecc5d102a64282d805474e",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "1185cb174a7cd90d2e6a8750eb4cfc3752107113ab1b576f4b55aa3e955cd24a",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "6a529ebfc29e0b70399e9028b9d01f99663b01d6dfd7332dc91e62427b0ae55e",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "5fa6917d52a57743d41a2a1e4cb797cf6841663d9c9c74afc6909c9de75749d9",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "0e3b9dd4d03b11ac9324e30d4990d39380e373930b2c1b8cf0ef30e5f24fd6d8",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "d808d775a7663d6cfb9a6d9eadef8b2c1a89825719e21d71b84bfc49b2a622ee",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "99a0289a5374e13fb26b58116f1b21e2138ddb1c6f37954436e621c4bff1650a",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "449e3211effbeb204f0eff356a4103c988e0b6574497856c8c34c26e7706c331",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "a953fd57647681f55914a27203ffbad7656ccddd06aeedc5780f8944565a0db3",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "78f2e577839bc0c24235a14cc248cb640d7f4fdddb0eb84d2199e2c1fc32109a",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "fcb6e14b3febcf851e4d30ea004d4a9d4dfc424d66ee79f560c716068d7e4f38",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "f9879bf33fd41e79846119463364b25a2803b44124172212c72ae8a3094df3df",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
+    },
+    {
+      "fingerprint": "ac306422129bde3ab808be7551d4f7ade66fc6bc1a0130f213f336bf915283fd",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-724: declare 415 unsupported_media_type, the answer to a JSON body sent without the application/json media type, with empty details."
     }
   ]
 }

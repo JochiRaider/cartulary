@@ -42,9 +42,9 @@ func TestRevisionsMutationSecurityPrecedence_Integration(t *testing.T) {
 
 	setMembershipRole(t, harness.DB, incidentID, actorID, "editor")
 	invalidMedia := rawRevisionsMutation(t, http.MethodDelete, harness.Server.HTTP.URL+"/api/v1/records/"+recordID.String(), validBody, "text/plain", &login, login.CSRF.Value)
-	mediaError := httptestx.RequireErrorEnvelope(t, invalidMedia, http.StatusBadRequest, "invalid_mutation_payload")
-	if reason := mediaError["error"].(map[string]any)["details"].(map[string]any)["reason_code"]; reason != "invalid_content_type" {
-		t.Fatalf("invalid media reason = %#v", reason)
+	mediaError := httptestx.RequireErrorEnvelope(t, invalidMedia, http.StatusUnsupportedMediaType, "unsupported_media_type")
+	if details := mediaError["error"].(map[string]any)["details"].(map[string]any); len(details) != 0 {
+		t.Fatalf("unsupported media type details = %#v, want none", details)
 	}
 
 	malformed := rawRevisionsMutation(t, http.MethodDelete, harness.Server.HTTP.URL+"/api/v1/records/"+recordID.String(), malformedBody, "application/json", &login, login.CSRF.Value)

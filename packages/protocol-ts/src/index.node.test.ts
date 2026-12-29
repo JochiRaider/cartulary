@@ -165,7 +165,7 @@ describe("@cartulary/protocol-ts family conformance", () => {
   });
 
   it("projects declared error codes by operation and status", () => {
-    // createIncident references component error responses and declares 413 inline.
+    // createIncident references component error responses and declares 413 and 415 inline.
     expect(httpOperationBindings.createIncident.error_codes_by_status).toEqual({
       "400": ["invalid_incident_create"],
       "401": ["session_required"],
@@ -176,6 +176,7 @@ describe("@cartulary/protocol-ts family conformance", () => {
         "incident_key_conflict",
       ],
       "413": ["request_body_too_large"],
+      "415": ["unsupported_media_type"],
       "500": ["internal_error"],
       "503": ["service_unavailable"],
     });
@@ -187,7 +188,7 @@ describe("@cartulary/protocol-ts family conformance", () => {
         httpOperationBindings.activateReferencePackVersion
           .error_codes_by_status,
       ),
-    ).toEqual(["400", "401", "403", "404", "409", "413", "500", "503"]);
+    ).toEqual(["400", "401", "403", "404", "409", "413", "415", "500", "503"]);
     expect(
       httpOperationBindings.activateReferencePackVersion.error_codes_by_status[
         "404"
@@ -224,7 +225,7 @@ describe("@cartulary/protocol-ts family conformance", () => {
       }
     }
     expectTypeOf<HTTPOperationErrorStatus<"createIncident">>().toEqualTypeOf<
-      400 | 401 | 403 | 409 | 413 | 500 | 503
+      400 | 401 | 403 | 409 | 413 | 415 | 500 | 503
     >();
     expectTypeOf<HTTPOperationErrorCode<"createIncident", 409>>().toEqualTypeOf<
       | "client_txn_conflict"

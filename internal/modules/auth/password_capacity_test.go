@@ -62,6 +62,7 @@ func TestLoginCapacityAdmissionDoesNotDiscloseAccountExistence_Unit(t *testing.T
 				username = "unknown@example.test"
 			}
 			request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"username":"`+username+`","password":"Incorrect password 1!"}`))
+			request.Header.Set("Content-Type", "application/json")
 			request = request.WithContext(ctx)
 			response := httptest.NewRecorder()
 			at := time.Now()

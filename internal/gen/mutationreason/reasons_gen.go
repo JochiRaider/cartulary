@@ -24,7 +24,6 @@ func (reason Reason) MarshalText() ([]byte, error) { return []byte(reason.token)
 
 var (
 	RequestNotObject               = Reason{"request_not_object"}
-	InvalidContentType             = Reason{"invalid_content_type"}
 	MissingRequiredField           = Reason{"missing_required_field"}
 	FieldNotNullable               = Reason{"field_not_nullable"}
 	UnknownField                   = Reason{"unknown_field"}
@@ -92,7 +91,6 @@ var (
 
 var registered = []Reason{
 	RequestNotObject,
-	InvalidContentType,
 	MissingRequiredField,
 	FieldNotNullable,
 	UnknownField,

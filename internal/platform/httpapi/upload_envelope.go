@@ -182,7 +182,7 @@ func parseUploadEnvelope(r *http.Request, policy UploadEnvelopePolicy, maximumMe
 			if isNestedMultipart(part.Header.Get("Content-Type")) {
 				return UploadEnvelope{}, uploadEnvelopeError(UploadEnvelopeReasonUnsupportedUploadEnvelope, "metadata", nil, nil)
 			}
-			if ok := metadataContentTypeAllowed(part.Header.Get("Content-Type")); !ok {
+			if !isJSONMediaType(part.Header.Get("Content-Type")) {
 				var received *string
 				if rawContentType := part.Header.Get("Content-Type"); rawContentType != "" {
 					received = &rawContentType
@@ -265,20 +265,6 @@ func parseMetadataJSON(metadataBytes []byte) (map[string]json.RawMessage, *Uploa
 		return nil, uploadEnvelopeError(UploadEnvelopeReasonMalformedMetadataJSON, "metadata", nil, nil)
 	}
 	return metadata, nil
-}
-
-func metadataContentTypeAllowed(raw string) bool {
-	mediaType, params, err := mime.ParseMediaType(raw)
-	if err != nil || !strings.EqualFold(mediaType, "application/json") {
-		return false
-	}
-	if len(params) == 0 {
-		return true
-	}
-	if len(params) == 1 && strings.EqualFold(params["charset"], "utf-8") {
-		return true
-	}
-	return false
 }
 
 func isNestedMultipart(raw string) bool {

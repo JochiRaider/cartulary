@@ -45,6 +45,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -94,6 +97,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -142,6 +148,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -193,6 +202,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -241,6 +253,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -275,6 +290,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -315,6 +333,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -361,6 +382,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -400,6 +424,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -448,6 +475,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -486,6 +516,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -528,6 +561,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -579,6 +615,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -675,6 +714,9 @@ export const httpOperationBindings = {
         "import_source_rejected",
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -715,6 +757,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -765,6 +810,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -806,6 +854,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -857,6 +908,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -902,6 +956,9 @@ export const httpOperationBindings = {
       "413": [
         "blob_create_rejected",
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error",
@@ -952,6 +1009,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -995,6 +1055,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -1042,6 +1105,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -1086,6 +1152,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -1140,6 +1209,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -1184,6 +1256,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -1271,6 +1346,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -1320,6 +1398,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -1368,6 +1449,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -1414,6 +1498,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -2587,6 +2674,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -2629,6 +2719,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error",
@@ -2675,6 +2768,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error",
@@ -3559,6 +3655,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3592,6 +3691,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -3673,6 +3775,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3721,6 +3826,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3767,6 +3875,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -3819,6 +3930,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3857,6 +3971,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -3904,6 +4021,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3948,6 +4068,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -3996,6 +4119,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4040,6 +4166,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -4092,6 +4221,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4138,6 +4270,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4176,6 +4311,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -4218,6 +4356,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -4270,6 +4411,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4312,6 +4456,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -4358,6 +4505,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4401,6 +4551,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4441,6 +4594,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -4526,6 +4682,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4574,6 +4733,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4620,6 +4782,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4664,6 +4829,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -4710,6 +4878,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -4760,6 +4931,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4807,6 +4981,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -4860,6 +5037,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4906,6 +5086,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -4956,6 +5139,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -5003,6 +5189,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -5052,6 +5241,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -5100,6 +5292,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -5143,6 +5338,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -5194,6 +5392,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -5241,6 +5442,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -5292,6 +5496,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -5341,6 +5548,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -5388,6 +5598,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -5437,6 +5650,9 @@ export const httpOperationBindings = {
       "413": [
         "request_body_too_large"
       ],
+      "415": [
+        "unsupported_media_type"
+      ],
       "500": [
         "internal_error"
       ],
@@ -5484,6 +5700,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"
@@ -5578,6 +5797,9 @@ export const httpOperationBindings = {
       ],
       "413": [
         "request_body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
       ],
       "500": [
         "internal_error"

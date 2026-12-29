@@ -397,13 +397,18 @@ func absentPackRequest(label string, body map[string]any) conformanceRequest {
 // request_body_too_large and limit_bytes, with its length declared and with
 // it undeclared, and commits no such effect; and a body with a duplicate
 // member padded to exactly the bound fails as a duplicate member, not for its
-// size. Then each idempotent request is accepted, with its valid body padded
-// to exactly the bound, its Job if any is awaited, and a retry under its
-// client_txn_id whose body holds a duplicate member fails the same way instead
-// of replaying. Operations that change the fixture incident's lifecycle run
-// last in that phase. Last, when no later request depends on the fixtures,
-// each remaining operation's valid body padded to exactly the bound is sent
-// and is not refused for its size.
+// size. The media type of Core 01 REQ-01-724 is checked there too (AC-706): a
+// request whose Content-Type is absent, repeated, unparseable, another type or
+// carries another parameter fails with 415 unsupported_media_type and empty
+// details, before the byte bound and every malformed class, and commits no
+// such effect. Then each idempotent request is accepted, with its valid body
+// padded to exactly the bound, its Job if any is awaited, and a retry under
+// its client_txn_id whose body holds a duplicate member, or whose media type
+// is another, fails the same way instead of replaying. Operations that change
+// the fixture incident's lifecycle run last in that phase. Last, when no later
+// request depends on the fixtures, each remaining operation's valid body
+// padded to exactly the bound is sent and is not refused for its size. The
+// valid bodies are sent under the two other admitted spellings of the type.
 func TestJSONBodyAdmissionConformance(t *testing.T) {
 	catalog := publicOperationsByID(t)
 	operations := jsonBodyOperations(catalog)
@@ -509,13 +514,17 @@ func TestJSONBodyAdmissionConformance(t *testing.T) {
 				}
 				bound := operation.JSONBody.MaxBytes
 				overBound := paddedBody(t, body.encoded, bound+1)
-				variants["one byte over the byte bound"] = bodyVariant{raw: overBound}
-				variants["one byte over the byte bound, length undeclared"] = bodyVariant{raw: overBound, undeclaredLength: true}
+				variants["one byte over the byte bound"] = bodyVariant{raw: overBound, class: refusedByteBound}
+				variants["one byte over the byte bound, length undeclared"] = bodyVariant{raw: overBound, class: refusedByteBound, undeclaredLength: true}
 				variants["duplicate member at the byte bound"] = bodyVariant{raw: paddedBody(t, duplicatedMembers(body.members), bound), class: httpapi.JSONBodyDuplicateMember}
+				maps.Copy(variants, mediaTypeVariants(operation.JSONBody, body.members, body.encoded, overBound))
 				for _, label := range sortedKeys(variants) {
 					t.Run(label, func(t *testing.T) {
 						request := withRawBody(body.request, variants[label].raw)
 						request.undeclaredLength = variants[label].undeclaredLength
+						if variants[label].class == refusedMediaType {
+							request = withMediaTypes(request, variants[label].mediaTypes...)
+						}
 						requireMalformedBody(t, e, catalog, operation, request, variants[label].class)
 					})
 				}
@@ -523,7 +532,8 @@ func TestJSONBodyAdmissionConformance(t *testing.T) {
 		}
 	})
 	// A view query admits an empty or whitespace-only body as {} (the
-	// view-query clause of Core 01 REQ-01-715): it answers as {} does.
+	// view-query clause of Core 01 REQ-01-715): it answers as {} does. Only a
+	// request without one body byte needs no media type (REQ-01-724).
 	t.Run("empty body as an empty object", func(t *testing.T) {
 		for _, id := range operations {
 			operation, body := catalog[id], prepared[id]
@@ -533,8 +543,12 @@ func TestJSONBodyAdmissionConformance(t *testing.T) {
 			t.Run(id, func(t *testing.T) {
 				want := admittedQueryMeta(t, e, operation, withRawBody(body.request, []byte(`{}`)))
 				for _, raw := range []string{``, " \t\r\n "} {
+					request := withRawBody(body.request, []byte(raw))
+					if raw == "" {
+						request = withMediaTypes(request)
+					}
 					before := workbookscenariotest.SnapshotIncidentEffects(t, e.harness, e.incidentID)
-					if got := admittedQueryMeta(t, e, operation, withRawBody(body.request, []byte(raw))); !reflect.DeepEqual(got, want) {
+					if got := admittedQueryMeta(t, e, operation, request); !reflect.DeepEqual(got, want) {
 						t.Fatalf("body %q: rows and query %#v, want those of {} %#v", raw, got, want)
 					}
 					workbookscenariotest.RequireIncidentEffectsUnchanged(t, fmt.Sprintf("%s empty body %q", id, raw), before, workbookscenariotest.SnapshotIncidentEffects(t, e.harness, e.incidentID))
@@ -558,10 +572,10 @@ func TestJSONBodyAdmissionConformance(t *testing.T) {
 				body.encoded, body.members = current(t, id, body)
 				// The valid body is sent padded to exactly the byte bound,
 				// which does not refuse it for its size (AC-673).
-				first := e.send(t, operation, e.login, withRawBody(body.request, paddedBody(t, body.encoded, operation.JSONBody.MaxBytes)))
+				first := e.send(t, operation, e.login, withMediaTypes(withRawBody(body.request, paddedBody(t, body.encoded, operation.JSONBody.MaxBytes)), "application/json; charset=UTF-8"))
 				response := httptestx.ReadJSONBody(t, first)
-				if first.StatusCode == http.StatusRequestEntityTooLarge {
-					t.Fatalf("%s valid body at the byte bound was refused for its size: %#v", id, response)
+				if first.StatusCode == http.StatusRequestEntityTooLarge || first.StatusCode == http.StatusUnsupportedMediaType {
+					t.Fatalf("%s valid body at the byte bound was refused with status %d: %#v", id, first.StatusCode, response)
 				}
 				if reason, rejected := retryAfterRejection[id]; rejected {
 					if first.StatusCode < 400 {
@@ -578,6 +592,7 @@ func TestJSONBodyAdmissionConformance(t *testing.T) {
 					}, "succeeded", "failed", "canceled")
 				}
 				requireMalformedBody(t, e, catalog, operation, withRawBody(body.request, duplicatedMembers(body.members)), httpapi.JSONBodyDuplicateMember)
+				requireMalformedBody(t, e, catalog, operation, withMediaTypes(withRawBody(body.request, body.encoded), "text/plain"), refusedMediaType)
 			})
 		}
 	})
@@ -592,14 +607,14 @@ func TestJSONBodyAdmissionConformance(t *testing.T) {
 			}
 			t.Run(id, func(t *testing.T) {
 				encoded, _ := current(t, id, body)
-				response := e.send(t, operation, e.login, withRawBody(body.request, paddedBody(t, encoded, operation.JSONBody.MaxBytes)))
+				response := e.send(t, operation, e.login, withMediaTypes(withRawBody(body.request, paddedBody(t, encoded, operation.JSONBody.MaxBytes)), "Application/JSON"))
 				// An accepted request may answer without a body.
 				answer, err := io.ReadAll(response.Body)
 				if closeErr := response.Body.Close(); err != nil || closeErr != nil {
 					t.Fatalf("read %s response: %v, close: %v", id, err, closeErr)
 				}
-				if response.StatusCode == http.StatusRequestEntityTooLarge {
-					t.Fatalf("%s valid body at the byte bound was refused for its size: %s", id, answer)
+				if response.StatusCode == http.StatusRequestEntityTooLarge || response.StatusCode == http.StatusUnsupportedMediaType {
+					t.Fatalf("%s valid body at the byte bound was refused with status %d: %s", id, response.StatusCode, answer)
 				}
 				for _, jobID := range unfinishedJobs(t, e) {
 					httptestx.PollJob(t, e.harness.Server.HTTP.URL, jobID, httptestx.PollOptions{
@@ -652,13 +667,42 @@ func admittedQueryMeta(t *testing.T, e *concealmentEnv, operation httpapi.Contra
 	return [2]any{data["rows"], meta["query"]}
 }
 
-// bodyVariant is one refused body and the REQ-01-715 failure class it fails
-// with; an empty class marks a body over the operation's REQ-01-716 byte
-// bound. undeclaredLength sends it without a Content-Length.
+// The two refusals that precede every failure class of Core 01 REQ-01-715: a
+// request without the JSON media type (REQ-01-724), then a body over the
+// operation's byte bound (REQ-01-716).
+const (
+	refusedMediaType httpapi.JSONBodyFailureClass = "media type"
+	refusedByteBound httpapi.JSONBodyFailureClass = "byte bound"
+)
+
+// bodyVariant is one refused request and the REQ-01-715 failure class it fails
+// with, or the refusal that precedes them. undeclaredLength sends it without a
+// Content-Length; mediaTypes are the Content-Type lines of a variant refused
+// for its media type.
 type bodyVariant struct {
 	raw              []byte
 	class            httpapi.JSONBodyFailureClass
 	undeclaredLength bool
+	mediaTypes       []string
+}
+
+// mediaTypeVariants are AC-706's refused requests. Two hold a defect that a
+// later check answers, which the media type must outrank, and one holds no
+// object: no byte at all, or whitespace for an operation that admits an empty
+// body and then needs no media type.
+func mediaTypeVariants(declaration *httpapi.JSONBodyDeclaration, members map[string]json.RawMessage, encoded []byte, overBound []byte) map[string]bodyVariant {
+	blank := []byte{}
+	if declaration.EmptyBodyObject {
+		blank = []byte(" ")
+	}
+	return map[string]bodyVariant{
+		"media type absent":                         {raw: encoded, class: refusedMediaType},
+		"media type absent without an object":       {raw: blank, class: refusedMediaType},
+		"media type repeated":                       {raw: encoded, class: refusedMediaType, mediaTypes: []string{"application/json", "application/json"}},
+		"media type unparseable":                    {raw: encoded, class: refusedMediaType, mediaTypes: []string{"application/json; charset"}},
+		"another media type over the byte bound":    {raw: overBound, class: refusedMediaType, mediaTypes: []string{"text/plain"}},
+		"another parameter with a duplicate member": {raw: duplicatedMembers(members), class: refusedMediaType, mediaTypes: []string{"application/json; profile=fixture"}},
+	}
 }
 
 // paddedBody is the encoded object with whitespace after its opening brace,
@@ -733,13 +777,18 @@ func duplicatedMembers(members map[string]json.RawMessage) []byte {
 func withRawBody(request conformanceRequest, body []byte) conformanceRequest {
 	request.body = nil
 	request.raw = body
-	request.headers = map[string]string{"Content-Type": "application/json"}
+	return withMediaTypes(request, "application/json")
+}
+
+// withMediaTypes sends request with the given Content-Type lines, or with none.
+func withMediaTypes(request conformanceRequest, mediaTypes ...string) conformanceRequest {
+	request.headers = http.Header{"Content-Type": mediaTypes}
 	return request
 }
 
 // requireMalformedBody sends request and requires the operation's declared
-// answer for the failure class (an empty class is a body over the operation's
-// byte bound), no committed effect of any AC-616 class on the fixture
+// answer for the failure class, or the platform's answer for the refusals that
+// precede the classes, no committed effect of any AC-616 class on the fixture
 // incident and, for an operation outside the non-member matrix, unchanged data
 // from its observed list operation, read in the fixture incident when the list
 // is incident-scoped.
@@ -772,9 +821,10 @@ func requireMalformedBody(t *testing.T, e *concealmentEnv, catalog map[string]ht
 }
 
 // declaredBodyFailure is the answer a declaration states for a failure class,
-// with details as an error envelope decodes them; an empty class is a body
-// over the declared byte bound, which every operation answers with 413
-// request_body_too_large and only limit_bytes (Core 01 REQ-01-716).
+// with details as an error envelope decodes them. Every operation answers the
+// two refusals that precede the classes alike: 415 unsupported_media_type with
+// empty details (Core 01 REQ-01-724), and 413 request_body_too_large with only
+// limit_bytes (REQ-01-716).
 func declaredBodyFailure(declaration *httpapi.JSONBodyDeclaration, class httpapi.JSONBodyFailureClass) (int, string, map[string]any) {
 	details := func(static map[string]string, nulls []string, reason string) map[string]any {
 		want := map[string]any{}
@@ -789,7 +839,10 @@ func declaredBodyFailure(declaration *httpapi.JSONBodyDeclaration, class httpapi
 		}
 		return want
 	}
-	if class == "" {
+	switch class {
+	case refusedMediaType:
+		return http.StatusUnsupportedMediaType, "unsupported_media_type", map[string]any{}
+	case refusedByteBound:
 		return http.StatusRequestEntityTooLarge, "request_body_too_large", map[string]any{"limit_bytes": float64(declaration.MaxBytes)}
 	}
 	reason := declaration.ReasonCode

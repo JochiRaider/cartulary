@@ -82,6 +82,10 @@ var requestBodySizeClasses = map[int64]bool{65536: true, 1048576: true, 8388608:
 // its bound with, at 413 (Core 01 REQ-01-716).
 const requestBodyOverBoundCode = "request_body_too_large"
 
+// requestBodyMediaTypeCode is the code every operation answers a request
+// without the JSON media type with, at 415 (Core 01 REQ-01-724).
+const requestBodyMediaTypeCode = "unsupported_media_type"
+
 // requestBodyClasses are REQ-01-715's malformed-body failure classes, which
 // class_reason_codes may key.
 var requestBodyClasses = map[string]bool{"not_object": true, "malformed": true, "duplicate_member": true, "trailing_data": true}
@@ -438,6 +442,9 @@ func projectRequestBody(operationObject map[string]any, errorCodes map[int][]str
 	}
 	if !containsCode(errorCodes[413], requestBodyOverBoundCode) {
 		return nil, fmt.Errorf("an application/json request body requires a 413 response that declares %s", requestBodyOverBoundCode)
+	}
+	if !containsCode(errorCodes[415], requestBodyMediaTypeCode) {
+		return nil, fmt.Errorf("an application/json request body requires a 415 response that declares %s", requestBodyMediaTypeCode)
 	}
 	return projectBodyDeclaration(rawDeclaration, errorCodes)
 }

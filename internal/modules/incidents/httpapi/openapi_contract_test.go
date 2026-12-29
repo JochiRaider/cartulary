@@ -20,6 +20,7 @@ func TestIncidentOpenAPIResponsesAndSecurityMatchRuntime_Unit(t *testing.T) {
 		"closeIncident": {
 			statuses: map[string][]string{
 				"413": {"request_body_too_large"},
+				"415": {"unsupported_media_type"},
 				"200": nil,
 				"400": {"invalid_incident_lifecycle_request"},
 				"401": {"session_required"},
@@ -34,6 +35,7 @@ func TestIncidentOpenAPIResponsesAndSecurityMatchRuntime_Unit(t *testing.T) {
 		"createIncident": {
 			statuses: map[string][]string{
 				"413": {"request_body_too_large"},
+				"415": {"unsupported_media_type"},
 				"200": nil,
 				"201": nil,
 				"400": {"invalid_incident_create"},
@@ -48,6 +50,7 @@ func TestIncidentOpenAPIResponsesAndSecurityMatchRuntime_Unit(t *testing.T) {
 		"createIncidentMembership": {
 			statuses: map[string][]string{
 				"413": {"request_body_too_large"},
+				"415": {"unsupported_media_type"},
 				"200": nil,
 				"201": nil,
 				"400": {"invalid_mutation_payload"},
@@ -63,6 +66,7 @@ func TestIncidentOpenAPIResponsesAndSecurityMatchRuntime_Unit(t *testing.T) {
 		"deleteIncidentMembership": {
 			statuses: map[string][]string{
 				"413": {"request_body_too_large"},
+				"415": {"unsupported_media_type"},
 				"204": nil,
 				"400": {"invalid_mutation_payload"},
 				"401": {"session_required"},
@@ -125,6 +129,7 @@ func TestIncidentOpenAPIResponsesAndSecurityMatchRuntime_Unit(t *testing.T) {
 		"patchIncident": {
 			statuses: map[string][]string{
 				"413": {"request_body_too_large"},
+				"415": {"unsupported_media_type"},
 				"200": nil,
 				"400": {"invalid_incident_patch"},
 				"401": {"session_required"},
@@ -139,6 +144,7 @@ func TestIncidentOpenAPIResponsesAndSecurityMatchRuntime_Unit(t *testing.T) {
 		"patchIncidentMembership": {
 			statuses: map[string][]string{
 				"413": {"request_body_too_large"},
+				"415": {"unsupported_media_type"},
 				"200": nil,
 				"400": {"invalid_mutation_payload"},
 				"401": {"session_required"},
@@ -153,6 +159,7 @@ func TestIncidentOpenAPIResponsesAndSecurityMatchRuntime_Unit(t *testing.T) {
 		"reopenIncident": {
 			statuses: map[string][]string{
 				"413": {"request_body_too_large"},
+				"415": {"unsupported_media_type"},
 				"200": nil,
 				"400": {"invalid_incident_lifecycle_request"},
 				"401": {"session_required"},

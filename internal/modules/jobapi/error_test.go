@@ -108,6 +108,7 @@ func TestJobHandlersConcealInternalDatabaseFailure(t *testing.T) {
 					body = `{"client_txn_id":"txn-conceal"}`
 				}
 				request := httptest.NewRequest(method, path, strings.NewReader(body))
+				request.Header.Set("Content-Type", "application/json")
 				request.Header.Set("Authorization", "Bearer route-test-token")
 				recorder := httptest.NewRecorder()
 				handler.ServeHTTP(recorder, request)

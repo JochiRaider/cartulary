@@ -2,7 +2,7 @@
 
 Sessions of 2026-12-27 and 2026-12-28 UTC, main checkout, first read at `main@82bec801c`. This file is a plan and the record of its execution. The plan is carried out and validated, and on the owner's "Commit this work as one commit" it lands on `main` as one commit, built on `c6d2a6e34`: the commit that adds this file. Workstreams WS-0 to WS-12 are done except two parts that wait on the owner: part (c) of WS-7 (D-8) and the retirement of three private normalizers (D-5). Twelve units are adopted, each with its record in Appendix J: EN-1, EN-2 and EN-3 (§14), and IN-1, RV-1 without one clause, HI-1, HI-2 with parts HI-2h and HI-2i, HI-3, WB-1 in three parts, WB-2, DB-1 and TH-1 (§16). Unit TH-2 and part RV-1d are drafted and not adopted. The final validation ran on `main@9bdfac310` with this work on top: one `make check` passes, and every `ci` row the change reaches has run and passes but one browser row that fails on `main` regardless of this work (§10). `make check` passes again on `c6d2a6e34` with this work on top (§10). §13 is the handoff: what the commit holds, how it landed, what the owner still decides, and what rests on reading alone.
 
-**Second plan (2026-12-28).** §17 records the owner's answers to D-1, D-5, part (c) of D-8 and D-12, and plans the thirteen gaps that remain after them. Its baseline, WS-13, is run (§17.10): no gap was withdrawn, R-8 takes its option B, and R-10 is more than twice the size the plan gave it. WS-14, WS-15 and WS-16 are done. Units RV-2, RV-3 and IB-1 are adopted (§18.2 to §18.4). WS-17, the one reversibility rule for rollback, WS-18, the rollback provider contract, and WS-19, the twelve invariants of the Entities bundle family, are built on them (§17.10). The other four units are drafts and nothing else of the plan is built. All of that is on `main` since 2026-12-29, in the commit that adds §19 (§17.10). §19 is the brief for the thread that finishes the plan: the change it inherits, and each remaining workstream, WS-20 to WS-26.
+**Second plan (2026-12-28).** §17 records the owner's answers to D-1, D-5, part (c) of D-8 and D-12, and plans the thirteen gaps that remain after them. Its baseline, WS-13, is run (§17.10): no gap was withdrawn, R-8 takes its option B, and R-10 is more than twice the size the plan gave it. WS-14, WS-15 and WS-16 are done. Units RV-2, RV-3, IB-1 and WB-3 are adopted (§18.2 to §18.5). WS-17, the one reversibility rule for rollback, WS-18, the rollback provider contract, WS-19, the twelve invariants of the Entities bundle family, and WS-20, the media type of a JSON body, are built on them (§17.10). The other three units are drafts and nothing else of the plan is built. WS-13 to WS-19 are on `main` since 2026-12-29, in the commit that adds §19 (§17.10), and WS-20 since the same day, in a commit of its own (§17.10). §19 is the brief for the thread that finishes the plan: the change it inherits, and each workstream that remained then, WS-20 to WS-26.
 
 ## 1. Scope and source
 
@@ -1187,7 +1187,8 @@ Identifiers: the gaps of this section are R-1 to R-13, so that none can be taken
 | F-60. Entities answered the first identifier on three branches that no request reaches. | Read. (1) A prepared value used with another operation, incident or version, at five sites; the shared adapter refuses it before the owner sees it (§18.4). (2) An incomplete import context or no bundle at Prepare. (3) Every refusal of the shared member pass, a missing file included; bundle verification refuses a missing required file before any family prepares (`internal/modules/incidentbundles/bundle.go`, the loop over `requiredStructuredFiles`). That the five Entities paths are among those files is inferred from the catalog test, which holds the format registry equal to the authored paths. | Read; the last point inferred | R-5. Closed by WS-19: (1) and (2) answer the shared binding error, as Parties, Artifacts, Assessments and Evidence do, and a refusal that is no declared failure and no undecodable row keeps its cause |
 | F-61. Entities Prepare reads each of its five bundle files three times. | Read: the shared member pass, the row check and the staging walk each decode every row. WS-19 adds no read for a bundle that is admitted; a bundle with an identity defect is read once more, so that a row that cannot be decoded is found first (IB-1h). | Read; nothing was timed | Outside R-5. Recorded, not changed |
 | F-62. The import rule `entities-entitycontract-remains-owner-local` of the backend boundary policy grants by file name. | Run (`ws19-affected-1`): `module.records.architecture.boundary` failed with two `forbidden_go_import` findings when two files of the Entities root package imported the contract package in place of a third file of the same package. Read: the rule lists seventeen files, one of them `incident_bundle_portable_model.go`. Whether the per-package sentence of Core 01 REQ-01-690, which speaks of table rules, also binds an import rule was not read. | Run and read | For the Harness owner. Recorded, not changed: WS-19 kept the import in the granted file and edited no policy |
-| F-63. The draft of WB-3 adds a public error code and has no part for its telemetry class. | Read: OTEL-REQ-142 of the OpenTelemetry Instrumentation NLSpec says "Every Core 01 §3.3.6.1 public `error.code` token MUST map to exactly one `cartulary.error_class` using this table.", and its `request_invalid` row holds `request_body_too_large`, the nearest neighbour of the new code. Read: `contracts/otel/error_class_registry.json` is the typed form and lists that code under the same class. Read: Appendix J has the precedent, the ledger row "Ceiling error-code telemetry class" of 2026-12-13, whose record says of the adoption before it that it "had added none" and that "the NLSpec carries no document version". Searched: `unsupported_media_type` is in neither file. Not run: what fails when a code has no class. | Read | R-7. Part WB-3e is drafted in §18.5 for the owner; nothing is adopted |
+| F-63. The draft of WB-3 adds a public error code and has no part for its telemetry class. | Read: OTEL-REQ-142 of the OpenTelemetry Instrumentation NLSpec says "Every Core 01 §3.3.6.1 public `error.code` token MUST map to exactly one `cartulary.error_class` using this table.", and its `request_invalid` row holds `request_body_too_large`, the nearest neighbour of the new code. Read: `contracts/otel/error_class_registry.json` is the typed form and lists that code under the same class. Read: Appendix J has the precedent, the ledger row "Ceiling error-code telemetry class" of 2026-12-13, whose record says of the adoption before it that it "had added none" and that "the NLSpec carries no document version". Searched: `unsupported_media_type` is in neither file. Not run: what fails when a code has no class. | Read | R-7. Part WB-3e is adopted (§18.5) |
+| F-64. The draft of WB-3 left two cases open, missed a closed list and left thirteen operations out. | Run (`ws20/mimeprobe`): for a request with two `Content-Type` lines Go's header lookup returns the first, so "decide it from the header" admits `application/json` followed by `text/plain`; and a request that declares no length and sends no byte carries an unknown length, so "carries a body" does not say which it is. Read: REQ-01-486 lists the shared codes of the incident-bundle routes by name. Run, by script over both generated catalogs: 91 operations take a JSON body, 78 of the OpenAPI document and 13 of the Network Flow route contract; NF-REQ-020 had a body over the bound "refused first". Read: eight operations checked the header, not three or six: three in Revisions and five in Indicators. | Run and read | R-7. WB-3 was reworded and gained parts WB-3f to WB-3k (§18.5) |
 
 ### 17.4 Gap register
 
@@ -1328,7 +1329,7 @@ Each unit of §17.7 is adopted by name when it is offered, and each migration is
 
 No unit is needed for R-3 (Core 02 already says "complete"), R-6 (WB-2 already states the rule), R-10 (TH-1 stands), R-11 or R-13.
 
-**Drafted 2026-12-29.** The seven units are in §18. RV-2, RV-3 and IB-1 have been adopted since, and the other four are drafts. Three drafts depart from the Target cells above, and §18 says why. RV-2 names no operation kind, leaves REQ-02-277 and AC-412 as they stand and adds a part on REQ-02-214. WB-3 is a new requirement after REQ-01-716 and leaves REQ-01-707, REQ-01-074 and REQ-01-100. WB-4 leaves REQ-03-238 and does not touch REQ-01-310.
+**Drafted 2026-12-29.** The seven units are in §18. RV-2, RV-3, IB-1 and WB-3 have been adopted since, and the other three are drafts. Three drafts depart from the Target cells above, and §18 says why. RV-2 names no operation kind, leaves REQ-02-277 and AC-412 as they stand and adds a part on REQ-02-214. WB-3 is a new requirement after REQ-01-716 and leaves REQ-01-707, REQ-01-074 and REQ-01-100. WB-4 leaves REQ-03-238 and does not touch REQ-01-310.
 
 ### 17.8 Workstreams
 
@@ -1353,7 +1354,7 @@ No unit is needed for R-3 (Core 02 already says "complete"), R-6 (WB-2 already s
 | WS-17 Reversibility | R-1 and R-2: the one closed list with its Go and SQL forms, then the two rules on it. | RV-2. | The three computations may disagree today in a case no test holds. The table test is written first and run against all three before any is replaced. | The assertions of R-1 and R-2 pass and each fails under its mutation; the Revisions owner slice and the merge rows pass; the browser row passes by ID. Met 2026-12-29 (§17.10). |
 | WS-18 Rollback provider contract | R-3, then R-4. | WS-17, which edits the same files. RV-3 for R-4. | A change set kind that needs the flag and changes no bound member is missed. WS-13's list is the test list. | The Revisions and Entities owner slices pass with no expectation changed but the sparse tests; the boundary lint passes. Met 2026-12-29 (§17.10). |
 | WS-19 Entities bundle invariants | R-5. | IB-1. | Another owner's fixture or `ci`-only row names the old identifier. Sweep hand-built fixtures and run the collaborator rows. | The catalog, the Core table and the descriptor agree; `make source-check CHECK=schema` passes. Met 2026-12-29 (§17.10). |
-| WS-20 JSON content type | R-7. | WB-3. | Tests that send JSON without the header fail in number. WS-13's count sizes it; the shared test helpers are fixed first. A new public error code without its telemetry class fails a contract test. | The admission table passes and fails under its mutation; no handler reads the header; the OpenAPI inventory and the change-set fingerprint are exact. |
+| WS-20 JSON content type. **Done 2026-12-29** (§17.10). | R-7. | WB-3, adopted. | Tests that send JSON without the header fail in number. WS-13's count sizes it; the shared test helpers are fixed first. A new public error code without its telemetry class fails a contract test. | The admission table passes and fails under its mutation; no handler reads the header; the OpenAPI inventory and the change-set fingerprint are exact. |
 | WS-21 A patch that changes nothing | R-8: the Tasks branch and the Entities sentinel, then one assertion for each of the six owners. | WB-4. No entry in the open change set, since no declared response changes. | A Task client may rely on the 200 for a repeated lifecycle write; the web client's Task editors are read first. | Six assertions pass, the Tasks assertion fails under its mutation, and the registry keeps `no_effective_change`. |
 | WS-22 View identifier resolved once | R-6: the generated type and the registry test, then the dispatcher and assembly, then one owner for each slice. | D-18; after WS-21, which edits the same entry points. | A mechanical change across six owners. Use the Go scanner, not a pattern, and remove each guard in the change that removes its last caller. | No owner entry point takes the identifier as a string; the reason is answered only at body and stored-value sites. |
 | WS-23 String contracts | R-12, stages (b) to (e) in order; stage (c) starts with the three private packages. | SC-1; D-24 for the stages after (c). After WS-21. | A copy's admission tests change for a reason other than the order. Each retired copy is compared case by case on the corpus before its tests are touched. Stage (d) changes what a browser row types; run the affected browser rows by ID. | The corpus passes in both languages; no copy remains within the extent D-24 sets. |
@@ -1432,6 +1433,14 @@ By risk if left, the order is R-1, R-7, R-12, R-8, R-2, R-5, R-4, R-3, R-6, R-10
 | 2026-12-29 | Handoff: the remaining workstreams (§19) | On the owner's instruction "Update the tracker with all of the remaining work streams left in the plan for another thread to finish the work". §19 is written from the gap rows, the unit drafts and the baseline rows, with each figure it repeats rerun or reread on `main@46999753b`: the plan check; the count of JSON operations (`plan2/openapi_bodies.py`: 140 operations, 78 with a JSON body in fifteen owners, one of them optional); the handlers that read the content type (five call lines of two functions); the sites of `unknown_view_schema` (26 lines in 17 files, the fifteen guards among them); the Tasks branch and the Entities sentinel; the call lines of the eight text functions, equal to F-54; the three private text packages; the migration head, 62, with no migration file changed since the scan of the ten prefix indexes, which was not rerun; and the text search for test writes (`ws13/text_writers.py`: 138 files, the split of F-46). The pending change was sorted by workstream, with each pending hunk of Core 01 to Core 04 placed under its requirement and the pending records and rows of Appendix J listed. The other threads' trackers were searched by name for the remaining work; no hit read is an open plan for it, and the hits for `testsupport` were not read. No worktree branch changes the packages named in §19.7. While this was written `main` moved to `3c93b9580`, where the other-surfaces thread committed its Design text and its Appendix J records; since then one pending entry of the checkout is another thread's. Nothing was built, no harness row was run, and nothing is committed. |
 | 2026-12-29 | Handoff: part WB-3e drafted | F-63, found while the checks of WS-20 were listed: WB-3 adds a public error code, and OTEL-REQ-142 requires a class for each. One part is added to §18.5 as a draft, with its row in §18.10. The quote check (`ws16/check_units18.py`) now also reads the telemetry NLSpec. No adopted line changed. |
 | 2026-12-29 | Commit of WS-13 to WS-19 | On the owner's word "Yes, commit the current work", given to the question whether to run `make check` on the current tip and commit the built work of WS-14 to WS-19 to `main` as one commit. `make check` passed with the whole change on `main@3c93b9580` (`xo-commit2-check`, 2026-12-29): 409 units and 2,114 rows, all passed, among them the evidence panel row that WS-14 placed `fast`; 290 units ran fresh, 88 came from the cache and 31 bypass it. `main` then moved twice before the commit, each time in one handoff tracker of another thread. `98b1e4708` committed the Network Flow graph drawing tracker, the one pending file there that was not this plan's, in the text the check had run beside (written 13:09:53, 23 seconds before the check began). `3bac9aa08` changed the report builder authoring libraries tracker. The commit sits on `3bac9aa08` and holds the whole pending change of the main checkout, 66 paths. Run, by script: the status listing is the handoff's without the Network Flow tracker; no pending file was modified after the check began, and the tree of the working copy as checked differs from the tree of the commit in two Markdown files, the report builder tracker and this file, which this record changed afterwards; the Markdown lint passed after both; each of the render index's 353 input hashes is that of the file on disk, its digest reproduces from its inputs, and it names no path under `docs`; the pending records and ledger rows of Appendix J are this plan's by name. Not pushed. Not run: `make ci`, `make release-check`, and the rows each build left to WS-26. |
+| 2026-12-29 | WS-20: WB-3 adopted | On the owner's instruction "Start ws20 here by rechecking wb3" and two dialog answers of 2026-12-29: "Reworded (Recommended)" and "Yes, version 11.5.0 (Recommended)". The recheck before the question read the ten Core requirements that §18.5 names, the Network Flow admission rules, the generated operation catalogs and every sender of a JSON body; F-64 says what it changed in the draft. Applied by `ws20/apply_wb3.py` in eleven parts to six documents: REQ-01-724, AC-706, one row and one list item of Core 01, one retired reason, one telemetry class entry, and Network Flow version 11.5.0 with the two places that name it. Recorded by `ws20/wb3_record.py`: one record and the ledger row "Cross-owner residual gaps WB-3" in Appendix J, and later-records entries on the rows of WB-1, of the JSON body size classes and of the Incident Bundles corrections. `make lint-markdown`: exit 0, requirements 1648, criteria 714, pairs 11714, findings 0; it rewrote Appendix F and no other file. |
+| 2026-12-29 | WS-20: the build | (1) `AdmitJSONBody` (`internal/platform/httpapi/json_body.go`) decides the media type first, before the declared length is compared with the bound and before a body byte is read, and answers 415 `unsupported_media_type` with empty details. (2) One predicate holds the rule for a JSON body and for the `metadata` part of a multipart one, whose private copy is gone. (3) The two hand-written checks are gone: `requireJSON` in Indicators, three callers, and `hasJSONContentType` in Revisions, two callers. No handler reads the header (`git grep`: the multipart envelope is the one other reader). (4) An operation that Core 01 REQ-01-702 governs cannot declare a JSON body without the code at 415: the catalog generator and the run-time registration both refuse it, as they do for 413. (5) Typed companions: the code in `contracts/errors/index.json` and in the telemetry class registry, the reason `invalid_content_type` removed (64 left), and the answer declared on the 78 operations of fifteen owner fragments. (6) The open change set went from 1,451 to 1,515 entries: 64 appended, and 14 whose path is new since 1.0.0 took a new fingerprint and one more sentence. All 78 are additive. (7) `make generate`. |
+| 2026-12-29 | WS-20: choices made in the build | (1) A view query needs no media type when its body holds no byte. The declared length tells that when it is above zero; otherwise admission reads at most one byte. A body whose first read fails is not taken for an empty one and answers 415. (2) The thirteen Network Flow operations need no declaration, because their route contract lists no response, so the generator does not ask for one there; the check itself runs for them. (3) The rule is parsed with Go's media type parser. It also accepts a trailing semicolon, a quoted `utf-8`, and `charset=utf-8` given twice with the same value (run, `ws20/mimeprobe`). REQ-01-724 says "the one parameter", so the last form is wider than its words. It names the same type and changes no answer that matters; I left it and record it here. |
+| 2026-12-29 | WS-20: tests | Written before the build. (a) `TestAdmitJSONBody`: six admitted spellings; twelve refused headers, each with six bodies that a later check would admit or refuse otherwise, and each with no byte read; the view query without a byte under a declared and an undeclared length, and with whitespace. On the earlier code the refused cases and the declaration case failed. (b) `TestJSONBodyAdmissionConformance`, for each of the 91 operations: six refused requests, two of them with a body over the bound or with a duplicate member, with no effect of any class; a retry of an accepted request under `text/plain` is refused and not replayed; the view query with an empty body is sent without the header; and the valid bodies at the bound are sent under `application/json; charset=UTF-8` or `Application/JSON`. (c) The catalog generator refuses a missing 415. (d) The security precedence row of Revisions expects 415 with empty details. Four hand-written status lists gained 415 (one in Auth, two in Incidents, one in the TypeScript client contract). Eight Go test senders and the conformance sender now send the header. |
+| 2026-12-29 | WS-20: mutation proofs | Run. (a) Nineteen mutants of the platform function and one of the catalog generator, through `go test -overlay`, so the tree was not touched (`ws20/mutants.py`, `ws20/mutants2.py`): the check removed, a repeated header admitted, any parameter, any charset, a second parameter beside the charset, the charset compared by case, any type, a type that ends in `json`, no charset, a parse error ignored, no exception for an empty body, that exception for every operation, whitespace taken for no byte, only a declared zero length taken for no byte, a declared body read before the refusal, the check placed after the byte bound, a detail in the answer, the declaration at 415 not asked for, and asked for where an owner registry governs. Each compiled mutant fails `TestAdmitJSONBody` or `TestRequestBodyProjection`. Five of the first eighteen did not compile and proved nothing; each was restated in a form that compiles. (b) One mutant through the harness, the check removed in the tree (`ws20-m-conf`, `ws20-m-prec`): the conformance row and the security precedence row both fail, with answers of 200 and 404 where 415 is wanted. The file was restored and the digest of the code diff compared equal. |
+| 2026-12-29 | WS-20: runs | On `main@23ccf6a5c` with the change on top; the digest of the code diff was equal before the first run and after the last. `make source-check CHECK=schema`, `make lint CHECK=go` and `make lint CHECK=types`: pass. `make test-slice AFFECTED=check` over the 47 changed code files (`ws20-affected-1`): all 1,750 rows pass and none is missing, in 525 s, with the telemetry conformance, the backend boundary, the generated-source, the vulnerability and the targeted gosec checks among its 25 operations. The `ci`-only rows, by row owner: 72 Go rows of nineteen owners (`ws20-go-<owner>`), 17 browser rows of nine owners chosen to cover each kind of JSON sender (`ws20-browser-<owner>`: sign-in and enrollment, record patch and replay, view query, delete, restore, rollback, Indicator observations and lifecycle, evidence, import, report export and Network Flow), and the 52 remaining Go and Vitest rows of five owners, most of them browser fixtures (`ws20-rest-<owner>`): all pass. The TypeScript contract test passes. Read: 90 request calls of the browser tests and tools carry a body, and each JSON one passes an object, which Playwright sends as `application/json`. Not run: the 600 other `ci`-only browser rows and the 42 `ci`-only operation entries, which the change reaches through generated files; `make check` as a whole. They stay with WS-26 or with the commit. |
+| 2026-12-29 | WS-20: validation of this record | Run after the rows above were written. `plan2/check_plan2.py`: no failure, with its finding range widened to F-64 and one fact brought up to date: the reason `invalid_content_type` is gone from the error index, and the code `unsupported_media_type` is in it once. `ws20/check_units18.py`: no failure on the three units still drafted. `make lint-markdown`: exit 0, requirements 1648, criteria 714, pairs 11714, findings 0; it changed no file. Searched: no workstream, gap, unit, decision or finding identifier of this plan is in an added line of code, test or contract. Nothing is committed. |
+| 2026-12-29 | Commit of WS-20 | On the owner's word "Yes, run make check and commit WS-20". `make check` passed with the change on `main@23ccf6a5c` (`ws20-commit-check`): 409 units and 2,114 rows, all passed; 378 units came from the exact cache, most of them from the affected slice of the build, and 31 bypass it, so no unit had to run anew for the change. The digest of the code diff was equal before and after the run, and equal to the one the build's own runs had. The commit sits on `23ccf6a5c` and holds 56 paths: 47 of code, contracts and generated output, and nine documents. Minutes before the check began, the report builder thread wrote its unit AL-7 into the main checkout, uncommitted: Design, the Report Composition NLSpec, one clause of Core 04 REQ-04-046d, and in Appendix J one record, one ledger row and two later-records entries. The commit leaves all of it out and in place: it takes Core 04 and Appendix J from the staged copies of WB-3's adoption, which was applied to the text of `23ccf6a5c`. Run, by script (`ws20/commit/prove.py`): for both files the lines added and removed against `HEAD` are this plan's and that thread's together, no line of the commit names AL-7, and no line left pending names WB-3, REQ-01-724 or AC-706. The Markdown lint passed on the commit's tree in a clean worktree, with 1648 requirements, 714 criteria, 11714 pairs and no finding. Not pushed. Not run: `make ci`, `make release-check`, and the rows left to WS-26. |
 
 ### 17.11 Considered and not planned
 
@@ -1470,9 +1479,9 @@ The framework of `cartulary_modular_refactor_planning_framework.md` §11 is writ
 
 ### 17.13 Handoff
 
-**Where it stands (2026-12-29).** The baseline is run, and WS-14, WS-15 and WS-16 are done (§17.10). The owner's four answers and the answers to D-13 to D-26 are recorded. Units RV-2, RV-3 and IB-1 are adopted. WS-17, WS-18 and WS-19 are built on them and meet their exit criteria; the other four units of §18 are drafts. On `main` since 2026-12-29, in the commit that adds §19 (§17.10): this file; for RV-2 Core 01 to Core 04, Appendix F and one record and one ledger row in Appendix J; for WS-17 nineteen Go files under `internal/modules/revisions`, one under `internal/modules/links`, two test files under `internal/modules/incidentbundles`, `apps/web/e2e/history-browsing.spec.ts` and the Revisions README; for RV-3 Core 02 and one record and one ledger row in Appendix J; for WS-18 twelve Go files under `internal/modules/revisions`, four of which WS-17 changed too, eight under `internal/modules/entities` and the Revisions README; for IB-1 Core 01 and one record, one ledger row and one later-records entry in Appendix J; for WS-19 nine Go files under `internal/modules/entities`, none of which WS-18 changed, and `contracts/incident-bundles/source_catalog.json`; for WS-14 `tools/test_families/module.workbook.json` and the regenerated `tools/execution_topology_render_index.json`; for WS-15 one guide, six handoff files, Appendix F and one ledger row in Appendix J.
+**Where it stands (2026-12-29).** The baseline is run, and WS-14, WS-15 and WS-16 are done (§17.10). The owner's four answers and the answers to D-13 to D-26 are recorded. Units RV-2, RV-3, IB-1 and WB-3 are adopted. WS-17, WS-18, WS-19 and WS-20 are built on them and meet their exit criteria; the other three units of §18 are drafts. On `main` since 2026-12-29, in the commit that adds §19 (§17.10): this file; for RV-2 Core 01 to Core 04, Appendix F and one record and one ledger row in Appendix J; for WS-17 nineteen Go files under `internal/modules/revisions`, one under `internal/modules/links`, two test files under `internal/modules/incidentbundles`, `apps/web/e2e/history-browsing.spec.ts` and the Revisions README; for RV-3 Core 02 and one record and one ledger row in Appendix J; for WS-18 twelve Go files under `internal/modules/revisions`, four of which WS-17 changed too, eight under `internal/modules/entities` and the Revisions README; for IB-1 Core 01 and one record, one ledger row and one later-records entry in Appendix J; for WS-19 nine Go files under `internal/modules/entities`, none of which WS-18 changed, and `contracts/incident-bundles/source_catalog.json`; for WS-14 `tools/test_families/module.workbook.json` and the regenerated `tools/execution_topology_render_index.json`; for WS-15 one guide, six handoff files, Appendix F and one ledger row in Appendix J. In the commit of WS-20, of the same day: for WB-3 Core 00, Core 01, Core 04, the Telemetry, Network Flow and Extensions NLSpecs, Appendix F, and one record, one ledger row and three later-records entries in Appendix J; for WS-20 47 files, of which seven are generated; and this file.
 
-**Next.** The owner adopts or declines each remaining unit of §18 by name (§18.10), WB-3 first. Each build from WS-20 to WS-24 waits on its unit, except WS-22, which needs none and follows WS-21. WS-25 needs none; WS-17 and WS-18, which it follows, are built. §19 is the brief for the thread that carries this on.
+**Next.** The owner adopts or declines each remaining unit of §18 by name (§18.10), WB-4 first. Each build from WS-21 to WS-24 waits on its unit, except WS-22, which needs none and follows WS-21. WS-25 needs none; WS-17 and WS-18, which it follows, are built. §19 is the brief for the thread that carries this on.
 
 **What the owner decides.** Each remaining unit of §18 by name, with the points of §18.10, and each migration by number. D-13 to D-26 are answered (§17.6); the order of D-23 is put again with part SC-1a, because F-54 corrects what the question said. How an email address, a tag label and an alias are compared without regard to case, before stage (b) of WS-23. Whether the fifteen rows of F-53 follow the evidence panel row to `fast`; no decision of §17.6 covers them. Whether R-3 extends to the Parties, Task, Decision and Artifacts providers (F-57), and which answer the entry of a creation beside an alias gives (F-58). Whether a sentence should place the two answers of the Entities import that none places (§18.4): identities out of ascending order, and an Apply statement that changes another number of rows than it was sent. The third answer listed there, a binding mismatch, names no invariant since WS-19.
 
@@ -1480,7 +1489,7 @@ The framework of `cartulary_modular_refactor_planning_framework.md` §11 is writ
 
 **Other sessions.** When this work was committed (2026-12-29, on `main@3bac9aa08`), no other thread had a pending file or line in the main checkout. The Network Flow thread had committed its graph drawing tracker minutes before, and the other-surfaces and Network Flow threads had committed the Design, NLSpec and Appendix J text that stood pending beside this plan's earlier in the day.
 
-## 18. Units RV-2, RV-3, IB-1, WB-3, WB-4, DB-2 and SC-1 (drafted 2026-12-29; RV-2, RV-3 and IB-1 adopted, the other four are drafts)
+## 18. Units RV-2, RV-3, IB-1, WB-3, WB-4, DB-2 and SC-1 (drafted 2026-12-29; RV-2, RV-3, IB-1 and WB-3 adopted, the other three are drafts)
 
 **Status.** Drafts for the owner's adoption by name, one unit at a time. No specification file is changed. Each unit follows the owner's answer of 2026-12-29 to the decision that shapes it (§17.6). Where the drafting found something the answer did not cover, the unit says so under "What the owner should know" and §18.10 lists it.
 
@@ -1713,64 +1722,105 @@ The framework of `cartulary_modular_refactor_planning_framework.md` §11 is writ
   - A prepared value used with another operation, incident or version reports the first identifier in Entities. The shared adapter refuses such a value before the owner sees it, so no request reaches these branches; other families answer the shared binding error there. The build changes Entities to do the same.
 - **What it does not do.** It does not change what import refuses, and no stored row changes. It does not reword rows 5, 6 and 8 to 11, which keep their words under new numbers.
 
-### 18.5 WB-3. A JSON request body is sent as `application/json`
+### 18.5 WB-3. A JSON request body is sent as `application/json` (adopted 2026-12-29)
 
-- **Gap and parts.** R-7; decision D-19, option A. Five parts, adopted together. Part WB-3e was drafted at the handoff of 2026-12-29, and the owner has not seen it (F-63).
-- **After (WB-3a), Core 01 REQ-01-716.**
+- **Status.** Adopted and applied on 2026-12-29 to Core 00, Core 01, Core 04, the Telemetry, Network Flow and Extensions NLSpecs, with its record and ledger row "Cross-owner residual gaps WB-3" in Appendix J. Built the same day as WS-20 (§17.10). The blocks below keep the words as they were applied: "Before" is what the file held, "Follows" the line a new one was placed after.
+- **Gap and parts.** R-7; decision D-19, option A. Eleven parts, adopted together. This is the form the owner chose on 2026-12-29 in one dialog of two questions: "Reworded (Recommended)" and "Yes, version 11.5.0 (Recommended)". The form drafted first had five parts, WB-3a to WB-3e. The recheck of WS-20 reworded WB-3a, WB-3b and WB-3d and added WB-3f to WB-3k (F-64).
+- **Follows (WB-3a), Core 01 REQ-01-716.**
 
   > No operation declares another answer for a body over its bound, and no operation is without a bound.
 
-- **Proposed (WB-3a), a new requirement after REQ-01-716 and its trailer.**
+- **Adopted (WB-3a), a new requirement after REQ-01-716 and its trailer.**
 
-  > **REQ-01-NNN**
-  > Every public operation whose request body is declared as JSON MUST require the media type `application/json` and MUST decide it from the `Content-Type` header alone, without parsing the body. The media type is compared without regard to letter case, and the header carries either no parameter or the one parameter `charset=utf-8`, in any letter case. A request whose header is absent, cannot be parsed, names another media type or carries another parameter MUST fail with `415`, `error.code = unsupported_media_type` and empty `error.details`. The failure takes the place of body admission under REQ-01-715: it precedes the byte bound of REQ-01-716 and every malformed-body failure class, stays where that admission is relative to session, CSRF, path-parameter and role admission, and has the same absence of effects. An operation that admits an empty body applies the check only to a request that carries a body. The `metadata` part of a multipart operation stays under §17.1.1, and an operation whose request body is not JSON is unaffected.
-  > Profiles: base
-  > Verified by: AC-NNN
+  > Every public operation whose request body is declared as JSON MUST require the media type `application/json` and MUST decide it from the `Content-Type` header alone, without parsing the body. The header occurs once. Its media type is compared without regard to letter case, and it carries either no parameter or the one parameter `charset` with the value `utf-8`, in any letter case. A request whose header is absent, repeated or cannot be parsed, names another media type or carries another parameter MUST fail with `415`, `error.code = unsupported_media_type` and empty `error.details`. The failure takes the place of body admission under REQ-01-715: it precedes the byte bound of REQ-01-716 and every malformed-body failure class, stays where that admission is relative to session, CSRF, path-parameter and role admission, and has the same absence of effects. An operation that admits an empty body applies the check only when the body holds at least one byte; every other operation applies it to an empty body too. The `metadata` part of a multipart operation stays under §17.1.1, and an operation whose request body is not JSON is unaffected.
 
-- **After (WB-3b), Core 01 §3.3.6.1, the row of `request_body_too_large`.**
+  The requirement is REQ-01-724, with the trailer "Profiles: base" and "Verified by: AC-706".
+- **Follows (WB-3b), Core 01 §3.3.6.1, the row of `request_body_too_large`.**
 
   > | `request_body_too_large` | `413` | `false` | A request body exceeds its byte ceiling.
 
-- **Proposed (WB-3b), one row after it.**
+- **Adopted (WB-3b), one row after it.**
 
-  > | `unsupported_media_type` | `415` | `false` | An operation that declares a JSON request body received a body under a `Content-Type` that is absent or is not `application/json`. `error.details` is empty. | REQ-01-NNN | base | AC-NNN |
+  > | `unsupported_media_type` | `415` | `false` | An operation that declares a JSON request body received a request whose `Content-Type` is absent, is repeated or is not `application/json` as REQ-01-724 admits it. `error.details` is empty. | REQ-01-724 | base | AC-706 |
 
-- **Now (WB-3c), Core 01 §3.3.6.2, a row of the `invalid_mutation_payload` reason table.**
+- **Before (WB-3c), Core 01 §3.3.6.2, a row of the `invalid_mutation_payload` reason table.**
 
   > | `invalid_content_type` | The request's `Content-Type` is not `application/json`. |
 
-- **Proposed (WB-3c).** The row is removed, and the list has 64 reason codes.
-- **After (WB-3d), Core 04, the criterion AC-673.**
+- **Adopted (WB-3c).** The row is removed, and the list has 64 reason codes.
+- **Follows (WB-3d), Core 04, the criterion AC-673.**
 
   > **AC-673**:
 
-- **Proposed (WB-3d), a new criterion after AC-673.**
+- **Adopted (WB-3d), a new criterion after AC-673.**
 
-  > - **AC-NNN**: For each public operation with a JSON request body, a request that carries a body under an absent or unparseable `Content-Type`, under a media type other than `application/json`, or with a parameter other than `charset=utf-8` fails with `415` and `error.code='unsupported_media_type'` with empty details, before the body is parsed and before any idempotency lookup, and leaves no mutation, projection, history, idempotency, lock or collaboration effect; `Application/JSON` and `application/json; charset=UTF-8` are admitted; and a view query that carries no body is admitted without the header.
-  >   - Claim: `base`
+  > - **AC-706**: For each public operation with a JSON request body, a request under an absent, repeated or unparseable `Content-Type`, under a media type other than `application/json`, or with a parameter other than `charset=utf-8` fails with `415` and `error.code='unsupported_media_type'` with empty details, before the body is parsed and before any idempotency lookup, and leaves no mutation, projection, history, idempotency, lock or collaboration effect; `Application/JSON` and `application/json; charset=UTF-8` are admitted; and a view query whose body is empty is admitted without the header.
 
-- **Now (WB-3e), Telemetry NLSpec OTEL-REQ-142, the end of the row of `request_invalid`.**
+  The criterion ends with the line "Claim: `base`".
+- **Before (WB-3e), Telemetry NLSpec OTEL-REQ-142, the end of the row of `request_invalid`.**
 
   > `invalid_evidence_metadata_request`, `request_body_too_large`, `invalid_startup_request`, `method_not_allowed` |
 
-- **Proposed (WB-3e), in its place.**
+- **Adopted (WB-3e), in its place.**
 
   > `invalid_evidence_metadata_request`, `request_body_too_large`, `invalid_startup_request`, `method_not_allowed`, `unsupported_media_type` |
 
-- **Why WB-3e.** OTEL-REQ-142 requires a class for every public error code, and WB-3b adds one. The class is `request_invalid`, where `request_body_too_large` stands: both refuse a request for its form before its body is read. The typed companion is one entry in `contracts/otel/error_class_registry.json`. The NLSpec carries no document version, by the record of the 2026-12-13 precedent, so the part changes one row and nothing else. Its ledger row names the NLSpec beside Core 01 and Core 04.
-- **What a client sees.** A client that sends JSON without the header gets 415 where it gets 200 today on every route but three (run for row create and record patch, F-36). The six handlers that check today answer 415 where they answer 400 with reason `invalid_content_type`: delete, restore and rollback in Revisions, and three Indicators handlers (create observation, observation action, append lifecycle; read now). My question of 2026-12-29 named only the first three. Each of the 78 operations with a JSON body declares one more response (count by script over the OpenAPI sources, F-49). The web client always sends the header (read).
-- **Read beside it.**
-  - REQ-01-715, REQ-01-716, REQ-01-707, REQ-01-702, REQ-01-074 and REQ-01-100 whole; AC-671. None changes. REQ-01-074 already has record lookup and the role gate complete "before content type or body validation", and REQ-01-100 names "content-type evaluation" among the steps that follow authentication and CSRF validation. Step 5 of REQ-01-707 already holds body handling. The plan named all three as targets; the reading shows they are consistent as they stand.
-  - Appendix J's record of WB-1 says that "no requirement of the Core states the content type of a JSON request, which stays open". WB-3 closes that, and its adoption record names that row as amended.
-  - REQ-01-716 is the model for the new requirement's sentence on its place, and its registry row for the new row.
-  - §17.1.1 admits the `metadata` part as "`application/json` or `application/json; charset=utf-8`". The new rule admits the same two forms.
-  - No `415` answer exists in Core 01 today, and `unsupported_media_type` occurs nowhere in the specification, the contracts or the code (searched).
-- **What the owner should know before adopting.**
-  - **The parameter rule is stricter than today's three checks.** They parse the header and compare the media type without regard to case, and accept any parameter (read, `mime.ParseMediaType`). WB-3 admits `charset=utf-8` and no other, as the multipart `metadata` rule does. The looser alternative is to ignore parameters.
-  - **"Breaking" needs one correction.** REQ-01-702 says "Adding a declared code is an additive compatibility change; removing or moving one is breaking." So the 78 new declarations are additive by the Core's own rule. What breaks is behaviour: a request that succeeded is refused. The reason `invalid_content_type` also leaves a closed list.
-  - **Order with the size bound.** The new check comes before REQ-01-716's 413, since it reads only the header.
-  - **Tests.** About nineteen request senders in Go tests name no content type and address a product JSON route (my reading of a scanned list of 27, F-49). Browser tests were not measured.
-- **What it does not do.** It does not change a multipart or octet-stream route. It does not say where the check is built; WS-20 puts it in central body admission and removes the hand checks of the six handlers.
+- **Before (WB-3f), Core 01 REQ-01-486, in the list of shared platform codes.**
+
+  > `invalid_pagination_request` on the two singleton reads under REQ-01-240, and `request_body_too_large` for an export request body past its Table 3.3.6-C bound under REQ-01-716.
+
+- **Adopted (WB-3f), in its place.**
+
+  > `invalid_pagination_request` on the two singleton reads under REQ-01-240, `unsupported_media_type` for an export request without the JSON media type under REQ-01-724, and `request_body_too_large` for an export request body past its Table 3.3.6-C bound under REQ-01-716.
+
+- **Before (WB-3g), Network Flow NLSpec NF-REQ-020, the second sentence.**
+
+  > A body longer than the Table 20-B request body byte bound is refused first, under Core 01 REQ-01-716, before any byte of it is decoded.
+
+- **Adopted (WB-3g), in its place.**
+
+  > A request without the JSON media type is refused first, under Core 01 REQ-01-724, and then a body longer than the Table 20-B request body byte bound, under Core 01 REQ-01-716, before any byte of the body is decoded.
+
+- **Before (WB-3h), Network Flow NLSpec Table 21-C, precedence 4.**
+
+  > | 4 | Undeclared query parameters, body presence, the Table 20-B request body byte bound, then strict JSON framing. No operation admits URL query parameters. A bodyless operation with nonempty bytes uses `network_flow_invalid_request`, field `body`, reason `variant_member_conflict`; query rejection uses field `query`, reason `unknown_member`. A body over the byte bound uses the Core `413 request_body_too_large` envelope with `limit_bytes` (Core 01 REQ-01-716). |
+
+- **Adopted (WB-3h), in its place.**
+
+  > | 4 | Undeclared query parameters, body presence, the JSON media type, the Table 20-B request body byte bound, then strict JSON framing. No operation admits URL query parameters. A bodyless operation with nonempty bytes uses `network_flow_invalid_request`, field `body`, reason `variant_member_conflict`; query rejection uses field `query`, reason `unknown_member`. A body over the byte bound uses the Core `413 request_body_too_large` envelope with `limit_bytes` (Core 01 REQ-01-716). A request without the JSON media type uses the Core `415 unsupported_media_type` envelope with empty details (Core 01 REQ-01-724). |
+
+- **Before (WB-3i), Network Flow NLSpec §1, the opening of the status text.**
+
+  > Version `11.4.0` is adopted/current. The maintainer adopted it on 2026-12-27 with the answer "Adopt both",
+
+- **Adopted (WB-3i), a paragraph before it, and the opening as history.**
+
+  > Version `11.5.0` is adopted/current. The maintainer adopted it on 2026-12-29 with the answer "Yes, version 11.5.0 (Recommended)", when Core 01 REQ-01-724 required the media type `application/json` of every public JSON request body. The check follows body presence and precedes the request body byte bound and strict JSON framing (NF-REQ-020, Table 21-C precedence 4), and a request that fails it uses the Core `415 unsupported_media_type` envelope with empty details. The change is in the Table 1-A class for a Core platform admission rule. NF-REQ-181 names this document version. Contract major 11, state 7, configuration major 2, every route, wire contract, schema identifier, row object, digest, limit, Network Flow error code and closed wire token, and every requirement and acceptance-criterion identifier, are unchanged.
+  >
+  > Version `11.4.0` was adopted on 2026-12-27 with the answer "Adopt both",
+
+- **Before (WB-3j), Network Flow NLSpec NF-REQ-181.**
+
+  > `cartulary.network_flow_activity.current.v11`, version `11.4.0`.
+
+- **Adopted (WB-3j), in its place; the front matter names the same version.**
+
+  > `cartulary.network_flow_activity.current.v11`, version `11.5.0`.
+
+- **Before (WB-3k), Core 00 §4.2, the row of `network_flow_activity`.**
+
+  > `docs/network-flow-activity-nlspec.md` version `11.4.0`
+
+- **Adopted (WB-3k), in its place; Extensions NLSpec EXT-REQ-170 names the same version, and that document stays at 0.14.15.**
+
+  > `docs/network-flow-activity-nlspec.md` version `11.5.0`
+
+- **Why WB-3e.** OTEL-REQ-142 requires a class for every public error code, and WB-3b adds one. The class is `request_invalid`, where `request_body_too_large` stands: both refuse a request for its form before its body is read. The typed companion is one entry in `contracts/otel/error_class_registry.json`. The Telemetry NLSpec carries no document version.
+- **Why WB-3f to WB-3k.** REQ-01-486 lists the shared codes of the incident-bundle routes by name, `request_body_too_large` among them. The Network Flow family keeps an admission order of its own under REQ-01-707, and its text had a body over the bound "refused first". The class of Table 1-A that carried 11.3.0 for the byte bound, "A Core platform admission rule that applies to every public JSON operation", carries this change too.
+- **What a client sees.** A client that sends JSON without the header gets 415 where it got 200 before (run for row create and record patch, F-36). Eight operations checked the header before and answered 400 with reason `invalid_content_type`: delete, restore and rollback in Revisions, and observation create, resolve, dismiss and restore and the lifecycle append in Indicators (read). They ignored every parameter, so `application/json; profile=x` passed there. Ninety-one operations take a JSON body: 78 of the OpenAPI document, which each declare one more response, and 13 of the Network Flow route contract, which lists no response (count by script over both generated catalogs). The 78 declarations are additive under REQ-01-702.
+- **Senders without the header.** The web client, the browser tests, the release tools and the UI review tools send it on every JSON body (a scan of 1,190 script files by syntax tree, and a reading of the 17 senders the scan left open). Go tests hold 99 request constructions with a body; 27 are in a function that names no content type, and about nineteen of those reach a JSON operation (reading). The release-evidence shell scripts send no JSON body.
+- **Read beside it.** REQ-01-715, REQ-01-716, REQ-01-707, REQ-01-702, REQ-01-074, REQ-01-100, REQ-01-486, REQ-01-481, REQ-01-183 and REQ-01-186 whole; AC-671; the `metadata` rule of §17.1.1; NF-REQ-020, Table 20-B, Table 21-C, NF-REQ-181 and Table 1-A. Core 04 REQ-04-053 says "The request body is bounded first under Core 01 REQ-01-716; the clipboard text bound then applies"; it orders the two bounds only, so it stays. The first dialog and the draft both said that three routes, then six handlers, check the header; the count is eight operations.
+- **What it does not do.** It does not change a multipart or octet-stream route. It does not say where the check is built; WS-20 put it in central body admission and removed the two hand-written checks.
 
 ### 18.6 WB-4. A record patch that changes nothing is refused, once, for every record type
 
@@ -1902,7 +1952,7 @@ The framework of `cartulary_modular_refactor_planning_framework.md` §11 is writ
 
 ### 18.10 What the owner is asked
 
-Adopt by name, in the order the workstreams run: WB-3, WB-4, SC-1, and DB-2 with its migration. RV-2, RV-3 and IB-1 are adopted. Points the answers of 2026-12-29 did not cover, each stated in its unit:
+Adopt by name, in the order the workstreams run: WB-4, SC-1, and DB-2 with its migration. RV-2, RV-3, IB-1 and WB-3 are adopted. Points the answers of 2026-12-29 did not cover, each stated in its unit:
 
 | Unit | Point | Recommendation |
 | --- | --- | --- |
@@ -1910,9 +1960,6 @@ Adopt by name, in the order the workstreams run: WB-3, WB-4, SC-1, and DB-2 with
 | RV-2 | AC-412 is left; the new criterion holds the merge case. | Settled with the adoption: AC-705 holds it. |
 | IB-1 | A third identifier, `entities.alias_identifier_ordered`, for deletion before creation. | Settled with the adoption of 2026-12-29 (§18.4), which also added `entities.attribution_exact`. |
 | IB-1 | A shape defect is reported before an identity defect. | Settled the other way: the owner chose identity first on 2026-12-29 (§18.4). |
-| WB-3 | `charset=utf-8` is the only parameter admitted. | As drafted, to match the multipart `metadata` rule. |
-| WB-3 | Six handlers check the header today, not three. | No choice; the count in my question was short. |
-| WB-3 | A fifth part, WB-3e, gives the new code its telemetry class in OTEL-REQ-142. It was drafted at the handoff and the owner has not seen it (F-63). | Adopt with the unit: a public code without a class breaks OTEL-REQ-142. |
 | WB-4 | The `upload_state` sentence and Core 03 REQ-03-238 are left as they stand, and the criterion is a new one beside AC-299. | As drafted. |
 | SC-1 | The order changes single-line text in most modules, not in four places as my question said. | Confirm the order when adopting SC-1a. I still recommend rejecting first. |
 | SC-1 | Part SC-1b writes the control set as the Core does for `list_search_v1`, U+007F included. | Adopt. |
@@ -1921,7 +1968,7 @@ Adopt by name, in the order the workstreams run: WB-3, WB-4, SC-1, and DB-2 with
 
 ## 19. Handoff to the thread that finishes the second plan (2026-12-29)
 
-Written on the owner's instruction "Update the tracker with all of the remaining work streams left in the plan for another thread to finish the work". A thread that has not seen this session can carry the plan on from this section and the sections it points to. Seven workstreams are left: WS-20 to WS-25 are builds, and WS-26 is the final validation. The figures below were rerun or reread on `main@46999753b` on 2026-12-29 (§19.7). `main` then moved to `3c93b9580` in three documents, which changes none of them. The built work was committed the same day, with this section (§19.2).
+Written on the owner's instruction "Update the tracker with all of the remaining work streams left in the plan for another thread to finish the work". A thread that has not seen this session can carry the plan on from this section and the sections it points to. Seven workstreams were left then: WS-20 to WS-25 are builds, and WS-26 is the final validation. WS-20 has been built since (§19.4.1). The figures below were rerun or reread on `main@46999753b` on 2026-12-29 (§19.7). `main` then moved to `3c93b9580` in three documents, which changes none of them. The built work was committed the same day, with this section (§19.2).
 
 ### 19.1 Where the plan stands
 
@@ -1929,7 +1976,7 @@ Written on the owner's instruction "Update the tracker with all of the remaining
 | --- | --- | --- |
 | WS-13 baseline, WS-14 row placement, WS-15 dead links, WS-16 drafts | Done (§17.10). | Nothing. |
 | WS-17 reversibility, WS-18 rollback provider contract, WS-19 Entities bundle invariants | Built, verified and committed. Units RV-2, RV-3 and IB-1 are adopted, each with its record in Appendix J (§18.2 to §18.4). | Nothing. |
-| WS-20 JSON content type | Not started. | The owner's adoption of WB-3 (§18.5), five parts. |
+| WS-20 JSON content type | Built, verified and committed 2026-12-29. Unit WB-3 is adopted, with its record in Appendix J (§18.5). | Nothing. |
 | WS-21 A patch that changes nothing | Not started. | The owner's adoption of WB-4 (§18.6). |
 | WS-22 View identifier resolved once | Not started. | No unit: D-18 is answered. After WS-21. |
 | WS-23 String contracts | Not started. | The owner's adoption of SC-1 (§18.8), and one decision on case comparison before stage (b). After WS-22. |
@@ -1937,7 +1984,7 @@ Written on the owner's instruction "Update the tracker with all of the remaining
 | WS-25 Test seeding | Not started. | No unit: D-22 and D-26 are answered. The owner sees one sentence for `internal/AGENTS.md` before it is written. |
 | WS-26 Final validation and handoff | Not started. | Everything above that the owner let run. |
 
-The order is the plan's (§17.8.3): WS-20, WS-21, WS-22, WS-23, with WS-24 whenever its unit and its authorization exist, WS-25 as the last build and WS-26 last. WS-21, WS-22 and WS-23 edit the same owners' entry points and go one at a time. The owner has driven the plan one step at a time, each as "Do step N, then stop", and each build began with the adoption question for its unit.
+The order is the plan's (§17.8.3): WS-20, which is built, then WS-21, WS-22, WS-23, with WS-24 whenever its unit and its authorization exist, WS-25 as the last build and WS-26 last. WS-21, WS-22 and WS-23 edit the same owners' entry points and go one at a time. The owner has driven the plan one step at a time, each as "Do step N, then stop", and each build began with the adoption question for its unit.
 
 Nothing of the first plan is left open. It is on `main` as commit `9ef245566`. The owner's four answers of §17.1 settled its last items: D-1 became WS-14; the three private normalizers of D-5 retire in stage (c) of WS-23; part (c) of D-8 is closed as not needed; and unit TH-2 is not adopted, with the dead links repaired by hand in WS-15. Part RV-1d was adopted as part RV-2g.
 
@@ -1979,29 +2026,11 @@ What follows from that:
 
 Each brief names what is decided, what to do before the adoption question, the build, its tests and checks, and what has gone wrong in work of the same kind. The gap's own row in §17.4 holds the rationale, the benefit, the compatibility impact and the risk of leaving it; its row in §17.8.2 holds the exit criteria.
 
-#### 19.4.1 WS-20. JSON content type (R-7, unit WB-3)
+#### 19.4.1 WS-20. JSON content type (R-7, unit WB-3): built
 
-- **Decided.** D-19: "415, one code (Recommended)". Every operation with a JSON request body requires `application/json`, checked once in central body admission, and answers `415` with `unsupported_media_type`.
-- **State.** WB-3 is drafted in §18.5 in five parts and not adopted. Part WB-3e was added at this handoff, and the owner has not seen it (F-63).
-- **Before the adoption question.** Read REQ-01-715, REQ-01-716 and REQ-01-707 again as they stand. Put to the owner with the unit:
-  - `charset=utf-8` is the only parameter admitted, where today's hand checks accept any parameter.
-  - Six handlers change from 400 to 415, not three as the question of 2026-12-29 said.
-  - Part WB-3e gives the new code its telemetry class.
-  - What breaks is behaviour: a JSON body sent without the header is refused where every route but those six accepts it today (run, §17.10).
-- **Not settled by the unit.** How central admission knows that a request "carries a body". One operation of the 78 has an optional JSON body, `queryWorkbookView` (run). Read `internal/platform/httpapi/admission.go` and `json_body.go` first, and state the rule in the record.
-- **Build.**
-  1. Authored contracts. `contracts/errors/index.json` gains the code with status 415 and loses the reason `invalid_content_type`, which leaves 64 reasons under `invalid_mutation_payload`. `contracts/otel/error_class_registry.json` gains the code under `request_invalid`. Each of the fifteen owner fragments under `contracts/openapi-source/owners/` declares the answer on its JSON operations, as each declares `request_body_too_large` today. `contracts/openapi-releases/2.0.0.change-set.json` gains the entries.
-  2. `make generate`.
-  3. One check in central body admission, before the byte bound of REQ-01-716 and before a byte is decoded.
-  4. In the same change the hand checks go: `requireJSON` in `internal/modules/indicators/httpapi/routes.go`, with three callers, and `hasJSONContentType` in `internal/modules/revisions/httpapi/routes.go`, with two callers that serve delete, restore and rollback. The generated constant for the retired reason goes with its last user.
-- **Tests first.** One admission table in a registered test of the platform package: an absent header, an unparseable one, another media type, `application/json` with a parameter other than `charset=utf-8`, `Application/JSON`, `application/json; charset=UTF-8`, and the view query with no body and no header. Before the check is built, the Go test senders are fixed: 99 request constructions with a body, 27 of them in a function that names no content type, and about nineteen of those on a product JSON route (F-49; the scan is `ws13/senders/main.go`). Browser tests were not measured. The web client's one transport sets the header (`apps/web/src/services/httpTransport.ts`, read).
-- **Checks.** `make generate`; `make source-check CHECK=schema`; `make test-slice OPERATION=harness.otel_conformance`; the affected slice; the `ci`-only rows by owner; a mutation run on the table. `git grep` finds no handler that reads the header.
-- **Hazards.**
-  - The change-set file is edited as text. It mixes escaped and raw characters, and a JSON rewrite changes other owners' lines. A stale entry and its replacement share a pointer; the compatibility tool's report gives the new fingerprints.
-  - A status added to many operations breaks hand-written status lists that only `make check` runs. When 413 was added they were `expectedStatuses` in `internal/modules/auth/openapi_contract_test.go`, a list in `packages/protocol-ts/src/index.node.test.ts`, and the Incidents admission test. Both files still exist under those names (read); that 415 breaks them the same way is inferred.
-  - The telemetry conformance operation is in no owner slice, so a code without its class shows only there or in `make check`.
-  - REQ-01-702 calls an added declared code additive. The 78 declarations are additive entries; the retired reason is a removal from a closed list.
-- **Exit.** §17.8.2: the admission table passes and fails under its mutation; no handler reads the header; the OpenAPI inventory and the change-set fingerprints are exact.
+- **Done 2026-12-29.** WB-3 is adopted in eleven parts (§18.5), and §17.10 has the build, its tests, its mutants and its runs. The brief that stood here is in the history of this file.
+- **Exit criteria met.** The admission table passes and fails under its mutations; no handler reads the header; the OpenAPI inventory and the change-set fingerprints are exact.
+- **What a later workstream inherits.** A new operation with a JSON body declares 413 and 415, or `make generate` fails. A Go test that builds its own request to such an operation sets `Content-Type: application/json`; `httptestx` does it for its callers. `invalid_mutation_payload` has 64 reasons, so WS-21 counts from there.
 
 #### 19.4.2 WS-21. A patch that changes nothing (R-8, unit WB-4)
 
@@ -2091,7 +2120,7 @@ Each brief names what is decided, what to do before the adoption question, the b
   4. Run the rows beyond `check`.
   5. One `make check`.
   6. Rewrite §17.13: what is closed, what is left, what rests on reading.
-- **What the built workstreams left for it** (their "runs" rows in §17.10). WS-14: `make check` as a whole. WS-17: 39 `ci`-only rows of harness owners and 562 browser rows. WS-18: 37 rows of harness owners, `web.architecture` and 548 browser rows. WS-19: 608 browser rows, 19 rows of harness owners, 19 rows that every run includes, and the affected slice on a tip later than `97e2e928b`. The sets overlap; the validation takes the union for the whole change.
+- **What the built workstreams left for it** (their "runs" rows in §17.10). WS-14: `make check` as a whole. WS-17: 39 `ci`-only rows of harness owners and 562 browser rows. WS-18: 37 rows of harness owners, `web.architecture` and 548 browser rows. WS-19: 608 browser rows, 19 rows of harness owners, 19 rows that every run includes, and the affected slice on a tip later than `97e2e928b`. WS-20: 600 browser rows and 42 operation entries. The sets overlap; the validation takes the union for the whole change.
 - **`main` moves under the validation.** Replay on the new tip with new run ids; cached units are reused.
 - **Not run without the owner's word:** `make ci`, `make release-check`, and any commit.
 
@@ -2099,7 +2128,6 @@ Each brief names what is decided, what to do before the adoption question, the b
 
 | Item | Where | When |
 | --- | --- | --- |
-| WB-3 by name, with its four points and part WB-3e | §18.5, §18.10, F-63 | Before WS-20 |
 | WB-4 by name; the criterion beside AC-299 or a sentence in it | §18.6, §18.10 | Before WS-21 |
 | SC-1 by name, part by part; the order confirmed with F-54 in view | §18.8, §18.10 | Before WS-23 |
 | How an email address, a tag label and an alias are compared without regard to case | §18.8, F-47 | Before stage (b) of WS-23 |
@@ -2136,7 +2164,7 @@ Run or read on `main@46999753b` with the pending change on top, on 2026-12-29.
 | Fact | Result |
 | --- | --- |
 | The plan check | No failure. |
-| The quote check on the four drafted units | No failure, part WB-3e included. |
+| The quote check on the four units that were drafts then | No failure, part WB-3e included. |
 | Operations of the OpenAPI source | 140, of which 78 declare a JSON body, in fifteen owners; one of the 78 is optional (`queryWorkbookView`). |
 | Handlers that read the content type | `requireJSON` in the Indicators routes, three callers; `hasJSONContentType` in the Revisions routes, two callers. Central admission does not name the header. |
 | A 415 answer or the code `unsupported_media_type` | In no contract, no telemetry registry and no platform source. |

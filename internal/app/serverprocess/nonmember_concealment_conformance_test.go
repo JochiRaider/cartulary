@@ -345,7 +345,7 @@ func importUpload(t testing.TB, incidentID string, clientTxnID string) conforman
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	return conformanceRequest{label: "CSV upload", raw: body.Bytes(), headers: map[string]string{"Content-Type": writer.FormDataContentType()}}
+	return conformanceRequest{label: "CSV upload", raw: body.Bytes(), headers: http.Header{"Content-Type": {writer.FormDataContentType()}}}
 }
 
 func recordRequest(label string, param string, recordID uuid.UUID, body any) conformanceRequest {

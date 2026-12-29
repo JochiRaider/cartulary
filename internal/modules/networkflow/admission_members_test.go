@@ -53,7 +53,9 @@ func operationRequest(operationID string, body io.Reader) (*http.Request, error)
 	if err := registry.Bind(mux, routeOwnerID, operationID, func(_ http.ResponseWriter, r *http.Request) { resolved = r }); err != nil {
 		return nil, err
 	}
-	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, path, body))
+	request := httptest.NewRequest(method, path, body)
+	request.Header.Set("Content-Type", "application/json")
+	mux.ServeHTTP(httptest.NewRecorder(), request)
 	if resolved == nil {
 		return nil, fmt.Errorf("%s did not resolve %s %s", operationID, method, path)
 	}

@@ -189,8 +189,10 @@ func testRegisteredIncidentRoutes(t *testing.T) {
 	}
 	check := func(t *testing.T, method, path string, status int, code string) {
 		t.Helper()
+		request := httptest.NewRequest(method, path, strings.NewReader("{"))
+		request.Header.Set("Content-Type", "application/json")
 		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, httptest.NewRequest(method, path, strings.NewReader("{")))
+		handler.ServeHTTP(response, request)
 		if response.Code != status {
 			t.Fatalf("%s %s: status=%d body=%s, want %d", method, path, response.Code, response.Body, status)
 		}

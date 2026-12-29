@@ -136,6 +136,19 @@
               }
             }
           },
+          "415": {
+            "description": "The request does not carry exactly one Content-Type header that names application/json as Core 01 REQ-01-724 admits it; error.details is empty.",
+            "x-cartulary-error-codes": [
+              "unsupported_media_type"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/IncidentInternalErrorResponse"
           },
@@ -230,6 +243,19 @@
             "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
             "x-cartulary-error-codes": [
               "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request does not carry exactly one Content-Type header that names application/json as Core 01 REQ-01-724 admits it; error.details is empty.",
+            "x-cartulary-error-codes": [
+              "unsupported_media_type"
             ],
             "content": {
               "application/json": {
@@ -414,6 +440,19 @@
               }
             }
           },
+          "415": {
+            "description": "The request does not carry exactly one Content-Type header that names application/json as Core 01 REQ-01-724 admits it; error.details is empty.",
+            "x-cartulary-error-codes": [
+              "unsupported_media_type"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "500": {
             "description": "An internal dependency or persistence operation failed.",
             "x-cartulary-error-codes": [
@@ -563,6 +602,19 @@
             "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
             "x-cartulary-error-codes": [
               "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request does not carry exactly one Content-Type header that names application/json as Core 01 REQ-01-724 admits it; error.details is empty.",
+            "x-cartulary-error-codes": [
+              "unsupported_media_type"
             ],
             "content": {
               "application/json": {
@@ -938,6 +990,19 @@
               }
             }
           },
+          "415": {
+            "description": "The request does not carry exactly one Content-Type header that names application/json as Core 01 REQ-01-724 admits it; error.details is empty.",
+            "x-cartulary-error-codes": [
+              "unsupported_media_type"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/IncidentInternalErrorResponse"
           },
@@ -996,6 +1061,19 @@
             "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
             "x-cartulary-error-codes": [
               "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request does not carry exactly one Content-Type header that names application/json as Core 01 REQ-01-724 admits it; error.details is empty.",
+            "x-cartulary-error-codes": [
+              "unsupported_media_type"
             ],
             "content": {
               "application/json": {
@@ -1069,6 +1147,19 @@
             "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
             "x-cartulary-error-codes": [
               "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request does not carry exactly one Content-Type header that names application/json as Core 01 REQ-01-724 admits it; error.details is empty.",
+            "x-cartulary-error-codes": [
+              "unsupported_media_type"
             ],
             "content": {
               "application/json": {

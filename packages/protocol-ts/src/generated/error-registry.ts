@@ -634,6 +634,11 @@ const value = {
       "summary": "A request body exceeds its byte ceiling: a JSON request body's encoded-byte bound, or an object upload's contracted byte_size."
     },
     {
+      "code": "unsupported_media_type",
+      "http_status": 415,
+      "summary": "An operation that declares a JSON request body received a request whose Content-Type is absent, is repeated or is not application/json; error.details is empty."
+    },
+    {
       "code": "committed_source_not_found",
       "http_status": 404,
       "summary": "The committed import source does not exist in the authorized incident."
@@ -2247,10 +2252,6 @@ const value = {
         {
           "code": "request_not_object",
           "summary": "The request body is not exactly one duplicate-free JSON object (REQ-01-715)."
-        },
-        {
-          "code": "invalid_content_type",
-          "summary": "The request's Content-Type is not application/json."
         },
         {
           "code": "missing_required_field",

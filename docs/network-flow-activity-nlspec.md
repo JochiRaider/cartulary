@@ -1,7 +1,7 @@
 ---
 title: Network Flow Activity NLSpec
 status: adopted/current
-document_version: 11.4.0
+document_version: 11.5.0
 contract_major: 11
 profile_id: network_flow_activity
 document_class: nlspec
@@ -9,21 +9,32 @@ document_class: nlspec
 
 ## 1. Status, scope, authority, and extension profile
 
-Version `11.4.0` is adopted/current. The maintainer adopted it on 2026-12-27
-with the answer "Adopt both", given to the question whether to adopt units GD-1
-and GD-2 of the Network Flow graph drawing plan. The Graph panel presents one
-accepted graph result in two presentations, its object lists and a graph
-drawing (§7.5, NF-REQ-054h). The drawing holds exactly the objects the lists
-present, the lists stay complete without it, and layout positions are never
-stored, sent or used as identity. Table 1-A gains a minor-version class for a
-new presentation of an existing result. Table 4-A gains a scope row, the Graph
-panel row of Table 7-A names the two presentations, NF-REQ-054d gains one
-sentence, the mounted bound of NF-REQ-199 and NF-AC-120 names the elements of
-the object lists, and NF-AC-131 is added. NF-REQ-181 names this document
-version. Contract major 11, state 7, configuration major 2, every route, wire
-contract, schema identifier, row object, digest, limit, Network Flow error code
-and closed wire token, and every earlier requirement and acceptance-criterion
-identifier, are unchanged.
+Version `11.5.0` is adopted/current. The maintainer adopted it on 2026-12-29
+with the answer "Yes, version 11.5.0 (Recommended)", when Core 01 REQ-01-724
+required the media type `application/json` of every public JSON request body.
+The check follows body presence and precedes the request body byte bound and
+strict JSON framing (NF-REQ-020, Table 21-C precedence 4), and a request that
+fails it uses the Core `415 unsupported_media_type` envelope with empty
+details. The change is in the Table 1-A class for a Core platform admission
+rule. NF-REQ-181 names this document version. Contract major 11, state 7,
+configuration major 2, every route, wire contract, schema identifier, row
+object, digest, limit, Network Flow error code and closed wire token, and every
+requirement and acceptance-criterion identifier, are unchanged.
+
+Version `11.4.0` was adopted on 2026-12-27 with the answer "Adopt both", given
+to the question whether to adopt units GD-1 and GD-2 of the Network Flow graph
+drawing plan. The Graph panel presents one accepted graph result in two
+presentations, its object lists and a graph drawing (§7.5, NF-REQ-054h). The
+drawing holds exactly the objects the lists present, the lists stay complete
+without it, and layout positions are never stored, sent or used as identity.
+Table 1-A gains a minor-version class for a new presentation of an existing
+result. Table 4-A gains a scope row, the Graph panel row of Table 7-A names the
+two presentations, NF-REQ-054d gains one sentence, the mounted bound of
+NF-REQ-199 and NF-AC-120 names the elements of the object lists, and NF-AC-131
+is added. NF-REQ-181 names this document version. Contract major 11, state 7,
+configuration major 2, every route, wire contract, schema identifier, row
+object, digest, limit, Network Flow error code and closed wire token, and every
+earlier requirement and acceptance-criterion identifier, are unchanged.
 
 Version `11.3.0` was adopted on 2026-12-13
 with the answer "Confirm and adopt", when Core 01 REQ-01-716 gave every public
@@ -356,7 +367,7 @@ A Network Flow response MUST NOT expose storage table names, projection-table na
 ### 5.3 Common request admission
 
 **NF-REQ-020**
-Every Network Flow public route with a request body MUST apply `network_flow_json_admission_v1` before route-specific validation. A body longer than the Table 20-B request body byte bound is refused first, under Core 01 REQ-01-716, before any byte of it is decoded.
+Every Network Flow public route with a request body MUST apply `network_flow_json_admission_v1` before route-specific validation. A request without the JSON media type is refused first, under Core 01 REQ-01-724, and then a body longer than the Table 20-B request body byte bound, under Core 01 REQ-01-716, before any byte of the body is decoded.
 
 ```text
 network_flow_json_admission_v1(request):
@@ -3989,7 +4000,7 @@ the first failing stage in Table 21-C determines the error.
 | 1 | Current authentication/session and required cookie CSRF checks. |
 | 2 | Incident identifier, visibility, role and open lifecycle, through Core incident admission. A malformed incident identifier uses concealed `incident_not_found`. |
 | 3 | Table or graph path identifier syntax. Invalid identifiers use the matching `network_flow_table_not_found` or `network_flow_graph_view_not_found` envelope. |
-| 4 | Undeclared query parameters, body presence, the Table 20-B request body byte bound, then strict JSON framing. No operation admits URL query parameters. A bodyless operation with nonempty bytes uses `network_flow_invalid_request`, field `body`, reason `variant_member_conflict`; query rejection uses field `query`, reason `unknown_member`. A body over the byte bound uses the Core `413 request_body_too_large` envelope with `limit_bytes` (Core 01 REQ-01-716). |
+| 4 | Undeclared query parameters, body presence, the JSON media type, the Table 20-B request body byte bound, then strict JSON framing. No operation admits URL query parameters. A bodyless operation with nonempty bytes uses `network_flow_invalid_request`, field `body`, reason `variant_member_conflict`; query rejection uses field `query`, reason `unknown_member`. A body over the byte bound uses the Core `413 request_body_too_large` envelope with `limit_bytes` (Core 01 REQ-01-716). A request without the JSON media type uses the Core `415 unsupported_media_type` envelope with empty details (Core 01 REQ-01-724). |
 | 5 | Typed request decoding, normalization, semantic validation and request limits using Table 21-D. |
 | 6 | Application resource resolution, cursor/source validation, execution and result limits, subject to command-specific replay points. |
 
@@ -4239,7 +4250,7 @@ This NLSpec may remain `adopted/current` only while the adoption checklist in Ta
 
 **NF-REQ-181**
 The primary owner document identity is
-`cartulary.network_flow_activity.current.v11`, version `11.4.0`. Its runtime
+`cartulary.network_flow_activity.current.v11`, version `11.5.0`. Its runtime
 dependency is `profile_id='import'`, `required_contract_major=1`, bound to the
 exact Import owner manifest version and digest selected by the Extensions
 dependency declaration set. The recognized profile is claimable at contract

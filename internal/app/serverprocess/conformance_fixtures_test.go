@@ -54,9 +54,9 @@ type conformanceRequest struct {
 	// time, with the sending test, for a value that must be current when sent,
 	// such as an incident version.
 	body any
-	// raw is a non-JSON body; headers then carry its declared content type.
+	// raw is a body sent as it stands; headers then carry its Content-Type.
 	raw     []byte
-	headers map[string]string
+	headers http.Header
 	// undeclaredLength sends raw without a Content-Length, in chunks.
 	undeclaredLength bool
 }
@@ -233,9 +233,11 @@ func (e *conformanceEnv) send(t *testing.T, operation httpapi.ContractOperation,
 		}
 	}
 	options := e.authOptions(caller)
-	for name, value := range request.headers {
-		options = append(options, httptestx.WithHeader(name, value))
-	}
+	options = append(options, func(r *http.Request) {
+		for name, values := range request.headers {
+			r.Header[http.CanonicalHeaderKey(name)] = values
+		}
+	})
 	target := e.harness.Server.HTTP.URL + path
 	if request.query != "" {
 		target += "?" + request.query
@@ -488,7 +490,7 @@ func (e *conformanceEnv) notePatch(noteID uuid.UUID) conformanceRequest {
 type uploadSlot struct {
 	blobID  string
 	token   string
-	headers map[string]string
+	headers http.Header
 	payload []byte
 }
 
@@ -513,9 +515,9 @@ func (e *conformanceEnv) blobSlot(label string) uploadSlot {
 	if !ok || token == "" {
 		e.t.Fatalf("upload target %q is not an object upload", href.Path)
 	}
-	headers := map[string]string{}
+	headers := http.Header{}
 	for name, value := range target["headers"].(map[string]any) {
-		headers[name] = value.(string)
+		headers.Set(name, value.(string))
 	}
 	return uploadSlot{blobID: created["object_blob_id"].(string), token: token, headers: headers, payload: payload}
 }
