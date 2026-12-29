@@ -1337,7 +1337,7 @@ For this wire family:
 
 - `record_id` and `row_version` MUST remain top-level members and MUST NOT be duplicated inside `cells`,
 - `cells` MUST be a map keyed only by stable `field_key`,
-- each base-profile cell object MUST use `{ "value": <field-read-payload> }`; the cell of a single record-reference field also carries the optional members `display_text` and `view_schema_id` under REQ-01-615a, and no other member is defined,
+- each base-profile cell object MUST use `{ "value": <field-read-payload> }`; the cell of a single record-reference field also carries the optional members `display_text` and `view_schema_id` under REQ-01-615a, the cell of a `user` field also carries `display_text` under REQ-01-725, and no other member is defined,
 - `cells[field_key].value` MUST reuse the field's existing read contract rather than retyping all fields to one scalar family,
 - `group_values` MUST remain a top-level sibling of `cells` and MUST NOT be treated as a writable cell family,
 - full-row field membership is governed by REQ-01-310,
@@ -6131,7 +6131,7 @@ For `view_field_entry_v2`:
 - `default_hidden`, `sortable`, `groupable`, and `clearable` MUST be booleans,
 - `header_sort_field_key` MUST be either `null` or one key declared in `sort_fields`,
 - `filter_ops` MUST use canonical operator order from §3.3.4.1 and MUST be `[]` when the field is not filterable,
-- `read_kind` MUST use the closed vocabulary `text`, `number`, `boolean`, `timestamp`, `date`, `enum`, and `collection`,
+- `read_kind` MUST use the closed vocabulary `text`, `number`, `boolean`, `timestamp`, `date`, `enum`, `collection`, and `user`,
 - `write_kind` MUST use the closed vocabulary `read_only`, `direct_value`, and `action_payload`,
 - `grid_editable` MUST be a boolean and MUST be `true` only when the field is an owner-permitted existing-row direct write; it MUST be `false` for read-only fields, action-payload fields, create-only direct values, append-only record fields, and any direct value whose owner has not adopted grid editing,
 - `create_writable` MUST be a boolean and MUST be `true` exactly when the field
@@ -6162,6 +6162,30 @@ Verified by: AC-480, AC-482
 `incident_member_user_ref_v1` is the exact incident-member user-reference contract. Accepted non-null input is a JSON string whose exact value is one stable internal `user_id`; the contract layer MUST NOT trim, case-fold, label-resolve, email-resolve, fuzzy-match, or auto-create the target. The addressed user MUST be active and MUST have current membership in the incident that owns the referencing record. `null` clears only when the bound field entry declares `clearable=true`. Every writable current-profile direct field whose semantic target is an incident member user MUST bind `direct_reference_contract_id=incident_member_user_ref_v1`.
 Profiles: base
 Verified by: AC-481, AC-482
+
+**REQ-01-725 — A user field's name**
+A field whose `read_kind` is `user` holds one stable internal `user_id` or
+`null`. Every cell that carries a non-null value of such a field, in a full
+row and in `view_row_patch_v1`, MUST carry `display_text` as a member beside
+`value`: the current `display_name` of that user. The rule is the same for a
+user who is inactive or is no longer a member of the incident. The cell of a
+null value MUST NOT carry `display_text`, and no cell carries the user's
+email address, role, membership or account state.
+
+`display_text` is a read-time label. A changed `display_name` MUST appear no
+later than the next read of the row, and that change alone does not require
+`record_changed`. Identity stays with `value`: a write, a filter,
+idempotency, a grouping bucket, a stored conflict fact and a History value
+use it, and no request accepts a label in its place. For filter operators a
+`user` value is scalar identifier text.
+
+A sort on a `user` field orders by `display_text` under the REQ-01-488
+substrate and then by `value`; `null` sorts last in both directions.
+
+A client MUST show `display_text`, and not the identifier, wherever it shows
+the field's saved value from a row, a group header for the field included.
+Profiles: base
+Verified by: AC-707
 
 **REQ-01-615**
 `view_schema_resource_v2.inspector_config` MUST be a required `inspector_config_v1` object. Inspector configuration is view-schema metadata. It is selected by the active `view_schema_id`; it MUST NOT be selected from visible table labels, saved-view names, React component names, route-helper names, storage tables, CSS selectors, or grid-library APIs.
@@ -6297,7 +6321,8 @@ be presented as unavailable and MUST NOT offer the open command. These members
 disclose nothing beyond a label the caller may already read, and their absence
 MUST NOT distinguish a deleted, merged, foreign, or unauthorized record.
 `value` remains the only cell member that a write, a filter, a sort, a page
-cursor, or a stored conflict fact uses.
+cursor, or a stored conflict fact uses, except that the sort of a `user` field
+under REQ-01-725, and the position of its page cursor, use `display_text`.
 
 A `surface_pivot` binding MUST carry `target_view_schema_id` and exactly one
 seed binding. That seed's `target_field_key` MUST be a member of the target
@@ -6581,12 +6606,12 @@ Unless explicitly overridden below:
 - only keys listed in `sort_fields` are client-sortable; `record_id` remains the mandatory server tiebreak and MUST NOT appear in `sort_fields`,
 - hidden synthetic sort keys are allowed,
 - when a visible field entry omits `header_sort_field_key`, column-header sort uses that field's own `field_key`; when `header_sort_field_key` is present, it MUST point to a key declared in `sort_fields`,
-- current-profile sort comparison is type-driven and deterministic: timestamp and date fields sort chronologically, numeric fields sort numerically, boolean fields sort `false` then `true`, enum fields sort by their declared closed-vocabulary order, and text fields sort using the shared query-time text-comparison substrate defined by REQ-01-488,
+- current-profile sort comparison is type-driven and deterministic: timestamp and date fields sort chronologically, numeric fields sort numerically, boolean fields sort `false` then `true`, enum fields sort by their declared closed-vocabulary order, text fields sort using the shared query-time text-comparison substrate defined by REQ-01-488, and `user` fields sort as REQ-01-725 defines,
 - user-specified sorts place `null` values last in both directions, and public discovery MUST expose that current-profile behavior as `sort_null_order='last'`,
 - `filter_fields` MUST list only schema-declared non-technical field keys from the exhaustive field registry; filter-only synthetic predicate keys are declared separately and MUST NOT appear in `fields[]`,
 - filter semantics MUST be type-driven unless a schema below explicitly overrides them: enum and boolean fields use exact-match inclusion, timestamp and date fields use exact or range predicates, scalar identifier text uses exact or prefix matching on the shared query-time text-comparison substrate defined by REQ-01-488, multi-value collections use `contains_any` and `contains_all`, and declared full-text predicates use the exact-token `full_text` contract from §3.3.4.1 on that same substrate,
 - for public discovery, `default_hidden` MUST equal membership in the schema's default-hidden field set, `sortable` MUST equal membership in `sort_fields`, `groupable` MUST equal membership in `grouping_fields`, `filter_ops` MUST equal the field's allowed operator set under this registry and §3.3.4.1, and `write_kind` MUST be `direct_value` for a declared write target, `action_payload` for a declared write action, and `read_only` otherwise,
-- for public discovery, `read_kind` MUST be `collection` for `collection_value_v1` fields, `timestamp` or `date` for temporal scalars, `boolean` for booleans, `number` for numeric scalars, `enum` for closed-vocabulary scalars with `enum_values` in declared token order, and `text` otherwise,
+- for public discovery, `read_kind` MUST be `collection` for `collection_value_v1` fields, `timestamp` or `date` for temporal scalars, `boolean` for booleans, `number` for numeric scalars, `enum` for closed-vocabulary scalars with `enum_values` in declared token order, `user` for a scalar whose value is one internal `user_id`, and `text` otherwise,
 - the canonical schema-derived default layout object MUST use `layout_schema_id='cartulary.layout.v2'`, `column_order` equal to the authoritative field-registry order of every schema-declared non-technical field, `hidden_field_keys` equal to the schema's default-hidden non-technical fields in canonical ascending order, `column_widths=[]`, and `frozen_through_field_key=null`,
 - every writable field entry MUST declare `field_key`, read model, write target or write action, and `conflict_resolution_class`,
 - every entity-bearing writable field entry MUST declare `entity_binding_mode`,

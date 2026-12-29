@@ -301,8 +301,8 @@ is painted. Design §12.7 owns the presentation vocabulary and composition.
 Ordinary Details MUST open with saved values and explicit field-level editing.
 Its attached ordinary editor is submitted only by `Update`, by
 `Ctrl/Cmd+Enter`, or by `Enter` in a control that uses the field's grid-editor
-key contract under REQ-03-218, where `Shift+Enter` inserts a newline in a field
-that admits one. A control presented for narrative reading keeps native Enter.
+key contract under REQ-03-218, where `Alt+Enter` inserts a newline in a field
+that admits one and `Shift+Enter` neither submits nor inserts. A control presented for narrative reading keeps native Enter.
 Blur, Tab, field switching, closing, and navigation MUST NOT submit an ordinary
 editor. IME composition and nested picker commands precede submission in every
 control. Escape first detaches the ordinary editor while retaining unfinished
@@ -3380,9 +3380,10 @@ perform the same movement on admission under REQ-03-300. A commit refused
 before admission MUST retain the exact draft and original focusable editor.
 Arrow keys in an editor retain caret ownership.
 With a valid completed multi-cell range, Timeline uses §13.4's cyclic traversal
-for grid navigation and admitted editor departure. Multiline `Shift+Enter` MUST
-insert a newline without committing or traversing. Correction-action access via
-`Alt+ArrowDown` MUST be available from the primary editor,
+for grid navigation and admitted editor departure. In a multiline editor
+`Alt+Enter` MUST insert a newline without committing or traversing;
+`Shift+Enter` there commits and moves as in a one-line editor of the same
+surface. Correction-action access via `Alt+ArrowDown` MUST be available from the primary editor,
 including a closed native select; an open native picker retains dismissal.
 Native select `Enter` MUST
 remain native; `Tab`/`Shift+Tab` or explicit Commit controls depart under the

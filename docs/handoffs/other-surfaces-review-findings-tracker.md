@@ -303,8 +303,11 @@ Appendix J records, is a commit on the same branch, on `46999753b`, and
 (§10.34). No adopted text of this plan is uncommitted after it; other
 threads' pending text stays in the main checkout. F-112 and F-113 are
 recorded and not planned. No other gap of the plan is built. §10.35 lists
-what is left, for the thread that finishes the plan: seven gaps, the held
-and undrafted units, and the validation.
+what is left, for the thread that finishes the plan: seven gaps, the units
+that gate six of them, and the validation. On "Commit the handoff and
+continue the plan" that section is committed, as `23ccf6a5c`, and the six
+units are drafted in full. On "Adopt all six" they are adopted (§10.36) and
+are a commit of their own on `400f1404f`. No gap they gate is built in it.
 
 ## 1. How the walk was done
 
@@ -6943,6 +6946,9 @@ three come from the reads of §10.1.
 | F-112 | **The cause of a workbook `500` is dropped.** | Read on 2026-12-28 while building G-60 (§10.32). `internalAPIError` in `internal/modules/workbook/routes_common.go` (line 77) discards its error (`_ = err`) and returns the fixed envelope of REQ-01-229. The envelope is right; nothing in that function records which read failed. Whether the shared boundary logs the cause elsewhere was not traced. | A missing preference object now answers `500` on five routes, and an operator may have no record of which object or why. | Outside G-60's slice. Recorded, not planned. |
 | F-113 | **Most test incidents made by SQL have no incident-wide preference object.** | Counted on 2026-12-28 (§10.32). 50 Go files under `internal` and `cmd` insert an incident by SQL (`INTO incidents (`), 47 of them tests, and such an incident has no `incident_workbook_preferences` row unless the test adds one. The composed `storesupport.SeedIncidentMembershipSQL` writes it since G-61; the other sites do not. No file both inserts an incident by SQL and names a preference or startup route. | A test that later opens the workbook on such an incident gets `500` since G-60, and the cause is the fixture. REQ-01-151 says every incident has the object. | The incident analogue of F-37. Recorded, not planned. The rule of G-61 covers memberships only. |
 | F-114 | **The package migrates the restore-verification database only when it creates it.** After an upgrade that adds a migration, a deployment that has verified before keeps a verification database at the earlier schema, and `restore-verify due` restores into it. | `deploy/mvp/scripts/package-verification.sh` lines 9 to 17: `createdb`, the provision script and `restore-verify-migrate up` all sit inside the branch taken when the database count is 0. Read from the script on 2026-12-28 while rechecking unit OS-27; no upgrade was run. | After a migration that changes a captured table, verification restores rows into the older table shape and fails or, for a data-only migration, passes on a target without that migration's rows. No check names the cause. | A defect of the deployment package, outside WS-30. Recorded, not planned. It becomes part of G-62's build if unit OS-27 is adopted, since part d of that unit refuses such a target by name. **Built with G-62 on 2026-12-28 (§10.33):** the script migrates the verification database on every verification. Run in a package on 2026-12-29: the release smokes pass (§10.34). |
+| F-115 | **History names no person.** | Read on 2026-12-29 (§10.36). `WorkbookRecordHistoryPresentation.tsx` line 420 passes no actor label, so `workbookHistoryPresentationModel.ts` shows every actor as `Identifier` and the identifier. A change of an owner field shows identifiers before and after, because Core REQ-01-052A closes a History value to retained public facts. | An analyst cannot read from History who made a change or whom a task was given to. | A change of the closed History representation, so it starts in Core. Recorded, not planned. |
+| F-116 | **The filter form takes an identifier for a member field.** | Read on 2026-12-29. The view schemas give the member fields `eq` and `prefix`, and the form draws a text operand. | With OS-24 the cell shows a name, and the filter still needs an identifier the page no longer shows. | Follows from OS-24. A choice of members by name in the form needs no change to the stored filter. Recorded, not planned. |
+| F-117 | **The conflict comparison shows identifiers for references.** | Read on 2026-12-29. `LineComparison` in `WorkbookSameFieldConflictResolver.tsx` prints the raw base, saved and unsaved values; a conflict fact holds the `value` only (REQ-01-615a). | An analyst who resolves a conflict on an owner or a linked record compares identifiers. | It holds for record references today and for member references after OS-24. Recorded, not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -7460,6 +7466,9 @@ Visible. Needs unit OS-20.**
   `navigate` answers of `timelineKeyboardIntentModel.ts`; Enter and Tab are
   handled in the controller before the model is asked. The build reads
   that finding first, so that the key is changed where it is handled.
+- 2026-12-29 (§10.36): the inspector's compact row is inside the gap after
+  all, because it uses the grid editor's keys. Editors outside Timeline are
+  too: OS-20's second draft gives `Shift+Enter` a rule there.
 
 **G-45. A nested scrollport takes the movement of content that arrives in
 it (A9). Visible only in that a press is no longer lost. Needs unit
@@ -7588,6 +7597,9 @@ unit OS-22.**
   strip and it opens Recovery; the grid's lower edge is on a whole pixel
   and the browsing strip does not move when recovery work appears; the
   goldens that showed the notice are reviewed and refreshed.
+- 2026-12-29 (§10.36): in the compact band the footer's presence summary
+  leaves while `Review recovery` shows, and the message shortens before the
+  footer navigation gives up a label. The strip was measured both ways.
 
 #### Member names (WS-26)
 
@@ -7622,6 +7634,12 @@ Needs unit OS-24. Trace first.**
 - 2026-12-27, from G-46 (§10.18): a pending inspector submission of a
   member reference shows the submitted identifier in its cell. The gap
   settles what that cell shows once a saved one shows a name.
+- 2026-12-29, the trace (§10.36). It changes three things above. **History
+  is not in the gap:** Core REQ-01-052A closes the form of a History value,
+  so names there need a change of their own (F-115). The name is a member
+  `display_text` beside the cell's `value`, as a record reference already
+  has. A pending cell shows the name the analyst chose, or the identifier
+  where the client was given no name.
 
 #### Account and shell (WS-27)
 
@@ -8190,6 +8208,10 @@ unit OS-28. Trace first.**
 - Risk if left: a real error and the tool's own look alike at a glance.
 - Passes when: a seeded review of a Report builder page lists no page
   error; the tool's contract rows pass.
+- 2026-12-29, the trace (§10.36). The clause blocks service workers "so
+  navigation interception remains enforceable". The ordinary rows' context
+  would let a worker answer for the server, so OS-28 keeps the reason and
+  has the browser bypass workers instead.
 
 #### Specification (WS-21)
 
@@ -8770,6 +8792,9 @@ OS-18).
 | 2026-12-29 | "Commit the pending design, then Update the tracker with all of the remaining work streams left in the plan for another thread to finish the work". | First part: §10.34, last subsection. Two other threads had committed their Design versions since the question (0.20.0, 0.23.0, 0.25.0 and 0.25.1), so only this plan's lines were pending in Design. The Design text of 0.21.0, 0.22.0 and 0.24.0 (units OS-34 and OS-35, form A of OS-33, OS-36) and its three Appendix J records are a commit on the branch `ws29-part-a`, on `46999753b`, with this tracker; it is the commit that holds this row. Design is the main checkout's working copy, whose whole difference from the committed text is this plan's; Appendix J is the committed text plus this plan's three records, three ledger rows and one entry on an older row, each where the working copy has it. `make lint-markdown` passes on the committed tree. `main`'s fast-forward follows the commit. Second part: §10.35, written after it. |
 | 2026-12-29 | The second part of the same request. | §10.35 written after `main` was fast-forwarded to `3c93b9580`: where the work stands, a state for each of the fourteen workstreams, the seven gaps left in the order they can start with the unit each waits for, what waits for the maintainer, the points not verified, the 30 findings recorded and not planned, and the rules the remaining work keeps. Read for it: §10.2 to §10.11, the held units' drafts and the records of WS-30. Only this tracker changed; `make lint-markdown` passes. |
 | 2026-12-29 | "Commit the handoff and continue the plan". | §10.35 is a commit of its own on the branch `ws29-part-a`, on `585c570ad`, with this row; its opening is corrected for what `main` gained since it was written. `make lint-markdown` passes. `main`'s fast-forward follows the commit. This session goes on with the first step of §10.35, the held and undrafted units. |
+| 2026-12-29 | The second part of the same request. | §10.36. `main` is fast-forwarded to the handoff's commit, `23ccf6a5c`. The held units OS-17 (its row), OS-20 and OS-22 have second drafts, OS-23's open point is settled, and OS-24 and OS-28 are drafted from the traces of G-49 and G-65. The compact strip was measured and service workers were tried in a scratch probe. F-115 to F-117 are recorded. No unit is adopted and nothing but this tracker changed. |
+| 2026-12-29 | "Adopt all six", given to the question whether to adopt the six units with form A in OS-20 and OS-24, and the recommended answer to each of three questions of the recheck. | §10.36, "Adoption". OS-17's held row, OS-20, OS-22, OS-23, OS-24 and OS-28 are applied to Core 01, Core 03, Core 04, Design 0.27.0 and the harness specification, on `400f1404f` in the session worktree, with the Appendix J record "Other surfaces, six units". `make lint-markdown` passes: 1649 requirements, 715 criteria, 11715 pairs. Nothing is built. |
+| 2026-12-29 | "Yes, commit, fast-forward main, then start G-44". | The adopted text of the six units is a commit of its own on the branch `ws29-part-a`, on `400f1404f`, with this row. `main`'s fast-forward follows the commit. G-44 starts after it. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -8795,7 +8820,10 @@ and applied, under the Appendix J record "Other surfaces OS-33". One more,
 OS-36, was drafted on 2026-12-28 on the maintainer's "Same as commands" and
 "Both 32 px" (§10.29). On "Adopt with form A" of that day it is adopted with
 form A and applied, two of its parts in corrected words the maintainer chose,
-under the Appendix J record "Other surfaces OS-36" (§10.30).
+under the Appendix J record "Other surfaces OS-36" (§10.30). On 2026-12-29
+the held units have second drafts or a settled open point, and OS-24 and
+OS-28 are drafted (§10.36). All six are adopted the same day on "Adopt all
+six", under the Appendix J record "Other surfaces, six units".
 
 | Unit | Source | Target | State |
 | --- | --- | --- | --- |
@@ -8805,18 +8833,18 @@ under the Appendix J record "Other surfaces OS-36" (§10.30).
 | OS-14 | A4 | Design §12.5 | Adopted 2026-12-26. |
 | OS-15 | A4, A9 | Design §12.7 | Adopted 2026-12-26. |
 | OS-16 | A4 | Design §7.1 | Adopted 2026-12-26. It qualifies an adopted `MUST`. |
-| OS-17 | A4 | Design §12.2 and §12.3 | Adopted in part 2026-12-26. The `chip.conflict` row is held: it contradicts §12.1. |
+| OS-17 | A4 | Design §12.1, §12.2 and §12.3 | Adopted in part 2026-12-26, and its held row 2026-12-29, record "Other surfaces, six units" (§10.36). |
 | OS-18 | A4 | Harness specification, TH-HARNESS-REQ-417 and TH-HARNESS-AC-230 | Adopted 2026-12-26. |
 | OS-19 | A5 | Design §8.2 | Adopted 2026-12-26. |
-| OS-20 | A6 | Core 03 REQ-03-218 and §2.3A; Design §8.6 and §12.5 | Drafted and held. Four passages, one more than planned. Open: what `Shift+Enter` does in the inspector's compact row. |
+| OS-20 | A6 | Core 03 REQ-03-218 and §2.3A; Design §8.6 and §12.5 | Adopted and applied 2026-12-29, record "Other surfaces, six units" (§10.36). Form A of part b. |
 | OS-21 | A7 | Design §12.7 | Adopted 2026-12-26. |
-| OS-22 | A8 | Design §10.1, §10.5 and §10.8 | Drafted and held. Wider than A8 was put: the notice is adopted Design text, and it is the only visible statement in the compact band. Open: whether the short message fits the compact strip. |
-| OS-23 | A15 | Harness specification, TH-HARNESS-REQ-255 and the command input table | Drafted and held. Open: whether an added input gives the command contract a new version. |
-| OS-24 | A3 | Core, the owner section of member-reference fields | Not drafted. Waits for the trace of G-49: how the server projects a label for a reference field, and Core's rules for `incident_member_user_ref_v1`. |
-| OS-25 | D-14 | Design §18 | Adopted 2026-12-26 for fourteen rows. `D-AC-100`, `D-AC-102` and `D-AC-104` are held with the `chip.conflict` row, OS-20 and OS-22. |
+| OS-22 | A8 | Design §5.3, §7.5, §10.1, §10.5 and §10.8 | Adopted and applied 2026-12-29, record "Other surfaces, six units" (§10.36). |
+| OS-23 | A15 | Harness specification, TH-HARNESS-REQ-255 and the command input table | Adopted and applied 2026-12-29, record "Other surfaces, six units" (§10.36). |
+| OS-24 | A3 | Core 01 REQ-01-034, REQ-01-288, REQ-01-310, REQ-01-615a and the new REQ-01-725; Core 04 REQ-04-127a and the new AC-707; Design §8.2 | Adopted and applied 2026-12-29, record "Other surfaces, six units" (§10.36). Form A of part d. |
+| OS-25 | D-14 | Design §18 | Adopted 2026-12-26 for fourteen rows. `D-AC-100`, `D-AC-102` and `D-AC-104` adopted 2026-12-29, the last two in corrected words (§10.36). |
 | OS-26 | D-15 | Core 01 REQ-01-150 and REQ-01-151; Core 04 AC-153 | Adopted 2026-12-26, with one informative comment of Appendix C. |
 | OS-27 | D-16 | Core 01 REQ-01-661, REQ-01-648 and REQ-01-595; Core 04 REQ-04-113, §16 and AC-399 | Drafted 2026-12-28 in seven parts (§10.32). **Adopted and applied 2026-12-28** on "Adopt OS-27", in the approved words, under the Appendix J record "Other surfaces OS-27"; the paragraph of part b stands as a paragraph of its own. Recovery's adopted text is in Core, not in a specification of its own. A backup's manifest records the migration position; a backup at another position is passed over, not refused by name; a restore target at another position is refused with a new reason. It costs one new Recovery generation. Built 2026-12-28 as G-62 (§10.33) and on `main` since 2026-12-29 as `97e2e928b`. The unit's text and record are committed on 2026-12-29 on "Commit the text" (§10.34). |
-| OS-28 | D-19 | Harness specification, the review context | Not drafted. Waits for the trace of G-65 and the read of the review-context clause. |
+| OS-28 | D-19 | Harness specification, TH-HARNESS-REQ-415 and TH-HARNESS-AC-105 | Adopted and applied 2026-12-29, record "Other surfaces, six units" (§10.36). |
 | OS-29 | D-23 | Design §8.4, the paragraph on the view bar's `Clear contents`; §18.4 | Adopted 2026-12-26. One sentence, and criterion `D-AC-105`. |
 | OS-30 | D-24 | Design §12.1; §18.5 | Adopted 2026-12-26. One paragraph, and criterion `D-AC-106`. |
 | OS-31 | D-25 | Design §12.2, the paragraphs before the matrix; §18.4 | Adopted 2026-12-26. One paragraph, and criterion `D-AC-107`. |
@@ -9086,6 +9114,38 @@ What the checks found:
 - Not measured: whether the layer's chip fits the 18 px the mark takes in a
   compact row. G-57 measures it before it converts the mark.
 
+**Adopted and applied 2026-12-29** on the maintainer's "Adopt all six"
+(§10.36). This second draft of the held part replaces the held row above and
+is complete by itself.
+
+Design §12.1, replace the row:
+
+```text
+| Chip | `neutral`, `unresolved`, `resolved`, `auto_resolved`, `dismissed`, `selected`, `disabled`. |
+```
+
+with:
+
+```text
+| Chip | `neutral`, `unresolved`, `resolved`, `auto_resolved`, `dismissed`, `conflict`, `selected`, `disabled`. |
+```
+
+Design §12.2, add after the `chip.dismissed` row the `chip.conflict` row as
+drafted above, and Design §18 the criterion `D-AC-100` as drafted under
+OS-25.
+
+What the second reading found:
+
+- The control layer already has a chip part with five tones
+  (`packages/ui-contracts/src/controlLayer.ts`). The mark becomes a sixth
+  tone, so it needs no kind of its own. G-57 named the layer's `marker`
+  kind; that one paints caution ink for a slide and does not fit.
+- The mark's accessible name today is `Conflict` alone. The row asks for
+  the label and its field, so the build adds the field's name.
+- Whether the layer's chip fits the 18 px of a compact row is a check of
+  the build, not a condition of the unit. If it does not fit, the size is a
+  property of the part and the row above does not change.
+
 #### OS-18. Harness specification: the readings of TH-HARNESS-REQ-417
 
 
@@ -9162,11 +9222,15 @@ What the checks found:
 #### OS-20. Core 03 and Design: Alt+Enter is the line break
 
 
-Drafted and held on 2026-12-26; not adopted.
+**Adopted and applied 2026-12-29** on the maintainer's "Adopt all six", with
+form A of part b (§10.36). Criterion `D-AC-102` is adopted in corrected
+words, which stand in Design §18.4. This second draft replaces the one of
+2026-12-26, which gave no rule for `Shift+Enter` in a multiline editor
+outside Timeline.
 
 Answer A6. Gap G-44.
 
-Core 03 REQ-03-218, replace:
+a. Core 03 REQ-03-218, replace:
 
 > Multiline `Shift+Enter` MUST
 > insert a newline without committing or traversing.
@@ -9174,21 +9238,24 @@ Core 03 REQ-03-218, replace:
 with:
 
 > In a multiline editor `Alt+Enter` MUST insert a newline without
-> committing or traversing; `Shift+Enter` there commits and moves as in
-> every other editor.
+> committing or traversing; `Shift+Enter` there commits and moves as in a
+> one-line editor of the same surface.
 
-Core 03 §2.3A, in the paragraph that begins "Ordinary Details MUST open",
+b. Core 03 §2.3A, in the paragraph that begins "Ordinary Details MUST open",
 replace:
 
 > key contract under REQ-03-218, where `Shift+Enter` inserts a newline in a field
 > that admits one.
 
-with:
+with (form A, recommended):
 
 > key contract under REQ-03-218, where `Alt+Enter` inserts a newline in a field
 > that admits one and `Shift+Enter` neither submits nor inserts.
 
-Design §8.6, replace the row:
+or (form B): the same sentence ending "and `Shift+Enter` submits as `Enter`
+does."
+
+c. Design §8.6, replace the row:
 
 ```text
 | `Shift+Enter` | Multiline `grid_edit` | Textarea owns input. | Insert newline without traversal. | None. | No. |
@@ -9200,7 +9267,19 @@ with:
 | `Alt+Enter` | Multiline `grid_edit` | Textarea owns input. | Insert newline without traversal. | None. | Yes. |
 ```
 
-Design §12.5, replace:
+d. Design §8.6, replace the row:
+
+```text
+| `Enter` | non-Timeline `grid_edit` | Editor value valid for local commit. | Commit editor value and return to non-Timeline `grid_navigation`. | Commit. | Yes. |
+```
+
+with:
+
+```text
+| `Enter` / `Shift+Enter` | non-Timeline `grid_edit` | Editor value valid for local commit. | Commit editor value and return to non-Timeline `grid_navigation` in the same field, on the next / previous visible row where there is one. | Commit. | Yes. |
+```
+
+e. Design §12.5, replace:
 
 > Multiline editors use `Enter` to commit and `Shift+Enter` for a newline, including within a retained Timeline range.
 
@@ -9208,21 +9287,32 @@ with:
 
 > Multiline editors use `Enter` to commit and `Alt+Enter` for a newline, including within a retained Timeline range.
 
-What the checks found:
+f. Design §18, criterion `D-AC-102` as drafted under OS-25.
 
-- The plan named three passages. The read found a fourth, the §12.5
-  sentence.
-- Design §8.6's row "`Enter` / `Shift+Enter` / `Tab` / `Shift+Tab` |
-  Timeline `grid_edit`" already gives `Shift+Enter` its movement in an
-  editor. With the multiline exception gone it holds in every editor, and
-  the row needs no change.
-- The last column becomes "Yes": a browser inserts nothing on `Alt+Enter`,
-  so the editor inserts the newline and takes the key.
-- **A choice inside the unit.** In the inspector's compact row there is no
-  movement. Core's list of what submits an ordinary editor is closed
-  (`Update`, `Ctrl/Cmd+Enter`, `Enter`), so the draft makes `Shift+Enter`
-  do nothing there. The other reading is that it submits as `Enter` does;
-  that would add a key to the closed list.
+What the readings found:
+
+- The plan named three passages; five need the change. The first reading
+  found the §12.5 sentence, the second the non-Timeline row.
+- **The first draft's error.** It said that Design's row "`Enter` /
+  `Shift+Enter` / `Tab` / `Shift+Tab`" gives `Shift+Enter` its movement in
+  every editor. That row is for Timeline. Outside Timeline only `Enter`
+  had a row, and eight other view schemas have multiline fields that the
+  grid edits, so the key would have had no rule there.
+- Part d states what the grid does today, read in
+  `prepareEditorKeyboardAction` of `SemanticDataGrid.tsx`: a commit by
+  `Enter` moves down a row and by `Shift+Enter` up a row, and stays at the
+  grid's edge. Design was silent on the movement.
+- The last column of part c becomes "Yes": a browser inserts nothing on
+  `Alt+Enter`, so the editor inserts the newline and takes the key.
+- **The choice in part b.** The inspector's compact row has no movement.
+  Core's list of what submits an ordinary editor is closed (`Update`,
+  `Ctrl/Cmd+Enter`, `Enter`). Form A leaves that list alone, and a habit
+  from the old key does nothing. Form B adds a key to the list, and a
+  press meant as a line break would then submit.
+- A narrative row keeps native `Enter` and is not touched.
+- G-44's sentence "The Inspector's editors are outside the gap" does not
+  hold for the compact row, which uses the grid editor's keys. Part b
+  brings it in.
 - **Review tool.** TH-HARNESS-REQ-417's `Key` list has no `Alt+Enter`, and
   says "a key newly assigned there takes a later interface revision". The
   seeded review cannot press the key until that revision. Browser rows can.
@@ -9265,31 +9355,48 @@ What the checks found:
 - The 77 px the control gains at the 420 px least width is arithmetic from
   the workbook tracker, not a measurement.
 
-#### OS-22. Design §10.1, §10.5 and §10.8: the strip carries `Review recovery`
+#### OS-22. Design §5.3, §7.5, §10.1, §10.5 and §10.8: the strip carries `Review recovery`
 
 
-Drafted and held on 2026-12-26; not adopted.
+**Adopted and applied 2026-12-29** on the maintainer's "Adopt all six"
+(§10.36). Criterion `D-AC-104` and one more cell of §7.5 are adopted in
+corrected words, which stand in Design. This second draft replaces the one
+of 2026-12-26, which cut the footer navigation's labels in the compact band,
+showed no message below the supported minimum and missed two passages.
 
 Answer A8. Gap G-48.
 
-§10.1, replace the paragraph:
+a. §5.3, replace the row:
+
+```text
+| Queue overflow | Status strip plus same-surface non-modal message. |
+```
+
+with:
+
+```text
+| Queue overflow | Status strip, whose message and `Review recovery` are the same-surface non-modal message. |
+```
+
+b. §10.1, replace the paragraph:
 
 > Design contract. When `client_txn_conflict_blocked=true`, the `Conflict` label is an entry point to the transaction-recovery panel defined in §10.5. Activating it moves focus to that panel. When a same-field resolver is the actionable conflict target, activating `Conflict` opens or focuses the first resolver by stable conflict-queue order. When overflow is the actionable target, activating `Conflict` focuses the overflow notice. The primary label remains `Conflict` in all three cases.
 
 with:
 
-> Design contract. While the selected secondary row's activation target lies in Recovery, the strip shows the quiet command `Review recovery` after the primary label, in every band that shows the label, and the label is text. The command is the one entry point to that target, and activating it moves focus there: the transaction-recovery panel of §10.5 when `client_txn_conflict_blocked=true`, the first resolver by stable conflict-queue order for a same-field conflict, the refused work for overflow, and the blocked edit for another terminal failure. The command does not change the primary label.
+> Design contract. While the selected secondary row's activation target lies in Recovery, the primary status consists of its label and the quiet command `Review recovery` after it, in every band that shows the label, and the label itself is text. The command is the one entry point to that target, and activating it moves focus there: the transaction-recovery panel of §10.5 when `client_txn_conflict_blocked=true`, the first resolver by stable conflict-queue order for a same-field conflict, the refused work for overflow, the blocked edit for another terminal failure, and the waiting refresh for a refresh that blocks replay. The command does not change the primary label.
 
-§10.1, in the label table's `Conflict` row, replace "Conflict semantic
+c. §10.1, in the label table's `Conflict` row, replace "Conflict semantic
 marker and local entry point." with "Conflict semantic marker, followed by
 `Review recovery`."
 
-§10.1, in the secondary-message table, replace the activation target of
-priority 3, "Overflow notice.", with "The refused work in Recovery.", and
-of priority 5, "Blocking-failure notice.", with "The blocked edit in
-Recovery."
+d. §10.1, in the secondary-message table, replace the activation target of
+priority 3, "Overflow notice.", with "The refused work in Recovery."; of
+priority 5, "Blocking-failure notice.", with "The blocked edit in
+Recovery."; and of priority 7, "Active-surface refresh status.", with "The
+waiting refresh in Recovery."
 
-§10.1, in the last paragraph, replace:
+e. §10.1, in the last paragraph, replace:
 
 > Compact mode preserves primary status and an
 > accessible secondary summary, with reduced incident-bar presence.
@@ -9297,11 +9404,22 @@ Recovery."
 with:
 
 > Compact mode preserves primary status and an
-> accessible secondary summary, with reduced incident-bar presence; while
-> `Review recovery` shows, it also shows the secondary message in its
-> narrow form.
+> accessible secondary summary, with reduced incident-bar presence. While
+> `Review recovery` shows there, the footer also shows the secondary message
+> and holds no presence summary, and the message shortens before footer
+> navigation gives up any of its labels.
 
-§10.5, replace:
+and at the end of the same paragraph add, after "visual detail and presence
+are omitted before primary status.":
+
+> While `Review recovery` shows, the secondary message stays in these modes
+> too, on a line of its own where the label and the command leave it no room.
+
+In §7.5's table, in the `Presence and secondary status` row, replace "Omit
+presence detail; accessible secondary summary" with "Omit presence detail;
+accessible secondary summary, shown while `Review recovery` shows".
+
+f. §10.5, replace:
 
 > A
 > visible same-surface notice remains while it is detached, including when another
@@ -9314,44 +9432,55 @@ with:
 > another recovery item is selected, and no work-area notice repeats them.
 > Arrival never replaces that item or steals focus.
 
-§10.8, in the `queue_overflow` row, replace "Status secondary and
+g. §10.8, in the `queue_overflow` row, replace "Status secondary and
 same-surface overflow notice." with "Status secondary with `Review
 recovery`, and the refused work in Recovery."
 
-What the checks found:
+h. Design §18, criterion `D-AC-104` as drafted under OS-25, with this clause
+added to its pass cell: "In the compact band every footer-navigation label
+stays whole while the command shows, and in every band the message is visible
+with it."
 
-- **The notice is adopted text, which A8 did not say.** §10.5 requires "a
-  visible same-surface notice" while the panel is detached, and §10.8 names
-  an overflow notice. Removing the notice changes those sentences.
-- **The notice is not a repeat in every band.** In the compact band the
-  strip hides its secondary message and keeps it for assistive technology
-  only, so the work-area notice is the one visible statement there. The
-  unit keeps a statement visible by showing the narrow form in that band
-  while the command shows. Whether it fits beside the footer navigation is
-  not measured; if it does not, the unit comes back.
-- Core 03 REQ-03-302 requires "a visible same-surface blocking notice while
-  this panel is detached" and says queue overflow "retains its required
-  same-surface notice". The unit leaves Core as it is and makes the strip's
-  statement that notice. Core 03's "Dismissing an overflow notice changes
-  presentation only" then speaks of detaching the panel.
-- Today the strip's entry point is the primary label drawn as a quiet
-  button named `Open conflict recovery`, and the notice's button opens the
-  Recovery list. The strip's action goes to the exact item, so nothing is
-  lost with the notice.
-- "Lies in Recovery" covers priorities 2, 3, 4, 5 and 7. Priorities 1 and 6
-  name targets outside Recovery, an access notice and session recovery,
-  each with its own command. For those the label stays the entry point, as
-  built; Design was silent on it before and stays silent.
+What the readings and the measurement found:
+
+- **The notice is adopted text, which A8 did not say.** §5.3 and §10.8 name
+  an overflow notice, and §10.5 requires "a visible same-surface notice"
+  while the panel is detached. Removing the notice changes those sentences.
+- **The compact strip was drawn twice (§10.36).** At 768 px the first
+  draft's strip stays on one line, but the footer navigation is squeezed to
+  131 px and its labels are cut. With the presence summary out of the
+  footer and the message shortening first, the navigation keeps its natural
+  239 px, and the message is whole. Under text spacing the message shortens
+  to about two thirds, and beside a workspace's own status to between a
+  third and a half. The full message stays the accessible description.
+- Presence leaves nothing behind. §10.1 already says that it "belongs in
+  the incident bar" and "MUST NOT displace footer navigation"; the shell
+  draws it in the footer in the compact band only.
+- Core 03 REQ-03-302 requires that "the primary `Conflict` status MUST
+  provide a keyboard-operable entry point to this panel", "a visible
+  same-surface blocking notice", and for overflow "its required same-surface
+  notice"; REQ-03-099's overflow list asks for "a same-surface non-modal
+  overflow message". Part b makes the command a part of the primary status,
+  and part f makes the strip's statement the notice. Core does not change.
+- The strip's present entry point is the primary label drawn as a button
+  named `Open conflict recovery`, and the notice's button opens the Recovery
+  list. The strip's command goes to the exact item, so nothing is lost with
+  the notice.
+- Priorities 1 and 6 name targets outside Recovery, an access notice and
+  session recovery. For those the label stays the entry point, as built;
+  Design was silent on it before and stays silent.
 - Priority 5's "Blocking-failure notice." already disagreed with §10.8,
-  which gives a refused write no notice. The unit brings the row into line.
-- Below the supported minimum the strip shows the label and the command
-  and no message. Whether that band shows the work-area notice today was
-  not read.
+  which gives a refused write no notice.
+- **Below the supported minimum** the strip shows no message today, and the
+  notice is what satisfies Core there: REQ-03-099 and AC-378 require a
+  visible overflow message whatever the width. So the message stays in that
+  band while the command shows, on its own line if need be. That form was
+  not drawn; the build measures it.
 
 #### OS-23. Harness specification: replacing named goldens
 
 
-Drafted and held on 2026-12-26; not adopted.
+Drafted on 2026-12-26 and held then; adopted 2026-12-29 (below).
 
 Answer A15. Gap G-64.
 
@@ -9401,6 +9530,164 @@ What the checks found:
   unit is amended if the rule needs words here.
 - The command's row in the command table describes it in prose and does not
   list inputs; it needs no change.
+
+**Adopted and applied 2026-12-29** on the maintainer's "Adopt all six"
+(§10.36). The words above are unchanged by the second reading of the same
+day:
+
+- **The open point is settled by precedent.** `test-slice` has had the
+  contract `cartulary.harness.command.test_slice.v5` since 2026-10-20 and
+  gained the optional inputs `OPERATION`, `AFFECTED` and `CHANGES` on
+  2026-11-29 and 2026-11-30 without a new version. An added optional input
+  that changes nothing when it is omitted keeps the version, so
+  `browser_e2e_visual_update.v3` stays.
+- **No strict comparison is added to the harness.** G-64 asked whether the
+  unit provides one as a report. It does not: the unit takes names, and
+  where they come from is the caller's evidence. A report would be a second
+  comparison profile for 271 captures that only one maintenance step reads.
+- The refresh rules of the same paragraph, the refresh record and the two
+  later fresh visual runs, apply to a named replacement unchanged.
+
+#### OS-24. Core 01, Core 04 and Design: a user field shows the user's name
+
+
+**Adopted and applied 2026-12-29** on the maintainer's "Adopt all six", with
+form A of part d (§10.36). Drafted the same day from the trace of G-49. The
+sentence of part e on REQ-01-615a is adopted in corrected words, which name
+the page cursor too.
+
+Answer A3, finding F-62. Gap G-49. `REQ-01-N` is REQ-01-725 and `AC-N` is
+AC-707.
+
+a. Core 01, the `view_field_entry_v2` rules, replace:
+
+> - `read_kind` MUST use the closed vocabulary `text`, `number`, `boolean`, `timestamp`, `date`, `enum`, and `collection`,
+
+with:
+
+> - `read_kind` MUST use the closed vocabulary `text`, `number`, `boolean`, `timestamp`, `date`, `enum`, `collection`, and `user`,
+
+b. Core 01 REQ-01-310, in the rule for `read_kind` in public discovery,
+replace "`enum` for closed-vocabulary scalars with `enum_values` in declared
+token order, and `text` otherwise," with "`enum` for closed-vocabulary
+scalars with `enum_values` in declared token order, `user` for a scalar
+whose value is one internal `user_id`, and `text` otherwise,".
+
+c. Core 01 REQ-01-034, in the rule for a cell object, replace "the cell of a
+single record-reference field also carries the optional members
+`display_text` and `view_schema_id` under REQ-01-615a, and no other member
+is defined," with "the cell of a single record-reference field also carries
+the optional members `display_text` and `view_schema_id` under REQ-01-615a,
+the cell of a `user` field also carries `display_text` under REQ-01-N, and
+no other member is defined,".
+
+d. Core 01, add after REQ-01-628:
+
+> **REQ-01-N — A user field's name**
+> A field whose `read_kind` is `user` holds one stable internal `user_id` or
+> `null`. Every cell that carries a non-null value of such a field, in a full
+> row and in `view_row_patch_v1`, MUST carry `display_text` as a member beside
+> `value`: the current `display_name` of that user. The rule is the same for a
+> user who is inactive or is no longer a member of the incident. The cell of a
+> null value MUST NOT carry `display_text`, and no cell carries the user's
+> email address, role, membership or account state.
+>
+> `display_text` is a read-time label. A changed `display_name` MUST appear no
+> later than the next read of the row, and that change alone does not require
+> `record_changed`. Identity stays with `value`: a write, a filter,
+> idempotency, a grouping bucket, a stored conflict fact and a History value
+> use it, and no request accepts a label in its place. For filter operators a
+> `user` value is scalar identifier text.
+>
+> A sort on a `user` field orders by `display_text` under the REQ-01-488
+> substrate and then by `value`; `null` sorts last in both directions.
+>
+> A client MUST show `display_text`, and not the identifier, wherever it shows
+> the field's saved value from a row, a group header for the field included.
+> Profiles: base
+> Verified by: AC-N
+
+The third paragraph is form A, recommended. Form B replaces it with: "A sort
+on a `user` field orders by `value`."
+
+e. With form A only. Core 01 REQ-01-615a, replace "`value` remains the only
+cell member that a write, a filter, a sort, a page cursor, or a stored
+conflict fact uses." with "`value` remains the only cell member that a
+write, a filter, a sort, a page cursor, or a stored conflict fact uses; the
+sort of a `user` field under REQ-01-N is the one exception." And Core 01
+REQ-01-310, in the sort rule, replace "and text fields sort using the shared
+query-time text-comparison substrate defined by REQ-01-488," with "text
+fields sort using the shared query-time text-comparison substrate defined by
+REQ-01-488, and `user` fields sort as REQ-01-N defines,".
+
+f. Core 04 REQ-04-127a, add after "are served only with a reference the
+caller is already authorized to read.":
+
+> The `display_text` of a `user` field under Core 01 REQ-01-N is served only
+> with a row the caller may read. It discloses that user's display name and
+> nothing else of the account, and it gives no access to the account
+> directory.
+
+g. Core 04, add the criterion:
+
+> - **AC-N**: For every field whose `read_kind` is `user`, a query row, a
+>   create result, a patch result and a live patch carry the user's current
+>   `display_name` as `display_text` beside the unchanged `user_id`, also after
+>   the user has left the incident or was made inactive, and a null value
+>   carries none. A changed display name appears on the next read. No field
+>   whose key ends in `_user_id` has another `read_kind`. A sort on such a
+>   field follows the names in both directions. The grid, a group header and
+>   the inspector show the name and not the identifier.
+
+With form B the sentence on the sort leaves the criterion.
+
+h. Design §8.2, add after "after an editor commit, an inspector submission
+and Clear contents.":
+
+> A submitted user shows the name the analyst chose it by, or the submitted
+> identifier where the client was given no name.
+
+i. Appendix F takes the rows of the new requirement and criterion.
+
+What the trace found:
+
+- **The place for the name exists.** REQ-01-615a already puts
+  `display_text` beside the `value` of a record reference, the client reads
+  it (`genericCellLabelForCell`), and the server adds it in one place, the
+  projection query engine, for query pages, write results and live patches.
+  A member reference is left out there because its contract names no record.
+- **Why a read kind and not the reference contract.** Nine of the eleven
+  fields bind `incident_member_user_ref_v1`. The two creator fields,
+  `note.created_by_user_id` and `investigative_query.created_by_user_id`,
+  accept no input and so bind none. A read kind covers all eleven, and a
+  twelfth field gets the name with no rule of its own.
+- **A user always has a name.** `display_name` is required and never empty,
+  no route deletes a user, and the columns reference `users`. So there is no
+  "unavailable user" case, unlike a record that was deleted.
+- **The choice in part d.** Today the sort orders by identifier. With names
+  shown, form B leaves the rows of one owner together but the owners in an
+  order no reader can explain, and the groups of a grouped view the same.
+  Form A orders by what is shown. It costs one more expression in the sort
+  and the page position, and the client's local ordering reads the label
+  too. A changed name can move a row between two pages, which REQ-01-555
+  allows.
+- **What a member newly reads.** Any current member can already read the
+  names of current members (AC-178). With this unit a member also reads the
+  name of a user who has left, where a row still names that user.
+- **An imported record names the importer.** An import stores the importing
+  user as the owner and keeps the source actor aside. The cell shows that
+  user's identifier today and that user's name then. The unit does not
+  change what is stored.
+- **History is not covered, against the gap's text.** REQ-01-052A closes a
+  History value to a public string and derives it from retained facts,
+  "independent of visible labels" and of current projections. Naming users
+  there changes that representation. It is recorded as F-115 with the
+  actor's name, which History does not show either.
+- The filter form and the conflict comparison keep the identifier (F-116,
+  F-117).
+- The OpenAPI document gains one value in the `read_kind` enumeration,
+  inside the change set of the unreleased 2.0.0. No stored data changes and
+  no migration is needed.
 
 #### OS-25. Design §18: criteria for the units' rules
 
@@ -9802,6 +10089,59 @@ owner that returns a database's validated position inside a given
 snapshot; Recovery's capture, manifest validation, both selections, target
 admission, failure kinds and the operator's mapping; and their tests. No
 table changes, so no schema migration.
+
+#### OS-28. Harness specification: a review bypasses service workers
+
+
+**Adopted and applied 2026-12-29** on the maintainer's "Adopt all six"
+(§10.36). Drafted the same day from the trace of G-65.
+
+Answer D-19, finding F-41. Gap G-65.
+
+a. TH-HARNESS-REQ-415, replace:
+
+> The default browser context is headless, locale `en-US`, device scale factor 1,
+> viewport 1440×900 CSS pixels, browser color scheme `light`, and service workers
+> disabled so navigation interception remains enforceable. These are review
+> mechanics, not the product theme.
+
+with:
+
+> The default browser context is headless, locale `en-US`, device scale factor 1,
+> viewport 1440×900 CSS pixels, and browser color scheme `light`. Every request
+> of the reviewed page bypasses service workers, so navigation interception
+> remains enforceable and the page shows what the server sent. The browser
+> itself applies the bypass; the review MUST NOT apply it with a script in a
+> page or a frame. These are review mechanics, not the product theme.
+
+b. TH-HARNESS-AC-105, in the setup cell, replace "unavailable origin;
+external redirect" with "unavailable origin; external redirect; a page that
+registers a service worker and holds a sandboxed frame", and add to its
+expected cell: "no response comes from the worker, and the console holds no
+entry that the review itself caused."
+
+What the trace found:
+
+- **The clause gives the reason**, "so navigation interception remains
+  enforceable". D-19 was answered "Yes, by a harness specification unit,
+  once the clause that sets the option is read". Taking the ordinary rows'
+  context as it is would drop that reason, so the unit keeps the reason and
+  changes the means.
+- **The cause of the false error.** The browser driver carries out its
+  `serviceWorkers: "block"` option with a script that it runs in every
+  frame. In a frame sandboxed without `allow-same-origin` that script
+  throws, and the review records it as the page's error.
+- **Three ways were tried** in a scratch probe with the pinned driver and a
+  local Chromium (§10.36). Blocking gives the error on every load. Allowing
+  workers gives none, and the foreign origin was still never reached, but a
+  worker answered one page itself, so a review could show and record what
+  the server never sent. Bypassing gives no error, and every request reached
+  the server.
+- The product registers no service worker, so nothing it does changes.
+- The bypass is Chromium's own (`Network.setBypassServiceWorker`). The
+  review already holds such a session for its page.
+- The report renderer and the slide kit's tests set the same option for
+  their own pages. They are outside the gap and were not examined.
 
 #### OS-29. Design §8.4: `Clear contents` is unavailable while editing is withheld
 
@@ -15739,7 +16079,7 @@ workstream's state, this section is the later one.
 | Workstream | State | Left |
 | --- | --- | --- |
 | WS-20 Baseline | Done (§10.12). | Nothing. |
-| WS-21 Specification | 22 of 27 units adopted, OS-17 and OS-25 among them in part; all committed. | The held row of OS-17, the held units OS-20, OS-22 and OS-23, the undrafted OS-24 and OS-28, and three criteria of OS-25. |
+| WS-21 Specification | All 27 units adopted. The last six are of 2026-12-29 (§10.36), committed on their own. | Nothing. |
 | WS-22 Run failures | Done (§10.13). | Nothing. |
 | WS-23 Commands that wait | Done (§10.14 to §10.16). | Nothing. |
 | WS-24 Workbook focus and keys | G-43 and G-45 done (§10.17). | G-44. |
@@ -15759,23 +16099,22 @@ the units' drafted words are in §10.11.
 
 #### What is left, in the order it can start
 
-**1. The held and undrafted units (WS-21).** Each gap below waits for its
-unit. G-63 needs none and follows G-48.
+**1. The held and undrafted units (WS-21).** Done on 2026-12-29: every unit
+is adopted, and each gap below can start. G-63 needs no unit and follows
+G-48.
 
 | Unit | State | Open point | Gates |
 | --- | --- | --- | --- |
-| OS-17, the `chip.conflict` row, with `D-AC-100` | Held. The row contradicts Design §12.1, whose Chip row is exhaustive. A second draft, not adopted, adds `conflict` to that row. | Whether the maintainer adopts the second draft. | The conflict marks of G-57. |
-| OS-20, with `D-AC-102` | Drafted and held. Four passages of Core 03 REQ-03-218 and §2.3A and Design §8.6 and §12.5. | What `Shift+Enter` does in the inspector's compact row. | G-44. |
-| OS-22, with `D-AC-104` | Drafted and held. Wider than the answer A8: the notice is adopted Design text and the only visible statement in the compact band. | Whether the short message fits the compact strip. It was not rendered. | G-48. |
-| OS-23 | Drafted and held. Harness specification, TH-HARNESS-REQ-255 and the command input table. | Whether an added input gives the command contract a new version. | G-64. |
-| OS-24 | Not drafted. | The trace of G-49: how the server projects a label for a reference field, and Core's rules for `incident_member_user_ref_v1`. | G-49. |
-| OS-28 | Not drafted. | The trace of G-65 and the clause that sets the review's browser context. | G-65. |
+| OS-17, the `chip.conflict` row, with `D-AC-100` | Adopted 2026-12-29. | None. | The conflict marks of G-57. |
+| OS-20, with `D-AC-102` | Adopted 2026-12-29, form A. | None. | G-44. |
+| OS-22, with `D-AC-104` | Adopted 2026-12-29. | None. The strip below 768 px is measured by the build. | G-48. |
+| OS-23 | Adopted 2026-12-29. | None. | G-64. |
+| OS-24 | Adopted 2026-12-29, form A. | None. | G-49. |
+| OS-28 | Adopted 2026-12-29. | None. | G-65. |
 
-- The drafts of OS-20, OS-22 and OS-23 are of 2026-12-26, when Design was
-  0.15.0. It is 0.25.1 now, and other threads have adopted units into
-  Core and the harness specification since. Each quoted passage is
-  matched again in the committed file, and every passage a unit touches
-  is read whole, before the unit is put to the maintainer.
+- Every passage the six drafts replace was matched on 2026-12-29 in the
+  committed files at `23ccf6a5c`. It is matched again when a unit is
+  applied, because other threads adopt text into the same files.
 - A unit is adopted on the maintainer's word for that unit alone, with an
   Appendix J record and a ledger row, and `make lint-markdown` passes.
 - Adopted text is best applied in the session worktree, on the committed
@@ -15799,11 +16138,9 @@ Two suppressions of the native-element rule stand at lines 187 and 308 of
 With them gone the criterion "no suppression of the native-element rule
 remains" is met and G-57 is done.
 
-**5. G-49, member names (WS-26).** Trace first, then OS-24, then the
-build. It is the one contract change left: the row read and the view
-schemas, with the generated clients. No migration is expected; if the
-trace shows one, the gap stops for the maintainer's authorization. It
-also settles what a pending cell shows for a member reference (G-46), and
+**5. G-49, member names (WS-26).** The trace is done and OS-24 is adopted.
+It is the one contract change left: the row read and the view schemas,
+with the generated clients. The trace found no migration. It also settles what a pending cell shows for a member reference (G-46), and
 the Decisions inspector's capture then needs no rule for `Owner`.
 
 **6. G-63, one vocabulary (WS-31).** After G-48, the last gap that adds or
@@ -15812,8 +16149,8 @@ string is applied before the maintainer accepts the table. Finding F-84,
 two job messages on the server, is wording of the same kind and is not in
 the gap.
 
-**7. G-65, then G-64 (WS-32).** G-65 starts with its trace and needs
-OS-28. G-64 needs OS-23, and its replacement runs after every workstream
+**7. G-65, then G-64 (WS-32).** G-65 is traced and can start. G-64's
+replacement runs after every workstream
 that refreshes goldens, so after steps 2 to 6. The captures that pass
 while they differ from the product are counted again then: 31 on
 2026-12-26 and 49 on 2026-12-28 (§10.29).
@@ -15826,7 +16163,6 @@ and the handoff record of the framework's §9.
 
 #### What waits for the maintainer
 
-- The four open points of the held units above.
 - The seven decisions taken in the build of G-62, listed in §10.33 under
   "Decisions taken in the build", to confirm or change.
 - Whether the package's guide, `deploy/mvp/README.md`, says that a restore
@@ -15889,6 +16225,9 @@ that were fixed or settled, are not listed.
 | F-110 | A field of one line is 4 px higher than the compact commands beside it. | Design question. |
 | F-112 | The cause of a workbook `500` is dropped. | Outside G-60's slice. |
 | F-113 | Most test incidents made by SQL have no incident-wide preference object. | Fixtures, as F-37 was for memberships. |
+| F-115 | History names no person, neither an actor nor a member in a changed value. | Specification, then structure. |
+| F-116 | The filter form takes an identifier for a member field. | Follows from OS-24. |
+| F-117 | The conflict comparison shows identifiers for references. | Structure, visible. |
 
 The items of §10.7 are not planned either, each for the reason given there.
 
@@ -15915,3 +16254,109 @@ The items of §10.7 are not planned either, each for the reason given there.
 - Before a workstream starts, `main` and the other threads' trackers under
   `docs/handoffs` are read again, the untracked ones in the main checkout
   too. `main` moved under this session's builds several times a day.
+
+### 10.36 The held and undrafted units, traced and redrafted, 2026-12-29
+
+On "Commit the handoff and continue the plan" this session took step 1 of
+§10.35. The drafts are in §10.11. No specification, contract, source or test
+file is changed. Six drafts wait for the maintainer, each for a word of its
+own: the held row of OS-17, OS-20, OS-22, OS-23, OS-24 and OS-28.
+
+#### What changed in each draft
+
+| Unit | Before | Now |
+| --- | --- | --- |
+| OS-17, held row | The row alone, against an exhaustive list in §12.1. | The list and the row change together. The mark is a chip tone, not a kind of its own. |
+| OS-20 | Four passages; `Shift+Enter` had no rule in a multiline editor outside Timeline. | Five passages, with that rule. One choice: `Shift+Enter` in the inspector's compact row. |
+| OS-22 | In the compact band it cut the footer navigation's labels, and below the supported minimum it showed no message, against Core's AC-378. | A rule for what gives way in both bands. §5.3 and §7.5 are new, and the refresh target is named. |
+| OS-23 | Open: whether the command's contract gets a new version. | It keeps `v3`, by the precedent of `test-slice`. The words are unchanged. |
+| OS-24 | Not drafted. | Drafted: a read kind `user` whose cell carries the name. One choice: the order of a sort. |
+| OS-28 | Not drafted. | Drafted: the browser bypasses service workers and the option that throws goes. |
+
+Every passage a unit replaces was matched in the committed files at
+`23ccf6a5c` and occurs once.
+
+#### The compact strip, measured (OS-22)
+
+Two probe runs of one registered accessibility row, with the strip arranged
+by the probe. Both runs end as failed on purpose, because the probe reports
+by throwing. The file was restored and the tree was clean after each.
+
+| Arrangement at 768×640 | Strip | Footer navigation | Message shown |
+| --- | --- | --- | --- |
+| As first drafted | One line, 32 px | Squeezed to 131 px; labels cut | 258 of 273 px; 178 px beside five avatars; 139 to 215 px under text spacing |
+| Presence out, message shortens first | One line, no overflow | 239 px, 274 px under text spacing; all three labels whole | All of 273 px; 222 of 352 px under text spacing; beside a workspace's own status 141 of 273 px and 105 of 352 px |
+
+Runs `units-strip-probe-20261229a` and `units-strip-probe-20261229b`. The
+first arrangement was also drawn at 900 and 1023 px, where it fits fully or
+nearly. No width below 768 px was drawn. The strip was not built, so the
+build measures it again.
+
+#### Service workers in a review (OS-28)
+
+A script in the scratch folder, with the pinned driver and a local headless
+Chromium. It served a page with a sandboxed frame, a worker that answers one
+path itself and redirects another to a foreign origin, and the review's
+three navigation checks. It is not a harness run.
+
+| Context | Page errors | Who answered the worker's path | Foreign origin reached |
+| --- | --- | --- | --- |
+| `serviceWorkers: "block"`, as today | One on every load, the text of R-4 | The server | No |
+| Workers allowed, as in ordinary rows | None | The worker | No; the review's request check stopped it |
+| Workers allowed and bypassed by the browser | None | The server | No; the worker was never asked |
+
+Not tried: the pinned renderer container, which seeded reviews use, and a
+frame that Chromium runs in a process of its own.
+
+#### What the traces change in the plan
+
+- **G-49.** History leaves the gap, because Core closes the form of a
+  History value (REQ-01-052A). The name goes beside the value in the cell
+  and needs no new row shape. A pending member reference shows the name it
+  was chosen by, which settles the question G-46 left.
+- **G-65.** The review does not take the ordinary rows' context as it is.
+  That context lets a worker answer for the server.
+- **G-44.** The inspector's compact row is inside the gap, since it uses the
+  grid editor's keys.
+- **G-48.** The presence summary leaves the compact footer while the command
+  shows, and below the supported minimum the message stays visible.
+
+#### Findings recorded, not planned
+
+F-115, F-116 and F-117 (§7).
+
+#### Verification
+
+`make lint-markdown` passes. No product check was run: only this tracker
+changed.
+
+#### Adoption, 2026-12-29
+
+On "Adopt all six", with form A in OS-20 and OS-24. The text is applied in
+the session worktree on committed files, not in the main checkout. It was
+written on `58c803239` and carried to `400f1404f` the same hour, when the
+Report builder thread's Design 0.26.0 landed on `main`; both sides' lines
+were compared after the merge and none is lost.
+
+The recheck before applying read the whole sections around each passage and
+found four places where approved words disagreed with the unit itself. The
+maintainer took the corrected words for all of them:
+
+| Unit | Place | What disagreed |
+| --- | --- | --- |
+| OS-20 | `D-AC-102` | It had `Shift+Enter` commit in every multiline editor. Form A has it do nothing in the inspector's compact row. |
+| OS-22 | `D-AC-104` | It asked for the command while any recovery target exists. The rule shows it while the selected message leads into Recovery. |
+| OS-22 | §7.5, below desktop | The cell still said that the secondary status is omitted there. |
+| OS-24 | REQ-01-615a | The exception named the sort and not the position of its page cursor. |
+
+- **Numbers.** REQ-01-725 and AC-707 are the new ones. Another thread's
+  REQ-01-724 and AC-706 are on `main`.
+- **Design is 0.27.0.** 0.26.0 is the Report builder thread's, on §13.2 only.
+- **Beside the priority 1 message.** While incident access is being checked,
+  the strip shows that message and no `Review recovery`, and the primary
+  label stays the entry point, as built.
+- The code meets none of the six yet.
+
+`make lint-markdown` passes with 1649 requirements, 715 criteria and 11715
+pairs, one more of each than before. No product check was run: only
+documents changed.

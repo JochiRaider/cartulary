@@ -675,7 +675,10 @@ records the caller may read in the addressed incident, and an operand the caller
 may not read MUST behave exactly as an operand that does not exist. The
 `view_schema_id` and `display_text` members of a related-record reference
 under Core 01 REQ-01-615a are served only with a reference the caller is
-already authorized to read. Neither
+already authorized to read. The `display_text` of a `user` field under Core 01
+REQ-01-725 is served only with a row the caller may read. It discloses that
+user's display name and nothing else of the account, and it gives no access to
+the account directory. Neither
 operation introduces a record-specific ACL, a `deployment_admin` incident-access
 bypass, or any third-party egress.
 Profiles: base
@@ -4179,6 +4182,8 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - no label contains a record identifier;
   - conflict preview items carry the same labels, and an item whose linked record is not live in the incident reads `Unavailable record`;
   - after a linked record's label changes, the next read of the referring row returns the new label.
+  - Claim: `base`
+- **AC-707**: For every field whose `read_kind` is `user`, a query row, a create result, a patch result and a live patch carry the user's current `display_name` as `display_text` beside the unchanged `user_id`, also after the user has left the incident or was made inactive, and a null value carries none. A changed display name appears on the next read. No field whose key ends in `_user_id` has another `read_kind`. A sort on such a field follows the names in both directions. The grid, a group header and the inspector show the name and not the identifier.
   - Claim: `base`
 - **AC-606**: For every normative lifecycle machine, each kind of `illegal_transition` rejection carries complete REQ-01-231 details. The kinds are a matrix rejection, a guard failure, an inconsistent persisted state, and a create:
   - `from_status` is the persisted state (`null` for a create), and `to_status` is the requested state; neither is ever an empty string;

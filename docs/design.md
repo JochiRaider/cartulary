@@ -1,5 +1,5 @@
 ---
-version: 0.26.0
+version: 0.27.0
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -493,6 +493,16 @@ Version 0.26.0 has slide text edited on the slide as it is drawn, with text
 tools in the ribbon (§13.2), under the Appendix J record "Report builder
 authoring libraries AL-7". It adds one contract paragraph and no token,
 component variant, fixture or acceptance criterion.
+Version 0.27.0 adopts other-surfaces units OS-17, its held row, OS-20, OS-22
+and OS-24 under the Appendix J record "Other surfaces, six units". The chip
+gains the variant `conflict` for the in-cell conflict mark (§12.1 and §12.2).
+`Alt+Enter` inserts the line break of a multiline editor, and `Shift+Enter`
+commits and moves up in a multiline grid editor (§8.6 and §12.5). The status
+strip carries the command `Review recovery`, and no work-area notice repeats
+its message (§5.3, §7.5, §10.1, §10.5 and §10.8). A submitted user shows the
+name it was chosen by (§8.2). Three acceptance criteria are added (§18.4 and
+§18.5). It adds no token and no fixture, and no member of
+`contracts/design/presentation.v2.json` changes with it.
 
 ## 2. Normative language and statement classes
 
@@ -1027,7 +1037,7 @@ Design contract. State MUST appear at the locus where it changes user action.
 | Presence | Header, row gutter, or cell according to §10.2. |
 | Save state | Status strip. |
 | Auto-resolution disclosure | Affected chip, batch result, or inspector relationship section. |
-| Queue overflow | Status strip plus same-surface non-modal message. |
+| Queue overflow | Status strip, whose message and `Review recovery` are the same-surface non-modal message. |
 
 ### 5.4 Structure without ceremony
 
@@ -1417,7 +1427,7 @@ unpredictably. Height-only changes preserve assignment.
 | Add row, Inspect | View bar | Labeled icons if needed | Retained labeled controls | Supported capture/inspection path. |
 | Query context | Conditional row | Conditional row | Conditional summary plus Query detail | Accepted/unapplied scope remains clear. |
 | Save state | Footer status landmark | Same | Same | Visible while work is retained. |
-| Presence and secondary status | Incident-bar presence; footer secondary status | Reduced presence; secondary truncation | Omit presence detail; accessible secondary summary | Omit before primary save state. |
+| Presence and secondary status | Incident-bar presence; footer secondary status | Reduced presence; secondary truncation | Omit presence detail; accessible secondary summary, shown while `Review recovery` shows | Omit before primary save state; the message stays while `Review recovery` shows. |
 
 Design contract. Active chip placement MUST use this deterministic algorithm:
 
@@ -1492,7 +1502,9 @@ Design contract. Cell state follows the write and not a mounted editor.
 `dirty_or_pending` applies from local admission until authoritative acceptance,
 with or without an attached editor. The cell shows the submitted value with
 its pending marker wherever the client holds that value: after an editor
-commit, an inspector submission and Clear contents. After a paste, a fill or a
+commit, an inspector submission and Clear contents. A submitted user shows the
+name the analyst chose it by, or the submitted identifier where the client was
+given no name. After a paste, a fill or a
 tag assignment the stored value is the server's to decide, and the cell keeps
 the saved value under its pending marker until acceptance. A write rejected
 after its editor closed puts the cell in
@@ -1919,11 +1931,11 @@ Design contract. The key-command table is exhaustive for grid-owned key chords i
 | `Enter` / `Shift+Enter` | Timeline `grid_navigation` | No valid multi-cell range; visible target row or authorized trailing draft exists. | Move vertically in the same field, down / up respectively. | None. | Yes. |
 | `Tab` / `Shift+Tab` | Timeline `grid_navigation` | No valid multi-cell range; visible data fields exist. | Move horizontally and wrap across rows; leave for the adjacent shell region only at the outer Tab boundary. | None. | Yes when consumed. |
 | `Enter` / `Shift+Enter` / `Tab` / `Shift+Tab` | Timeline `grid_edit` | Editor owns departure; value valid for a local commit and its write admitted; captured destination remains current. | Commit once and perform the corresponding Timeline navigation on admission; refusal keeps exact draft, original eligible editor and valid range. | Commit. | Yes. |
-| `Shift+Enter` | Multiline `grid_edit` | Textarea owns input. | Insert newline without traversal. | None. | No. |
+| `Alt+Enter` | Multiline `grid_edit` | Textarea owns input. | Insert newline without traversal. | None. | Yes. |
 | `Enter` | Native select `grid_edit` | Select owns input. | Preserve native option interaction; Tab/Shift+Tab or explicit Commit departs under the admission rule. | None. | No. |
 | `F2` | Timeline `grid_navigation` | Active direct-value cell writable; no modifiers. | Enter existing editor, preserve current/retained value, place supported caret at end; retain valid multi-cell range. | None. | Yes when consumed. |
 | `Enter` | non-Timeline `grid_navigation` | Active cell writable. | Enter non-Timeline `grid_edit`; seed editor with existing cell value. | None. | Yes. |
-| `Enter` | non-Timeline `grid_edit` | Editor value valid for local commit. | Commit editor value and return to non-Timeline `grid_navigation`. | Commit. | Yes. |
+| `Enter` / `Shift+Enter` | non-Timeline `grid_edit` | Editor value valid for local commit. | Commit editor value and return to non-Timeline `grid_navigation` in the same field, on the next / previous visible row where there is one. | Commit. | Yes. |
 | `Shift+Enter` | non-Timeline `grid_navigation` | Active cell writable. | Enter non-Timeline `grid_edit`; seed editor with existing cell value and place caret at end. | None. | Yes. |
 | `Tab` | non-Timeline `grid_navigation` | No editor open. | Leave grid to next major shell region. | None. | No after focus transfer. |
 | `Shift+Tab` | non-Timeline `grid_navigation` | No editor open. | Leave grid to previous major shell region. | None. | No after focus transfer. |
@@ -2094,13 +2106,13 @@ select_primary_save_label(state):
 
 Design contract. `Conflict` has precedence over `Syncing`. Presence MUST NOT change the primary save label. A secondary message MAY describe lower-priority state. Omission behavior: absence of the secondary message MUST NOT change the primary label. For same-field conflicts, any ordinary visible secondary message MUST summarize the affected count in user-facing language and MUST NOT use `record_id`, `field_key`, `conflict_token`, route names, or raw error text as its primary copy.
 
-Design contract. When `client_txn_conflict_blocked=true`, the `Conflict` label is an entry point to the transaction-recovery panel defined in §10.5. Activating it moves focus to that panel. When a same-field resolver is the actionable conflict target, activating `Conflict` opens or focuses the first resolver by stable conflict-queue order. When overflow is the actionable target, activating `Conflict` focuses the overflow notice. The primary label remains `Conflict` in all three cases.
+Design contract. While the selected secondary row's activation target lies in Recovery, the primary status consists of its label and the quiet command `Review recovery` after it, in every band that shows the label, and the label itself is text. The command is the one entry point to that target, and activating it moves focus there: the transaction-recovery panel of §10.5 when `client_txn_conflict_blocked=true`, the first resolver by stable conflict-queue order for a same-field conflict, the refused work for overflow, the blocked edit for another terminal failure, and the waiting refresh for a refresh that blocks replay. The command does not change the primary label.
 
 | Label | Visual treatment | Required accessible representation |
 | --- | --- | --- |
 | `Syncing` | Subtle spinner or pending marker plus label. | Text label and state description. |
 | `Saved` | Text label only by default; no celebratory animation. | Text label. |
-| `Conflict` | Conflict semantic marker and local entry point. | Text label, affected count when `same_field_conflict_count` is greater than zero, and action path. |
+| `Conflict` | Conflict semantic marker, followed by `Review recovery`. | Text label, affected count when `same_field_conflict_count` is greater than zero, and action path. |
 
 Design contract. The footer status landmark MUST allocate one primary save label
 and zero or one secondary message for the active `sheet_ref`. The presence
@@ -2114,11 +2126,11 @@ Design contract. Secondary-message selection MUST use the first applicable row i
 | ---: | --- | --- | --- |
 | `1` | Incident authorization is uncertain. | Access-check summary: access is being confirmed and unsaved work is kept; after a failed check, checking continues. | Incident access notice after a failed check; none while checking. |
 | `2` | FIFO blocker has `client_txn_conflict`. | Exact same-surface recovery summary. | Transaction-recovery panel. |
-| `3` | Pending queue refused its 65th unit. | Overflow summary; existing 64 units remain retained. | Overflow notice. |
+| `3` | Pending queue refused its 65th unit. | Overflow summary; existing 64 units remain retained. | The refused work in Recovery. |
 | `4` | One or more same-field conflicts exist on the active surface. | User-facing affected-count summary. | First resolver by stable conflict-queue order. |
-| `5` | Another terminal replay failure blocks FIFO progress. | Safe terminal-failure summary. | Blocking-failure notice. |
+| `5` | Another terminal replay failure blocks FIFO progress. | Safe terminal-failure summary. | The blocked edit in Recovery. |
 | `6` | Replay is paused for authentication. | Reauthentication-required summary. | Session recovery entry. |
-| `7` | Active-surface refresh blocks replay. | Refresh-wait summary. | Active-surface refresh status. |
+| `7` | Active-surface refresh blocks replay. | Refresh-wait summary. | The waiting refresh in Recovery. |
 | `8` | Active-surface or workbook mutation is queued or in flight. | Sync progress summary. | No activation target. |
 | none | No candidate applies. | No secondary message. | No activation target. |
 
@@ -2131,9 +2143,14 @@ announcements.
 
 Design contract. Base and narrow modes expose primary and secondary footer
 status and incident-bar presence. Compact mode preserves primary status and an
-accessible secondary summary, with reduced incident-bar presence. Below desktop
-and safe fallback preserve primary status whenever work is retained; secondary
-visual detail and presence are omitted before primary status.
+accessible secondary summary, with reduced incident-bar presence. While
+`Review recovery` shows there, the footer also shows the secondary message and
+holds no presence summary, and the message shortens before footer navigation
+gives up any of its labels. Below desktop and safe fallback preserve primary
+status whenever work is retained; secondary visual detail and presence are
+omitted before primary status. While `Review recovery` shows, the secondary
+message stays in these modes too, on a line of its own where the label and the
+command leave it no room.
 
 ### 10.2 Presence input schema
 
@@ -2217,9 +2234,11 @@ Design contract. Same-field conflict resolution controls MUST NOT use primary ac
 
 Core restatement. A confirmed `client_txn_conflict` is an idempotency-key collision, not a same-field data conflict. It uses the local pending-queue recovery path and MUST NOT open the same-field resolver unless a re-keyed retry later receives a structured `same_field_conflict`. Owner: `03_workbook_interaction_collaboration_and_workflows.md` §4.4, REQ-03-301 through REQ-03-302.
 
-The expanded action panel opens only through explicit recovery activation. A
-visible same-surface notice remains while it is detached, including when another
-recovery item is selected; arrival never replaces that item or steals focus.
+The expanded action panel opens only through explicit recovery activation. While
+it is detached, the status strip's statement and its `Review recovery` command
+are the visible same-surface notice, including when another recovery item is
+selected, and no work-area notice repeats them. Arrival never replaces that item
+or steals focus.
 
 Design contract. The recovery panel is a same-surface non-modal notice in the workbook work area. It does not move focus when it appears. Its heading is `Queued edits`; it provides a safe user-facing explanation without raw transaction IDs, routes, tokens, payloads, stack paths, or server implementation terms. For `client_txn_conflict`, controls appear in this tab order:
 
@@ -2250,7 +2269,7 @@ Design contract. Error presentation MUST be selected from a typed error code or 
 | `same_field_conflict` | Cell marker and same-surface resolver. | Retain saved and unsaved values. | Owner-declared resolution actions. | Move only after activation; use §10.4 recovery focus restoration. | Assertive. |
 | `client_txn_conflict` | Same-surface non-modal recovery panel. | Retain blocker and later FIFO units. | `Retry with a new request ID`; `Discard blocked edit`. | No automatic move. | One polite announcement. |
 | `terminal_replay_failure` | Affected cell marker, status secondary and Recovery. | Retain committed value, exact submitted draft and later FIFO units. | Correct from the cell; `Discard blocked edit`. | No automatic move; activating the cell or its Recovery entry moves focus. | Assertive, once per rejection. |
-| `queue_overflow` | Status secondary and same-surface overflow notice. | Retain 64 units and refuse the 65th. | Enter recovery. | No automatic move. | Assertive. |
+| `queue_overflow` | Status secondary with `Review recovery`, and the refused work in Recovery. | Retain 64 units and refuse the 65th. | Enter recovery. | No automatic move. | Assertive. |
 | `stale_refresh` | Non-blocking grid and status. | Retain previously authorized materialization. | `Retry`. | Preserve selection and focus. | Assertive. |
 | `initial_load_failure` | Blocking grid state. | Retain no fabricated rows. | `Retry` after failure. | Do not focus the action automatically. | Assertive. |
 | `authentication_required` | Same-surface session recovery notice. | Retain local unsent work and previously authorized materialization. | Reauthenticate. | No automatic move. | Assertive. |
@@ -2387,7 +2406,7 @@ Design contract. The component variant matrix below is exhaustive for required c
 | Icon button | `default`, `selected`, `danger`, `disabled`, `loading`. |
 | Tab | `default`, `selected`, `disabled`. |
 | Text input/editor | `default`, `focused`, `invalid`, `read_only`, `dirty`, `disabled`. |
-| Chip | `neutral`, `unresolved`, `resolved`, `auto_resolved`, `dismissed`, `selected`, `disabled`. |
+| Chip | `neutral`, `unresolved`, `resolved`, `auto_resolved`, `dismissed`, `conflict`, `selected`, `disabled`. |
 | Menu item | `default`, `focused`, `selected`, `disabled`, `destructive`. |
 | Inspector section | `default`, `empty`, `loading`, `error`, `dirty`. |
 | Toast | `info`, `success`, `warning`, `error`, `undoable`. |
@@ -2453,6 +2472,7 @@ full. A control in `loading` is outside this rule: its row keeps it
 | `chip.resolved` | `{components.chip.backgroundColor}` | `{colors.ink}` | `{components.chip.border}` | `{components.focus-ring.border}` | Canonical label | Name pattern from §9.2 | Opens inspection path | `conditional_action_focus` | `none` | 50 |
 | `chip.auto_resolved` | `{components.chip.backgroundColor}` | `{colors.ink}` | `{components.chip.border}` | `{components.focus-ring.border}` | `auto` marker | Name pattern from §9.2 | Opens correction path | `conditional_action_focus` | `none` | 30 |
 | `chip.dismissed` | `transparent` | `{colors.ink-muted}` | `{border.hairline}` | `{components.focus-ring.border}` | `dismissed` marker | Name pattern from §9.2 | Opens inspection path only | `conditional_action_focus` | `none` | 40 |
+| `chip.conflict` | `{colors.surface-2}` | `{colors.semantic-conflict}` | `1px solid {colors.semantic-conflict}` | `{components.focus-ring.border}` | Text `Conflict` | Name from the label and its field | Opens the same-field resolver | `conditional_action_focus` | `none` | 15 |
 | `menu_item.focused` | `{colors.surface-3}` | `{colors.ink}` | `none` | `{components.focus-ring.border}` | Highlight plus text | `none` | Activates item | `tabbable` inside menu | `none` | 30 |
 | `menu_item.selected` | `{colors.surface-3}` | `{colors.ink}` | `{border.hairline}` | `{components.focus-ring.border}` | Check or selected text | `aria-selected=true` | Selects item | `tabbable` inside menu | `none` | 30 |
 | `toast.warning` | `{colors.surface-2}` | `{colors.ink}` | `1px solid {colors.semantic-caution}` | `conditional_action_focus_indicator` | Warning label | Live-region rule in §14.2 | Optional action | `conditional_action_focus` | `{motion.duration-fast}` | 30 |
@@ -2620,7 +2640,7 @@ the original cell within the grid work area. Cancellation MUST remain reachable.
 Reveal work MUST stop when the editor is detached, superseded, or no longer owns
 focus; background outcomes MUST NOT move focus away from newer work.
 
-Design contract. Existing-row editor choice is driven by declared grid-editable field capability and semantic scalar or reference contract, never by display labels. The inspector's compact property rows attach the control this chooser selects for the same field. Enum, boolean, numeric, RFC 3339 timestamp, reference, single-line text, and multiline text editors share one commit, cancel, validation, conflict, and focus-restoration posture. Multiline editors use `Enter` to commit and `Shift+Enter` for a newline, including within a retained Timeline range. Native selects own Enter and ordinary option interaction; Tab/Shift+Tab or explicit Commit departs under the admission rule of Core 03 REQ-03-300. The existing `Alt+ArrowDown` correction-action shortcut remains available from the primary editor, including a closed select. Native picker dismissal and reference-popup keys precede parent editor commands. IME composition is never a grid command. A dirty editor MUST retain its local value across rejection, stale refresh, and read-only transition until the user cancels or an accepted result replaces it. A draft rejected after its editor closed is retained against its cell under the same rule.
+Design contract. Existing-row editor choice is driven by declared grid-editable field capability and semantic scalar or reference contract, never by display labels. The inspector's compact property rows attach the control this chooser selects for the same field. Enum, boolean, numeric, RFC 3339 timestamp, reference, single-line text, and multiline text editors share one commit, cancel, validation, conflict, and focus-restoration posture. Multiline editors use `Enter` to commit and `Alt+Enter` for a newline, including within a retained Timeline range. Native selects own Enter and ordinary option interaction; Tab/Shift+Tab or explicit Commit departs under the admission rule of Core 03 REQ-03-300. The existing `Alt+ArrowDown` correction-action shortcut remains available from the primary editor, including a closed select. Native picker dismissal and reference-popup keys precede parent editor commands. IME composition is never a grid command. A dirty editor MUST retain its local value across rejection, stale refresh, and read-only transition until the user cancels or an accepted result replaces it. A draft rejected after its editor closed is retained against its cell under the same rule.
 
 Design contract. An editor of a field whose contract stores the exact
 code-point sequence (Core 01 REQ-01-614) submits the saved sequence with
@@ -3829,7 +3849,9 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-097` | §12.5 | Editor round-trip test | Editing a span of exact-sequence text submits the saved sequence with only that span replaced. | A changed code point outside the edited span, including a line ending. |
 | `D-AC-098` | §12.7 | Inspector press test | Content that arrives in the body or in a nested scrollport during a press does not move the pressed element. | A pressed element that moves before release. |
 | `D-AC-101` | §8.2 | Pending-cell test | With the write withheld, a cell shows the submitted value under its pending marker after an editor commit, an inspector submission and Clear contents, and the saved value after a paste, a fill and a tag assignment. | A saved value shown where the client holds the submitted one. |
+| `D-AC-102` | §8.6 and §12.5 | Keyboard test | In a multiline grid editor `Alt+Enter` inserts a newline without committing, and `Shift+Enter` commits and moves up. In an inspector compact property row `Alt+Enter` inserts a newline, and `Shift+Enter` neither submits nor inserts. | A newline on `Shift+Enter`, a commit on `Alt+Enter`, or a submission on `Shift+Enter` in an inspector row. |
 | `D-AC-103` | §12.7 | Attached-editor layout test | `Update` shows below the control with the unsaved change once the draft differs, and not before; `Close editor` stays in the control's row group. | `Update` in the control's line, or shown with no draft. |
+| `D-AC-104` | §10.1, §10.5 and §10.8 | Status strip test | While the selected secondary row's target lies in Recovery, the strip shows `Review recovery` after the primary label in every band that shows the label, with its message visible in every band; in the compact band every footer-navigation label stays whole; no work-area notice repeats the message; the command opens the exact target. | A second notice, a band with the label and no command, or a command that opens the list in place of the target. |
 | `D-AC-105` | §8.4 | Read-only command test | On a Timeline whose grid declares `read_only`, Clear contents is unavailable and exposes that state's owner label as its reason; on an editable Timeline it is available. | A Clear contents command that is available where nothing is writable and answers only with a refusal. |
 | `D-AC-107` | §12.2 | Focus-retention test | A button that enters `loading` or `disabled` while it holds keyboard focus is still the active element afterwards, and a disabled one is no tab stop once focus has left it. | The document body as the active element after a command disables itself. |
 
@@ -3849,6 +3871,7 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-091` | §12.1 and §12.2 | Component role review | A control that arms a tool or switches a property of the selection is a `selected` button or icon button with `aria-pressed`. | A toggle in the tab family, or a chosen toggle without `aria-pressed`. |
 | `D-AC-092` | §12.5 | Form interaction test | With no file chosen the command is available; activating it sends nothing, marks the chooser invalid, shows the message as the chooser's accessible description and moves focus to the chooser; choosing a file clears the message. | A command unavailable only because no file is chosen, a submission without a file, or a live region that repeats the message. |
 | `D-AC-093` | §13.2 | Header state test | The Report builder's header shows `Deck` followed by `Syncing`, `Conflict` or `Saved` in one accessible text, and the status strip's primary label does not change with the deck's state. | A save label without `Deck`, or a strip label that follows the deck. |
+| `D-AC-100` | §12.2 and §12.3 | Component state review | A chosen control that is disabled takes the disabled background and text and keeps its selected cue; a menu paints its surface and an item no fill at rest; the in-cell conflict mark resolves `chip.conflict`. | A chosen and disabled control without its cue, a filled item at rest, or a conflict mark outside the control layer. |
 | `D-AC-106` | §12.1 | Field paint review | A single-line text field, a multiline text field and a native select that stand as controls of their own take the `text_input` rows in each state they enter. | A field that keeps the browser's default border or a paint of its own. |
 | `D-AC-108` | §12.8 | Appending-list interaction test | On a list that appends, the command that reads the next page keeps keyboard focus through its read and no added row takes focus; after the last page the command stays, unavailable, while it holds focus and is not drawn once focus has left; a failed read keeps the loaded rows and offers Retry. | Focus on the document body or on an added row after an append, or a failed read that removes loaded rows. |
 | `D-AC-114` | §12.6 | Menu room test | In a window with less block size than a menu's items need, the open menu's box lies inside the window and inside every ancestor that clips it; each item that takes keyboard focus lies inside that box; an edge that cuts items shows its band; and the scroll positions of the page and of the regions under the menu are those from before it opened. | A menu's box that crosses an edge of the window or of a clipping ancestor, a focused item outside the box, or a page that scrolled. |
