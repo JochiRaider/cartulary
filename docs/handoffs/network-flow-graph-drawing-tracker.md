@@ -91,7 +91,10 @@ Remaining work, set out on 2026-12-29 at the maintainer's request for
 another thread to take up: section 8.11. It makes a workstream of every
 open item below (WS-8 to WS-16, and a closing WS-V2), names the decision
 each waits on and says how to start. Gaps G-14 to G-19 of section 5 are
-new with it. None of it is built.
+new with it. Taken up the same day by the session that built the plan,
+in the worktree `nf-graph-ws1`: the maintainer answered Q-12, Q-14, Q-15
+and Q-16 (section 6), WS-13 is built and landed (section 8.12), and the Design units
+that WS-8 to WS-10 wait on are drafted.
 
 Open:
 
@@ -103,15 +106,15 @@ Open:
 - One case in which WS-2's build and Design differ, found at the recheck
   for GD-4: a label that is always drawn may cover the selected vertex's
   ring (section 8.6, "Readings of Design that are this plan's own").
-- Q-12 of section 6: a label is cut where the region ends.
-- Q-14 of section 6, which WS-4 raised: whether the saved result viewer
-  follows Design's selection rules for exploration. Also WS-4's six
-  readings of the adopted text (section 8.7), any of which the
-  maintainer may overturn.
-- Q-15 to Q-17 of section 6 and G-13 of section 5, which WS-5 raised:
-  which mark answers a press where hit areas overlap, whether the graph
-  read's width is remedied under this plan, and whether a large answer
-  is compressed on the wire.
+- The adoption of GD-6, GD-7 and GD-8 (sections 7.6 to 7.8), drafted on
+  2026-12-29 from the answers to Q-15, Q-12 and Q-14. WS-8, WS-9 and
+  WS-10 wait on them, one each.
+- G-20, which WS-13 found: the limit a refused graph names can differ
+  from the one the Network Flow NLSpec orders first.
+- WS-4's six readings of the adopted text (section 8.7), any of which
+  the maintainer may overturn.
+- Q-17 of section 6, which WS-5 raised: whether a large answer is
+  compressed on the wire.
 - What no proof has reached: how fast a drawing at the caps moves in an
   accelerated browser, and a real result seen there. WS-1 drew the
   repository's Cisco example and WS-5 a regular graph at the caps, both
@@ -614,8 +617,8 @@ adoption.**
   Rows view's rule still holds (D-AC-090).
 
 **G-13. The graph read takes and sorts whole rows (found by WS-5, section
-8.8). Server work, which section 1 puts out of scope. Built only if the
-maintainer takes it in (Q-16).**
+8.8). Server work, which section 1 puts out of scope and the maintainer
+took in on 2026-12-29 (Q-16, form A).**
 
 - Remediation: the statement that reads a graph's rows names the columns
   a graph is composed from and filtered by, and no others. Before the
@@ -640,20 +643,23 @@ maintainer takes it in (Q-16).**
   The answer is the same bytes.
 - Risk if left: the cost stands for every graph query at the limit, and
   analysts querying at once multiply the temporary files.
+- Built and landed 2026-12-29 (section 8.12).
 - Passes when: the read's statement names no column the composition does
   not use; the graph rows of the module pass with no expectation
   changed; the measurement row of section 8.8 records the smaller
   output. No duration is asserted (Q-7).
 
 **G-14. Which mark answers a press (found by WS-2 and WS-5, sections 8.6
-and 8.8). Waits on Q-15 and a Design unit. Not built.**
+and 8.8). Q-15 is answered (form D). Waits on a Design unit. Not
+built.**
 
-- Remediation: by Q-15's answer. Under the recommended form B a vertex
-  answers before a line, and of two vertices the one with more flows,
-  which is also drawn over the other, so the mark seen on top is the
-  mark that answers. Design gives each mark a hit area 4 CSS px beyond
-  its drawn edge and speaks of "the mark under the pointer" as if there
-  were one, so the order is stated in Design first.
+- Remediation: by Q-15's answer. The vertex whose drawn shape holds the
+  point answers, the topmost first; then the vertex whose drawn edge is
+  nearest within the margin; and a line only where no vertex does.
+  Design gives each mark a hit area 4 CSS px beyond its drawn edge and
+  speaks of "the mark under the pointer" as if there were one, so the
+  order is stated in Design first. The mark under the pointer and the
+  mark a press selects are decided by the same rule.
 - Area: under `apps/web/src/networkFlow/graphDrawing/`.
   `GraphDrawingSurface.tsx` sets the library's picking
   (`nodePickingPadding`, `edgePickingPadding`). The browser rows are
@@ -667,23 +673,26 @@ and 8.8). Waits on Q-15 and a Design unit. Not built.**
   where hit areas overlap may select another mark than it does today.
 - Risk if left: in a dense drawing a press selects a neighbor, and the
   analyst reads its contributors as the pointed-at vertex's.
-- Passes when: where two vertices' hit areas hold the pointer the one
-  drawn on top is selected, in ten of ten repeats; where a vertex's and
-  a line's do, the vertex is; the mutation that restores the library's
-  order fails the row. The picking image's cell size is settled with
+- Passes when: a press on a vertex's drawn shape selects it where a
+  neighbor's margin covers that shape, in ten of ten repeats; in the
+  margins of two vertices the nearer edge's is selected; where a
+  vertex's hit area and a line's hold the point, the vertex is; the
+  mutation that restores the library's order fails the row. The picking
+  image's cell size is settled with
   it: one software run at the caps found full resolution
   (`pickingDownSizingRatio` 1) to cost nothing measurable.
 
 **G-15. A label at the region's edge and at the selected ring (found by
-WS-2, section 8.6). Waits on Q-12 and a Design unit. Not built.**
+WS-2, section 8.6). Q-12 is answered (form A). Waits on a Design unit.
+Not built.**
 
-- Remediation: by Q-12's answer. Under the recommended form A a label
-  lies to the left of its vertex where the region has no room for it on
-  the right, stated in Design. The same unit settles the one case in
-  which the build and Design differ: Design says "A label covers no
-  part of its own vertex or of the selected vertex's ring" of every
-  label, and the build draws the label of the vertex under the pointer,
-  and of a pointed-at line's endpoints, where it covers that ring.
+- Remediation: by Q-12's answer. A label lies to the left of its vertex
+  where the region has no room for it on the right, stated in Design.
+  The same unit settles the one case in which the build and Design
+  differ: Design says "A label covers no part of its own vertex or of
+  the selected vertex's ring" of every label, and the build draws the
+  label of the vertex under the pointer, and of a pointed-at line's
+  endpoints, where it covers that ring.
 - Area: `graphDrawingLabels.ts` and the label drawing of
   `GraphDrawingSurface.tsx`. The rows are `graph_drawing_marks`, the
   browser one and the unit one.
@@ -702,14 +711,14 @@ WS-2, section 8.6). Waits on Q-12 and a Design unit. Not built.**
   proven by mutation.
 
 **G-16. Selection in the saved result viewer (found by WS-4, section
-8.7). Waits on Q-14 and a Design unit. Not built.**
+8.7). Q-14 is answered (form A). Waits on a Design unit. Not built.**
 
-- Remediation: by Q-14's answer. Under the recommended form A Design
-  states for the viewer the three rules it states for unsaved
-  exploration: a bucket change clears the object interaction, the
-  selected object's identity is shown with its temporal context, and a
-  selection on a list page not shown is said to be off-page and has
-  `Reveal selected object`. The viewer is then built to them, sharing
+- Remediation: by Q-14's answer. Design states for the viewer the three
+  rules it states for unsaved exploration: a bucket change clears the
+  object interaction, the selected object's identity is shown with its
+  temporal context, and a selection on a list page not shown is said to
+  be off-page and has `Reveal selected object`. The viewer is then built
+  to them, sharing
   the exploration panel's parts where it can. One sentence may bind the
   viewer today: Design's "A temporal vertex's contributor context MUST
   identify the full query range; a temporal edge's context MUST identify
@@ -804,6 +813,31 @@ Needs no decision. Not built.**
   selection; the selection and marks rows pass with no expectation
   changed; and a mutation that drops a picture the selection needs
   fails a row.
+
+**G-20. A refused graph can name the wrong limit (found by WS-13, section
+8.12). Server work, outside the scope of section 1. Taken up only on the
+maintainer's word. Not built.**
+
+- Remediation: count distinct vertices and then distinct edges to the
+  end of the selected rows, each held to its limit plus one, and judge
+  in the order NF-REQ-138 states: vertices, edges, the digits of the
+  byte sums, the digits of the packet sums, the last two by edge
+  identifier.
+- Area: `composeDefaultGraphRow`, `composeTimeBucketGraphRow` and
+  `addGraphEdgeAggregate` in `internal/modules/networkflow`.
+- Rationale: the composition checks every limit row by row and reports
+  the first one passed. Over a graph past two limits the reason follows
+  the order of the rows, where the requirement fixes it.
+- Long-term benefit: an analyst who narrows a refused graph is told the
+  limit that the specification says comes first.
+- Compatibility and migration: a refused graph may name another reason
+  than before. No accepted graph changes.
+- Risk if left: small. The refusal is right, the reason named is true,
+  and the same query gives the same reason.
+- Passes when: a graph past the vertex and the edge limit is refused for
+  its vertices in every order of its rows, and one past both digit
+  limits for the byte sum of its first such edge; and a mutation that
+  judges edges first fails.
 
 ## 6. Decisions for the maintainer
 
@@ -987,7 +1021,9 @@ by name.
   label, and an IPv6 address is several times as wide as the addresses
   looked at. Not built. It needs a Design sentence first, as a unit of
   section 7.
-  **Open.**
+  **Answered 2026-12-29: form A.** Asked "Where should such a label
+  go?", the maintainer answered "Left of its vertex (Recommended)", only
+  where the right side has no room for the whole label.
 - **Q-13. How much room does the saved result viewer give its two
   presentations, and where does its drawer open?** Raised by WS-4 on
   2026-12-28 (section 8.7). Design gives the Graph view one region for
@@ -1019,7 +1055,9 @@ by name.
   Recommendation: form A. One drawing with two hosts is easier to learn
   with one set of rules, and since the drawing a selection can be of an
   object that `Lists` does not show.
-  **Open.**
+  **Answered 2026-12-29: form A.** Asked whether a saved graph should
+  follow the three rules, the maintainer answered "Yes, same rules
+  (Recommended)", by a Design unit adopted by name before it is built.
 - **Q-15. Which mark answers a press where several hit areas hold the
   point?** Raised by WS-5 on 2026-12-28 (section 8.8); WS-2 and WS-4 left
   it for the proof at the caps. Design gives each mark a hit area 4 CSS
@@ -1034,7 +1072,21 @@ by name.
   the pointer. Recommendation: form B. It is GD-4's order for labels,
   it makes the picture and the press agree, and it is a draw order and
   no new computation. It needs a Design unit.
-  **Open.**
+  **Answered 2026-12-29: a form D, the mark that is seen.** The library
+  was read before the question was put, and form B does not do what it
+  says. The picking image is painted in the order the marks are drawn,
+  each vertex with its margin of 4 CSS px and with nothing blended. So
+  the margin of a vertex drawn later covers the edge of the vertex
+  drawn before it, and a press on that edge selects the later one. That
+  is the cause of the misses WS-2 found. A draw order by flows changes
+  which of two vertices is covered and not that one is. The drawn order
+  itself is the result's own order today and not one by flows. Form D:
+  the vertex whose drawn shape holds the point answers, the topmost of
+  them where several do; where none does, the vertex whose drawn edge is
+  nearest within the margin; and a line only where no vertex answers.
+  The draw order stays. Asked "Which mark should answer?", with form D
+  as "The mark you see (Recommended)" beside forms B and A, the
+  maintainer answered with it.
 - **Q-16. Does the remedy of G-13 come into this plan?** Raised by WS-5
   on 2026-12-28 (section 8.8). Section 1 puts the server's cost per
   query out of scope. Form A: it comes in as a workstream of this plan,
@@ -1046,7 +1098,9 @@ by name.
   pattern for the rows route. Form C: it is left. Recommendation:
   form A. The row that measures it is here, and the change is small and
   changes nothing sent.
-  **Open.**
+  **Answered 2026-12-29: form A.** Asked "Should this plan fix it now,
+  as server work (WS-13)?", the maintainer answered "Yes, start it now
+  (Recommended)".
 - **Q-17. Is a large answer compressed on the wire?** Raised by WS-5 on
   2026-12-28 (section 8.8). A graph answer at the caps is 28.5 MB and is
   sent as it is; the server's row measured it at 4.6 MB under gzip. A
@@ -1894,6 +1948,149 @@ ledger row went after theirs. `make lint-markdown` ran in the main
 checkout and changed no file: 1647 requirements, 713 criteria and 11713
 pairs, with no finding, as before the unit.
 
+### 7.6 GD-6, which mark answers a press in Design
+
+Drafted on 2026-12-29 from the maintainer's answer to Q-15 (section 6).
+Offered, not adopted. WS-8 builds it once it is.
+
+Why. Each mark answers a press up to 4 CSS px beyond its drawn edge, so
+in a dense drawing one point lies in the hit areas of several marks.
+Design speaks of "The mark under the pointer" and does not say which of
+them that is. As built, a vertex drawn later answers over the edge of
+the vertex drawn before it, so a press on a vertex the analyst sees
+selects its neighbor.
+
+What the unit leaves as it is. The order in which marks are drawn, the
+4 CSS px, and the size and color of every mark. It does not say which of
+several lines answers where none of the vertices does; no miss of that
+kind was looked for. "Uppermost" is by the drawn order of the moment, in
+which the selected vertex and the vertices joined to it lie over the
+others.
+
+Part 1, Design §13.1, in the paragraph on a press. Now:
+
+> A mark's hit area extends 4 CSS px beyond its drawn edge.
+
+Proposed, as three new sentences after that sentence, which stays as it is:
+
+> Where hit areas overlap, a vertex answers before a line. Of several
+> vertices the one whose circle holds the pointer answers, and the
+> uppermost of them where several circles hold it; where no circle holds
+> it, the vertex whose drawn edge is nearest to the pointer answers. The
+> mark that answers is the mark under the pointer and the mark a press
+> selects.
+
+Part 2, Design §18.3, after the row of `D-AC-117`. Now, the end of that row:
+
+> or a viewer's drawer laid below its result.
+
+Proposed, as a new row after that row, which stays as it is:
+
+> | `D-AC-118` | §13.1 | Interaction test | In a drawing whose hit areas overlap, a press at any point of a vertex's circle that no other circle covers selects that vertex, whatever was drawn after it. A press within 4 CSS px of several vertices and on none selects the one whose edge is nearest, and a press within the hit areas of a vertex and of a line selects the vertex. The mark drawn as pointed at is the mark the press selects. | A press on a vertex's circle that selects another vertex or a line, a press beside several vertices that selects one whose edge is farther, or a mark drawn as pointed at that the press does not select. |
+
+### 7.7 GD-7, the side a label lies on in Design
+
+Drafted on 2026-12-29 from the maintainer's answer to Q-12 (section 6).
+Offered, not adopted. WS-9 builds it once it is.
+
+Why. A label lies to the right of its vertex, which is the library's
+default and no sentence of Design. In a fitted drawing the rightmost
+labels run past the region's edge: `10.0.0.4` was read as `10.0.0.`.
+
+What the unit adds to the answer. The maintainer's answer names the left
+side where the right has no room for the whole label. It leaves open
+what happens where neither side has room, as with a long IPv6 address in
+a narrow region. The unit keeps that label on the right, as built: its
+address then begins beside its vertex and loses its end, and `Lists`
+holds it whole.
+
+What the unit leaves as it is. Which vertices take a label, in which
+order, and what a label covers: a label that lies on the left is held to
+the same sentences there. The fitted view keeps its width.
+
+Part 1, Design §13.1, in the paragraph on a vertex's label. Now:
+
+> A label covers no part of its own vertex or of the selected vertex's ring.
+
+Proposed, as two new sentences before that sentence, which stays as it is:
+
+> A label lies to the right of its vertex. Where the region ends before
+> the label does on the right and holds the whole label on the left, the
+> label lies to the left.
+
+Part 2, Design §18.3, after the row of `D-AC-117`, or of `D-AC-118` where
+GD-6 is adopted first. Now, the end of the row of `D-AC-117`:
+
+> or a viewer's drawer laid below its result.
+
+Proposed, as a new row, with the next free number:
+
+> | `D-AC-119` | §13.1 | Interaction test | A label whose vertex has room for it on the right lies there. A label that the region's edge would cut on the right and that the region holds on the left lies on the left, after a fit, a zoom, a move of the view and a change of the region's size. A label that neither side holds lies on the right. | A label cut by the region's edge that the other side holds whole, or a label on the left that the right holds. |
+
+### 7.8 GD-8, a selection in the saved result viewer in Design
+
+Drafted on 2026-12-29 from the maintainer's answer to Q-14 (section 6).
+Offered, not adopted. WS-10 builds it once it is.
+
+Why. Design states three rules for a selection in unsaved exploration
+and names the saved result viewer in none of them. In the viewer a
+selection and its contributor drawer stay open over a time bucket that
+does not hold the object, the drawer gives the object no time context,
+and a selection on a list page that is not shown is not said to be
+there.
+
+What the unit leaves as it is. The rules for exploration, word for word.
+Network Flow does not change: its NF-REQ-199 speaks of a selection that
+survives paging "Within the same accepted exploration result", which
+these rules keep, and says nothing against them for a saved result.
+
+What it reverses. WS-4 built the viewer to keep a selection made in
+another bucket and to mark nothing in the bucket shown (section 8.7),
+with a unit test of that title. Under this unit the change of bucket
+clears it, and that test changes with the build.
+
+Part 1, Design §13.1, after the paragraph on unsaved exploration. Now,
+the end of that paragraph:
+
+> These local UI policies refine the existing Network Flow navigation surface; they do not change server graph or contributor semantics.
+
+Proposed, as a new paragraph after that paragraph, which stays as it is:
+
+> Design contract. The saved result viewer MUST hold a selection in a saved
+> result to the policies of the paragraph above. It presents the selected
+> object's identity and its temporal context together. Changing the
+> selected bucket clears the object interaction, with its contributor
+> drawer, and resets the bounded object pages. Moving between object pages
+> in the same bucket preserves the selection, identifies it as off-page
+> when absent, and exposes `Reveal selected object`. Closing the drawer,
+> including through Escape, clears the object interaction.
+
+Part 2, Design §18.3, after the last row of this section's units that is
+adopted, or after the row of `D-AC-117`. Now, the end of that row:
+
+> or a viewer's drawer laid below its result.
+
+Proposed, as a new row, with the next free number:
+
+> | `D-AC-120` | §13.1 | State test | In the saved result viewer, as in unsaved exploration: the drawer names the selected object with its temporal context; a change of bucket leaves no object selected, no contributor drawer open and both lists on their first page; a selection absent from the list page shown is identified as off-page, and `Reveal selected object` shows its page and focuses its Select control. | A selection or a contributor drawer that outlives a change of bucket, a selected temporal object with no temporal context, or an absent selection with no `Reveal selected object`. |
+
+**For the three units together.** Each is adopted by name and stands
+without the others. Each is a Design minor, or one minor for those
+adopted at once, with one Appendix J §J.1 record and one §J.2 row for
+each. The criterion numbers are the next free ones in the order GD-6,
+GD-7, GD-8 and move down where one is not adopted. No token, component
+variant, fixture or contrast pair is added. The 4 CSS px stands in
+Design already, so §3.6 has nothing to register.
+
+Read before the units were offered: Design §13.1 whole; §2.1; the rows
+`D-AC-109` to `D-AC-113` and `D-AC-117`; and in the Network Flow NLSpec
+every sentence with "press", "selection", "off-page" or "selected
+object". None is against a unit. NF-REQ-054h calls a press on a vertex's
+shape the vertex selection, which GD-6 makes true where shapes crowd.
+
+Check. `units_check.py`, in the session's scratch folder, does for these
+three units what section 7.5 describes for GD-5.
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -1908,12 +2105,12 @@ pairs, with no finding, as before the unit.
 | WS-6 Example row references | G-11 | None | DONE: built and landed 2026-12-28 as `d2a394a3c` (section 8.5) |
 | WS-7 Room for the Graph view | G-12 | Q-10, Q-13 and the adoption of a Design unit | DONE: built and landed 2026-12-29 as `90e312b81` (section 8.9), under GD-5, adopted 2026-12-28 (section 7.5) |
 | WS-V Closing validation | All | Every workstream above | DONE 2026-12-29 on `90e312b81` (section 8.10) |
-| WS-8 Which mark answers a press | G-14 | Q-15 and the adoption of a Design unit | TODO (section 8.11) |
-| WS-9 A label at the edge and at the ring | G-15 | Q-12 and the adoption of a Design unit; after WS-8 | TODO (section 8.11) |
-| WS-10 Selection in the saved result viewer | G-16 | Q-14 and the adoption of a Design unit | TODO (section 8.11) |
+| WS-8 Which mark answers a press | G-14 | The adoption of GD-6; Q-15 is answered (form D) | TODO (section 8.11) |
+| WS-9 A label at the edge and at the ring | G-15 | The adoption of GD-7; Q-12 is answered (form A); after WS-8 | TODO (section 8.11) |
+| WS-10 Selection in the saved result viewer | G-16 | The adoption of GD-8; Q-14 is answered (form A) | TODO (section 8.11) |
 | WS-11 Rows that come and go above a saved result | G-17 | Q-18; after WS-10 | TODO (section 8.11) |
 | WS-12 Room in the states not measured | G-18 | None to measure; the maintainer's word before a merge of rows | TODO (section 8.11) |
-| WS-13 The graph read's columns and sort | G-13 | Q-16 | TODO (section 8.11) |
+| WS-13 The graph read's columns and sort | G-13 | None; Q-16 is answered (form A) | DONE: built and landed 2026-12-29 (section 8.12) |
 | WS-14 The answer's size, to the platform's owner | Q-17 | Q-17 | TODO (section 8.11) |
 | WS-15 Fewer pictures for a selection | G-19 | None; better after WS-16's first item | TODO (section 8.11) |
 | WS-16 Proofs no run has reached | G-10's remainder | The maintainer's browser, for its first item | TODO (section 8.11) |
@@ -4574,16 +4771,18 @@ raised, and the proofs no run reached.
 6. Build, prove each new assertion by mutation, record the workstream
    here, and land only on the maintainer's word.
 
-**Decisions to ask first.** Section 6 has each in full with its forms.
+**Decisions.** Section 6 has each in full with its forms. Four were
+answered on 2026-12-29. Q-12, Q-14 and Q-15 each need a Design unit
+adopted before anything is built; the units are drafted and offered.
 
-| Decision | Recommendation recorded | Workstream that waits |
+| Decision | Answer, or the recommendation recorded | Workstream |
 | --- | --- | --- |
-| Q-15. Which mark answers a press where hit areas overlap | Form B: a vertex before a line, and the busier of two vertices | WS-8 |
-| Q-12. Where a label goes that the region's edge cuts | Form A: to the left of its vertex where the right has no room | WS-9 |
-| Q-14. Whether the saved result viewer follows Design's selection rules for exploration | Form A: it does, by a Design unit | WS-10 |
-| Q-18. Where a saved result's paused observation and failed load stand | Form A: as built, a row above the region | WS-11 |
-| Q-16. Whether the remedy of G-13 comes into this plan | Form A: yes, as server work started on the maintainer's word | WS-13 |
-| Q-17. Whether a large answer is compressed on the wire | Form A: hand the figure to the platform's owner, build nothing | WS-14 |
+| Q-15. Which mark answers a press where hit areas overlap | Answered: form D, the mark that is seen. Unit GD-6 (section 7.6) | WS-8 |
+| Q-12. Where a label goes that the region's edge cuts | Answered: form A, to the left of its vertex where the right has no room. Unit GD-7 (section 7.7) | WS-9 |
+| Q-14. Whether the saved result viewer follows Design's selection rules for exploration | Answered: form A, it does. Unit GD-8 (section 7.8) | WS-10 |
+| Q-16. Whether the remedy of G-13 comes into this plan | Answered: form A, now | WS-13 |
+| Q-18. Where a saved result's paused observation and failed load stand | Open. Form A: as built, a row above the region | WS-11 |
+| Q-17. Whether a large answer is compressed on the wire | Open. Form A: hand the figure to the platform's owner, build nothing | WS-14 |
 
 The readings the builds took also stand until the maintainer overturns
 one: five of Design in section 8.6, six of the adopted text in section
@@ -4595,21 +4794,24 @@ workstreams. One that is overturned becomes one.
 **The workstreams.** Each exit is the "Passes when" of its gap in
 section 5, the new rows proven by mutation, and this tracker updated.
 
-- **WS-8. Which mark answers a press (G-14).** Waits on Q-15, then on a
-  Design unit that states the order. It is first among the client
-  workstreams because a press on the wrong mark misleads, and the
-  others only inconvenience. With it: the selection row
-  (`graph_drawing_selection`) takes 36 to 46 s alone against a limit of
-  60 s and failed at 72 s beside another session's run, so give it room
-  or split it. A canvas that lies at a fraction of a pixel is drawn on
-  whole pixels, so the library may place the pointer up to half a CSS
+- **WS-8. Which mark answers a press (G-14).** Waits on GD-6. The
+  library's picking image cannot give the order GD-6 states, since a
+  vertex's margin is painted over the vertex before it (Q-15), so the
+  surface decides from the vertices' positions and drawn sizes. It is
+  first among the client workstreams because a press on the wrong mark
+  misleads, and the others only inconvenience. With it: the selection
+  row (`graph_drawing_selection`) takes 36 to 46 s alone against a limit
+  of 60 s and failed at 72 s beside another session's run, so give it
+  room or split it. `graph_drawing_faint_lines` is as close: 42 s, and
+  over the limit beside four runs (section 8.12). A canvas that lies at a fraction of a pixel is drawn
+  on whole pixels, so the library may place the pointer up to half a CSS
   px off (section 8.6); read it in the product while here.
-- **WS-9. A label at the edge and at the ring (G-15).** Waits on Q-12,
-  then on a Design unit. After WS-8, since both change
+- **WS-9. A label at the edge and at the ring (G-15).** Waits on GD-7.
+  After WS-8, since both change
   `GraphDrawingSurface.tsx`. A label that changes side moves in the
   goldens that show a drawing.
-- **WS-10. Selection in the saved result viewer (G-16).** Waits on Q-14,
-  then on a Design unit. It adds the first browser row that opens a
+- **WS-10. Selection in the saved result viewer (G-16).** Waits on GD-8.
+  It adds the first browser row that opens a
   saved temporal result.
 - **WS-11. Rows that come and go above a saved result (G-17).** Waits on
   Q-18. After WS-10, which changes the same panel. Under form A it is
@@ -4619,18 +4821,11 @@ section 5, the new rows proven by mutation, and this tracker updated.
   maintainer's word, and a stated least size on a Design unit. Any
   change to a row above the region changes the region's block size and
   so moves every mark of every drawing (section 8.9).
-- **WS-13. The graph read's columns and sort (G-13).** Waits on Q-16.
-  Server work in `internal/modules/networkflow`, so the
-  [backend instructions](../../internal/AGENTS.md) apply. It shares no
-  file with the client workstreams and
-  can run beside them. Read the closure follow-on tracker's W-13 first.
-  Check whether the statement's shape is pinned by a test before its
-  column list changes. No migration is planned: if an index proves to
-  be needed, stop and ask. The server's measurement row records the
-  output before and after. With it, if the maintainer wants the figure:
-  two graph queries at the limit at once, which no run has made. Each
-  writes 0.88 GB of temporary files today, and the test database's data
-  directory is 1 GiB.
+- **WS-13. The graph read's columns and sort (G-13).** Built; section
+  8.12 has what changed, the figures and what it found. The sort stays,
+  since a refused graph's reason depends on the order of the rows. Left
+  over: two graph queries at the limit at once, which no run has made
+  and which WS-16 may take. The test database's data directory is 1 GiB.
 - **WS-14. The answer's size, to the platform's owner (Q-17).** Waits on
   Q-17. Under form A it builds nothing: the figures of section 8.8
   (28.5 MB sent, 4.6 MB under gzip, 0.7 s on one host) and the reason
@@ -4676,11 +4871,10 @@ section 5, the new rows proven by mutation, and this tracker updated.
   its port to another session's run: run the suite again and the rest
   is reused.
 
-**A suggested order.** The decisions first, in one sitting. Then WS-13
-alone or beside the rest. Then WS-8, WS-9, WS-10, WS-11 and WS-12 one
-at a time, since they share files. WS-14 at any time. WS-16's first
-item whenever the maintainer can open a served page, then WS-15, and
-WS-V2 last.
+**A suggested order.** The three units first, in one sitting. Then WS-8,
+WS-9, WS-10, WS-11 and WS-12 one at a time, since they share files.
+WS-14 at any time. WS-16's first item whenever the maintainer can open a
+served page, then WS-15, and WS-V2 last.
 
 **What this plan met that the next thread will meet.**
 
@@ -4707,6 +4901,140 @@ WS-V2 last.
 K-11 calls the real answer to a tangle of 5,000 vertices, and the items
 of section 10. Each is outside the plan's scope and would be a plan of
 its own.
+
+### 8.12 WS-13 results
+
+Started 2026-12-29 on the maintainer's instruction "Start the next phase
+of a plan on a work tree" and the answer to Q-16. **Status: DONE on
+2026-12-29.** Built in the worktree `nf-graph-ws1` on the main line's
+`23ccf6a5c`, replayed onto `b30023381`, and landed in the commit that
+adds this section, on the maintainer's word "Commit ws13 and land it on main".
+
+**What changed.** All of it is in `internal/modules/networkflow`, but for
+one test of Imports and two harness registries.
+
+- A graph query's row statement names 19 columns, where it named 31. The
+  twelve it leaves out are the incident's identifier, the two row
+  digests, the TCP flags, the application label, `unmapped_values`, the
+  two authorship columns, and the four that hold a direction's evidence.
+- The 19 are a type of their own, `flowFacts`. What filters, sorts,
+  composes or refers to a row takes that type, so graph code that reads
+  a column the statement does not load does not compile. A row read
+  whole gives its facts through `flowRow.facts()`.
+- The statement also bounds the selected tables by
+  `network_flow_table_id = ANY($2::text[])`, as the rows route does. See
+  the next paragraph.
+- The contributor read keeps the whole row, since its rows are shown
+  whole.
+- The order of the read stays, and so does its sort. Which limit is
+  reported depends on it (below), and
+  `TestNetworkFlowGraphContributorsAndIndicatorLinkRoutes` pins the
+  visited order.
+
+**The table bound was missing, as W-13 warned.** Planned in an incident
+of twenty tables with 2,000 rows each, the statement over three of them
+scanned all 40,000 rows (4,004 shared buffers). With the bound it reads
+the three tables' 6,000 through an index (609). Over one table both
+forms use the index, and over sixteen of the twenty both scan. So a
+graph over a few small tables cost what the incident's other tables
+cost.
+
+**Tests.**
+
+| Test | What it holds |
+| --- | --- |
+| `TestNetworkFlowGraphRowsPlanReadsOnlySelectedTables`, new, row `module.networkflow.integration.graph_rows_plan_reads_only_the_selected_tables_29ed2c1e59` | Over three of twelve tables the planner's own choice reaches the rows through an index bounded by the table identifier, and reads the selected tables' rows and no others |
+| `TestNetworkFlowGraphContributorsAndIndicatorLinkRoutes`, extended | What the graph reads of a row equals what the whole row holds, member by member, over rows that leave no member empty |
+
+No expected value of any other test changed; their rows took the new
+type. The measurement of section 8.8 lost its two variants without
+`unmapped_values`, which are now the statement itself.
+
+Mutations, each run against both tests: the bound removed fails the
+first; the exporter and the input interface swapped in the scan, the
+output interface dropped from `facts()`, and the direction's origin and
+reason swapped in the column list each fail the second. The last also
+fails the module's request tests.
+
+**The figures.** Run `ws13-measure`, the measurement row of section 8.8
+over the same 400,000 rows. "Before" is run `ws5-final-go` of
+2026-12-28, on the same host. Another session's run was active this
+time, with CPU pressure under 1% before and after, so the times compare
+loosely and the byte counts exactly.
+
+| Request | Body read, before | After | Row statement open, before | After | Peak memory, before | After |
+| --- | --- | --- | --- | --- | --- | --- |
+| Default graph, first | 5,632 ms | 4,564 ms | 3,922 ms | 2,246 ms | 559 MB | 624 MB |
+| Default graph, again | 5,714 ms | 4,531 ms | 3,909 ms | 2,160 ms | 553 MB | 579 MB |
+| With example row references | 6,909 ms | 6,343 ms | 4,998 ms | 3,477 ms | 1,577 MB | 967 MB |
+| Default graph, after `ANALYZE` | 5,545 ms | 4,300 ms | 3,678 ms | 2,055 ms | 570 MB | 585 MB |
+
+| PostgreSQL's account of the statement | Runs | Encodes its output | Output | Temporary files |
+| --- | --- | --- | --- | --- |
+| Before | 2,070 ms | 1,361 ms | 1,070,313 kB | 860,472 kB |
+| After | 673 ms | 127 ms | 133,594 kB | 252,424 kB |
+| Before, after `ANALYZE` | 1,747 ms | 1,351 ms | 1,070,313 kB | 860,648 kB |
+| After, after `ANALYZE` | 359 ms | 126 ms | 133,594 kB | 126,432 kB |
+
+- PostgreSQL sends an eighth of what it sent, 0.14 GB for 1.10 GB, and
+  writes 0.26 GB of temporary files where it wrote 0.88 GB. Section 8.8
+  foresaw a third by leaving out `unmapped_values` alone; the other
+  eleven columns, two digests of 64 characters among them, are the rest.
+- The answers have the byte counts of before: 28,456,414, and 55,735,313
+  with example row references.
+- A default graph answers about 1.1 s sooner. What is left of its 4.5 s
+  is mostly the server's: the statement is open for about half of it.
+- The peak with example row references fell by 0.6 GB. The peak of the
+  other three requests rose by 15 to 65 MB. Why was not looked for, and
+  one run of each does not tell a change from the spread.
+
+**Found and not built.**
+
+- **The limit a graph reports can differ from the one NF-REQ-138
+  names.** The requirement orders the checks: vertices, then edges, then
+  the digits of the byte sums and of the packet sums, each by edge
+  identifier. The composition checks all of them row by row and reports
+  the first one passed. A scratch test over three rows, with a limit of
+  three vertices and one edge, reported `edge_limit_exceeded` in one
+  order of the rows and `vertex_limit_exceeded` in the other. The
+  requirement gives `vertex_limit_exceeded` for both. The rows are read
+  in one order, so an analyst gets the same answer each time, and a
+  graph over a limit is refused either way; only the reason named can be
+  the wrong one of two that are both true. It was so before this change.
+  A digit limit is judged on the sum so far, which was read and not
+  tested. The remedy is the composer's: count to the end within bounds
+  and judge in the stated order: G-20.
+- **The contributor read joins without the bound too.** Its statement
+  has the same shape, with a condition on the endpoints or the edge
+  beside it. Whether its plan reads the whole incident was not measured.
+- **Two graph queries at the limit at once** still have not been run.
+
+**Checks**, all on this tree: `make lint CHECK=go`,
+`make lint CHECK=backend-boundary`, `make source-check CHECK=schema` and
+`make generate` pass. All 120 Go rows of the module's own package that
+`check` holds pass, and so do the 25 Go rows of twelve owners whose names
+or tests speak of Network Flow or of a graph. `make test-affected` sizes
+the change at 283 units of `ci`, because it re-keys the server and with
+it every browser group. The answers have the byte counts of before and
+no fixture's expectation moved.
+
+**Before landing**, replayed onto the main line's `b30023381`, which
+moved during a first round that passed and changes no path of this work.
+The affected set of `check` passes (run `ws13-land2-affected`, 974 rows
+in 212 units), and so do `make source-check CHECK=generated`, `make lint
+CHECK=go` and `make lint CHECK=backend-boundary`. Of the 20 browser rows
+of the module that query, draw, save or link from a graph, 19 passed
+beside those four runs and `graph_drawing_faint_lines` ran out of its 60
+s (`ws13-land2-browser`). Its trace has the graph query at 0.6 s and the
+two contributor queries at 0.2 s and 0.1 s; the rest went to reading
+pixels of a picture drawn in software. The same row took 42 s in the
+first round. Run with nothing else of this session, all 20 pass
+(`ws13-land3-browser`), that row in 39 s. It has as little room as the
+selection row, which WS-8 is to split or give room.
+
+Not run: the other owners' browser rows that `ci` alone holds, which the
+change reaches only through the rebuilt server, and the visual rows,
+since no client file changed.
 
 ## 9. Risks
 
@@ -5139,3 +5467,18 @@ its own.
   maintainer's word ("Yes, commit the updated tracker to main"), this
   file alone. Check: `make lint-markdown` passed in the main checkout
   and on the tree to be committed, and changed no file.
+- **2026-12-29. Four decisions answered, WS-13 built and three Design
+  units drafted (sections 6, 7.6 to 7.8 and 8.12).** The maintainer's
+  instruction was "Start the next phase of a plan on a work tree". Asked
+  the four decisions that hold workstreams, the maintainer took the
+  recommended form of each: Q-16 form A, Q-15 a new form D, Q-12 form A
+  and Q-14 form A. Form D replaced the form B this tracker had
+  recommended, once the library was read. Built in the worktree
+  `nf-graph-ws1`: the graph read's nineteen columns as a type of their
+  own, and the table bound the statement lacked. Drafted, each to be
+  adopted by name: GD-6, GD-7 and GD-8. New in section 5: G-20. Not
+  done: no unit is adopted. Another session's run was on the host during
+  the measurement. Landed the same day on the maintainer's word "Commit
+  ws13 and land it on main", in the commit that adds this entry,
+  replayed onto `b30023381` and rechecked there (section 8.12).
+  Check: `make lint-markdown` passed in the worktree.

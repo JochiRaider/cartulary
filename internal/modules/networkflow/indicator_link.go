@@ -357,7 +357,7 @@ func (s *indicatorLinkApplication) resolveGraphSelector(ctx context.Context, inc
 	refs := make([]networkFlowRowRef, 0, limit)
 	var total int64
 	err := s.store.IterateGraphContributorRows(ctx, incidentID, composition.SelectedTableIDs, predicate, func(row flowRow) error {
-		matched, matchErr := rowMatchesGraphQuery(row, selector.GraphQuery.Filters, selector.GraphQuery.TimeRange, selector.GraphQuery.Aggregation)
+		matched, matchErr := rowMatchesGraphQuery(row.facts(), selector.GraphQuery.Filters, selector.GraphQuery.TimeRange, selector.GraphQuery.Aggregation)
 		if matchErr != nil {
 			apiErr = matchErr
 			return errStopGraphIteration

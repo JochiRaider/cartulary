@@ -317,7 +317,7 @@ func sameSortSpecs(left, right []sortSpec) bool {
 	return true
 }
 
-func rowMatchesFilter(row flowRow, filter queryFilter) (bool, *semanticFailure) {
+func rowMatchesFilter(row flowFacts, filter queryFilter) (bool, *semanticFailure) {
 	if filter.FieldKey == fieldEndpointIP {
 		if filter.Op != "eq" && filter.Op != "in" && filter.Op != "cidr_contains" {
 			return false, invalidFilter("op", "operator_not_allowed")
@@ -417,7 +417,7 @@ func rowMatchesFilter(row flowRow, filter queryFilter) (bool, *semanticFailure) 
 	}
 }
 
-func rowPublicFieldValue(row flowRow, field string) any {
+func rowPublicFieldValue(row flowFacts, field string) any {
 	if directionalQueryField(field) {
 		from, to, known := row.directedEndpoints()
 		if !known {
@@ -480,7 +480,7 @@ func rowPublicFieldValue(row flowRow, field string) any {
 	}
 }
 
-func compareRowField(a, b flowRow, field string) int {
+func compareRowField(a, b flowFacts, field string) int {
 	left := rowPublicFieldValue(a, field)
 	right := rowPublicFieldValue(b, field)
 	if field == fieldFromIP || field == fieldToIP || field == fieldEndpointAIP || field == fieldEndpointBIP {
@@ -650,7 +650,7 @@ func isSortField(field string) bool {
 	}
 }
 
-func newRowCursorPosition(row flowRow, specs []sortSpec) rowCursorPosition {
+func newRowCursorPosition(row flowFacts, specs []sortSpec) rowCursorPosition {
 	effective := effectiveSort(specs)
 	values := make([]any, 0, len(effective))
 	for _, spec := range effective {
@@ -681,7 +681,7 @@ func decodeRowCursorPosition(raw json.RawMessage) (rowCursorPosition, error) {
 	return position, nil
 }
 
-func compareRowToPosition(row flowRow, position rowCursorPosition) int {
+func compareRowToPosition(row flowFacts, position rowCursorPosition) int {
 	for index, spec := range position.EffectiveSort {
 		left := rowPublicFieldValue(row, spec.FieldKey)
 		right := position.Values[index]
@@ -726,7 +726,7 @@ func compareRowToPosition(row flowRow, position rowCursorPosition) int {
 	return 0
 }
 
-func newContributorCursorPosition(row flowRow, tableRanks map[string]int) contributorCursorPosition {
+func newContributorCursorPosition(row flowFacts, tableRanks map[string]int) contributorCursorPosition {
 	return contributorCursorPosition{WorkspaceTableOrder: tableRanks[row.NetworkFlowTableID], Row: newRowCursorPosition(row, nil)}
 }
 

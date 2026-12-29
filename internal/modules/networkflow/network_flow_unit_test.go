@@ -257,11 +257,11 @@ func AssertGraphProjectionAdapterAcceptsCanonicalImportFixture(t *testing.T) {
 
 	incidentID := IncidentID()
 	tableID := "nft_" + strings.Repeat("a", 64)
-	rows := make([]flowRow, 0, len(normalized))
+	rows := make([]flowFacts, 0, len(normalized))
 	for index, row := range normalized {
-		rows = append(rows, flowRow{
-			IncidentID: incidentID, NetworkFlowTableID: tableID, RowID: fmt.Sprintf("nfr_%064x", index+1),
-			SourceRowNumber: row.SourceRowNumber, MappingFingerprint: fingerprint, Direction: row.Direction, Evidence: row.Evidence,
+		rows = append(rows, flowFacts{
+			NetworkFlowTableID: tableID, RowID: fmt.Sprintf("nfr_%064x", index+1),
+			SourceRowNumber: row.SourceRowNumber, MappingFingerprint: fingerprint, Direction: row.Direction,
 			FlowStartUTC: row.FlowStartUTC, FlowEndUTC: row.FlowEndUTC, EndpointAIP: row.EndpointAIP, EndpointBIP: row.EndpointBIP,
 			EndpointAPort: row.EndpointAPort, EndpointBPort: row.EndpointBPort, IPProtocol: row.IPProtocol, BytesCount: row.BytesCount, PacketsCount: row.PacketsCount,
 		})
@@ -486,7 +486,7 @@ func AssertUint64DecimalGrammar(t *testing.T) {
 
 func AssertCIDRFamilyBehavior(t *testing.T) {
 	t.Helper()
-	row := flowRowFixture()
+	row := flowRowFixture().facts()
 	matched, apiErr := rowMatchesFilter(row, queryFilter{FieldKey: fieldEndpointAIP, Op: "cidr_contains", Value: "192.0.2.0/24"})
 	if apiErr != nil || !matched {
 		t.Fatalf("expected IPv4 CIDR to match src_ip: matched=%v err=%v", matched, apiErr)

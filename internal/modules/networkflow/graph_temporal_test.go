@@ -98,7 +98,7 @@ func TestStreamingTimeBucketAggregationConservesRowsAndCounters_Unit(t *testing.
 		t.Fatal(apiErr)
 	}
 	port := int32(443)
-	rows := []flowRow{
+	rows := []flowFacts{
 		temporalTestRow(start, 1, "2", "1", &port),
 		temporalTestRow(start.Add(59*time.Second+999*time.Millisecond), 2, "3", "2", &port),
 		temporalTestRow(start.Add(60*time.Second), 3, "5", "3", &port),
@@ -360,8 +360,8 @@ func assertTimeBucketCoverage(t testing.TB, startSeconds int64, durationSeconds 
 	}
 }
 
-func temporalTestRow(start time.Time, sourceRowNumber int64, bytesCount string, packetsCount string, port *int32) flowRow {
-	return flowRow{
+func temporalTestRow(start time.Time, sourceRowNumber int64, bytesCount string, packetsCount string, port *int32) flowFacts {
+	return flowFacts{
 		NetworkFlowTableID: "nft_" + strings.Repeat("a", 64), RowID: "nfr_" + strings.Repeat(strconvDigit(sourceRowNumber), 64),
 		SourceRowNumber: sourceRowNumber, FlowStartUTC: start.UTC(), FlowEndUTC: start.Add(time.Second).UTC(),
 		Direction: flowDirection{Kind: directionSourceDestination, FromEndpoint: "a"}, EndpointAIP: "192.0.2.10", EndpointBIP: "198.51.100.20", EndpointBPort: port, IPProtocol: 6,

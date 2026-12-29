@@ -131,7 +131,7 @@ func TestOrientationCorpus(t *testing.T) {
 					t.Fatal(err)
 				}
 				want := expected.Rows[i]
-				a, b := row.endpoints()
+				a, b := row.facts().endpoints()
 				if !reflect.DeepEqual(a, want.A) || !reflect.DeepEqual(b, want.B) || row.Direction != want.Direction || row.SourceRowNumber != want.Number || row.BytesCount != want.Bytes || row.PacketsCount != want.Packets || row.IPProtocol != want.Protocol {
 					t.Fatalf("observation %d disagrees with independent oracle", record.SourceRowNumber)
 				}
@@ -148,7 +148,7 @@ func TestOrientationCorpus(t *testing.T) {
 				if row.Evidence.FirstRole == "server" {
 					reversals++
 				}
-				if failure := composeDefaultGraphRow(incident, row, map[string]tableRecord{table.TableID: table}, &composition); failure != nil {
+				if failure := composeDefaultGraphRow(incident, row.facts(), map[string]tableRecord{table.TableID: table}, &composition); failure != nil {
 					t.Fatal(failure)
 				}
 			}

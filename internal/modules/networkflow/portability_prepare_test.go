@@ -213,7 +213,7 @@ func TestNetworkFlowPortableMemberAdmission(t *testing.T) {
 			t.Fatal("retained multiplicity changed")
 		}
 		members.MapBundle[portabilityMemberPrefix+"observations.ndjson"] = []byte("{}\n")
-		if err := prepared.IterateRowsForTables(t.Context(), invocation.IncidentID, []string{"nft_" + strings.Repeat("a", 32)}, func(flowRow) error { return nil }); err == nil {
+		if err := prepared.IterateRowsForTables(t.Context(), invocation.IncidentID, []string{"nft_" + strings.Repeat("a", 32)}, func(flowFacts) error { return nil }); err == nil {
 			t.Fatal("changed sealed input accepted")
 		}
 	})
@@ -307,14 +307,14 @@ func TestNetworkFlowPortableSelectedGraphHistory(t *testing.T) {
 		t.Fatal(failure)
 	}
 	t.Run("bounded examples do not depend on input order", func(t *testing.T) {
-		var rows []flowRow
-		if err := prepared.IterateRowsForTables(t.Context(), invocation.IncidentID, []string{tableID}, func(row flowRow) error { rows = append(rows, row); return nil }); err != nil {
+		var rows []flowFacts
+		if err := prepared.IterateRowsForTables(t.Context(), invocation.IncidentID, []string{tableID}, func(row flowFacts) error { rows = append(rows, row); return nil }); err != nil {
 			t.Fatal(err)
 		}
 		if len(rows) != 2 {
 			t.Fatal("fixture needs two observations")
 		}
-		compose := func(order []flowRow) graphComposition {
+		compose := func(order []flowFacts) graphComposition {
 			value := composition
 			value.Vertices, value.Edges = map[string]*graphVertex{}, map[string]*graphEdge{}
 			value.ContributingRows = 0
@@ -327,7 +327,7 @@ func TestNetworkFlowPortableSelectedGraphHistory(t *testing.T) {
 			return value
 		}
 		forward := compose(rows)
-		reverse := compose([]flowRow{rows[1], rows[0]})
+		reverse := compose([]flowFacts{rows[1], rows[0]})
 		if len(forward.Edges) != 1 || len(reverse.Edges) != 1 {
 			t.Fatalf("two matching observations must yield one edge: forward=%d reverse=%d", len(forward.Edges), len(reverse.Edges))
 		}

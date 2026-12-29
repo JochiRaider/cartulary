@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	. "github.com/JochiRaider/cartulary/internal/modules/networkflow"
@@ -47,14 +48,7 @@ func TestNetworkFlowSeededRowsPlanKeepsTableIndexAccess(t *testing.T) {
 		}
 		filename := fmt.Sprintf("seeded-plan-%02d.csv", sequence)
 		sessionID, unitID := seedImportSessionUnitForSequence(t, harness.DB, incidentID, actor.ID, filename, sequence)
-		table, err := store.CreateTable(ctx, CreateTableParams{
-			IncidentID: incidentID, ActorUserID: actor.ID, ImportSessionID: sessionID, ImportUnitID: unitID,
-			SourceContentSHA256: testSHA1, OriginalFilename: filename,
-			SourceFilenameDigest: testSHA2, SourceFilenameDigestKeyID: "nf-test-key",
-			MappingFingerprint: testSHA3, SourceProfileID: SourceProfileCiscoSNANetFlowCSV,
-			ParserProfileID: ParserProfileRFC4180HeaderedCSV, Rows: rows,
-			Now: time.Date(2026, 7, 10, 13, sequence, 0, 0, time.UTC),
-		})
+		table, err := store.CreateTable(ctx, planTableParams(incidentID, actor.ID, sessionID, unitID, filename, sequence, rows))
 		if err != nil {
 			t.Fatalf("create table %d: %v", sequence, err)
 		}
@@ -115,6 +109,19 @@ func TestNetworkFlowSeededRowsPlanKeepsTableIndexAccess(t *testing.T) {
 	t.Logf("shared buffers: baseline %d, seeded %d", baselineBuffers, seededBuffers)
 	if seededBuffers > 2*baselineBuffers {
 		t.Fatalf("seeded reads %d shared buffers, more than twice the baseline %d", seededBuffers, baselineBuffers)
+	}
+}
+
+// planTableParams describes one of the tables a plan test fills an incident
+// with.
+func planTableParams(incidentID, actorID, sessionID, unitID uuid.UUID, filename string, sequence int, rows []NormalizedRow) CreateTableParams {
+	return CreateTableParams{
+		IncidentID: incidentID, ActorUserID: actorID, ImportSessionID: sessionID, ImportUnitID: unitID,
+		SourceContentSHA256: testSHA1, OriginalFilename: filename,
+		SourceFilenameDigest: testSHA2, SourceFilenameDigestKeyID: "nf-test-key",
+		MappingFingerprint: testSHA3, SourceProfileID: SourceProfileCiscoSNANetFlowCSV,
+		ParserProfileID: ParserProfileRFC4180HeaderedCSV, Rows: rows,
+		Now: time.Date(2026, 7, 10, 13, sequence, 0, 0, time.UTC),
 	}
 }
 

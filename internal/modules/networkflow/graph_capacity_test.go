@@ -267,18 +267,18 @@ func runGraphCapacityWorkload(t testing.TB, workload graphCapacityWorkload) grap
 	}
 }
 
-func graphCapacityPatterns(workload graphCapacityWorkload, table tableRecord) []flowRow {
+func graphCapacityPatterns(workload graphCapacityWorkload, table tableRecord) []flowFacts {
 	patternCount := workload.Edges
 	if patternCount < 1 {
 		patternCount = 1
 	}
-	patterns := make([]flowRow, 0, patternCount)
+	patterns := make([]flowFacts, 0, patternCount)
 	port := int32(443)
 	startedAt := time.Date(2026, 8, 16, 0, 0, 1, 0, time.UTC)
 	for index := 0; index < patternCount; index++ {
 		source := index % workload.Vertices
 		destination := (source + 1 + index/workload.Vertices) % workload.Vertices
-		patterns = append(patterns, flowRow{Direction: flowDirection{Kind: directionSourceDestination, FromEndpoint: "a"},
+		patterns = append(patterns, flowFacts{Direction: flowDirection{Kind: directionSourceDestination, FromEndpoint: "a"},
 			NetworkFlowTableID: table.TableID,
 			RowID:              "nfr_" + strings.Repeat("f", 64),
 			FlowStartUTC:       startedAt, FlowEndUTC: startedAt.Add(time.Second),

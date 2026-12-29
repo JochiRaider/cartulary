@@ -126,7 +126,7 @@ type graphEdge struct {
 	IPProtocol          int32
 	DstPort             *int32
 	FlowRowCount        int
-	ExampleRows         []flowRow
+	ExampleRows         []flowFacts
 	BytesSum            big.Int
 	PacketsSum          big.Int
 	FirstFlowStartUTC   time.Time
@@ -576,7 +576,7 @@ func effectiveGraphResultLimits(limits EffectiveLimits) graphResultLimits {
 
 var errStopGraphIteration = errors.New("stop Network Flow graph iteration")
 
-func rowMatchesGraphQuery(row flowRow, filters []queryFilter, timeRange graphTimeRange, aggregation graphAggregation) (bool, *semanticFailure) {
+func rowMatchesGraphQuery(row flowFacts, filters []queryFilter, timeRange graphTimeRange, aggregation graphAggregation) (bool, *semanticFailure) {
 	for _, filter := range filters {
 		matched, apiErr := rowMatchesFilter(row, filter)
 		if apiErr != nil || !matched {
@@ -599,14 +599,14 @@ func rowMatchesGraphQuery(row flowRow, filters []queryFilter, timeRange graphTim
 	return true, nil
 }
 
-func composeGraphRow(incidentID uuid.UUID, row flowRow, tableByID map[string]tableRecord, composition *graphComposition) *semanticFailure {
+func composeGraphRow(incidentID uuid.UUID, row flowFacts, tableByID map[string]tableRecord, composition *graphComposition) *semanticFailure {
 	if composition != nil && composition.Aggregation.Mode == "time_bucket_v1" {
 		return composeTimeBucketGraphRow(incidentID, row, tableByID, composition)
 	}
 	return composeDefaultGraphRow(incidentID, row, tableByID, composition)
 }
 
-func composeDefaultGraphRow(incidentID uuid.UUID, row flowRow, tableByID map[string]tableRecord, composition *graphComposition) *semanticFailure {
+func composeDefaultGraphRow(incidentID uuid.UUID, row flowFacts, tableByID map[string]tableRecord, composition *graphComposition) *semanticFailure {
 	composition.ContributingRows++
 	if composition.ResultLimits.MaxContributingRows > 0 && composition.ContributingRows > composition.ResultLimits.MaxContributingRows {
 		return graphLimitExceeded("contributing_row_limit_exceeded", "network_flow.max_contributing_rows_per_graph", composition.ResultLimits.MaxContributingRows, composition.ResultLimits.MaxContributingRows+1)
@@ -650,7 +650,7 @@ func composeDefaultGraphRow(incidentID uuid.UUID, row flowRow, tableByID map[str
 	return addGraphEdgeAggregate(row, tableByID, composition, edge)
 }
 
-func addGraphEdgeAggregate(row flowRow, tableByID map[string]tableRecord, composition *graphComposition, edge *graphEdge) *semanticFailure {
+func addGraphEdgeAggregate(row flowFacts, tableByID map[string]tableRecord, composition *graphComposition, edge *graphEdge) *semanticFailure {
 	if row.FlowStartUTC.Before(edge.FirstFlowStartUTC) {
 		edge.FirstFlowStartUTC = row.FlowStartUTC.UTC()
 	}
@@ -687,7 +687,7 @@ func addGraphEdgeAggregate(row flowRow, tableByID map[string]tableRecord, compos
 			return compareRowsCanonical(row, other) < 0
 		})
 		if position < composition.ResultLimits.MaxExampleRowRefsPerEdge {
-			edge.ExampleRows = append(edge.ExampleRows, flowRow{})
+			edge.ExampleRows = append(edge.ExampleRows, flowFacts{})
 			copy(edge.ExampleRows[position+1:], edge.ExampleRows[position:])
 			edge.ExampleRows[position] = row
 			if len(edge.ExampleRows) > composition.ResultLimits.MaxExampleRowRefsPerEdge {
@@ -716,7 +716,7 @@ func ensureGraphVertex(vertices map[string]*graphVertex, endpointID string, endp
 	return vertex
 }
 
-func compareRowsCanonical(a, b flowRow) int {
+func compareRowsCanonical(a, b flowFacts) int {
 	for _, field := range []string{fieldFlowStartUTC, fieldFlowEndUTC, "source_row_number"} {
 		if c := compareRowField(a, b, field); c != 0 {
 			return c
@@ -725,7 +725,7 @@ func compareRowsCanonical(a, b flowRow) int {
 	return strings.Compare(a.RowID, b.RowID)
 }
 
-func addGraphVertexRow(vertex *graphVertex, row flowRow, table tableRecord) {
+func addGraphVertexRow(vertex *graphVertex, row flowFacts, table tableRecord) {
 	vertex.FlowRowCount++
 	vertex.ContributingTableID[row.NetworkFlowTableID] = struct{}{}
 	if table.MappingFingerprint != "" {
@@ -1235,7 +1235,7 @@ func sortContributorRows(rows []flowRow, tableRanks map[string]int) {
 			return leftRank < rightRank
 		}
 		for _, spec := range effective {
-			cmp := compareRowField(rows[i], rows[j], spec.FieldKey)
+			cmp := compareRowField(rows[i].facts(), rows[j].facts(), spec.FieldKey)
 			if cmp == 0 {
 				continue
 			}

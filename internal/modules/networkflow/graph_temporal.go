@@ -88,7 +88,7 @@ func ceilEpochBucket(value time.Time, width int64) time.Time {
 
 func composeTimeBucketGraphRow(
 	incidentID uuid.UUID,
-	row flowRow,
+	row flowFacts,
 	tableByID map[string]tableRecord,
 	composition *graphComposition,
 ) *semanticFailure {

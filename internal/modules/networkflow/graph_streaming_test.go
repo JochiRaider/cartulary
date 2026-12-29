@@ -56,7 +56,7 @@ func TestStreamingDefaultGraphV2Metadata_Unit(t *testing.T) {
 		},
 		IncludeExamples: true,
 	}
-	if apiErr := composeGraphObjectsForTest(incidentID, rows, map[string]tableRecord{tableA.TableID: tableA, tableB.TableID: tableB}, &composition); apiErr != nil {
+	if apiErr := composeGraphObjectsForTest(incidentID, factsForTest(rows), map[string]tableRecord{tableA.TableID: tableA, tableB.TableID: tableB}, &composition); apiErr != nil {
 		t.Fatalf("compose streaming graph: %#v", apiErr)
 	}
 	if composition.ContributingRows != 2 || len(composition.Vertices) != 2 || len(composition.Edges) != 1 {
@@ -67,7 +67,7 @@ func TestStreamingDefaultGraphV2Metadata_Unit(t *testing.T) {
 			t.Fatalf("vertex flow-row count = %d", vertex.FlowRowCount)
 		}
 	}
-	edge := composition.Edges[declaredEdgeFixture(rows[0]).identity(incidentID, nil, nil)]
+	edge := composition.Edges[declaredEdgeFixture(rows[0].facts()).identity(incidentID, nil, nil)]
 	if edge == nil || edge.FlowRowCount != 2 || edge.BytesSum.String() != "42" || edge.PacketsSum.String() != "5" || len(edge.ExampleRows) != 1 || edge.ExampleRows[0].RowID != rows[0].RowID {
 		t.Fatalf("streaming edge aggregate = %#v", edge)
 	}
@@ -103,7 +103,7 @@ func TestStreamingDefaultGraphV2Metadata_Unit(t *testing.T) {
 	if annotation["projected_edge_id"] != projected["edge_id"] ||
 		!reflect.DeepEqual(annotation["selector"], graphSelectorResource(graphSelectorForEdge(edge))) ||
 		annotation["example_refs_total_count"] != 2 || annotation["example_refs_truncated"] != true ||
-		!reflect.DeepEqual(annotation["example_row_refs"], []any{rowRefResource(rows[0])}) {
+		!reflect.DeepEqual(annotation["example_row_refs"], []any{rowRefResource(rows[0].facts())}) {
 		t.Fatalf("current metadata binding: %+v", annotation)
 	}
 	if !reflect.DeepEqual(graphQueryResultResource(composition)["edge_annotations"], composition.EdgeAnnotations) {
@@ -149,7 +149,7 @@ func requireGraphBindingFixture(t *testing.T, projection map[string]any, want ma
 func TestStreamingGraphRetainedStateFollowsAggregateCardinality_Unit(t *testing.T) {
 	incidentID := IncidentID()
 	port := int32(443)
-	row := flowRow{
+	row := flowFacts{
 		NetworkFlowTableID: "nft_" + strings.Repeat("a", 64), RowID: "nfr_" + strings.Repeat("a", 64), SourceRowNumber: 1,
 		FlowStartUTC: time.Date(2026, 7, 13, 12, 0, 0, 0, time.UTC), FlowEndUTC: time.Date(2026, 7, 13, 12, 1, 0, 0, time.UTC),
 		Direction: flowDirection{Kind: directionSourceDestination, FromEndpoint: "a"}, EndpointAIP: "192.0.2.10", EndpointBIP: "198.51.100.20", EndpointBPort: &port, IPProtocol: 6, BytesCount: "1", PacketsCount: "1",
@@ -178,7 +178,7 @@ func TestStreamingGraphRetainedStateFollowsAggregateCardinality_Unit(t *testing.
 func TestStreamingGraphLimitsAndCanonicalSelectors_Unit(t *testing.T) {
 	incidentID := IncidentID()
 	port := int32(443)
-	row := flowRow{
+	row := flowFacts{
 		NetworkFlowTableID: "nft_" + strings.Repeat("a", 64), RowID: "nfr_" + strings.Repeat("a", 64), SourceRowNumber: 1,
 		FlowStartUTC: time.Date(2026, 7, 13, 12, 0, 0, 0, time.UTC), FlowEndUTC: time.Date(2026, 7, 13, 12, 1, 0, 0, time.UTC),
 		Direction: flowDirection{Kind: directionSourceDestination, FromEndpoint: "a"}, EndpointAIP: "192.0.2.10", EndpointBIP: "198.51.100.20", EndpointBPort: &port, IPProtocol: 6, BytesCount: "1", PacketsCount: "1",
@@ -187,12 +187,12 @@ func TestStreamingGraphLimitsAndCanonicalSelectors_Unit(t *testing.T) {
 		Vertices: map[string]*graphVertex{}, Edges: map[string]*graphEdge{},
 		ResultLimits: graphResultLimits{MaxVertices: 2, MaxEdges: 1, MaxExampleRowRefsPerEdge: 0, MaxAggregateCounterDigits: 39, MaxContributingRows: 1},
 	}
-	if apiErr := composeGraphObjectsForTest(incidentID, []flowRow{row, row}, declaredTableFixture(row), &composition); apiErr == nil || string(apiErr.kind) != "network_flow_graph_limit_exceeded" || apiErr.reason != "contributing_row_limit_exceeded" || apiErr.details.Actual != 2 {
+	if apiErr := composeGraphObjectsForTest(incidentID, []flowFacts{row, row}, declaredTableFixture(row), &composition); apiErr == nil || string(apiErr.kind) != "network_flow_graph_limit_exceeded" || apiErr.reason != "contributing_row_limit_exceeded" || apiErr.details.Actual != 2 {
 		t.Fatalf("contributing-row limit+1 = %#v", apiErr)
 	}
 
 	vertexLimited := graphComposition{Vertices: map[string]*graphVertex{}, Edges: map[string]*graphEdge{}, ResultLimits: graphResultLimits{MaxVertices: 1, MaxEdges: 1, MaxAggregateCounterDigits: 39, MaxContributingRows: 2}}
-	if apiErr := composeGraphObjectsForTest(incidentID, []flowRow{row}, declaredTableFixture(row), &vertexLimited); apiErr == nil || apiErr.reason != "vertex_limit_exceeded" || len(vertexLimited.Vertices) != 2 {
+	if apiErr := composeGraphObjectsForTest(incidentID, []flowFacts{row}, declaredTableFixture(row), &vertexLimited); apiErr == nil || apiErr.reason != "vertex_limit_exceeded" || len(vertexLimited.Vertices) != 2 {
 		t.Fatalf("vertex limit+1 = %#v / %d", apiErr, len(vertexLimited.Vertices))
 	}
 
@@ -239,7 +239,7 @@ func TestDefaultGraphV2IdentityFixture_Unit(t *testing.T) {
 func TestStreamingGraphDatabaseErrorsRemainVisible_Unit(t *testing.T) {
 	sentinel := errors.New("ordered graph query failed")
 	store := newStore(&graphQueryErrorDB{queryErr: sentinel}, defaultEffectiveLimits())
-	err := store.IterateRowsForTables(context.Background(), IncidentID(), []string{"nft_" + strings.Repeat("a", 64)}, func(flowRow) error {
+	err := store.IterateRowsForTables(context.Background(), IncidentID(), []string{"nft_" + strings.Repeat("a", 64)}, func(flowFacts) error {
 		t.Fatal("visitor ran after query failure")
 		return nil
 	})
@@ -259,7 +259,7 @@ func (db *graphQueryErrorDB) Query(context.Context, string, ...any) (pgx.Rows, e
 
 var _ dbport.DB = (*graphQueryErrorDB)(nil)
 
-func composeGraphObjectsForTest(incidentID uuid.UUID, rows []flowRow, tableByID map[string]tableRecord, composition *graphComposition) *semanticFailure {
+func composeGraphObjectsForTest(incidentID uuid.UUID, rows []flowFacts, tableByID map[string]tableRecord, composition *graphComposition) *semanticFailure {
 	for _, row := range rows {
 		if apiErr := composeGraphRow(incidentID, row, tableByID, composition); apiErr != nil {
 			return apiErr
@@ -268,9 +268,17 @@ func composeGraphObjectsForTest(incidentID uuid.UUID, rows []flowRow, tableByID 
 	return nil
 }
 
-func declaredTableFixture(row flowRow) map[string]tableRecord {
+func factsForTest(rows []flowRow) []flowFacts {
+	facts := make([]flowFacts, 0, len(rows))
+	for _, row := range rows {
+		facts = append(facts, row.facts())
+	}
+	return facts
+}
+
+func declaredTableFixture(row flowFacts) map[string]tableRecord {
 	return map[string]tableRecord{row.NetworkFlowTableID: {TableID: row.NetworkFlowTableID, SourceProfileID: sourceProfileCiscoSNANetFlowCSV}}
 }
-func declaredEdgeFixture(row flowRow) edgeSemantics {
+func declaredEdgeFixture(row flowFacts) edgeSemantics {
 	return edgeSemantics{DirectionKind: directionSourceDestination, CounterSemantics: "source_reported_flow_total", First: flowEndpoint{IP: row.EndpointAIP}, Second: flowEndpoint{IP: row.EndpointBIP, Port: row.EndpointBPort}, Protocol: row.IPProtocol}
 }

@@ -48,19 +48,30 @@ func (s *graphSourceReadStore) GetActiveTable(ctx context.Context, incidentID uu
 	return table, nil
 }
 
-func (s *graphSourceReadStore) IterateRowsForTables(ctx context.Context, incidentID uuid.UUID, tableIDs []string, visit func(flowRow) error) error {
-	if len(tableIDs) == 0 {
-		return nil
-	}
-	rows, err := s.reader.Query(ctx, `
-SELECT `+flowRowColumnList()+`
+// graphRowsStatement reads the rows of tables $2 of incident $1. The join
+// alone bounds no index by the table identifiers, so over a few of an
+// incident's tables the plan would read every row the incident holds.
+func graphRowsStatement() string {
+	return `
+SELECT ` + flowFactsColumnList() + `
   FROM unnest($2::text[]) WITH ORDINALITY AS selected(selected_table_id, table_rank)
   JOIN network_flow_rows
     ON incident_id = $1
    AND network_flow_table_id = selected.selected_table_id
+   AND network_flow_table_id = ANY($2::text[])
  ORDER BY selected.table_rank ASC, flow_start_utc ASC, flow_end_utc ASC,
           source_row_number ASC, network_flow_row_id ASC
-`, incidentID, tableIDs)
+`
+}
+
+// IterateRowsForTables visits what a graph reads of each selected table's rows,
+// in contributor order. Which limit a graph over several of them reports
+// depends on that order.
+func (s *graphSourceReadStore) IterateRowsForTables(ctx context.Context, incidentID uuid.UUID, tableIDs []string, visit func(flowFacts) error) error {
+	if len(tableIDs) == 0 {
+		return nil
+	}
+	rows, err := s.reader.Query(ctx, graphRowsStatement(), incidentID, tableIDs)
 	if err != nil {
 		return fmt.Errorf("iterate network flow rows for tables: %w", err)
 	}
@@ -69,11 +80,11 @@ SELECT `+flowRowColumnList()+`
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		record, err := scanFlowRow(rows)
+		facts, err := scanFlowFacts(rows)
 		if err != nil {
 			return err
 		}
-		if err := visit(record); err != nil {
+		if err := visit(facts); err != nil {
 			return fmt.Errorf("visit network flow table row: %w", err)
 		}
 	}

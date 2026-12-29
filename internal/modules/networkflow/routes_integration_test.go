@@ -588,8 +588,10 @@ func TestNetworkFlowGraphContributorsAndIndicatorLinkRoutes(t *testing.T) {
 		t.Fatalf("create second network flow table for ordered iteration: %v", err)
 	}
 	visited := make([]string, 0, 3)
-	if err := store.IterateRowsForTables(context.Background(), incidentID, []string{secondTable.TableID, table.TableID}, func(row FlowRow) error {
+	graphFacts := make([]FlowFacts, 0, 3)
+	if err := store.IterateRowsForTables(context.Background(), incidentID, []string{secondTable.TableID, table.TableID}, func(row FlowFacts) error {
 		visited = append(visited, row.NetworkFlowTableID+"/"+row.RowID)
+		graphFacts = append(graphFacts, row)
 		return nil
 	}); err != nil {
 		t.Fatalf("iterate ordered graph rows: %v", err)
@@ -602,9 +604,27 @@ func TestNetworkFlowGraphContributorsAndIndicatorLinkRoutes(t *testing.T) {
 	if !reflect.DeepEqual(visited, expectedVisited) {
 		t.Fatalf("ordered graph iteration = %#v", visited)
 	}
+	// What a graph reads of a row is what the whole row holds, member by
+	// member, over rows that leave no member empty.
+	wholeFacts := make([]FlowFacts, 0, 3)
+	for _, tableID := range []string{secondTable.TableID, table.TableID} {
+		facts, err := WholeRowFactsForTest(context.Background(), harness.Pool, incidentID, tableID)
+		if err != nil {
+			t.Fatalf("read whole rows: %v", err)
+		}
+		wholeFacts = append(wholeFacts, facts...)
+	}
+	if !reflect.DeepEqual(graphFacts, wholeFacts) {
+		t.Fatalf("graph facts = %#v; the whole rows hold %#v", graphFacts, wholeFacts)
+	}
+	for member := range reflect.TypeFor[FlowFacts]().NumField() {
+		if reflect.ValueOf(graphFacts[0]).Field(member).IsZero() {
+			t.Fatalf("the fixture row leaves %s empty", reflect.TypeFor[FlowFacts]().Field(member).Name)
+		}
+	}
 	cancelContext, cancelIteration := context.WithCancel(context.Background())
 	visitedBeforeCancel := 0
-	err = store.IterateRowsForTables(cancelContext, incidentID, []string{table.TableID}, func(FlowRow) error {
+	err = store.IterateRowsForTables(cancelContext, incidentID, []string{table.TableID}, func(FlowFacts) error {
 		visitedBeforeCancel++
 		cancelIteration()
 		return nil

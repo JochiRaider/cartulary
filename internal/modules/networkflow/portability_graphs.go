@@ -55,7 +55,7 @@ func (p *preparedNetworkFlow) ListActiveTables(ctx context.Context, incidentID u
 	})
 	return values, nil
 }
-func (p *preparedNetworkFlow) IterateRowsForTables(ctx context.Context, incidentID uuid.UUID, tableIDs []string, visit func(flowRow) error) error {
+func (p *preparedNetworkFlow) IterateRowsForTables(ctx context.Context, incidentID uuid.UUID, tableIDs []string, visit func(flowFacts) error) error {
 	if p == nil || incidentID != p.incidentID || visit == nil {
 		return errPortableNetworkFlow
 	}
@@ -69,7 +69,7 @@ func (p *preparedNetworkFlow) IterateRowsForTables(ctx context.Context, incident
 			if v.NetworkFlowTableID != id {
 				return nil
 			}
-			return visit(v.retained())
+			return visit(v.retained().facts())
 		})
 		if err != nil {
 			return err

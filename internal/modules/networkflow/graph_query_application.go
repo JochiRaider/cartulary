@@ -121,7 +121,7 @@ func (s *graphQueryApplication) queryGraphContributors(ctx context.Context, acto
 			QueryHash:   hash,
 			QueryEcho:   queryEchoRaw,
 			Limit:       limit,
-		}, "contributor_keyset_v1", newContributorCursorPosition(rows[len(rows)-1], tableRanks))
+		}, "contributor_keyset_v1", newContributorCursorPosition(rows[len(rows)-1].facts(), tableRanks))
 		if err != nil {
 			return nil, internalSemanticFailure(err)
 		}

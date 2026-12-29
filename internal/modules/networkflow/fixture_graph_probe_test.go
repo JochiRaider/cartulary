@@ -16,8 +16,8 @@ type fixtureGraphReader struct {
 	visited int
 }
 
-func (r *fixtureGraphReader) IterateRowsForTables(ctx context.Context, incident uuid.UUID, ids []string, visit func(flowRow) error) error {
-	return r.store.IterateRowsForTables(ctx, incident, ids, func(row flowRow) error {
+func (r *fixtureGraphReader) IterateRowsForTables(ctx context.Context, incident uuid.UUID, ids []string, visit func(flowFacts) error) error {
+	return r.store.IterateRowsForTables(ctx, incident, ids, func(row flowFacts) error {
 		r.visited++
 		return visit(row)
 	})

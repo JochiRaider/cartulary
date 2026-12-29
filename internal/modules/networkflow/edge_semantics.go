@@ -18,7 +18,7 @@ type edgeSemantics struct {
 	Protocol         int32
 }
 
-func edgeSemanticsForRow(row flowRow, table tableRecord) (edgeSemantics, bool) {
+func edgeSemanticsForRow(row flowFacts, table tableRecord) (edgeSemantics, bool) {
 	k := edgeSemantics{DirectionKind: row.Direction.Kind, CounterSemantics: counterSemanticsForProfile(table.SourceProfileID), Protocol: row.IPProtocol}
 	if k.CounterSemantics == "" || !row.Direction.valid() {
 		return k, false

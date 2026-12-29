@@ -11,7 +11,7 @@ import (
 
 type graphCompositionSourceReader interface {
 	tableScopeReader
-	IterateRowsForTables(context.Context, uuid.UUID, []string, func(flowRow) error) error
+	IterateRowsForTables(context.Context, uuid.UUID, []string, func(flowFacts) error) error
 }
 type graphContributorSourceReader interface {
 	IterateGraphContributorRows(context.Context, uuid.UUID, []string, graphContributorPredicate, func(flowRow) error) error
@@ -108,7 +108,7 @@ func (s *graphSourceComposer) composeGraphSource(ctx context.Context, incidentID
 	}
 	var compositionErr *semanticFailure
 	scanStarted := time.Now()
-	err = s.store.IterateRowsForTables(ctx, incidentID, tableIDs, func(row flowRow) error {
+	err = s.store.IterateRowsForTables(ctx, incidentID, tableIDs, func(row flowFacts) error {
 		matched, rowErr := rowMatchesGraphQuery(row, request.Filters, request.TimeRange, request.Aggregation)
 		if rowErr != nil {
 			compositionErr = rowErr
@@ -247,7 +247,7 @@ func (s *graphSourceComposer) queryGraphContributorPage(ctx context.Context, inc
 		return nil, false, nil, internalSemanticFailure(errors.New("graph contributor source capability unavailable"))
 	}
 	err = contributors.IterateGraphContributorRows(ctx, incidentID, tableIDs, predicate, func(row flowRow) error {
-		matched, matchErr := rowMatchesGraphQuery(row, semantic.Filters, semantic.TimeRange, semantic.Aggregation)
+		matched, matchErr := rowMatchesGraphQuery(row.facts(), semantic.Filters, semantic.TimeRange, semantic.Aggregation)
 		if matchErr != nil {
 			apiErr = matchErr
 			return errStopGraphIteration
@@ -258,7 +258,7 @@ func (s *graphSourceComposer) queryGraphContributorPage(ctx context.Context, inc
 		matchedAny = true
 		if position != nil {
 			rank := tableRanks[row.NetworkFlowTableID]
-			if rank < position.WorkspaceTableOrder || rank == position.WorkspaceTableOrder && compareRowToPosition(row, position.Row) <= 0 {
+			if rank < position.WorkspaceTableOrder || rank == position.WorkspaceTableOrder && compareRowToPosition(row.facts(), position.Row) <= 0 {
 				return nil
 			}
 		}

@@ -6,7 +6,7 @@ func graphContributorsResource(outcome *graphContributorsOutcome) map[string]any
 	}
 	contributors := make([]any, 0, len(outcome.Rows))
 	for _, row := range outcome.Rows {
-		contributors = append(contributors, map[string]any{"row_ref": rowRefResource(row), "row": rowResource(row)})
+		contributors = append(contributors, map[string]any{"row_ref": rowRefResource(row.facts()), "row": rowResource(row)})
 	}
 	return map[string]any{"schema_id": schemaGraphContributorQueryResult, "graph_query_digest": outcome.Digest, "selector": graphSelectorResource(outcome.Selector), "contributors": contributors, "meta": map[string]any{"paging": map[string]any{"limit": outcome.Limit, "returned_count": len(contributors), "next_cursor_token": outcome.NextToken}}}
 }

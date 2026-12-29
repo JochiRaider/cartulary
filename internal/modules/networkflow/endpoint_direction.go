@@ -220,11 +220,11 @@ func normalizeRecordEndpoints(record csvRecord, mapping approvedMapping, values 
 	return r, evidence, nil
 }
 
-func (row flowRow) endpoints() (flowEndpoint, flowEndpoint) {
+func (row flowFacts) endpoints() (flowEndpoint, flowEndpoint) {
 	return flowEndpoint{row.EndpointAIP, row.EndpointAPort}, flowEndpoint{row.EndpointBIP, row.EndpointBPort}
 }
 
-func (row flowRow) directedEndpoints() (flowEndpoint, flowEndpoint, bool) {
+func (row flowFacts) directedEndpoints() (flowEndpoint, flowEndpoint, bool) {
 	a, b := row.endpoints()
 	if !row.Direction.valid() || row.Direction.Kind == directionUnknown {
 		return flowEndpoint{}, flowEndpoint{}, false

@@ -66,7 +66,7 @@ func rowResource(row flowRow) map[string]any {
 	}
 }
 
-func rowRefResource(row flowRow) map[string]any {
+func rowRefResource(row flowFacts) map[string]any {
 	return map[string]any{
 		"network_flow_table_id": row.NetworkFlowTableID,
 		"network_flow_row_id":   row.RowID,

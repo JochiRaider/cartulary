@@ -169,7 +169,7 @@ func (s *tableQueryApplication) queryAcceptedRows(ctx context.Context, actorID s
 			QueryHash:   queryHashValue,
 			QueryEcho:   queryEchoRaw,
 			Limit:       limit,
-		}, "row_keyset_v1", newRowCursorPosition(page[len(page)-1], sortSpecs))
+		}, "row_keyset_v1", newRowCursorPosition(page[len(page)-1].facts(), sortSpecs))
 		if err != nil {
 			return nil, internalSemanticFailure(err)
 		}

@@ -27,6 +27,7 @@ const FieldEndpointAIP = fieldEndpointAIP
 const FieldEndpointAPort = fieldEndpointAPort
 
 type FlowRow = flowRow
+type FlowFacts = flowFacts
 
 type NormalizedRow = normalizedRow
 type FlowDirection = flowDirection

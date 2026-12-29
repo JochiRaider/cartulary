@@ -130,6 +130,43 @@ type flowRow struct {
 	CreatedByUserID      uuid.UUID
 }
 
+// flowFacts is what a filter, a sort, a graph and a row reference read of an
+// accepted row. A graph query reads up to every accepted row of its tables, so
+// its statement names these columns and no others (flowFactsColumnList), and
+// what composes a graph takes this type: a member it lacks is one the
+// statement did not load.
+type flowFacts struct {
+	Direction          flowDirection
+	RowID              string
+	NetworkFlowTableID string
+	SourceRowNumber    int64
+	MappingFingerprint string
+	FlowStartUTC       time.Time
+	FlowEndUTC         time.Time
+	EndpointAIP        string
+	EndpointBIP        string
+	EndpointAPort      *int32
+	EndpointBPort      *int32
+	IPProtocol         int32
+	BytesCount         string
+	PacketsCount       string
+	ExporterID         *string
+	InputInterface     *string
+	OutputInterface    *string
+}
+
+func (row flowRow) facts() flowFacts {
+	return flowFacts{
+		Direction: row.Direction, RowID: row.RowID, NetworkFlowTableID: row.NetworkFlowTableID,
+		SourceRowNumber: row.SourceRowNumber, MappingFingerprint: row.MappingFingerprint,
+		FlowStartUTC: row.FlowStartUTC, FlowEndUTC: row.FlowEndUTC,
+		EndpointAIP: row.EndpointAIP, EndpointBIP: row.EndpointBIP,
+		EndpointAPort: row.EndpointAPort, EndpointBPort: row.EndpointBPort, IPProtocol: row.IPProtocol,
+		BytesCount: row.BytesCount, PacketsCount: row.PacketsCount,
+		ExporterID: row.ExporterID, InputInterface: row.InputInterface, OutputInterface: row.OutputInterface,
+	}
+}
+
 type rejectedRowDiagnostic struct {
 	DiagnosticID        string          `json:"diagnostic_id"`
 	SourceRowNumber     int64           `json:"source_row_number"`
@@ -977,6 +1014,22 @@ func scanFlowRow(row rowScanner) (flowRow, error) {
 	record.FlowEndUTC = record.FlowEndUTC.UTC()
 	record.CreatedAt = record.CreatedAt.UTC()
 	return record, nil
+}
+
+func scanFlowFacts(row rowScanner) (flowFacts, error) {
+	var facts flowFacts
+	if err := row.Scan(
+		&facts.RowID, &facts.NetworkFlowTableID, &facts.SourceRowNumber, &facts.MappingFingerprint,
+		&facts.FlowStartUTC, &facts.FlowEndUTC,
+		&facts.EndpointAIP, &facts.EndpointBIP, &facts.EndpointAPort, &facts.EndpointBPort, &facts.IPProtocol,
+		&facts.BytesCount, &facts.PacketsCount, &facts.ExporterID, &facts.InputInterface, &facts.OutputInterface,
+		&facts.Direction.Kind, &facts.Direction.FromEndpoint, &facts.Direction.Reason,
+	); err != nil {
+		return flowFacts{}, err
+	}
+	facts.FlowStartUTC = facts.FlowStartUTC.UTC()
+	facts.FlowEndUTC = facts.FlowEndUTC.UTC()
+	return facts, nil
 }
 
 func scanTables(rows pgx.Rows) ([]tableRecord, error) {

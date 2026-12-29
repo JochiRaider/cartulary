@@ -243,7 +243,7 @@ func (s *savedGraphReadApplication) querySavedGraphContributors(
 				"graph_view_id": graphViewID, "projection_result_id": selectedResultID, "graph_query_digest": digest,
 			},
 			QueryHash: hash, QueryEcho: echoRaw, Limit: limit,
-		}, "contributor_keyset_v1", newContributorCursorPosition(rows[len(rows)-1], tableRanks))
+		}, "contributor_keyset_v1", newContributorCursorPosition(rows[len(rows)-1].facts(), tableRanks))
 		if err != nil {
 			return nil, internalSemanticFailure(err)
 		}

@@ -37,7 +37,7 @@ func AssertLiveSQLKeysetBoundaries(t *testing.T, store *store, incident uuid.UUI
 				t.Fatalf("expected one row: %v", rows)
 			}
 			got = append(got, rows[0].SourceRowNumber)
-			next := newRowCursorPosition(rows[0], sort)
+			next := newRowCursorPosition(rows[0].facts(), sort)
 			position = &next
 			if !more {
 				break
@@ -125,7 +125,7 @@ func assertOrientationSQLParity(t *testing.T, store *store) {
 			if err := rows.Scan(&i, &actual); err != nil {
 				t.Fatal(err)
 			}
-			expected, failure := rowMatchesFilter(examples[i], filter)
+			expected, failure := rowMatchesFilter(examples[i].facts(), filter)
 			if failure != nil || actual != expected {
 				t.Fatalf("SQL/in-memory mismatch for %s/%s row %d: %v vs %v (%v)", filter.FieldKey, filter.Op, i, actual, expected, failure)
 			}
@@ -141,7 +141,7 @@ func assertOrientationSQLParity(t *testing.T, store *store) {
 			specs := []sortSpec{{FieldKey: field, Direction: direction}}
 			expected := append([]flowRow(nil), examples...)
 			sort.Slice(expected, func(i, j int) bool {
-				return compareRowToPosition(expected[i], newRowCursorPosition(expected[j], specs)) < 0
+				return compareRowToPosition(expected[i].facts(), newRowCursorPosition(expected[j].facts(), specs)) < 0
 			})
 			orders := []string{}
 			for _, spec := range effectiveSort(specs) {
@@ -157,7 +157,7 @@ func assertOrientationSQLParity(t *testing.T, store *store) {
 				where := sqlshape.Literal("TRUE")
 				if page > 0 {
 					var err error
-					where, err = appendRowKeysetSQL(effectiveSort(specs), newRowCursorPosition(expected[page-1], specs), nil, &args)
+					where, err = appendRowKeysetSQL(effectiveSort(specs), newRowCursorPosition(expected[page-1].facts(), specs), nil, &args)
 					if err != nil {
 						t.Fatal(err)
 					}

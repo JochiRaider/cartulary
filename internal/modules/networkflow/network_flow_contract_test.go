@@ -361,7 +361,7 @@ func AssertKeysetAndCursorRuntime(t *testing.T) {
 		}
 	}
 
-	position := newRowCursorPosition(rows[0], effective)
+	position := newRowCursorPosition(rows[0].facts(), effective)
 	encoded, err := json.Marshal(position)
 	if err != nil || bytes.Contains(encoded, []byte(`"offset"`)) {
 		t.Fatalf("invalid cursor: %s %v", encoded, err)
@@ -373,7 +373,7 @@ func AssertKeysetAndCursorRuntime(t *testing.T) {
 		t.Fatalf("keyset SQL must be whitelisted and parameterized: clause=%q args=%#v err=%v", clause, args, err)
 	}
 
-	AssertCursorCryptoRuntime(t, newRowCursorPosition(rows[0], nil))
+	AssertCursorCryptoRuntime(t, newRowCursorPosition(rows[0].facts(), nil))
 }
 
 func AssertCursorCryptoRuntime(t *testing.T, position rowCursorPosition) {
@@ -536,7 +536,7 @@ func AssertNameAndLifecycleRuntime(t *testing.T) {
 	if len(states) != 2 || states[0] != tableStatusActive || states[1] != tableStatusSoftDeleted {
 		t.Fatalf("closed lifecycle states drifted: %#v", states)
 	}
-	row := flowRow{NetworkFlowTableID: "nft_stable", RowID: "nfr_stable", SourceRowNumber: 2, MappingFingerprint: "fingerprint-stable"}
+	row := flowFacts{NetworkFlowTableID: "nft_stable", RowID: "nfr_stable", SourceRowNumber: 2, MappingFingerprint: "fingerprint-stable"}
 	if got, want := rowRefResource(row), map[string]any{
 		"network_flow_table_id": "nft_stable",
 		"network_flow_row_id":   "nfr_stable",

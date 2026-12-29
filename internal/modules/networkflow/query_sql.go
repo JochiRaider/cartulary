@@ -375,6 +375,14 @@ func flowRowColumnList() string {
        direction_first_endpoint, direction_first_role, direction_second_role, direction_input_value_digests`
 }
 
+// flowFactsColumnList names the columns of flowFacts in scanFlowFacts' order.
+func flowFactsColumnList() string {
+	return `network_flow_row_id, network_flow_table_id, source_row_number, mapping_fingerprint,
+       flow_start_utc, flow_end_utc, endpoint_a_ip, endpoint_b_ip, endpoint_a_port, endpoint_b_port, ip_protocol,
+       bytes_count, packets_count, exporter_id, input_interface, output_interface,
+       direction_kind, from_endpoint, direction_reason`
+}
+
 func (s *store) QueryRejectedDiagnosticsPage(ctx context.Context, incidentID uuid.UUID, tableID string, request rejectedRowsQueryRequest, position *diagnosticCursorPosition, limit int) ([]rejectedRowDiagnostic, bool, error) {
 	args := []any{incidentID, tableID}
 	where := []sqlshape.Fragment{sqlshape.Literal("incident_id = $1"), sqlshape.Literal("network_flow_table_id = $2")}

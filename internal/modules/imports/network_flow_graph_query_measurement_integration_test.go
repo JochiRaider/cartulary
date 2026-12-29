@@ -400,12 +400,6 @@ func TestNetworkFlowDefaultLimitGraphQueryMeasurement(t *testing.T) {
 	ask("default_graph_repeated", false)
 	ask("default_graph_with_example_row_refs", true)
 	evidence.RowReadPlans = append(evidence.RowReadPlans, planGraphRowRead(t, capture.db, "as_the_server_ran_it", rowRead.sql, rowRead.args, source.rows))
-	// The graph is composed from a row's mapped fields. This variant shows
-	// what the columns kept raw cost the read, where the statement names them.
-	narrowed := strings.Replace(rowRead.sql, " unmapped_values,", "", 1)
-	if narrowed != rowRead.sql {
-		evidence.RowReadPlans = append(evidence.RowReadPlans, planGraphRowRead(t, capture.db, "without_unmapped_values", narrowed, rowRead.args, source.rows))
-	}
 
 	// The same once the table's statistics exist, as they do some time
 	// after an import.
@@ -414,9 +408,6 @@ func TestNetworkFlowDefaultLimitGraphQueryMeasurement(t *testing.T) {
 	}
 	ask("default_graph_after_analyze", false)
 	evidence.RowReadPlans = append(evidence.RowReadPlans, planGraphRowRead(t, capture.db, "as_the_server_ran_it_after_analyze", rowRead.sql, rowRead.args, source.rows))
-	if narrowed != rowRead.sql {
-		evidence.RowReadPlans = append(evidence.RowReadPlans, planGraphRowRead(t, capture.db, "without_unmapped_values_after_analyze", narrowed, rowRead.args, source.rows))
-	}
 }
 
 func measureGraphQuery(t *testing.T, serverURL string, login authcookietest.AuthCookies, incident, tableID, name string, examples bool) graphQueryObservation {
