@@ -71,8 +71,16 @@ WebSocket route answers to a request that arrives over HTTP/2. It was
 answered on 2026-12-28: a plain `400` from the WebSocket transport,
 with no unit (F-97, D-72). WS-18 built it the same day (F-98, D-73,
 K-65). Both are on `main` since the merge `c8e96db84` of the same
-day, so `main`'s product meets the requirement. No release check has
-run on it (K-63). A
+day, so `main`'s product meets the requirement. K-63 asked whether
+the release smokes hold on it, and was answered on 2026-12-28: the
+three smoke rows, run once. They failed before any server started,
+on a second file that WS-8 left behind: the release package tool
+copies a contract deck under its old name, so the release smokes
+fail on `main` since WS-8's merge (F-99, D-74, K-66). The repair,
+three lines in the tool and the render probe, is commit `a5c1cbc95`,
+on `main` by fast-forward the same day. On its tree the three smoke
+rows pass, with the packaged image behind the HTTP/2 listener (F-100,
+D-75, K-67). The whole release check has not run on it. A
 browser row of Recovery failed on `main` from
 WS-8's merge until 2026-12-28, in a fixture this plan did not update
 (F-90, K-61). The repair is commit `af5eb6585` (D-68), on `main` by
@@ -1778,6 +1786,100 @@ gap.
     `tools/release-evidence/`, `tools/harness`, the web client,
     `internal` and `cmd` hold no sentence and no client that states or
     expects the library's `426`.
+- **F-99. The release smokes fail on `main` since WS-8's merge: the
+  package tool copies a contract deck under its old name.** Class:
+  defect left by WS-8, found 2026-12-28 by the run that K-63 asked
+  for; read, and run once.
+  - Read before the run, what speaks to the packaged listener. `curl`
+    without a version, so HTTP/2 now: the readiness wait of
+    `deploy/mvp/scripts/package.sh` in all three smokes; the status
+    waits, the asset request and the two WebSocket probes of
+    `check-standup-package-smoke.sh`, which the package and the
+    reference-pack rows both run; the status polls of
+    `check-standup-operational-recovery-smoke.sh`. Node's
+    `https.request` and `fetch` in the recovery and reference-pack
+    scenarios, HTTP/1.1 by reading. No adopted sentence prescribes the
+    two WebSocket probes.
+  - The run. `make test-slice OWNER=harness.release ROWS=` the rows
+    `harness.release.behavior.standup_package`,
+    `harness.release.behavior.reference_pack_package` and
+    `harness.release.behavior.operational_recovery_package`, in the
+    worktree at `3b75c0d26` with a clean tree, run id
+    `rb-k63-release-smokes-20261228a`. The host was quiet: CPU
+    pressure 0.01 at the start, no other session's harness run, up
+    1.1 days. It took 184 s. Of 16 units 13 passed, the application
+    image (64 s) and the package (71 s) among them. The three smoke
+    units failed, each `artifact` / `artifact_error`, 33 to 40 s after
+    it began. The run's cleanup passed and left no container, network
+    or volume.
+  - Where. Each smoke installed the release, built the client probe
+    and the render probe, and stopped 3 s later with "Package platform
+    failed: artifact/artifact_error". The next statements of `prepare`
+    in `tools/release-evidence/package-platform.mjs` copy two fixtures,
+    and line 123 copies
+    `contracts/report-composition/fixtures/full-map.v2.json`. Commit
+    `8a5920047` (WS-8) renamed the shared contract decks from
+    `.v2.json` to `.v3.json` and did not change this file. Node's
+    `copyFileSync` on the absent path fails with `ENOENT`, which the
+    tool classes as it reported (run). The tool prints a class and no
+    path, so the line is read, not printed.
+  - No server had started and the listener was never asked: the run
+    says nothing on HTTP/2 (K-63).
+  - Extent. Each of the 41 paths that `8a5920047` deleted or renamed
+    was searched by its full old path over every tracked file outside
+    `docs`: this line is the only one left. The old directory name
+    `report-builder/v3` and the other `.v2.json` deck names occur
+    nowhere. The render probe reads the copy as
+    `/probe-fixtures/deck.v2.json` (`tools/renderprobe/main.go`, line
+    78), a name of the probe's own; the deck stage request's schema id
+    is `v1` in the product, the renderer and the probe alike. By
+    reading, the repair is the one source path. Not run: the smokes
+    with the path repaired.
+  - Why no run caught it. `make test-affected`, for the tool and for
+    the fixture, names none of the three smoke rows under
+    `TARGET=check` or `TARGET=ci` (run 2026-12-28: 18 and 46 rows for
+    the tool, 60 and 446 for the fixture). The rows run in
+    `make release-check` and by name. The tool's own test,
+    `tools/release-evidence/tests/test-package-platform.mjs`, calls
+    the render probe's function and not `prepare`.
+  - Since when: `main` from the merge `5efa0f2a4` (2026-12-28). This
+    plan's last release check, on 2026-12-27, predates it.
+- **F-100. The repaired tree's runs: the release smokes pass, with
+  the packaged image behind the HTTP/2 listener.** Class: build
+  finding, K-66, 2026-12-28; runs in the worktree on the branch
+  `rb-authoring-k66-package-tool-deck`, the tree of `3b75c0d26` with
+  the three changed lines of D-75.
+  - `make lint CHECK=scripts` passes. `make test-slice AFFECTED=check`
+    over the two changed files: 29 rows in 48 units passed, 25 of the
+    units run fresh.
+  - The release owner's three rows that `make test-affected TARGET=ci`
+    names and the check set does not hold, run by name:
+    `package_readiness_contract`, which runs the tool's own test,
+    `release_license_report` and `release_sbom`. All three passed.
+  - The three smoke rows, run id `rb-k66-release-smokes-20261228a`, on
+    a quiet host (CPU pressure 0.47 at the start, no other session's
+    harness run, up 1.1 days): all three passed, 485 s in all. The
+    package took 85 s; the package smoke 290 s, the operational
+    recovery smoke 341 s and the reference-pack smoke 395 s, run
+    together.
+  - The render probe exported the renamed deck inside the image: its
+    qualification passed, `deck_pdf` among its three operations with
+    62,758 bytes and two fresh attempts.
+  - For K-63. Every request the smokes send was answered as each
+    smoke expects by a listener that offers HTTP/2: the readiness and
+    status waits, the root page and an asset, and the two WebSocket
+    probes, `403` for the untrusted origin and not `403` for the
+    configured one. The client probe's HTTPS and WebSocket exchange
+    passed. The run keeps no record of a request's protocol: that
+    `curl` 8.18 selects HTTP/2 from this listener is F-94's scratch
+    run, and that the Go and Node clients speak HTTP/1.1 is read.
+  - Not run: `make release-check` as a whole, so the release rows
+    beyond these six; the other 25 rows that
+    `make test-affected TARGET=ci` names for any change and the check
+    set does not hold; `make check`; `make ci`.
+  - What stays. `prepare` still runs nowhere before the release
+    smokes: the tool's own test does not call it, and no check or ci
+    unit holds the deck it copies (K-67).
 
 ## 5. Gap register
 
@@ -3921,6 +4023,31 @@ changes it.
   changed (K-65). The threat model's citation in entry B01-T2 is
   moved to `ws.go:72-78`, a projection of this change, as D-71 was;
   its review date is not touched.
+- **D-74.** K-63 answered, 2026-12-28. Asked what should run on
+  `main`'s tip, the maintainer chose the three release smoke rows
+  alone, once, with no change to the tree. Offered and not chosen:
+  naming HTTP/1.1 on the smoke's two WebSocket probes first; the whole
+  release check; no run. It ran the same day and failed before the
+  listener was reached (F-99). It was not rerun: the cause is known,
+  and a rerun on the same tree meets it again. The repair is a step
+  of its own at the maintainer's word (K-66); the three rows on the
+  repaired tree then answer K-63.
+- **D-75.** K-66's repair, at the maintainer's word ("K-66: repair
+  the package tool's deck fixture path on its own branch, proved by
+  the three smoke rows"). Three lines in two files.
+  `tools/release-evidence/package-platform.mjs` copies
+  `contracts/report-composition/fixtures/full-map.v3.json` and stages
+  it as `deck.v3.json`; `tools/renderprobe/main.go` reads
+  `/probe-fixtures/deck.v3.json`. The staged name changes with the
+  source because it has carried the deck document's schema version,
+  which is `cartulary.report_composition.v3` since WS-8, as the
+  Reporting vector beside it is staged under its source's name; a
+  `v2` name over a `v3` document would mislead the next reader. The
+  path stays written out and is not found by a pattern, so that a
+  search for the fixture's name finds its reader (section 9). No
+  adopted sentence names the probe's deck. Nothing in the harness
+  catalog is changed and no guard is added: what would let a run
+  before release meet such a miss is K-67, the maintainer's call.
 
 ## 7. Specification units
 
@@ -6266,6 +6393,11 @@ image's contents, which is the reason to ask.
 - A change that adds or removes lines in a Go file searches
   `contracts/security/threat-model.v1.json` for the file's name: the
   model cites code by line, and nothing checks a citation (F-98).
+- A change that renames or removes a file under `contracts/` or
+  `fixtures/` searches every tracked file for the old path,
+  `tools/release-evidence/` and `tools/renderprobe` among them, and
+  runs the release smoke rows by name when a release tool reads the
+  file: no check or ci selection holds those rows (F-99).
 
 ## 10. Risks
 
@@ -6333,9 +6465,11 @@ image's contents, which is the reason to ask.
 | K-60. The other-surfaces thread's part C changes the builder's fields. | From that thread on 2026-12-28, on `main` since `d8ecb0f3f` of that day: the classes `rb-input`, `rb-select` and `rb-textarea` go, fields become the control layer's `TextField`, `TextArea` and `Select`, the frontend lint rejects a native `input`, `select` or `textarea`, and the Mermaid field's frame moves to the layer (its G-72), which changes the golden `report-builder-diagram-drawer-linux.png`. | Part C is on `main` since `d8ecb0f3f` (2026-12-28). What stays: WS-9 and WS-10 are reread against `main` before they start. |
 | K-61. A browser row of Recovery failed on `main` from WS-8's merge until 2026-12-28 (F-90). | The fixture's deck was refused, so the row that captures a retained restore failed before its own assertions. The functional browser suite reported it; this plan's runs did not include the row. | Closed 2026-12-28: commit `af5eb6585` (D-68), on `main` by fast-forward the same day (section 12). The row fails on the tree before the commit and passes on the commit's tree, as do the package's own two rows and the 28 check rows the file reaches; the runs were in the worktree, not in the main checkout, which holds other sessions' pending work. The rule that keeps a later change of form from the same miss is in section 9. |
 | K-62. A WebSocket request over HTTP/2 gets an answer that HTTP/2 forbids (F-95). | A signed-in member's hand-made request to the WebSocket route over HTTP/2 is answered `426` with an `Upgrade` field, and a strict client such as `curl` reports a protocol error for it. No browser sends one. Reachable once WS-17 is merged. | Closed 2026-12-28, on `main` since the merge `c8e96db84`: the transport answers a plain `400` (Q-14, D-72, F-98). |
-| K-63. The release smokes and the readiness probes now speak HTTP/2, and no run of WS-17 holds the smokes. | They call `curl` without naming a version, and `curl` selects HTTP/2 from the built listener (F-94). By reading, each request is answered as before, the package smoke's two WebSocket probes among them (F-95). Those two no longer travel as a browser's WebSocket request does; `--http1.1` on them would keep them on that path. Only `make release-check` runs the smokes. | Open: `main` holds WS-17 since the merge `c8e96db84`, and no release check has run on it. It runs at the maintainer's word. |
+| K-63. The release smokes and the readiness probes now speak HTTP/2, and no run of WS-17 holds the smokes. | They call `curl` without naming a version, and `curl` selects HTTP/2 from the built listener (F-94). By reading, each request is answered as before, the package smoke's two WebSocket probes among them (F-95). Those two no longer travel as a browser's WebSocket request does; `--http1.1` on them would keep them on that path. Only `make release-check` runs the smokes. | Answered 2026-12-28 (D-74): the three smoke rows. On `3b75c0d26` they failed before any server started, on a defect of WS-8 (F-99, K-66). On the repaired tree they pass, with the packaged image behind the HTTP/2 listener (F-100); the run records no protocol for a request, and the whole release check is not run. Closed 2026-12-28 for the smokes: K-66's commit `a5c1cbc95` is on `main` (section 12). |
 | K-64. The threat model has no entry for abuse of HTTP/2 itself. | One connection now carries up to 250 requests at once, as the listener's settings announce (F-89), and HTTP/2 has floods of its own: resets, settings, unfinished header blocks. What bounds them is Go's server at its defaults, neither read nor run here beyond that number. The idle limit closes only a connection with no open request (section 7.16, note 6). | Open: the maintainer's review of the model (D-71). |
 | K-65. The case that proves the WebSocket answer over HTTP/2 runs outside `make check`. | The wrapper's one row is placed `full`, so `make ci` and an owner's slice run it and `make check` does not (F-98). A change to the wrapper or to the WebSocket library that brings the forbidden field back passes `make check`. | Open: the maintainer's call. The row's placement was not changed in WS-18; placing it `fast` is a one-word change to its family file and a regenerated render index. |
+| K-66. The release smokes fail on `main` since WS-8's merge (F-99). | `make release-check` and the three smoke rows stop in the package tool's prepare step, in every session and whatever the change under test. No check or ci run meets it. | Repaired 2026-12-28 by commit `a5c1cbc95` on the branch `rb-authoring-k66-package-tool-deck`, above `3b75c0d26` (D-75): three lines in the tool and the render probe, and the three smoke rows pass on its tree (F-100). Closed 2026-12-28: on `main` by fast-forward the same day (section 12). |
+| K-67. The package tool's prepare step runs only in the release smokes (F-99, F-100). | A path, a file name or a copy that `prepare` gets wrong passes `make check` and `make ci` and stops every release smoke, as K-66 did. Section 9's rule is a search a person runs. | Open: the maintainer's call. One form: the tool's own test, which the row `package_readiness_contract` runs in `ci`, stages the fixtures through the function `prepare` uses, and its operation holds the two fixtures as inputs. That is a harness catalog edit, not sized, and its owning clause of the harness specification is not yet read. |
 
 ## 11. Considered and not planned
 
@@ -8109,5 +8243,93 @@ lockfile holds 1.18.0.
   main's tip and fast-forward main to it"): this one file, Markdown
   only.
   Next, at the maintainer's word: the decisions that K-63 and K-65
+  name; K-58. Q-4 stays open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, K-63 answered and run; the smokes fail on an older
+  defect.** At the maintainer's word ("K-63: decide whether to run
+  make release-check on a tree with the HTTP/2 offer"). Read first:
+  every client that the release smokes point at the packaged
+  listener, the host's load, and that the three smokes are rows of
+  their own. The maintainer chose the three smoke rows alone, once,
+  on `main`'s tip `3b75c0d26` (D-74).
+  The run, `rb-k63-release-smokes-20261228a`, in the worktree on a
+  quiet host: `make test-slice OWNER=harness.release` with the three
+  rows by name. It failed after 184 s. The application image and the
+  package were built; each smoke stopped in the package tool's
+  prepare step, before any server started (F-99).
+  The cause is a second file that WS-8 left behind, after K-61's:
+  `tools/release-evidence/package-platform.mjs` copies the contract
+  deck `full-map.v2.json`, which WS-8 renamed. `main` holds the defect
+  since the merge `5efa0f2a4`, so `make release-check` fails there
+  for every session (K-66). The 41 paths that WS-8 deleted or renamed
+  were searched over every tracked file: no other is left.
+  K-63 stays open: no request reached the HTTP/2 listener.
+  Not done: no source file was changed; the run was not repeated;
+  `make release-check`, `make check` and `make ci` were not run.
+  The run cleaned up after itself. Three sessions were sent a notice
+  of the defect, as information only.
+  New here: F-99, D-74, K-66, and one rule in section 9.
+  Committed with the two records below.
+  Next, at the maintainer's word: K-66, the repair, whose proof also
+  answers K-63; then this record's commit. K-65, K-58 and Q-4 stay
+  open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, K-66 repaired on its branch; the smokes pass, which
+  answers K-63 by a run.** At the maintainer's word ("K-66: repair the
+  package tool's deck fixture path on its own branch, proved by the
+  three smoke rows (also answers K-63)"). Branch
+  `rb-authoring-k66-package-tool-deck` at `main`'s tip `3b75c0d26`, in
+  the worktree; three lines in two files (D-75).
+  Read first: the tooling instructions, the tool, the render probe,
+  the tool's own test and how the smoke operations are defined. No
+  adopted sentence and no contract names the probe's deck.
+  Runs, all on the repaired tree and all passed (F-100):
+  `make lint CHECK=scripts`; `make test-slice AFFECTED=check` over
+  the two files, 29 rows in 48 units; the release owner's three rows
+  outside the check set, by name; and the three smoke rows, 485 s on a
+  quiet host. The two changed files were the same before and after
+  the runs.
+  K-63: the smokes pass with the packaged image behind the HTTP/2
+  listener. The run records no protocol for a request (F-100).
+  Committed the same day, at the maintainer's word ("K-66: commit the
+  repair (two files) on its branch in the worktree"): commit
+  `a5c1cbc95`, the two files alone, above `3b75c0d26`. The two files
+  were byte for byte those the runs read, so nothing was run again.
+  Not done: no merge; `main` still holds the defect, so the smokes
+  and `make release-check` still fail there. Nothing is pushed. Not
+  run: `make release-check` as a whole, `make check`, `make ci`.
+  New here: F-100, D-75, K-67.
+  Committed with the record above and the one below.
+  Next, at the maintainer's word: merge the branch into `main`;
+  commit the tracker's records. K-67, K-65, K-58 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, K-66's repair merged into `main`.** At the
+  maintainer's word ("K-66: merge its branch into main, with no run
+  active there"). `main` was fast-forwarded from `3b75c0d26` to
+  `a5c1cbc95`, the repair's one commit: two paths, three lines. `main`
+  had not moved since the branch was cut, so there was nothing to
+  join and no generated file to write.
+  The main checkout held 40 pending entries of other sessions,
+  specification files and Go files of another module among them;
+  neither of the commit's paths was one. No harness run was active on
+  the host. The landing script held the harness's workspace lock for
+  the moment of the fast-forward and landed at the first try. Read
+  back afterwards: the tree of `main`'s tip is the commit's; the
+  status listing there is the same before and after (40 entries); the
+  patch id of the pending changes is the same; the 37 modified files
+  are byte for byte as they were; both landed files are the commit's.
+  No Make ran in the main checkout.
+  Nothing was run again: the commit's tree is the tree F-100's runs
+  read, but for this tracker, which no test reads.
+  Three sessions were sent a notice of the move, as information
+  only; they had been told of the defect.
+  Closed by the merge: K-66, and K-63 for the smokes. Open: K-67;
+  K-64; K-65; K-55, K-57, K-58.
+  Not done: nothing is pushed. Not run on `main`'s tip:
+  `make release-check` as a whole, `make check`, `make ci`.
+  This record and the two above are one commit above `a5c1cbc95`, at
+  the maintainer's word ("Commit the tracker's K-63 and K-66 records
+  and fast-forward main to it"): this one file, Markdown only.
+  Next, at the maintainer's word: the decisions that K-67 and K-65
   name; K-58. Q-4 stays open.
   Checked with `make lint-markdown`.
