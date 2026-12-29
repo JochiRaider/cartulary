@@ -4,6 +4,10 @@ Plan written 2026-12-26 on `main` at `dbc05f8d8`; G-11 to G-14 were added
 the same day with `main` at `e36ebde4d`. WS-0, the baseline, ran the same
 day at `c113eaef6`, and section 3.3 holds its results.
 
+A thread that takes this plan over starts at section 8.3. It lists
+what is left, in order, and what each step waits on. Everything built
+so far is on `main`.
+
 Built in the worktree `.claude/worktrees/rb-authoring-ws0` and on `main`
 since 2026-12-27, through the merge commit `0ce536b91` (section 12):
 
@@ -49,18 +53,22 @@ that ships, and the `elkjs` text ships with a legal reading still owed
 the Go license texts ship as files in the image (Q-7); `gcc-16-base` is
 pinned (Q-8); the system package pin moved (Q-9).
 
-Open: no question of section 6. Q-15, which tokenizer colors a code
+Open: Q-16, whether the editor library of WS-10 is authorized
+(section 6). Q-15, which tokenizer colors a code
 block, was answered on 2026-12-29: the slide kit's own readers, and Shiki
 is not added (F-109, D-81). Q-4 was answered on 2026-12-28: colored
 code, then visual text editing, then tables (D-79). Its first unit,
 AL-6, was adopted on 2026-12-29 in parts AL-6a and AL-6b, with two
 sentences corrected, as Report Composition 2.12.0 and Design 0.25.1
-(D-82, section 7.17). It is applied in the main checkout and not
-committed. WS-9 built it on 2026-12-29 in the worktree, on the branch
-`rb-authoring-ws9-colored-code`: the slide kit reads a code block
-itself, in one pass, and draws each token in one of six inks (G-9,
-F-111, D-83 to D-88, K-72). The build is committed on that branch
-and is not on `main`, so `main`'s product does not meet the unit yet.
+(D-82, section 7.17), and is committed on `main` as `e6ffef900`. WS-9
+built it on 2026-12-29: the slide kit reads a code block itself, in
+one pass, and draws each token in one of six inks (G-9, F-111, D-83 to
+D-88, K-72). It is on `main` since the merge `46999753b` of the same
+day, so `main`'s product meets the unit (section 12). The second unit,
+AL-7, is drafted in section 7.18 and not adopted: a typed character
+stays a character, the builder's commands give text its forms, and the
+ribbon holds the text tools (F-112 to F-114, D-89, K-73, K-74). WS-10
+waits on its adoption and on Q-16.
 Q-13, which WS-15
 raised, was answered on
 2026-12-28: the server labels every file of the web build with its
@@ -2307,6 +2315,42 @@ gap.
   of the budget. The probe was removed and the test file compared
   byte for byte with its copy. No registered row holds this
   measurement (K-72).
+- **F-112. A list's numbers are typed today, and adopted text makes
+  lists that start above 1.** Class: reading, 2026-12-29, the draft of
+  AL-7. REQ-RC-109 reads "a number of at most 15 digits, `.` and a
+  space" at a line start and stores it as the item's `marker`, so the
+  analyst types every number, and a list starts and goes on as typed.
+  REQ-RC-143 continues an event map's key "in the next block", and the
+  builder writes each of its items' markers from the event's number
+  (`drawer/eventMap.ts`), so a list whose first marker is above 1 is
+  ordinary content that the builder itself makes. Those are the two
+  places where the builder writes a numbered item's marker. An editor
+  that numbers lists must therefore say where a list starts and when
+  it is numbered again. The third paragraph of AL-7a's REQ-RC-109 says
+  both, and AL-7c gives the analyst the start.
+- **F-113. A paragraph stores no empty line, and an editor shows
+  one.** Class: reading, 2026-12-29, the draft of AL-7. Table 7-F1a
+  gives a paragraph 1 or more lines and a line 1 or more inline items,
+  and a run's `text` holds at least one scalar value, so neither an
+  empty paragraph nor an empty line inside one can be stored. A strip
+  segment holds at least one scalar value too. A code block's `text`
+  and a list item's `content` can be empty. While the caret stands in
+  a new, empty paragraph, the editor shows a line that the document
+  does not hold; D-57 already stores nothing for a line break typed at
+  the end of a block. Three things follow. The draft does not promise
+  that a command keeps every line end, since a code block's empty line
+  has no place in a paragraph. A block in edit can be one line taller
+  than its drawing, which is the first case for AL-7b's sentence on
+  1 CSS px (K-73). And WS-10 has to keep the editor's state and the
+  stored content apart for such a line.
+- **F-114. The selector rule binds the editor.** Class: reading,
+  2026-12-29, the draft of AL-7. REQ-RC-108: "The builder and the
+  renderer MUST draw slide text … as the stored text without those
+  characters". The slide kit meets it by leaving variation selectors
+  out of the text nodes it makes. An editor's text nodes hold the
+  stored characters, so it draws a selector unless it hides it, and a
+  hidden character can still change the glyph before it. Not tried. It
+  is one of the cases of K-73.
 
 ## 5. Gap register
 
@@ -3388,8 +3432,9 @@ Follows G-8.**
   when" also holds the cases of Composition's `RC-FIX-130`: a block in
   each language and one with `null`, the hostile blocks at the text
   bound, the sixteen-fold comparison, and the two refused documents.
-- Since 2026-12-29: built by WS-9 and committed on its branch in the
-  worktree (section 12). "Passes when", clause by clause:
+- Since 2026-12-29: built by WS-9, commit `5745ab600`, and on `main`
+  since the merge `46999753b` (section 12). "Passes when", clause by
+  clause:
   - A block in each language and one with `null`: the deck of the new
     browser row and of the two captures, and the kit's samples. The
     two goldens hold the eight blocks.
@@ -3437,6 +3482,14 @@ Follows G-8.**
   editor in jsdom with three layout stubs, kept in a test-support file,
   and set the caret through the editor before typing. The editor is 68 KB
   gzipped beside a builder chunk of 121 KB (K-15).
+- Since 2026-12-29: AL-7 is drafted in three parts and not adopted
+  (section 7.18, D-89). The draft found that a list's numbers need a
+  rule (F-112), that an editor shows an empty line the document
+  cannot hold (F-113), and that the selector rule binds the editor
+  (F-114). Once the unit is adopted, "Passes when" also holds the
+  cases of `RC-FIX-131`, and of `RC-FIX-132` under AL-7c. The
+  library waits on Q-16, and the sentence on 1 CSS px on a prototype
+  (K-73).
 
 **G-11. The renderer's PDF library (F-12). Declined 2026-12-27 (Q-6).**
 
@@ -4022,6 +4075,21 @@ D-13 settle the version and the marks.**
   samples colored both ways. Two other options stood beside it: Shiki
   under the line bound, and leaving code uncolored. What follows is
   D-81.
+
+- **Q-16. Is the editor library of WS-10 authorized?** Raised by the
+  draft of AL-7 on 2026-12-29. G-10 builds the editor on ProseMirror:
+  nine packages and their three dependencies, all MIT, each with its
+  license file and none with an install script, 220,875 bytes minified
+  and 67,876 gzipped beside a builder chunk of 121 KB (WS-0, items 6
+  and 8; K-15). D-79 left it unauthorized until it is asked for. The
+  draft of AL-7 names no library, so adopting the unit does not answer
+  this. Two forms. Authorized: WS-10 adds the packages to the web
+  client. Not authorized: WS-10 is not built as planned; an editor of
+  the builder's own on an editable element is not sized, and the plan
+  does not recommend one.
+  Recommended: authorize it, after a prototype in scratch space has
+  tried the cases of K-73, so that the authorization and the adoption
+  of AL-7b rest on a drawing that was seen. WS-10 waits on the answer.
 
 ### 6.1 Settled by recommendation
 
@@ -4688,6 +4756,35 @@ changes it.
   capture. They are new files, and no golden was replaced (section
   12).
 
+- **D-89.** The draft of AL-7 (section 7.18), 2026-12-29, makes these
+  choices. Each is the maintainer's to change at adoption.
+  - No typed form is kept, and `- ` starts no list (G-10's criterion).
+    Not chosen: a list from `- ` or from a number typed at a line
+    start.
+  - Forms come from commands, one for each form of Tables 7-F1 to
+    7-F1h. A command keeps every character of the `text` it works on
+    other than a line end, and joins no two lines, items or segments.
+    The draft promises nothing more of line ends (F-113).
+  - Editing leaves what the analyst did not change, and a block that
+    is opened and left changes nothing.
+  - Paste: characters from outside, forms from the builder's own copy.
+    Not chosen: reading formatting that was made elsewhere.
+  - The builder numbers a list when its items change and at no other
+    time, and a list keeps its start. A start has at most 14 digits,
+    the most that cannot number a list out of a `marker` (F-112).
+    AL-7c, the analyst's own start, is a part of its own.
+  - Design: nine text tools by name, their `selected` state under
+    §12.1's toggle rule, a Language menu and the Color menu, focus
+    that returns to the text, and one change for Undo each. The
+    sentence on 1 CSS px is G-10's criterion, written as a requirement
+    and not yet proved (K-73).
+  - Not drafted: a chord, what Tab and Ctrl/Cmd+Z do in the text, a
+    row of §8.5, and a criterion row of Design.
+  - The Core 04 clause goes with AL-7a and has no choice of its own.
+  - The plan's unit table had AL-7 as Design §13.2 alone. The draft
+    also changes Composition, where the typed forms are adopted, and
+    Core 04, which restates them.
+
 ## 7. Specification units
 
 Five units are adopted and applied: AL-2, AL-3, AL-4, AL-8 and AL-10.
@@ -4706,10 +4803,10 @@ and applied the same day (section 7.10).
 | AL-3 | Composition NLSpec, Core 04, Design §13.2 | Table 9-A's `icon` row becomes two rows with their real grounds; a new REQ-RC-119 holds the deck icon list and the rule that its glyphs ship with the hosts; Core 04 REQ-04-046d, AC-681 and AC-684 stop refusing a listed icon; the shape tool offers icons. A Composition minor and a Design minor. | None | G-6 | Adopted 2026-12-26 as Composition 2.8.0, Core 04, Design 0.19.0; section 7.3 |
 | AL-4 | Design §13.2 | The diagram text field shows line numbers, marks a known line in place and may offer suggestions. §12.1 needs no row. A Design minor. | None | G-7 | Adopted 2026-12-26 as Design 0.19.0; section 7.4 |
 | AL-5 | Composition NLSpec, Core 04, `docs/domain.md` | AL-5a: the deck document becomes `cartulary.report_composition.v3`; Table 7-F1 holds `content`, with eight new tables for its nodes and inline items; REQ-RC-100 and REQ-RC-102 state how stored content is drawn; a new REQ-RC-109 keeps the typed forms for the builder's text field; REQ-RC-037, REQ-RC-105, Table 4-C, Table 13-A and Table 16-A gain a sentence or a row. AL-5b: one sentence of Core 04 REQ-04-046d and one clause of AC-680. AL-5c: one glossary cell. A Composition minor under a pre-release cutover, not the major this row first named (F-73). | Q-1 and Q-2, answered 2026-12-28 | G-8 | Adopted 2026-12-28 as drafted (section 7.14); on `main` as Report Composition 2.11.0, commit `c21a987b4` |
-| AL-6 | Composition NLSpec §§1, 4, 7, 8 and 16; Design §13.2 (part AL-6b) | A code block's language, the closed list, the rule that token colors carry no meaning, and the bound on the work of coloring. | AL-5 | G-9 | Adopted 2026-12-29 in parts AL-6a and AL-6b, two sentences corrected (D-82): Report Composition 2.12.0 and Design 0.25.1. Applied in the main checkout, not committed. AL-6c is not adopted (D-81); section 7.17 |
-| AL-7 | Design §13.2 | Text tools in the ribbon, their keyboard paths, and in-place editing that shows the text as it prints. | AL-5 | G-10 | Waiting |
+| AL-6 | Composition NLSpec §§1, 4, 7, 8 and 16; Design §13.2 (part AL-6b) | A code block's language, the closed list, the rule that token colors carry no meaning, and the bound on the work of coloring. | AL-5 | G-9 | Adopted 2026-12-29 in parts AL-6a and AL-6b, two sentences corrected (D-82): Report Composition 2.12.0 and Design 0.25.1. Committed on `main` as `e6ffef900`. AL-6c is not adopted (D-81); section 7.17 |
+| AL-7 | Composition NLSpec §§1, 8 and 16; Core 04 REQ-04-046d; Design §13.2 (parts AL-7b and AL-7c) | A typed character stays a character and the builder's commands give text its forms; the text tools in the ribbon and in-place editing that shows the text as it prints; the number a list starts from. | AL-5 | G-10 | Drafted 2026-12-29 in parts AL-7a, AL-7b and AL-7c, not adopted (D-89); section 7.18 |
 | AL-8 | Composition NLSpec | REQ-RC-110 gains three types (the plan's fishbone is Mermaid's `ishikawa`); Table 9-A gains their bounds; REQ-RC-112 gains the Sankey's link color; Table 16-A gains a scenario. Offered beside AL-2. A minor version. | None | G-12 | Adopted 2026-12-26 as Composition 2.9.0; section 7.5 |
-| AL-9 | Composition NLSpec, Design §13.2 | The text tree gains a table, with its bounds in Table 13-A; the ribbon gains the table actions and the keys that move between cells. Offered beside AL-5. | AL-5 | G-13 | Waiting |
+| AL-9 | Composition NLSpec, Design §13.2 | The text tree gains a table, with its bounds in Table 13-A; the ribbon gains the table actions and the keys that move between cells. | AL-7 adopted | G-13 | Not drafted. It was to be offered beside AL-5 (D-10) and was not. Section 8.3, step 6, lists what the draft settles |
 | AL-10 | Design §13.2 | The changed-record paragraph gains a comparison in the block's controls, and the conflict sentence a list of what differs, both with marked words. A Design minor. | None | G-14 | Adopted 2026-12-26 as Design 0.19.0; section 7.6 |
 | AL-11 | Testing Harness NLSpec | TH-HARNESS-REQ-884's sentence on the image's inputs gains the license texts of the Go binaries, with a paragraph on how the producer stages them; TH-HARNESS-AC-226 gains their cases. | None | G-4 | Adopted 2026-12-27; section 7.10 |
 | AL-12 | Composition NLSpec | A new REQ-RC-108: a character with the Unicode property `Variation_Selector` is stored and not drawn, in slide text and in the text handed to Mermaid; Table 16-A gains a scenario. A minor version. | None | G-3 | Adopted as drafted and applied 2026-12-27; section 7.12 |
@@ -7182,12 +7279,370 @@ Proposed:
   contrast figures by the WCAG formula. Nothing in the project
   changed, and no dependency was added.
 
+### 7.18 AL-7, text typed as characters and formed by commands (G-10)
+
+Drafted on 2026-12-29, at the maintainer's word ("Continue the plan",
+to steps that ended with this draft), after WS-9 reached `main`.
+Nothing here is adopted, and no specification file changed. `After`
+quotes the unchanged text a new passage follows, `Now` the text a
+passage replaces, and `Proposed` the unit's own words.
+
+Why adopted text changes. Composition REQ-RC-109 has a text field that
+"shows a text block's content as text" and reads forms out of what is
+typed there: `**bold**`, a line that starts with `- `, a badge written
+as `:badge[label]{.color}`. G-10 edits a text block as it is drawn,
+with no field of source text, and its criterion is that a typed
+character stays that character. The two cannot both hold. Core 04
+REQ-04-046d restates the typed forms in one clause. Design §13.2 has
+the text edited in place and says nothing of the tools that would give
+it its forms (F-10).
+
+Version class, the draft's reading and the maintainer's to confirm at
+adoption: a Composition minor, the next after the version the file
+holds at adoption, `2.13.0` as it stands. It changes no member, route
+or error code, and the deck document is the one WS-8 and WS-9 store,
+so no cutover follows and every stored deck stays valid. Design takes
+a minor version for a new contract paragraph, on the version it holds
+at adoption. Core 04 carries no version and no date marks.
+
+The unit has three parts. AL-7a is Report Composition with one clause
+of Core 04, and stands alone. AL-7b is one new paragraph of Design
+§13.2; it is offered only with AL-7a. AL-7c lets the analyst set the
+number a list starts from; it is offered only with AL-7a, and its
+Design sentence only if AL-7b is adopted too.
+
+#### AL-7a, Report Composition and one clause of Core 04
+
+In §1, one new sentence after the sentence of version 2.12.0. After:
+
+> whose code block lacks the member is not a supported input, and nothing
+> converts one, because no deployment holds a deck. It changes no route or
+> error code.
+
+Proposed:
+
+> Version 2.13.0 ends the forms that the builder's text field read from
+> typing (REQ-RC-109): a character typed or pasted into a text block is stored
+> as that character, and the builder's commands give text its forms. It changes
+> no member, route or error code.
+
+The front matter's `document_version` becomes the next minor, `2.13.0`
+as the file stands; the apply script reads the number from the file.
+
+In §8, REQ-RC-109, the whole requirement. Now:
+
+> **REQ-RC-109**
+> The builder's text field shows a text block's content as text and reads what
+> the analyst types there into content: paragraphs separated by an empty line,
+> `**bold**`, `*italic*`, `` `inline code` ``, a code block between lines of
+> three backticks, whose opening line also holds the block's `language` when it
+> has one, as a name of Table 4-C's `code_language` directly after the
+> backticks, a bulleted list of lines that start with `- `, a numbered
+> list of lines that start with a number of at most 15 digits, `.` and a space,
+> and line breaks inside a paragraph. `:badge[label]{.color}` reads as a badge
+> and `:swatch[words]{.color}` as a swatch, and a line made only of
+> `:seg[words]{.color}` items, separated by spaces, reads as a strip; the
+> bracketed text is 1 to 200 scalar values without `]` or LF. Anything else,
+> an item with an unknown color or a malformed form among it, is read as the
+> characters typed. An edit in the field stores the content read from the
+> field's whole text. These forms belong to that field alone: the server and
+> the slide kit read no form out of a stored character.
+
+Proposed:
+
+> **REQ-RC-109**
+> The builder MUST NOT read a character that the analyst types or pastes into a
+> text block, other than a line end, or a run of such characters, as a form of
+> Tables 7-F1 to 7-F1h. What it stores of them it stores as those characters,
+> in the member they were typed or pasted into: `**`, a backtick, `- ` at the
+> start of a line and `:badge[x]{.red}` stay the characters typed. A line end
+> is stored as LF in a code block; anywhere else it is not stored as a
+> character and ends the line, the paragraph, the list item or the strip
+> segment it stands in. Text copied from a text block of the builder is pasted
+> into a text block with its forms, as far as the place it is pasted into takes
+> them; text copied from anywhere else is pasted as its characters, without the
+> formatting it had there.
+>
+> Forms come from the builder's commands. The builder MUST offer the analyst a
+> command for each: a paragraph, a code block and its `language`, a bulleted
+> list, a numbered list, a strip, the `kind` of a run, a badge, a swatch, and
+> the `color` of a badge, a swatch and a strip segment. A command that gives
+> text a form, changes its form or takes it away MUST keep every character of
+> the `text` members it works on, other than a line end, in order, and MUST NOT
+> join the text of two lines, list items or strip segments. Apart from a list's
+> numbers, below, editing a text block MUST leave every character and every
+> form that the analyst did not change as it was, and a text block that is
+> opened for editing and left without a change MUST NOT change the deck.
+>
+> The builder numbers a numbered list. When the analyst makes one, or adds,
+> removes or moves an item of one, the builder gives each of its items, in
+> order, a `marker` of a number followed by `.`, counting up by one from the
+> list's start. A list made from text that was not in a numbered list starts at
+> 1. Any other list starts at the number that the `marker` of its first item
+> held before the change, when that marker was 1 to 14 digits followed by `.`,
+> and at 1 otherwise. The builder MUST NOT renumber a list in a case this
+> paragraph does not name, so a list that continues another, such as the key of
+> an event map (REQ-RC-143), keeps its numbers while its text is edited.
+>
+> The server and the slide kit read no form out of a stored character.
+
+In §8, REQ-RC-105, one sentence. Now:
+
+> The builder MUST store the
+> record's characters as characters: none is read as a form of REQ-RC-109.
+
+Proposed:
+
+> The builder MUST store the
+> record's characters as characters: none is read as a form of Tables 7-F1 to
+> 7-F1h.
+
+In Table 16-A, one new row after the row of `RC-FIX-130`. After:
+
+> | `RC-FIX-130` | A code block in each language of Table 4-C's `code_language` and one with `null`;
+
+Proposed:
+
+> | `RC-FIX-131` | A text block into which the analyst types and pastes `**a**`, a backtick, `- ` at a line start and `:badge[x]{.red}`; pastes bold text copied outside the builder and bold text copied from a text block; uses each command of REQ-RC-109 on selected text and takes each form away again; adds, removes and moves an item of a numbered list whose first `marker` is `31.`, then edits the text of one item; and opens a text block for editing and leaves it unchanged. | The typed and pasted characters are stored and drawn as those characters. The outside text is stored plain and the builder's copy bold. Each command stores the form it names with every character of the selected text in order, and taking the form away leaves those characters. After each change of its items the list is numbered from 31 in order, and the edit of one item's text changes no `marker`. The unchanged block changes nothing in the deck. |
+
+In Core 04 REQ-04-046d, one clause. Now:
+
+> Report Composition NLSpec 2.0.0 §8
+> defines the content a text block stores, whose text members hold characters
+> only, and the forms the builder's text field reads from typing; a web address in
+> deck text is shown as text, not as a link.
+
+Proposed:
+
+> Report Composition NLSpec 2.0.0 §8
+> defines the content a text block stores, whose text members hold characters
+> only, and has the builder store what is typed or pasted into one as
+> characters and read no form from them; a web address in deck text is shown as
+> text, not as a link.
+
+#### AL-7b, Design §13.2
+
+In §13.2, one new paragraph after the paragraph on the slide theme's contrast and before the paragraph on a diagram block's Mermaid text. After:
+
+> Content the analyst dims (Report Composition REQ-RC-107) is exempt from these ratios; content left undimmed keeps them.
+
+Proposed:
+
+> Design contract. A text block in in-place edit MUST stay drawn as the owner's slide kit draws its content: starting or leaving the edit moves no character that the block draws by more than 1 CSS px. While a text block is in edit, the ribbon shows the text tools: Bold, Italic, Code, Bulleted list, Numbered list, Code block, Strip, Badge, and Swatch. Each is the owner's command for the form it names (Report Composition REQ-RC-109): it gives that form to the selected text, or to the whole of each line the selection touches for a list, a code block, and a strip, and takes the form away from a selection that has it. With nothing selected, Bold, Italic, and Code set the form of the text typed next. A text tool is `selected` under §12.1 while the selection has its form. With the caret in a code block the ribbon also shows the Language menu, which lists the owner's code languages (Report Composition REQ-RC-100a) and offers `No language`; with the caret in a badge, a swatch, or a strip segment, the Color menu sets its color. Moving focus to a text tool or to one of these menus, by pointer or by keyboard, does not end the edit or change its selection. Using a text tool, or choosing from one of these menus, acts on that selection and returns focus to the text. Each use is one change for Undo.
+
+Design takes a minor version for a new contract paragraph, on the
+version it holds at adoption.
+
+#### AL-7c, the number a list starts from
+
+Offered only with AL-7a. In REQ-RC-109 as AL-7a has it, one new sentence after this one. After:
+
+> held before the change, when that marker was 1 to 14 digits followed by `.`,
+> and at 1 otherwise.
+
+Proposed:
+
+> The builder MUST also offer a command that sets a list's start to a
+> whole number of at most 14 digits; it then numbers the list's items from that
+> number.
+
+In Table 16-A as AL-7a has it, one new row after the row of `RC-FIX-131`. After:
+
+> | `RC-FIX-131` | A text block into which the analyst types and pastes `**a**`,
+
+Proposed:
+
+> | `RC-FIX-132` | A numbered list whose start the analyst sets to 7, and to which the analyst then adds an item. | Its items are numbered from 7 in order, before and after the item is added. |
+
+Only if AL-7b is adopted too. In the paragraph as AL-7b has it, one new sentence after this one. After:
+
+> with the caret in a badge, a swatch, or a strip segment, the Color menu sets its color.
+
+Proposed:
+
+> With the caret in a numbered list the ribbon also shows `Start at`, an instance of the Text input/editor family of §12.1 that holds the number the list starts from; Enter in it sets that number (Report Composition REQ-RC-109) and returns focus to the text, and focus in it keeps the edit as focus on a text tool does.
+
+#### What the maintainer should know before adopting
+
+1. No typed form is left. `- ` at a line start no longer starts a
+   list, and `**a**` stays five characters. That is G-10's own
+   criterion, and the reason for it stands: text copied from a log or
+   a record often begins with `- ` or holds `*`. WS-0's trial in jsdom
+   had made a list from a typed `- `; under this draft that is not
+   built. The form not drafted keeps a list from `- ` or a number
+   typed at a line start, as two exceptions named in the first
+   sentence of REQ-RC-109.
+2. The numbers of a list stop being typed. Today the analyst types
+   each number, so a list starts anywhere and its numbers need not
+   follow one another (F-112). Under AL-7a the builder numbers a list
+   in order, and only when its items change. A list keeps the start
+   it has, so the key of an event map that continues in a second
+   block keeps its numbers. Without AL-7c an analyst has no way to
+   make a list that starts above 1, such as one continued from the
+   slide before. With or without it, a list no longer skips or
+   repeats a number.
+3. A `marker` that is not a number is kept until the list's items
+   change, and is then replaced: `a)`, `b)` become `1.`, `2.`. The
+   builder has never made such a marker. One reaches a deck only in a
+   document saved without the builder.
+4. Bold and italic do not combine. A run has one `kind` (Table
+   7-F1g), so Bold on italic text replaces the italic. The unit does
+   not change that. A run with two kinds is a change to the stored
+   document and a unit of its own.
+5. Paste. Text copied outside the builder arrives as characters, and
+   the bold, the lists and the colors it had in a document or on a web
+   page are dropped. Text copied in a text block keeps its forms, so
+   cutting and pasting a formatted paragraph inside a deck works. The
+   builder knows its own copy by the form in which it wrote the
+   clipboard. A page that writes the same form is taken as the
+   builder's, and nothing but forms of §7 can come of it. Not drafted:
+   reading bold, italic and lists out of formatting made elsewhere.
+6. The library is not named and not authorized. WS-10 as planned
+   builds the editor on ProseMirror: nine packages and their three
+   dependencies, 220,875 bytes minified and 67,876 gzipped, all MIT
+   (WS-0, item 6). Q-16 asks for the authorization. Adopting this unit
+   does not give it.
+7. AL-7b's sentence on 1 CSS px is not proved (K-73). No editor has
+   been drawn beside the slide kit's drawing: WS-0 mounted the library
+   in jsdom, which lays nothing out. The cases to try first: an empty
+   paragraph while the caret stands in it, which the document cannot
+   hold (F-113); a badge that hangs in a list item's margin; a badge
+   that turns from round to a tag at its third character; a code
+   block with a language, colored again at each key (K-72); and a
+   variation selector, which REQ-RC-108 has the builder store and not
+   draw, in the editor too (F-114). A prototype in scratch space
+   would settle them before AL-7b is adopted. It needs the library
+   downloaded there, as WS-0 did, and no project file.
+8. Focus. "returns focus to the text" is a rule for the text tools
+   and their two menus alone. Escape keeps its adopted results: in
+   the text it leaves the edit (§8.5, row 12), in an open menu it
+   closes the menu and returns focus to the menu's button (§13.2),
+   and on a text tool with no menu open it does nothing (§8.5, row
+   15).
+9. Keys the draft does not set. It names no chord: Ctrl/Cmd+B and
+   Ctrl/Cmd+I inside the text are WS-10's to bind under Core 03's
+   sentence that an editor keeps "its ordinary keyboard ownership",
+   and Design names none. It does not say what Tab does in the text;
+   today Tab leaves the text box. It does not say what Ctrl/Cmd+Z does
+   inside the text; today that key is the text box's own, and the
+   header's Undo is the deck's. "Each use is one change for Undo"
+   speaks of the header's Undo.
+10. What changes for people and for tests when WS-10 is built: nobody
+    types a form any more, the builder's tests that type one change
+    how they give text its form, and the analyst guide's section on
+    typed forms is rewritten (K-74). Nothing changes when the unit is
+    adopted: until WS-10 the product keeps the text field, and
+    `main`'s product is then behind Composition by this unit.
+11. The Core 04 clause goes with AL-7a and has no choice of its own.
+    Left alone it would keep naming forms that Composition, which
+    ranks above it, no longer has.
+
+#### Notes for the reader of the draft
+
+- What the unit leaves as adopted. REQ-RC-100 to REQ-RC-102: how each
+  form is drawn. REQ-RC-103: titles, notes, captions and labels stay
+  plain text, edited as today. REQ-RC-105, but for its last clause,
+  and REQ-RC-106. REQ-RC-108: a variation selector is stored as typed,
+  which the first paragraph of the new REQ-RC-109 also gives. REQ-RC-142:
+  a command marks nothing, and a tool that does not apply is no notice
+  on content. REQ-RC-143: the key's numbered lines; the unit cites it.
+  Tables 7-F1 to 7-F1h and Table 13-A are unchanged. `RC-FIX-107`,
+  `RC-FIX-128`, `RC-FIX-129` and `RC-FIX-130` stand; none of them
+  types a form. The sentence of version 2.11.0 in §1 names REQ-RC-109
+  as history and stays.
+- An edit that would pass a bound. The builder refuses it today with
+  a message that names the bound (`deckEdits.ts`), which no adopted
+  sentence asks for. The first sentence of the new REQ-RC-109 forbids
+  reading a character as a form and says how a stored character is
+  stored; it does not oblige the builder to store a character that a
+  bound has no room for.
+- Why 14 digits. A `marker` holds at most 16 scalar values (Table
+  7-F1d), so a number in one has at most 15 digits. A text block
+  holds at most 2,000 parts and a list item is one (Table 13-A), so a
+  list has fewer than 2,000 items. A start of at most 14 digits plus
+  1,999 still has at most 15 digits. A list that starts there never
+  numbers itself out of the document's bounds.
+- Why the unit says nothing of line ends beyond "MUST NOT join". A
+  paragraph holds no empty line and a strip no empty segment, while a
+  code block's text holds empty lines and a list holds empty items
+  (F-113). A rule that every line end is kept would fail on the first
+  code block with an empty line that is made a paragraph.
+- Core 04 otherwise stands. AC-680 does not name the text field.
+  AC-693 and its predicate row speak of a text block "in in-place
+  edit", an editor that "is focused" and a caret "at the rendered
+  text end", and fit either editor; its measurement helper reads a
+  text box element and changes with WS-10.
+- Design otherwise stands. The canvas paragraph's sentence that text
+  blocks "MUST be edited in place, with no edit dialog" is what AL-7b
+  builds on. §12.1 already says that an editor on the slide canvas is
+  not an instance of its families, and that a control which switches
+  a property of the selection is a toggle button with `aria-pressed`
+  (D-AC-091). §3.10 gives an icon-only control its accessible name.
+  §8.5 is unchanged. The unit adds no criterion row and no row of
+  §14.2; AL-4 and AL-10 added none. The icons of the text tools need
+  no row of §3.11 under the reading of section 7.7, which is the
+  maintainer's.
+- Composition never cites Design, so AL-7a names no tool, no ribbon
+  and no key. Design cites Composition by requirement, as its other
+  paragraphs do.
+- The domain glossary has no row for the text field or for a text
+  tool, and the unit adds none.
+- The analyst guide describes the product as built and changes with
+  WS-10, not with this unit.
+
+#### Checks made, each run before its line was written
+
+- Read whole: the saved drafting rules; Composition §8, REQ-RC-007,
+  REQ-RC-010, REQ-RC-019b, REQ-RC-142, REQ-RC-143, REQ-RC-150 with
+  Table 13-A, and Tables 7-F1 to 7-F1h; Core 04 REQ-04-046d and
+  AC-680; Design §13.2, §12.6 and the table of §8.5. Read in part:
+  Composition §1's version sentences and Tables 16-A and 16-B; Core
+  04's AC-693 and its predicate row; Design §12.1 and §12.2, for the
+  toggle rule and the rows of the `selected` and `disabled` variants;
+  Core 03, for the sentence on an editor's keys and the chords it
+  names.
+- A script parsed this section: 6 `After`, 3 `Now` and 9 `Proposed`
+  blocks. Each of the six quotes of adopted text occurs once, white
+  space normalized, in the text committed on `main` and once in the
+  main checkout's working copy of the same file: four in Composition,
+  one in Core 04 and one in Design. Each of AL-7c's three `After`
+  quotes occurs once in the unit's own proposed words. No proposed
+  block stands in a specification file.
+- `RC-FIX-131` and `RC-FIX-132` are unused in every tracked file
+  outside this tracker, and in the main checkout's working copies of
+  the three documents.
+- The nine proposed blocks hold none of Design §2.1's patterns, no
+  lowercase `may`, `should` or `can`, and no `MAY`.
+- Restatements: 46 documents under `docs` were searched, white space
+  normalized, for eleven patterns; the handoffs, the archive, the
+  refactor digest and Appendix J were left out. Outside Composition,
+  the builder's text field and its typed forms stand in the one clause
+  of Core 04 that AL-7a changes, and the analyst guide describes them.
+  "edited in place" stands twice in Design §13.2, for text and for a
+  label's words, and once in the Reference Pack NLSpec, of a source
+  profile.
+- Composition holds the word "caret" nowhere and "selection" only of
+  Timeline events, so AL-7a speaks of the member a character is typed
+  into and of selected text.
+- Read in the code on `main`: the builder writes a numbered item's
+  `marker` in two places, the typed form and the event map's key, and
+  each writes digits followed by `.`; the text box has no handler for
+  Tab; the deck's key handler leaves Ctrl/Cmd+Z to a text field; and
+  `deckEdits.ts` refuses a text edit past either bound of Table 13-A.
+- The arithmetic of the 14 digits: 99,999,999,999,999 plus 1,999 is
+  100,000,000,001,998, which has 15 digits.
+- When drafted: Composition is 2.12.0 and Design 0.25.1, each in both
+  copies. Design, Core 04 and Appendix J have other sessions' lines
+  pending in the main checkout; Composition has none.
+- No editor was run for this draft. Nothing in the project changed
+  but this tracker, and no dependency was added or downloaded.
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
 | --- | --- | --- | --- |
 | WS-0 Baseline and pins | All | None | DONE 2026-12-26 at `c113eaef6`; two rows left to WS-10 and WS-V (section 3.3, item 1) |
-| WS-S Specification units | G-3, G-5 to G-10, G-12 to G-14 | The decision each unit waits on | DOING: AL-2, AL-3, AL-4, AL-8 and AL-10 adopted and applied 2026-12-26 (section 7.1), AL-4a after them (section 7.9), and AL-11 on 2026-12-27 (section 7.10); AL-1 waits on Q-3, AL-5 on Q-1 and Q-2, and AL-6, AL-7 and AL-9 on AL-5 |
+| WS-S Specification units | G-3, G-5 to G-10, G-12 to G-14 | The decision each unit waits on | DOING: AL-2, AL-3, AL-4, AL-8 and AL-10 adopted and applied 2026-12-26 (section 7.1), AL-4a after them (section 7.9), and AL-11 on 2026-12-27 (section 7.10); AL-1, AL-5, AL-6 and AL-12 to AL-15 were adopted later, each in the parts its section names (sections 7.11 to 7.17); AL-7 is drafted (section 7.18); AL-9 is not drafted |
 | WS-1 Diagram colors | G-1 | WS-0 | DONE 2026-12-26, commit `0fba5600a` on `rb-authoring-ws1-diagram-colors`, on `main` since the merge `0ce536b91`; its goldens were refreshed by WS-2 (K-18) |
 | WS-2 Ribbon icons | G-2 | WS-0 | DONE 2026-12-26, commit `eb6a79c08` on `rb-authoring-ws2-ribbon-icons` above WS-1's commit, on `main` since the merge `0ce536b91`; nine goldens refreshed |
 | WS-3 Symbols font | G-3 | WS-0, Q-3, Q-10, Q-11 and AL-1b, all met on 2026-12-27; AL-1a and AL-12, adopted 2026-12-27 | DONE 2026-12-27, on `main` since the fast-forward of that day: commit `6f2cee4e3` on `rb-authoring-ws3-symbols-font`, above `a95e59b84` (G-3, section 12) |
@@ -7196,11 +7651,11 @@ Proposed:
 | WS-6 Diagram icons | G-6 | WS-1, WS-4, AL-3 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `baf9fa7de` on `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b` |
 | WS-7 Diagram text editor | G-7 | WS-4, AL-4 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `cd4625356` on `rb-authoring-ws7-diagram-text-editor`, above `baf9fa7de` |
 | WS-8 Text form | G-8 | Q-1 and Q-2, answered 2026-12-28; AL-5, adopted 2026-12-28 | DONE 2026-12-28, on `main` since the merge `5efa0f2a4`: commit `8a5920047` on `rb-authoring-ws8-text-form`, above `f2e547249` (G-8, section 12) |
-| WS-9 Colored code | G-9 | WS-4, WS-8, AL-6; Q-15 answered 2026-12-29 (D-81) | DOING: built 2026-12-29 and committed on `rb-authoring-ws9-colored-code` in the worktree, not yet on `main` (section 12). The slide kit's own reader for seven languages and six inks, the `language` member through the kit, the server and the builder's text field, corpus revision 5 and two captures; no dependency (F-111, D-83 to D-88, K-72) |
-| WS-10 Visual text editing | G-10 | WS-2, WS-4, WS-8, AL-7 | TODO |
+| WS-9 Colored code | G-9 | WS-4, WS-8, AL-6; Q-15 answered 2026-12-29 (D-81) | DONE 2026-12-29, on `main` since the merge `46999753b`: commit `5745ab600` on `rb-authoring-ws9-colored-code`, above `5225a880f` (section 12). The slide kit's own reader for seven languages and six inks, the `language` member through the kit, the server and the builder's text field, corpus revision 5 and two captures; no dependency (F-111, D-83 to D-88, K-72) |
+| WS-10 Visual text editing | G-10 | WS-2, WS-4, WS-8; AL-7, drafted 2026-12-29 and not adopted (section 7.18); Q-16 | TODO (section 8.3, steps 2 to 5) |
 | WS-11 Renderer PDF library | G-11 | WS-0, Q-6 | NOT PLANNED: Q-6 answered 2026-12-27, the renderer stays on `pdf-lib` 1.17.1 |
 | WS-12 Further diagram types | G-12 | WS-1, WS-5, AL-8 | DONE 2026-12-27, commit `ecfbc60d2` on `rb-authoring-ws12-diagram-types` above WS-5's commit, on `main` since the merge `0ce536b91` |
-| WS-13 Tables in slide text | G-13 | WS-8, WS-10, AL-9 | TODO |
+| WS-13 Tables in slide text | G-13 | WS-8, WS-10; AL-9, not drafted; the tables package, not authorized | TODO (section 8.3, steps 6 to 8) |
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
 | WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | DONE 2026-12-28, on `main` since the merge `6a1bcda09`: commit `4cd3a1874` on `rb-authoring-ws16-static-file-answers`, above `6fbf2418a` (G-3, F-79 to F-83, D-63, D-64, section 12) |
@@ -7208,7 +7663,7 @@ Proposed:
 | WS-18 WebSocket answer over HTTP/2 | K-62 | None: Q-14 was answered on 2026-12-28, and no unit is needed (F-97, D-72) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `85050982b` on `rb-authoring-ws17-http2-offer`, above `7e0f6cb07`; `ws.Accept` answers a request that did not arrive over HTTP/1.x with a plain `400`, before the library; a case in the wrapper's registered test proves it over HTTP/2, and the cases beside it open a WebSocket over HTTP/1.1 as before. Owner `platform.ws`, outside the builder (F-98, D-73, K-65, section 12) |
 | WS-19 Package tool staging test | K-67 | None: K-67 was answered on 2026-12-28, and no unit is needed (F-101, D-76) | DONE 2026-12-28, on `main` since the fast-forward of that day: commit `c309dd686` on `rb-authoring-ws19-package-staging-test`. The fixture copy as one exported function with a reads directive, fixed staged names in place of arguments (D-77), and a case in the tool's own test that performs the copy. Proved by the row `package_readiness_contract`, three planted defects and the three smoke rows (F-102). Owner `harness.release`, outside the builder |
 | WS-20 WebSocket wrapper row in `make check` | K-65 | WS-19 committed, met 2026-12-28; no unit by the plan's reading of TH-HARNESS-REQ-066 (F-103) | DONE: built 2026-12-28 in the worktree, committed on 2026-12-29 as `a09138b64` and on `main` since that day: one word in the row's family file and the regenerated render index (D-78, F-105). Owner `platform.ws`, outside the builder |
-| WS-V Closing validation | All | Every workstream above | TODO |
+| WS-V Closing validation | All | Every workstream above | TODO (section 8.3, step 9) |
 
 WS-4 comes before the first workstream that bundles a new package, so each
 library arrives with its notice. Since 2026-12-27 that holds for an npm
@@ -7288,6 +7743,316 @@ diff, the rows outside `make check` that the diff touches, and one
 only after every issue has passed in isolation; WS-3 and WS-4 change the
 image's contents, which is the reason to ask.
 
+### 8.3 Remaining work, for a thread that takes this plan over
+
+Written on 2026-12-29 at the maintainer's word, so that another thread
+can finish the plan. It says what is left, in what order, what each step
+waits on, and where its facts are. It repeats no finding: the sections
+it names hold them. If this section and a later entry of section 12
+disagree, the entry is right and this section is corrected.
+
+#### Where the plan stands
+
+- Done and on `main`: WS-0 to WS-9, WS-12 and WS-14 to WS-20. WS-11 is
+  not planned (Q-6).
+- Left: two units of WS-S (AL-7 and AL-9), WS-10, WS-13 and WS-V.
+- When this section was written `main` stood at `3c93b9580`. Each of
+  the 26 branches named `rb-authoring-*` is an ancestor of it, so no
+  work has to be taken from a branch. `origin/main`, as last fetched,
+  stood at `3b75c0d26`, 18 commits behind. This plan's thread pushed
+  nothing.
+- Adopted text on `main`: Report Composition 2.12.0 and Design 0.25.1.
+  Core 04 carries no version.
+- Libraries the plan added: CodeMirror 6 for the diagram text field
+  (WS-7) and `diff` 9.0.0 (WS-14). Not added and not authorized:
+  ProseMirror (Q-16) and `prosemirror-tables`. Decided against: Shiki
+  (Q-15) and `@cantoo/pdf-lib` (Q-6).
+- The thread that wrote this worked in the worktree
+  `.claude/worktrees/rb-authoring-ws0`. A thread that takes over makes
+  a worktree of its own at `main`'s tip and leaves that one alone. It
+  holds nothing that `main` lacks: this tracker was its one
+  uncommitted file, and is committed with this section (step 1).
+  K-40's leftover folders are in that worktree.
+- The main checkout holds other sessions' uncommitted work: 66 entries
+  when this was written, among them Core 04, Appendix J and the
+  generated render index. This plan edits no source there and runs no
+  Make there but `make lint-markdown`.
+
+#### The order
+
+| Step | Work | Waits on | The maintainer's word |
+| --- | --- | --- | --- |
+| 1 | Done 2026-12-29: this tracker's entries from the draft of AL-7 on are in the commit that holds this section, built on `main`'s tip for a fast-forward of `main`. | Nothing | Given on 2026-12-29 |
+| 2 | K-73: a prototype of the in-place editor beside the slide kit's drawing, in scratch space. | Nothing. It fetches ProseMirror to scratch, as WS-0 fetched the candidates, and changes no project file. | To start |
+| 3 | Q-16: is ProseMirror authorized as a dependency of the web client? | Step 2, by the plan's recommendation | The answer |
+| 4 | WS-S: adopt and apply AL-7a, with or without AL-7b and AL-7c (section 7.18). | Step 2 for AL-7b; for every part, its quotes checked again against the files as they stand | Adoption by name, part by part |
+| 5 | WS-10, visual text editing (G-10). | Steps 3 and 4 | To start, to commit and to merge |
+| 6 | WS-S: draft AL-9, the table (G-13). | AL-7 adopted: the table builds on its commands and changes its paste rule | None for a draft |
+| 7 | Authorize `prosemirror-tables`, and adopt AL-9. | Step 6 | Both answers |
+| 8 | WS-13, tables in slide text (G-13). | Steps 5 and 7 | To start, to commit and to merge |
+| 9 | WS-V, closing validation. | Step 8, or the maintainer's word that the plan ends sooner | To run `make check`; whether `make release-check` runs |
+
+AL-7a does not rest on the prototype, so the maintainer can adopt it
+before step 2. Steps 6 to 8 are the last in the order the maintainer
+chose (Q-4, D-79), and the plan can end before them.
+
+#### Step 1, this tracker
+
+Done on 2026-12-29, at the maintainer's word. The entries of section 12
+from the commit of WS-9 on, section 7.18, this section, and the rows and
+lines they changed are one commit of this file, built in the worktree
+on `main`'s tip for a fast-forward of `main`. A thread that reads this
+on `main` has all of it. The next step is step 2, or step 4 for AL-7a
+alone.
+
+#### Step 2, the prototype (K-73)
+
+AL-7b has a block in edit stay drawn as the slide kit draws it, within
+1 CSS px. No editor has been drawn beside the kit's drawing, so the
+sentence is not proved. The prototype draws a text block twice in the
+pinned Chromium, once with the kit and once in the editor on the
+kit's elements and classes, and measures how far each character moves.
+The kit draws text in `packages/slide-kit/src/text.ts`, `slide.ts` and
+`drawn-text.ts`.
+
+Cases, each with its largest movement in CSS px:
+
+- An empty paragraph while the caret stands in it, which the document
+  cannot hold (F-113).
+- A badge and a swatch in a list item's margin, and a badge whose
+  shape changes at its third character.
+- A colored code block typed into (K-72).
+- A character followed by a variation selector, which REQ-RC-108 has
+  stored and not drawn (F-114).
+- A strip, a numbered list that starts above 1, and a block at each
+  text bound of Table 13-A.
+
+It also brings back the names, exact versions and licenses of the
+editor's packages. WS-0 item 6 gives their count and size, nine
+packages and three dependencies, and its scratch project was not kept,
+so the names are not in this tracker. jsdom needs the three stubs of
+WS-0 item 8.
+
+If a case moves by more than 1 CSS px and cannot be made to hold, the
+sentence of AL-7b is redrafted before it is offered again.
+
+#### Step 3, Q-16
+
+Section 6 has the question and its two forms. WS-10 as planned cannot
+start without the authorization. `prosemirror-tables` is a later
+question of its own (step 7).
+
+#### Step 4, AL-7
+
+Section 7.18 holds the draft in three parts, D-89 its choices, and its
+list "What the maintainer should know before adopting" the eleven
+points to put to the maintainer. To apply a part:
+
+- Run the checks of section 7.1 again on the files as they stand
+  (K-20). The script that ran them for the draft was scratch; the list
+  "Checks made" in section 7.18 says what it proved.
+- Read the version numbers from the files: Composition's next minor,
+  and for AL-7b a Design minor, since it adds a contract paragraph.
+- Apply by exact quote in the main checkout, uncommitted, with the
+  Appendix J paragraph and row (section 2). `make lint-markdown` there
+  writes Appendix F's generated rows.
+- Commit this unit's lines only. Core 04 and Appendix J hold other
+  sessions' pending lines. The entries of section 12 on the commits of
+  AL-14, AL-15 and AL-6 say how that was done.
+
+From the adoption of AL-7a until WS-10 is merged, `main`'s product is
+behind Composition by that unit (K-74). The draft sets no chord and
+does not say what Tab and Ctrl/Cmd+Z do in the text (D-89). The
+maintainer may want those settled before WS-10.
+
+#### Step 5, WS-10
+
+Read first: G-10; F-10, F-11 and F-112 to F-114; K-1, K-2, K-15, K-60
+and K-72 to K-74; section 9; the adopted text of AL-7; and the other
+threads' trackers under `docs/handoffs` for work on the builder since
+2026-12-29 (K-60).
+
+Baseline, before a file changes: the owner's rows; the visual rows,
+with the explicit-only ones; and the typing measurement row
+`module.reportcomposition.measurement.report_builder_typing_ack` on a
+quiet host, which WS-0 left to this workstream (section 3.3, item 1).
+
+What changes:
+
+- `editor/SlideEditor.tsx`, which holds the text box of today; a new
+  editor module and a text tools file; `editor/typingAcknowledgement.ts`;
+  the builder's styles; and the slide kit's drawing vocabulary.
+- The typed forms go. `readTyped` and `writeTyped` in
+  `model/slideText.ts` and `setTypedText` in `model/deckEdits.ts` are
+  used by eleven files of the builder: `model/starters.ts`, six test
+  files and a test-support file among them.
+- The tests that type a form, and the analyst guide, which describes
+  the typed forms in its sections 3 and 5 (K-74). A test that typed into the text
+  box keeps asserting the same behavior, through a command or a
+  browser row (section 9).
+- The unit and browser rows, the typing measurement row and its
+  helper, which cannot time a text box taller than the slide (K-72),
+  and the goldens.
+
+What it must hold, beside G-10's "Passes when":
+
+- The cases of `RC-FIX-131`, and of `RC-FIX-132` if AL-7c is adopted.
+- The numbering rule: a list keeps its start, and the key of an event
+  map keeps its numbers while its text is edited (F-112).
+- The selector rule in the editor (F-114), and the empty paragraph as
+  the editor's own state, not stored (F-113).
+- An edit past a bound of Table 13-A is refused, as today.
+- The editor's chunk loads when a text block is first edited, and its
+  size is recorded against WS-0 item 2 (K-15).
+- The library enters with exact versions, the lockfile written by
+  `make frontend-lockfile-update`, its import boundary entry and its
+  notice (sections 2 and 9). The web client's notice follows from what
+  is bundled (WS-4); its browser row holds packages by name (K-28).
+- Test support in `*TestSupport` files, with the three jsdom stubs
+  (K-2), and every new test ID both rendered and read.
+
+It exits as section 8.2 says. "How a workstream was run", below, lists
+its checks.
+
+#### Step 6, AL-9
+
+Not drafted. D-10 had it drafted and offered beside AL-5; that did not
+happen, and K-13's row says what follows. The draft settles:
+
+- The table's shape and its place in the tree of Tables 7-F1 to 7-F1h
+  (D-10): an optional header row, no merged cells, and one line of
+  runs, badges and swatches to a cell.
+- The bounds on rows and columns in Table 13-A, from what a slide can
+  show.
+- How column widths are decided without the browser's table layout,
+  so that the canvas and the PDF agree within 1 px (G-13's trap).
+- The keys (D-11), read against Design §8.5 and the keyboard paragraph
+  of §13.2. AL-7's draft leaves Tab unset in text.
+- The commands. AL-7a has a command for each form and names the
+  forms, so a table adds to that sentence; the ribbon's table actions
+  add to AL-7b's paragraph.
+- Paste. AL-7a pastes text from outside the builder as its characters;
+  G-13 has a range copied from a spreadsheet paste as a table. One of
+  the two changes, and the unit says which.
+- The deck document changes again. The maintainer's answer of
+  2026-12-28 stands for it only while no deck exists outside tests
+  (Q-2): ask again before a document is refused without a conversion.
+  The fixture corpus is `fixtures/report-builder/v5` and gets a new
+  revision, under section 9's rules for a stored form.
+
+`RC-FIX-131` and `RC-FIX-132` are taken by AL-7's draft.
+
+#### Steps 7 and 8, the tables package and WS-13
+
+`prosemirror-tables` 1.8.5, MIT, added 27,449 bytes raw and 8,310
+gzipped to the editor in WS-0 (item 14). Its authorization is a new
+question; the registry's version is read again when it is asked. G-13
+holds WS-13's remediation, areas and "Passes when". It follows WS-10 in
+every order, since the editor edits the table.
+
+#### Step 9, WS-V
+
+Section 8.2 defines it: the affected rows over the diff, the rows
+outside `make check` that the diff reaches, and one `make check`.
+
+- Each workstream so far ran its own affected rows and the rows
+  outside the check set, on its own tree and again on its merge
+  (section 12). The plan ran `make check` as a whole once, on the
+  merged stack of 2026-12-27 (2,098 rows), and not since.
+- WS-V therefore runs one `make check` on `main`'s tip in a worktree
+  once the last workstream is merged, with the rows outside it that
+  WS-10 and WS-13 reach.
+- WS-0 left Recovery's browser row that reopens a deck to WS-V. A
+  Recovery browser row that seeds a deck has run since (K-61, and
+  among WS-9's rows). WS-V confirms it is the same row, or runs both.
+- `make release-check` runs only at the maintainer's word. The reasons
+  to ask: WS-3, WS-4 and the pin move of Q-9 changed what the image
+  holds; WS-16 and WS-17 changed how the server answers; and K-57
+  waits on it. The plan's one whole release check ran on 2026-12-27
+  beside two other sessions' runs: one smoke passed, and two reached
+  their time limit and passed alone afterwards. The three smoke rows
+  passed on 2026-12-28 on K-66's tree.
+
+#### Beside the order
+
+Small pieces that no workstream holds. Each is a step of its own, at
+the maintainer's word:
+
+- K-69: a unit test of the builder waits one timer tick for a digest,
+  at lines 1578 and 1648 of `deck/OpenDeck.test.tsx`. It should wait
+  for the block.
+- K-68: a task surface target names the package tool's inputs without
+  the contract deck. Not examined; adding the file is a catalog edit.
+- K-71: the texts of the diagram types are not checked against the
+  fills under them for the contrast sentence of AL-6b.
+- K-72 goes with WS-10, and K-57 with a release check.
+
+Waiting on the maintainer, outside the steps: the legal reading of
+`elkjs` (Q-5, K-9); the review of the threat model for HTTP/2 (K-64);
+the release license report (K-16), the renderer row's cache key (K-30)
+and the image's base (K-39), each harness or release work outside
+this plan; the leftover folders of K-40; and K-55, which matters only
+if a released build already serves the builder.
+
+#### How a workstream was run
+
+- One step at a time, each at the maintainer's word. A choice is put
+  to the maintainer as a question with its options, the facts each
+  rests on and a recommendation, and the answer is recorded with its
+  words.
+- A branch `rb-authoring-ws<n>-<name>` in the worktree, cut at
+  `main`'s tip. No source edit while a run is in flight there.
+- Checks, as the entry on WS-9 in section 12 has them: `make generate`
+  and `make format`; `make lint` for the kinds the change touches;
+  `make source-check` for schema, generated and catalog;
+  `make frontend-fallow-static`; `make test-slice AFFECTED=check` over
+  the changed paths; `make test-slice OWNER=module.reportcomposition`;
+  the rows outside the check set that `make test-affected TARGET=ci`
+  names, run by owner; and for a change of drawing,
+  `make browser-e2e SUITE=visual` before and after, with a golden
+  refreshed under the maintenance guide and its refresh recorded.
+- Each new test is proved by a mutant that is planted, seen to fail
+  it, and removed, with the file then compared with its copy.
+- The tracker's entry is written before the commit and says what was
+  not done and not run. The commit, the merge and each move of `main`
+  wait for the maintainer's word. Nothing is pushed.
+
+#### Landing on `main`
+
+A commit reaches `main` by fast-forward from the worktree, never by a
+build or an edit in the main checkout. A branch that is behind `main`
+is merged at `main`'s tip in the worktree first. When the generated
+render index conflicts, `make generate` on the merged tree writes it,
+and the checks run again there.
+
+The fast-forward runs under the harness's workspace lock, and only
+when all of these hold:
+
+- The worktree is at the commit and holds no other pending file.
+- The main checkout is on `main`, at the commit the new one was built
+  on, with nothing staged and no Make, Go, git or harness process at
+  work in it.
+- No path of the commit is pending in the main checkout. The one
+  exception is the generated render index: its pending copy is kept as
+  the commit's copy with the pending input hashes carried over and the
+  digest computed again, and only when the pending copy differs from
+  the committed one in input hashes and the digest alone.
+- No path the commit adds exists there already.
+
+Read back and recorded afterwards: the tree of `main`'s tip is the
+tested tree; the status listing is the same before and after; the
+patch id of the other pending changes is the same; the other modified
+files are byte for byte as they were; and each landed file is the
+commit's. The other sessions that work in the main checkout are then
+told of the move.
+
+#### Numbers
+
+Last used: F-114, D-89, K-74, Q-16, AL-15 for an adopted unit and
+WS-20. AL-7 is a draft, and AL-9 is the table's unit. `RC-FIX-131`
+and `RC-FIX-132` are named by AL-7's draft and are in no specification
+file yet.
+
 ## 9. Execution rules
 
 - A library enters the tree only inside the workstream that uses it, with
@@ -7344,11 +8109,11 @@ image's contents, which is the reason to ask.
 | K-10. A Mermaid upgrade renames a chart chunk. | The frame build fails. | The build already fails closed on a missing chunk name, and since WS-5 on a missing grammar name. |
 | K-11. The fork reads or writes a PDF differently. | The server's reader refuses an export, a pinned digest moves, or an added option weakens a check. | Closed 2026-12-27: Q-6 declined the move. WS-0 item 11 found one byte of difference, the server's reader admitting the fork's output, and no pinned digest. G-11's criteria hold the options and the server's admission. |
 | K-12. The Sankey draws only with gradients. | It needs an SVG allowance or is left out. | WS-0 item 12 found three link colors that draw without one; the profile sets one. |
-| K-13. The table is adopted after the tree. | The document contract changes twice. | AL-9 is drafted and offered beside AL-5 (D-10). |
+| K-13. The table is adopted after the tree. | The document contract changes twice. | Happened. AL-5 was adopted on 2026-12-28 without AL-9, and the maintainer chose the order code, editor, tables (Q-4, D-79). The deck document changed with the tree (AL-5) and with a code block's language (AL-6), and changes again with the table. Each change is a cutover without a conversion while no deck exists outside tests (Q-2). Section 8.3, step 6, has what AL-9 asks again. Open until AL-9 is adopted. |
 | K-14. A notice tool does not fit the build. | The plugin fails under Rolldown, a tool needs the network, or the plugin's eight dependencies are more than the build should take for one file. | WS-0 item 13: `go-licenses` meets D-14's rule once pinned. The plugin cannot for the diagram frame (F-17), so a script serves the browser half. |
 | K-15. The builder's chunk triples. | The three libraries are 258 KB gzipped beside a 121 KB chunk, so the builder opens more slowly for every deck. | Settled for WS-7 (D-31): the diagram text field and its library are a chunk of their own that loads beside the builder's, and the builder's own load grew by 1,958 bytes gzipped (G-7's sizes). Still recommended for the other two: the visual editor loads when a text block is first edited and the highlighter when a deck first draws a code block with a language. WS-9 and WS-10 record their chunks' sizes against WS-0 item 2. |
 | K-16. The release license report names no npm package (F-16). | G-4 has nothing to compare the browser half with, and a release reviewer reads an inventory without any npm package. | WS-4 compares with the lockfile and each package's own license field. The producer's repair is harness work outside this plan and waits on the maintainer. |
-| K-17. Characters outside the deck fonts still differ. | After G-3 the canvas can show a symbol that the PDF prints as a box: twelve of the symbols tried, and any other character no deck font holds. | Planned in WS-3 since Q-10 was answered on 2026-12-27: a closing face draws the box on the canvas too (F-56, G-3). Open until WS-3 shows it in the builder. |
+| K-17. Characters outside the deck fonts still differ. | After G-3 the canvas can show a symbol that the PDF prints as a box: twelve of the symbols tried, and any other character no deck font holds. | Planned in WS-3 since Q-10 was answered on 2026-12-27: a closing face draws the box on the canvas too (F-56, G-3). Closed 2026-12-27 by WS-3: a character no deck font holds is drawn from the closing face on the builder page, in a flowchart label drawn by the frame, and in the PDF (G-3's result). |
 | K-18. The visual rows cannot see a diagram's colors change. | WS-1 changed eight builder captures and every visual row still passed, so the committed goldens show the old colors, and a later color regression would pass too. | The slide kit drawing test holds the exact colors. The next change that fails those captures' comparison refreshes them, and its reviewer should expect the grey boxes. WS-2 was that change: on 2026-12-26 its refresh replaced all eight on its branch, and `main` keeps the old ones until that branch is merged. The rule stays for later color changes. |
 | K-19. The ribbon has no spare width at the base size. | Before WS-2 a selected block left 23 pixels of the ribbon's row free at 1280 x 720. With icons, every editing state but the image's takes one more row at that size, and a row draws a height-bound slide about 6 percent smaller (G-2). G-5, G-6 and G-10 add ribbon tools. | A workstream that adds a ribbon control measures the ribbon's height and the slide's drawn size at the four supported sizes, before and after, as G-2's result does, and puts any further row to the maintainer before it refreshes a golden. |
 | K-20. A drafted unit goes stale before it is adopted. | Another session is editing Design and Appendix J in the main checkout, and Composition is open to the same. A replacement made from a stale quote fails to apply or lands in the wrong words. | Each unit quotes the adopted words it replaces. The script that matched the quotes is rerun against the files as they stand before a unit is applied, and a unit whose quote no longer occurs once is redrafted (section 7.1). |
@@ -7402,8 +8167,10 @@ image's contents, which is the reason to ask.
 | K-68. A task surface target names the package tool's inputs without the contract deck (F-102). | `credential-capacity-assessment` in `tools/task_surface_owner.json` lists the tool, the render probe and the Reporting vector as backing scripts. What the missing deck costs was not examined. | Open: not examined. Adding the file is a catalog edit. |
 | K-69. A report builder unit test waits one timer tick for a digest (F-104). | The Incident panel's insertion case in `deck/OpenDeck.test.tsx`: when the digest ends after the timer, the row fails with one block where two are expected. It failed once in 150 rows on 2026-12-28, beside two other sessions' runs, and passes alone. A failure of this row in `make check` or `make ci` may be this and not the change under test. | Open: the case should wait for the block and not for a tick, at lines 1578 and 1648. Not changed: a test edit was not among the steps, and the race is read, not forced. |
 | K-70. A hostile line of code holds the builder or an export (F-107). | Under the library's shell grammar one line of 5,000 `<` takes 23.6 s to color, and the 4 MiB document bound leaves room for about 800 such lines in one deck. It can arise only once WS-9 is built, and only with a tokenizer whose work is not bounded by the text's length. | AL-6a's last sentence forbids it. Q-15 decided on 2026-12-29 how that is met: the slide kit's own readers (D-81). A reader can still be written badly, as the prototype's first form of one pattern was (F-109), so WS-9 proves each with the cases of `RC-FIX-130`. Closed 2026-12-29 for the seven languages: the proportion tests hold at the text bound for one character and for one pair repeated, in every language (D-85), and a planted reader that searches the whole text at each token fails them. A language added later needs the same tests. |
-| K-71. A text the slide kit draws on a fill fails the contrast sentence of AL-6b. | Design §13.2 now measures a slide text color against the fill under the text. Checked before adoption: the theme's four inks on the code background, white on the four badge fills, and the pairs the kit's two test files hold. Not checked: every text of every diagram type against the fill under it (F-108). | A finding against a diagram's text, after the fact. | WS-9 measured the six inks and the plain text color on the code background (D-83), and its drawing row keeps each at 4.5:1 or more. The diagram texts need a list of their own, which no workstream holds yet. Open. |
-| K-72. Typing beside a long code block slows, and no row shows it. | AC-693's row types into a short block, and its helper cannot time a text box taller than the slide. The figures of F-111 come from a probe that was removed. | A later change to the drawing or to the reader slows typing in a long block, and no run says so. | The proportion tests bound the reader and the drawing (D-85). A measurement for a long block needs a helper that times a text box of any height. It belongs with WS-10, which changes how text is edited. Open. |
+| K-71. A text the slide kit draws on a fill fails the contrast sentence of AL-6b. | A finding against a diagram's text, after the fact. Design §13.2 now measures a slide text color against the fill under the text. Checked before adoption: the theme's four inks on the code background, white on the four badge fills, and the pairs the kit's two test files hold. Not checked: every text of every diagram type against the fill under it (F-108). | WS-9 measured the six inks and the plain text color on the code background (D-83), and its drawing row keeps each at 4.5:1 or more. The diagram texts need a list of their own, which no workstream holds yet. Open. |
+| K-72. Typing beside a long code block slows, and no row shows it. | A later change to the drawing or to the reader slows typing in a long block, and no run says so. AC-693's row types into a short block, and its helper cannot time a text box taller than the slide. The figures of F-111 come from a probe that was removed. | The proportion tests bound the reader and the drawing (D-85). A measurement for a long block needs a helper that times a text box of any height. It belongs with WS-10, which changes how text is edited. Open. |
+| K-73. AL-7b's sentence on 1 CSS px is adopted before an editor has been drawn. | A Design requirement that WS-10 cannot meet for one form, and a second unit to change it. Not tried: an empty paragraph in edit (F-113), a badge in a list item's margin, a badge that changes shape at its third character, a colored code block typed into (K-72), and a variation selector in the editor (F-114). | A prototype of the editor beside the slide kit's drawing, in scratch space, before AL-7b is adopted. It needs the library downloaded there and no project file. Open. |
+| K-74. The typed forms end for everyone when WS-10 is built. | An analyst who types `- ` or `**` gets those characters. The builder's tests that type a form, and the analyst guide's section on typed forms, describe a product that is gone. | WS-10 changes the tests and the guide in its own commit, and the guide says how each form is made. From the adoption of AL-7a until WS-10, `main`'s product keeps the text field and is behind Composition by that unit. Open. |
 
 ## 11. Considered and not planned
 
@@ -9524,15 +10291,14 @@ lockfile holds 1.18.0.
   on the row of SU-23, which adopted the contrast paragraph. Appendix
   F did not change. Of the main checkout's other pending files none
   changed, by one digest over their differences before and after.
-  State. Uncommitted in the main checkout: Report Composition, and
-  this unit's lines of Design and Appendix J, beside other sessions'
-  pending lines in both. This tracker's note is committed with WS-9
-  on its branch. Until both are on `main`, Appendix J's record names
-  a section 7.17 that `main`'s tracker holds as a draft.
-  Not done: nothing is built, so the product does not meet
-  REQ-RC-100a (WS-9); the diagram texts are not checked against their
-  fills (K-71); the adopted text is not committed, and nothing is
-  pushed.
+  State when this entry was written. Uncommitted in the main
+  checkout: Report Composition, and this unit's lines of Design and
+  Appendix J, beside other sessions' pending lines in both. Since
+  then the text is committed on `main` as `e6ffef900`, and WS-9 and
+  this tracker's note reached `main` with the merge `46999753b`; the
+  entries on the commits and on the merge, below, have both.
+  Not done: the diagram texts are not checked against their fills
+  (K-71), and nothing is pushed.
   New here: F-110, D-82, K-71.
   Checked with `make lint-markdown`.
 - **2026-12-29, WS-9 built in the worktree: colored code.**
@@ -9630,16 +10396,171 @@ lockfile holds 1.18.0.
   `full-map.v3.json`, which did not change, so the release smokes are
   not reached and were not run. No file names the old corpus folder
   but D-59's record.
-  Not done. The commit is not on `main`. `main` is at `90e312b81`, two
-  commits above the branch's base: one of documents, and Network Flow
-  WS-7 with 33 paths. Three files of WS-9 meet that commit's at the
-  merge: the browser batch manifest, the render index and the golden
-  manifest. The adopted AL-6 text is still uncommitted in the main
-  checkout. Not run: `make check`, `make ci` and `make release-check`
+  When this entry was committed the commit was not on `main`, which
+  stood at `90e312b81`, two commits above the branch's base: one of
+  documents, and Network Flow WS-7 with 33 paths. Three files of WS-9
+  met that commit's at the merge: the browser batch manifest, the
+  render index and the golden manifest. The merge is the entry after
+  the next. Not run: `make check`, `make ci` and `make release-check`
   as wholes; about 590 browser rows of other owners that only `ci`
   runs, which the change reaches through the web build alone; and 124
   Go, unit and shell rows that only `ci` runs, which it reaches
   through generated files or the web client's source alone. The
   diagram texts are not checked against their fills (K-71).
   New here: F-111, D-83 to D-88, K-72.
+  Checked with `make lint-markdown`.
+- **2026-12-29, WS-9 committed on its branch, and the adopted AL-6
+  text committed on `main`.** At the maintainer's word ("Continue the
+  plan", to steps that named both commits, the merge and the draft of
+  AL-7).
+  WS-9 is commit `5745ab600` on `rb-authoring-ws9-colored-code`, above
+  `5225a880f`: 79 paths, with the entry above in it.
+  The adopted text of AL-6 is commit `e6ffef900`, built in the
+  worktree above `90e312b81` and brought to `main` by fast-forward:
+  Report Composition, Design and Appendix J, each as the committed
+  text plus this unit's lines only. The main checkout's working files
+  were not written, and other sessions' adopted lines stay pending in
+  its Design and Appendix J.
+  Two things the commit's message says, kept here. Design's version
+  line: the commit set `0.25.1` over a committed `0.19.1`, while the
+  sentences of 0.20.0 to 0.25.0 were other sessions' pending text.
+  The lint's counts: Appendix J's record gives those of the main
+  checkout at adoption, 1647 requirements, 713 criteria and 11713
+  pairs; on the committed tree `make lint-markdown` passes and counts
+  1646, 712 and 11711, as on its parent.
+  Not done then: the merge of WS-9, which is the next entry.
+- **2026-12-29, WS-9 merged into `main`.** At the same word. Merge
+  commit `46999753b`, with parents `4c2218370`, `main`'s tip, and
+  `5745ab600`. It was built in the worktree on the branch
+  `rb-authoring-ws9-merge`, and `main` was then fast-forwarded to it.
+  It brings 79 paths to `main`.
+  Three files changed on both sides. The generated render index was
+  the one conflict; `make generate` on the merged tree wrote it, as
+  `main`'s copy with three input hashes changed and a new digest. Git
+  joined the browser batch manifest and the golden manifest: each is
+  `main`'s copy with the branch's lines, four and eight. Every other
+  file is one side's copy: the branch's 76, and the 40 of `main`'s
+  four commits since the branch point, none of them a Go file, a
+  contract, a lockfile or a pin.
+  The merge was built twice. Its checks ran on a merge above
+  `e6ffef900`. While they ran, the Network Flow drawing thread's
+  commit of six documents reached `main` (`4c2218370`), so the merge
+  was built again on that tip. The two trees differ in those six
+  documents alone, and `make test-affected TARGET=ci` over the six
+  finds no unit that reads one.
+  Checks on the first tree, all passed:
+  - `make generate`; `make lint` for types, frontend,
+    frontend-boundary, go and scripts; `make source-check` for
+    generated, schema and catalog; `make frontend-fallow-static`;
+    `make lint-markdown`.
+  - `make test-slice AFFECTED=check` over the 79 paths: 1,760 rows.
+  - `make test-slice OWNER=module.reportcomposition`: 116 rows.
+  - Outside the check set, the 24 rows of six owners that only `ci`
+    runs and that the paths reach, run by owner.
+  - `make browser-e2e SUITE=visual`: 58 rows.
+  On the second tree: `make generate`, `make source-check
+  CHECK=generated` and `make lint-markdown`. The commit's tree is that
+  tree, taken with `git write-tree` before those runs and compared
+  after the commit.
+  Not run: `make check`, `make ci`, `make release-check`; and the row
+  suites on the second tree, which differs from the first in
+  documents no unit reads.
+  The main checkout held 67 pending entries of other sessions. One of
+  them is the render index, with one input hash of that work, a test
+  family file of the Workbook owner. The landing kept it: the index
+  on disk there is the merge's copy with that hash and a recomputed
+  digest, and the hash equals the pending file's own. A dry run of
+  the guards and of the join came first.
+  The landing script held the harness's workspace lock for the moment
+  of the fast-forward and landed at the first try. Read back
+  afterwards: the tree of `main`'s tip is the tested tree; the status
+  listing there is the same before and after (67 entries); the patch
+  id of the other pending changes is the same; the 63 other modified
+  files are byte for byte as they were; each landed file is the
+  commit's. No Make ran in the main checkout.
+  Three sessions were sent a notice of the move, as information only.
+  With the merge, `main`'s product meets Report Composition 2.12.0 and
+  the contrast sentence of Design §13.2 as AL-6 has them.
+  Open: K-71, K-72; K-68, K-69, K-64, K-55, K-57.
+  Not done: nothing is pushed.
+- **2026-12-29, AL-7 drafted.** At the same word, whose last step was
+  this draft. Section 7.18 holds the unit in three parts: AL-7a,
+  Report Composition's REQ-RC-109 with one clause of Core 04; AL-7b,
+  one new paragraph of Design §13.2; AL-7c, the number a list starts
+  from. Nothing is adopted, and no specification file changed.
+  Read first: the whole of the saved drafting rules; section 7.17 for
+  its form; and the adopted text the checks of section 7.18 list.
+  Found on the way, each before a word was offered: a list's numbers
+  are typed today and adopted text makes lists that start above 1, so
+  the unit says how the builder numbers a list (F-112); a paragraph
+  stores no empty line, so the unit promises less of line ends than
+  first meant, and the sentence on 1 CSS px has a first case to fail
+  on (F-113); and the selector rule binds the editor (F-114).
+  The plan's unit table had AL-7 as Design §13.2 alone. The draft
+  also changes Composition, because REQ-RC-109 is where the typed
+  forms are adopted, and Core 04, which restates them (D-89).
+  Also repaired here: the rows of K-71 and K-72 held four cells in a
+  table of three columns, so a renderer dropped the last cell of
+  each. Each has three cells now, with its sentences in another order
+  and no word changed.
+  Scratch only: the section's text and its check script. No editor
+  was run, and no dependency was added or downloaded.
+  Not done: AL-7 is not adopted or applied; ProseMirror is not
+  authorized (Q-16); the cases of K-73 are not tried.
+  New here: F-112 to F-114, D-89, Q-16, K-73, K-74, section 7.18.
+  This entry, the two above it and the draft were uncommitted in the
+  worktree when written. They are committed with the entry on the
+  remaining work, below.
+  Next, at the maintainer's word: a prototype in scratch space for
+  K-73; the answer to Q-16; the adoption of AL-7 (section 8.3).
+  Checked with `make lint-markdown`.
+- **2026-12-29, the remaining work written down for another thread.**
+  At the maintainer's word ("Update the tracker with all of the
+  remaining work streams left in the plan for another thread to finish
+  the work"). Section 8.3 is new. It holds where the plan stands, the
+  nine steps left in order with what each waits on and which need the
+  maintainer's word, a part for each step, the small pieces no
+  workstream holds, how a workstream was run, how a commit reaches
+  `main`, and the last numbers used. A line at the top of this file
+  points to it.
+  Read for it: G-10 and G-13; sections 6, 8, 9, 10 and 11; the unit
+  table; WS-0's items 1, 6, 8 and 14; the entry on WS-9 for the
+  checks; and the code for the files the section names.
+  Found, and corrected in their rows:
+  - K-17 still read as open. WS-3 closed it on 2026-12-27.
+  - K-13's risk happened: the table is adopted after the tree, and
+    after the code block's language.
+  - AL-9's row said it is offered beside AL-5. It is not drafted.
+  - The rows of WS-10, WS-13 and WS-V name their steps of section 8.3.
+  Found, and recorded in the section:
+  - Each of the 26 branches named `rb-authoring-*` is an ancestor of
+    `main`.
+  - AL-7a's paste rule and G-13's spreadsheet paste disagree, which
+    AL-9 settles.
+  - The names of the editor's nine packages are in no entry of this
+    tracker; the prototype of K-73 records them.
+  - Eleven files of the builder use the three functions of the typed
+    forms.
+  `main` moved while this was written, from `46999753b` to
+  `3c93b9580`: another thread's commit of three documents, Design,
+  Appendix J and its own tracker. The main checkout's Design has no
+  pending line since. The quotes of AL-7's draft were checked again
+  on that tip and in the main checkout's working copies, and each
+  still occurs once.
+  Kept outside the tree: the text of the scripts that land a commit
+  on `main`, in the thread's saved notes, since scratch space does not
+  outlive a thread. Section 8.3 says in words what they guard and
+  prove.
+  Committed the same day at the maintainer's word ("Yes, commit the
+  tracker and fast forward main"): this entry, the three above it,
+  section 7.18 and section 8.3 are one commit of this file alone,
+  built in the worktree on `main`'s tip for a fast-forward of `main`.
+  That is step 1 of section 8.3. A first commit was refused by the
+  landing's guard, with nothing written: while a run held the main
+  checkout's lock, `main` had moved again, to `98b1e4708`, another
+  thread's commit of its own tracker. The commit was built again on
+  `main`'s tip.
+  Not done: no source file changed, no Make ran but
+  `make lint-markdown`, no later step of section 8.3 was started, and
+  nothing is pushed.
   Checked with `make lint-markdown`.
