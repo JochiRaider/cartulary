@@ -421,10 +421,10 @@ func TestDeckImageRefusesHostileFiles_Unit(t *testing.T) {
 // TestWalkthroughCoveredImage_Unit checks the PNG prior to Chromium's PDF
 // encoding, which strips metadata and can embed a picture more than once.
 func TestWalkthroughCoveredImage_Unit(t *testing.T) {
-	const root = "fixtures/report-builder/v4/identity/"
+	const root = "fixtures/report-builder/v5/identity/"
 	read := func(name string) []byte {
 		t.Helper()
-		//cartulary:reads fixtures/report-builder/v4
+		//cartulary:reads fixtures/report-builder/v5
 		data, err := os.ReadFile(checkout.Path(t, root+name))
 		if err != nil {
 			t.Fatal(err)

@@ -4308,6 +4308,34 @@
         "expected_count": 1
       }
     ],
+    "report-builder-code-commands": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
+    ],
+    "report-builder-code-records": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
+    ],
     "report-builder-replaced-file": [
       {
         "id": "account-actor",
@@ -5439,6 +5467,14 @@
     "report-builder-symbols": {
       "capture_id": "visual.capture.0aab358130c988fbd4f8",
       "golden_path": "apps/web/e2e/visual-goldens/report-builder-symbols-linux.png"
+    },
+    "report-builder-code-commands": {
+      "capture_id": "visual.capture.36b1b54bfd3786e465de",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-code-commands-linux.png"
+    },
+    "report-builder-code-records": {
+      "capture_id": "visual.capture.143d1321db88897d2aad",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-code-records-linux.png"
     },
     "report-builder-replaced-file": {
       "capture_id": "visual.capture.5fec6c67c0346642ac66",

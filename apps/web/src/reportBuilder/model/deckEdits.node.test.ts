@@ -532,6 +532,7 @@ describe("block edits", () => {
           {
             kind: "code",
             text: "x".repeat(deckLimits.textCharacters + 1),
+            language: null,
           },
         ]),
       ).kind,

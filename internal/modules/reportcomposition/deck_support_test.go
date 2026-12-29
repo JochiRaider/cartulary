@@ -36,7 +36,7 @@ const testFullDeckJSON = `{
              {"kind": "paragraph", "lines": [
                [{"kind": "bold", "text": "First"}, {"kind": "plain", "text": " step\twith a tab"}],
                [{"kind": "italic", "text": "then"}, {"kind": "code", "text": "*.log"}, {"kind": "swatch", "text": "Compromised", "color": "red"}]]},
-             {"kind": "code", "text": "rule beacon:\n\tevery 60 s"},
+             {"kind": "code", "text": "rule beacon:\n\tevery 60 s", "language": "kql"},
              {"kind": "list", "ordered": true, "items": [
                {"marker": "1.", "content": [{"kind": "badge", "text": "A", "color": "navy"}, {"kind": "plain", "text": "Phishing"}]},
                {"marker": "12.", "content": []}]},

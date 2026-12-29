@@ -53,7 +53,15 @@ Open: no question of section 6. Q-15, which tokenizer colors a code
 block, was answered on 2026-12-29: the slide kit's own readers, and Shiki
 is not added (F-109, D-81). Q-4 was answered on 2026-12-28: colored
 code, then visual text editing, then tables (D-79). Its first unit,
-AL-6, is drafted in three parts and not adopted (section 7.17). Q-13, which WS-15
+AL-6, was adopted on 2026-12-29 in parts AL-6a and AL-6b, with two
+sentences corrected, as Report Composition 2.12.0 and Design 0.25.1
+(D-82, section 7.17). It is applied in the main checkout and not
+committed. WS-9 built it on 2026-12-29 in the worktree, on the branch
+`rb-authoring-ws9-colored-code`: the slide kit reads a code block
+itself, in one pass, and draws each token in one of six inks (G-9,
+F-111, D-83 to D-88, K-72). The build is committed on that branch
+and is not on `main`, so `main`'s product does not meet the unit yet.
+Q-13, which WS-15
 raised, was answered on
 2026-12-28: the server labels every file of the web build with its
 digest, and a browser checks before it uses a kept copy. The Core
@@ -2243,6 +2251,63 @@ gap.
     maintainer with the question. The scratch files do not outlive the
     session; this entry is what remains of them.
 
+- **F-110. Two sentences of the AL-6 draft did not hold.** Class: the
+  recheck before applying, 2026-12-29. Both were corrected and the
+  maintainer adopted the corrected words (D-82).
+  - The draft of REQ-RC-100a said "every character of the block is
+    drawn". REQ-RC-108 stores a variation selector and does not draw
+    it. The adopted sentence says that a colored block draws the
+    characters that the same block with `null` draws, each where that
+    block draws it, and that coloring adds and drops none.
+  - The draft of `RC-FIX-130` asked that coloring 5,000 scalar values
+    take less than three times as long as 2,500. Run on the prototype
+    of F-109, which is proportional by how it is built, the ratio was 3
+    or more on 7 of 3,059 texts with the best of 5 timings and on 1
+    with the best of 25: each timing is a tenth of a millisecond, and
+    the timer's noise decides. A test of that sentence would fail some
+    runs for no fault.
+  - The adopted row compares a text repeated sixteen times with the
+    text once and asks for less than sixty-four times as long.
+    Proportional work gives 16 and quadratic work 256. Two passes over
+    3,087 texts gave at most 28.1 and 22.3, and none at 32 or more.
+  - The draft's own note 7 had read "MUST NOT move or resize a
+    character" as leaving a token's weight and slant free. That still
+    holds only where the weight changes no character's place. WS-9
+    proves that for each weight it uses, by the positions of the
+    characters and not by reasoning about the face.
+- **F-111. Typing beside the largest colored block is far inside the
+  budget, by a probe.** Class: measurement, 2026-12-29, WS-9. G-9
+  asks that typing in a text block that holds a code block of the
+  largest size still meet AC-693's budget: 100 ms at the 95th
+  percentile, from the accepted key to the second painted frame.
+  AC-693's own row types into a short block. It passes on WS-9's
+  tree, at 31.4 ms over 100 keys. Its helper also asks that the text
+  box lie inside the slide's frame, and a text box that holds 4,900
+  characters is taller than the slide, so for such a block the helper
+  never reports a paint.
+  A temporary probe in the new browser test timed the same two marks
+  without that condition: one text block that holds a code block of
+  about 4,900 characters and a paragraph after it, the key `x` typed
+  at the end of the text 60 times after one warm-up, at 1920 by 1080,
+  in the harness's Chromium on this host.
+
+  | Code block | Language | Tokens | p50 ms | p95 ms | Largest ms |
+  | --- | --- | --- | --- | --- | --- |
+  | `a 1` repeated, one line | none | 0 | 29 | 30 | 31 |
+  | The same | `shell` | 1,226 | 24 | 26 | 31 |
+  | `-'` repeated, one line | `shell` | 1,225 | 25 | 27 | 28 |
+  | `"a":1,` repeated, one line | `json` | 1,632 | 28 | 28 | 39 |
+  | `a 1` repeated, one line | `kql` | 1,225 | 25 | 26 | 34 |
+  | A time and `x=1` repeated, one line | `log` | 1,128 | 24 | 25 | 25 |
+  | `a 1` repeated, a line each | none | 0 | 29 | 29 | 29 |
+  | The same | `sql` | 1,225 | 21 | 22 | 24 |
+
+  Coloring adds no time that the probe can see: the blocks with no
+  language are not the faster ones, and every figure is under a third
+  of the budget. The probe was removed and the test file compared
+  byte for byte with its copy. No registered row holds this
+  measurement (K-72).
+
 ## 5. Gap register
 
 **G-1. Diagram colors (F-1). Needs no decision.**
@@ -3319,6 +3384,29 @@ Follows G-8.**
   each language, and Shiki is not added. The rest of this entry
   stands, and "Passes when" gains the cases of `RC-FIX-130` once
   AL-6a is adopted.
+- Since 2026-12-29: AL-6a and AL-6b are adopted (D-82), so "Passes
+  when" also holds the cases of Composition's `RC-FIX-130`: a block in
+  each language and one with `null`, the hostile blocks at the text
+  bound, the sixteen-fold comparison, and the two refused documents.
+- Since 2026-12-29: built by WS-9 and committed on its branch in the
+  worktree (section 12). "Passes when", clause by clause:
+  - A block in each language and one with `null`: the deck of the new
+    browser row and of the two captures, and the kit's samples. The
+    two goldens hold the eight blocks.
+  - Each token color on the code background: 5.16:1 to 7.37:1, and
+    the plain text color 16.03:1 (D-83). The drawing row computes
+    them from the kit's own values.
+  - Canvas and PDF within 1 px: the browser row, for both slides.
+  - Typing: AC-693's row passes at 31.4 ms, and beside a code block
+    of 4,900 characters a probe gives 22 to 30 ms at the 95th
+    percentile (F-111, K-72).
+  - Text nodes only: inside a colored block the drawing row finds
+    text nodes and `span` elements, each with one class of the six
+    and no other attribute.
+  - `RC-FIX-130`: the hostile blocks and the sixteen-fold comparison
+    are the reader's proportion tests and the drawing row (D-85); the
+    two refused documents are cases of the server's document test and
+    of the kit's.
 
 **G-10. Visual text editing (F-10). Needs AL-7. Follows G-8.**
 
@@ -4535,6 +4623,71 @@ changes it.
     Composition (D-5).
   Not chosen: Shiki under a line bound; leaving code uncolored.
 
+- **D-82.** AL-6 is adopted by the maintainer on 2026-12-29, in parts
+  AL-6a and AL-6b, on "Yes continue the plan" to the steps that named
+  it and the answer "Both parts, corrected (Recommended)". Report
+  Composition is 2.12.0 and Design is 0.25.1. Two sentences of AL-6a
+  are the corrected ones of F-110. AL-6c is not adopted (D-81). The
+  version class stands as drafted: a minor under a pre-release
+  cutover, so a v3 document whose code block lacks `language` is
+  refused and nothing converts one. WS-9 builds it.
+- **D-83.** WS-9: a token is one of six kinds, `comment`, `string`,
+  `constant`, `keyword`, `variable` and `command`, and each kind has
+  one ink on the code background `#f0f4f8`: `#606773` (5.16:1),
+  `#166534` (6.45:1), `#8a4b08` (6.15:1), the deck's blue `#1d4f91`
+  (7.37:1), `#6d28d9` (6.43:1) and `#0e6070` (6.49:1). Text of no
+  kind keeps the slide text color (16.03:1). A token differs from
+  plain text in its color and in nothing else: no weight, no slant
+  and no fill. So no character can move (REQ-RC-100a), and the
+  drawing row still proves it by the box of every character. No ink
+  is the deck's red, which marks emphasis elsewhere on a slide.
+- **D-84.** WS-9: what a reader takes as which kind is the slide
+  kit's to decide (REQ-RC-100a). The samples in
+  `packages/slide-kit/test-support/code-samples.ts` are its record,
+  written by hand and not taken from the reader's output. In short:
+  a number, a time, an address, a flag such as `-h` and a literal
+  such as `true` are constants. A word the language reserves, an
+  operator written as a word and a log level are keywords. A `$name`,
+  a JSON key and, in SPL and in log lines, the name before `=` are
+  variables. The name of a program, a cmdlet or a function that is
+  called is a command.
+- **D-85.** WS-9: one reader serves the seven languages, driven by a
+  table for each, and passes over the text once. Two rules keep its
+  work in proportion to the text: a step that reads ahead takes what
+  it read, and a step that takes nothing reads a bounded number of
+  characters. The proportion tests time sixteen readings of a text at
+  the text bound against one reading of that text sixteen times over,
+  so that a busy host slows both sides alike. They ask that the one
+  reading take less than four times the sixteen, which is
+  `RC-FIX-130`'s sixty-four (F-110). The drawing row asks the same of
+  drawing a block. The reader's test of one character repeated is in
+  a row placed `standard`. Its test of a pair repeated takes 27 s
+  alone and has a row of its own placed `full`.
+- **D-86.** WS-9: in the builder's text field a line of three
+  backticks opens a code block only when nothing follows the
+  backticks, or one of the seven names in lower case with nothing
+  after it (REQ-RC-109). With anything else there the lines stay a
+  paragraph, backticks included. A block in a language outside the
+  list cannot be stored, and a block with `null` would have to drop
+  the typed word or move it into the code. Before WS-9 every word
+  after the backticks had this effect. The analyst guide says so; its
+  first wording, that such a block is drawn in one color, was wrong
+  and was corrected before any commit.
+- **D-87.** WS-9: the shared deck `text-only.v3.json` holds the one
+  code block of any fixture and gains `"language": null`. So the
+  fixture corpus is revision 5 under `fixtures/report-builder/v5`
+  (manifest SHA-256
+  `b10e8db378651df100052b4e9823e172f765e5bbd0f16f462966f370d945f3b2`),
+  and D-59 names revision 4 as that day's record. The open OpenAPI
+  release change set `2.0.0` takes the contract change: the entry for
+  the code block is replaced, and one is added for the list of
+  languages. Both are additive.
+- **D-88.** WS-9: two new captures, `report-builder-code-commands`
+  and `report-builder-code-records`, in one visual row placed
+  `explicit_only`, with the two metadata rules of the symbols
+  capture. They are new files, and no golden was replaced (section
+  12).
+
 ## 7. Specification units
 
 Five units are adopted and applied: AL-2, AL-3, AL-4, AL-8 and AL-10.
@@ -4553,7 +4706,7 @@ and applied the same day (section 7.10).
 | AL-3 | Composition NLSpec, Core 04, Design §13.2 | Table 9-A's `icon` row becomes two rows with their real grounds; a new REQ-RC-119 holds the deck icon list and the rule that its glyphs ship with the hosts; Core 04 REQ-04-046d, AC-681 and AC-684 stop refusing a listed icon; the shape tool offers icons. A Composition minor and a Design minor. | None | G-6 | Adopted 2026-12-26 as Composition 2.8.0, Core 04, Design 0.19.0; section 7.3 |
 | AL-4 | Design §13.2 | The diagram text field shows line numbers, marks a known line in place and may offer suggestions. §12.1 needs no row. A Design minor. | None | G-7 | Adopted 2026-12-26 as Design 0.19.0; section 7.4 |
 | AL-5 | Composition NLSpec, Core 04, `docs/domain.md` | AL-5a: the deck document becomes `cartulary.report_composition.v3`; Table 7-F1 holds `content`, with eight new tables for its nodes and inline items; REQ-RC-100 and REQ-RC-102 state how stored content is drawn; a new REQ-RC-109 keeps the typed forms for the builder's text field; REQ-RC-037, REQ-RC-105, Table 4-C, Table 13-A and Table 16-A gain a sentence or a row. AL-5b: one sentence of Core 04 REQ-04-046d and one clause of AC-680. AL-5c: one glossary cell. A Composition minor under a pre-release cutover, not the major this row first named (F-73). | Q-1 and Q-2, answered 2026-12-28 | G-8 | Adopted 2026-12-28 as drafted (section 7.14); on `main` as Report Composition 2.11.0, commit `c21a987b4` |
-| AL-6 | Composition NLSpec §§1, 4, 7, 8 and 16; Design §13.2 (part AL-6b) | A code block's language, the closed list, the rule that token colors carry no meaning, and the bound on the work of coloring. | AL-5 | G-9 | Drafted 2026-12-28 in three parts (section 7.17); not adopted. AL-6c is not offered since 2026-12-29 (D-81) |
+| AL-6 | Composition NLSpec §§1, 4, 7, 8 and 16; Design §13.2 (part AL-6b) | A code block's language, the closed list, the rule that token colors carry no meaning, and the bound on the work of coloring. | AL-5 | G-9 | Adopted 2026-12-29 in parts AL-6a and AL-6b, two sentences corrected (D-82): Report Composition 2.12.0 and Design 0.25.1. Applied in the main checkout, not committed. AL-6c is not adopted (D-81); section 7.17 |
 | AL-7 | Design §13.2 | Text tools in the ribbon, their keyboard paths, and in-place editing that shows the text as it prints. | AL-5 | G-10 | Waiting |
 | AL-8 | Composition NLSpec | REQ-RC-110 gains three types (the plan's fishbone is Mermaid's `ishikawa`); Table 9-A gains their bounds; REQ-RC-112 gains the Sankey's link color; Table 16-A gains a scenario. Offered beside AL-2. A minor version. | None | G-12 | Adopted 2026-12-26 as Composition 2.9.0; section 7.5 |
 | AL-9 | Composition NLSpec, Design §13.2 | The text tree gains a table, with its bounds in Table 13-A; the ribbon gains the table actions and the keys that move between cells. Offered beside AL-5. | AL-5 | G-13 | Waiting |
@@ -6745,8 +6898,11 @@ Checks made, each run before its line was written:
 
 Drafted on 2026-12-28, at the maintainer's word ("Yes continue the
 plan", to the steps that named this draft), after Q-4 put colored code
-first (D-79). Proposed and not adopted: no specification file holds a
-word of it. `After` quotes the unchanged text a new passage follows,
+first (D-79), and adopted on 2026-12-29 in parts AL-6a and AL-6b as
+Report Composition 2.12.0 and Design 0.25.1, with the two passages
+under "The form adopted on 2026-12-29" in place of the draft's (D-82).
+AL-6c is not adopted (D-81). The rest of this section is the draft as
+it was offered. `After` quotes the unchanged text a new passage follows,
 `Now` the text a passage replaces, and `Proposed` the unit's own words.
 
 Why adopted text changes. Composition Table 7-F1b gives a code block
@@ -6771,6 +6927,34 @@ alone. AL-6b is one sentence of Design §13.2; it can be adopted with
 AL-6a, without it, or not at all. AL-6c is one sentence more in
 AL-6a's requirement; it is offered only with AL-6a, and only if Q-15
 is answered with the library.
+
+#### The form adopted on 2026-12-29
+
+REQ-RC-100a, whose fourth sentence is the corrected one (F-110):
+
+> **REQ-RC-100a**
+> A code block whose `language` is not `null` draws its `text` with each token in
+> the color of its kind, such as a comment, a string, a number or a keyword of
+> that language. The slide kit decides the kinds and their colors. Coloring MUST
+> NOT move, resize, add or drop a character: the block draws the characters that
+> the same block with a `null` `language` draws, each where that block draws it.
+> A color tells a token's kind and nothing else: coloring MUST NOT mark text as
+> wrong, unknown or unsafe, and text the slide kit reads as no kind is drawn as
+> in a block with `null`. Every element, class and color that coloring adds MUST
+> come from the slide kit's own fixed sets, and none from the text. The work to
+> color a block MUST grow no faster than in proportion to the number of its
+> scalar values, so that no text Table 13-A admits holds up the builder or an
+> export.
+
+The last sentence but one of the result cell of `RC-FIX-130`, in place
+of the draft's comparison of 5,000 scalar values with 2,500:
+
+> Coloring one of those texts repeated sixteen times takes less than
+> sixty-four times as long as coloring it once.
+
+The same cell says "with each character where the `null` block draws
+it" where the draft said "every character". Every other passage is
+adopted as the draft below has it.
 
 #### AL-6a, Report Composition
 
@@ -7012,7 +7196,7 @@ Proposed:
 | WS-6 Diagram icons | G-6 | WS-1, WS-4, AL-3 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `baf9fa7de` on `rb-authoring-ws6-diagram-icons`, above `b98cc5a7b` |
 | WS-7 Diagram text editor | G-7 | WS-4, AL-4 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `cd4625356` on `rb-authoring-ws7-diagram-text-editor`, above `baf9fa7de` |
 | WS-8 Text form | G-8 | Q-1 and Q-2, answered 2026-12-28; AL-5, adopted 2026-12-28 | DONE 2026-12-28, on `main` since the merge `5efa0f2a4`: commit `8a5920047` on `rb-authoring-ws8-text-form`, above `f2e547249` (G-8, section 12) |
-| WS-9 Colored code | G-9 | WS-4, WS-8, AL-6; Q-15 answered 2026-12-29 (D-81) | TODO: waits on the adoption of AL-6a. The slide kit's own readers; no dependency to authorize |
+| WS-9 Colored code | G-9 | WS-4, WS-8, AL-6; Q-15 answered 2026-12-29 (D-81) | DOING: built 2026-12-29 and committed on `rb-authoring-ws9-colored-code` in the worktree, not yet on `main` (section 12). The slide kit's own reader for seven languages and six inks, the `language` member through the kit, the server and the builder's text field, corpus revision 5 and two captures; no dependency (F-111, D-83 to D-88, K-72) |
 | WS-10 Visual text editing | G-10 | WS-2, WS-4, WS-8, AL-7 | TODO |
 | WS-11 Renderer PDF library | G-11 | WS-0, Q-6 | NOT PLANNED: Q-6 answered 2026-12-27, the renderer stays on `pdf-lib` 1.17.1 |
 | WS-12 Further diagram types | G-12 | WS-1, WS-5, AL-8 | DONE 2026-12-27, commit `ecfbc60d2` on `rb-authoring-ws12-diagram-types` above WS-5's commit, on `main` since the merge `0ce536b91` |
@@ -7217,7 +7401,9 @@ image's contents, which is the reason to ask.
 | K-67. The package tool's prepare step runs only in the release smokes (F-99, F-100). | A path, a file name or a copy that `prepare` gets wrong passes `make check` and `make ci` and stops every release smoke, as K-66 did. Section 9's rule is a search a person runs. | Answered 2026-12-28 (D-76): the tool's own test performs the copy, in the row every `make ci` runs; no catalog edit is needed (F-101). WS-19 built it the same day: commit `c309dd686`, on `main` by fast-forward (F-102, D-77). Closed for the copy. What stays: the two paths the render probe reads, in Go, meet no test before the smokes; `make check` has no such run, by the maintainer's choice. |
 | K-68. A task surface target names the package tool's inputs without the contract deck (F-102). | `credential-capacity-assessment` in `tools/task_surface_owner.json` lists the tool, the render probe and the Reporting vector as backing scripts. What the missing deck costs was not examined. | Open: not examined. Adding the file is a catalog edit. |
 | K-69. A report builder unit test waits one timer tick for a digest (F-104). | The Incident panel's insertion case in `deck/OpenDeck.test.tsx`: when the digest ends after the timer, the row fails with one block where two are expected. It failed once in 150 rows on 2026-12-28, beside two other sessions' runs, and passes alone. A failure of this row in `make check` or `make ci` may be this and not the change under test. | Open: the case should wait for the block and not for a tick, at lines 1578 and 1648. Not changed: a test edit was not among the steps, and the race is read, not forced. |
-| K-70. A hostile line of code holds the builder or an export (F-107). | Under the library's shell grammar one line of 5,000 `<` takes 23.6 s to color, and the 4 MiB document bound leaves room for about 800 such lines in one deck. It can arise only once WS-9 is built, and only with a tokenizer whose work is not bounded by the text's length. | AL-6a's last sentence forbids it. Q-15 decided on 2026-12-29 how that is met: the slide kit's own readers (D-81). A reader can still be written badly, as the prototype's first form of one pattern was (F-109), so WS-9 proves each with the cases of `RC-FIX-130`. Open until WS-9. |
+| K-70. A hostile line of code holds the builder or an export (F-107). | Under the library's shell grammar one line of 5,000 `<` takes 23.6 s to color, and the 4 MiB document bound leaves room for about 800 such lines in one deck. It can arise only once WS-9 is built, and only with a tokenizer whose work is not bounded by the text's length. | AL-6a's last sentence forbids it. Q-15 decided on 2026-12-29 how that is met: the slide kit's own readers (D-81). A reader can still be written badly, as the prototype's first form of one pattern was (F-109), so WS-9 proves each with the cases of `RC-FIX-130`. Closed 2026-12-29 for the seven languages: the proportion tests hold at the text bound for one character and for one pair repeated, in every language (D-85), and a planted reader that searches the whole text at each token fails them. A language added later needs the same tests. |
+| K-71. A text the slide kit draws on a fill fails the contrast sentence of AL-6b. | Design §13.2 now measures a slide text color against the fill under the text. Checked before adoption: the theme's four inks on the code background, white on the four badge fills, and the pairs the kit's two test files hold. Not checked: every text of every diagram type against the fill under it (F-108). | A finding against a diagram's text, after the fact. | WS-9 measured the six inks and the plain text color on the code background (D-83), and its drawing row keeps each at 4.5:1 or more. The diagram texts need a list of their own, which no workstream holds yet. Open. |
+| K-72. Typing beside a long code block slows, and no row shows it. | AC-693's row types into a short block, and its helper cannot time a text box taller than the slide. The figures of F-111 come from a probe that was removed. | A later change to the drawing or to the reader slows typing in a long block, and no run says so. | The proportion tests bound the reader and the drawing (D-85). A measurement for a long block needs a helper that times a text box of any height. It belongs with WS-10, which changes how text is edited. Open. |
 
 ## 11. Considered and not planned
 
@@ -9302,4 +9488,158 @@ lockfile holds 1.18.0.
   This record is one commit above `ff8219245`, at the maintainer's
   word ("Yes continue the plan", to the steps that named this commit,
   the adoption of AL-6 and WS-9): this one file, Markdown only.
+  Checked with `make lint-markdown`.
+- **2026-12-29, AL-6 adopted in parts AL-6a and AL-6b, corrected.**
+  At the maintainer's word ("Yes continue the plan", to steps that
+  named the commit of the Q-15 record, the adoption of AL-6a with or
+  without AL-6b, and WS-9) and the answer "Both parts, corrected
+  (Recommended)" (D-82).
+  First, the Q-15 record was committed as `b24ff314d` and `main`
+  fast-forwarded to it, on the first try: the status listing of the
+  main checkout was the same before and after (71 entries), and so was
+  the patch id of its pending changes.
+  The recheck. The saved rules for applying a unit were read again,
+  and Composition §8 beside the unit. The draft's script matched each
+  of the seven quotes once, in the committed text and in the main
+  checkout's working copies, where Design had moved from 0.19.1 to
+  0.25.0 under other sessions' pending adoptions. A search of the
+  adopted documents found the slide contrast rule in the one sentence
+  AL-6b replaces and nowhere else. The recheck found F-110: two
+  sentences of AL-6a that did not hold. Both corrected sentences were
+  shown in the question, and the answer adopts them.
+  Applied by a script that takes the unit's words from the scratch
+  file the draft was written from, with the two corrections, and the
+  version numbers from the files. It stages the three new texts,
+  proves each by undoing its changes and comparing with the original,
+  and writes only if the three files still equal the staged originals.
+  In the main checkout: a baseline lint that changed no file (1647
+  requirements, 713 criteria, 11713 pairs, no finding); the write; the
+  lint again, exit 0, with the same counts, which do not count
+  Composition's requirements. Report Composition gains 27 lines:
+  front matter 2.12.0, the version sentence, the rows of Tables 4-C
+  and 7-F1b, REQ-RC-100a, the clause of REQ-RC-109 and `RC-FIX-130`.
+  Design gains 3 and changes 2: front matter 0.25.1, its version
+  sentence and the contrast sentence of §13.2. Appendix J gains the
+  record at the end of §J.1, one ledger row, and a later-records entry
+  on the row of SU-23, which adopted the contrast paragraph. Appendix
+  F did not change. Of the main checkout's other pending files none
+  changed, by one digest over their differences before and after.
+  State. Uncommitted in the main checkout: Report Composition, and
+  this unit's lines of Design and Appendix J, beside other sessions'
+  pending lines in both. This tracker's note is committed with WS-9
+  on its branch. Until both are on `main`, Appendix J's record names
+  a section 7.17 that `main`'s tracker holds as a draft.
+  Not done: nothing is built, so the product does not meet
+  REQ-RC-100a (WS-9); the diagram texts are not checked against their
+  fills (K-71); the adopted text is not committed, and nothing is
+  pushed.
+  New here: F-110, D-82, K-71.
+  Checked with `make lint-markdown`.
+- **2026-12-29, WS-9 built in the worktree: colored code.**
+  At the maintainer's word ("Yes continue the plan", to steps that
+  ended with WS-9), after the adoption above (D-82). Built on the
+  branch `rb-authoring-ws9-colored-code`, cut at `5225a880f`, and
+  committed there in the commit that holds this record, at the
+  maintainer's word of the same day ("Continue the plan", to steps
+  that began with this commit).
+  What was built.
+  The slide kit: `code-readers.ts`, one reader for the seven
+  languages that passes over the text once and hands on tokens of six
+  kinds (D-84, D-85); the `language` member in the kit's document
+  check; the six inks beside the code fill; a code block drawn as
+  text nodes and one `span` for each token, with one rule for each
+  kind in the slide's style sheet (D-83).
+  The server: a code block holds its language. The decoder admits the
+  seven names and `null`, and refuses a missing member and any other
+  value with `composition_schema_invalid`. Nothing converts a document
+  without the member (D-82).
+  The builder: the text field reads and writes the language after the
+  opening backticks (D-86). Nothing else changed there, because the
+  canvas, the strip and Present draw through the kit.
+  The contract: the list of languages and the required member in the
+  OpenAPI source; the contract, the validators and the Go artifacts
+  through `make generate`; two entries of the change set (D-87).
+  Fixtures and rows: corpus revision 5 (D-87). Two unit rows for the
+  reader, one more title in the kit's Chromium drawing row, one
+  browser row and one visual row with two captures (D-88), and cases
+  in the server's document tests, the kit's and the builder's.
+  Documents: the analyst guide gains "Code in a text block", and the
+  slide kit's README and the builder model's name the reader and the
+  language.
+  Proofs, on the tree as it stands.
+  The owner's rows, `make test-slice OWNER=module.reportcomposition`
+  (run `ws9-code-owner1`): 116 rows, all passed, which is every row
+  placed `fast`, `standard` or `full`. The new browser row seeds a
+  deck of eight blocks on two slides. It reads each block's tokens
+  and their computed colors on the canvas and in Present against
+  tokens written by hand, finds each ink and the code fill among the
+  fill colors of the exported PDF, compares both pages with their
+  slides within 1 px, and types a language after the backticks and
+  reads the saved block.
+  The planner's selection for the change,
+  `make test-slice AFFECTED=check` over the 113 changed paths (run
+  `ws9-affected-check1`): 1,760 rows of `check`, all passed. The
+  contract change regenerates the OpenAPI file, the Go artifacts and
+  the validators, which reach 250 of the 409 units of `check`.
+  Rows that only `ci` runs, chosen by what their unit reads: the 16
+  harness rows that read the corpus and the fixture admission row,
+  Recovery's browser row that seeds a deck (K-61's), one Reporting
+  browser row, the OpenAPI assembly row, and four unit rows of
+  Collaboration and the workbook that import the kit. 24 rows of six
+  owners, all passed (runs `ws9-ci-only-1` to `ws9-ci-only-6`).
+  AC-693's measurement row, alone on a quiet host (run
+  `ws9-typing-ack1`): passed, 30.8 ms at the median and 31.4 ms at
+  the 95th percentile over 100 keys. The probe for a long block is
+  F-111.
+  Static: `make generate` and `make format`; `make lint` for types,
+  frontend, frontend-boundary, go, scripts and backend-boundary;
+  `make source-check` for schema, generated and catalog; and
+  `make frontend-fallow-static`. All pass.
+  Mutants, each planted, run against its test and removed, with the
+  file then compared byte for byte with its copy. Nine fail their
+  test: a reader that searches the whole text at each token; a token
+  that ends before the marks drawn with its last character; a kit
+  check that admits another language; a builder field that takes a
+  name in capitals; a server decoder that admits another language; a
+  server decoder that supplies `null` for a missing member; a drawing
+  that drops the text after the last token; every kind in one ink;
+  and a colored block that draws variation selectors. The tenth, a
+  kit reader that takes a missing member as `null`, changes nothing:
+  the kit's object reader refuses a missing member before it.
+  The captures. Baseline `make browser-e2e SUITE=visual` (run
+  `ws9-visual-base1`): 57 rows passed and the new row failed on its
+  two missing files, with no other error. `make
+  browser-e2e-visual-update` (run `ws9-visual-update1`) wrote the two
+  files and their two entries of the golden manifest. The 275 earlier
+  goldens were compared byte for byte with a copy taken before, and
+  none changed. Two ordinary passes followed (runs `ws9-visual-pass1`
+  and `ws9-visual-pass2`): 58 rows passed in each.
+  Refresh record. Trigger: an adopted UI contract changed
+  (REQ-RC-100a), and these are its first captures. Row:
+  `module.reportcomposition.visual.capture_a_code_block_in_each_language_on_the_can_dc30fbac24`.
+  Scenario: `scenario_report_builder_colored_code_capture`. Files:
+  `report-builder-code-commands-linux.png` and
+  `report-builder-code-records-linux.png`. Viewport, zoom, masks,
+  scroll normalization and screenshot scope are those of the symbols
+  capture and did not change. Review: both pictures were read word by
+  word against the tokens the browser row expects, and sent to the
+  maintainer.
+  The sweep for the changed form. One code block is in any fixture,
+  in `text-only.v3.json`. No Go test and no script of another owner
+  builds a code block by hand. The release package tool stages
+  `full-map.v3.json`, which did not change, so the release smokes are
+  not reached and were not run. No file names the old corpus folder
+  but D-59's record.
+  Not done. The commit is not on `main`. `main` is at `90e312b81`, two
+  commits above the branch's base: one of documents, and Network Flow
+  WS-7 with 33 paths. Three files of WS-9 meet that commit's at the
+  merge: the browser batch manifest, the render index and the golden
+  manifest. The adopted AL-6 text is still uncommitted in the main
+  checkout. Not run: `make check`, `make ci` and `make release-check`
+  as wholes; about 590 browser rows of other owners that only `ci`
+  runs, which the change reaches through the web build alone; and 124
+  Go, unit and shell rows that only `ci` runs, which it reaches
+  through generated files or the web client's source alone. The
+  diagram texts are not checked against their fills (K-71).
+  New here: F-111, D-83 to D-88, K-72.
   Checked with `make lint-markdown`.

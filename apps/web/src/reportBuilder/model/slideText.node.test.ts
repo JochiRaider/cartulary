@@ -1,4 +1,4 @@
-import { deckLimits, type TextNode } from "@cartulary/slide-kit";
+import { codeLanguages, deckLimits, type TextNode } from "@cartulary/slide-kit";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -26,6 +26,9 @@ const typedForms = [
   "```",
   "rule beacon:",
   "  every 60 s",
+  "```",
+  "```kql",
+  "SigninLogs | take 5",
   "```",
   ":seg[2 Nov]{.grey} :seg[3 Nov: hash reused]{.red}",
   "Legend :swatch[Compromised]{.red} and :badge[A]{.blue}",
@@ -72,7 +75,8 @@ const everyForm: TextNode[] = [
     ordered: true,
     items: [{ marker: "12.", content: [plain("numbered as typed")] }],
   },
-  { kind: "code", text: "rule beacon:\n  every 60 s" },
+  { kind: "code", text: "rule beacon:\n  every 60 s", language: null },
+  { kind: "code", text: "SigninLogs | take 5", language: "kql" },
   {
     kind: "strip",
     segments: [
@@ -137,6 +141,35 @@ describe("slide text", () => {
     expect(readTyped("```\nnot closed")).toEqual([
       { kind: "paragraph", lines: [[plain("```")], [plain("not closed")]] },
     ]);
+    // Only the seven names, as written and directly after the backticks,
+    // name a code block's language (REQ-RC-109). A line with anything else
+    // after them opens no code block, and neither does a name with no line
+    // of backticks alone after it.
+    for (const opening of [
+      "```python",
+      "```KQL",
+      "``` kql",
+      "```kql ",
+      "```kqlx",
+      "```kql sql",
+      "````",
+    ])
+      expect(readTyped(`${opening}\nx\n\`\`\``), opening).toEqual([
+        {
+          kind: "paragraph",
+          lines: [[plain(opening)], [plain("x")], [plain("```")]],
+        },
+      ]);
+    expect(readTyped("```kql\nnot closed\n```sql")).toEqual([
+      {
+        kind: "paragraph",
+        lines: [[plain("```kql")], [plain("not closed")], [plain("```sql")]],
+      },
+    ]);
+    // A line that names a language ends no block: it is a line of the code.
+    expect(readTyped("```\nx\n```kql\ny\n```")).toEqual([
+      { kind: "code", text: "x\n```kql\ny", language: null },
+    ]);
     // Emphasis and code hold plain characters; markup inside stays typed.
     expect(readTyped("**<b>x</b>** `{{ y }}`")).toEqual([
       {
@@ -199,6 +232,7 @@ describe("slide text", () => {
       "- a\n1. b\n- c",
       "para\n- item\npara",
       "```\n\n```\n```\nx\n```",
+      "```json\n{}\n```\n```\nplain\n```\n```sql\n\n```",
       "- :badge[A]{.navy}Phishing",
       "- :badge[A]{.navy}  two spaces",
       "- :badge[A]{.navy} **bold**",
@@ -209,6 +243,15 @@ describe("slide text", () => {
     for (const typed of texts) {
       const content = readTyped(typed);
       expect(readTyped(writeTyped(content)), typed).toEqual(content);
+    }
+    // A code block's language is written directly after the backticks of
+    // its opening line, and a block with none as the backticks alone.
+    for (const language of [...codeLanguages, null]) {
+      const block: TextNode = { kind: "code", text: "a\n b", language };
+      expect(writeTyped([block])).toBe(
+        `\`\`\`${language ?? ""}\na\n b\n\`\`\``,
+      );
+      expect(readTyped(writeTyped([block]))).toEqual([block]);
     }
     // Two paragraphs, and two lists of one kind, need the empty line that
     // parts them; other neighbors need none.
@@ -244,6 +287,7 @@ describe("slide text", () => {
         "1 Phishing reaches two people\nBackup Wipe fails\n• plain item",
         "12. numbered as typed",
         "rule beacon:\n  every 60 s",
+        "SigninLogs | take 5",
         "2 Nov\n3 Nov: hash reused",
         "Legend Compromised and A",
       ].join("\n\n"),

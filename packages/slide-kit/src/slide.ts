@@ -4,7 +4,8 @@
 // declares the deck fonts on its page (fonts.ts). Everything visible on the
 // slide is drawn here; speaker notes never are.
 
-import { ink, paper, slideText, tint } from "./colors.ts";
+import { tokenKinds } from "./code-readers.ts";
+import { codeFill, codeInk, ink, paper, slideText, tint } from "./colors.ts";
 import { type DiagramDrawing, revealIndex } from "./diagram.ts";
 import type {
   Block,
@@ -58,9 +59,10 @@ export const slideStyle = `
 .text > * + * { margin-top: 0.5em; }
 .text strong { font-weight: 700; }
 .text em { font-style: italic; }
-.text code, .text pre { font-family: "${deckMonoFamily}"; background: #f0f4f8; border-radius: 3px; }
+.text code, .text pre { font-family: "${deckMonoFamily}"; background: ${codeFill}; border-radius: 3px; }
 .text code { font-size: 0.9em; padding: 0 0.2em; }
 .text pre { font-size: 0.8em; padding: 0.5em; white-space: pre-wrap; }
+${tokenKinds.map((kind) => `.text pre .t-${kind} { color: ${codeInk[kind]}; }`).join("\n")}
 .list .item { position: relative; padding-left: 1.75em; white-space: pre-wrap; }
 .list .item + .item { margin-top: 0.3em; }
 .column.compact .list .item + .item { margin-top: 0.15em; }

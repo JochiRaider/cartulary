@@ -77,6 +77,39 @@ export function pdfFontNames(bytes: Uint8Array): string[] {
   return [...names].sort();
 }
 
+/**
+ * The colours a PDF fills text and shapes with, as `#rrggbb`, sorted: every
+ * `r g b rg` operator of its page contents and painted forms. Images, font
+ * programs and compressed object streams are not read.
+ */
+export function pdfFillColours(bytes: Uint8Array): string[] {
+  const objects = plainObjects(Buffer.from(bytes).toString("latin1"));
+  const colours = new Set<string>();
+  const channel = (value: string) =>
+    Math.round(Number.parseFloat(value) * 255)
+      .toString(16)
+      .padStart(2, "0");
+  for (const object of objects.values()) {
+    const header = object.split("stream", 1)[0] ?? "";
+    if (
+      header.length === object.length ||
+      /\/Subtype\s*\/Image\b|\/Length1\b|\/Type\s*\/(?:ObjStm|XRef)\b/.test(
+        header,
+      )
+    )
+      continue;
+    for (const fill of streamOf(object)
+      .toString("latin1")
+      .matchAll(
+        /(?:^|\s)(0|1|[01]?\.\d+)\s+(0|1|[01]?\.\d+)\s+(0|1|[01]?\.\d+)\s+rg\b/g,
+      ))
+      colours.add(
+        `#${channel(fill[1] ?? "")}${channel(fill[2] ?? "")}${channel(fill[3] ?? "")}`,
+      );
+  }
+  return [...colours].sort();
+}
+
 /** How many pixels of an RGB image have exactly `colour`. */
 export function pixelsOfColour(
   rgb: Buffer,

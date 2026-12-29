@@ -193,7 +193,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -419,7 +419,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -460,6 +460,46 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.reportcomposition.browser.code_blocks_draw_their_tokens_in_the_kit_s_inks_fdf39bd195",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_colored_code_pages"
+        ],
+        "titles": [
+          "A code block in each language draws its tokens in the slide kit's inks in the builder and in Present, the PDF prints the inks and each page matches its slide within 1 px, and a language typed after the backticks is saved"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v5"
+      ]
+    },
+    {
       "row_id": "module.reportcomposition.browser.deck_fonts_draw_symbols_and_boxes_alike_in_the_b_611f3a1245",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.browser",
@@ -496,7 +536,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -536,7 +576,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -576,7 +616,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -616,7 +656,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -693,7 +733,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -844,7 +884,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -884,7 +924,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -924,7 +964,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -964,7 +1004,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -1062,7 +1102,7 @@
       "service_dependencies": [],
       "postgres_isolation": "none",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -3395,6 +3435,7 @@
         "titles": [
           "slide kit drawing in Chromium breaks a box label only where the analyst typed <br> and keeps an address on an arrow whole, so addresses and host names print whole",
           "slide kit drawing in Chromium draws a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds to the same bytes twice, and refuses each one past its bound by name",
+          "slide kit drawing in Chromium draws a code block in each language with its tokens in the kit's inks and every character where the same block in one color draws it, in time that grows in proportion to its text",
           "slide kit drawing in Chromium draws a diagram from its text without variation selectors, to the bytes of the same text typed without them, and offers a flowchart for editing by drawing while only its labels hold one",
           "slide kit drawing in Chromium draws a hand-placed flowchart to the same SVG bytes twice and keeps every box in place while reveals are hidden",
           "slide kit drawing in Chromium draws a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds to the same bytes twice, the Sankey without a gradient and with room for every node, and refuses each one past its bound by name",
@@ -3717,6 +3758,60 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.reportcomposition.unit.slide_kit_code_readers_name_the_tokens_of_each_l_bd0a406c3f",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/code-readers.test.ts",
+        "titles": [
+          "slide kit code readers give tokens in order and apart for any text, and never part a character from the marks drawn with it",
+          "slide kit code readers read a sample in each language into tokens of its kinds and leave the rest of the text plain",
+          "slide kit code readers read a text at the text bound made of one character repeated, as one line and as many, in time that grows in proportion to it"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.unit.slide_kit_code_readers_read_repeated_pairs_at_th_7f9ec9ab92",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/slide-kit/src/code-readers.test.ts",
+        "titles": [
+          "slide kit code readers read a text at the text bound made of one pair of characters repeated, as one line and as many, in time that grows in proportion to it"
+        ],
+        "project_id": "renderer-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "full",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reportcomposition.unit.slide_kit_deck_document_check_matches_the_saved_9264b2bd64",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.unit",
@@ -4014,7 +4109,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -4057,7 +4152,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -4100,7 +4195,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -4143,7 +4238,49 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.visual.capture_a_code_block_in_each_language_on_the_can_dc30fbac24",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_report_builder_colored_code_capture"
+        ],
+        "titles": [
+          "Capture a code block in each language on the canvas"
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v5"
       ]
     },
     {
@@ -4185,7 +4322,7 @@
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive",
       "fixture_input_roots": [
-        "fixtures/report-builder/v4"
+        "fixtures/report-builder/v5"
       ]
     },
     {

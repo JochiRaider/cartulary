@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:dd207e2527507da4a515386cc7450726a9e8cadab9848e51e7795b19b50faeff",
+  "input_digest": "sha256:dbdc33e544614fa894ff088a06fa870e11f298e172b1b428295865f1d1567146",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -1437,7 +1437,7 @@
     {
       "path": "tools/test_families/harness.browser.json",
       "role": "test_family_manifest",
-      "hash": "sha256:582bf5eb0cf1fb1f3e6e1f0077f25cba4264749eb1da5075226a89c68a5f1c77"
+      "hash": "sha256:987b027505816abe82d7792f50f4a5fe7ec8df0adaad17ccb03fd3e03632d634"
     },
     {
       "path": "tools/test_families/harness.command_surface.json",
@@ -1577,7 +1577,7 @@
     {
       "path": "tools/test_families/module.reportcomposition.json",
       "role": "test_family_manifest",
-      "hash": "sha256:8da022624216850ab0e26da7bef32f3a487bf8a23c9ada9a6550be199c585e41"
+      "hash": "sha256:aad9d6c781e91fa968310205d3bc139d238f3a63d738d4d465973410cd48dcce"
     },
     {
       "path": "tools/test_families/module.reporting.json",
@@ -1771,7 +1771,7 @@
     }
   ],
   "outputs": {
-    "tools/browser_e2e_batch_manifest.json": "sha256:3f2f2ffbfea80a0db80261bce7fd7e0484855f1bf8865d54dba1b932f0349b74",
+    "tools/browser_e2e_batch_manifest.json": "sha256:e766b4f064c66661c07a2562b10997f6056db7bdaab728ba5784493c4887fcbc",
     "tools/scheduler_manifest.json": "sha256:e0a6b0776d9b0a783d99264afa25a10636cec566aeb8d44f52580b6131eb5e4d",
     "tools/task_surface_manifest.json": "sha256:48ac62d9fc22a0af9ee5f9c0a333bb0d430cb59c269b7d3606b0854a496462ec",
     "tools/task_surface.generated.mk": "sha256:a0a771790ae8cc18a48984a146e947ac8c920180d938c15726bd9d4f27a2f4a5",

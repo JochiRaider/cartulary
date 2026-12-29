@@ -263,7 +263,7 @@ func textNode(value any, path string) (TextNode, *rejection) {
 	case TextNodeParagraph:
 		return paragraph(value, path)
 	case TextNodeCode:
-		object, rejected := readObject(value, path, "kind", "text")
+		object, rejected := readObject(value, path, "kind", "text", "language")
 		if rejected != nil {
 			return nil, rejected
 		}
@@ -271,7 +271,15 @@ func textNode(value any, path string) (TextNode, *rejection) {
 		if rejected != nil {
 			return nil, rejected
 		}
-		return CodeBlock{Kind: kind, Text: text}, nil
+		block := CodeBlock{Kind: kind, Text: text}
+		if _, isNull := object.nullable("language"); !isNull {
+			language, rejected := object.token("language", codeLanguages)
+			if rejected != nil {
+				return nil, rejected
+			}
+			block.Language = &language
+		}
+		return block, nil
 	case TextNodeList:
 		return list(value, path)
 	default:

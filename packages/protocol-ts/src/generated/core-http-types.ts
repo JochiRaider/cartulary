@@ -309,6 +309,11 @@ export type CompositionTextNode = CompositionParagraph | CompositionCodeBlock | 
 export type CompositionInlineItem = CompositionRun | CompositionColoredItem;
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionCodeLanguage".
+ */
+export type CompositionCodeLanguage = "powershell" | "shell" | "kql" | "spl" | "log" | "json" | "sql";
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "ReportCompositionSaveRequest".
  */
 export type ReportCompositionSaveRequest = {
@@ -3244,6 +3249,7 @@ export interface CompositionColoredItem {
  */
 export interface CompositionCodeBlock {
   kind: "code";
+  language: CompositionCodeLanguage | null;
   text: string;
 }
 /**

@@ -15,7 +15,9 @@
 //   comparing two versions word by word.
 
 import {
+  type CodeLanguage,
   type Color,
+  codeLanguages,
   colors,
   deckLimits,
   type InlineItem,
@@ -27,6 +29,14 @@ import {
 
 const colorSet: ReadonlySet<string> = new Set(colors);
 const fence = "```";
+// The language a line that opens a code block names (REQ-RC-109): one of the
+// seven names directly after the backticks, or null for the backticks alone.
+// A line with anything else after them opens no code block.
+function openingLanguage(line: string): CodeLanguage | null | undefined {
+  if (!line.startsWith(fence)) return undefined;
+  const name = line.slice(fence.length);
+  return name === "" ? null : codeLanguages.find((known) => known === name);
+}
 const bulletLine = /^- (.*)$/s;
 // A marker holds at most 16 characters, the full stop among them.
 const numberedLine = /^([0-9]{1,15}\.) (.*)$/s;
@@ -143,7 +153,9 @@ function readListItem(marker: string, content: string): ListItem {
  * `**bold**`, `*italic*`, `` `code` ``, fenced code blocks, lists of lines
  * that start with `- ` or with a number, `.` and a space, badges, swatches
  * and strips. Anything else is its characters. A line of only spaces and
- * tabs separates paragraphs like an empty line.
+ * tabs separates paragraphs like an empty line. A code block runs from a
+ * line of three backticks, which may name the block's language, to the next
+ * line of three backticks alone.
  */
 export function readTyped(typed: string): TextNode[] {
   const lines = typed.split("\n");
@@ -154,19 +166,22 @@ export function readTyped(typed: string): TextNode[] {
     paragraph = null;
     list = null;
   };
+  // No line after the last line of backticks alone opens a code block, so
+  // the search for a block's end never runs to the end of the text in vain.
+  const lastFence = lines.lastIndexOf(fence);
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
-    if (line === fence) {
+    const language = index < lastFence ? openingLanguage(line) : undefined;
+    if (language !== undefined) {
       const end = lines.indexOf(fence, index + 1);
-      if (end !== -1) {
-        close();
-        nodes.push({
-          kind: "code",
-          text: lines.slice(index + 1, end).join("\n"),
-        });
-        index = end;
-        continue;
-      }
+      close();
+      nodes.push({
+        kind: "code",
+        text: lines.slice(index + 1, end).join("\n"),
+        language,
+      });
+      index = end;
+      continue;
     }
     if (blankLine.test(line)) {
       close();
@@ -238,7 +253,8 @@ function writeListItem(lead: string, content: readonly InlineItem[]): string {
 
 function writeNode(node: TextNode): string {
   if (node.kind === "paragraph") return node.lines.map(writeInline).join("\n");
-  if (node.kind === "code") return `${fence}\n${node.text}\n${fence}`;
+  if (node.kind === "code")
+    return `${fence}${node.language ?? ""}\n${node.text}\n${fence}`;
   if (node.kind === "list")
     return node.items
       .map((entry) =>

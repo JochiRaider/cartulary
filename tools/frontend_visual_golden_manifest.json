@@ -811,6 +811,14 @@
       "sha256": "614ca2f05dcf9be6fda023805376b243ccf17bcbb11dc055941ccb3ac4685902"
     },
     {
+      "path": "apps/web/e2e/visual-goldens/report-builder-code-commands-linux.png",
+      "sha256": "7dc3226cdc8417f43a483e7e6fcf1cfb991023c8478e4d8bcfdc9cf73ff1c763"
+    },
+    {
+      "path": "apps/web/e2e/visual-goldens/report-builder-code-records-linux.png",
+      "sha256": "c6ceb63c53c467e4e49e646773505ef2b875ab8fe298867cadd94c5a927754af"
+    },
+    {
       "path": "apps/web/e2e/visual-goldens/report-builder-covered-table-linux.png",
       "sha256": "5394db3571045ee47077c537fd2f4cd70bde5f759c53f56b22d099054dbef38e"
     },

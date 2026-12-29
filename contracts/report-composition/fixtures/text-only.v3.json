@@ -135,6 +135,7 @@
                       },
                       {
                         "kind": "code",
+                        "language": null,
                         "text": "rule beacon_60s:\n  same host, same domain, every 60 s, 6 h"
                       }
                     ],

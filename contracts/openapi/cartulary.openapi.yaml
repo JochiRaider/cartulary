@@ -18910,6 +18910,16 @@
             ],
             "type": "string"
           },
+          "language": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionCodeLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "text": {
             "maxLength": 5000,
             "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f]*$",
@@ -18918,9 +18928,22 @@
         },
         "required": [
           "kind",
-          "text"
+          "text",
+          "language"
         ],
         "type": "object"
+      },
+      "CompositionCodeLanguage": {
+        "enum": [
+          "powershell",
+          "shell",
+          "kql",
+          "spl",
+          "log",
+          "json",
+          "sql"
+        ],
+        "type": "string"
       },
       "CompositionColor": {
         "enum": [

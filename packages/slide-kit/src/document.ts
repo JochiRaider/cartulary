@@ -68,6 +68,19 @@ export type Block = TextBlock | DiagramBlock | ImageBlock;
 // that hold runs of characters, badges and swatches. Every `text` and
 // `marker` is characters and nothing else: no stored character is a mark.
 export const runKinds = ["plain", "bold", "italic", "code"] as const;
+// The languages a code block is colored as (Table 4-C `code_language`):
+// PowerShell, a Unix shell, the Kusto Query Language, the Search Processing
+// Language, the lines of a log, JSON and SQL.
+export const codeLanguages = [
+  "powershell",
+  "shell",
+  "kql",
+  "spl",
+  "log",
+  "json",
+  "sql",
+] as const;
+export type CodeLanguage = (typeof codeLanguages)[number];
 export const itemKinds = ["badge", "swatch"] as const;
 export type Run = {
   readonly kind: (typeof runKinds)[number];
@@ -94,7 +107,13 @@ export type TextNode =
       readonly kind: "paragraph";
       readonly lines: readonly (readonly InlineItem[])[];
     }
-  | { readonly kind: "code"; readonly text: string }
+  | {
+      readonly kind: "code";
+      readonly text: string;
+      // The language the text is colored as, or null for one color
+      // (REQ-RC-100a).
+      readonly language: CodeLanguage | null;
+    }
   | {
       readonly kind: "list";
       readonly ordered: boolean;
@@ -382,6 +401,9 @@ class ObjectReader {
     return this.string(name, (value) =>
       (set as readonly string[]).includes(value),
     ) as T;
+  }
+  nullableToken<T extends string>(name: string, set: readonly T[]): T | null {
+    return this.members[name] === null ? null : this.token(name, set);
   }
   integer(name: string, low: number, high: number): number {
     const value = this.members[name];
@@ -792,8 +814,12 @@ function readTextNode(value: JSONValue, path: string): TextNode {
     };
   }
   if (kind === "code") {
-    const object = new ObjectReader(value, path, ["kind", "text"]);
-    return { kind, text: object.string("text", validBlockText) };
+    const object = new ObjectReader(value, path, ["kind", "text", "language"]);
+    return {
+      kind,
+      text: object.string("text", validBlockText),
+      language: object.nullableToken("language", codeLanguages),
+    };
   }
   if (kind === "list") {
     const object = new ObjectReader(value, path, ["kind", "ordered", "items"]);

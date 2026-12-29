@@ -109,6 +109,46 @@ the selected one. When you are editing a flowchart as a drawing, the boxes
 you have not selected are faded too, so the copy points the audience at part
 of the drawing. The original slide stays as it was.
 
+### Code in a text block
+
+A text block shows a query, a command or a log excerpt as code when you put
+it between two lines of three backticks. Write a language name directly
+after the opening backticks, and the block is drawn with its comments,
+strings, numbers, keywords, names and commands each in a colour of its own:
+
+````text
+```kql
+// Sign-ins from a new country
+SigninLogs
+| where TimeGenerated > ago(7d) and ResultType == 0
+```
+````
+
+| Name | For |
+| --- | --- |
+| `powershell` | PowerShell |
+| `shell` | Bash and other Unix shells |
+| `kql` | Kusto queries |
+| `spl` | Splunk searches |
+| `log` | Log lines: times, levels, addresses and `key=value` pairs |
+| `json` | JSON |
+| `sql` | SQL |
+
+- **The name is exact.** It is one of the seven names above, in lower case,
+  with nothing else on the line. With no name the block is drawn in one
+  colour. With anything else after the backticks the lines are not a code
+  block: the slide shows them as typed, backticks included, so a name the
+  builder does not know is seen at once.
+- **A colour says what kind of word it is, and nothing more.** The builder
+  does not check the code. Nothing is marked as wrong, and a part it cannot
+  place is drawn in the plain text colour.
+- **Colouring changes no character.** Every character stays where it is in
+  the block without a language, so adding or removing a name never moves a
+  line.
+- **Print and screen agree.** The builder, **Present** and an exported PDF
+  draw the same colours, and each is dark enough to read on the code
+  background.
+
 ### Symbols and emoji
 
 Check marks, crosses, arrows, warning signs, mathematical signs and emoji can
@@ -681,8 +721,9 @@ is unconfirmed, recover that same request.
 - Report Composition NLSpec 2.6.1, §§5 to 7 and 9 to 14 (deck lifecycle,
   access, document, diagrams, images, exports, builder, limits and fixed rules),
   2.7.0 for the bar and line chart and the pie chart, 2.8.0 for the deck
-  icon list, 2.9.0 for the quadrant chart, the Sankey and the fishbone, and
-  2.10.0 for the invisible marks an emoji picker adds.
+  icon list, 2.9.0 for the quadrant chart, the Sankey and the fishbone,
+  2.10.0 for the invisible marks an emoji picker adds, and 2.12.0 for the
+  language of a code block.
 - Core 04 REQ-04-046d to REQ-04-046h (deck security rules).
 - Core 01 REQ-01-478b and REQ-01-479, and Reporting REQ-RPT-107b (generated
   report list and files).

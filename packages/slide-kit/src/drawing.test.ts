@@ -13,6 +13,13 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
+  type CodePiece,
+  codeSamples,
+  joinedPieces,
+  pieceText,
+  shapedCode,
+} from "../test-support/code-samples.ts";
+import {
   deckFontAsset,
   deckFontSource,
 } from "../test-support/deck-font-files.ts";
@@ -29,7 +36,8 @@ import {
   strip,
   swatch,
 } from "../test-support/text.ts";
-import { ink, paper, slideText } from "./colors.ts";
+import { type TokenKind, tokenKinds } from "./code-readers.ts";
+import { codeFill, codeInk, ink, paper, slideText } from "./colors.ts";
 import { deckIconGlyphs, deckIconNames } from "./deck-icons.ts";
 import type { DiagramResult, MermaidEngine } from "./diagram.ts";
 import {
@@ -38,14 +46,18 @@ import {
   diagramHeaderType,
   diagramTypes,
 } from "./diagram-checks.ts";
-import type {
-  Block,
-  DiagramBody,
-  ImageBlock,
-  Slide,
-  TextBlock,
-  TextNode,
+import {
+  type Block,
+  type CodeLanguage,
+  codeLanguages,
+  type DiagramBody,
+  deckLimits,
+  type ImageBlock,
+  type Slide,
+  type TextBlock,
+  type TextNode,
 } from "./document.ts";
+import { drawnText } from "./drawn-text.ts";
 import type { MermaidLayoutParts } from "./layout.ts";
 import {
   deckSVGList,
@@ -74,6 +86,7 @@ import * as common from "/mermaid/chunks/mermaid.esm/chunk-WA6RL3DZ.mjs";
 import * as dagre from "/mermaid/chunks/mermaid.esm/dagre-WMVPSHVI.mjs";
 import * as diagram from "/kit/diagram.ts";
 import * as slide from "/kit/slide.ts";
+import * as text from "/kit/text.ts";
 import * as fonts from "/kit/fonts.ts";
 globalThis.kit = {
   mermaid,
@@ -87,6 +100,7 @@ globalThis.kit = {
   },
   diagram,
   slide,
+  text,
   fonts,
 };
 await fonts.installDeckFonts(document, ${deckFontSource});
@@ -100,6 +114,7 @@ interface KitGlobal {
     layout: MermaidLayoutParts;
     diagram: typeof import("./diagram.ts");
     slide: typeof import("./slide.ts");
+    text: typeof import("./text.ts");
     fonts: typeof import("./fonts.ts");
   };
   ran?: boolean;
@@ -1872,6 +1887,266 @@ describe("slide kit drawing in Chromium", () => {
       await context.close();
     }
   });
+
+  it("draws a code block in each language with its tokens in the kit's inks and every character where the same block in one color draws it, in time that grows in proportion to its text", async () => {
+    const { page, context, outside, errors } = await openKit();
+    const bound = deckLimits.textCharacters;
+    const fill = (unit: string) => unit.repeat(Math.floor(bound / unit.length));
+    // For each language: its sample; text whose characters are drawn as one
+    // shape; a symbol as an emoji picker writes it, which is stored with a
+    // selector and drawn without; and RC-FIX-130's hostile blocks at the
+    // text bound, one pair repeated as one line and one character as many.
+    const cases: { language: CodeLanguage; text: string }[] = [
+      ...codeLanguages.map((language) => ({
+        language,
+        text: pieceText(codeSamples[language]),
+      })),
+      ...shapedCode.map(([language, pieces]) => ({
+        language,
+        text: pieceText(pieces),
+      })),
+      { language: "shell", text: '# \u26a0\ufe0f held\nls -l "\u2139\ufe0f"' },
+      ...codeLanguages.flatMap((language) => [
+        { language, text: fill("-'") },
+        { language, text: fill("a\n") },
+      ]),
+    ];
+    try {
+      const drawn = await page.evaluate(
+        async ({ blocks }) => {
+          const global = globalThis as unknown as KitGlobal;
+          const draw = async (text: string, language: string | null) => {
+            const host = document.createElement("div");
+            host.style.cssText =
+              "position: absolute; left: 0; top: 0; width: 1280px; height: 720px;";
+            document.body.appendChild(host);
+            const root = host.attachShadow({ mode: "open" });
+            const value = {
+              slide_id: "s_code",
+              title: "Code",
+              notes: "",
+              rows: [
+                {
+                  height: null,
+                  columns: [
+                    {
+                      width: 12,
+                      blocks: [
+                        {
+                          block_id: "b_code",
+                          kind: "text",
+                          step: 0,
+                          dimmed: false,
+                          height: null,
+                          sources: [],
+                          text: {
+                            content: [{ kind: "code", text, language }],
+                            size: "normal",
+                          },
+                          diagram: null,
+                          image: null,
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            } as unknown as Slide;
+            const result = global.kit.slide.drawSlide(root, value, 0, {
+              diagrams: new Map(),
+              images: new Map(),
+            });
+            await result.ready;
+            await document.fonts.ready;
+            const pre = root.querySelector("pre");
+            if (!pre) throw new Error("no code block was drawn");
+            // The box of each character of the block, in reading order.
+            const boxes: number[][] = [];
+            const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+            const range = document.createRange();
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              const characters = node.nodeValue ?? "";
+              for (let at = 0; at < characters.length; ) {
+                const size = (characters.codePointAt(at) ?? 0) > 0xffff ? 2 : 1;
+                range.setStart(node, at);
+                range.setEnd(node, at + size);
+                const box = range.getBoundingClientRect();
+                boxes.push([box.x, box.y, box.width, box.height]);
+                at += size;
+              }
+            }
+            const style = getComputedStyle(pre);
+            const box = pre.getBoundingClientRect();
+            const drawing = {
+              text: pre.textContent ?? "",
+              boxes,
+              box: [box.x, box.y, box.width, box.height],
+              fill: style.backgroundColor,
+              ink: style.color,
+              font: style.font,
+              // A string is text of the block itself, an object an element.
+              children: [...pre.childNodes].map((node) =>
+                node instanceof Element
+                  ? {
+                      name: node.localName,
+                      attributes: node.getAttributeNames(),
+                      classes: node.className,
+                      text: node.textContent ?? "",
+                      elements: node.childElementCount,
+                      ink: getComputedStyle(node).color,
+                      font: getComputedStyle(node).font,
+                      fill: getComputedStyle(node).backgroundColor,
+                    }
+                  : (node.nodeValue ?? ""),
+              ),
+              elements: [...root.querySelectorAll("*")].map(
+                (element) => element.localName,
+              ),
+            };
+            host.remove();
+            return drawing;
+          };
+          const out = [];
+          for (const { text, language } of blocks)
+            out.push({
+              plain: await draw(text, null),
+              colored: await draw(text, language),
+            });
+          return out;
+        },
+        { blocks: cases },
+      );
+      const rgb = (color: string) =>
+        `rgb(${[1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16)).join(", ")})`;
+      const kindOf = new Map<string, TokenKind>(
+        tokenKinds.map((kind) => [`t-${kind}`, kind]),
+      );
+      const shown = new Set<TokenKind>();
+      expect(drawn).toHaveLength(cases.length);
+      drawn.forEach(({ plain, colored }, index) => {
+        const drawnCase = cases[index];
+        if (!drawnCase) return;
+        const { language, text } = drawnCase;
+        const where = `${language} ${JSON.stringify(text.slice(0, 24))}`;
+        // In one color the block is its text, on the code fill.
+        expect(plain.children, where).toEqual([drawnText(text)]);
+        expect(plain.fill, where).toBe(rgb(codeFill));
+        expect(plain.ink, where).toBe(rgb(slideText));
+        // Colored, it draws the same characters, each where it was, in a
+        // box of the same size.
+        expect(colored.text, where).toBe(plain.text);
+        expect(colored.boxes, where).toEqual(plain.boxes);
+        expect(colored.box, where).toEqual(plain.box);
+        expect(colored.fill, where).toBe(plain.fill);
+        expect(colored.ink, where).toBe(plain.ink);
+        // Every element that coloring adds is the kit's: a span of one of
+        // its six classes around text, in that kind's ink and the block's
+        // own face, with no fill of its own.
+        const pieces: CodePiece[] = colored.children.map((child) => {
+          if (typeof child === "string") return child;
+          const kind = kindOf.get(child.classes);
+          expect(child.name, where).toBe("span");
+          expect(child.attributes, where).toEqual(["class"]);
+          expect(child.elements, where).toBe(0);
+          expect(kind, `${where}: class ${child.classes}`).toBeDefined();
+          if (!kind) return child.text;
+          expect(child.ink, where).toBe(rgb(codeInk[kind]));
+          expect(child.font, where).toBe(colored.font);
+          expect(child.fill, where).toBe("rgba(0, 0, 0, 0)");
+          shown.add(kind);
+          return [kind, child.text];
+        });
+        expect(colored.font, where).toBe(plain.font);
+        expect(
+          colored.elements.filter(
+            (name) => !["style", "div", "pre", "span"].includes(name),
+          ),
+          where,
+        ).toEqual([]);
+        const sample = index < codeLanguages.length;
+        if (sample)
+          expect(pieces, where).toEqual(joinedPieces(codeSamples[language]));
+        else if (index < codeLanguages.length + shapedCode.length)
+          expect(pieces, where).toEqual(
+            joinedPieces(shapedCode[index - codeLanguages.length]?.[1] ?? []),
+          );
+      });
+      expect([...shown].sort()).toEqual([...tokenKinds].sort());
+      // The selector is stored and not drawn, in a comment and in a string.
+      const held = drawn[codeLanguages.length + shapedCode.length]?.colored;
+      expect(held?.children).toEqual([
+        { ...(held?.children[0] as object), text: "# \u26a0 held" },
+        "\n",
+        { ...(held?.children[2] as object), text: "ls" },
+        " ",
+        { ...(held?.children[4] as object), text: "-l" },
+        " ",
+        { ...(held?.children[6] as object), text: '"\u2139"' },
+      ]);
+      // Design 13.2: every ink, and the text of a block in one color, has a
+      // contrast of at least 4.5:1 against the fill it is drawn on.
+      for (const kind of tokenKinds)
+        expect(contrast(codeInk[kind], codeFill), kind).toBeGreaterThanOrEqual(
+          4.5,
+        );
+      expect(contrast(slideText, codeFill)).toBeGreaterThanOrEqual(4.5);
+      // An ink tells a kind: no two kinds share one, none is the text's own
+      // color, and none is the deck's red.
+      const inks = [...tokenKinds.map((kind) => codeInk[kind]), slideText];
+      expect(new Set(inks).size).toBe(inks.length);
+      expect(inks).not.toContain(ink.red);
+
+      // RC-FIX-130's measure for the drawing: a block's text repeated
+      // sixteen times is drawn in less than sixty-four times the time of
+      // the text once. Both sides are timed over the same amount of text,
+      // sixteen drawings of the text and one of the text repeated, so the
+      // one must take less than four times the sixteen.
+      const ratios = await page.evaluate(
+        ({ blocks }) => {
+          const { drawText } = (globalThis as unknown as KitGlobal).kit.text;
+          const timed = (text: string, language: string, drawings: number) => {
+            const content = [
+              { kind: "code", text, language },
+            ] as unknown as TextNode[];
+            const from = performance.now();
+            for (let drawing = 0; drawing < drawings; drawing += 1)
+              drawText(document, document.createElement("div"), content);
+            return performance.now() - from;
+          };
+          return blocks.map(({ text, language }) => {
+            const sixteen = text.repeat(16);
+            let sixteenDrawings = timed(text, language, 16);
+            let oneDrawing = timed(sixteen, language, 1);
+            for (
+              let again = 0;
+              again < 12 && oneDrawing >= 2 * sixteenDrawings;
+              again += 1
+            ) {
+              sixteenDrawings = Math.min(
+                sixteenDrawings,
+                timed(text, language, 16),
+              );
+              oneDrawing = Math.min(oneDrawing, timed(sixteen, language, 1));
+            }
+            return { language, sixteenDrawings, oneDrawing };
+          });
+        },
+        { blocks: cases.slice(-2 * codeLanguages.length) },
+      );
+      expect(ratios).toHaveLength(2 * codeLanguages.length);
+      for (const { language, sixteenDrawings, oneDrawing } of ratios) {
+        expect(sixteenDrawings, language).toBeGreaterThan(0);
+        expect(
+          oneDrawing,
+          `${language}: sixteen drawings took ${sixteenDrawings} ms`,
+        ).toBeLessThan(4 * sixteenDrawings);
+      }
+      expect(outside).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 240_000);
 
   it("fits small text to the slide body across reveals without resizing short columns", async () => {
     const { page, context, outside } = await openKit();

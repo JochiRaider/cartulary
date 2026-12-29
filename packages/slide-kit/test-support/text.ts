@@ -3,6 +3,7 @@
 // text: a string is a line or an item of plain characters.
 
 import type {
+  CodeLanguage,
   Color,
   InlineItem,
   TextNode,
@@ -53,7 +54,11 @@ export const numbered = (
   })),
 });
 
-export const codeBlock = (text: string): TextNode => ({ kind: "code", text });
+/** A code block, in one color unless a language is named. */
+export const codeBlock = (
+  text: string,
+  language: CodeLanguage | null = null,
+): TextNode => ({ kind: "code", text, language });
 
 export const strip = (
   ...segments: readonly (readonly [text: string, color: Color])[]

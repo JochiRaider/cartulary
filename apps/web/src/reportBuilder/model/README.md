@@ -43,7 +43,7 @@ while a record, or such a deck, holds work that closing the tab would lose.
 | [remoteChange.ts](remoteChange.ts) | What an announced deck change (REQ-RC-140) asks of the controller. |
 | [savePolicy.ts](savePolicy.ts) | Save answers by outcome, retry delays and the header's `Saved`, `Syncing` and `Conflict` state, which the header shows after the word `Deck`. |
 | [sha256.ts](sha256.ts) | SHA-256 as the lowercase hex a deck keeps: a source's `text_sha256` and an image block's `file_sha256`. |
-| [slideText.ts](slideText.ts) | What the canvas text box types and shows: typed marks read as the content a text block stores, stored content written back as text that reads to it, text that was not typed taken as its characters, and a block's characters for comparison. A deck stores no marks. |
+| [slideText.ts](slideText.ts) | What the canvas text box types and shows: typed marks read as the content a text block stores, a code block's language among them as one of the kit's names directly after the opening backticks, stored content written back as text that reads to it, text that was not typed taken as its characters, and a block's characters for comparison. A deck stores no marks. |
 | [starters.ts](starters.ts) | The seven starters as plain content, as a whole deck or one slide. |
 
 ## Tests

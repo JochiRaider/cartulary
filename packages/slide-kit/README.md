@@ -29,6 +29,19 @@ only. The kit [draws](src/text.ts) that content and reads no mark out of a
 character, so text copied from a record cannot become formatting. What an
 analyst types is read into content by the builder, not here.
 
+A code block that names a language is drawn with each token in the ink of
+its kind. [The code readers](src/code-readers.ts) hold one table for each
+language and one pass that reads them all. Two rules keep the work in
+proportion to the text, whatever it holds: a step that reads ahead consumes
+what it read, and a step that consumes nothing reads a bounded number of
+characters. A reader names kinds from a closed set of six and hands each
+token on as it finds it; it keeps nothing, changes no character and judges
+no code. The six inks are in [colors.ts](src/colors.ts) with the code fill
+they are read on, each at 4.5:1 or more against it, and the slide's style
+sheet is the only place that gives a kind its ink. A language is added as
+a table, a name in the document's closed list, and its samples in
+[test-support/code-samples.ts](test-support/code-samples.ts).
+
 [Drawn text](src/drawn-text.ts) leaves out variation selectors: a deck's
 fonts hold one form of a character, and a browser that honours a selector
 would take another form from a font of the machine. The stored text keeps
