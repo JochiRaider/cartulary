@@ -119,8 +119,8 @@ async function main() {
    const vector=path.join(fixtures,"slidev-source.v2.json");
    copyFileSync("contracts/reporting/fixtures/slidev-source.v2.json",vector);chmodSync(vector,0o444);
    // A contract deck with a diagram and text, exported as decks are (BR-9.4).
-   const deck=path.join(fixtures,"deck.v2.json");
-   copyFileSync("contracts/report-composition/fixtures/full-map.v2.json",deck);chmodSync(deck,0o444);
+   const deck=path.join(fixtures,"deck.v3.json");
+   copyFileSync("contracts/report-composition/fixtures/full-map.v3.json",deck);chmodSync(deck,0o444);
    return;
  }
  if(operation!=="observe" && operation!=="replace") throw new Error("unsupported package platform operation");

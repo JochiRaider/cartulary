@@ -75,7 +75,7 @@ func qualify() (map[string]any, error) {
 	if json.Unmarshal(data, &fixture) != nil || len(fixture.Deck.Slides) != 2 || len(fixture.SourceLines) == 0 {
 		return nil, errors.New("fixture_invalid")
 	}
-	deck, err := os.ReadFile("/probe-fixtures/deck.v2.json")
+	deck, err := os.ReadFile("/probe-fixtures/deck.v3.json")
 	if err != nil {
 		return nil, errors.New("fixture_unavailable")
 	}
