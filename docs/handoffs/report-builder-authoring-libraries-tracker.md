@@ -64,15 +64,15 @@ they are. The examination is F-84 to F-89. Its unit, AL-15, was adopted
 on 2026-12-28 in both parts as Core 04 REQ-04-177 and AC-704, with
 three passages corrected by the recheck made before it was applied
 (section 7.16, F-91, F-92, D-69), and is committed on `main`. WS-17
-built it on 2026-12-28, committed on the branch
-`rb-authoring-ws17-http2-offer`: there the listener offers HTTP/2 and
-closes idle connections, and `main`'s listener does not yet (F-93 to
+built it on 2026-12-28: the listener offers HTTP/2 and closes idle
+connections (F-93 to
 F-96, D-70, D-71, K-59, K-62 to K-64). The build raised Q-14: what the
 WebSocket route answers to a request that arrives over HTTP/2. It was
 answered on 2026-12-28: a plain `400` from the WebSocket transport,
-with no unit (F-97, D-72). WS-18 built it the same day, committed on
-the same branch above WS-17, so that one merge brings both to
-`main` (F-98, D-73, K-65). A
+with no unit (F-97, D-72). WS-18 built it the same day (F-98, D-73,
+K-65). Both are on `main` since the merge `c8e96db84` of the same
+day, so `main`'s product meets the requirement. No release check has
+run on it (K-63). A
 browser row of Recovery failed on `main` from
 WS-8's merge until 2026-12-28, in a fixture this plan did not update
 (F-90, K-61). The repair is commit `af5eb6585` (D-68), on `main` by
@@ -6150,8 +6150,8 @@ Checks made, each run before its line was written:
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
 | WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | DONE 2026-12-28, on `main` since the merge `6a1bcda09`: commit `4cd3a1874` on `rb-authoring-ws16-static-file-answers`, above `6fbf2418a` (G-3, F-79 to F-83, D-63, D-64, section 12) |
-| WS-17 HTTP/2 offer | K-54 | None since AL-15 was adopted on 2026-12-28 (D-69) | BUILT 2026-12-28, one commit on `rb-authoring-ws17-http2-offer` above `8f0d08aa6`, not on `main`: the listener meets Core 04 REQ-04-177, and a row placed `fast` tests AC-704. Owner `platform.httpruntime`, outside the builder (F-93 to F-96, D-70, D-71, K-62 to K-64, Q-14, section 12) |
-| WS-18 WebSocket answer over HTTP/2 | K-62 | None: Q-14 was answered on 2026-12-28, and no unit is needed (F-97, D-72) | BUILT 2026-12-28, one commit on `rb-authoring-ws17-http2-offer` above `7e0f6cb07`, not on `main`: `ws.Accept` answers a request that did not arrive over HTTP/1.x with a plain `400`, before the library; a case in the wrapper's registered test proves it over HTTP/2, and the cases beside it open a WebSocket over HTTP/1.1 as before. Owner `platform.ws`, outside the builder (F-98, D-73, K-65, section 12) |
+| WS-17 HTTP/2 offer | K-54 | None since AL-15 was adopted on 2026-12-28 (D-69) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `7e0f6cb07` on `rb-authoring-ws17-http2-offer`, above `8f0d08aa6`; the listener meets Core 04 REQ-04-177, and a row placed `fast` tests AC-704. Owner `platform.httpruntime`, outside the builder (F-93 to F-96, D-70, D-71, K-62 to K-64, Q-14, section 12) |
+| WS-18 WebSocket answer over HTTP/2 | K-62 | None: Q-14 was answered on 2026-12-28, and no unit is needed (F-97, D-72) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `85050982b` on `rb-authoring-ws17-http2-offer`, above `7e0f6cb07`; `ws.Accept` answers a request that did not arrive over HTTP/1.x with a plain `400`, before the library; a case in the wrapper's registered test proves it over HTTP/2, and the cases beside it open a WebSocket over HTTP/1.1 as before. Owner `platform.ws`, outside the builder (F-98, D-73, K-65, section 12) |
 | WS-V Closing validation | All | Every workstream above | TODO |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -6324,16 +6324,16 @@ image's contents, which is the reason to ask.
 | K-51. The adopted text and `main`'s product differ until WS-8 merges. | When WS-8 was built its branch was ahead of Report Composition 2.10.0. Since AL-5's adoption on 2026-12-28 the text is Report Composition 2.11.0, and it is `main`'s product that is behind: it stores the `markdown` member under the earlier identifier. | Ended on 2026-12-28 with the merge `5efa0f2a4`: `main` stores the tree of text nodes. The adoption record in Appendix J describes the state at adoption. |
 | K-52. A deck stored in the v2 form does not open, and its export fails (F-75). | The deck's list entry stays; opening it shows the builder's refusal of the document; an export fails as a server fault. Nothing converts or removes the deck. | Accepted at the maintainer's word: no deck exists outside tests (Q-2). Read from the code, not run. A deployment that did hold one would need a migration, which needs its own authorization. |
 | K-53. `main` moved from `7ba097344` to `c21a987b4`, eight commits, while WS-15 and WS-8 were on their branches. | Other sessions' commits there add four packages to the lockfile and change Network Flow, workbook and reference pack client files; the last of the eight is this plan's adopted AL-5 text. Four files changed on both sides: `apps/web/e2e/report-builder.spec.ts`, `apps/web/vite.config.ts`, `tools/frontend_source_ownership.json` and the generated `tools/execution_topology_render_index.json`. | Done on 2026-12-28, merge `5efa0f2a4` (section 12). The render index was the one conflict and was regenerated. The other three files merged without conflict; both sides of each were read. The new packages were installed before the rows ran. |
-| K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. Measured by WS-16 on 2026-12-28 (F-81, F-82). On loopback nothing changes. With 50 ms an answer a return visit opens the application in 253 ms where it took 131, and with 150 ms in 644 where it took 222, which is what a first visit takes; a builder session's first diagram comes 86 and 300 ms later. A line in a face the root document does not preload stands in the fallback face for one round trip at each load, where it stood for one or two frames. Measured again on 2026-12-28 in the product's transport, TLS 1.3 and HTTP/1.1 (F-84, F-85): at a round trip of 150 ms a return visit opens in 1,558 ms where it took 684, and at 50 ms in 557 where it took 286. A browser other than the pinned Chromium, a real link, a proxy in front of the server and the screens behind the session check are not examined. | Answered 2026-12-28 (D-65, D-66): the maintainer chose to examine an offer of HTTP/2 and to leave the fonts. Examined the same day (F-86). WS-17 is built and committed on its branch: from the built listener a return visit opens in 846 ms at a round trip of 150 ms and in 342 ms at 50 ms (F-94). The cost stands on `main` until WS-17 is merged. Never-changing files and font preloads are not planned (section 11). |
+| K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. Measured by WS-16 on 2026-12-28 (F-81, F-82). On loopback nothing changes. With 50 ms an answer a return visit opens the application in 253 ms where it took 131, and with 150 ms in 644 where it took 222, which is what a first visit takes; a builder session's first diagram comes 86 and 300 ms later. A line in a face the root document does not preload stands in the fallback face for one round trip at each load, where it stood for one or two frames. Measured again on 2026-12-28 in the product's transport, TLS 1.3 and HTTP/1.1 (F-84, F-85): at a round trip of 150 ms a return visit opens in 1,558 ms where it took 684, and at 50 ms in 557 where it took 286. A browser other than the pinned Chromium, a real link, a proxy in front of the server and the screens behind the session check are not examined. | Answered 2026-12-28 (D-65, D-66): the maintainer chose to examine an offer of HTTP/2 and to leave the fonts. Examined the same day (F-86). Closed 2026-12-28 for the opening time: WS-17 is on `main` since the merge `c8e96db84`, and from the built listener a return visit opens in 846 ms at a round trip of 150 ms and in 342 ms at 50 ms (F-94). Never-changing files and font preloads are not planned (section 11). |
 | K-55. A browser that kept files from a build without AL-14a is not reached by it (F-78). | Such a browser keeps the earlier frame document, font files and `fonts.css` until its cache drops them, as today. The maintainer's answers of 2026-12-28 (no deck outside tests; the text form as a cutover before release) treat the builder as not released, and this plan knows of no released build. | WS-16 is built before the first release that holds the builder. If a released build already serves the files with fixed names, the maintainer decides whether their addresses change once; that is not planned. |
 | K-56. `main` moved after WS-16's branch point. | `main` is at `76f7a3ceb`, two commits above the branch point: `357f795a2` (other-surfaces WS-29 part B: 332 files, no Go file, two test family files and the render index among them) and a tracker of that thread. WS-16's branch is cut at `6fbf2418a`. The generated render index differs on both sides and is regenerated at the merge. | Closed 2026-12-28: merged as `6a1bcda09` at `76f7a3ceb`, with the render index regenerated. No file of WS-16 is in `main`'s two commits. |
 | K-57. The product's static file handler is proved without a browser row (F-83). | A fault that only a browser shows against the Go server would pass every row. The scratch runs of F-81 and F-82 and of the kept copy use the real handler and the built archive, and are not kept in the tree. | Open. A release check starts the image and asks for two files; it was not run for WS-16. |
 | K-58. `make frontend-fallow-static` reports an unused export on `main`. | `textLimit` in `apps/web/src/reportBuilder/model/deckEdits.ts` is exported and called only in its own file, since WS-8's commit `8a5920047`. Fallow runs in `ci` only, so `check` passes. Another session reported it on 2026-12-28; a search confirms it. | Open. WS-16 changes no web file and does not fix it; the fix is one word, at the maintainer's word. |
-| K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection that has sent no complete request header is closed after five seconds. One whose request has been answered is kept without limit today (F-89). | Closed on WS-17's branch on 2026-12-28: every case of AC-704 passes at 120 and 5 seconds on the test clock (F-93) and on the real clock (F-94). `main` offers no HTTP/2 until the merge, so no such connection exists there meanwhile. What the limit does not cover is in section 7.16, note 6. |
-| K-60. The other-surfaces thread's part C changes the builder's fields. | From that thread on 2026-12-28, uncommitted in its worktree: the classes `rb-input`, `rb-select` and `rb-textarea` go, fields become the control layer's `TextField`, `TextArea` and `Select`, the frontend lint rejects a native `input`, `select` or `textarea`, and the Mermaid field's frame moves to the layer (its G-72), which changes the golden `report-builder-diagram-drawer-linux.png`. | Open until part C is on `main`. WS-9 and WS-10 are reread against `main` before they start. |
+| K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection that has sent no complete request header is closed after five seconds. One whose request has been answered is kept without limit today (F-89). | Closed 2026-12-28, on `main` since the merge `c8e96db84`: every case of AC-704 passes at 120 and 5 seconds on the test clock (F-93) and on the real clock (F-94). What the limit does not cover is in section 7.16, note 6. |
+| K-60. The other-surfaces thread's part C changes the builder's fields. | From that thread on 2026-12-28, on `main` since `d8ecb0f3f` of that day: the classes `rb-input`, `rb-select` and `rb-textarea` go, fields become the control layer's `TextField`, `TextArea` and `Select`, the frontend lint rejects a native `input`, `select` or `textarea`, and the Mermaid field's frame moves to the layer (its G-72), which changes the golden `report-builder-diagram-drawer-linux.png`. | Part C is on `main` since `d8ecb0f3f` (2026-12-28). What stays: WS-9 and WS-10 are reread against `main` before they start. |
 | K-61. A browser row of Recovery failed on `main` from WS-8's merge until 2026-12-28 (F-90). | The fixture's deck was refused, so the row that captures a retained restore failed before its own assertions. The functional browser suite reported it; this plan's runs did not include the row. | Closed 2026-12-28: commit `af5eb6585` (D-68), on `main` by fast-forward the same day (section 12). The row fails on the tree before the commit and passes on the commit's tree, as do the package's own two rows and the 28 check rows the file reaches; the runs were in the worktree, not in the main checkout, which holds other sessions' pending work. The rule that keeps a later change of form from the same miss is in section 9. |
-| K-62. A WebSocket request over HTTP/2 gets an answer that HTTP/2 forbids (F-95). | A signed-in member's hand-made request to the WebSocket route over HTTP/2 is answered `426` with an `Upgrade` field, and a strict client such as `curl` reports a protocol error for it. No browser sends one. Reachable once WS-17 is merged. | Closed on WS-17's branch by WS-18 on 2026-12-28: the transport answers a plain `400` (Q-14, D-72, F-98). Open until the branch reaches `main`. |
-| K-63. The release smokes and the readiness probes now speak HTTP/2, and no run of WS-17 holds the smokes. | They call `curl` without naming a version, and `curl` selects HTTP/2 from the built listener (F-94). By reading, each request is answered as before, the package smoke's two WebSocket probes among them (F-95). Those two no longer travel as a browser's WebSocket request does; `--http1.1` on them would keep them on that path. Only `make release-check` runs the smokes. | Open until a release check runs on a tree with WS-17, at the maintainer's word. |
+| K-62. A WebSocket request over HTTP/2 gets an answer that HTTP/2 forbids (F-95). | A signed-in member's hand-made request to the WebSocket route over HTTP/2 is answered `426` with an `Upgrade` field, and a strict client such as `curl` reports a protocol error for it. No browser sends one. Reachable once WS-17 is merged. | Closed 2026-12-28, on `main` since the merge `c8e96db84`: the transport answers a plain `400` (Q-14, D-72, F-98). |
+| K-63. The release smokes and the readiness probes now speak HTTP/2, and no run of WS-17 holds the smokes. | They call `curl` without naming a version, and `curl` selects HTTP/2 from the built listener (F-94). By reading, each request is answered as before, the package smoke's two WebSocket probes among them (F-95). Those two no longer travel as a browser's WebSocket request does; `--http1.1` on them would keep them on that path. Only `make release-check` runs the smokes. | Open: `main` holds WS-17 since the merge `c8e96db84`, and no release check has run on it. It runs at the maintainer's word. |
 | K-64. The threat model has no entry for abuse of HTTP/2 itself. | One connection now carries up to 250 requests at once, as the listener's settings announce (F-89), and HTTP/2 has floods of its own: resets, settings, unfinished header blocks. What bounds them is Go's server at its defaults, neither read nor run here beyond that number. The idle limit closes only a connection with no open request (section 7.16, note 6). | Open: the maintainer's review of the model (D-71). |
 | K-65. The case that proves the WebSocket answer over HTTP/2 runs outside `make check`. | The wrapper's one row is placed `full`, so `make ci` and an owner's slice run it and `make check` does not (F-98). A change to the wrapper or to the WebSocket library that brings the forbidden field back passes `make check`. | Open: the maintainer's call. The row's placement was not changed in WS-18; placing it `fast` is a one-word change to its family file and a regenerated render index. |
 
@@ -8047,4 +8047,67 @@ lockfile holds 1.18.0.
   Open: K-65, the row's placement; K-63; K-64.
   Next, at the maintainer's word: the merge of the branch into
   `main`. K-58 and Q-4 stay open.
+  Checked with `make lint-markdown`.
+- **2026-12-28, WS-17 and WS-18 merged into `main`.** At the
+  maintainer's word ("Merge WS-17's branch into main, regenerating the
+  render index, with no run active there"). Merge commit `c8e96db84`,
+  with parents `d90c4b65c`, `main`'s tip, and `85050982b`, the commit
+  of the entry above. It was built in the worktree on the branch
+  `rb-authoring-ws17-merge`, and `main` was then fast-forwarded to it.
+  It brings eight paths to `main`.
+  One file changed on both sides, the generated render index, and it
+  was the one conflict. `make generate` on the merged tree wrote it:
+  `main`'s copy with one input hash changed, that of the listener
+  owner's test family file, and a new digest. Every other file is one
+  side's copy: the branch's seven, and the 362 of `main`'s three
+  commits, none of them a Go file or a contract. Neither side changes
+  a lockfile or a pin.
+  Checks on the merged tree, before the commit:
+  - `make generate`; `make source-check CHECK=generated` and
+    `CHECK=schema`.
+  - `make test-slice AFFECTED=check` over the eight paths: 850 rows in
+    174 units passed, 27 of the units run fresh.
+  - `make test-slice OWNER=platform.httpruntime`, 17 rows passed, and
+    `OWNER=platform.ws`, its row passed.
+  - Outside the check set, of the 689 rows `make test-affected
+    TARGET=ci` names: the 55 Go rows passed, run by owner over 17
+    owners; and the 14 browser rows that WS-17 had picked, 13 of the
+    collaboration owner and one of the server's, passed on `main`'s
+    web client.
+  The commit's tree is the tree those runs read, taken with `git
+  write-tree` before them and compared after the commit. `main` did
+  not move during the checks.
+  Not run: `make check`, `make ci`, `make release-check`; the other
+  601 browser rows; the 19 operations that every run holds.
+  The main checkout held 17 pending entries of other sessions. One of
+  them is the render index, with one input hash of that work, a test
+  family file of the Workbook owner. The landing kept it: the index on
+  disk there is the merge's copy with that hash and a recomputed
+  digest, and the hash equals the pending file's own. The join was
+  first run on scratch copies of the three versions.
+  The landing script held the harness's workspace lock for the moment
+  of the fast-forward and landed at the first try. Read back
+  afterwards: the tree of `main`'s tip is the tested tree; the status
+  listing there is the same before and after (17 entries); the patch
+  id of the other pending changes is the same; the 15 other modified
+  files are byte for byte as they were; each landed file is the
+  commit's. No Make ran in the main checkout.
+  Three sessions were sent a notice of the move, as information
+  only.
+  Closed by the merge: K-54 for the opening time, K-59, K-62. Part C
+  of the other-surfaces thread reached `main` meanwhile (K-60).
+  Open: K-63, no release check has run on a tree with the HTTP/2
+  offer; K-64; K-65; K-55, K-57, K-58.
+  Not done: nothing is pushed.
+  `main` moved once after the landing, to `06ecfb6c6`, through the
+  Network Flow drawing thread's measurement rows: seven paths, tests
+  and their catalog, none of this plan's. That thread's notice says
+  its rows and the affected part of check passed on `c8e96db84`; not
+  rerun here.
+  This record is a commit of its own above `06ecfb6c6`, at the
+  maintainer's word ("Commit the tracker's record of the merge on
+  main's tip and fast-forward main to it"): this one file, Markdown
+  only.
+  Next, at the maintainer's word: the decisions that K-63 and K-65
+  name; K-58. Q-4 stays open.
   Checked with `make lint-markdown`.
