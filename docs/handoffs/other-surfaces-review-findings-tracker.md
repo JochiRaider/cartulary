@@ -302,7 +302,9 @@ Appendix J records, is a commit on the same branch, on `46999753b`, and
 `main` is fast-forwarded to it by the step that follows the commit
 (§10.34). No adopted text of this plan is uncommitted after it; other
 threads' pending text stays in the main checkout. F-112 and F-113 are
-recorded and not planned. No other gap of the plan is built.
+recorded and not planned. No other gap of the plan is built. §10.35 lists
+what is left, for the thread that finishes the plan: seven gaps, the held
+and undrafted units, and the validation.
 
 ## 1. How the walk was done
 
@@ -8766,6 +8768,8 @@ OS-18).
 | 2026-12-29 | "Yes, commit the tracker's record of the fast forward and move it to main". | `main` had not moved since the fast-forward and the tracker is not pending in the main checkout. The record of the fast-forward (the last subsection of §10.34, with the status paragraph, the WS-30 row and the row above) is a commit of this tracker alone on the branch `ws29-part-a`, on `97e2e928b`; it is the commit that holds this row. `make lint-markdown` passes; nothing else was run, since no other file changed. `main`'s fast-forward to it follows the commit, by the plain script under the workspace lock. |
 | 2026-12-29 | "Commit the text", given to the question "Commit the adopted text of OS-27 and OS-37 that is pending in the main checkout?". | §10.34, last subsection. The text of units OS-37 and OS-27 in Core 01, Core 04 and Appendix J is a commit on the branch `ws29-part-a`, on `5225a880f`, with this tracker; it is the commit that holds this row. Each of the three files is the committed text plus the two applies, rebuilt in the scratchpad by the scripts of the two adoptions and proved equal to the applies as made. The main checkout's working copies hold every line of it unchanged, so they are not written. On the committed tree `make lint-markdown` passes with 1,646 requirements, 712 criteria and 11,711 pairs before and after, and leaves Appendix F as it was. Other threads' pending lines in the three files and this plan's pending Design text stay out. `main`'s fast-forward follows the commit. |
 | 2026-12-29 | "Commit the pending design, then Update the tracker with all of the remaining work streams left in the plan for another thread to finish the work". | First part: §10.34, last subsection. Two other threads had committed their Design versions since the question (0.20.0, 0.23.0, 0.25.0 and 0.25.1), so only this plan's lines were pending in Design. The Design text of 0.21.0, 0.22.0 and 0.24.0 (units OS-34 and OS-35, form A of OS-33, OS-36) and its three Appendix J records are a commit on the branch `ws29-part-a`, on `46999753b`, with this tracker; it is the commit that holds this row. Design is the main checkout's working copy, whose whole difference from the committed text is this plan's; Appendix J is the committed text plus this plan's three records, three ledger rows and one entry on an older row, each where the working copy has it. `make lint-markdown` passes on the committed tree. `main`'s fast-forward follows the commit. Second part: §10.35, written after it. |
+| 2026-12-29 | The second part of the same request. | §10.35 written after `main` was fast-forwarded to `3c93b9580`: where the work stands, a state for each of the fourteen workstreams, the seven gaps left in the order they can start with the unit each waits for, what waits for the maintainer, the points not verified, the 30 findings recorded and not planned, and the rules the remaining work keeps. Read for it: §10.2 to §10.11, the held units' drafts and the records of WS-30. Only this tracker changed; `make lint-markdown` passes. |
+| 2026-12-29 | "Commit the handoff and continue the plan". | §10.35 is a commit of its own on the branch `ws29-part-a`, on `585c570ad`, with this row; its opening is corrected for what `main` gained since it was written. `make lint-markdown` passes. `main`'s fast-forward follows the commit. This session goes on with the first step of §10.35, the held and undrafted units. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -15698,3 +15702,216 @@ Appendix J and this tracker.
   changes no file.
 - `main`'s fast-forward follows the commit. It writes neither working
   copy; Design then has no pending difference in the main checkout.
+
+### 10.35 Handoff: what is left of the plan, 2026-12-29
+
+On the maintainer's "Commit the pending design, then Update the tracker
+with all of the remaining work streams left in the plan for another thread
+to finish the work". This section is written for a thread that has not seen
+this session. Only this tracker changed for it, and nothing was run but
+`make lint-markdown`. Where it and an older row of §10.5 disagree about a
+workstream's state, this section is the later one.
+
+#### Where the work stands
+
+- This plan's last commit on `main` is `3c93b9580`, its Design text.
+  Every gap built so far and every unit adopted so far is committed
+  there. No file of this plan is pending in the main checkout. Three other
+  threads moved `main` on the same day; the cross-owner thread's commit,
+  `585c570ad`, holds its server work and its specification text.
+- At `3c93b9580` `main` was 18 commits ahead of `origin/main`. Four of
+  them are this plan's: WS-30, the record of its landing and the two
+  commits of adopted text. The others are two other threads'. A push
+  waits for the maintainer's word.
+- Three other threads were active on 2026-12-29: the cross-owner residual
+  gaps, the Report builder's authoring libraries and the Network Flow
+  graph drawing. The 66 entries they had pending in the main checkout when
+  the Design text landed are committed but for one tracker, so no
+  specification file holds pending text there.
+- This session built in the worktree `.claude/worktrees/ws29-part-a`, on
+  the branch `ws29-part-a`. A thread that continues makes a worktree of
+  its own from `main`'s tip (D-27) and does not write in this one.
+- `make check`, `make ci` and `make release-check` were not run at any
+  point of this iteration. Each workstream ran its owner slices, the
+  affected rows and, where named, rows that only `make ci` holds. WS-33
+  runs the one `make check`.
+
+| Workstream | State | Left |
+| --- | --- | --- |
+| WS-20 Baseline | Done (§10.12). | Nothing. |
+| WS-21 Specification | 22 of 27 units adopted, OS-17 and OS-25 among them in part; all committed. | The held row of OS-17, the held units OS-20, OS-22 and OS-23, the undrafted OS-24 and OS-28, and three criteria of OS-25. |
+| WS-22 Run failures | Done (§10.13). | Nothing. |
+| WS-23 Commands that wait | Done (§10.14 to §10.16). | Nothing. |
+| WS-24 Workbook focus and keys | G-43 and G-45 done (§10.17). | G-44. |
+| WS-25 Cell state and inspector editing | G-46, G-47 and G-68 done (§10.18). | G-48. |
+| WS-26 Member names | Not started. | G-49. |
+| WS-27 Account and shell | Done (§10.19). | Nothing. |
+| WS-28 Network Analysis | Done (§10.20 to §10.22). | Nothing. |
+| WS-29 The layer's remaining native parts | Parts A, B and C done (§10.25 to §10.31). G-58 is closed unbuilt. | The two conflict marks of G-57. |
+| WS-30 Server and data | Done (§10.32 to §10.34). | Nothing built. Its unverified points are below. |
+| WS-31 Wording | Not started. | G-63. |
+| WS-32 Goldens and the review tool | Not started. | G-64 and G-65. |
+| WS-33 Validation and handoff | Not started. | All of it. |
+
+Seven gaps are left to build: G-44, G-48, G-49, the rest of G-57, G-63,
+G-64 and G-65. Each gap's remediation and its "Passes when" are in §10.3;
+the units' drafted words are in §10.11.
+
+#### What is left, in the order it can start
+
+**1. The held and undrafted units (WS-21).** Each gap below waits for its
+unit. G-63 needs none and follows G-48.
+
+| Unit | State | Open point | Gates |
+| --- | --- | --- | --- |
+| OS-17, the `chip.conflict` row, with `D-AC-100` | Held. The row contradicts Design §12.1, whose Chip row is exhaustive. A second draft, not adopted, adds `conflict` to that row. | Whether the maintainer adopts the second draft. | The conflict marks of G-57. |
+| OS-20, with `D-AC-102` | Drafted and held. Four passages of Core 03 REQ-03-218 and §2.3A and Design §8.6 and §12.5. | What `Shift+Enter` does in the inspector's compact row. | G-44. |
+| OS-22, with `D-AC-104` | Drafted and held. Wider than the answer A8: the notice is adopted Design text and the only visible statement in the compact band. | Whether the short message fits the compact strip. It was not rendered. | G-48. |
+| OS-23 | Drafted and held. Harness specification, TH-HARNESS-REQ-255 and the command input table. | Whether an added input gives the command contract a new version. | G-64. |
+| OS-24 | Not drafted. | The trace of G-49: how the server projects a label for a reference field, and Core's rules for `incident_member_user_ref_v1`. | G-49. |
+| OS-28 | Not drafted. | The trace of G-65 and the clause that sets the review's browser context. | G-65. |
+
+- The drafts of OS-20, OS-22 and OS-23 are of 2026-12-26, when Design was
+  0.15.0. It is 0.25.1 now, and other threads have adopted units into
+  Core and the harness specification since. Each quoted passage is
+  matched again in the committed file, and every passage a unit touches
+  is read whole, before the unit is put to the maintainer.
+- A unit is adopted on the maintainer's word for that unit alone, with an
+  Appendix J record and a ledger row, and `make lint-markdown` passes.
+- Adopted text is best applied in the session worktree, on the committed
+  text, and committed with what it gates. This session applied six units
+  in the main checkout's working copies, where they stayed pending beside
+  other threads' text and needed two commits of their own to separate
+  (§10.34).
+
+**2. G-44, Alt+Enter (WS-24).** After OS-20. Finding F-94 is read first:
+no key reaches the `save` and `navigate` answers of
+`timelineKeyboardIntentModel.ts`, and Enter and Tab are handled in the
+controller, so the key changes there.
+
+**3. G-48, the strip carries `Review recovery` (WS-25).** After OS-22. It
+removes the work-area notice and its selector name, and the goldens that
+show the notice change.
+
+**4. The conflict marks of G-57 (WS-29).** After the held row of OS-17.
+Two suppressions of the native-element rule stand at lines 187 and 308 of
+`apps/web/src/workbook/timeline/components/useTimelineScalarRenderers.tsx`.
+With them gone the criterion "no suppression of the native-element rule
+remains" is met and G-57 is done.
+
+**5. G-49, member names (WS-26).** Trace first, then OS-24, then the
+build. It is the one contract change left: the row read and the view
+schemas, with the generated clients. No migration is expected; if the
+trace shows one, the gap stops for the maintainer's authorization. It
+also settles what a pending cell shows for a member reference (G-46), and
+the Decisions inspector's capture then needs no rule for `Owner`.
+
+**6. G-63, one vocabulary (WS-31).** After G-48, the last gap that adds or
+removes strings. A proposal in the form of §9.27 comes first, and no
+string is applied before the maintainer accepts the table. Finding F-84,
+two job messages on the server, is wording of the same kind and is not in
+the gap.
+
+**7. G-65, then G-64 (WS-32).** G-65 starts with its trace and needs
+OS-28. G-64 needs OS-23, and its replacement runs after every workstream
+that refreshes goldens, so after steps 2 to 6. The captures that pass
+while they differ from the product are counted again then: 31 on
+2026-12-26 and 49 on 2026-12-28 (§10.29).
+
+**8. WS-33, validation and handoff.** The recipe of §9.32: the scans and
+both guards, `make test-slice SUITE=beyond-check`, the reached rows that
+only `make ci` holds, its operation rows by owner, one `make check`, the
+strict golden comparison, the source guides of every changed directory,
+and the handoff record of the framework's §9.
+
+#### What waits for the maintainer
+
+- The four open points of the held units above.
+- The seven decisions taken in the build of G-62, listed in §10.33 under
+  "Decisions taken in the build", to confirm or change.
+- Whether the package's guide, `deploy/mvp/README.md`, says that a restore
+  target must stand at the release's migration position. It was not
+  changed.
+- The 30 findings below, which join the plan only by a decision.
+- A push of `main`, and any run of `make ci` or `make release-check`.
+
+#### Not verified, carried forward
+
+- WS-30: the bundle restore's second position check has no test of its
+  own; no test builds a bundle whose backup is at another position; none
+  runs prune with a retained set at another position; no database was
+  migrated from one release to the next with retained sets in place; and
+  612 browser rows outside `check` that the change reaches were not run
+  (§10.33, §10.34).
+- The dead-code gate, `make frontend-fallow-static`, failed on `main` for
+  another thread's export, `textLimit`, when last run here (F-98). That
+  thread's commit `cfe4d69c0` on `main` removes the export. The gate was
+  not run again here, so whether it passes is not known.
+- The table of §10.8 stands as written, but for the rows its gaps have
+  since settled.
+- Each workstream's record names what it did not cover (§10.13 to
+  §10.34).
+
+#### Findings recorded and not planned
+
+Each is a row of §10.2 with its evidence. Findings that a gap took, or
+that were fixed or settled, are not listed.
+
+| Finding | Subject | Kind |
+| --- | --- | --- |
+| F-74 | The view bar does not draw three states of Design's control table. | Specification or implementation; not examined. |
+| F-75 | A size change returns before the shell has laid out for it. | Test defect class. |
+| F-76 | The Host envelope rollback takes more than twice its budget. | Performance, or a stale budget. |
+| F-77 | A pending command is painted as disabled, never as loading. | Design question. |
+| F-78 | Code that restores a dropped focus; one arm went with G-72. | Removal, case by case. |
+| F-79 | A focused command in a grid row leaves the page when an inspector opens beside the grid. | Accessibility defect. |
+| F-80 | Timeline closes its Inspector on `Esc` pressed anywhere. | Behaviour to decide. |
+| F-81 | A Timeline editor opened on a pending cell starts from the saved value. | Behaviour to decide. |
+| F-82 | A queued write's value is read from two places. | Duplication, trace first. |
+| F-84 | Two job messages describe the system, not the outcome. | Wording, on the server. |
+| F-85 | After a change on a later page the member list returns to its first page. | Behaviour to decide. |
+| F-87 | Two lists mark their chosen entry with `aria-pressed`. | Design, or a defect against it. |
+| F-92 | The Return control's options are a menu drawn as a disclosure. | Structure. |
+| F-93 | The compact type role is applied in part. | Structure, visible. |
+| F-94 | The scalar key model's navigation half is reached by no key. | Removal; read before G-44. |
+| F-95 | A flag of the Timeline's saves is false at every producer. | Removal, if proved. |
+| F-96 | Focus in the status strip scrolls the work area by a pixel. | Structure. |
+| F-97 | Seven overlays of the view bar are 16.4 px wider than their token. | Structure. |
+| F-98 | The dead-code gate failed on `main` for another thread's export. | Another thread's; its commit `cfe4d69c0` removes the export, and the gate was not rerun. |
+| F-99 | A reference field's name in an authoring form is plain text beside compact labels. | Structure. |
+| F-100 | The names of a menu's groups are drawn three ways. | Design, then structure. |
+| F-101 | The bars row reads a command's colour while it changes. | Test defect, timing. |
+| F-103 | Two scoped rules still paint commands of the layer. | Legacy paint. |
+| F-104 | The workbook shell states the focus ring a second time, on `:focus`. | Design question. |
+| F-105 | Three places pull focus back after a press on a blank place. | Behaviour question. |
+| F-107 | The operator backup row allows one second between two clocks. | Test defect, the Recovery owner's. |
+| F-109 | Under text spacing a padded button is higher than a field of one line. | Follows from D-33. |
+| F-110 | A field of one line is 4 px higher than the compact commands beside it. | Design question. |
+| F-112 | The cause of a workbook `500` is dropped. | Outside G-60's slice. |
+| F-113 | Most test incidents made by SQL have no incident-wide preference object. | Fixtures, as F-37 was for memberships. |
+
+The items of §10.7 are not planned either, each for the reason given there.
+
+#### Rules the remaining work keeps
+
+- §9.6 and §10.6 hold. A failing check comes before each change, and a new
+  check is proved by switching its change off. The smallest checks run
+  first: the owner slice, then the affected rows. No source file is edited
+  while a run is active.
+- Each workstream ends with the question whether to commit it. One golden
+  refresh per workstream, after every difference is reviewed.
+- A defect found outside the slice is recorded here and put to the
+  maintainer. It is not fixed in passing.
+- No schema migration is planned. A gap that needs one stops for the
+  maintainer's authorization.
+- The work is built in a session worktree. No Make target runs in the main
+  checkout, where other threads run theirs. A commit lands on `main` by
+  fast-forward under the harness's workspace lock,
+  `.git/cartulary-workspace.lock`, and the other threads' pending entries
+  are kept: a file both sides changed gets its merged copy, and a file
+  whose working copy already holds the commit's text is not written
+  (§10.34, the fast-forward and the two text commits). The other threads
+  are told what moved.
+- Before a workstream starts, `main` and the other threads' trackers under
+  `docs/handoffs` are read again, the untracked ones in the main checkout
+  too. `main` moved under this session's builds several times a day.
