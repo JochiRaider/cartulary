@@ -8,7 +8,7 @@ import {
   networkAnalysisTestId,
   networkAnalysisVertexTestId,
 } from "@cartulary/ui-contracts";
-import type { Page, Request } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { expectVisibleFocus } from "./support/accessibility/keyboard";
 import {
@@ -29,6 +29,7 @@ import {
   openClaimedNetworkAnalysis,
   openGraphQueryControls,
 } from "./support/extensions/network_flow_activity/workspace";
+import { installOwnedRoute } from "./support/transport/requestInterception";
 import { expectNetworkAnalysisGraphRoom } from "./support/workbook/presentationGeometry";
 
 const graphRoute = /\/network-flow\/graphs\/query$/;
@@ -2071,6 +2072,138 @@ test("Network Analysis keeps the Graph view and the saved result viewer inside t
   await tab(page, "lists").click();
   await expect(region).toHaveCount(0);
   await room("saved", "open");
+});
+
+test("Network Analysis keeps a saved graph's drawing inside the work area, with its recovery command whole, while the updates of its build are paused", async ({
+  page,
+}) => {
+  let failJobs = false;
+  let failResults = true;
+  await installOwnedRoute(page, "**/api/v1/jobs/*", async (route) => {
+    if (failJobs && route.request().method() === "GET")
+      await route.abort("failed");
+    else await route.continue();
+  });
+  await installOwnedRoute(
+    page,
+    "**/network-flow/graph-views/*/result",
+    async (route) => {
+      if (failResults) await route.abort("failed");
+      else await route.continue();
+    },
+  );
+  await openGraph(page, "GNDRAWPAUSE", chain);
+  const region = graphDrawingRegion(page);
+  await expect(region).toBeVisible();
+  await page.getByTestId(networkAnalysisTestId("graph-surface-saved")).click();
+  const panel = page.getByTestId(networkAnalysisTestId("saved-graphs"));
+  await panel.getByTestId(networkAnalysisTestId("saved-graph-create")).click();
+  await page
+    .getByTestId(networkAnalysisTestId("saved-graph-name"))
+    .fill("Paused saved graph");
+  await page.getByRole("button", { name: "Save graph" }).click();
+  // What a row says and its recovery command are shown whole, and the command
+  // can be pressed.
+  const expectWhole = async (row: Locator, name: string, at: string) => {
+    const command = row.getByRole("button", { name, exact: true });
+    await expect(row, at).toBeInViewport({ ratio: 1 });
+    await expect(command, at).toBeInViewport({ ratio: 1 });
+    expect(
+      await row.evaluate(
+        (element) =>
+          element.scrollHeight - element.clientHeight > 1 ||
+          element.scrollWidth - element.clientWidth > 1,
+      ),
+      `clipped, ${at}`,
+    ).toBe(false);
+    await command.click({ trial: true });
+  };
+
+  // A result that fails to load leaves no drawing, so its row takes no room
+  // from one. Loaded again, the drawing takes the room above it.
+  const failed = panel.getByRole("alert").filter({
+    hasText: "The selected result could not be loaded.",
+  });
+  await expect(failed).toBeVisible({ timeout: 15_000 });
+  await expect(region).toHaveCount(0);
+  for (const [width, height] of supportedSizes) {
+    await page.setViewportSize({ width, height });
+    await expectWhole(
+      failed,
+      "Retry result",
+      `failed load at ${width}x${height}`,
+    );
+  }
+  await page.setViewportSize(drawingSize);
+  failResults = false;
+  await failed.getByRole("button", { name: "Retry result" }).click();
+  await expect(region).toBeVisible();
+  await expect(failed).toHaveCount(0);
+  const built = panel.getByText("Graph built.", { exact: true });
+  await expect(built).toBeVisible({ timeout: 15_000 });
+  const resting = await settledMarks(page, 4);
+  const [mark] = resting.vertices;
+  if (!mark) throw new Error("No vertex is drawn");
+  await pressDrawing(page, mark);
+  const drawer = page.getByTestId(
+    networkAnalysisTestId("saved-graph-contributors"),
+  );
+  await expect(drawer).toBeVisible();
+  const regionBuilt = await region.boundingBox();
+
+  // A refresh whose job cannot be read keeps the result and its selection,
+  // with one row above the drawing. The list says the same of the analyst's
+  // own refresh, in its own section.
+  const paused = panel
+    .getByRole("status")
+    .filter({ hasText: "The build's status could not be read." })
+    .filter({ has: page.getByRole("button", { name: "Resume updates" }) });
+  const pausedRoom = async (state: "open" | "closed") => {
+    for (const [width, height] of supportedSizes) {
+      await page.setViewportSize({ width, height });
+      await expectNetworkAnalysisGraphRoom(page, "saved", state);
+      await expectWhole(
+        paused,
+        "Resume updates",
+        `paused, drawer ${state}, at ${width}x${height}`,
+      );
+    }
+    await page.setViewportSize(drawingSize);
+  };
+  const refresh = async () => {
+    failJobs = true;
+    await panel.getByRole("button", { name: "Refresh", exact: true }).click();
+    await page.getByRole("button", { name: "Refresh graph" }).click();
+    await expect(paused).toHaveCount(1);
+    await expect(region).toBeVisible();
+  };
+  await refresh();
+  await expect(drawer).toBeVisible();
+  await pausedRoom("open");
+
+  // Resumed, the updates find the build finished, and the drawing has the
+  // room it had before.
+  failJobs = false;
+  await paused.getByRole("button", { name: "Resume updates" }).click();
+  await expect(built).toBeVisible({ timeout: 15_000 });
+  await expect(paused).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await settledMarks(page, 4);
+  expect(await region.boundingBox()).toEqual(regionBuilt);
+
+  // Without the drawer, a wide row holds the sentence and its command on one
+  // line.
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await expect(drawer).toHaveCount(0);
+  await refresh();
+  await pausedRoom("closed");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const [row, command] = [
+    await paused.boundingBox(),
+    await paused.getByRole("button").boundingBox(),
+  ];
+  if (row === null || command === null) throw new Error("No paused row");
+  expect(row.height - command.height).toBeLessThanOrEqual(10);
 });
 
 test("Network Analysis shows the lists and states why where the browser cannot draw", async ({

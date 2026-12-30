@@ -108,8 +108,9 @@ Open:
 - WS-7's readings and choices (section 8.9), any of which the maintainer
   may overturn. The first of them changes the rows view and the rejected
   view as well as the Graph view.
-- Q-18 of section 6, which WS-7 raised: where a saved result's paused
-  observation and failed load stand.
+- Whether `Fit` moves beside the tabs in a narrow result column (section
+  8.16). With a build's updates paused and the drawer open, 6 px of the
+  drawing are left at 768 by 640, and that merge would give back some 22.
 - WS-9's three readings of GD-7, which the maintainer may overturn
   (section 8.14).
 - WS-10's five readings of GD-8, which the maintainer may overturn
@@ -751,7 +752,9 @@ GD-7 (section 7.7). Built by WS-9 and landed (section 8.14).**
   each new assertion is proven by mutation.
 
 **G-17. Rows that come and go above a saved result (found by WS-7,
-section 8.9). Waits on Q-18. Not built.**
+section 8.9). Q-18 is answered. Built by WS-11 and landed (section
+8.16), which corrects two statements below: a failed load never stands
+above a drawing, and form A as built did not meet `D-AC-117`.**
 
 - Remediation: by Q-18's answer. The recommended form A keeps the
   build: a paused observation and a failed load each add a row with its
@@ -1159,7 +1162,12 @@ by name.
   the sentence over the region's top edge, which covers marks.
   Recommendation: form A until an analyst has met one of them. No
   browser row reaches either state with a drawing shown.
-  **Open.**
+  **Answered on 2026-12-30: above the drawing, but compact.** Put again
+  with measured figures, which withdrew the recommendation of form A as
+  built and corrected two statements above (section 8.16). The answers
+  offered were the top of the list's column, which was recommended; a
+  compact row above the region; the sentence over the region's top edge;
+  and the row as built, with an exception to `D-AC-117`.
 
 ### 6.1 Settled by recommendation
 
@@ -2173,7 +2181,7 @@ three units what section 7.5 describes for GD-5.
 | WS-8 Which mark answers a press | G-14 | None; GD-6 is adopted and Q-15 is answered (form D) | DONE: built and landed 2026-12-29 (section 8.13) |
 | WS-9 A label at the edge and at the ring | G-15 | None; GD-7 is adopted and Q-12 is answered (form A); after WS-8 | DONE: built 2026-12-29, landed 2026-12-30 (section 8.14) |
 | WS-10 Selection in the saved result viewer | G-16 | None; GD-8 is adopted and Q-14 is answered (form A) | DONE: built and landed 2026-12-30 (section 8.15) |
-| WS-11 Rows that come and go above a saved result | G-17 | Q-18; after WS-10 | TODO (section 8.11) |
+| WS-11 Rows that come and go above a saved result | G-17 | None; Q-18 is answered; after WS-10 | DONE: built and landed 2026-12-30 (section 8.16) |
 | WS-12 Room in the states not measured | G-18 | None to measure; the maintainer's word before a merge of rows | TODO (section 8.11) |
 | WS-13 The graph read's columns and sort | G-13 | None; Q-16 is answered (form A) | DONE: built and landed 2026-12-29 (section 8.12) |
 | WS-14 The answer's size, to the platform's owner | Q-17 | Q-17 | TODO (section 8.11) |
@@ -4803,7 +4811,7 @@ raised, and the proofs no run reached.
   `graph_drawing_layout_worker`, `graph_drawing_marks`,
   `graph_drawing_no_context`, `graph_drawing_positions`,
   `graph_drawing_saved`, `graph_drawing_saved_buckets` (since WS-10),
-  `graph_drawing_selection`, `graph_drawing_stopped` and
+  `graph_drawing_saved_paused` (since WS-11), `graph_drawing_selection`, `graph_drawing_stopped` and
   `graph_view_room`, and the row
   `accessibility.graph_drawing_keyboard`. Owner `web.networkflow` has
   the `regression` rows `graph_drawing_arrangement`,
@@ -4849,7 +4857,7 @@ adopted before anything is built; the units are adopted (sections 7.6 to
 | Q-12. Where a label goes that the region's edge cuts | Answered: form A, to the left of its vertex where the right has no room. Unit GD-7 (section 7.7) | WS-9 |
 | Q-14. Whether the saved result viewer follows Design's selection rules for exploration | Answered: form A, it does. Unit GD-8 (section 7.8) | WS-10 |
 | Q-16. Whether the remedy of G-13 comes into this plan | Answered: form A, now | WS-13 |
-| Q-18. Where a saved result's paused observation and failed load stand | Open. Form A: as built, a row above the region | WS-11 |
+| Q-18. Where a saved result's paused observation and failed load stand | Answered: a compact row above the region (section 8.16) | WS-11 |
 | Q-17. Whether a large answer is compressed on the wire | Open. Form A: hand the figure to the platform's owner, build nothing | WS-14 |
 
 The readings the builds took also stand until the maintainer overturns
@@ -4881,9 +4889,8 @@ section 5, the new rows proven by mutation, and this tracker updated.
 - **WS-10. Selection in the saved result viewer (G-16).** Built and
   landed; section 8.15 has what changed, its readings and its proofs. No
   golden moved.
-- **WS-11. Rows that come and go above a saved result (G-17).** Waits on
-  Q-18. After WS-10, which changes the same panel. Under form A it is
-  one browser row and no product change.
+- **WS-11. Rows that come and go above a saved result (G-17).** Built and
+  landed; section 8.16. No golden moved.
 - **WS-12. Room in the states not measured (G-18).** The measuring
   needs no decision and can start at once. A merge of rows waits on the
   maintainer's word, and a stated least size on a Design unit. Any
@@ -4939,9 +4946,8 @@ section 5, the new rows proven by mutation, and this tracker updated.
   its port to another session's run: run the suite again and the rest
   is reused.
 
-**A suggested order.** The three units are adopted, and WS-8, WS-9 and
-WS-10 have landed. WS-11 and WS-12 follow one at a time, since they share
-files.
+**A suggested order.** The three units are adopted, and WS-8 to WS-11 have
+landed. WS-12 is next.
 WS-14 at any time. WS-16's first item whenever the maintainer can open a
 served page, then WS-15, and WS-V2 last.
 
@@ -5469,6 +5475,97 @@ faults and the measurement row.
 
 **Found and not built.** Nothing new.
 
+### 8.16 WS-11 results
+
+Started 2026-12-30 on the maintainer's "Do step 1, then stop: WS-11: rows
+that come and go above a saved result, once Q-18 is answered". **Status:
+DONE on 2026-12-30.** Built in the worktree `nf-graph-ws1` on
+`1dc561689`, replayed onto `e207c46c3`, and landed in the commit that adds
+this section, on the maintainer's "Do step 1, then stop: Land WS-11 on
+main: one commit, replayed onto main's tip, rechecked, fast-forwarded".
+
+**Two things the plan had wrong.**
+
+- **A failed load never stands above a drawing.** G-17 and Q-18 said that
+  it can. The viewer reads a result only when it shows none: a new
+  binding clears the result before it is read, and `Retry result` and
+  `Reload saved graph` are offered only after that. So one row alone comes
+  and goes above a drawing, that of paused updates.
+- **Form A as built did not meet `D-AC-117`.** With the row above it and
+  the drawer open, the region had no block size at 768 by 640 and the
+  result scrolled. The recommendation of form A was withdrawn on that
+  figure, and the question put again with the figures.
+
+**The answer to Q-18.** "Above, but compact": the row stays above the
+drawing with less padding, and its command follows the sentence on the
+same line where that fits. The recommendation was the top of the list's
+column.
+
+**What changed.** `NetworkFlowSavedGraphPanel.tsx`: the paused row is one
+paragraph with its command in the text's flow, in the compact size of
+Design's button, and half the block padding. The failed load's row is
+unchanged, as the question said.
+
+**The region's block size in px**, without the row, with the row as it
+was, and with the row as built.
+
+| Window | Drawer closed | Drawer open |
+| --- | --- | --- |
+| 1440 by 900 | 600, 496, 552 | 600, 475, 532 |
+| 1280 by 720 | 420, 316, 352 | 420, 295, 352 |
+| 1024 by 720 | 398, 273, 329 | 369, 224, 281 |
+| 1024 by 640 | 318, 193, 249 | 289, 144, 201 |
+| 768 by 720 | 312, 187, 223 | 215, 30, 86 |
+| 768 by 640 | 232, 107, 143 | 135, 0, 6 |
+
+At 1440 and 1280 the figures with a row are the first less the row's
+measured block size and its gap. The others were read from the region.
+
+The last figure is less than the maintainer was told to expect, which was
+about 20 to 40 px. The row takes 121 px there, in a column 254 px wide.
+The bar of the tabs takes three lines in that column, and `Fit` has the
+third to itself. With `Fit` beside the tabs the region would gain, by
+estimate, 22 px at that size, with or without the row. That is a merge of
+rows, which WS-12 leaves to the maintainer.
+
+**Proof.** New browser row `graph_drawing_saved_paused`. It opens a saved
+graph whose result fails to load, reads that row and its command whole at
+six sizes with no drawing, and loads it. It then refreshes the graph with
+the job's status unreadable, holds `D-AC-117` at the six sizes with the
+drawer open and closed, and reads the command whole and pressable at each.
+Resumed, the row goes, the selection and its drawer stay, and the region
+has the box it had. Four planted faults are
+all caught: a row with the padding it lost, a command on a line of its
+own, and a paused row and a failed load's row that are cut short.
+
+**Checks**, all on the built tree (runs `ws11a-*`): `make lint` for
+`types`, `frontend` and `frontend-boundary`; `make source-check
+CHECK=generated`; `make frontend-fallow-static`; the affected set of
+`check`, 202 rows; and 29 rows by name, which are the 28 of section 8.15
+with the new one. The two Network Analysis visual rows are among them and
+their goldens are unchanged. All pass.
+
+**Repeats.** `graph_drawing_saved_paused` and `graph_view_room`, ten of
+ten each (`ws11a-stress`).
+
+Not run: `make check` as a whole, the rows that `ci` alone holds for other
+owners, and the measurement rows, since no code they time has changed.
+
+**Landing.** Replayed onto `e207c46c3`. The main line had gained tables in
+slide text, a change of the UI-review browser and a record of the report
+builder's plan, which share only two generated files with this change. The checks listed above ran again
+there, but for the repeats and the planted faults.
+
+**Found and not built.**
+
+- **After the analyst's own refresh the message stands twice**, above the
+  drawing and in the list's report of the operation, each with a
+  `Resume updates`. It did before this workstream. The recommended answer
+  to Q-18 would have shown it once; the chosen one leaves it.
+- **A temporal result adds its bucket row** to the same column. With the
+  paused row and the drawer open at 768 by 640 nothing would be left for
+  the region. Not measured; it is a state of WS-12.
+
 ## 9. Risks
 
 | Risk | Effect | Handling |
@@ -5969,3 +6066,15 @@ faults and the measurement row.
   1, then stop: Land WS-10 on main: one commit, replayed onto main's tip,
   rechecked, fast-forwarded". Replayed onto `d63bfd790` and checked again
   there. Next: WS-11, which waits on Q-18.
+- **2026-12-30. WS-11 built, not landed (section 8.16).** On the
+  maintainer's "Do step 1, then stop: WS-11: rows that come and go above a
+  saved result, once Q-18 is answered", and their answer to Q-18, "Above,
+  but compact". Measured first: the row as built left the drawing no block
+  size at 768 by 640 with the drawer open. New: the browser row
+  `graph_drawing_saved_paused`. Built in the worktree `nf-graph-ws1` on
+  `1dc561689`. Check: section 8.16, and `make lint-markdown` passed in the
+  worktree. Next: its landing, then WS-12.
+- **2026-12-30. WS-11 landed (section 8.16).** On the maintainer's "Do step
+  1, then stop: Land WS-11 on main: one commit, replayed onto main's tip,
+  rechecked, fast-forwarded". Replayed onto `e207c46c3` and checked again
+  there. Next: WS-12.

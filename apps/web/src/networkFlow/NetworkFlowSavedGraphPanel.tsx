@@ -422,15 +422,16 @@ export function NetworkFlowSavedGraphPanel({
             </header>
 
             {selectedObservation?.state === "paused" ? (
-              <div role="status" style={noticeStyle}>
-                <p>{selectedObservation.message}</p>
+              <p role="status" style={pausedStyle}>
+                {selectedObservation.message}{" "}
                 <Button
+                  size="compact"
                   tone="secondary"
                   onClick={() => controller.resumeObservation()}
                 >
                   Resume updates
                 </Button>
-              </div>
+              </p>
             ) : null}
             {controller.resultError || bindingWithdrawn ? (
               <div role="alert" style={noticeStyle}>
@@ -1301,6 +1302,16 @@ const noticeStyle = {
   padding: "var(--ct-spacing-sm)",
   borderRadius: "var(--ct-rounded-sm)",
   background: "var(--ct-colors-surface-2)",
+} as const;
+/**
+ * The paused updates of a build whose graph is shown: the one row above a
+ * drawing that comes and goes. It takes its block size from the drawing, so
+ * its command follows the sentence on the same line where that fits.
+ */
+const pausedStyle = {
+  ...noticeStyle,
+  margin: 0,
+  paddingBlock: "var(--ct-spacing-xs)",
 } as const;
 
 const emptyStyle = {
