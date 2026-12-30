@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-
-	"github.com/JochiRaider/cartulary/internal/modules/timeline/mutationpolicy"
 )
 
 func TestTimeProfileAdmission_Unit(t *testing.T) {
@@ -88,8 +86,5 @@ func requireTimeProfileLabelAdmission(t *testing.T) {
 		for _, value := range []string{string(r) + "UTC", "U" + string(r) + "TC", "UTC" + string(r)} {
 			reject(value)
 		}
-	}
-	if _, ok := mutationpolicy.NormalizeProfileLabel(string([]byte{0xff})); ok {
-		t.Fatal("profile label policy accepted invalid UTF-8")
 	}
 }

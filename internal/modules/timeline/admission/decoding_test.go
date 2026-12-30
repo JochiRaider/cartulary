@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/mutationpolicy"
 )
@@ -595,8 +596,8 @@ func TestUnit_TimelineVisibleTextContract(t *testing.T) {
 	t.Run("create preserves nullable empty and source-like text", func(t *testing.T) {
 		sourceLike := `=HYPERLINK("https://example.test","click") <script>alert(1)</script> **bold** [link](https://example.test)`
 		exactWhitespace := " \tTabbed\nLine\rCarriage "
-		belowMaxLength := strings.Repeat("界", mutationpolicy.MaxVisibleTextRunes-1)
-		maxLength := strings.Repeat("a", mutationpolicy.MaxVisibleTextRunes)
+		belowMaxLength := strings.Repeat("界", stringcontracts.TimelineVisibleTextV1.MaxScalars()-1)
+		maxLength := strings.Repeat("a", stringcontracts.TimelineVisibleTextV1.MaxScalars())
 		payload, err := json.Marshal(map[string]any{
 			"client_txn_id":                   "txn-u-3-12-create-visible-text",
 			"timeline.activity_synopsis_text": "",
@@ -665,7 +666,7 @@ func TestUnit_TimelineVisibleTextContract(t *testing.T) {
 			{name: "nul", value: "bad\x00value"},
 			{name: "control", value: "bad\x01value"},
 			{name: "c1 control", value: "bad\u0085value"},
-			{name: "too long", value: strings.Repeat("a", mutationpolicy.MaxVisibleTextRunes+1)},
+			{name: "too long", value: strings.Repeat("a", stringcontracts.TimelineVisibleTextV1.MaxScalars()+1)},
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {

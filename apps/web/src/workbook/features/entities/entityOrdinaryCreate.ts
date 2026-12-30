@@ -4,16 +4,7 @@ import { prepareOrdinaryCreateFields } from "../ordinary/prepareOrdinaryCreateFi
 export const entityOrdinaryCreate: OrdinaryCreateContribution = {
   views: ["cartulary.view.hosts.v1", "cartulary.view.identities.v1"],
   prepare: (contract, values, id) =>
-    prepareOrdinaryCreateFields(contract, values, id, {
-      scalar: (_field, raw) => {
-        const value = raw
-          .normalize("NFC")
-          .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
-        return /[\p{Cc}\p{Cf}\p{Cs}]/u.test(value)
-          ? { value, error: "Remove unsupported control characters." }
-          : { value };
-      },
-    }),
+    prepareOrdinaryCreateFields(contract, values, id),
 };
 
 export function createEntityOrdinaryCreate(

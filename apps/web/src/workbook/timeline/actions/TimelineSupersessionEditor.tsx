@@ -1,4 +1,5 @@
 import { timelineCaptureActionTestId } from "@cartulary/ui-contracts";
+import { requiredContractText } from "@cartulary/view-contracts/string-contracts";
 import {
   useContext,
   useEffect,
@@ -18,7 +19,6 @@ import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent
 import { WorkbookInspectorFeatureCommandFocus } from "../../inspector/presentation/WorkbookInspectorCommandSubject";
 import type { TimelineCandidatePort } from "./TimelineCandidatePort";
 import {
-  normalizeTimelineReason,
   type TimelineCaptureAuthority,
   type TimelineCaptureReview,
   type TimelineCaptureSubject,
@@ -114,7 +114,7 @@ export function TimelineSupersessionEditor({
       ? null
       : (candidates.rows.find((row) => row.recordId === replacement.recordId) ??
         replacement);
-  const normalized = normalizeTimelineReason(reason);
+  const normalized = requiredContractText("reason_note_v1", reason);
   const problem =
     timelineCaptureIneligibility(target, "supersede") ??
     (selected && timelineReplacementIneligibility(selected, target));

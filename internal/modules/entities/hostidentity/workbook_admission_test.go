@@ -284,7 +284,7 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 			if _, failure := decodeEntityScalarValue(fieldKey, field, []byte(`3`)); failure == nil || failure.ReasonCode() != mutationreason.InvalidValue {
 				t.Fatalf("%s non-string value must stay invalid: %#v", fieldKey, failure)
 			}
-			for _, blank := range []string{`null`, `""`, `" \t "`} {
+			for _, blank := range []string{`null`, `""`, "\" \u2003 \""} {
 				value, failure := decodeEntityScalarValue(fieldKey, field, []byte(blank))
 				switch {
 				case field.Clearable:
@@ -402,7 +402,10 @@ func entityTextOfLength(fieldKey string, scalars int) string {
 // scalar over the bound, a format character in an identifier, and text that
 // is not an email address in the email field.
 func invalidEntityTexts(fieldKey string) []string {
-	invalid := []string{entityTextOfLength(fieldKey, entityTextContracts[fieldKey].maxScalars+1)}
+	atBound := entityTextOfLength(fieldKey, entityTextContracts[fieldKey].maxScalars)
+	// A control code point at an edge is refused, not trimmed, and one that
+	// stands alone clears nothing.
+	invalid := []string{entityTextOfLength(fieldKey, entityTextContracts[fieldKey].maxScalars+1), "\v" + atBound, atBound + "\u0085", " \v "}
 	if entityIdentifierFields[fieldKey] {
 		if fieldKey == "identity.email" {
 			invalid = append(invalid, "alex\u200d.analyst@example.test")

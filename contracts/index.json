@@ -329,8 +329,11 @@
       "output_order": 19,
       "generated_outputs": [
         "internal/gen/contractstringcontracts/artifacts_gen.go",
+        "internal/gen/stringcontracts/string_contract_registry_gen.go",
         "internal/gen/stringcontracts/timezone_name_registry_gen.go",
-        "packages/protocol-ts/src/generated/timezone-name-registry.ts"
+        "packages/protocol-ts/src/generated/timezone-name-registry.ts",
+        "packages/view-contracts/src/generated/string-contracts-corpus.ts",
+        "packages/view-contracts/src/generated/string-contracts.ts"
       ],
       "typescript_projections": [
         {

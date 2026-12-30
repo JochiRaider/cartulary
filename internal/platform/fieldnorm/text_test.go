@@ -1,154 +1,158 @@
 package fieldnorm
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/JochiRaider/cartulary/internal/gen/contractstringcontracts"
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/stringcontractcorpus"
 )
 
-func TestNormalizeAliasTextV1(t *testing.T) {
-	normalized, ok := NormalizeAliasText("\u2003Cafe\u0301  Gateway\u2003")
-	if !ok || normalized != "Café  Gateway" {
-		t.Fatalf("unexpected normalized alias: %q ok=%v", normalized, ok)
+type corpusText []struct {
+	Text   string `json:"text"`
+	Repeat int    `json:"repeat"`
+}
+
+func (text corpusText) String() string {
+	var builder strings.Builder
+	for _, segment := range text {
+		builder.WriteString(strings.Repeat(segment.Text, segment.Repeat))
 	}
-	if _, ok := NormalizeAliasText("gateway\u0085alias"); ok {
-		t.Fatal("C1 control must be rejected")
+	return builder.String()
+}
+
+type corpusCase struct {
+	CaseID     string     `json:"case_id"`
+	ContractID string     `json:"string_contract_id"`
+	Input      corpusText `json:"input"`
+	Outcome    string     `json:"outcome"`
+	Value      corpusText `json:"value"`
+}
+
+func stringContractCases(t *testing.T) []corpusCase {
+	t.Helper()
+	artifact, ok := contractstringcontracts.Index["contracts/string-contracts/normalization_corpus.v1.json"]
+	if !ok {
+		t.Fatal("the generated string-contract corpus is missing")
 	}
-	if _, ok := NormalizeAliasText(strings.Repeat("x", 257)); ok {
-		t.Fatal("aliases longer than 256 Unicode scalars must be rejected")
+	var corpus struct {
+		SchemaID string       `json:"schema_id"`
+		Cases    []corpusCase `json:"cases"`
 	}
-	// The bound counts scalars, not bytes: 256 two-byte scalars are accepted.
-	if normalized, ok := NormalizeAliasText(strings.Repeat("é", 256)); !ok || normalized != strings.Repeat("é", 256) {
-		t.Fatalf("256-scalar alias must be accepted: %q ok=%v", normalized, ok)
+	if err := json.Unmarshal([]byte(artifact.JSON), &corpus); err != nil {
+		t.Fatalf("decode the string-contract corpus: %v", err)
 	}
-	if _, ok := NormalizeAliasText(strings.Repeat("é", 257)); ok {
-		t.Fatal("257-scalar alias must be rejected")
+	if corpus.SchemaID != stringcontractcorpus.ID || len(corpus.Cases) == 0 {
+		t.Fatalf("string-contract corpus schema=%q cases=%d", corpus.SchemaID, len(corpus.Cases))
 	}
-	if normalized, ok := NormalizeAliasText("gateway\u200Balias"); !ok || normalized != "gateway\u200Balias" {
-		t.Fatalf("non-C0/C1 format character must not be broadened into rejection: %q ok=%v", normalized, ok)
+	return corpus.Cases
+}
+
+// AC-709: the shared cases, which the browser client runs too, decide what
+// every string contract makes of a text and what its bindings make of the
+// outcome.
+func TestStringContractCorpus(t *testing.T) {
+	outcomes := map[string]TextOutcome{
+		"value": TextValue, "empty": TextEmpty, "control": TextControl, "length": TextLength, "form": TextForm,
+	}
+	for _, current := range stringContractCases(t) {
+		t.Run(current.CaseID, func(t *testing.T) {
+			contract, registered := stringcontracts.LookupContract(current.ContractID)
+			want, known := outcomes[current.Outcome]
+			if !registered || !known {
+				t.Fatalf("contract %q registered=%t, outcome %q known=%t", current.ContractID, registered, current.Outcome, known)
+			}
+			input, value := current.Input.String(), current.Value.String()
+			if got, outcome := NormalizeContractText(contract, input); outcome != want || got != value {
+				t.Fatalf("NormalizeContractText(%.60q) = %.60q, %d; want %.60q, %d", input, got, outcome, value, want)
+			}
+			if got, ok := RequiredText(contract, input); ok != (want == TextValue) || got != value {
+				t.Fatalf("RequiredText(%.60q) = %.60q, %t", input, got, ok)
+			}
+			for _, clearable := range []bool{true, false} {
+				clears := want == TextEmpty && clearable && contract.NormalizedEmpty() != stringcontracts.EmptyInvalid
+				got, ok := BoundText(contract, clearable, input)
+				if ok != (want == TextValue || clears) || (got != nil) != (want == TextValue) || (got != nil && *got != value) {
+					t.Fatalf("BoundText(clearable=%t, %.60q) admits=%t value=%t", clearable, input, ok, got != nil)
+				}
+			}
+			if stored := IsStoredText(contract, input); stored != (want == TextValue && input != "" && input == value) {
+				t.Fatalf("IsStoredText(%.60q) = %t", input, stored)
+			}
+			if want == TextValue && value != "" && !IsStoredText(contract, value) {
+				t.Fatalf("the normalized form %.60q is not a stored form", value)
+			}
+			// The Entities identity differs in its Unicode version only.
+			if contract == stringcontracts.AliasTextV1 {
+				if got, ok := NormalizeEntityAliasText(input); ok != (want == TextValue) || got != value {
+					t.Fatalf("NormalizeEntityAliasText(%.60q) = %.60q, %t", input, got, ok)
+				}
+			}
+		})
 	}
 }
 
-// REQ-01-489..REQ-01-493: the shared single-line rules reject only C0/C1
-// controls; Unicode format characters such as ZWNJ and ZWJ remain source data.
+// No text passes the zero Contract, and no contract admits bytes that are not
+// UTF-8, whether or not it normalizes.
+func TestContractTextFailsClosed(t *testing.T) {
+	var none stringcontracts.Contract
+	if contract, ok := stringcontracts.LookupContract("single_line_title_v2"); ok || contract != none {
+		t.Fatal("an unregistered identifier found a contract")
+	}
+	for _, text := range []string{"", "text"} {
+		if got, outcome := NormalizeContractText(none, text); outcome != TextUnregistered || got != "" {
+			t.Fatalf("the zero contract answered %q with %q, %d", text, got, outcome)
+		}
+		if _, ok := RequiredText(none, text); ok {
+			t.Fatalf("the zero contract admitted %q as required text", text)
+		}
+		if _, ok := BoundText(none, true, text); ok {
+			t.Fatalf("the zero contract admitted %q as bound text", text)
+		}
+	}
+	seen := map[string]bool{}
+	for _, current := range stringContractCases(t) {
+		if seen[current.ContractID] {
+			continue
+		}
+		seen[current.ContractID] = true
+		contract, _ := stringcontracts.LookupContract(current.ContractID)
+		for _, text := range []string{"\xff", "a long enough\xfftext", "\xed\xa0\x80"} {
+			if _, outcome := NormalizeContractText(contract, text); outcome != TextControl {
+				t.Fatalf("%s answered the invalid UTF-8 %q with outcome %d", current.ContractID, text, outcome)
+			}
+		}
+	}
+}
+
+// NormalizeLine serves text that no string contract binds. It has the rules
+// and the order of the single-line contracts, and no length bound.
 func TestNormalizeLineRejectsOnlyC0C1Controls(t *testing.T) {
-	t.Run("a contract adds its length bound to the single-line rules", func(t *testing.T) {
-		for _, tc := range []struct {
-			contractID string
-			limit      int
-			atLimit    func(int) string
-		}{
-			{"display_name_line_v1", 256, func(n int) string { return strings.Repeat("é", n) }},
-			{"single_line_title_v1", 512, func(n int) string { return strings.Repeat("é", n) }},
-			{"entity_identifier_text_v1", 256, func(n int) string { return strings.Repeat("é", n) }},
-			{"email_address_v1", 320, func(n int) string { return strings.Repeat("é", n-len("@b.test")) + "@b.test" }},
-		} {
-			kept := tc.atLimit(tc.limit)
-			if utf8.RuneCountInString(kept) != tc.limit {
-				t.Fatalf("%s sample has %d scalars, want %d", tc.contractID, utf8.RuneCountInString(kept), tc.limit)
-			}
-			if normalized, ok := NormalizeContractLine(tc.contractID, "\u2003"+kept+" "); !ok || normalized != kept {
-				t.Fatalf("%s must keep %d scalars whole after trimming: ok=%v scalars=%d", tc.contractID, tc.limit, ok, utf8.RuneCountInString(normalized))
-			}
-			if _, ok := NormalizeContractLine(tc.contractID, "é"+kept); ok {
-				t.Fatalf("%s accepted %d scalars", tc.contractID, tc.limit+1)
-			}
-			if _, ok := NormalizeContractLine(tc.contractID, "bad\u0085"+kept[:4]); ok {
-				t.Fatalf("%s accepted a C1 control", tc.contractID)
-			}
-			if _, ok := NormalizeContractLine(tc.contractID, " \u2003 "); ok {
-				t.Fatalf("%s returned normalized-empty text as valid", tc.contractID)
-			}
-		}
-		for _, raw := range []string{"plain", "two@at@example.test", "@example.test", "local@", "a b@example.test", "a@exa\u2003mple.test"} {
-			if _, ok := NormalizeContractLine("email_address_v1", raw); ok {
-				t.Fatalf("email_address_v1 accepted %q", raw)
-			}
-		}
-		if normalized, ok := NormalizeContractLine("email_address_v1", " Alex.Analyst@Example.Test "); !ok || normalized != "Alex.Analyst@Example.Test" {
-			t.Fatalf("email_address_v1 must trim and keep case: %q ok=%v", normalized, ok)
-		}
-		if normalized, ok := NormalizeContractLine("entity_identifier_text_v1", "ws\u200d01"); !ok || normalized != "ws\u200d01" {
-			t.Fatalf("the text contract leaves a format character to the identifier class rule: %q ok=%v", normalized, ok)
-		}
-		for _, contractID := range []string{"", "multiline_body_v1", "alias_text_v1", "locator_text_v1"} {
-			if _, ok := NormalizeContractLine(contractID, "text"); ok {
-				t.Fatalf("contract %q is not served and must not normalize", contractID)
-			}
-		}
-	})
+	long := strings.Repeat("é", 40000)
 	for _, tc := range []struct {
 		name, raw, want string
 		ok              bool
 	}{
 		{"ZWNJ with NFC, trim and interior whitespace", " \u2003Cafe\u0301  Zoe\u200Cy\u2003 ", "Café  Zoe\u200Cy", true},
 		{"emoji ZWJ sequence", "Analyst \U0001F469\u200D\U0001F4BB", "Analyst \U0001F469\u200D\U0001F4BB", true},
+		{"no length bound", long, long, true},
 		{"C1 NEL", "Ana\u0085Lyst", "", false},
 		{"C0 BEL", "Ana\u0007Lyst", "", false},
 		{"interior LF", "Ana\nLyst", "", false},
 		{"DEL", "Ana\u007FLyst", "", false},
+		{"leading TAB is rejected, not trimmed", "\tAnaLyst", "", false},
+		{"trailing LF is rejected, not trimmed", "AnaLyst\n", "", false},
+		{"trailing NEL is rejected, not trimmed", "AnaLyst\u0085", "", false},
 		{"whitespace only", " \u2003 ", "", false},
+		{"invalid UTF-8", "Ana\xffLyst", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, ok := NormalizeLine(tc.raw)
 			if ok != tc.ok || got != tc.want {
-				t.Fatalf("NormalizeLine(%q) = %q, %v; want %q, %v", tc.raw, got, ok, tc.want, tc.ok)
-			}
-		})
-	}
-}
-
-// REQ-01-491: multiline_body_v1 rejects C0/C1 controls other than LF and TAB;
-// Unicode format characters such as ZWNJ and ZWJ remain source data.
-func TestNormalizeNoteRejectsOnlyC0C1Controls(t *testing.T) {
-	for _, tc := range []struct {
-		name, raw, want string
-		ok              bool
-	}{
-		{"ZWNJ with NFC, line endings and trim", " \u2003Cafe\u0301\r\nZoe\u200Cy\tline\rend\u2003 ", "Café\nZoe\u200Cy\tline\nend", true},
-		{"emoji ZWJ sequence", "Analyst \U0001F469\u200D\U0001F4BB\n\tReason", "Analyst \U0001F469\u200D\U0001F4BB\n\tReason", true},
-		{"C1 NEL", "Ana\u0085Lyst", "", false},
-		{"C0 BEL", "Ana\u0007Lyst", "", false},
-		{"DEL", "Ana\u007FLyst", "", false},
-		{"leading VT is rejected, not trimmed", "\u000BReason", "", false},
-		{"trailing NEL is rejected, not trimmed", "Reason\u0085", "", false},
-		{"whitespace only", " \r\n\t\u2003 ", "", false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got, ok := NormalizeNote(tc.raw)
-			if ok != tc.ok || got != tc.want {
-				t.Fatalf("NormalizeNote(%q) = %q, %v; want %q, %v", tc.raw, got, ok, tc.want, tc.ok)
-			}
-		})
-	}
-}
-
-// REQ-01-496: reason_note_v1 rejects C0/C1 controls other than LF and TAB
-// before trimming, bounds the normalized text at 4096 scalars, and returns
-// normalized-empty text as valid so the binding can clear or reject it.
-func TestNormalizeReasonNoteV1(t *testing.T) {
-	for _, tc := range []struct {
-		name, raw, want string
-		ok              bool
-	}{
-		{"ZWNJ with NFC, line endings and trim", " \u2003Cafe\u0301\r\nZoe\u200Cy\tline\rend\u2003 ", "Café\nZoe\u200Cy\tline\nend", true},
-		{"emoji ZWJ sequence", "Analyst \U0001F469\u200D\U0001F4BB\n\tReason", "Analyst \U0001F469\u200D\U0001F4BB\n\tReason", true},
-		{"empty", "", "", true},
-		{"whitespace only", " \r\n\t\u2003 ", "", true},
-		{"format characters count as scalars", strings.Repeat("a\u200D", 2048), strings.Repeat("a\u200D", 2048), true},
-		{"bound applies after trimming", "  " + strings.Repeat("\U0001F600", 4096) + "\r\n", strings.Repeat("\U0001F600", 4096), true},
-		{"over the scalar bound", strings.Repeat("a\u200D", 2048) + "a", "", false},
-		{"C1 NEL", "Ana\u0085Lyst", "", false},
-		{"C0 BEL", "Ana\u0007Lyst", "", false},
-		{"DEL", "Ana\u007FLyst", "", false},
-		{"leading VT is rejected, not trimmed", "\u000BReason", "", false},
-		{"trailing NEL is rejected, not trimmed", "Reason\u0085", "", false},
-		{"whitespace control only", " \u000C ", "", false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got, ok := NormalizeReasonNote(tc.raw)
-			if ok != tc.ok || got != tc.want {
-				t.Fatalf("NormalizeReasonNote(%q) = %q, %v; want %q, %v", tc.raw, got, ok, tc.want, tc.ok)
+				t.Fatalf("NormalizeLine(%.60q) = %.60q, %v; want %.60q, %v", tc.raw, got, ok, tc.want, tc.ok)
 			}
 		})
 	}

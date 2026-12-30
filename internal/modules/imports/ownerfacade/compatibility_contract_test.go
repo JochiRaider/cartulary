@@ -2,7 +2,10 @@ package ownerfacade
 
 import (
 	"errors"
+	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 func TestNormalizeImportScalarUsesCanonicalEmptyValuePolicy(t *testing.T) {
@@ -66,6 +69,46 @@ func TestNormalizeImportScalarRejectsNullForNonNullableCreateField(t *testing.T)
 		safeDetails["field"] != "indicator.display_value" ||
 		safeDetails["guard"] != "clearable" {
 		t.Fatalf("safe detail = %#v", detail)
+	}
+}
+
+// An imported cell is admitted under the string contract its field declares:
+// the same bound, the same refusal of a control code point at an edge, and the
+// contract's identifier as the guard that the refusal names.
+func TestNormalizeImportScalarAppliesTheDeclaredStringContract(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct{ viewSchemaID, fieldKey string }{
+		{"cartulary.view.evidence.v1", "evidence.title"},
+		{"cartulary.view.evidence.v1", "evidence.storage_ref"},
+		{"cartulary.view.evidence.v1", "evidence.source_party_text"},
+		{"cartulary.view.parties.v1", "party.external_ref"},
+		{"cartulary.view.task_requests.v1", "task.external_ticket_ref"},
+		{"cartulary.view.decisions.v1", "decision.rationale"},
+	} {
+		field, known := viewschema.LookupField(test.viewSchemaID, test.fieldKey)
+		contract, bound := viewschema.StringContract(field)
+		if !known || !bound || contract.IsZero() {
+			t.Fatalf("%s declares no registered string contract", test.fieldKey)
+		}
+		longest := strings.Repeat("é", contract.MaxScalars())
+		value, include, err := NormalizeImportScalar(test.viewSchemaID, test.fieldKey, " "+longest+"\u2003", "omit_field")
+		if text, ok := value.Text(); err != nil || !include || !ok || text != longest {
+			t.Fatalf("%s refused text at its bound after trimming: %v", test.fieldKey, err)
+		}
+		for name, raw := range map[string]string{
+			"over the bound":           longest + "é",
+			"control at an edge":       "text\u000b",
+			"control in the text":      "te\u0085xt",
+			"control and no text":      " \u000b ",
+			"bytes that are not UTF-8": "te\xffxt",
+		} {
+			_, _, err := NormalizeImportScalar(test.viewSchemaID, test.fieldKey, raw, "omit_field")
+			var ownerErr *ImportOwnerCreateError
+			if !errors.As(err, &ownerErr) || ownerErr.ReasonCode != "invalid_text" || ownerErr.Field != test.fieldKey || ownerErr.Guard != contract.ID() {
+				t.Fatalf("%s, %s: error = %#v", test.fieldKey, name, err)
+			}
+		}
 	}
 }
 

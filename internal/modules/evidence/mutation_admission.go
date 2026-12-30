@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
-	"github.com/JochiRaider/cartulary/internal/modules/evidence/internal/textpolicy"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
@@ -126,18 +125,15 @@ func decodeEvidenceValue(
 	if json.Unmarshal(raw, &rawText) != nil {
 		return FieldValue{}, nil, newAdmissionFailure(fieldKey, mutationreason.InvalidValue)
 	}
-	if field.StringContractID != nil {
-		normalized, valid := textpolicy.Normalize(rawText, *field.StringContractID)
+	if contract, bound := viewschema.StringContract(field); bound {
+		normalized, valid := fieldnorm.BoundText(contract, field.Clearable, rawText)
 		if !valid {
 			return FieldValue{}, nil, newAdmissionFailure(fieldKey, mutationreason.InvalidValue)
 		}
-		if normalized == "" {
-			if field.Clearable {
-				return FieldValue{}, nil, nil
-			}
-			return FieldValue{}, nil, newAdmissionFailure(fieldKey, mutationreason.InvalidValue)
+		if normalized == nil {
+			return FieldValue{}, nil, nil
 		}
-		return FieldValue{Text: &normalized}, normalized, nil
+		return FieldValue{Text: normalized}, *normalized, nil
 	}
 	normalized, ok := fieldnorm.NormalizeLine(rawText)
 	if !ok {

@@ -319,8 +319,8 @@ func entityCreateRequestFromImport(viewSchemaID string, clientTxnID string, fiel
 }
 
 func importTextError(field viewschema.Field, cause error) error {
-	guard, _ := entitycontract.FieldTextContract(field)
-	return ownerfacade.NewImportOwnerCreateValidationError("invalid_text", field.FieldKey, guard, cause)
+	contract, _ := viewschema.StringContract(field)
+	return ownerfacade.NewImportOwnerCreateValidationError("invalid_text", field.FieldKey, contract.ID(), cause)
 }
 
 // importAdmissionError reports an admission failure the upsert raises, such

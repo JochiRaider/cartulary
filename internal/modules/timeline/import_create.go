@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/mutationpolicy"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
@@ -70,7 +71,7 @@ func normalizeImportField(
 	}
 	switch fieldKey {
 	case "timeline.host_refs", "timeline.identity_refs":
-		normalized, ok := fieldnorm.NormalizeMentionToken(raw)
+		normalized, ok := fieldnorm.RequiredText(stringcontracts.MentionTokenTextV1, raw)
 		if !ok {
 			return ownerfacade.ImportScalarValue{}, false, fmt.Errorf(
 				"invalid imported Timeline field %s",

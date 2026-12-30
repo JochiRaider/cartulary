@@ -17,7 +17,6 @@ import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import { DecisionSupersessionEditor } from "./DecisionSupersessionEditor";
 import {
   decisionIneligibility,
-  normalizeDecisionReason,
   reviewedDecision,
 } from "./decisionSupersessionModel";
 import type {
@@ -245,9 +244,4 @@ it("Decision eligibility and reason normalization preserve the executed distinct
       target,
     ),
   ).toBeNull();
-  expect(normalizeDecisionReason("\u0085 e\u0301\r\nwhy\t \u0085")).toBe(
-    "é\nwhy",
-  );
-  for (const value of ["", " \n", "bad\u0000reason", "x".repeat(4097)])
-    expect(normalizeDecisionReason(value)).toBeNull();
 });

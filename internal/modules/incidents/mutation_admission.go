@@ -5,23 +5,15 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"slices"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"golang.org/x/text/unicode/norm"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
-const (
-	incidentKeyMaxBytes      = 128
-	singleLineTitleMaxRunes  = 512
-	incidentMetadataMaxRunes = 128
-	multilineBodyMaxRunes    = 16384
-)
+const incidentKeyMaxBytes = 128
 
 var (
 	membershipRoles    = []string{"viewer", "editor", "reviewer", "admin"}
@@ -416,18 +408,12 @@ func firstUnknownObjectKey(raw map[string]json.RawMessage, allowed map[string]st
 	return "", false
 }
 
-type singleLineConstraint struct {
-	maxBytes int
-	maxRunes int
-}
-
 func normalizeIncidentKeyValue(value json.RawMessage) (string, bool) {
 	var raw string
 	if json.Unmarshal(value, &raw) != nil {
 		return "", false
 	}
-	normalized, ok := normalizeSingleLine(raw, singleLineConstraint{maxBytes: incidentKeyMaxBytes})
-	return normalized, ok && normalized != ""
+	return normalizeIncidentKey(raw)
 }
 
 func normalizeTitleValue(value json.RawMessage) (string, bool) {
@@ -435,8 +421,7 @@ func normalizeTitleValue(value json.RawMessage) (string, bool) {
 	if json.Unmarshal(value, &raw) != nil {
 		return "", false
 	}
-	normalized, ok := normalizeSingleLine(raw, singleLineConstraint{maxRunes: singleLineTitleMaxRunes})
-	return normalized, ok && normalized != ""
+	return fieldnorm.RequiredText(stringcontracts.SingleLineTitleV1, raw)
 }
 
 func normalizeNullableMetadataField(raw map[string]json.RawMessage, field string) (*string, bool) {
@@ -448,11 +433,7 @@ func normalizeNullableMetadataField(raw map[string]json.RawMessage, field string
 	if json.Unmarshal(value, &line) != nil {
 		return nil, false
 	}
-	normalized, ok := normalizeSingleLine(line, singleLineConstraint{maxRunes: incidentMetadataMaxRunes})
-	if !ok || normalized == "" {
-		return nil, ok
-	}
-	return &normalized, true
+	return fieldnorm.BoundText(stringcontracts.IncidentMetadataTextV1, true, line)
 }
 
 func normalizeNullableTLPField(raw map[string]json.RawMessage, field string) (*string, bool) {
@@ -476,11 +457,7 @@ func normalizeNullableNoteField(raw map[string]json.RawMessage, field string) (*
 	if json.Unmarshal(value, &note) != nil {
 		return nil, false
 	}
-	normalized, ok := normalizeNote(note, multilineBodyMaxRunes)
-	if !ok || normalized == "" {
-		return nil, ok
-	}
-	return &normalized, true
+	return fieldnorm.BoundText(stringcontracts.MultilineBodyV1, true, note)
 }
 
 func decodeOptionalNullableMetadataField(raw map[string]json.RawMessage, field string) (optionalNullableString, bool) {
@@ -495,11 +472,8 @@ func decodeOptionalNullableMetadataField(raw map[string]json.RawMessage, field s
 	if json.Unmarshal(value, &line) != nil {
 		return optionalNullableString{}, false
 	}
-	normalized, ok := normalizeSingleLine(line, singleLineConstraint{maxRunes: incidentMetadataMaxRunes})
-	if !ok || normalized == "" {
-		return optionalNullableString{present: true}, ok
-	}
-	return optionalNullableString{present: true, value: &normalized}, true
+	normalized, ok := fieldnorm.BoundText(stringcontracts.IncidentMetadataTextV1, true, line)
+	return optionalNullableString{present: true, value: normalized}, ok
 }
 
 func decodeOptionalNullableTLPField(raw map[string]json.RawMessage, field string) (optionalNullableString, bool) {
@@ -529,43 +503,15 @@ func decodeOptionalNullableNoteField(raw map[string]json.RawMessage, field strin
 	if json.Unmarshal(value, &note) != nil {
 		return optionalNullableString{}, false
 	}
-	normalized, ok := normalizeNote(note, multilineBodyMaxRunes)
-	if !ok || normalized == "" {
-		return optionalNullableString{present: true}, ok
-	}
-	return optionalNullableString{present: true, value: &normalized}, true
+	normalized, ok := fieldnorm.BoundText(stringcontracts.MultilineBodyV1, true, note)
+	return optionalNullableString{present: true, value: normalized}, ok
 }
 
-func normalizeSingleLine(raw string, constraint singleLineConstraint) (string, bool) {
-	if !utf8.ValidString(raw) {
-		return "", false
-	}
-	normalized := norm.NFC.String(strings.TrimFunc(raw, unicode.IsSpace))
-	for _, r := range normalized {
-		if unicode.Is(unicode.Cc, r) {
-			return "", false
-		}
-	}
-	if constraint.maxBytes > 0 && len([]byte(normalized)) > constraint.maxBytes {
-		return "", false
-	}
-	if constraint.maxRunes > 0 && len([]rune(normalized)) > constraint.maxRunes {
-		return "", false
-	}
-	return normalized, true
-}
-
-// normalizeNote applies multiline_body_v1 (REQ-01-491) through the shared
-// normalizer, so a control at a trimmed boundary is rejected rather than
-// trimmed away, and bounds the normalized text at maxRunes scalars when
-// maxRunes is positive. Normalized-empty text is valid; callers own
-// requiredness.
-func normalizeNote(raw string, maxRunes int) (string, bool) {
-	if !utf8.ValidString(raw) {
-		return "", false
-	}
-	normalized, ok := fieldnorm.NormalizeMultiline(raw)
-	if !ok || (maxRunes > 0 && utf8.RuneCountInString(normalized) > maxRunes) {
+// normalizeIncidentKey applies the incident key's own rule: the single-line
+// rules, no empty key, and a bound in UTF-8 bytes. No string contract binds it.
+func normalizeIncidentKey(raw string) (string, bool) {
+	normalized, ok := fieldnorm.NormalizeLine(raw)
+	if !ok || len(normalized) > incidentKeyMaxBytes {
 		return "", false
 	}
 	return normalized, true
@@ -581,19 +527,19 @@ func normalizeTLPValue(value json.RawMessage) (string, bool) {
 }
 
 // normalizeLifecycleReason admits the required lifecycle reason under
-// reason_note_v1 (REQ-01-496), reporting which rule failed. Controls are
-// checked before trimming, so a boundary control cannot be hidden.
+// reason_note_v1 (REQ-01-496) and says which rule a refused reason breaks.
 func normalizeLifecycleReason(raw string) (string, string) {
-	normalized, ok := fieldnorm.NormalizeMultiline(raw)
-	switch {
-	case !ok:
-		return "", "control_character_not_allowed"
-	case normalized == "":
+	normalized, outcome := fieldnorm.NormalizeContractText(stringcontracts.ReasonNoteV1, raw)
+	switch outcome {
+	case fieldnorm.TextValue:
+		return normalized, ""
+	case fieldnorm.TextEmpty:
 		return "", "reason_empty_after_normalization"
-	case utf8.RuneCountInString(normalized) > fieldnorm.ReasonNoteMaxScalars:
+	case fieldnorm.TextLength:
 		return "", "reason_too_long"
+	default:
+		return "", "control_character_not_allowed"
 	}
-	return normalized, ""
 }
 
 func isJSONNull(value json.RawMessage) bool {

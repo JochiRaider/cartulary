@@ -3,6 +3,7 @@ package timeline
 import (
 	"slices"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
@@ -40,7 +41,7 @@ func (p CollectionPolicy) IsAttachedEvidence() bool {
 func (p CollectionPolicy) NormalizeText(raw string) (source, comparison string, ok bool) {
 	switch p.Family {
 	case CollectionFamilyMentionOrigin:
-		token, valid := fieldnorm.NormalizeMentionToken(raw)
+		token, valid := fieldnorm.RequiredText(stringcontracts.MentionTokenTextV1, raw)
 		return raw, token, valid
 	case CollectionFamilyRecordTag:
 		return fieldnorm.NormalizeTagLabel(raw)

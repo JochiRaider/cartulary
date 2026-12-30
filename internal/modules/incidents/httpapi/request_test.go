@@ -98,18 +98,21 @@ func TestIncidentRequestStringContracts(t *testing.T) {
 		})
 	}
 
-	patchPayload, err := json.Marshal(map[string]any{
-		"base_incident_version": 3,
-		"current_phase":         " \t ",
-	})
-	if err != nil {
-		t.Fatalf("marshal patch payload: %v", err)
+	patchPhase := func(phase string) string {
+		payload, err := json.Marshal(map[string]any{"base_incident_version": 3, "current_phase": phase})
+		if err != nil {
+			t.Fatalf("marshal patch payload: %v", err)
+		}
+		return string(payload)
 	}
-	_, apiErr := admitIncidentPatchJSON(testMembers(string(patchPayload)))
-	if apiErr != nil {
+	if _, apiErr := admitIncidentPatchJSON(testMembers(patchPhase(" \u2003 "))); apiErr != nil {
 		t.Fatalf("decode whitespace metadata clear patch: %v", apiErr)
 	}
-	_, apiErr = admitIncidentPatchJSON(testMembers(`{
+	for _, control := range []string{" \t ", "\tContainment", "Containment\u0085"} {
+		_, apiErr := admitIncidentPatchJSON(testMembers(patchPhase(control)))
+		requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_incident_patch", "current_phase", "invalid_value")
+	}
+	_, apiErr := admitIncidentPatchJSON(testMembers(`{
 		"base_incident_version":3,
 		"tlp":" TLP:AMBER "
 	}`))

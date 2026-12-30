@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
-	"github.com/JochiRaider/cartulary/internal/modules/timeline/mutationpolicy"
 )
 
 func TestTimelineImportNormalizerPreservesOwnerSemantics(t *testing.T) {
@@ -35,7 +35,7 @@ func TestTimelineImportNormalizerPreservesOwnerSemantics(t *testing.T) {
 
 	t.Run("visible text rune boundaries match mutation admission", func(t *testing.T) {
 		t.Parallel()
-		for _, runeCount := range []int{mutationpolicy.MaxVisibleTextRunes - 1, mutationpolicy.MaxVisibleTextRunes} {
+		for _, runeCount := range []int{stringcontracts.TimelineVisibleTextV1.MaxScalars() - 1, stringcontracts.TimelineVisibleTextV1.MaxScalars()} {
 			raw := strings.Repeat("界", runeCount)
 			value, include, err := normalizeImportField(
 				"timeline.activity_synopsis_text",
@@ -49,7 +49,7 @@ func TestTimelineImportNormalizerPreservesOwnerSemantics(t *testing.T) {
 		}
 		if _, _, err := normalizeImportField(
 			"timeline.activity_synopsis_text",
-			strings.Repeat("界", mutationpolicy.MaxVisibleTextRunes+1),
+			strings.Repeat("界", stringcontracts.TimelineVisibleTextV1.MaxScalars()+1),
 			"omit_field",
 		); err == nil {
 			t.Fatal("32769-rune Timeline text unexpectedly succeeded")

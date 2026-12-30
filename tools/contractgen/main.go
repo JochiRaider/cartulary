@@ -112,6 +112,9 @@ func main() {
 	if err := writeTimezoneNameRegistryGo(root); err != nil {
 		fatal(err)
 	}
+	if err := writeStringContracts(root, families); err != nil {
+		fatal(err)
+	}
 	plan.Families = families
 	if err := writeTypeScript(root, plan); err != nil {
 		fatal(err)

@@ -79,7 +79,19 @@ func TestPartyMutationFieldBoundariesAndClears_Unit(t *testing.T) {
 		"party.timezone_name", "party.external_ref", "party.notes",
 	} {
 		assertPartyPatchAdmission(t, optional, nil, true)
-		assertPartyPatchAdmission(t, optional, " \t ", true)
+		assertPartyPatchAdmission(t, optional, " \u2003 ", true)
+	}
+	// A tab is a control code point of a single-line text and clears nothing;
+	// notes are multiline and permit it.
+	for _, singleLine := range []string{
+		"party.organization_name", "party.role_title", "party.primary_email",
+		"party.timezone_name", "party.external_ref",
+	} {
+		assertPartyPatchAdmission(t, singleLine, " \t ", false)
+	}
+	assertPartyPatchAdmission(t, "party.notes", " \t ", true)
+	for _, edge := range []string{"\tAcme", "Acme\n", "Acme\u0085"} {
+		assertPartyPatchAdmission(t, "party.display_name", edge, false)
 	}
 	assertPartyPatchAdmission(t, "party.display_name", nil, false)
 	assertPartyPatchAdmission(t, "party.party_kind", "person", true)

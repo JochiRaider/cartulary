@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.string_contract_registry.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "timezone_registry_id",
+    "whitespace_code_point_ranges",
+    "control_code_point_ranges",
+    "contracts"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.string_contract_registry.v1"
+    },
+    "timezone_registry_id": {
+      "const": "cartulary.timezone_name_registry.v1"
+    },
+    "whitespace_code_point_ranges": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1114111
+        }
+      }
+    },
+    "control_code_point_ranges": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1114111
+        }
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "string_contract_id",
+          "unicode_normalization",
+          "line_endings",
+          "permitted_control_code_points",
+          "outer_whitespace",
+          "inner_whitespace",
+          "min_scalar_values",
+          "max_scalar_values",
+          "remaining_check",
+          "normalized_empty"
+        ],
+        "properties": {
+          "string_contract_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*_v[1-9][0-9]*$"
+          },
+          "unicode_normalization": {
+            "enum": [
+              "nfc",
+              "none"
+            ]
+          },
+          "line_endings": {
+            "enum": [
+              "lf",
+              "preserve"
+            ]
+          },
+          "permitted_control_code_points": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 159
+            }
+          },
+          "outer_whitespace": {
+            "enum": [
+              "trim",
+              "preserve"
+            ]
+          },
+          "inner_whitespace": {
+            "enum": [
+              "preserve",
+              "collapse"
+            ]
+          },
+          "min_scalar_values": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "max_scalar_values": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "remaining_check": {
+            "enum": [
+              "none",
+              "email_address",
+              "timezone_name",
+              "not_only_whitespace",
+              "identifier_class"
+            ]
+          },
+          "normalized_empty": {
+            "enum": [
+              "clears",
+              "binding",
+              "invalid",
+              "value"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

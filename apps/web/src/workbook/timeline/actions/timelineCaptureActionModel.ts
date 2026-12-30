@@ -1,3 +1,4 @@
+import { requiredContractText } from "@cartulary/view-contracts/string-contracts";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 
@@ -94,23 +95,6 @@ export function timelineReplacementIneligibility(
   return timelineCaptureIneligibility(candidate, "supersede");
 }
 
-/** Core reason_note_v1 normalization; this action does not own Decision policy. */
-export function normalizeTimelineReason(raw: string): string | null {
-  const value = raw
-    .normalize("NFC")
-    .replace(/\r\n?/g, "\n")
-    .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
-  if (
-    !value ||
-    [...value].length > 4096 ||
-    [...value].some(
-      (char) => char !== "\n" && char !== "\t" && /[\p{Cc}\p{Cs}]/u.test(char),
-    )
-  )
-    return null;
-  return value;
-}
-
 export function timelineCaptureReviewValid(
   review: TimelineCaptureReview,
 ): boolean {
@@ -120,7 +104,8 @@ export function timelineCaptureReviewValid(
     (review.action === "mark-reviewed"
       ? review.reason === null && review.replacement === null
       : review.reason !== null &&
-        normalizeTimelineReason(review.reason) === review.reason &&
+        requiredContractText("reason_note_v1", review.reason) ===
+          review.reason &&
         (review.replacement === null ||
           timelineReplacementIneligibility(
             review.replacement,

@@ -136,6 +136,46 @@
       ]
     },
     {
+      "id": "frontend-generated-string-contract-owner",
+      "level": "error",
+      "message": "Only the string-contract function reads the generated contract registry.",
+      "applies_to": {
+        "include": [
+          "**"
+        ],
+        "exclude": []
+      },
+      "allowed_importers": [
+        "packages/view-contracts/src/stringContracts.ts"
+      ],
+      "restricted_imports": [
+        {
+          "kind": "path_prefix",
+          "path": "packages/view-contracts/src/generated/string-contracts.ts"
+        }
+      ]
+    },
+    {
+      "id": "frontend-generated-string-contract-corpus-owner",
+      "level": "error",
+      "message": "Only the string-contract test may read the generated shared cases.",
+      "applies_to": {
+        "include": [
+          "**"
+        ],
+        "exclude": []
+      },
+      "allowed_importers": [
+        "packages/view-contracts/src/stringContracts.node.test.ts"
+      ],
+      "restricted_imports": [
+        {
+          "kind": "path_prefix",
+          "path": "packages/view-contracts/src/generated/string-contracts-corpus.ts"
+        }
+      ]
+    },
+    {
       "id": "frontend-grid-vendor-boundary",
       "level": "error",
       "message": "Import react-data-grid only through @cartulary/grid-adapter.",

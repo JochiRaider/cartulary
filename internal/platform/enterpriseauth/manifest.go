@@ -19,7 +19,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/secretpurpose"
 )
 
@@ -368,7 +370,7 @@ func parseCommonProvider(index int, provider map[string]json.RawMessage) (authn.
 	if err != nil {
 		return authn.EnterpriseAuthProviderDefinition{}, err
 	}
-	displayName, ok := authn.NormalizeDisplayNameLine(displayNameRaw)
+	displayName, ok := fieldnorm.RequiredText(stringcontracts.DisplayNameLineV1, displayNameRaw)
 	if !ok {
 		return authn.EnterpriseAuthProviderDefinition{}, providerConfigError(providerPath(index, "display_name"), "provider_manifest_schema_invalid", "display_name must satisfy display_name_line_v1")
 	}

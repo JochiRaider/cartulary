@@ -6,7 +6,7 @@ import (
 
 	shape "github.com/JochiRaider/cartulary/internal/modules/revisions/deleterestorecontract"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy"
-	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/textpolicy"
+	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/storedtext"
 )
 
 func ValidateTaskRequestSnapshotSource(record, source map[string]any) error {
@@ -20,7 +20,7 @@ func ValidateTaskRequestSnapshotSource(record, source map[string]any) error {
 	); err != nil {
 		return err
 	}
-	if err := textpolicy.ValidateStoredSource("task_request", source); err != nil {
+	if err := storedtext.ValidateSource("task_request", source); err != nil {
 		return err
 	}
 	status := source["status"].(string)
@@ -51,7 +51,7 @@ func ValidateDecisionSnapshotSource(record, source map[string]any) error {
 	); err != nil {
 		return err
 	}
-	if err := textpolicy.ValidateStoredSource("decision", source); err != nil {
+	if err := storedtext.ValidateSource("decision", source); err != nil {
 		return err
 	}
 	if !policy.ValidDecisionStatus(source["status"].(string)) || !policy.ValidDecisionType(source["decision_type"].(string)) {

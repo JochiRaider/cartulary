@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
@@ -38,7 +40,7 @@ func (a *ProductionApplication) CreateFixtureAnalyst(ctx context.Context, reques
 	if !ok {
 		return Account{}, fmt.Errorf("normalize fixture analyst email")
 	}
-	displayName, ok := authn.NormalizeDisplayNameLine(request.DisplayName)
+	displayName, ok := fieldnorm.RequiredText(stringcontracts.DisplayNameLineV1, request.DisplayName)
 	if !ok {
 		return Account{}, fmt.Errorf("normalize fixture analyst display name")
 	}

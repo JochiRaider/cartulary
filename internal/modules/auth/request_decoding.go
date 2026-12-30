@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
@@ -56,12 +57,9 @@ func decodeOptionalReason(value json.RawMessage) (*string, *httpapi.APIError) {
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return nil, httpapi.InvalidMutationPayload("reason", mutationreason.FieldNotNullable)
 	}
-	reason, ok := fieldnorm.NormalizeReasonNote(raw)
+	reason, ok := fieldnorm.BoundText(stringcontracts.ReasonNoteV1, true, raw)
 	if !ok {
 		return nil, httpapi.InvalidMutationPayload("reason", mutationreason.InvalidValue)
 	}
-	if reason == "" {
-		return nil, nil
-	}
-	return &reason, nil
+	return reason, nil
 }

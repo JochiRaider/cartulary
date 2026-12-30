@@ -1,4 +1,5 @@
 import { decisionSupersessionTestId } from "@cartulary/ui-contracts";
+import { requiredContractText } from "@cartulary/view-contracts/string-contracts";
 import {
   useEffect,
   useLayoutEffect,
@@ -23,7 +24,6 @@ import {
   type DecisionSupersessionReview,
   decisionConsequence,
   decisionIneligibility,
-  normalizeDecisionReason,
   reviewedDecision,
 } from "./decisionSupersessionModel";
 import type { DecisionSupersessionOwnerPort } from "./decisionSupersessionOperation";
@@ -92,7 +92,7 @@ export function DecisionSupersessionEditor({
   const replacementProblem = replacement
     ? decisionIneligibility(replacement, "replacement", target)
     : null;
-  const normalized = normalizeDecisionReason(reason);
+  const normalized = requiredContractText("reason_note_v1", reason);
   const eligible =
     owner.canSubmit() &&
     !targetProblem &&

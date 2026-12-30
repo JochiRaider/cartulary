@@ -1,8 +1,8 @@
 import type { ViewFieldContract } from "@cartulary/view-contracts";
 import type { WorkbookProtocolPatchRecordRequest } from "../adapters/workbookProtocolTypes";
+import { normalizeWorkbookContractText } from "../adapters/workbookStringContracts";
 import {
   exactWorkbookReferenceId,
-  normalizeWorkbookAuthoringText,
   validWorkbookTimestamp,
 } from "./workbookAuthoringValues";
 
@@ -33,20 +33,11 @@ export function workbookGridEditChange(
   } else if (field.readKind === "boolean") {
     if (raw !== "true" && raw !== "false") return null;
     value = raw === "true";
-  } else if (
-    field.stringContractId &&
-    field.stringContractId !== "timeline_visible_text_v1"
-  ) {
-    const normalized = normalizeWorkbookAuthoringText(
-      raw,
-      field.stringContractId,
-    );
-    if (normalized.error) return null;
-    value = normalized.value;
-    if (value === "") {
-      if (!field.clearable) return null;
-      value = null;
-    }
+  } else if (field.stringContractId) {
+    const text = normalizeWorkbookContractText(field.stringContractId, raw);
+    if (text.outcome === "value") value = text.value;
+    else if (text.outcome === "empty" && field.clearable) value = null;
+    else return null;
   } else if (raw === "" && !field.clearable) return null;
   return { field_key: field.fieldKey, value };
 }

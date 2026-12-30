@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
@@ -104,13 +105,11 @@ func DecodeMentionActionRequest(raw map[string]json.RawMessage) (MentionActionRe
 			if err := json.Unmarshal(value, &rawReason); err != nil {
 				return MentionActionRequest{}, invalidMutationPayload("reason", mutationreason.InvalidValue)
 			}
-			reason, ok := fieldnorm.NormalizeReasonNote(rawReason)
+			reason, ok := fieldnorm.BoundText(stringcontracts.ReasonNoteV1, true, rawReason)
 			if !ok {
 				return MentionActionRequest{}, invalidMutationPayload("reason", mutationreason.InvalidValue)
 			}
-			if reason != "" {
-				request.Reason = &reason
-			}
+			request.Reason = reason
 		}
 	}
 	return request, nil

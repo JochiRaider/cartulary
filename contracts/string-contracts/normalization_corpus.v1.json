@@ -1,0 +1,5183 @@
+{
+  "schema_id": "cartulary.string_contract_corpus.v1",
+  "registry_id": "cartulary.string_contract_registry.v1",
+  "cases": [
+    {
+      "case_id": "display_name_line_plain",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "display_name_line_outer_whitespace",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "\u00a0 Case one\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "display_name_line_leading_nul",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "\u0000Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_trailing_nul",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_leading_vertical_tab",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "\u000bCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_trailing_vertical_tab",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Case one\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_leading_delete",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "\u007fCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_trailing_delete",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Case one\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_leading_next_line",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "\u0085Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_trailing_next_line",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_trailing_tab",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Case one\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_trailing_line_feed",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Case one\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_trailing_carriage_return",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Case one\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_only_whitespace",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "display_name_line_whitespace_and_control",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_empty",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "display_name_line_inner_delete",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Cas\u007fe one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_inner_next_line",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Cas\u0085e one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "display_name_line_at_bound_after_trimming",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 2
+        },
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        },
+        {
+          "text": "\u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        }
+      ]
+    },
+    {
+      "case_id": "display_name_line_format_characters_count",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        },
+        {
+          "text": "a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "display_name_line_joined_emoji",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "display_name_line_at_bound",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 256
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 256
+        }
+      ]
+    },
+    {
+      "case_id": "display_name_line_over_bound",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 257
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "display_name_line_composes",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "Jose\u0301  \u212a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jos\u00e9  K",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "display_name_line_format_characters",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "display_name_line_long_combining_sequence",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "display_name_line_inner_tab",
+      "string_contract_id": "display_name_line_v1",
+      "input": [
+        {
+          "text": "one\ttwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_plain",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "single_line_title_outer_whitespace",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "\u00a0 Case one\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "single_line_title_leading_nul",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "\u0000Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_trailing_nul",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_leading_vertical_tab",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "\u000bCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_trailing_vertical_tab",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Case one\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_leading_delete",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "\u007fCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_trailing_delete",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Case one\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_leading_next_line",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "\u0085Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_trailing_next_line",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_trailing_tab",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Case one\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_trailing_line_feed",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Case one\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_trailing_carriage_return",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Case one\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_only_whitespace",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "single_line_title_whitespace_and_control",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_empty",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "single_line_title_inner_delete",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Cas\u007fe one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_inner_next_line",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Cas\u0085e one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "single_line_title_at_bound_after_trimming",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 2
+        },
+        {
+          "text": "a\u200d",
+          "repeat": 256
+        },
+        {
+          "text": "\u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\u200d",
+          "repeat": 256
+        }
+      ]
+    },
+    {
+      "case_id": "single_line_title_format_characters_count",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "a\u200d",
+          "repeat": 256
+        },
+        {
+          "text": "a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "single_line_title_joined_emoji",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "single_line_title_at_bound",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 512
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 512
+        }
+      ]
+    },
+    {
+      "case_id": "single_line_title_over_bound",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 513
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "single_line_title_composes",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "Jose\u0301  \u212a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jos\u00e9  K",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "single_line_title_format_characters",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "single_line_title_long_combining_sequence",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "single_line_title_inner_tab",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "one\ttwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_plain",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_outer_whitespace",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "\u00a0 Case one\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_leading_nul",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "\u0000Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_trailing_nul",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_leading_vertical_tab",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "\u000bCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_trailing_vertical_tab",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Case one\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_leading_delete",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "\u007fCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_trailing_delete",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Case one\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_leading_next_line",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "\u0085Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_trailing_next_line",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_trailing_tab",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Case one\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_trailing_line_feed",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Case one\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_trailing_carriage_return",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Case one\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_only_whitespace",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "multiline_body_whitespace_and_control",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_empty",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "multiline_body_inner_delete",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Cas\u007fe one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_inner_next_line",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Cas\u0085e one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_at_bound_after_trimming",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 2
+        },
+        {
+          "text": "a\u200d",
+          "repeat": 8192
+        },
+        {
+          "text": "\u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\u200d",
+          "repeat": 8192
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_format_characters_count",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "a\u200d",
+          "repeat": 8192
+        },
+        {
+          "text": "a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "multiline_body_joined_emoji",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_at_bound",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 16384
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 16384
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_over_bound",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 16385
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "multiline_body_composes",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "Jose\u0301  \u212a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jos\u00e9  K",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_format_characters",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_long_combining_sequence",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_line_endings",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "\r\n one\r\ntwo\rthree\tfour\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "one\ntwo\nthree\tfour",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "multiline_body_inner_control",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "one\u000btwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "multiline_body_only_line_breaks",
+      "string_contract_id": "multiline_body_v1",
+      "input": [
+        {
+          "text": "\r\n\t\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "incident_metadata_text_plain",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "incident_metadata_text_outer_whitespace",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "\u00a0 Case one\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "incident_metadata_text_leading_nul",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "\u0000Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_trailing_nul",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_leading_vertical_tab",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "\u000bCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_trailing_vertical_tab",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Case one\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_leading_delete",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "\u007fCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_trailing_delete",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Case one\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_leading_next_line",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "\u0085Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_trailing_next_line",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_trailing_tab",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Case one\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_trailing_line_feed",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Case one\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_trailing_carriage_return",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Case one\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_only_whitespace",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "incident_metadata_text_whitespace_and_control",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_empty",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "incident_metadata_text_inner_delete",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Cas\u007fe one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_inner_next_line",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Cas\u0085e one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "incident_metadata_text_at_bound_after_trimming",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 2
+        },
+        {
+          "text": "a\u200d",
+          "repeat": 64
+        },
+        {
+          "text": "\u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\u200d",
+          "repeat": 64
+        }
+      ]
+    },
+    {
+      "case_id": "incident_metadata_text_format_characters_count",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "a\u200d",
+          "repeat": 64
+        },
+        {
+          "text": "a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "incident_metadata_text_joined_emoji",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "incident_metadata_text_at_bound",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 128
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 128
+        }
+      ]
+    },
+    {
+      "case_id": "incident_metadata_text_over_bound",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 129
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "incident_metadata_text_composes",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "Jose\u0301  \u212a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jos\u00e9  K",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "incident_metadata_text_format_characters",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "incident_metadata_text_long_combining_sequence",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "incident_metadata_text_inner_tab",
+      "string_contract_id": "incident_metadata_text_v1",
+      "input": [
+        {
+          "text": "one\ttwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_plain",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "party_text_outer_whitespace",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "\u00a0 Case one\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "party_text_leading_nul",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "\u0000Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_trailing_nul",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_leading_vertical_tab",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "\u000bCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_trailing_vertical_tab",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Case one\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_leading_delete",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "\u007fCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_trailing_delete",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Case one\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_leading_next_line",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "\u0085Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_trailing_next_line",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_trailing_tab",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Case one\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_trailing_line_feed",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Case one\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_trailing_carriage_return",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Case one\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_only_whitespace",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "party_text_whitespace_and_control",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_empty",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "party_text_inner_delete",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Cas\u007fe one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_inner_next_line",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Cas\u0085e one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "party_text_at_bound_after_trimming",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 2
+        },
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        },
+        {
+          "text": "\u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        }
+      ]
+    },
+    {
+      "case_id": "party_text_format_characters_count",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        },
+        {
+          "text": "a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "party_text_joined_emoji",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "party_text_at_bound",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 256
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 256
+        }
+      ]
+    },
+    {
+      "case_id": "party_text_over_bound",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 257
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "party_text_composes",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "Jose\u0301  \u212a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jos\u00e9  K",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "party_text_format_characters",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "party_text_long_combining_sequence",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "party_text_inner_tab",
+      "string_contract_id": "party_text_v1",
+      "input": [
+        {
+          "text": "one\ttwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_plain",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "locator_text_outer_whitespace",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "\u00a0 Case one\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "locator_text_leading_nul",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "\u0000Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_trailing_nul",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_leading_vertical_tab",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "\u000bCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_trailing_vertical_tab",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Case one\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_leading_delete",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "\u007fCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_trailing_delete",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Case one\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_leading_next_line",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "\u0085Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_trailing_next_line",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_trailing_tab",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Case one\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_trailing_line_feed",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Case one\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_trailing_carriage_return",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Case one\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_only_whitespace",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "locator_text_whitespace_and_control",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_empty",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "locator_text_inner_delete",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Cas\u007fe one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_inner_next_line",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Cas\u0085e one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "locator_text_at_bound_after_trimming",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 2
+        },
+        {
+          "text": "a\u200d",
+          "repeat": 512
+        },
+        {
+          "text": "\u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\u200d",
+          "repeat": 512
+        }
+      ]
+    },
+    {
+      "case_id": "locator_text_format_characters_count",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "a\u200d",
+          "repeat": 512
+        },
+        {
+          "text": "a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "locator_text_joined_emoji",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "locator_text_at_bound",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 1024
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 1024
+        }
+      ]
+    },
+    {
+      "case_id": "locator_text_over_bound",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 1025
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "locator_text_composes",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "Jose\u0301  \u212a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jos\u00e9  K",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "locator_text_format_characters",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "locator_text_long_combining_sequence",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "locator_text_inner_tab",
+      "string_contract_id": "locator_text_v1",
+      "input": [
+        {
+          "text": "one\ttwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_plain",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "tag_label_outer_whitespace",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "\u00a0 Case one\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "tag_label_leading_nul",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "\u0000Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_trailing_nul",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_leading_vertical_tab",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "\u000bCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_trailing_vertical_tab",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Case one\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_leading_delete",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "\u007fCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_trailing_delete",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Case one\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_leading_next_line",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "\u0085Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_trailing_next_line",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_trailing_tab",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Case one\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_trailing_line_feed",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Case one\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_trailing_carriage_return",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Case one\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_only_whitespace",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "tag_label_whitespace_and_control",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_empty",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "tag_label_inner_delete",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Cas\u007fe one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_inner_next_line",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Cas\u0085e one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "tag_label_at_bound_after_trimming",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 2
+        },
+        {
+          "text": "a\u200d",
+          "repeat": 32
+        },
+        {
+          "text": "\u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\u200d",
+          "repeat": 32
+        }
+      ]
+    },
+    {
+      "case_id": "tag_label_format_characters_count",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "a\u200d",
+          "repeat": 32
+        },
+        {
+          "text": "a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "tag_label_joined_emoji",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "tag_label_at_bound",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 64
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 64
+        }
+      ]
+    },
+    {
+      "case_id": "tag_label_over_bound",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 65
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "tag_label_composes",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "Jose\u0301  \u212a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jos\u00e9  K",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "tag_label_format_characters",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "tag_label_long_combining_sequence",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "tag_label_inner_tab",
+      "string_contract_id": "tag_label_v1",
+      "input": [
+        {
+          "text": "one\ttwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_plain",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "alias_text_outer_whitespace",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "\u00a0 Case one\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "alias_text_leading_nul",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "\u0000Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_trailing_nul",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_leading_vertical_tab",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "\u000bCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_trailing_vertical_tab",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Case one\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_leading_delete",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "\u007fCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_trailing_delete",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Case one\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_leading_next_line",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "\u0085Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_trailing_next_line",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_trailing_tab",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Case one\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_trailing_line_feed",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Case one\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_trailing_carriage_return",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Case one\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_only_whitespace",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "alias_text_whitespace_and_control",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_empty",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "alias_text_inner_delete",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Cas\u007fe one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_inner_next_line",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Cas\u0085e one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "alias_text_at_bound_after_trimming",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 2
+        },
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        },
+        {
+          "text": "\u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        }
+      ]
+    },
+    {
+      "case_id": "alias_text_format_characters_count",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        },
+        {
+          "text": "a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "alias_text_joined_emoji",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "alias_text_at_bound",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 256
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 256
+        }
+      ]
+    },
+    {
+      "case_id": "alias_text_over_bound",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 257
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "alias_text_composes",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "Jose\u0301  \u212a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jos\u00e9  K",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "alias_text_format_characters",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "alias_text_long_combining_sequence",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "alias_text_inner_tab",
+      "string_contract_id": "alias_text_v1",
+      "input": [
+        {
+          "text": "one\ttwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_plain",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "entity_identifier_text_outer_whitespace",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "\u00a0 Case one\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "entity_identifier_text_leading_nul",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "\u0000Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_trailing_nul",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_leading_vertical_tab",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "\u000bCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_trailing_vertical_tab",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Case one\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_leading_delete",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "\u007fCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_trailing_delete",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Case one\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_leading_next_line",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "\u0085Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_trailing_next_line",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_trailing_tab",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Case one\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_trailing_line_feed",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Case one\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_trailing_carriage_return",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Case one\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_only_whitespace",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "entity_identifier_text_whitespace_and_control",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_empty",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "entity_identifier_text_inner_delete",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Cas\u007fe one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_inner_next_line",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Cas\u0085e one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "entity_identifier_text_at_bound_after_trimming",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 2
+        },
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        },
+        {
+          "text": "\u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        }
+      ]
+    },
+    {
+      "case_id": "entity_identifier_text_format_characters_count",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        },
+        {
+          "text": "a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "entity_identifier_text_joined_emoji",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "entity_identifier_text_at_bound",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 256
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 256
+        }
+      ]
+    },
+    {
+      "case_id": "entity_identifier_text_over_bound",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 257
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "entity_identifier_text_composes",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "Jose\u0301  \u212a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jos\u00e9  K",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "entity_identifier_text_format_characters",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "entity_identifier_text_long_combining_sequence",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "entity_identifier_text_inner_tab",
+      "string_contract_id": "entity_identifier_text_v1",
+      "input": [
+        {
+          "text": "one\ttwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_plain",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_outer_whitespace",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "\u00a0 Case one\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_leading_nul",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "\u0000Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_trailing_nul",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_leading_vertical_tab",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "\u000bCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_trailing_vertical_tab",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Case one\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_leading_delete",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "\u007fCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_trailing_delete",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Case one\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_leading_next_line",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "\u0085Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_trailing_next_line",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_trailing_tab",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Case one\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_trailing_line_feed",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Case one\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_trailing_carriage_return",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Case one\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_only_whitespace",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "reason_note_whitespace_and_control",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_empty",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "reason_note_inner_delete",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Cas\u007fe one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_inner_next_line",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Cas\u0085e one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_at_bound_after_trimming",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 2
+        },
+        {
+          "text": "a\u200d",
+          "repeat": 2048
+        },
+        {
+          "text": "\u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\u200d",
+          "repeat": 2048
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_format_characters_count",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "a\u200d",
+          "repeat": 2048
+        },
+        {
+          "text": "a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "reason_note_joined_emoji",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_at_bound",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 4096
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 4096
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_over_bound",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 4097
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "reason_note_composes",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "Jose\u0301  \u212a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jos\u00e9  K",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_format_characters",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_long_combining_sequence",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_line_endings",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "\r\n one\r\ntwo\rthree\tfour\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "one\ntwo\nthree\tfour",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "reason_note_inner_control",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "one\u000btwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "reason_note_only_line_breaks",
+      "string_contract_id": "reason_note_v1",
+      "input": [
+        {
+          "text": "\r\n\t\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "email_address_plain",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "analyst@example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "analyst@example.test",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "email_address_outer_whitespace",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "\u00a0 analyst@example.test\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "analyst@example.test",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "email_address_leading_nul",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "\u0000analyst@example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_trailing_nul",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "analyst@example.test\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_leading_vertical_tab",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "\u000banalyst@example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_trailing_vertical_tab",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "analyst@example.test\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_leading_delete",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "\u007fanalyst@example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_trailing_delete",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "analyst@example.test\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_leading_next_line",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "\u0085analyst@example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_trailing_next_line",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "analyst@example.test\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_trailing_tab",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "analyst@example.test\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_trailing_line_feed",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "analyst@example.test\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_trailing_carriage_return",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "analyst@example.test\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_only_whitespace",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "email_address_whitespace_and_control",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_empty",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "email_address_inner_delete",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "ana\u007flyst@example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_inner_next_line",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "ana\u0085lyst@example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "email_address_at_bound",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "a",
+          "repeat": 315
+        },
+        {
+          "text": "@b.cd",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a",
+          "repeat": 315
+        },
+        {
+          "text": "@b.cd",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "email_address_over_bound",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "a",
+          "repeat": 316
+        },
+        {
+          "text": "@b.cd",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "email_address_inner_tab",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "one\ttwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_plain",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "Europe/Berlin",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Europe/Berlin",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "timezone_name_outer_whitespace",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "\u00a0 Europe/Berlin\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Europe/Berlin",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "timezone_name_leading_nul",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "\u0000Europe/Berlin",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_trailing_nul",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "Europe/Berlin\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_leading_vertical_tab",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "\u000bEurope/Berlin",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_trailing_vertical_tab",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "Europe/Berlin\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_leading_delete",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "\u007fEurope/Berlin",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_trailing_delete",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "Europe/Berlin\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_leading_next_line",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "\u0085Europe/Berlin",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_trailing_next_line",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "Europe/Berlin\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_trailing_tab",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "Europe/Berlin\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_trailing_line_feed",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "Europe/Berlin\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_trailing_carriage_return",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "Europe/Berlin\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_only_whitespace",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "timezone_name_whitespace_and_control",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_empty",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "timezone_name_inner_delete",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "Eur\u007fope/Berlin",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_inner_next_line",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "Eur\u0085ope/Berlin",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timezone_name_over_bound",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "a",
+          "repeat": 129
+        }
+      ],
+      "outcome": "form"
+    },
+    {
+      "case_id": "timezone_name_inner_tab",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "one\ttwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "local_password_provision_plain",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": "correct horse battery",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "correct horse battery",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "local_password_provision_nul",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": "correct horse battery\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "local_password_provision_next_line",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": "correct horse battery\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "local_password_provision_outer_whitespace",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": " correct horse battery\u3000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": " correct horse battery\u3000",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "local_password_provision_empty",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "local_password_provision_only_whitespace",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 12
+        },
+        {
+          "text": "\u2003",
+          "repeat": 4
+        }
+      ],
+      "outcome": "form"
+    },
+    {
+      "case_id": "local_password_provision_shorter_than_minimum",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": "a",
+          "repeat": 11
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "local_password_provision_at_minimum",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 12
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 12
+        }
+      ]
+    },
+    {
+      "case_id": "local_password_provision_trailing_tab",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": "correct horse battery\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "local_password_provision_at_bound",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 1024
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 1024
+        }
+      ]
+    },
+    {
+      "case_id": "local_password_provision_over_bound",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 1025
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "local_password_provision_does_not_compose",
+      "string_contract_id": "local_password_provision_v1",
+      "input": [
+        {
+          "text": "Jose\u0301 stays decomposed",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jose\u0301 stays decomposed",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "mention_token_text_plain",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "mention_token_text_outer_whitespace",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "\u00a0 Case one\u3000 ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "mention_token_text_leading_nul",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "\u0000Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_trailing_nul",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_leading_vertical_tab",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "\u000bCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_trailing_vertical_tab",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Case one\u000b",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_leading_delete",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "\u007fCase one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_trailing_delete",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Case one\u007f",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_leading_next_line",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "\u0085Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_trailing_next_line",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_trailing_tab",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Case one\t",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_trailing_line_feed",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Case one\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_trailing_carriage_return",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Case one\r",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_only_whitespace",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": " \u2003\u00a0",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "mention_token_text_whitespace_and_control",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": " \u000b ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_empty",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "empty"
+    },
+    {
+      "case_id": "mention_token_text_inner_delete",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Cas\u007fe one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_inner_next_line",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Cas\u0085e one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "mention_token_text_at_bound_after_trimming",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": " ",
+          "repeat": 2
+        },
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        },
+        {
+          "text": "\u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        }
+      ]
+    },
+    {
+      "case_id": "mention_token_text_format_characters_count",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "a\u200d",
+          "repeat": 128
+        },
+        {
+          "text": "a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "mention_token_text_joined_emoji",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Analyst \ud83d\udc69\u200d\ud83d\udcbb",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "mention_token_text_at_bound",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 256
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 256
+        }
+      ]
+    },
+    {
+      "case_id": "mention_token_text_over_bound",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 257
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "mention_token_text_composes",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "Jose\u0301  \u212a",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jos\u00e9 K",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "mention_token_text_format_characters",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ufeffAli\u200cReza",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "mention_token_text_long_combining_sequence",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "mention_token_text_inner_tab",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "one\ttwo",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timeline_visible_text_plain",
+      "string_contract_id": "timeline_visible_text_v1",
+      "input": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Case one",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "timeline_visible_text_nul",
+      "string_contract_id": "timeline_visible_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timeline_visible_text_next_line",
+      "string_contract_id": "timeline_visible_text_v1",
+      "input": [
+        {
+          "text": "Case one\u0085",
+          "repeat": 1
+        }
+      ],
+      "outcome": "control"
+    },
+    {
+      "case_id": "timeline_visible_text_outer_whitespace",
+      "string_contract_id": "timeline_visible_text_v1",
+      "input": [
+        {
+          "text": " Case one\u3000",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": " Case one\u3000",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "timeline_visible_text_empty",
+      "string_contract_id": "timeline_visible_text_v1",
+      "input": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "timeline_visible_text_only_whitespace",
+      "string_contract_id": "timeline_visible_text_v1",
+      "input": [
+        {
+          "text": " \u2003",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": " \u2003",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "timeline_visible_text_line_endings",
+      "string_contract_id": "timeline_visible_text_v1",
+      "input": [
+        {
+          "text": "a\r\nb\rc\td\n",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a\r\nb\rc\td\n",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "timeline_visible_text_at_bound",
+      "string_contract_id": "timeline_visible_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 32768
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 32768
+        }
+      ]
+    },
+    {
+      "case_id": "timeline_visible_text_over_bound",
+      "string_contract_id": "timeline_visible_text_v1",
+      "input": [
+        {
+          "text": "\ud83d\ude00",
+          "repeat": 32769
+        }
+      ],
+      "outcome": "length"
+    },
+    {
+      "case_id": "timeline_visible_text_does_not_compose",
+      "string_contract_id": "timeline_visible_text_v1",
+      "input": [
+        {
+          "text": "Jose\u0301 stays decomposed",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Jose\u0301 stays decomposed",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "single_line_title_long_sequence_reorders",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "e",
+          "repeat": 1
+        },
+        {
+          "text": "\u0301",
+          "repeat": 40
+        },
+        {
+          "text": "\u0323",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\u1eb9",
+          "repeat": 1
+        },
+        {
+          "text": "\u0301",
+          "repeat": 40
+        }
+      ]
+    },
+    {
+      "case_id": "single_line_title_long_sequence_keeps_separator",
+      "string_contract_id": "single_line_title_v1",
+      "input": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 35
+        },
+        {
+          "text": "\u034f",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 35
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "x",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 35
+        },
+        {
+          "text": "\u034f",
+          "repeat": 1
+        },
+        {
+          "text": "\u0323",
+          "repeat": 35
+        }
+      ]
+    },
+    {
+      "case_id": "email_address_inner_whitespace",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "ana lyst@example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "form"
+    },
+    {
+      "case_id": "email_address_inner_no_break_space",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "ana\u00a0lyst@example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "form"
+    },
+    {
+      "case_id": "email_address_without_at",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "analyst.example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "form"
+    },
+    {
+      "case_id": "email_address_two_at",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "a@b@c",
+          "repeat": 1
+        }
+      ],
+      "outcome": "form"
+    },
+    {
+      "case_id": "email_address_empty_local",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "@example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "form"
+    },
+    {
+      "case_id": "email_address_empty_domain",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "analyst@",
+          "repeat": 1
+        }
+      ],
+      "outcome": "form"
+    },
+    {
+      "case_id": "email_address_keeps_case",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "\u0130nfo@Example.Test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "\u0130nfo@Example.Test",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "email_address_composes",
+      "string_contract_id": "email_address_v1",
+      "input": [
+        {
+          "text": "jose\u0301@example.test",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "jos\u00e9@example.test",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "timezone_name_link",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "Africa/Accra",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "Africa/Accra",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "timezone_name_other_case",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "europe/berlin",
+          "repeat": 1
+        }
+      ],
+      "outcome": "form"
+    },
+    {
+      "case_id": "timezone_name_offset",
+      "string_contract_id": "timezone_name_v1",
+      "input": [
+        {
+          "text": "+02:00",
+          "repeat": 1
+        }
+      ],
+      "outcome": "form"
+    },
+    {
+      "case_id": "mention_token_text_collapses",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": " vpn \u00a0\u2003 gateway ",
+          "repeat": 1
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "vpn gateway",
+          "repeat": 1
+        }
+      ]
+    },
+    {
+      "case_id": "mention_token_text_bound_after_collapse",
+      "string_contract_id": "mention_token_text_v1",
+      "input": [
+        {
+          "text": "a",
+          "repeat": 200
+        },
+        {
+          "text": " ",
+          "repeat": 200
+        },
+        {
+          "text": "b",
+          "repeat": 55
+        }
+      ],
+      "outcome": "value",
+      "value": [
+        {
+          "text": "a",
+          "repeat": 200
+        },
+        {
+          "text": " ",
+          "repeat": 1
+        },
+        {
+          "text": "b",
+          "repeat": 55
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,248 @@
+{
+  "schema_id": "cartulary.string_contract_registry.v1",
+  "timezone_registry_id": "cartulary.timezone_name_registry.v1",
+  "whitespace_code_point_ranges": [
+    [
+      9,
+      13
+    ],
+    [
+      32,
+      32
+    ],
+    [
+      133,
+      133
+    ],
+    [
+      160,
+      160
+    ],
+    [
+      5760,
+      5760
+    ],
+    [
+      8192,
+      8202
+    ],
+    [
+      8232,
+      8233
+    ],
+    [
+      8239,
+      8239
+    ],
+    [
+      8287,
+      8287
+    ],
+    [
+      12288,
+      12288
+    ]
+  ],
+  "control_code_point_ranges": [
+    [
+      0,
+      31
+    ],
+    [
+      127,
+      159
+    ]
+  ],
+  "contracts": [
+    {
+      "string_contract_id": "display_name_line_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 256,
+      "remaining_check": "none",
+      "normalized_empty": "binding"
+    },
+    {
+      "string_contract_id": "single_line_title_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 512,
+      "remaining_check": "none",
+      "normalized_empty": "binding"
+    },
+    {
+      "string_contract_id": "multiline_body_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "lf",
+      "permitted_control_code_points": [
+        9,
+        10
+      ],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 16384,
+      "remaining_check": "none",
+      "normalized_empty": "binding"
+    },
+    {
+      "string_contract_id": "incident_metadata_text_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 128,
+      "remaining_check": "none",
+      "normalized_empty": "clears"
+    },
+    {
+      "string_contract_id": "party_text_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 256,
+      "remaining_check": "none",
+      "normalized_empty": "clears"
+    },
+    {
+      "string_contract_id": "locator_text_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 1024,
+      "remaining_check": "none",
+      "normalized_empty": "clears"
+    },
+    {
+      "string_contract_id": "tag_label_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 64,
+      "remaining_check": "none",
+      "normalized_empty": "invalid"
+    },
+    {
+      "string_contract_id": "alias_text_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 256,
+      "remaining_check": "none",
+      "normalized_empty": "invalid"
+    },
+    {
+      "string_contract_id": "entity_identifier_text_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 256,
+      "remaining_check": "identifier_class",
+      "normalized_empty": "invalid"
+    },
+    {
+      "string_contract_id": "reason_note_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "lf",
+      "permitted_control_code_points": [
+        9,
+        10
+      ],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 4096,
+      "remaining_check": "none",
+      "normalized_empty": "binding"
+    },
+    {
+      "string_contract_id": "email_address_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 320,
+      "remaining_check": "email_address",
+      "normalized_empty": "clears"
+    },
+    {
+      "string_contract_id": "timezone_name_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 128,
+      "remaining_check": "timezone_name",
+      "normalized_empty": "clears"
+    },
+    {
+      "string_contract_id": "local_password_provision_v1",
+      "unicode_normalization": "none",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "preserve",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 12,
+      "max_scalar_values": 1024,
+      "remaining_check": "not_only_whitespace",
+      "normalized_empty": "invalid"
+    },
+    {
+      "string_contract_id": "mention_token_text_v1",
+      "unicode_normalization": "nfc",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [],
+      "outer_whitespace": "trim",
+      "inner_whitespace": "collapse",
+      "min_scalar_values": 0,
+      "max_scalar_values": 256,
+      "remaining_check": "none",
+      "normalized_empty": "invalid"
+    },
+    {
+      "string_contract_id": "timeline_visible_text_v1",
+      "unicode_normalization": "none",
+      "line_endings": "preserve",
+      "permitted_control_code_points": [
+        9,
+        10,
+        13
+      ],
+      "outer_whitespace": "preserve",
+      "inner_whitespace": "preserve",
+      "min_scalar_values": 0,
+      "max_scalar_values": 32768,
+      "remaining_check": "none",
+      "normalized_empty": "value"
+    }
+  ]
+}

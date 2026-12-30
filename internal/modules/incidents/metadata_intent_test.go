@@ -63,10 +63,10 @@ func TestIncidentMetadataNormalizationAndFieldIntent_Unit(t *testing.T) {
 				}
 				return
 			}
-			blank := " \u0085\u2003 "
+			// A rejected control is looked for before trimming, so only
+			// whitespace that the field's contract permits clears.
+			blank := " \u00a0\u2003 "
 			if field == "description" {
-				// multiline_body_v1 rejects controls before trimming, so only
-				// whitespace outside the rejected controls clears.
 				blank = " \r\n\t\u2003 "
 			}
 			request, err := admit(field, blank)
@@ -102,20 +102,21 @@ func TestIncidentMetadataNormalizationAndFieldIntent_Unit(t *testing.T) {
 				}
 			}
 			if field != "description" {
-				for _, value := range []string{"a\nb", "a\tb"} {
-					if _, err := admit(field, value); err == nil {
-						t.Fatal("single-line interior control accepted")
+				for _, value := range []string{"a\nb", "a\tb", "\tbody", "body\n", " \t "} {
+					if _, err := admit(field, value); err == nil || err.ReasonCode() != "invalid_value" {
+						t.Fatalf("single-line control %q: err=%v", value, err)
 					}
 				}
 			}
-			if field == "description" {
-				// REQ-01-491: a control at a trimmed boundary is rejected, not
-				// trimmed away; Unicode format characters remain source data.
-				for _, value := range []string{" \u0085\u2003 ", "\u000Bbody", "body\u0085", " \u000C "} {
-					if _, err := admit(field, value); err == nil || err.ReasonCode() != "invalid_value" {
-						t.Fatalf("boundary control %q: err=%v", value, err)
-					}
+			// REQ-01-488: a control at a trimmed boundary is rejected, not
+			// trimmed away.
+			for _, value := range []string{" \u0085\u2003 ", "\u000Bbody", "body\u0085", " \u000C "} {
+				if _, err := admit(field, value); err == nil || err.ReasonCode() != "invalid_value" {
+					t.Fatalf("boundary control %q: err=%v", value, err)
 				}
+			}
+			if field == "description" {
+				// Unicode format characters remain source data.
 				formatted := "Zoe\u200Cy \U0001F469\u200D\U0001F4BB"
 				request, err = admit(field, formatted)
 				if err != nil {

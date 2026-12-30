@@ -354,10 +354,9 @@
       "selector": {
         "package": "./internal/platform/fieldnorm",
         "tests": [
-          "TestNormalizeAliasTextV1",
+          "TestContractTextFailsClosed",
           "TestNormalizeLineRejectsOnlyC0C1Controls",
-          "TestNormalizeNoteRejectsOnlyC0C1Controls",
-          "TestNormalizeReasonNoteV1"
+          "TestStringContractCorpus"
         ]
       },
       "evidence_class": "unit",

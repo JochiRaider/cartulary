@@ -1,52 +1,44 @@
-/** Declared writable string normalization; raw authoring never passes through this in-place. */
-export function normalizeWorkbookAuthoringText(raw: string, contract: string) {
-  const limits: Readonly<Record<string, number>> = {
-    display_name_line_v1: 256,
-    single_line_title_v1: 512,
-    multiline_body_v1: 16384,
-    party_text_v1: 256,
-    locator_text_v1: 1024,
-    tag_label_v1: 64,
-    alias_text_v1: 256,
-    entity_identifier_text_v1: 256,
-    reason_note_v1: 4096,
-    email_address_v1: 320,
-    timezone_name_v1: 128,
-  };
-  const limit = limits[contract];
-  if (!limit)
-    return { value: raw, error: "This text contract is unavailable." };
-  const multiline =
-    contract === "multiline_body_v1" || contract === "reason_note_v1";
-  const text = multiline ? raw.replace(/\r\n?/gu, "\n") : raw;
-  const value = text
-    .normalize("NFC")
-    .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
-  const invalid = [...text].some((c) => {
-    const n = c.codePointAt(0) ?? 0;
-    return (
-      (n < 32 && !(multiline && (n === 9 || n === 10))) ||
-      (n >= 127 && n <= 159) ||
-      (n >= 0xd800 && n <= 0xdfff)
-    );
-  });
-  if (invalid)
-    return { value, error: "Remove unsupported control characters." };
-  if ([...value].length > limit)
-    return { value, error: `Use at most ${limit} characters.` };
-  if (
-    value &&
-    contract === "email_address_v1" &&
-    (/\p{White_Space}/u.test(value) || !/^[^@]+@[^@]+$/u.test(value))
-  )
-    return { value, error: "Enter a valid email address." };
-  return { value };
+import { stringContractBounds } from "@cartulary/view-contracts/string-contracts";
+import { normalizeWorkbookContractText } from "../adapters/workbookStringContracts";
+
+/**
+ * Applies a declared string contract and words its refusal. Empty text comes
+ * back as an empty value, which the field's binding clears or refuses. Raw
+ * authoring never passes through this in place.
+ */
+export function normalizeWorkbookAuthoringText(
+  raw: string,
+  contract: string,
+): { readonly value: string; readonly error?: string } {
+  const text = normalizeWorkbookContractText(contract, raw);
+  switch (text.outcome) {
+    case "value":
+    case "empty":
+      return { value: text.value };
+    case "control":
+      return { value: raw, error: "Remove unsupported control characters." };
+    case "length":
+      return {
+        value: raw,
+        error: `Use at most ${stringContractBounds(contract).maxScalars} characters.`,
+      };
+    case "form":
+      return {
+        value: raw,
+        error:
+          contract === "timezone_name_v1"
+            ? "Enter an available IANA timezone name."
+            : "Enter a valid email address.",
+      };
+    case "unregistered":
+      return { value: raw, error: "This text contract is unavailable." };
+  }
 }
 
 // Blank space may disable submission. Controls still need a validation
 // error, and format characters such as U+FEFF are significant label data.
 export function blankTagLabel(raw: string) {
-  return !/\p{Cc}/u.test(raw) && !/\P{White_Space}/u.test(raw);
+  return normalizeWorkbookContractText("tag_label_v1", raw).outcome === "empty";
 }
 
 export function normalizeTagLabel(raw: string) {

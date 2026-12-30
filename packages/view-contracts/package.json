@@ -10,6 +10,7 @@
     "vitest": "5.1.2"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./string-contracts": "./src/stringContracts.ts"
   }
 }

@@ -3,6 +3,7 @@ package savedviews
 import (
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
@@ -38,17 +39,5 @@ func canMutate(record savedViewRecord, actorUserID uuid.UUID, membershipRole str
 }
 
 func normalizeDisplayName(value string) (string, bool) {
-	normalized, ok := fieldnorm.NormalizeLine(value)
-	if !ok || countRunes(normalized) > 256 {
-		return "", false
-	}
-	return normalized, true
-}
-
-func countRunes(value string) int {
-	count := 0
-	for range value {
-		count++
-	}
-	return count
+	return fieldnorm.RequiredText(stringcontracts.DisplayNameLineV1, value)
 }

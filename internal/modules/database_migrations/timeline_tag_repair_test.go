@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"golang.org/x/text/unicode/norm"
@@ -61,9 +62,10 @@ FROM record_tags t WHERE record_tag_id=$2`, change, active)
 	exec(`DELETE FROM record_tags WHERE record_tag_id=$1`, invalid)
 
 	// PostgreSQL NFC alone accepts arbitrarily long combining sequences. The
-	// writer inserts a CGJ, which is outside a composition-only repair.
+	// writer of that version inserted a CGJ, which is outside a
+	// composition-only repair.
 	unsafeLabel := strings.Repeat("\u035b", 31)
-	safeLabel, safeKey, ok := fieldnorm.NormalizeTagLabel(unsafeLabel)
+	safeLabel, safeKey, ok := retainedTagLabel(unsafeLabel)
 	if !ok || !strings.Contains(safeLabel, "\u034f") {
 		t.Fatal("invalid stream-safety fixture")
 	}
@@ -83,7 +85,7 @@ VALUES ($1,$2,$3,$4,$5,$3,now())`, record, incident, actor, safeLabel, safeKey)
 	// The database's built-in Unicode version predates these letter folds
 	// and combining classes. Include a literal stand-in used by the upgrade.
 	const raw17 = "\U00016ea0A\u035b\u1acf\u0323"
-	label17, key17, ok := fieldnorm.NormalizeTagLabel(raw17)
+	label17, key17, ok := retainedTagLabel(raw17)
 	if !ok || raw17 == label17 {
 		t.Fatal("invalid Unicode 17 normalization fixture")
 	}
@@ -178,7 +180,7 @@ FROM public.record_tags t JOIN public.records r USING (incident_id, record_id) W
 		if err := rows.Scan(&name, &key, &tombstone); err != nil {
 			t.Fatal(err)
 		}
-		label, comparison, valid := fieldnorm.NormalizeTagLabel(name)
+		label, comparison, valid := retainedTagLabel(name)
 		switch {
 		case !valid || key != comparison || norm.NFC.String(name) != label || strings.Count(name, "\u034f") != strings.Count(label, "\u034f"):
 			invalid++
@@ -195,6 +197,14 @@ FROM public.record_tags t JOIN public.records r USING (incident_id, record_id) W
 	if active != wantActive || deleted != wantDeleted || invalid != wantInvalid {
 		t.Fatalf("read-only audit active=%d tombstoned=%d invalid=%d; want %d/%d/%d", active, deleted, invalid, wantActive, wantDeleted, wantInvalid)
 	}
+}
+
+// retainedTagLabel is what the writer stored when migration 30 was made: the
+// stream-safe form of the library's NFC. The writer has since stopped adding
+// separators, and the migration keeps the rule of its own time.
+func retainedTagLabel(raw string) (string, string, bool) {
+	label := norm.NFC.String(strings.TrimSpace(raw))
+	return label, fieldnorm.FoldCase(norm.NFC.String(label)), label != "" && utf8.RuneCountInString(label) <= 64
 }
 
 func TestLinksTagKeyRepair_Integration(t *testing.T) {
@@ -250,6 +260,13 @@ FROM record_tags t WHERE tag_name='ꭰ'`, change)
 		t.Fatalf("bad insert: %v", err)
 	}
 	exec(add, record, incident, actor, "Straße", "strasse")
+	// The key of the writer and the key of the constraint agree on a run of
+	// combining marks that is too long to be stream-safe.
+	long, longKey, ok := fieldnorm.NormalizeTagLabel("E" + strings.Repeat("\u0301", 40))
+	if !ok || strings.Contains(long, "\u034f") {
+		t.Fatalf("long combining run %q, %v", long, ok)
+	}
+	exec(add, record, incident, actor, long, longKey)
 	if err := database.RollbackThrough(ctx, 57); err != nil {
 		t.Fatal(err)
 	}

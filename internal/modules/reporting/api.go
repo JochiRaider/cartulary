@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/projectionrefcontract"
 
@@ -320,13 +321,11 @@ func DecodeReleaseActionRequest(raw map[string]json.RawMessage) (ReleaseActionRe
 			if apiErr != nil {
 				return ReleaseActionRequest{}, apiErr
 			}
-			normalized, ok := fieldnorm.NormalizeReasonNote(parsed)
+			normalized, ok := fieldnorm.BoundText(stringcontracts.ReasonNoteV1, true, parsed)
 			if !ok {
 				return ReleaseActionRequest{}, invalidReleaseRequest("reason", "invalid_value")
 			}
-			if normalized != "" {
-				reason = &normalized
-			}
+			reason = normalized
 		}
 	}
 	normalized, err := json.Marshal(map[string]any{

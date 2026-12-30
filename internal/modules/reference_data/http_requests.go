@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"unicode/utf8"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -80,14 +80,15 @@ func decodeActionRequest(raw map[string]json.RawMessage, requireReason bool) (Ac
 		if err := json.Unmarshal(value, &parsed); err != nil {
 			return ActionRequest{}, invalidReferencePackRequest("reason", "invalid_reason")
 		}
-		normalized, ok := fieldnorm.NormalizeMultiline(parsed)
-		switch {
-		case !ok:
-			return ActionRequest{}, invalidReferencePackRequest("reason", "invalid_reason")
-		case utf8.RuneCountInString(normalized) > fieldnorm.ReasonNoteMaxScalars:
-			return ActionRequest{}, invalidReferencePackRequest("reason", "reason_too_long")
-		case normalized != "":
+		normalized, outcome := fieldnorm.NormalizeContractText(stringcontracts.ReasonNoteV1, parsed)
+		switch outcome {
+		case fieldnorm.TextValue:
 			reason = &normalized
+		case fieldnorm.TextEmpty:
+		case fieldnorm.TextLength:
+			return ActionRequest{}, invalidReferencePackRequest("reason", "reason_too_long")
+		default:
+			return ActionRequest{}, invalidReferencePackRequest("reason", "invalid_reason")
 		}
 	}
 	if requireReason && reason == nil {

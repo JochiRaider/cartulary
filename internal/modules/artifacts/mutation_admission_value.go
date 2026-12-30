@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
-	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/textpolicy"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
@@ -61,18 +60,15 @@ func decodeArtifactValue(fieldKey string, field viewschema.Field, raw json.RawMe
 	if json.Unmarshal(raw, &text) != nil {
 		return fieldValue{}, nil, newAdmissionError(fieldKey, mutationreason.InvalidValue)
 	}
-	if field.StringContractID != nil {
-		normalized, valid := textpolicy.Normalize(text, *field.StringContractID)
+	if contract, bound := viewschema.StringContract(field); bound {
+		normalized, valid := fieldnorm.BoundText(contract, field.Clearable, text)
 		if !valid {
 			return fieldValue{}, nil, newAdmissionError(fieldKey, mutationreason.InvalidValue)
 		}
-		if normalized == "" {
-			if field.Clearable {
-				return fieldValue{}, nil, nil
-			}
-			return fieldValue{}, nil, newAdmissionError(fieldKey, mutationreason.InvalidValue)
+		if normalized == nil {
+			return fieldValue{}, nil, nil
 		}
-		return fieldValue{Text: &normalized}, normalized, nil
+		return fieldValue{Text: normalized}, *normalized, nil
 	}
 	normalized, ok := fieldnorm.NormalizeLine(text)
 	if !ok {

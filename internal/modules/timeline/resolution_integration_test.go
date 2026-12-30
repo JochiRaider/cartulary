@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
@@ -1108,7 +1109,7 @@ UPDATE hosts
 				facade := timelineFacadeWithCollaboratorMutation(t, harness, func(collaborators *timeline.Collaborators) {
 					fault.mutate(collaborators, forced)
 				})
-				normalized, ok := fieldnorm.NormalizeMentionToken(" vpn   gateway ")
+				normalized, ok := fieldnorm.RequiredText(stringcontracts.MentionTokenTextV1, " vpn   gateway ")
 				if !ok {
 					t.Fatal("normalize rollback mention token")
 				}

@@ -277,8 +277,8 @@ func TestEntityFieldRegistryMatchesOwnerProjection_Unit(t *testing.T) {
 			})
 		}
 
-		// A write-capable scalar field must declare a string contract that
-		// the entity text rule serves, so admission always has a rule.
+		// A write-capable scalar field must declare a registered string
+		// contract, so admission always has a rule.
 		hostname, registered := entityFields.lookup(entitycontract.HostsViewSchemaID, "host.hostname")
 		if !registered {
 			t.Fatal("host.hostname is not registered")
@@ -287,13 +287,13 @@ func TestEntityFieldRegistryMatchesOwnerProjection_Unit(t *testing.T) {
 			t.Fatalf("the declared host.hostname contract must validate: %v", err)
 		}
 		for name, contractID := range map[string]*string{
-			"no contract":          nil,
-			"an unserved contract": testStringPointer("multiline_body_v1"),
+			"no contract":              nil,
+			"an unregistered contract": testStringPointer("single_line_title_v2"),
 		} {
 			owner := hostname.owner
 			owner.StringContractID = contractID
 			err := validateEntityFieldDescriptor(hostname, owner)
-			if err == nil || !strings.Contains(err.Error(), "has no entity text rule") {
+			if err == nil || !strings.Contains(err.Error(), "declares no registered string contract") {
 				t.Fatalf("host.hostname with %s: validation error = %v", name, err)
 			}
 		}

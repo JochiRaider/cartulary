@@ -9,8 +9,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/internal/policy"
-	"github.com/JochiRaider/cartulary/internal/modules/evidence/internal/textpolicy"
 	shape "github.com/JochiRaider/cartulary/internal/modules/revisions/deleterestorecontract"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 	"github.com/google/uuid"
 )
@@ -55,18 +55,17 @@ func Parse(raw map[string]any) (Row, bool) {
 	}
 	for _, name := range []string{"title", "storage_ref", "collector_party_text", "source_party_text"} {
 		field, ok := viewschema.LookupField("cartulary.view.evidence.v1", "evidence."+name)
-		if !ok || field.StringContractID == nil {
+		if !ok {
+			return Row{}, false
+		}
+		contract, bound := viewschema.StringContract(field)
+		if !bound {
 			return Row{}, false
 		}
 		if raw[name] == nil && field.Clearable {
 			continue
 		}
-		text, ok := raw[name].(string)
-		if !ok {
-			return Row{}, false
-		}
-		normalized, valid := textpolicy.Normalize(text, *field.StringContractID)
-		if !valid || normalized == "" || normalized != text {
+		if text, ok := raw[name].(string); !ok || !fieldnorm.IsStoredText(contract, text) {
 			return Row{}, false
 		}
 	}

@@ -779,11 +779,7 @@ func normalizeScalar(kind FieldKind, raw json.RawMessage, allowNull bool) (any, 
 		if err := json.Unmarshal(raw, &value); err != nil {
 			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
 		}
-		normalize := fieldnorm.NormalizeLine
-		if kind == FieldKindTags {
-			normalize = fieldnorm.NormalizeTagOperand
-		}
-		normalized, ok := normalize(value)
+		normalized, ok := fieldnorm.NormalizeLine(value)
 		if !ok {
 			return nil, &ValidationError{ReasonCode: "invalid_filter_operand"}
 		}

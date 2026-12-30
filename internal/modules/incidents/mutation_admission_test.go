@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
@@ -80,7 +80,7 @@ func TestMutationAdmissionNormalizesAtTheOwnerBoundary_Unit(t *testing.T) {
 		"base_incident_version":7,
 		"tlp":null,
 		"current_phase":"  containment  ",
-		"severity":" \t "
+		"severity":" \u2003 "
 	}`)
 	if !patch.tlp.present || patch.tlp.value != nil ||
 		!patch.currentPhase.present || patch.currentPhase.value == nil || *patch.currentPhase.value != "containment" ||
@@ -161,11 +161,11 @@ func testBoundedUnicodeContracts(t *testing.T) {
 	// The longest legal description fits the declared body bound of the two
 	// operations that carry one, and the longest legal reason fits the
 	// lifecycle operations' bound, when every supplementary scalar is escaped.
-	escaped := `{"client_txn_id":"txn","incident_key":"KEY","title":"Title","description":"` + strings.Repeat(`\ud83d\ude00`, multilineBodyMaxRunes) + `"}`
+	escaped := `{"client_txn_id":"txn","incident_key":"KEY","title":"Title","description":"` + strings.Repeat(`\ud83d\ude00`, stringcontracts.MultilineBodyV1.MaxScalars()) + `"}`
 	if _, err := AdmitIncidentCreateJSON(testMembers(escaped)); err != nil {
 		t.Fatalf("escaped maximum description rejected: %v", err)
 	}
-	escapedReason := `{"base_incident_version":1,"client_txn_id":"txn","reason":"` + strings.Repeat(`\ud83d\ude00`, fieldnorm.ReasonNoteMaxScalars) + `"}`
+	escapedReason := `{"base_incident_version":1,"client_txn_id":"txn","reason":"` + strings.Repeat(`\ud83d\ude00`, stringcontracts.ReasonNoteV1.MaxScalars()) + `"}`
 	if _, err := AdmitIncidentLifecycleJSON(LifecycleActionClose, testMembers(escapedReason)); err != nil {
 		t.Fatalf("escaped maximum reason rejected: %v", err)
 	}
@@ -214,9 +214,10 @@ func testBoundedUnicodeContracts(t *testing.T) {
 	if got != want || code != "" {
 		t.Fatalf("reason profile=%q code=%s", got, code)
 	}
-	for _, limit := range []int{fieldnorm.ReasonNoteMaxScalars - 1, fieldnorm.ReasonNoteMaxScalars, fieldnorm.ReasonNoteMaxScalars + 1} {
+	reasonBound := stringcontracts.ReasonNoteV1.MaxScalars()
+	for _, limit := range []int{reasonBound - 1, reasonBound, reasonBound + 1} {
 		_, code := normalizeLifecycleReason(strings.Repeat("😀", limit))
-		if (code == "") != (limit <= fieldnorm.ReasonNoteMaxScalars) {
+		if (code == "") != (limit <= reasonBound) {
 			t.Fatalf("reason bound %d code=%s", limit, code)
 		}
 	}

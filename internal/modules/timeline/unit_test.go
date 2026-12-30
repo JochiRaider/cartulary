@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 
 	"github.com/google/uuid"
@@ -57,7 +58,7 @@ func TestBindingMode_Unit(t *testing.T) {
 	viewtest.RequireFieldBindingMode(t, "timeline-storage", viewtest.IdentitiesViewSchemaID, "identity.email", "entity_origin")
 	viewtest.RequireFieldBindingMode(t, "timeline-storage", viewtest.IdentitiesViewSchemaID, "identity.aliases", "entity_origin")
 
-	normalizedHostToken, ok := fieldnorm.NormalizeMentionToken("WS-023")
+	normalizedHostToken, ok := fieldnorm.RequiredText(stringcontracts.MentionTokenTextV1, "WS-023")
 	if !ok {
 		t.Fatal("normalize mention token")
 	}
@@ -136,7 +137,7 @@ func TestDuplicateMentionProvenance_Unit(t *testing.T) {
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "u402@example.test", DisplayName: "U402"})
 	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-02-incident", "IR-U402", "Record relationships timeline-storage")
 
-	normalizedToken, ok := fieldnorm.NormalizeMentionToken("WS-023")
+	normalizedToken, ok := fieldnorm.RequiredText(stringcontracts.MentionTokenTextV1, "WS-023")
 	if !ok {
 		t.Fatal("normalize mention token")
 	}

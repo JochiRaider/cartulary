@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 )
 
 func TestTimelineMutationPolicyIsClosedAndImmutable(t *testing.T) {
@@ -37,18 +39,19 @@ func TestTimelineMutationPolicyIsClosedAndImmutable(t *testing.T) {
 			t.Fatalf("unexpected direct writable field %q", fieldKey)
 		}
 	}
-	if MaxPatchChanges != 32 || MaxCollectionActions != 64 || MaxOwnerBatchTargets != 500 || MaxVisibleTextRunes != 32_768 {
-		t.Fatalf("unexpected mutation limits: changes=%d actions=%d targets=%d runes=%d", MaxPatchChanges, MaxCollectionActions, MaxOwnerBatchTargets, MaxVisibleTextRunes)
+	if MaxPatchChanges != 32 || MaxCollectionActions != 64 || MaxOwnerBatchTargets != 500 {
+		t.Fatalf("unexpected mutation limits: changes=%d actions=%d targets=%d", MaxPatchChanges, MaxCollectionActions, MaxOwnerBatchTargets)
 	}
 }
 
 func TestTimelineVisibleTextPolicyBoundaries(t *testing.T) {
-	for _, runeCount := range []int{MaxVisibleTextRunes - 1, MaxVisibleTextRunes} {
+	bound := stringcontracts.TimelineVisibleTextV1.MaxScalars()
+	for _, runeCount := range []int{bound - 1, bound} {
 		if !IsValidVisibleText(strings.Repeat("界", runeCount)) {
 			t.Fatalf("expected %d-rune value to be admitted", runeCount)
 		}
 	}
-	if IsValidVisibleText(strings.Repeat("界", MaxVisibleTextRunes+1)) {
+	if IsValidVisibleText(strings.Repeat("界", bound+1)) {
 		t.Fatal("oversized visible text unexpectedly admitted")
 	}
 	for _, value := range []string{"", "plain", "tab\there", "line\nfeed", "carriage\rreturn"} {
@@ -56,7 +59,7 @@ func TestTimelineVisibleTextPolicyBoundaries(t *testing.T) {
 			t.Fatalf("allowed visible text rejected: %q", value)
 		}
 	}
-	for _, value := range []string{"bad\x00value", "bad\x01value", "bad\x7fvalue", "bad\u0085value", "bad\u009fvalue"} {
+	for _, value := range []string{"bad\x00value", "bad\x01value", "bad\x7fvalue", "bad\u0085value", "bad\u009fvalue", "bad\xffvalue"} {
 		if IsValidVisibleText(value) {
 			t.Fatalf("forbidden control admitted: %q", value)
 		}

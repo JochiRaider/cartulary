@@ -4,8 +4,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/textpolicy"
 	"github.com/google/uuid"
+
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
 func IDs(row any) (uuid.UUID, uuid.UUID) {
@@ -94,14 +96,14 @@ func SubtypeLegal(row any) bool {
 	case *Parent:
 		for _, binding := range []struct {
 			values   []*string
-			contract string
+			contract stringcontracts.Contract
 		}{
-			{[]*string{value.Title, value.ChannelOrMeeting, value.Summary, value.PrivilegeTag}, "single_line_title_v1"},
-			{[]*string{value.Body, value.CurrentStateSummary, value.NextChecks, value.ActiveRisksSummary}, "multiline_body_v1"},
-			{[]*string{value.Audience}, "party_text_v1"},
+			{[]*string{value.Title, value.ChannelOrMeeting, value.Summary, value.PrivilegeTag}, stringcontracts.SingleLineTitleV1},
+			{[]*string{value.Body, value.CurrentStateSummary, value.NextChecks, value.ActiveRisksSummary}, stringcontracts.MultilineBodyV1},
+			{[]*string{value.Audience}, stringcontracts.PartyTextV1},
 		} {
 			for _, text := range binding.values {
-				if text != nil && !exactText(*text, binding.contract) {
+				if text != nil && !fieldnorm.IsStoredText(binding.contract, *text) {
 					return false
 				}
 			}
@@ -132,13 +134,13 @@ func SubtypeLegal(row any) bool {
 			return false
 		}
 	case *Finding:
-		return token(value.Kind, "finding", "hypothesis") && token(value.State, "open", "closed") && exactText(value.Statement, "multiline_body_v1") && (value.ConfidenceScore == nil || (*value.ConfidenceScore >= 0 && *value.ConfidenceScore <= 100))
+		return token(value.Kind, "finding", "hypothesis") && token(value.State, "open", "closed") && fieldnorm.IsStoredText(stringcontracts.MultilineBodyV1, value.Statement) && (value.ConfidenceScore == nil || (*value.ConfidenceScore >= 0 && *value.ConfidenceScore <= 100))
 	case *Query:
-		return opaqueID(value.QueryID) && exactText(value.Platform, "single_line_title_v1") && exactText(value.Purpose, "single_line_title_v1") && exactText(value.QueryText, "multiline_body_v1")
+		return opaqueID(value.QueryID) && fieldnorm.IsStoredText(stringcontracts.SingleLineTitleV1, value.Platform) && fieldnorm.IsStoredText(stringcontracts.SingleLineTitleV1, value.Purpose) && fieldnorm.IsStoredText(stringcontracts.MultilineBodyV1, value.QueryText)
 	case *Keyword:
-		return opaqueID(value.KeywordID) && exactText(value.Pattern, "single_line_title_v1") && exactText(value.Reason, "reason_note_v1") && token(value.MatchMode, "literal", "regex")
+		return opaqueID(value.KeywordID) && fieldnorm.IsStoredText(stringcontracts.SingleLineTitleV1, value.Pattern) && fieldnorm.IsStoredText(stringcontracts.ReasonNoteV1, value.Reason) && token(value.MatchMode, "literal", "regex")
 	case *Risk:
-		return exactText(value.RiskRefText, "single_line_title_v1")
+		return fieldnorm.IsStoredText(stringcontracts.SingleLineTitleV1, value.RiskRefText)
 	default:
 		return false
 	}
@@ -187,11 +189,6 @@ func UTCClocks(row any) {
 		value.CreatedAt = value.CreatedAt.UTC()
 		pointer(&value.DeletedAt)
 	}
-}
-
-func exactText(value, contract string) bool {
-	normalized, valid := textpolicy.Normalize(value, contract)
-	return valid && value != "" && normalized == value
 }
 
 func opaqueID(value string) bool {

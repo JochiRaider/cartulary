@@ -15,8 +15,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/internal/sourcestate"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
@@ -284,7 +286,7 @@ func decodeIncidentSourceRow(
 	}
 
 	if !validIncidentKey(row.IncidentKey) || row.IncidentKeyCanonical != row.IncidentKey || row.IncidentKey != importContext.incidentKey ||
-		!validSourceText(row.Title, 512, false) || !validOptionalDescription(row.Description) ||
+		!fieldnorm.IsStoredText(stringcontracts.SingleLineTitleV1, row.Title) || !validOptionalDescription(row.Description) ||
 		!validOptionalMetadata(row.Severity) || !validOptionalMetadata(row.CurrentPhase) ||
 		!validOptionalMetadata(row.PrimaryExternalCaseRef) || !validOptionalTLP(row.TLP) ||
 		(row.Status != "active" && row.Status != "closed") ||
@@ -398,27 +400,16 @@ func canonicalSourceUUID(value string) (uuid.UUID, bool) {
 }
 
 func validIncidentKey(value string) bool {
-	normalized, ok := normalizeSingleLine(value, singleLineConstraint{maxBytes: incidentKeyMaxBytes})
-	return ok && value != "" && normalized == value
-}
-
-func validSourceText(value string, maxRunes int, description bool) bool {
-	var normalized string
-	var ok bool
-	if description {
-		normalized, ok = normalizeNote(value, maxRunes)
-	} else {
-		normalized, ok = normalizeSingleLine(value, singleLineConstraint{maxRunes: maxRunes})
-	}
-	return ok && value != "" && normalized == value
+	normalized, ok := normalizeIncidentKey(value)
+	return ok && normalized == value
 }
 
 func validOptionalDescription(value *string) bool {
-	return value == nil || validSourceText(*value, 16384, true)
+	return value == nil || fieldnorm.IsStoredText(stringcontracts.MultilineBodyV1, *value)
 }
 
 func validOptionalMetadata(value *string) bool {
-	return value == nil || validSourceText(*value, 128, false)
+	return value == nil || fieldnorm.IsStoredText(stringcontracts.IncidentMetadataTextV1, *value)
 }
 
 func validOptionalTLP(value *string) bool {

@@ -182,8 +182,8 @@ func validateEntityFieldDescriptor(descriptor entityFieldDescriptor, owner views
 			return fmt.Errorf("owner conflict class %q does not match %q", owner.ConflictResolutionClass, expectedConflict)
 		}
 		if owner.WriteKind == "direct_value" {
-			if contractID, served := entitycontract.FieldTextContract(owner); !served {
-				return fmt.Errorf("write-capable scalar field declares string contract %q, which has no entity text rule", contractID)
+			if contract, bound := viewschema.StringContract(owner); !bound || contract.IsZero() {
+				return fmt.Errorf("write-capable scalar field declares no registered string contract")
 			}
 		}
 	}

@@ -382,12 +382,15 @@ func NormalizeImportScalar(viewSchemaID string, fieldKey string, raw string, emp
 		}
 		return NewBoolImportScalar(parsed), true, nil
 	}
-	normalized, ok := normalizeStringContract(field, raw)
+	contract, bound := viewschema.StringContract(field)
+	normalized, ok, guard := "", false, "line_v1"
+	if bound {
+		normalized, ok = fieldnorm.RequiredText(contract, raw)
+		guard = contract.ID()
+	} else {
+		normalized, ok = fieldnorm.NormalizeLine(raw)
+	}
 	if !ok {
-		guard := "line_v1"
-		if field.StringContractID != nil {
-			guard = *field.StringContractID
-		}
 		return ImportScalarValue{}, false, importValueError("invalid_text", fieldKey, guard)
 	}
 	return NewTextImportScalar(normalized), true, nil
@@ -421,16 +424,14 @@ func validImportOwnerCreateReason(reasonCode string) bool {
 	}
 }
 
-func normalizeStringContract(field viewschema.Field, raw string) (string, bool) {
-	if field.StringContractID != nil && *field.StringContractID == "multiline_body_v1" {
-		return fieldnorm.NormalizeNote(raw)
-	}
-	return fieldnorm.NormalizeLine(raw)
-}
-
 func isUUIDImportField(fieldKey string, field viewschema.Field) bool {
 	if field.ReadKind == "uuid" {
 		return true
+	}
+	// A field that declares a string contract holds text, whatever its key
+	// ends in.
+	if field.StringContractID != nil {
+		return false
 	}
 	return strings.HasSuffix(fieldKey, "_user_id") || strings.HasSuffix(fieldKey, "_party_id") || strings.HasSuffix(fieldKey, "_record_id") || strings.HasSuffix(fieldKey, "_ref")
 }

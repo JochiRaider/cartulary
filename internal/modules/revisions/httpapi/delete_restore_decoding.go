@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	platformhttpapi "github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -56,14 +57,7 @@ func normalizeOptionalReason(raw map[string]json.RawMessage, field string) (*str
 	if err := json.Unmarshal(value, &input); err != nil {
 		return nil, false
 	}
-	normalized, ok := fieldnorm.NormalizeReasonNote(input)
-	if !ok {
-		return nil, false
-	}
-	if normalized == "" {
-		return nil, true
-	}
-	return &normalized, true
+	return fieldnorm.BoundText(stringcontracts.ReasonNoteV1, true, input)
 }
 
 func forbiddenError(requiredRole string) *platformhttpapi.APIError {

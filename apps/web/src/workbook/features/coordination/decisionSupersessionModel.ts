@@ -1,3 +1,4 @@
+import { requiredContractText } from "@cartulary/view-contracts/string-contracts";
 import type { WorkbookIncidentRole } from "../../../shared/workbookShellContracts";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 
@@ -112,23 +113,6 @@ export function decisionIneligibilityCause(
   return null;
 }
 
-/** reason_note_v1: NFC, LF, Unicode whitespace, controls, scalar length. */
-export function normalizeDecisionReason(raw: string): string | null {
-  const value = raw
-    .normalize("NFC")
-    .replace(/\r\n?/g, "\n")
-    .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
-  if (
-    !value ||
-    [...value].length > 4096 ||
-    [...value].some(
-      (char) => char !== "\n" && char !== "\t" && /[\p{Cc}\p{Cs}]/u.test(char),
-    )
-  )
-    return null;
-  return value;
-}
-
 export function decisionReviewValid(
   review: DecisionSupersessionReview,
 ): boolean {
@@ -137,7 +121,7 @@ export function decisionReviewValid(
     decisionIneligibility(review.target, "target") === null &&
     decisionIneligibility(review.replacement, "replacement", review.target) ===
       null &&
-    normalizeDecisionReason(review.reason) === review.reason
+    requiredContractText("reason_note_v1", review.reason) === review.reason
   );
 }
 

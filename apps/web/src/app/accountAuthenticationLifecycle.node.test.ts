@@ -851,6 +851,7 @@ describe("authentication and Security operation lifetime", () => {
       "a@@b",
       "a b@c",
       "a\u0085b@c",
+      "a@b\u0085",
       `${"a".repeat(319)}@b`,
       "a\ud800@b",
     ])

@@ -7064,6 +7064,57 @@ and 11715 pairs. With the units applied beside another session's pending Core
 text, which adds AC-708, it counts 716 criteria and 11716 pairs, with no
 finding, and it changed no file. Rows of Design §18 are outside those counts.
 
+The maintainer's 2026-12-29 instruction "Do step 23, then stop: WS-23: string
+contracts from one registry, once you adopt unit SC-1" asked for the adoption
+question of unit SC-1 of the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md), §18.8, and an
+answer of the same day adopts its four parts: "Refuse first (Recommended)". The
+unit was drafted on the earlier answers "Reject before trimming (Recommended)"
+and "Go and web, one registry (Recommended)". The question showed the words of
+all four parts whole. It also put the order again, because the earlier question
+had said that most write paths already reject a control before they trim; the
+shared single-line function trimmed first, in twelve packages.
+
+SC-1a and SC-1b add one paragraph to Core 01 REQ-01-488. It fixes one order for
+every string contract that normalizes, rejects controls and trims: NFC, line
+endings, rejection, trimming and collapse, the remaining checks and the bound.
+It also writes out the whitespace set and the control set for the whole of §18.
+REQ-01-494 and REQ-01-496 already stated this order and stay.
+`local_password_provision_v1` and `timeline_visible_text_v1` neither normalize
+nor trim, so the order does not bind them; the two sets do.
+
+SC-1c adds three sentences to Core 01 REQ-01-487. The registry of string
+contracts has one typed projection, server and browser normalization is derived
+from it, and a database constraint may repeat a rule as a final guard. SC-1d
+adds the criterion AC-709 to Core 04 after AC-118, and the trailers of
+REQ-01-487 and REQ-01-488 name it.
+
+The recheck that preceded the question changed the draft in five ways. The
+whitespace set holds for the section and not for trimming alone, so the email
+and password rules use it. NFC inserts no stream-safe separator, in the words
+Core 02 REQ-02-270 has for identifiers: the server's library adds U+034F inside
+a run of more than thirty combining marks, and the browser does not. The draft
+said that trimming never removes a control code point, which is false for the
+line breaks a multiline contract permits. The comparison rule left SC-1c. The
+sentence on database constraints and the criterion are new.
+
+A second answer, "Keep it separate (Recommended)", leaves open how an email
+address, a tag label and an alias are compared without regard to letter case.
+That stays with the [identity comparison
+follow-on](../handoffs/identity-comparison-follow-on.md), as the maintainer's
+answer Q-6 of 2026-12-18 had it. No comparison rule, claim key or unique index
+changes.
+
+Read whole beside the parts: REQ-01-487 to REQ-01-498 with REQ-01-491.1 and
+REQ-01-495a, REQ-01-521, REQ-01-568 and REQ-01-614. `list_search_v1` and
+`incident_key` are not contracts of §18 and keep their own sentences. A
+request, a pasted cell or an imported cell whose single-line value has a
+control at an edge is refused from now on where the control was dropped. No
+stored value changes. When this record is written the code does not yet follow
+the new text; the build follows in the same effort. AC-709 is new; no other
+identifier changes, and no migration is needed. No earlier ledger row adopted a
+sentence that SC-1 replaces: every part adds.
+
 The maintainer's 2026-12-29 instruction "Do step 7, then stop: Authorize
 prosemirror-tables (Q-17) and adopt AL-9 in the parts you name", and two
 answers of the same day, "All three, corrected (Recommended)" on the parts and
@@ -7372,6 +7423,7 @@ records are in §J.1 or in the document the row names.
 | Other surfaces, six units | 2026-12-29 | Maintainer answer "Adopt all six", with form A in OS-20 and OS-24, and the answers "The corrected one (Recommended)", "Both corrections (Recommended)" and "The corrected one (Recommended)" to the three questions of the recheck | Core 01 the new REQ-01-725, one clause each in REQ-01-034 and REQ-01-288, two in REQ-01-310 and one in REQ-01-615a; Core 03 REQ-03-218 and §2.3A, one sentence each; Core 04 REQ-04-127a, two sentences, and the new AC-707; Appendix F, the rows that follow; Design 0.27.0 front matter and version paragraph, §5.3, §7.5, §8.2, §8.6, §10.1, §10.5, §10.8, §12.1, §12.2, §12.5, §18.4 and §18.5; Testing Harness TH-HARNESS-REQ-255, two passages, the command input table, one row, TH-HARNESS-REQ-415 and TH-HARNESS-AC-105. Units OS-17 (its held row), OS-20, OS-22, OS-23, OS-24 and OS-28: the in-cell conflict mark is a chip variant; `Alt+Enter` inserts the line break of a multiline editor and `Shift+Enter` commits and moves up in the grid; the status strip carries `Review recovery` and no work-area notice repeats it; `browser-e2e-visual-update` takes the golden paths to replace by name; a field whose value is a user carries that user's current display name, and its sort follows the name; a reviewed page bypasses service workers. Criteria `D-AC-100`, `D-AC-102` and `D-AC-104` are adopted, the last two in corrected words. Form B of OS-20 and of OS-24 is not adopted. No token, fixture, typed contract, existing identifier or trailer changes. The record is the 2026-12-29 "Adopt all six" paragraphs of §J.1. | None |
 | Cross-owner residual gaps WB-4 | 2026-12-29 | Maintainer instruction "Do step 21, then stop: WS-21: a patch that changes nothing is refused, once you adopt unit WB-4" and answer "Reworded (Recommended)" | Core 01 REQ-01-058 (WB-4a): a record patch or applied conflict-resolution patch that no other rule refuses and that changes nothing fails with `400` `invalid_mutation_payload`, field `changes`, reason `no_effective_change`, for every record type that accepts a record patch; its trailer gains AC-708. Core 02 REQ-02-102 (WB-4b), REQ-02-116 (WB-4c) and the sentence on `lifecycle_state` after REQ-02-189 (WB-4d): a write of an unchanged state is not a transition, is legal under the guards, and is refused by REQ-01-058 when it changes nothing. Core 04 AC-708 (new, WB-4e). Appendix F navigation. No other identifier, trailer, contract, state or schema changes; the code follows with the build. The record is the 2026-12-29 paragraphs of §J.1 that name WB-4. | None |
 | Network Flow graph drawing GD-6, GD-7 and GD-8 | 2026-12-29 | Maintainer instruction "Do step 1, then stop: Adopt GD-6, GD-7 and GD-8 into Design", and the answer "The corrected one (Recommended)" to the question which wording of GD-6 to adopt together with GD-7 and GD-8 as drafted, after the answers "The mark you see (Recommended)", "Left of its vertex (Recommended)" and "Yes, same rules (Recommended)" to decisions Q-15, Q-12 and Q-14 of the tracker | Design 0.28.0 front matter and version paragraph; §13.1, three sentences after the sentence on a mark's hit area (GD-6), two in the paragraph on a vertex's label (GD-7) and one paragraph after the paragraph on unsaved exploration (GD-8); §18.3, the new rows `D-AC-118`, `D-AC-119` and `D-AC-120`. Where hit areas overlap, the vertex whose circle holds the pointer answers a press, then the vertex with the nearest edge, and a line only where no vertex does. A label that the region would cut on the right lies to the left of its vertex where it fits there. The saved result viewer holds a selection to the policies of unsaved exploration. No adopted sentence, token, component variant, fixture, contrast pair, Core requirement, trailer or typed contract changes, and the Network Flow NLSpec does not change. The record is the 2026-12-29 paragraphs of §J.1 that name GD-6, GD-7 and GD-8. | None |
+| Cross-owner residual gaps SC-1 | 2026-12-29 | Maintainer instruction "Do step 23, then stop: WS-23: string contracts from one registry, once you adopt unit SC-1" and answers "Refuse first (Recommended)" and "Keep it separate (Recommended)" | Core 01 REQ-01-488, one new paragraph (SC-1a, SC-1b): one order of steps for every string contract that normalizes, rejects controls and trims, with rejection before trimming; NFC without stream-safe separators; the whitespace set and the control set of §18 written out. Core 01 REQ-01-487, three new sentences (SC-1c): one typed projection of the registry, from which server and browser normalization is derived; a database constraint may repeat a rule as a final guard. Both trailers gain AC-709. Core 04 AC-709 (new, SC-1d). Appendix F navigation. Comparison without regard to letter case is left to the identity comparison follow-on. No other identifier, contract, state or schema changes; the code follows with the build. The record is the 2026-12-29 paragraphs of §J.1 that name SC-1. | None |
 | Report builder authoring libraries AL-9 | 2026-12-29 | Maintainer instruction "Do step 7, then stop: Authorize prosemirror-tables (Q-17) and adopt AL-9 in the parts you name" and the answers "All three, corrected (Recommended)" and "Tab between cells (Recommended)" | Report Composition 2.14.0: front matter, §1, REQ-RC-037, Table 7-F1 (`content`), the new Tables 7-F1i and 7-F1j, one sentence of REQ-RC-100, the new REQ-RC-100b, four clauses and two new paragraphs of REQ-RC-109, the last sentence of REQ-RC-105, Table 13-A and Table 16-A (`RC-FIX-129`, `RC-FIX-133` to `RC-FIX-135`). Core 04 REQ-04-046d, one new sentence, and AC-680, one clause. Design 0.29.0: front matter and version paragraph; §13.2, three passages of the paragraph on in-place text editing and two new paragraphs. Slide text can hold a table of at most 40 rows and 12 columns whose columns take stored shares of its width, with commands, keys and a pasted form of its own. Every deck document stored before stays valid. No route, error code, schema identifier, criterion identifier, trailer or Appendix F row changes. The record is the "adopt unit AL-9" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)

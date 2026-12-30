@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
@@ -434,13 +435,11 @@ func decodeActionRequest(raw map[string]json.RawMessage, allowReason bool) (acti
 		if err := json.Unmarshal(value, &rawReason); err != nil {
 			return actionRequest{}, invalidImportRequest("reason", "invalid_value")
 		}
-		reason, valid := fieldnorm.NormalizeReasonNote(rawReason)
+		reason, valid := fieldnorm.BoundText(stringcontracts.ReasonNoteV1, true, rawReason)
 		if !valid {
 			return actionRequest{}, invalidImportRequest("reason", "invalid_value")
 		}
-		if reason != "" {
-			request.Reason = &reason
-		}
+		request.Reason = reason
 	}
 	normalized := map[string]any{"client_txn_id": request.ClientTxnID}
 	if allowReason {

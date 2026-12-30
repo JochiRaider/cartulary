@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
@@ -124,7 +125,7 @@ func TestDismissRestoreMentionLifecycle_Unit(t *testing.T) {
 	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-entity_linking-u-4-04-incident", "IR-U404", "Record relationships entity-storage")
 
 	entitytest.SeedHostRecord(t, harness.DB, incident.ID, actor.ID, entitytest.CanonicalHostRecordID, "WS-023", "WS-023", "", "")
-	normalizedHostToken, ok := fieldnorm.NormalizeMentionToken("WS-023")
+	normalizedHostToken, ok := fieldnorm.RequiredText(stringcontracts.MentionTokenTextV1, "WS-023")
 	if !ok {
 		t.Fatal("normalize mention token")
 	}

@@ -4,8 +4,13 @@ import {
   type InspectorFeatureGroup,
   type ViewContract,
 } from "@cartulary/view-contracts";
+import {
+  stringContractBounds,
+  trimScalarInput,
+} from "@cartulary/view-contracts/string-contracts";
 import type { SheetRef } from "../../../shared/sheetRef";
 import type { WorkbookProtocolCreateViewRowRequest } from "../../adapters/workbookProtocolTypes";
+import { normalizeWorkbookContractText } from "../../adapters/workbookStringContracts";
 import {
   evidenceAnchorInputKey,
   isAnchoredEvidenceCreateFeature,
@@ -177,44 +182,34 @@ export function prepareAnchoredEvidence(draft: AnchoredEvidenceDraft) {
       else values[field.fieldKey] = raw;
       continue;
     }
-    const normalized = raw
-      .normalize("NFC")
-      .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
-    if (!normalized) continue;
+    const entered = trimScalarInput(raw);
     if (field.fieldKey === "evidence.lifecycle_state") {
-      if (!metadataEvidenceStates.some((state) => state === normalized))
+      if (!entered) continue;
+      if (!metadataEvidenceStates.some((state) => state === entered))
         errors[field.fieldKey] =
           "Choose Requested, Pending receipt, Received, or Quarantined for metadata creation.";
-      else values[field.fieldKey] = normalized;
+      else values[field.fieldKey] = entered;
     } else if (field.directScalarContractId === "timestamp_instant_v1") {
-      const value = timestamp(normalized);
+      if (!entered) continue;
+      const value = timestamp(entered);
       if (value === null)
         errors[field.fieldKey] =
           "Enter a valid timestamp with a timezone, for example 2026-09-12T14:30:00Z.";
       else values[field.fieldKey] = value;
-    } else if (
-      field.fieldKey === "evidence.storage_ref" &&
-      reservedObject.test(normalized)
-    ) {
-      errors[field.fieldKey] =
-        "Use an external storage reference. Object references are assigned by the server.";
     } else {
-      const limit =
-        field.stringContractId === "single_line_title_v1"
-          ? 512
-          : field.stringContractId === "party_text_v1"
-            ? 256
-            : field.stringContractId === "locator_text_v1"
-              ? 1024
-              : 0;
-      if (
-        !limit ||
-        [...normalized].length > limit ||
-        /[\p{Cc}\p{Cs}]/u.test(normalized)
+      const contractId = field.stringContractId ?? "";
+      const text = normalizeWorkbookContractText(contractId, raw);
+      if (text.outcome === "empty") continue;
+      if (text.outcome !== "value")
+        errors[field.fieldKey] =
+          `Use at most ${stringContractBounds(contractId).maxScalars} characters without control characters for ${field.label.toLowerCase()}.`;
+      else if (
+        field.fieldKey === "evidence.storage_ref" &&
+        reservedObject.test(text.value)
       )
         errors[field.fieldKey] =
-          `Use at most ${limit} characters without control characters for ${field.label.toLowerCase()}.`;
-      else values[field.fieldKey] = normalized;
+          "Use an external storage reference. Object references are assigned by the server.";
+      else values[field.fieldKey] = text.value;
     }
     if (values[field.fieldKey] !== undefined) signal = true;
   }

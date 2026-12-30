@@ -12,9 +12,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
-	"github.com/JochiRaider/cartulary/internal/modules/timeline/mutationpolicy"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
 // preparedTimelineImport carries bundle members only while preparing; the
@@ -150,8 +151,7 @@ func parsePortableTimelineProfile(raw map[string]any) (portableTimelineProfile, 
 	}
 	if raw["local_label"] != nil {
 		label, ok := raw["local_label"].(string)
-		normalized, valid := mutationpolicy.NormalizeProfileLabel(label)
-		if !ok || !valid || normalized == "" || normalized != label {
+		if !ok || !fieldnorm.IsStoredText(stringcontracts.SingleLineTitleV1, label) {
 			return row, false
 		}
 	}

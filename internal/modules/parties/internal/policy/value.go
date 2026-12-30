@@ -3,8 +3,6 @@ package policy
 import (
 	"slices"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/gen/partypolicy"
@@ -229,51 +227,20 @@ func normalize(field partypolicy.Field, raw string) (stored string, empty bool, 
 		return "", false, mutationreason.InvalidValue
 	}
 
-	if !utf8.ValidString(raw) {
-		return "", false, mutationreason.InvalidValue
-	}
-	// The shared string-contract rules (REQ-01-489..REQ-01-498) apply first.
-	// A multiline body rejects every C0/C1 control except LF and TAB before
-	// trimming, so trimming cannot hide a boundary control. A single line is
-	// trimmed first, and any control left in it is rejected; interior
-	// whitespace is preserved exactly. Format characters such as ZWNJ and ZWJ
-	// are source data on both.
-	var normalized string
-	var admitted bool
-	if field.StringContractID == "multiline_body_v1" {
-		normalized, admitted = fieldnorm.NormalizeMultiline(raw)
-	} else if strings.TrimFunc(raw, unicode.IsSpace) != "" {
-		normalized, admitted = fieldnorm.NormalizeLine(raw)
-	} else {
-		admitted = true
-	}
-	if !admitted {
-		return "", false, mutationreason.InvalidValue
-	}
-	if normalized == "" {
+	contract, _ := stringcontracts.LookupContract(field.StringContractID)
+	normalized, outcome := fieldnorm.NormalizeContractText(contract, raw)
+	switch {
+	case outcome == fieldnorm.TextValue:
+		return normalized, false, mutationreason.Reason{}
+	case outcome == fieldnorm.TextEmpty:
 		return "", true, mutationreason.InvalidValue
-	}
-	if utf8.RuneCountInString(normalized) > field.MaxUnicodeScalars {
+	case outcome == fieldnorm.TextForm && contract == stringcontracts.EmailAddressV1:
+		return "", false, mutationreason.InvalidEmail
+	case outcome == fieldnorm.TextForm && contract == stringcontracts.TimezoneNameV1:
+		return "", false, mutationreason.InvalidTimezoneName
+	default:
 		return "", false, mutationreason.InvalidValue
 	}
-
-	switch field.StringContractID {
-	case "email_address_v1":
-		for _, character := range normalized {
-			if unicode.IsSpace(character) {
-				return "", false, mutationreason.InvalidEmail
-			}
-		}
-		parts := strings.Split(normalized, "@")
-		if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-			return "", false, mutationreason.InvalidEmail
-		}
-	case "timezone_name_v1":
-		if _, ok := stringcontracts.LookupTimezoneName(normalized); !ok {
-			return "", false, mutationreason.InvalidTimezoneName
-		}
-	}
-	return normalized, false, mutationreason.Reason{}
 }
 
 // foldASCIICase is the locale-independent case-insensitive representation:

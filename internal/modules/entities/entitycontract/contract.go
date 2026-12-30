@@ -27,37 +27,37 @@ var identifierClasses = map[string]string{
 	"identity.sam_account_name": "sam_account_name",
 }
 
-// FieldTextContract returns the string contract a Host or Identity scalar
-// field declares and whether NormalizeFieldText can apply it.
-func FieldTextContract(field viewschema.Field) (string, bool) {
-	if field.StringContractID == nil {
-		return "", false
+// BoundFieldText admits text for a Host or Identity scalar field under the
+// string contract the field declares. A nil text with true clears the field:
+// text that normalizes to empty clears a clearable field and is refused for any
+// other (Core 01 REQ-01-488). An identifier must also pass the claim normalizer
+// of its class: a populated identifier holds an active claim (Core 02
+// REQ-02-270), so text that cannot form a claim key is not stored. The stored
+// text keeps its case; the claim key is derived where claims are compared.
+func BoundFieldText(field viewschema.Field, raw string) (*string, bool) {
+	contract, bound := viewschema.StringContract(field)
+	if !bound {
+		return nil, false
 	}
-	_, served := fieldnorm.LineContractMaxScalars(*field.StringContractID)
-	return *field.StringContractID, served
-}
-
-// NormalizeFieldText admits non-empty text for a Host or Identity scalar
-// field. The field's declared string contract normalizes and bounds it. An
-// identifier must also pass the claim normalizer of its class: a populated
-// identifier holds an active claim (Core 02 REQ-02-270), so text that cannot
-// form a claim key is not stored. The stored text keeps its case; the claim
-// key is derived where claims are compared.
-func NormalizeFieldText(field viewschema.Field, raw string) (string, bool) {
-	contractID, served := FieldTextContract(field)
-	if !served {
-		return "", false
-	}
-	normalized, ok := fieldnorm.NormalizeContractLine(contractID, raw)
-	if !ok {
-		return "", false
+	normalized, ok := fieldnorm.BoundText(contract, field.Clearable, raw)
+	if !ok || normalized == nil {
+		return nil, ok
 	}
 	if class, identifier := identifierClasses[field.FieldKey]; identifier {
-		if _, ok := fieldnorm.NormalizeIdentifier(class, normalized); !ok {
-			return "", false
+		if _, ok := fieldnorm.NormalizeIdentifier(class, *normalized); !ok {
+			return nil, false
 		}
 	}
 	return normalized, true
+}
+
+// NormalizeFieldText is BoundFieldText for text that must hold a value.
+func NormalizeFieldText(field viewschema.Field, raw string) (string, bool) {
+	normalized, ok := BoundFieldText(field, raw)
+	if !ok || normalized == nil {
+		return "", false
+	}
+	return *normalized, true
 }
 
 // viewSchemaIDs maps a record type to the view contract that declares its

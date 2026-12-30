@@ -89,6 +89,25 @@ describe("workbookQuery", () => {
       expect(buildFilterFromDraft(invalid)).toBeNull();
       expect(invalid.values[1]?.value).toBe(raw);
     }
+    // The single operands of a text field follow the same rule and say why.
+    const evidence = requireViewContract("cartulary.view.evidence.v1");
+    for (const op of ["eq", "prefix"] as const) {
+      const text = filterDraftForField(evidence, "evidence.storage_ref", op);
+      if (text.op !== "eq" && text.op !== "prefix")
+        throw new Error("Expected a text operand");
+      expect(
+        validateFilterDraft(evidence, { ...text, value: " Ana \u2003" }),
+      ).toMatchObject({ kind: "valid", filter: { arg: { value: "Ana" } } });
+      for (const value of ["\tAna", "Ana\u0085", "A\u0000na", "\n"])
+        expect(
+          validateFilterDraft(evidence, { ...text, value }),
+          JSON.stringify(value),
+        ).toEqual({
+          kind: "invalid",
+          message: "Remove unsupported control characters.",
+          controls: ["value"],
+        });
+    }
     expect(validateFilterDraft(contract, { ...draft, values: [] }).kind).toBe(
       "invalid",
     );

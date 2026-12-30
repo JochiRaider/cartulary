@@ -3,6 +3,10 @@ import type {
   ViewContract,
   ViewFieldContract,
 } from "@cartulary/view-contracts";
+import {
+  normalizeLineText,
+  trimScalarInput,
+} from "@cartulary/view-contracts/string-contracts";
 import type { WorkbookProtocolQueryViewRequest } from "../adapters/workbookProtocolTypes";
 import {
   type BooleanFilterOperandDraft,
@@ -296,6 +300,15 @@ export function validateFilterDraft(
       );
     }
   }
+  // A text operand follows the single-line rules, so a control character at an
+  // edge is reported and not trimmed. The typed kinds have grammars of their own.
+  if (
+    !["date", "number", "timestamp"].includes(field.readKind) &&
+    (draft.op === "prefix" ||
+      (draft.op === "eq" && draft.operandKind === "value")) &&
+    normalizeLineText(draft.value).outcome === "control"
+  )
+    return invalid("Remove unsupported control characters.", ["value"]);
   if (field.readKind === "timestamp") {
     if (draft.op === "eq" && draft.operandKind !== "null") {
       // Check every raw member before the serializer trims, sorts and coalesces values.
@@ -999,21 +1012,18 @@ function normalizeFilterArg(
   return filter.arg;
 }
 
-// Core 01 uses Unicode White_Space. ECMAScript trim also removes U+FEFF,
-// which is significant data in an accepted text or tag operand.
-function normalizedOperand(value: string): string {
-  return value
-    .normalize("NFC")
-    .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
-}
-
+// The operands of a text filter in canonical order. One that no stored text can
+// match keeps its raw form, so the server refuses it and it is not lost here.
 function canonicalStringValues(values: readonly unknown[]): readonly string[] {
   return [
     ...new Set(
       values
         .filter((value): value is string => typeof value === "string")
-        .map(normalizedOperand)
-        .filter((value) => value !== ""),
+        .flatMap((value) => {
+          const line = normalizeLineText(value);
+          if (line.outcome === "empty") return [];
+          return [line.outcome === "value" ? line.value : value];
+        }),
     ),
   ].sort(compareScalars);
 }
@@ -1073,9 +1083,9 @@ function canonicalColumnWidths(
 }
 
 // Number also consumes U+FEFF and turns empty input into zero. Only
-// accept decimal operands after stripping the contract's whitespace.
+// accept decimal operands after stripping the registry's whitespace.
 function numericOperand(raw: string): number {
-  const value = normalizedOperand(raw);
+  const value = trimScalarInput(raw);
   return /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/u.test(
     value,
   )
@@ -1086,8 +1096,7 @@ function numericOperand(raw: string): number {
 function isInvalidDraftMember(member: FilterDraftMember | undefined): boolean {
   return (
     typeof member?.value !== "string" ||
-    normalizedOperand(member.value) === "" ||
-    /\p{Cc}/u.test(member.value)
+    normalizeLineText(member.value).outcome !== "value"
   );
 }
 
@@ -1137,8 +1146,10 @@ export function buildFilterFromDraft(
           ? null
           : { arg: { values }, fieldKey: draft.fieldKey, op: "eq" };
       }
-      const value = normalizedOperand(draft.value);
-      if (value === "" || /\p{Cc}/u.test(value)) return null;
+      const { outcome, value } = normalizeLineText(
+        trimScalarInput(draft.value),
+      );
+      if (outcome !== "value") return null;
       if (draft.valueType === "number") {
         const numberValue = numericOperand(draft.value);
         return Number.isFinite(numberValue)
@@ -1170,8 +1181,8 @@ export function buildFilterFromDraft(
         : { arg: { values }, fieldKey: draft.fieldKey, op: draft.op };
     }
     case "prefix": {
-      const value = normalizedOperand(draft.value);
-      return value === "" || /\p{Cc}/u.test(value)
+      const { outcome, value } = normalizeLineText(draft.value);
+      return outcome !== "value"
         ? null
         : { arg: { value }, fieldKey: draft.fieldKey, op: "prefix" };
     }

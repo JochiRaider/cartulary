@@ -17,7 +17,6 @@ export const indicatorOrdinaryCreate: OrdinaryCreateContribution = {
         ].includes(field.fieldKey)
           ? { value: raw }
           : undefined,
-      scalar: (_field, raw) => ({ value: raw }),
       minimum: (request) =>
         [
           "indicator.indicator_type",

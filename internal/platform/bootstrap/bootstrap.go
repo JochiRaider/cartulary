@@ -7,20 +7,18 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"golang.org/x/text/unicode/norm"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/administrativeaudit"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/config"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/securefile"
 )
 
@@ -499,43 +497,29 @@ func decodeJSONString(raw json.RawMessage, field string, diagnostics *[]config.D
 }
 
 func normalizeBootstrapEmail(value string) (string, error) {
-	normalized := norm.NFC.String(strings.TrimSpace(value))
-	if normalized == "" {
-		return "", errors.New("email must not be empty")
-	}
-	if hasControlRunes(normalized) {
-		return "", errors.New("email must not contain control characters")
-	}
-	for _, r := range normalized {
-		if unicode.IsSpace(r) {
-			return "", errors.New("email must not contain whitespace")
-		}
-	}
-	if utf8.RuneCountInString(normalized) > 320 {
-		return "", errors.New("email must not exceed 320 Unicode scalar values")
-	}
-	if strings.Count(normalized, "@") != 1 {
-		return "", errors.New("email must contain exactly one @")
-	}
-	parts := strings.SplitN(normalized, "@", 2)
-	if parts[0] == "" || parts[1] == "" {
-		return "", errors.New("email must contain non-empty local and domain parts")
-	}
-	return normalized, nil
+	return normalizeBootstrapText("email", stringcontracts.EmailAddressV1, value)
 }
 
 func normalizeBootstrapDisplayName(value string) (string, error) {
-	normalized := norm.NFC.String(strings.TrimSpace(value))
-	if normalized == "" {
-		return "", errors.New("display_name must not be empty")
+	return normalizeBootstrapText("display_name", stringcontracts.DisplayNameLineV1, value)
+}
+
+// normalizeBootstrapText admits a required manifest member under its string
+// contract and says which rule a refused text breaks.
+func normalizeBootstrapText(member string, contract stringcontracts.Contract, value string) (string, error) {
+	normalized, outcome := fieldnorm.NormalizeContractText(contract, value)
+	switch outcome {
+	case fieldnorm.TextValue:
+		return normalized, nil
+	case fieldnorm.TextEmpty:
+		return "", fmt.Errorf("%s must not be empty", member)
+	case fieldnorm.TextControl:
+		return "", fmt.Errorf("%s must not contain control characters", member)
+	case fieldnorm.TextLength:
+		return "", fmt.Errorf("%s must not exceed %d Unicode scalar values", member, contract.MaxScalars())
+	default:
+		return "", fmt.Errorf("%s must satisfy %s", member, contract.ID())
 	}
-	if hasControlRunes(normalized) {
-		return "", errors.New("display_name must not contain control characters")
-	}
-	if utf8.RuneCountInString(normalized) > 256 {
-		return "", errors.New("display_name must not exceed 256 Unicode scalar values")
-	}
-	return normalized, nil
 }
 
 func validateBootstrapPassword(value string) error {
@@ -543,13 +527,4 @@ func validateBootstrapPassword(value string) error {
 		return fmt.Errorf("invalid initial_password: %w", err)
 	}
 	return nil
-}
-
-func hasControlRunes(value string) bool {
-	for _, r := range value {
-		if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
-			return true
-		}
-	}
-	return false
 }

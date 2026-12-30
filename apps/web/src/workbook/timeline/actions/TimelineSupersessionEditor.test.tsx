@@ -11,7 +11,6 @@ import { WorkbookInspectorFeatureCommandFocus } from "../../inspector/presentati
 import type { TimelineCandidatePort } from "./TimelineCandidatePort";
 import { TimelineSupersessionEditor } from "./TimelineSupersessionEditor";
 import {
-  normalizeTimelineReason,
   type TimelineCaptureReview,
   type TimelineCaptureSubject,
   timelineCaptureIneligibility,
@@ -92,12 +91,6 @@ it("Timeline capture policy preserves distinct review and supersession eligibili
       target,
     ),
   ).not.toBeNull();
-  expect(normalizeTimelineReason(" \u0085e\u0301\r\nreason\u00a0")).toBe(
-    "é\nreason",
-  );
-  for (const reason of ["", " \n\t", "x\u0000", "\ud800", "x".repeat(4097)])
-    expect(normalizeTimelineReason(reason)).toBeNull();
-  expect(normalizeTimelineReason("😀".repeat(4096))).not.toBeNull();
 });
 
 it("Timeline supersession requires authored reason and frozen confirmation with optional replacement", async () => {

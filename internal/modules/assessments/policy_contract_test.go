@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/app/assessmentassembly"
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 
 	assessmentpolicy "github.com/JochiRaider/cartulary/internal/modules/assessments/internal/policy"
@@ -66,7 +67,7 @@ func TestAssessmentPolicyCanonicalVocabulary_Unit(t *testing.T) {
 		}
 		for name, rationale := range map[string]string{
 			"format characters": "Reason\u200B and \U0001F469\u200D\U0001F4BB",
-			"at the bound":      strings.Repeat("\u00e9", assessmentpolicy.RationaleMaxScalars),
+			"at the bound":      strings.Repeat("\u00e9", stringcontracts.MultilineBodyV1.MaxScalars()),
 		} {
 			value := maps.Clone(base)
 			value["rationale"] = rationale
@@ -92,7 +93,7 @@ func TestAssessmentPolicyCanonicalVocabulary_Unit(t *testing.T) {
 			{"rationale bare CR", func(v map[string]any) { v["rationale"] = "Evidence\rReason" }},
 			{"rationale C1", func(v map[string]any) { v["rationale"] = "Evidence\u0085Reason" }},
 			{"rationale over the bound", func(v map[string]any) {
-				v["rationale"] = strings.Repeat("x", assessmentpolicy.RationaleMaxScalars+1)
+				v["rationale"] = strings.Repeat("x", stringcontracts.MultilineBodyV1.MaxScalars()+1)
 			}},
 			{"reversed clocks", func(v map[string]any) { v["updated_at"] = "2000-01-01T00:00:00Z" }},
 			{"deletion without actor", func(v map[string]any) { v["deleted_at"] = "2026-01-02T00:00:00Z" }},
@@ -164,9 +165,6 @@ func TestAssessmentPolicyCanonicalVocabulary_Unit(t *testing.T) {
 		}
 	})
 	// One predicate decides a stored rationale (Core 01 REQ-01-491).
-	if assessmentpolicy.RationaleMaxScalars != 16384 {
-		t.Fatalf("rationale bound = %d, want 16384", assessmentpolicy.RationaleMaxScalars)
-	}
 	atBound := strings.Repeat("\u00e9", 16384)
 	for _, test := range []struct {
 		name, raw, normalized string

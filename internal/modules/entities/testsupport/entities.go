@@ -166,7 +166,7 @@ func SeedEntityAlias(
 	rawText string,
 ) {
 	t.Helper()
-	normalized, ok := fieldnorm.NormalizeLine(rawText)
+	normalized, ok := fieldnorm.NormalizeEntityAliasText(rawText)
 	if !ok {
 		t.Fatalf("normalize entity alias %q", rawText)
 	}

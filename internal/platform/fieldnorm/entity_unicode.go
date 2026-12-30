@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	contractentities "github.com/JochiRaider/cartulary/internal/gen/contractentities"
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -69,19 +70,8 @@ func entityWhitespace(value rune) bool {
 // NormalizeEntityAliasText retains alias_text_v1 case, C0/C1 policy and length,
 // with the same NFC identity as the Entities source constraint.
 func NormalizeEntityAliasText(raw string) (string, bool) {
-	if !utf8.ValidString(raw) {
-		return "", false
-	}
-	value := entityNFC(strings.TrimFunc(raw, entityWhitespace))
-	if value == "" || utf8.RuneCountInString(value) > 256 {
-		return "", false
-	}
-	for _, scalar := range value {
-		if scalar <= 31 || scalar >= 127 && scalar <= 159 {
-			return "", false
-		}
-	}
-	return value, true
+	normalized, outcome := normalizeContractText(stringcontracts.AliasTextV1, raw, entityNFC)
+	return normalized, outcome == TextValue
 }
 
 func normalizeEntityIdentifier(raw string) (string, bool) {
@@ -115,37 +105,47 @@ func (mapping entityCaseMapping) apply(value string) string {
 // normalization stability preserves decomposition/composition of the assigned
 // repertoire; the contract owns assignment and canonical combining classes.
 func entityNFC(raw string) string {
+	return composeScalars(raw,
+		func(scalar rune) uint8 { return entityUnicode().CombiningClasses[scalar] },
+		entityUnicode().assigned,
+	)
+}
+
+// composeScalars returns the Unicode NFC of raw under one version's combining
+// classes and assigned repertoire. It decomposes, orders and composes scalar
+// by scalar, so it never adds a stream-safe separator.
+func composeScalars(raw string, combiningClass func(rune) uint8, assigned func(rune) bool) string {
 	if strings.IndexFunc(raw, func(value rune) bool { return value >= utf8.RuneSelf }) == -1 {
 		return raw
 	}
 	decomposed := make([]rune, 0, utf8.RuneCountInString(raw))
 	for _, scalar := range raw {
-		if entityUnicode().assigned(scalar) {
+		if assigned(scalar) {
 			decomposed = append(decomposed, []rune(norm.NFD.String(string(scalar)))...)
 		} else {
 			decomposed = append(decomposed, scalar)
 		}
 	}
 	for start := 0; start < len(decomposed); {
-		if entityUnicode().CombiningClasses[decomposed[start]] == 0 {
+		if combiningClass(decomposed[start]) == 0 {
 			start++
 			continue
 		}
 		end := start + 1
-		for end < len(decomposed) && entityUnicode().CombiningClasses[decomposed[end]] != 0 {
+		for end < len(decomposed) && combiningClass(decomposed[end]) != 0 {
 			end++
 		}
 		slices.SortStableFunc(decomposed[start:end], func(left, right rune) int {
-			return int(entityUnicode().CombiningClasses[left]) - int(entityUnicode().CombiningClasses[right])
+			return int(combiningClass(left)) - int(combiningClass(right))
 		})
 		start = end
 	}
 	composed := make([]rune, 0, len(decomposed))
 	starter, previousClass := -1, uint8(0)
 	for _, scalar := range decomposed {
-		class := entityUnicode().CombiningClasses[scalar]
+		class := combiningClass(scalar)
 		if starter >= 0 && (previousClass == 0 || previousClass < class) &&
-			entityUnicode().assigned(scalar) && entityUnicode().assigned(composed[starter]) {
+			assigned(scalar) && assigned(composed[starter]) {
 			pair := []rune(norm.NFC.String(string([]rune{composed[starter], scalar})))
 			if len(pair) == 1 {
 				composed[starter] = pair[0]

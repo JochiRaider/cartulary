@@ -458,12 +458,8 @@ describe("account edit lifecycle", () => {
         "Use 256 characters or fewer.",
       );
     }
-    // U+0085 is Unicode white space: alone it trims to an empty name, and
-    // only an interior U+0085 reaches the C1 control-character rule.
-    expect(validateAccountDisplayName("\u0085").error).toBe(
-      "Enter a display name.",
-    );
-    for (const value of ["a\u0085b", "a\u0001", "\ud800"])
+    // U+0085 is Unicode white space and a C1 control: trimming never hides it.
+    for (const value of ["\u0085", "a\u0085", "a\u0085b", "a\u0001", "\ud800"])
       expect(validateAccountDisplayName(value).error, value).toBe(
         "Remove control characters from the display name.",
       );

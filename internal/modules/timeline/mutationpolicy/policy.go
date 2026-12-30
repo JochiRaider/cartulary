@@ -3,6 +3,8 @@ package mutationpolicy
 import (
 	"slices"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -11,7 +13,6 @@ const (
 	MaxCollectionActions = 64
 	MaxOwnerBatchTargets = 500
 	MaxClearFields       = 10
-	MaxVisibleTextRunes  = 32_768
 )
 
 var directWritableFieldKeys = []string{
@@ -51,16 +52,10 @@ func ValidClearFields(fieldKeys []string) bool {
 	return true
 }
 
+// IsValidVisibleText reports whether value is text a visible Timeline field may
+// hold (timeline_visible_text_v1): the contract admits it unchanged, the empty
+// string included.
 func IsValidVisibleText(value string) bool {
-	if len([]rune(value)) > MaxVisibleTextRunes {
-		return false
-	}
-	for _, current := range value {
-		if current == 0 ||
-			((current < 0x20 || (current >= 0x7f && current <= 0x9f)) &&
-				current != '\t' && current != '\n' && current != '\r') {
-			return false
-		}
-	}
-	return true
+	_, outcome := fieldnorm.NormalizeContractText(stringcontracts.TimelineVisibleTextV1, value)
+	return outcome == fieldnorm.TextValue
 }

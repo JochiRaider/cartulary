@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
-	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/textpolicy"
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
@@ -137,8 +137,8 @@ func decodeArtifactCollectionAction(fieldKey string, raw json.RawMessage) (colle
 			return collectionAction{}, newAdmissionError(fieldKey, mutationreason.InvalidValue)
 		}
 		text, ok := artifactStringActionField(object, "risk_ref_text")
-		normalized, valid := textpolicy.Normalize(text, "single_line_title_v1")
-		if !ok || !valid || normalized == "" {
+		normalized, valid := fieldnorm.RequiredText(stringcontracts.SingleLineTitleV1, text)
+		if !ok || !valid {
 			return collectionAction{}, newAdmissionError(fieldKey, mutationreason.InvalidValue)
 		}
 		action.RiskRefText = normalized

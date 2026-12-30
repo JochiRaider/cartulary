@@ -1824,7 +1824,7 @@
         "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy",
         "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/referencefacts",
         "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/source",
-        "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/textpolicy"
+        "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/storedtext"
       ]
     },
     {
@@ -1843,7 +1843,7 @@
         "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/linkfacts",
         "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy",
         "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/source",
-        "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/textpolicy",
+        "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/storedtext",
         "github.com/JochiRaider/cartulary/internal/platform/sqlshape"
       ]
     },

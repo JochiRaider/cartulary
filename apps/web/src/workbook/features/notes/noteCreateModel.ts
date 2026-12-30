@@ -5,10 +5,13 @@ import {
   notesViewSchemaId,
   requireViewContract,
 } from "@cartulary/view-contracts";
+import { stringContractBounds } from "@cartulary/view-contracts/string-contracts";
 import type { SheetRef } from "../../../shared/sheetRef";
 import type { WorkbookProtocolCreateLinkedNoteRequest } from "../../adapters/workbookProtocolTypes";
+import { normalizeWorkbookContractText } from "../../adapters/workbookStringContracts";
 import { isNoteCreateFeature } from "../../inspector/inspectorCapabilityResolver";
 import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookInspectorSubject";
+import { normalizeWorkbookAuthoringText } from "../../models/workbookAuthoringValues";
 import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
 import { freezeWorkbookValue } from "../../utils/freezeWorkbookValue";
 
@@ -71,34 +74,31 @@ export function prepareNote(draft: NoteDraft, clientTxnId: string) {
   const request: WorkbookProtocolCreateLinkedNoteRequest = {
     client_txn_id: clientTxnId,
   };
+  const contract = requireViewContract(noteCreateView);
   const normalized: Record<string, string> = {};
   for (const key of ["note.title", "note.body"] as const) {
     if (!Object.hasOwn(draft.values, key)) continue;
-    const raw = draft.values[key] ?? "";
-    const body = key === "note.body";
-    const value = (body ? raw.replace(/\r\n?/gu, "\n") : raw)
-      .normalize("NFC")
-      .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
-    // Validate controls before trimming: invalid raw input must not disappear.
-    if (invalidControls(body ? raw.replace(/\r\n?/gu, "\n") : raw, body))
-      errors[key] = "Remove unsupported control characters.";
-    else if ([...value].length > (body ? 16384 : 512))
-      errors[key] = `Use at most ${body ? 16384 : 512} characters.`;
-    normalized[key] = value;
-    request[key] = value;
+    const text = normalizeWorkbookAuthoringText(
+      draft.values[key] ?? "",
+      contract.fieldMap[key]?.stringContractId ?? "",
+    );
+    if (text.error) errors[key] = text.error;
+    normalized[key] = text.value;
+    request[key] = text.value;
   }
   if (!normalized["note.title"] && !normalized["note.body"])
     errors["note.title"] ??= "Enter a title or body before creating a Note.";
-  const rawTags = (draft.values["note.tags"] ?? "").split(/\r\n?|\n/u);
-  const tags = rawTags
-    .map((s) =>
-      s.normalize("NFC").replace(/^\p{White_Space}+|\p{White_Space}+$/gu, ""),
-    )
-    .filter(Boolean);
-  if (rawTags.some((tag) => invalidControls(tag, false)))
+  const tagTexts = (draft.values["note.tags"] ?? "")
+    .split(/\r\n?|\n/u)
+    .map((tag) => normalizeWorkbookContractText("tag_label_v1", tag));
+  const tags = tagTexts
+    .filter((tag) => tag.outcome !== "empty")
+    .map((tag) => tag.value);
+  if (tagTexts.some((tag) => tag.outcome === "control"))
     errors["note.tags"] = "Remove unsupported control characters from tags.";
-  if (tags.some((tag) => [...tag].length > 64))
-    errors["note.tags"] = "Use at most 64 characters per tag.";
+  if (tagTexts.some((tag) => tag.outcome === "length"))
+    errors["note.tags"] =
+      `Use at most ${stringContractBounds("tag_label_v1").maxScalars} characters per tag.`;
   if (tags.length > 64) errors["note.tags"] = "Use at most 64 tag additions.";
   if (tags.length)
     request["note.tags"] = {
@@ -111,7 +111,6 @@ export function prepareNote(draft: NoteDraft, clientTxnId: string) {
         ...{ op: "add_tag"; tag_name: string }[],
       ],
     };
-  const contract = requireViewContract(noteCreateView);
   if (
     !contract.createCapable ||
     contract.createInputs.length ||
@@ -125,14 +124,4 @@ export function prepareNote(draft: NoteDraft, clientTxnId: string) {
     errors,
     request: Object.keys(errors).length ? null : freezeWorkbookValue(request),
   };
-}
-
-function invalidControls(value: string, body: boolean) {
-  return [...value].some((character) => {
-    const code = character.codePointAt(0) ?? 0;
-    return (
-      (code < 32 && !(body && (code === 9 || code === 10))) ||
-      (code >= 127 && code <= 159)
-    );
-  });
 }

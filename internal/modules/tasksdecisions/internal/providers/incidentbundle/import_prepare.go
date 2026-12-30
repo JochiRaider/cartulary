@@ -11,7 +11,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy"
-	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/textpolicy"
+	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/storedtext"
 )
 
 // preparedTasksDecisionsImport carries bundle members only while preparing; the
@@ -211,7 +211,7 @@ func preparePortableTaskRequest(raw map[string]any, importContext sourceport.Imp
 	if statusOK && !policy.ValidTaskStatus(status) {
 		return portableTaskRequest{}, tasksDecisionsInvariantFailure("tasks_decisions.lifecycle_legal")
 	}
-	if err := textpolicy.ValidateStoredSource("task_request", raw); err != nil {
+	if err := storedtext.ValidateSource("task_request", raw); err != nil {
 		return portableTaskRequest{}, tasksDecisionsInvariantFailure("tasks_decisions.dependent_fields_legal")
 	}
 	title, titleOK := portableString(raw["title"])
@@ -310,7 +310,7 @@ func preparePortableDecision(raw map[string]any, importContext sourceport.Import
 	if statusOK && !policy.ValidDecisionStatus(status) {
 		return portableDecision{}, tasksDecisionsInvariantFailure("tasks_decisions.lifecycle_legal")
 	}
-	if err := textpolicy.ValidateStoredSource("decision", raw); err != nil {
+	if err := storedtext.ValidateSource("decision", raw); err != nil {
 		return portableDecision{}, tasksDecisionsInvariantFailure("tasks_decisions.dependent_fields_legal")
 	}
 	summary, summaryOK := portableString(raw["summary"])

@@ -2,7 +2,6 @@ package sourcevalue
 
 import (
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -104,7 +103,7 @@ func (r *Row) NormalizeClocks() {
 
 func (r Row) VisibleTextLegal() bool {
 	for _, value := range []*string{r.DateEnteredText, r.AnalystText, r.MitreStageText, r.DeviceObjectText, r.IPAddressText, r.ActivityUTCText, r.ActivityLocalText, r.RawActivityText, r.ActivitySynopsisText, r.DataSourceText} {
-		if value != nil && (!utf8.ValidString(*value) || !mutationpolicy.IsValidVisibleText(*value)) {
+		if value != nil && !mutationpolicy.IsValidVisibleText(*value) {
 			return false
 		}
 	}

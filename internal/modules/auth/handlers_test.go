@@ -74,7 +74,7 @@ func TestLoginNormalizationAndPasswordExactness_Unit(t *testing.T) {
 
 		recorder := httptest.NewRecorder()
 		request := newJSONRequest(t, http.MethodPost, "/api/v1/auth/login", `{
-			"username":"\u00a0Analyst@Example.Test\t",
+			"username":"\u00a0Analyst@Example.Test\u2003",
 			"password":"  Exact Login Secret  "
 		}`)
 		serveAuth(t, service, recorder, request)
@@ -111,7 +111,7 @@ func TestLoginNormalizationAndPasswordExactness_Unit(t *testing.T) {
 
 		recorder := httptest.NewRecorder()
 		request := newJSONRequest(t, http.MethodPost, "/api/v1/auth/login", `{
-			"username":" \u00a0Analyst@Example.Test\t",
+			"username":" \u00a0Analyst@Example.Test\u2003",
 			"password":"Exact Login Secret"
 		}`)
 		serveAuth(t, service, recorder, request)

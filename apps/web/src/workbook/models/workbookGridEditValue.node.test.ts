@@ -56,7 +56,7 @@ describe("Grid field intent", () => {
                     : f.stringContractId === "email_address_v1"
                       ? "analyst@example.test"
                       : f.stringContractId === "timezone_name_v1"
-                        ? "UTC"
+                        ? "Etc/UTC"
                         : family === "multiline"
                           ? "line one\nline two"
                           : "Value";

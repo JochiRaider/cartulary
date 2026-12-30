@@ -12,15 +12,15 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
-	"golang.org/x/text/unicode/norm"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/cryptography"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/secretpurpose"
 )
 
@@ -34,10 +34,6 @@ const (
 	BootstrapTokenTTL          = 10 * time.Minute
 	PendingTOTPEnrollmentTTL   = 10 * time.Minute
 	ConcurrencyLimitReasonCode = "concurrency_limit"
-	minPasswordScalars         = 12
-	maxPasswordScalars         = 1024
-	maxEmailScalars            = 320
-	displayNameMaxScalars      = 256
 )
 
 var base32NoPadding = base32.StdEncoding.WithPadding(base32.NoPadding)
@@ -81,73 +77,44 @@ const (
 	PendingEnrollmentConsumed
 )
 
+// ValidatePasswordProvision applies local_password_provision_v1 (REQ-01-498)
+// and says which rule a refused password breaks. The byte bound comes first, so
+// an over-long value costs no scan.
 func ValidatePasswordProvision(value string) (string, error) {
-	if value == "" {
-		return "", errors.New("password must not be empty")
+	contract := stringcontracts.LocalPasswordProvisionV1
+	outOfBounds := func() error {
+		return fmt.Errorf("password length must be between %d and %d Unicode scalar values", contract.MinScalars(), contract.MaxScalars())
 	}
-	if len(value) > maxPasswordScalars*utf8.UTFMax {
-		return "", fmt.Errorf("password length must be between %d and %d Unicode scalar values", minPasswordScalars, maxPasswordScalars)
-	}
-
-	scalars := 0
-	allWhitespace := true
-	for _, r := range value {
-		scalars++
-		if unicode.Is(unicode.Cc, r) {
-			return "", errors.New("password must not contain control characters")
-		}
-		if !unicode.IsSpace(r) {
-			allWhitespace = false
-		}
+	if len(value) > contract.MaxScalars()*utf8.UTFMax {
+		return "", outOfBounds()
 	}
 	if !utf8.ValidString(value) {
 		return "", errors.New("password must be valid utf-8")
 	}
-	if allWhitespace {
+	accepted, outcome := fieldnorm.NormalizeContractText(contract, value)
+	switch outcome {
+	case fieldnorm.TextValue:
+		return accepted, nil
+	case fieldnorm.TextEmpty:
+		return "", errors.New("password must not be empty")
+	case fieldnorm.TextControl:
+		return "", errors.New("password must not contain control characters")
+	case fieldnorm.TextForm:
 		return "", errors.New("password must not be all whitespace")
+	default:
+		return "", outOfBounds()
 	}
-	if scalars < minPasswordScalars || scalars > maxPasswordScalars {
-		return "", fmt.Errorf("password length must be between %d and %d Unicode scalar values", minPasswordScalars, maxPasswordScalars)
-	}
-	return value, nil
 }
 
-// NormalizeEmailAddress implements email_address_v1 (REQ-01-497). It rejects
-// C0/C1 controls and interior Unicode whitespace; Unicode format characters
-// remain source data.
+// NormalizeEmailAddress applies email_address_v1 (REQ-01-497) and returns the
+// stored address and the lowercase form that decides whether two addresses name
+// one account.
 func NormalizeEmailAddress(raw string) (string, string, bool) {
-	normalized := norm.NFC.String(strings.TrimFunc(raw, unicode.IsSpace))
-	if normalized == "" || utf8.RuneCountInString(normalized) > maxEmailScalars {
-		return "", "", false
-	}
-	for _, r := range normalized {
-		if unicode.Is(unicode.Cc, r) {
-			return "", "", false
-		}
-		if unicode.IsSpace(r) {
-			return "", "", false
-		}
-	}
-	parts := strings.Split(normalized, "@")
-	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+	normalized, ok := fieldnorm.RequiredText(stringcontracts.EmailAddressV1, raw)
+	if !ok {
 		return "", "", false
 	}
 	return normalized, strings.ToLower(normalized), true
-}
-
-// NormalizeDisplayNameLine implements display_name_line_v1 (REQ-01-489). It
-// rejects C0/C1 controls; Unicode format characters remain source data.
-func NormalizeDisplayNameLine(raw string) (string, bool) {
-	normalized := norm.NFC.String(strings.TrimFunc(raw, unicode.IsSpace))
-	if normalized == "" || utf8.RuneCountInString(normalized) > displayNameMaxScalars {
-		return "", false
-	}
-	for _, r := range normalized {
-		if unicode.Is(unicode.Cc, r) {
-			return "", false
-		}
-	}
-	return normalized, true
 }
 
 func NewSessionTiming(now time.Time) SessionTiming {

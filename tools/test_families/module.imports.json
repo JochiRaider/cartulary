@@ -1955,6 +1955,7 @@
         "tests": [
           "TestImportScalarValueClosedUnion",
           "TestIndexImportFieldValuesRejectsInvalidStructure",
+          "TestNormalizeImportScalarAppliesTheDeclaredStringContract",
           "TestNormalizeImportScalarRejectsNullForNonNullableCreateField",
           "TestNormalizeImportScalarUsesCanonicalEmptyValuePolicy"
         ]

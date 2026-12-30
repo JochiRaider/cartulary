@@ -14,6 +14,8 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/sync/semaphore"
+
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 )
 
 const (
@@ -168,7 +170,8 @@ func VerifyPasswordHash(ctx context.Context, record, password string) (bool, err
 }
 
 func validPasswordVerificationInput(password string) bool {
-	return len(password) <= maxPasswordScalars*utf8.UTFMax && utf8.ValidString(password) && utf8.RuneCountInString(password) <= maxPasswordScalars
+	limit := stringcontracts.LocalPasswordProvisionV1.MaxScalars()
+	return len(password) <= limit*utf8.UTFMax && utf8.ValidString(password) && utf8.RuneCountInString(password) <= limit
 }
 
 func decodePasswordRecord(record string) ([]byte, []byte, error) {

@@ -4,11 +4,9 @@ import {
   type SupersedeRecordRequest,
   type SupersedeRecordResponse,
 } from "@cartulary/protocol-ts/http";
+import { requiredContractText } from "@cartulary/view-contracts/string-contracts";
 import { apiPath, fetchHTTPOperation } from "../../services/browserApi";
-import {
-  decisionViewId,
-  normalizeDecisionReason,
-} from "../features/coordination/decisionSupersessionModel";
+import { decisionViewId } from "../features/coordination/decisionSupersessionModel";
 import type {
   DecisionSupersessionAttempt,
   DecisionSupersessionReceipt,
@@ -101,7 +99,7 @@ function validatedDecisionReceipt(
     data.target_status !==
       (review.target.status === "executed" ? "executed" : "superseded") ||
     data.reason !== review.reason ||
-    normalizeDecisionReason(data.reason) !== data.reason
+    requiredContractText("reason_note_v1", data.reason) !== data.reason
   )
     return null;
   // The replacement version is not an atomic public precondition.

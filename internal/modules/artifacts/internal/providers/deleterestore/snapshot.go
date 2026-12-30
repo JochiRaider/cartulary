@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/sourcecatalog"
-	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/textpolicy"
 	shape "github.com/JochiRaider/cartulary/internal/modules/revisions/deleterestorecontract"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -111,15 +111,15 @@ func validateStoredText(source map[string]any) error {
 		if len(path) == 2 {
 			valueSource, _ = source[path[0]].(map[string]any)
 		}
-		if field.StringContractID == nil || valueSource[mapping.Storage.Column] == nil {
+		contract, bound := viewschema.StringContract(field)
+		if !bound || valueSource[mapping.Storage.Column] == nil {
 			continue // Required presence was checked by the retained subtype policy.
 		}
 		value, ok := valueSource[mapping.Storage.Column].(string)
 		if !ok {
 			return fmt.Errorf("invalid historical artifact text shape")
 		}
-		normalized, valid := textpolicy.Normalize(value, *field.StringContractID)
-		if !valid || normalized == "" || normalized != value {
+		if !fieldnorm.IsStoredText(contract, value) {
 			return fmt.Errorf("invalid historical artifact text %s", mapping.Storage.Column)
 		}
 	}

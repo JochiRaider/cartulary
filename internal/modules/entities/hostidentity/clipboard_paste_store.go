@@ -10,8 +10,10 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity/aliashistory"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -323,10 +325,10 @@ func entityCreateRequestFromRowPlan(viewSchemaID string, clientTxnID string, row
 		switch {
 		case cell.FieldKey == "host.aliases" || cell.FieldKey == "identity.aliases":
 			// Aliases are optional and have no clear command.
-			if normalizesToEmpty(cell.RawValue) {
+			if _, outcome := fieldnorm.NormalizeContractText(stringcontracts.AliasTextV1, cell.RawValue); outcome == fieldnorm.TextEmpty {
 				continue
 			}
-			normalized, ok := fieldnorm.NormalizeAliasText(cell.RawValue)
+			normalized, ok := fieldnorm.NormalizeEntityAliasText(cell.RawValue)
 			if !ok {
 				return CreateRequest{}, invalidEntityClipboardCell(cell.FieldKey)
 			}
@@ -339,7 +341,7 @@ func entityCreateRequestFromRowPlan(viewSchemaID string, clientTxnID string, row
 			// Other collections, such as the party assignments of REQ-01-327a,
 			// take identifiers that clipboard text does not carry, so only an
 			// empty cell is admitted.
-			if !normalizesToEmpty(cell.RawValue) {
+			if strings.TrimSpace(cell.RawValue) != "" {
 				return CreateRequest{}, invalidEntityClipboardCell(cell.FieldKey)
 			}
 		default:

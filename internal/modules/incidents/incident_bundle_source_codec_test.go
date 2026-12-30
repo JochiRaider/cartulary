@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
@@ -108,7 +109,7 @@ func TestIncidentSourcePrepareRejectsEveryDocumentAndScalarDefect_Unit(t *testin
 		}
 		_, err := decodeIncidentSourceRow(contract, append(payload, ' '), ctx)
 		requireIncidentSourceInvariant(t, err, "incident.exact_shape")
-		row["description"] = json.RawMessage(`"` + strings.Repeat(`\ud83d\ude00`, multilineBodyMaxRunes) + `"`)
+		row["description"] = json.RawMessage(`"` + strings.Repeat(`\ud83d\ude00`, stringcontracts.MultilineBodyV1.MaxScalars()) + `"`)
 		if _, err := decodeIncidentSourceRow(contract, marshalIncidentSourceObject(t, row), ctx); err != nil {
 			t.Fatalf("escaped maximum source: %v", err)
 		}

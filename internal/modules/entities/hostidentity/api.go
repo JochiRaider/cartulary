@@ -321,7 +321,7 @@ func decodeAliasActionPayload(viewSchemaID string, fieldKey string, value json.R
 			if err := json.Unmarshal(rawAction["alias_text"], &rawText); err != nil {
 				return nil, false
 			}
-			normalized, ok := fieldnorm.NormalizeAliasText(rawText)
+			normalized, ok := fieldnorm.NormalizeEntityAliasText(rawText)
 			if !ok {
 				return nil, false
 			}

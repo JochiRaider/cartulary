@@ -7,7 +7,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
-	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/textpolicy"
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
 func AdmitSupersedeJSON(raw map[string]json.RawMessage) (SupersedeRequest, *AdmissionFailure) {
@@ -37,8 +38,8 @@ func AdmitSupersedeJSON(raw map[string]json.RawMessage) (SupersedeRequest, *Admi
 		if json.Unmarshal(value, &rawReason) != nil {
 			return SupersedeRequest{}, invalidAdmission("reason", mutationreason.InvalidValue)
 		}
-		reason, ok := textpolicy.Normalize(rawReason, "reason_note_v1")
-		if !ok || reason == "" {
+		reason, ok := fieldnorm.RequiredText(stringcontracts.ReasonNoteV1, rawReason)
+		if !ok {
 			return SupersedeRequest{}, invalidAdmission("reason", mutationreason.InvalidValue)
 		}
 		request.Reason = reason

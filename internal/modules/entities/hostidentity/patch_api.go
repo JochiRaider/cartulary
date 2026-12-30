@@ -188,7 +188,7 @@ func decodeAliasPatchActionPayload(viewSchemaID string, fieldKey string, value j
 			if err := json.Unmarshal(rawAction["alias_text"], &rawText); err != nil {
 				return nil, false
 			}
-			normalized, ok := fieldnorm.NormalizeAliasText(rawText)
+			normalized, ok := fieldnorm.NormalizeEntityAliasText(rawText)
 			if !ok {
 				return nil, false
 			}
@@ -252,20 +252,17 @@ func decodeEntityScalarValue(fieldKey string, field viewschema.Field, value json
 // and returns nil; a required field rejects it. Other text is admitted under
 // the string contract the field declares.
 func admitEntityScalarText(field viewschema.Field, raw *string) (*string, mutationreason.Reason) {
-	switch {
-	case raw != nil && !normalizesToEmpty(*raw):
-		normalized, ok := entitycontract.NormalizeFieldText(field, *raw)
-		if !ok {
-			return nil, mutationreason.InvalidValue
+	if raw == nil {
+		if !field.Clearable {
+			return nil, mutationreason.FieldNotNullable
 		}
-		return &normalized, mutationreason.Reason{}
-	case field.Clearable:
 		return nil, mutationreason.Reason{}
-	case raw == nil:
-		return nil, mutationreason.FieldNotNullable
-	default:
+	}
+	normalized, ok := entitycontract.BoundFieldText(field, *raw)
+	if !ok {
 		return nil, mutationreason.InvalidValue
 	}
+	return normalized, mutationreason.Reason{}
 }
 
 // admitHostCreateDisplayName and admitIdentityCreateDisplayName hold the
@@ -299,12 +296,6 @@ func admissionFailureField(err error) (string, bool) {
 		return "", false
 	}
 	return failure.Field()
-}
-
-// normalizesToEmpty reports whether the shared trim rule, which removes
-// Unicode whitespace, leaves no text.
-func normalizesToEmpty(raw string) bool {
-	return strings.TrimSpace(raw) == ""
 }
 
 func canonicalPatchValue(value *string) any {

@@ -6,7 +6,9 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
@@ -154,7 +156,7 @@ func decodeUserCreateRequest(raw map[string]json.RawMessage) (userCreateRequest,
 		if err := json.Unmarshal(value, &displayName); err != nil {
 			return userCreateRequest{}, httpapi.InvalidMutationPayload("display_name", mutationreason.FieldNotNullable)
 		}
-		normalized, ok := authn.NormalizeDisplayNameLine(displayName)
+		normalized, ok := fieldnorm.RequiredText(stringcontracts.DisplayNameLineV1, displayName)
 		if !ok {
 			return userCreateRequest{}, httpapi.InvalidMutationPayload("display_name", mutationreason.InvalidDisplayName)
 		}
@@ -239,7 +241,7 @@ func decodeUserPatchRequest(raw map[string]json.RawMessage) (userPatchRequest, *
 		if err := json.Unmarshal(value, &displayName); err != nil {
 			return userPatchRequest{}, httpapi.InvalidMutationPayload("display_name", mutationreason.FieldNotNullable)
 		}
-		normalized, ok := authn.NormalizeDisplayNameLine(displayName)
+		normalized, ok := fieldnorm.RequiredText(stringcontracts.DisplayNameLineV1, displayName)
 		if !ok {
 			return userPatchRequest{}, httpapi.InvalidMutationPayload("display_name", mutationreason.InvalidDisplayName)
 		}
@@ -307,7 +309,7 @@ func decodeAccountProfilePatchRequest(raw map[string]json.RawMessage) (accountPr
 		if err := json.Unmarshal(value, &displayName); err != nil {
 			return request, httpapi.InvalidMutationPayload("display_name", mutationreason.FieldNotNullable)
 		}
-		normalized, ok := authn.NormalizeDisplayNameLine(displayName)
+		normalized, ok := fieldnorm.RequiredText(stringcontracts.DisplayNameLineV1, displayName)
 		if !ok {
 			return request, httpapi.InvalidMutationPayload("display_name", mutationreason.InvalidDisplayName)
 		}

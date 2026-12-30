@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
+	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/mutationpolicy"
@@ -290,8 +291,12 @@ func DecodeTimelineSupersedeRequest(raw map[string]json.RawMessage) (timeline.Su
 	if !ok {
 		return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("reason", mutationreason.MissingRequiredField)
 	}
-	reason, ok := normalizeReasonValue(value)
-	if !ok || reason == "" {
+	var rawReason string
+	if err := json.Unmarshal(value, &rawReason); err != nil {
+		return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("reason", mutationreason.InvalidValue)
+	}
+	reason, ok := fieldnorm.RequiredText(stringcontracts.ReasonNoteV1, rawReason)
+	if !ok {
 		return timeline.SupersedeRequest{}, httpapi.InvalidMutationPayload("reason", mutationreason.InvalidValue)
 	}
 	request.Reason = reason
@@ -365,13 +370,11 @@ func DecodeTimelineTimeConversionProfilePutRequest(raw map[string]json.RawMessag
 		if err := json.Unmarshal(labelValue, &rawLabel); err != nil {
 			return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("local_label", mutationreason.InvalidValue)
 		}
-		label, valid := mutationpolicy.NormalizeProfileLabel(rawLabel)
+		label, valid := fieldnorm.BoundText(stringcontracts.SingleLineTitleV1, true, rawLabel)
 		if !valid {
 			return timeline.TimeConversionProfilePutRequest{}, httpapi.InvalidMutationPayload("local_label", mutationreason.InvalidValue)
 		}
-		if label != "" {
-			request.LocalLabel = &label
-		}
+		request.LocalLabel = label
 	}
 	return request, nil
 }
@@ -763,22 +766,9 @@ func normalizeOptionalReasonField(raw map[string]json.RawMessage, field string) 
 	if !ok || string(value) == "null" {
 		return nil, true
 	}
-	reason, ok := normalizeReasonValue(value)
-	if !ok {
+	var rawReason string
+	if err := json.Unmarshal(value, &rawReason); err != nil {
 		return nil, false
 	}
-	if reason == "" {
-		return nil, true
-	}
-	return &reason, true
-}
-
-// normalizeReasonValue applies reason_note_v1 to a JSON string. The result
-// may be empty; a required binding rejects that itself.
-func normalizeReasonValue(value json.RawMessage) (string, bool) {
-	var rawValue string
-	if err := json.Unmarshal(value, &rawValue); err != nil {
-		return "", false
-	}
-	return fieldnorm.NormalizeReasonNote(rawValue)
+	return fieldnorm.BoundText(stringcontracts.ReasonNoteV1, true, rawReason)
 }

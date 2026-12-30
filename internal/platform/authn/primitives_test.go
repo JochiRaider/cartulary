@@ -10,9 +10,12 @@ import (
 )
 
 func TestLoginNormalizationAndPasswordExactness(t *testing.T) {
-	normalized, comparison, ok := NormalizeEmailAddress(" \u00a0Analyst@Example.Test\t")
+	normalized, comparison, ok := NormalizeEmailAddress(" \u00a0Analyst@Example.Test\u2003")
 	if !ok {
 		t.Fatal("expected email normalization to succeed")
+	}
+	if _, _, ok := NormalizeEmailAddress("Analyst@Example.Test\t"); ok {
+		t.Fatal("a control code point at an edge was trimmed from an email address")
 	}
 	if normalized != "Analyst@Example.Test" {
 		t.Fatalf("unexpected normalized email: got %q", normalized)
@@ -63,27 +66,6 @@ func TestWritableStringContractsRejectOnlyC0C1Controls(t *testing.T) {
 			normalized, comparison, ok := NormalizeEmailAddress(tc.raw)
 			if ok != tc.ok || normalized != tc.normalized || comparison != tc.comparison {
 				t.Fatalf("NormalizeEmailAddress(%q) = %q, %q, %v; want %q, %q, %v", tc.raw, normalized, comparison, ok, tc.normalized, tc.comparison, tc.ok)
-			}
-		})
-	}
-
-	for _, tc := range []struct {
-		name, raw, normalized string
-		ok                    bool
-	}{
-		{"ZWNJ", " \u2003Cafe\u0301  Zoe\u200Cy\u2003 ", "Café  Zoe\u200Cy", true},
-		{"emoji ZWJ sequence", "Analyst \U0001F469\u200D\U0001F4BB", "Analyst \U0001F469\u200D\U0001F4BB", true},
-		{"format characters count as scalars", strings.Repeat("a\u200D", 128), strings.Repeat("a\u200D", 128), true},
-		{"over the scalar bound", strings.Repeat("a\u200D", 128) + "a", "", false},
-		{"C1 NEL", "Ana\u0085Lyst", "", false},
-		{"C0 BEL", "Ana\u0007Lyst", "", false},
-		{"DEL", "Ana\u007FLyst", "", false},
-		{"whitespace only", " \u2003 ", "", false},
-	} {
-		t.Run("display name "+tc.name, func(t *testing.T) {
-			normalized, ok := NormalizeDisplayNameLine(tc.raw)
-			if ok != tc.ok || normalized != tc.normalized {
-				t.Fatalf("NormalizeDisplayNameLine(%q) = %q, %v; want %q, %v", tc.raw, normalized, ok, tc.normalized, tc.ok)
 			}
 		})
 	}
