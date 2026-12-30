@@ -25014,25 +25014,6 @@
       "approval": null
     },
     {
-      "object_id": "index.public.entity-active-identifier-claims-record-envelope-idx",
-      "object_kind": "index",
-      "qualified_name": "public.entity_active_identifier_claims_record_envelope_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "entities",
-      "migration_version": 11,
-      "migration_file": "00011_entities.sql",
-      "dependency_object_ids": [
-        "table.public.entity-active-identifier-claims"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "index.public.entity-active-identifier-claims-record-lookup-idx",
       "object_kind": "index",
       "qualified_name": "public.entity_active_identifier_claims_record_lookup_idx",
@@ -25074,25 +25055,6 @@
       "object_id": "index.public.entity-aliases-created-by-user-id-fk-idx",
       "object_kind": "index",
       "qualified_name": "public.entity_aliases_created_by_user_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "entities",
-      "migration_version": 11,
-      "migration_file": "00011_entities.sql",
-      "dependency_object_ids": [
-        "table.public.entity-aliases"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.entity-aliases-incident-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.entity_aliases_incident_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "entities",
       "migration_version": 11,
@@ -25285,25 +25247,6 @@
       "object_id": "index.public.entity-preserved-identifiers-created-by-user-id-fk-idx",
       "object_kind": "index",
       "qualified_name": "public.entity_preserved_identifiers_created_by_user_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "entities",
-      "migration_version": 11,
-      "migration_file": "00011_entities.sql",
-      "dependency_object_ids": [
-        "table.public.entity-preserved-identifiers"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.entity-preserved-identifiers-incident-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.entity_preserved_identifiers_incident_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "entities",
       "migration_version": 11,
@@ -25667,25 +25610,6 @@
       "approval": null
     },
     {
-      "object_id": "index.public.evidence-custody-events-incident-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.evidence_custody_events_incident_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "evidence",
-      "migration_version": 17,
-      "migration_file": "00017_evidence.sql",
-      "dependency_object_ids": [
-        "table.public.evidence-custody-events"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "index.public.evidence-custody-events-pkey",
       "object_kind": "index",
       "qualified_name": "public.evidence_custody_events_pkey",
@@ -25921,25 +25845,6 @@
       "object_id": "index.public.evidence-object-upload-leases-expiry-idx",
       "object_kind": "index",
       "qualified_name": "public.evidence_object_upload_leases_expiry_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "evidence",
-      "migration_version": 17,
-      "migration_file": "00017_evidence.sql",
-      "dependency_object_ids": [
-        "table.public.evidence-object-upload-leases"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.evidence-object-upload-leases-incident-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.evidence_object_upload_leases_incident_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "evidence",
       "migration_version": 17,
@@ -26605,25 +26510,6 @@
       "object_id": "index.public.handoff-risk-refs-deleted-by-user-id-fk-idx",
       "object_kind": "index",
       "qualified_name": "public.handoff_risk_refs_deleted_by_user_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "artifacts",
-      "migration_version": 16,
-      "migration_file": "00016_artifacts.sql",
-      "dependency_object_ids": [
-        "table.public.handoff-risk-refs"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.handoff-risk-refs-incident-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.handoff_risk_refs_incident_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "artifacts",
       "migration_version": 16,
@@ -29082,25 +28968,6 @@
       "approval": null
     },
     {
-      "object_id": "index.public.indicator-state-intervals-incident-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.indicator_state_intervals_incident_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "indicators",
-      "migration_version": 12,
-      "migration_file": "00012_indicators.sql",
-      "dependency_object_ids": [
-        "table.public.indicator-state-intervals"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "index.public.indicator-state-intervals-indicator-incident-fk-idx",
       "object_kind": "index",
       "qualified_name": "public.indicator_state_intervals_indicator_incident_fk_idx",
@@ -29279,25 +29146,6 @@
       "object_id": "index.public.jobs-handler-recovery-idx",
       "object_kind": "index",
       "qualified_name": "public.jobs_handler_recovery_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "platform_jobs",
-      "migration_version": 6,
-      "migration_file": "00006_platform_jobs.sql",
-      "dependency_object_ids": [
-        "table.public.jobs"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.jobs-incident-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.jobs_incident_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "platform_jobs",
       "migration_version": 6,
@@ -29704,25 +29552,6 @@
       "object_id": "index.public.network-flow-rejected-diagnostics-keyset-idx",
       "object_kind": "index",
       "qualified_name": "public.network_flow_rejected_diagnostics_keyset_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "networkflow",
-      "migration_version": 20,
-      "migration_file": "00020_network_flow.sql",
-      "dependency_object_ids": [
-        "table.public.network-flow-rejected-row-diagnostics"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "network_flow_activity",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.network-flow-rejected-row-diagnostics-incident-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.network_flow_rejected_row_diagnostics_incident_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "networkflow",
       "migration_version": 20,
@@ -30510,25 +30339,6 @@
       "runtime_access_class": "not_applicable",
       "recovery_access_class": "not_applicable",
       "extension_profile_id": "enterprise_authentication",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.record-history-entry-refs-change-set-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.record_history_entry_refs_change_set_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "revisions",
-      "migration_version": 8,
-      "migration_file": "00008_revisions.sql",
-      "dependency_object_ids": [
-        "table.public.record-history-entry-refs"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": null,
       "recovery_classification": "not_applicable",
       "sqlc_input": false,
       "foreign_key_index_status": "not_applicable",

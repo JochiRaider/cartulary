@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ownersByVersion } from "./owner-allocation.mjs";
 import { catalogDDLSource } from "./catalog-ddl-source.mjs";
-import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoIndexRepeatsConstraint } from "./foreign-key-coverage.mjs";
+import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoRedundantIndex } from "./foreign-key-coverage.mjs";
 import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
 
 const root = process.cwd();
@@ -102,7 +102,7 @@ const migrationSources = migrationFiles.map((filename) => ({
 }));
 const coverage = collectForeignKeyCoverage(migrationSources);
 requireForeignKeyCoverage(coverage);
-requireNoIndexRepeatsConstraint(migrationSources);
+requireNoRedundantIndex(migrationSources);
 const coveredNames = new Set(coverage.map((fk) => fk.name));
 const entries = [
   externalObject("schema.public", "schema", "public", "administrator_managed", "schema_usage", "schema_usage"),

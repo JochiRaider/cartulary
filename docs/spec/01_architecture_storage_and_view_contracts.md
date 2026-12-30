@@ -196,6 +196,10 @@ Source generation MUST also reject a non-partial B-tree index without included
 columns whose keys are all plain columns in ascending order with nulls last and
 equal, in declared order, the key columns of a unique or primary-key constraint
 of the same table.
+It MUST likewise reject a non-unique index of that form when another non-partial
+B-tree index of the same table, the index of a unique or primary-key constraint
+included, begins with the same plain key columns in the same declared order,
+each in ascending order with nulls last.
 Current authored coverage has no unindexed exceptions. Ownership-manifest v2
 retains its wire shape; exact version/file membership comes from canonical
 migration allocation, not a second filename enumeration or frozen version ceiling.

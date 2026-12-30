@@ -17,21 +17,28 @@ export function collectForeignKeyCoverage(migrations) {
   });
 }
 
-// An index with the keys and the order of a unique or primary-key constraint's
-// own index offers no lookup, ordering, uniqueness or coverage that index does
-// not. Every repeat at the head is named, so one run shows the whole list.
-export function requireNoIndexRepeatsConstraint(migrations) {
+// An index offers no lookup, ordering or coverage of its own when another index
+// of its table begins with the same keys in the same order. A unique one still
+// enforces something, unless a constraint has exactly its keys. Every redundant
+// index at the head is named, so one run shows the whole list.
+export function requireNoRedundantIndex(migrations) {
   const indexes = collectKeys(migrations).indexes.sort(byName);
-  const repeats = [];
+  const redundant = [];
   for (const index of indexes) {
     if (index.constraint || index.method !== "btree" || index.partial || index.included.length > 0 ||
-        !index.defaultOrder) continue;
-    // A constraint's keys are column names, so a key that is not a plain column matches none.
-    const repeated = indexes.find((other) => other.constraint && other.table === index.table &&
-      other.keys.length === index.keys.length && other.keys.every((column, position) => column === index.keys[position]));
-    if (repeated) repeats.push(`Index ${index.name} repeats the key (${index.keys.join(", ")}) of constraint ${repeated.constraint}`);
+        index.sortedKeyCount < index.keys.length) continue;
+    const serving = indexes.filter((other) => other !== index && other.table === index.table &&
+      other.method === "btree" && !other.partial && other.sortedKeyCount >= index.keys.length &&
+      index.keys.every((column, position) => column === other.keys[position]));
+    const repeated = serving.find((other) => other.constraint && other.keys.length === index.keys.length);
+    const keys = index.keys.join(", ");
+    if (repeated) redundant.push(`Index ${index.name} repeats the key (${keys}) of constraint ${repeated.constraint}`);
+    else if (serving.length > 0 && !index.unique) {
+      const by = serving[0].constraint ? `constraint ${serving[0].constraint}` : `index ${serving[0].name}`;
+      redundant.push(`Index ${index.name} is served by ${by}, which begins with the same keys (${keys})`);
+    }
   }
-  if (repeats.length > 0) throw new Error(repeats.join("; "));
+  if (redundant.length > 0) throw new Error(redundant.join("; "));
 }
 
 function collectKeys(migrations) {
@@ -81,8 +88,8 @@ function collectKeys(migrations) {
                   key.included?.includes(column)))) fail(`drop referenced or unresolved key column ${table}.${column}`);
           } else fail(`${table}: ${action}`);
         }
-      } else if ((match = new RegExp(`^create (?:unique )?index (${relation}) on (?:only )?(${relation})(?: using (${identifier}))?\\s*\\(`, "u").exec(statement))) {
-        const name = qualify(match[1]);
+      } else if ((match = new RegExp(`^create (unique )?index (${relation}) on (?:only )?(${relation})(?: using (${identifier}))?\\s*\\(`, "u").exec(statement))) {
+        const name = qualify(match[2]);
         const [body, tail] = parenthesized(statement.slice(match[0].length - 1), fail);
         let suffix = tail.trim();
         let included = [];
@@ -93,18 +100,18 @@ function collectKeys(migrations) {
         }
         suffix = suffix.replace(/^nulls (?:not )?distinct\b/u, "").trim();
         if (suffix && !/^where\s+\S/u.test(suffix)) fail(`index ${name} suffix`);
-        // A constraint's own index sorts every key ascending with nulls last.
-        // Coverage does not depend on the order; repeating a constraint does.
-        let defaultOrder = true;
-        const keys = splitKeys(body, fail).map((key) => {
-          const plain = new RegExp(`^(${identifier})(?: (asc|desc))?(?: nulls (first|last))?$`, "u").exec(key);
-          if (plain?.[2] === "desc" || plain?.[3] === "first") defaultOrder = false;
-          // Expressions and non-default operator/collation semantics are never
-          // evidence for the required plain-column prefix.
-          return plain?.[1] ?? null;
-        });
-        indexes.set(name, { name, table: qualify(match[2]), method: match[3] ?? "btree", keys, included,
-          defaultOrder, partial: Boolean(suffix), constraint: null });
+        const parsed = splitKeys(body, fail).map((key) =>
+          new RegExp(`^(${identifier})(?: (asc|desc))?(?: nulls (first|last))?$`, "u").exec(key));
+        // Expressions and non-default operator/collation semantics are never
+        // evidence for the required plain-column prefix.
+        const keys = parsed.map((plain) => plain?.[1] ?? null);
+        // Coverage does not depend on the sort order; serving another index's
+        // lookups does. This counts the leading plain columns that sort as a
+        // constraint's own index sorts them, ascending with nulls last.
+        const unsorted = parsed.findIndex((plain) => !plain || plain[2] === "desc" || plain[3] === "first");
+        indexes.set(name, { name, table: qualify(match[3]), method: match[4] ?? "btree", keys, included,
+          sortedKeyCount: unsorted === -1 ? keys.length : unsorted, unique: Boolean(match[1]),
+          partial: Boolean(suffix), constraint: null });
       } else if ((match = /^drop index\s+([\s\S]+)$/u.exec(statement))) {
         for (const name of splitKeys(match[1], fail)) {
           if (!new RegExp(`^${relation}$`, "u").test(name)) fail(`drop index ${name}`);
@@ -158,7 +165,7 @@ function collectKeys(migrations) {
         }
         else if (column && !remainder) keys = [column];
         else fail(`backing index ${name}`);
-        indexes.set(qualify(match[1]), { name: qualify(match[1]), table, keys,
+        indexes.set(qualify(match[1]), { name: qualify(match[1]), table, keys, sortedKeyCount: keys.length,
           method: "btree", partial: false, constraint: name });
       } else if (!/^check\s*\(/u.test(definition)) fail(`constraint ${name}`);
     }

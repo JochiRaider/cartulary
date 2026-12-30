@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { ownersByVersion as ownerByVersion } from "../../../database-migrations/owner-allocation.mjs";
 import { catalogDDLSource } from "../../../database-migrations/catalog-ddl-source.mjs";
-import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoIndexRepeatsConstraint } from "../../../database-migrations/foreign-key-coverage.mjs";
+import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoRedundantIndex } from "../../../database-migrations/foreign-key-coverage.mjs";
 import {
   assertObjectKeys,
   assertRequiredKeys,
@@ -95,7 +95,7 @@ export function validateSchemaObjectOwnership(root) {
     filename, source: readFileSync(path.join(migrationDir, filename), "utf8"),
   }));
   requireForeignKeyCoverage(collectForeignKeyCoverage(migrationSources), manifest.entries);
-  requireNoIndexRepeatsConstraint(migrationSources);
+  requireNoRedundantIndex(migrationSources);
   const missing = [...observed.keys()].filter((identity) => !authoredByIdentity.has(identity));
   const stale = [...authoredByIdentity.keys()].filter((identity) => !observed.has(identity));
   if (missing.length > 0 || stale.length > 0) {

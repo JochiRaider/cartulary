@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { registerJSONShapeTests } from "./test-json-shapes.mjs";
 import { catalogDDLSource } from "../../../database-migrations/catalog-ddl-source.mjs";
-import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoIndexRepeatsConstraint } from "../../../database-migrations/foreign-key-coverage.mjs";
+import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoRedundantIndex } from "../../../database-migrations/foreign-key-coverage.mjs";
 import { validateSchemaObjectOwnershipManifestShape } from "../database-contract-drift/schema-object-ownership.mjs";
 import { validateSchemaSync } from "../../contract/schema-registry.mjs";
 import validateHarnessRunManifest from "../../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
@@ -77,7 +77,7 @@ export function registerBoundariesTests() {
   test("migration_index_repeats: an index that repeats a constraint's key is rejected", () => {
     const table = `CREATE TABLE public.child (a int, b int, c int,
       CONSTRAINT child_key UNIQUE (a, b), CONSTRAINT child_pk PRIMARY KEY (c));`;
-    const check = (...sources) => requireNoIndexRepeatsConstraint(sources.map((source, i) => ({ filename: `${i}.sql`, source })));
+    const check = (...sources) => requireNoRedundantIndex(sources.map((source, i) => ({ filename: `${i}.sql`, source })));
     assert.doesNotThrow(() => check(table));
     for (const [statement, constraint] of [
       ["CREATE INDEX candidate ON public.child (a,b);", "child_key"],
@@ -90,7 +90,7 @@ export function registerBoundariesTests() {
         `Index public\\.candidate repeats the key \\([abc, ]+\\) of constraint public\\.child\\.${constraint}`, "u"), statement);
     }
     for (const definition of [
-      "(a, b DESC)", "(a DESC, b)", "(a NULLS FIRST, b)", "(b,a)", "(a)", "(a,b,c)", "(a,b) INCLUDE (c)",
+      "(a, b DESC)", "(a DESC, b)", "(a NULLS FIRST, b)", "(b,a)", "(b)", "(a,b,c)", "(a,b) INCLUDE (c)",
       "(a,b) WHERE a IS NOT NULL", "USING hash (c)", "((a+0),b)", "(a int4_ops, b)", '(a, b COLLATE "C")',
     ]) {
       assert.doesNotThrow(() => check(table, `CREATE INDEX candidate ON public.child ${definition};`), definition);
@@ -107,6 +107,56 @@ export function registerBoundariesTests() {
     // Every repeat is named, in name order, so one run shows the whole list.
     assert.throws(() => check(table, "CREATE INDEX second ON public.child (c);", "CREATE INDEX first ON public.child (a,b);"),
       /Index public\.first repeats the key \(a, b\) of constraint public\.child\.child_key; Index public\.second repeats the key \(c\) of constraint public\.child\.child_pk/u);
+  });
+  test("migration_index_leading_part: an index that another index begins with is rejected", () => {
+    const table = `CREATE TABLE public.child (a int, b int, c int, d int,
+      CONSTRAINT child_key UNIQUE (a, b));`;
+    const index = (name, definition, unique = "") => `CREATE ${unique}INDEX ${name} ON public.child ${definition};`;
+    const check = (...sources) => requireNoRedundantIndex(sources.map((source, i) => ({ filename: `${i}.sql`, source })));
+    const served = (keys, by) => new RegExp(`Index public\\.short is served by ${by}, which begins with the same keys \\(${keys}\\)`, "u");
+    assert.throws(() => check(table, index("short", "(a)")), served("a", "constraint public\\.child\\.child_key"));
+    for (const [short, long, unique] of [
+      ["(c)", "(c, d)"],
+      ["USING btree (c ASC NULLS LAST)", "(c, d)"],
+      ["(c, d)", "(c, d, a)"],
+      ["(c)", "(c, d DESC)"],
+      ["(c)", "(c, (d + 1))"],
+      ["(c)", "(c) INCLUDE (d)"],
+      ["(c)", "(c)"],
+      ["(c)", "(c)", "UNIQUE "],
+      ["(c)", "(c, d)", "UNIQUE "],
+    ]) {
+      const keys = short.startsWith("(c, d)") ? "c, d" : "c";
+      assert.throws(() => check(table, index("short", short), index("long", long, unique)), served(keys, "index public\\.long"), `${short} beside ${long}`);
+    }
+    for (const [short, long] of [
+      ["(c, d)", "(c, d DESC, a)"],
+      ["(c)", "(c DESC, d)"],
+      ["(c)", "(c NULLS FIRST, d)"],
+      ["(c DESC)", "(c, d)"],
+      ["(d)", "(c, d)"],
+      ["(c)", "(c, d) WHERE d IS NOT NULL"],
+      ["(c) WHERE d IS NOT NULL", "(c, d)"],
+      ["(c) INCLUDE (a)", "(c, d)"],
+      ["USING hash (c)", "(c, d)"],
+      ["(c)", "USING gist (c, d)"],
+      ["(c int4_ops)", "(c, d)"],
+      ["(c)", '(c COLLATE "C", d)'],
+      ["(c)", "((c + 0), d)"],
+    ]) {
+      assert.doesNotThrow(() => check(table, index("short", short), index("long", long)), `${short} beside ${long}`);
+    }
+    // A unique index enforces what the longer one does not.
+    assert.doesNotThrow(() => check(table, index("short", "(c)", "UNIQUE "), index("long", "(c, d)")));
+    const other = "CREATE TABLE public.other (c int, d int);";
+    assert.doesNotThrow(() => check(table, other, index("short", "(c)"), "CREATE INDEX long ON public.other (c, d);"));
+    // Only the catalog at its head is judged, and a renamed key is still the same key.
+    assert.doesNotThrow(() => check(table, index("short", "(c)"), index("long", "(c, d)"), "DROP INDEX public.short;"));
+    assert.throws(() => check(table, index("short", "(c)"), index("long", "(c, d)"), "ALTER TABLE public.child RENAME COLUMN c TO renamed;"),
+      served("renamed", "index public\\.long"));
+    // Of two equal indexes either one may go, so both are named.
+    assert.throws(() => check(table, index("first", "(c)"), index("second", "(c)")),
+      /Index public\.first is served by index public\.second, [^;]+; Index public\.second is served by index public\.first,/u);
   });
   test("migration_ownership_schema: full schema and canonical allocation agree", () => {
     const manifest = readJSON("tools/schema_object_ownership_manifest.json");

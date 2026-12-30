@@ -374,6 +374,12 @@
       "filename": "00062_record_identity_key_single_index.sql",
       "sha256": "65f0c3719171b0a86c1366b01c75ba4cabdfb4cc4e1e0cbd8266ec9e0c05d3ab",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 63,
+      "filename": "00063_leading_key_single_index.sql",
+      "sha256": "42dd31fc7051342d846795ebea34e8d9c3329cfd819a74450b6a9c7ef276dad1",
+      "historical_phase_shaped": false
     }
   ]
 }
