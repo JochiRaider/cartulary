@@ -16,8 +16,8 @@ import {
   type GraphDrawingLabelSite,
   graphDrawingLabelBox,
   graphDrawingLabelOrder,
+  graphDrawingLabelSide,
   graphDrawingLabels,
-  graphDrawingRingBox,
   graphDrawingRingReach,
 } from "./graphDrawingLabels";
 import { graphDrawingModel } from "./graphDrawingModel";
@@ -94,6 +94,17 @@ const site = (
   radius = 3,
   flowCount = 1,
 ): GraphDrawingLabelSite => ({ key, x, y, radius, flowCount, textWidth });
+/** The vertices that show a label in a region whose edges are far away. */
+const shown = (
+  always: readonly GraphDrawingLabelSite[],
+  others: readonly GraphDrawingLabelSite[],
+  selected: GraphDrawingLabelSite | null = null,
+) => [
+  ...graphDrawingLabels(always, others, selected, {
+    width: Number.POSITIVE_INFINITY,
+    height: Number.POSITIVE_INFINITY,
+  }).keys(),
+];
 
 describe("Graph drawing marks", () => {
   it("sizes a vertex and a line by the square root of its count's share of the result's greatest", () => {
@@ -334,26 +345,15 @@ describe("Graph drawing marks", () => {
       keys[3],
     ]);
 
-    // A label lies to the right of its vertex and begins where a ring of
-    // that vertex would end.
-    const box = graphDrawingLabelBox(site("a", 100, 50, 60, 10));
-    expect(box).toEqual({ minX: 114, maxX: 178, minY: 42, maxY: 58 });
-    expect(box.minX).toBe(100 + 10 + graphDrawingRingReach);
-    expect(graphDrawingRingBox(site("a", 100, 50, 60, 10)).maxX).toBe(box.minX);
-
     const a = site("a", 0, 0);
     const beside = site("beside", 40, -12);
     const below = site("below", 0, 16);
     const far = site("far", 0, 500);
     // No label here covers a vertex. `beside` would cover the label of `a`,
     // which came first; `below` touches it and covers none of it.
-    expect([...graphDrawingLabels([], [a, beside, below, far], [])]).toEqual([
-      "a",
-      "below",
-      "far",
-    ]);
+    expect(shown([], [a, beside, below, far])).toEqual(["a", "below", "far"]);
     // The order given decides which of two labels is drawn.
-    expect([...graphDrawingLabels([], [beside, a, below, far], [])]).toEqual([
+    expect(shown([], [beside, a, below, far])).toEqual([
       "beside",
       "below",
       "far",
@@ -362,41 +362,32 @@ describe("Graph drawing marks", () => {
     // where it covers another that is always drawn. `across` would cover
     // both.
     const across = site("across", 30, 4);
-    expect([
-      ...graphDrawingLabels([beside, a], [across, below, far], []),
-    ]).toEqual(["beside", "a", "below", "far"]);
-    expect([...graphDrawingLabels([], [across, below, far], [])]).toEqual([
-      "across",
+    expect(shown([beside, a], [across, below, far])).toEqual([
+      "beside",
+      "a",
+      "below",
       "far",
     ]);
-    // No other label covers a part of the selected vertex's ring.
-    const ring = graphDrawingRingBox(site("selected", 30, 0, 0, 8));
-    expect([...graphDrawingLabels([], [a, far], [ring])]).toEqual(["far"]);
+    expect(shown([], [across, below, far])).toEqual(["across", "far"]);
     // A label hides no vertex as busy as its own. `under` lies where the
     // label of `over` would: of two equal counts the label that covers the
     // other's vertex is not drawn, though its vertex is offered first.
     const over = (flowCount: number) => site("over", 0, 0, 60, 3, flowCount);
     const under = site("under", 40, 0, 60, 3, 4);
-    expect([...graphDrawingLabels([], [over(4), under], [])]).toEqual([
-      "under",
-    ]);
+    expect(shown([], [over(4), under])).toEqual(["under"]);
     // The busier vertex's label is drawn over the lesser vertex, whose own
     // label would then cover it.
-    expect([...graphDrawingLabels([], [over(5), under], [])]).toEqual(["over"]);
+    expect(shown([], [over(5), under])).toEqual(["over"]);
     // A label that is always drawn is drawn whatever it covers.
-    expect([...graphDrawingLabels([over(1)], [under], [])]).toEqual(["over"]);
+    expect(shown([over(1)], [under])).toEqual(["over"]);
     // A vertex is covered where a part of its shape lies under the label,
     // and not where it stands just clear of it. Neither label meets the
     // other here.
     const busier = (y: number) => site("busier", 68, y, 60, 3, 9);
-    expect([...graphDrawingLabels([], [busier(10.5), over(1)], [])]).toEqual([
-      "busier",
-    ]);
-    expect([...graphDrawingLabels([], [busier(11.5), over(1)], [])]).toEqual([
-      "busier",
-      "over",
-    ]);
-    // Moving the view moves every label alike and changes none of them.
+    expect(shown([], [busier(10.5), over(1)])).toEqual(["busier"]);
+    expect(shown([], [busier(11.5), over(1)])).toEqual(["busier", "over"]);
+    // Where no label meets the region's edge, moving the view moves every
+    // label alike and changes none of them.
     const moved = (by: number) =>
       [a, beside, below, far].map((each) => ({
         ...each,
@@ -404,11 +395,73 @@ describe("Graph drawing marks", () => {
         y: each.y - 3 * by,
       }));
     for (const by of [-70_000.5, -31, 17.25, 90_000])
-      expect([...graphDrawingLabels([], moved(by), [])]).toEqual([
-        "a",
-        "below",
-        "far",
-      ]);
+      expect(shown([], moved(by))).toEqual(["a", "below", "far"]);
+  });
+
+  it("lays a label to the right of its vertex, to the left where the region cuts it on the right and holds it on the left, and off the selected vertex's ring", () => {
+    // A label begins where a ring of its vertex would end, on either side.
+    const each = site("a", 100, 50, 60, 10);
+    const right = graphDrawingLabelBox(each, "right");
+    expect(right).toEqual({ minX: 114, maxX: 178, minY: 42, maxY: 58 });
+    expect(right.minX).toBe(100 + 10 + graphDrawingRingReach);
+    const left = graphDrawingLabelBox(each, "left");
+    expect(left).toEqual({ minX: 22, maxX: 86, minY: 42, maxY: 58 });
+    expect(left.maxX).toBe(100 - 10 - graphDrawingRingReach);
+
+    const side = (x: number, y: number, width = 400, height = 300) =>
+      graphDrawingLabelSide(site("a", x, y, 60, 10), { width, height });
+    // The label ends 78 past its vertex's center.
+    expect(side(200, 150)).toBe("right");
+    expect(side(322, 150)).toBe("right");
+    expect(side(322.5, 150)).toBe("left");
+    expect(side(400, 150)).toBe("left");
+    // Neither side holds it: the region is too narrow, its upper or lower
+    // edge cuts it, or its vertex has left the region.
+    expect(side(77.5, 150, 155)).toBe("right");
+    expect(side(78, 150, 155)).toBe("left");
+    expect(side(350, 8)).toBe("left");
+    expect(side(350, 7.5)).toBe("right");
+    expect(side(350, 292)).toBe("left");
+    expect(side(350, 292.5)).toBe("right");
+    expect(side(414, 150)).toBe("left");
+    expect(side(414.5, 150)).toBe("right");
+
+    // A label takes its room on the side it lies on, always drawn or not:
+    // `edge` lies to the left and covers there what the label of `inner`
+    // would, which reaches the right.
+    const region = { width: 400, height: 300 };
+    const edge = site("edge", 380, 150);
+    const inner = site("inner", 270, 150);
+    expect([...graphDrawingLabels([], [edge, inner], null, region)]).toEqual([
+      ["edge", "left"],
+    ]);
+    expect([...graphDrawingLabels([edge], [inner], null, region)]).toEqual([
+      ["edge", "left"],
+    ]);
+    expect([...graphDrawingLabels([], [inner, edge], null, region)]).toEqual([
+      ["inner", "right"],
+    ]);
+
+    // No other label covers a part of the selected vertex's ring, whichever
+    // way it is shown; the selected vertex's own label begins at its end.
+    const selected = site("selected", 30, 0, 60, 8, 1);
+    const near = site("near", -50, 0);
+    const clear = site("clear", 0, 200);
+    expect(shown([], [near, clear])).toEqual(["near", "clear"]);
+    expect(shown([], [near, clear], selected)).toEqual(["clear"]);
+    expect(shown([selected, near], [clear], selected)).toEqual([
+      "selected",
+      "clear",
+    ]);
+    // The ring is a circle 4 px beyond the vertex, not the box about it: a
+    // label that ends in the box's corner covers none of it.
+    const ringed = (x: number, y: number) =>
+      shown([], [site("near", x, y, 60, 3)], selected);
+    // This label ends 71 past its vertex's center, 8 below it.
+    expect(ringed(30 - 12 - 71, 0)).toEqual(["near"]);
+    expect(ringed(30 - 11.5 - 71, 0)).toEqual([]);
+    expect(ringed(30 - 9 - 71, -8 - 9)).toEqual(["near"]);
+    expect(ringed(30 - 8 - 71, -8 - 8)).toEqual([]);
   });
 
   describe("as the library evaluates them", () => {
@@ -496,13 +549,14 @@ describe("Graph drawing marks", () => {
             for (const pointed of flags)
               for (const selection of flags) {
                 for (const label of ["none", "placed", "pointed"] as const)
-                  check(
-                    vertex(
-                      scale,
-                      { selected, joined, pointed, label },
-                      selection,
-                    ),
-                  );
+                  for (const labelSide of ["right", "left"] as const)
+                    check(
+                      vertex(
+                        scale,
+                        { selected, joined, pointed, label, labelSide },
+                        selection,
+                      ),
+                    );
                 for (const directed of flags)
                   check(
                     line(
@@ -515,7 +569,7 @@ describe("Graph drawing marks", () => {
               }
       // A vertex gives its fill, its label, the label's backdrop and the
       // three colors of its ring; a line its own and a label's.
-      expect(seen).toBe(2 * 16 * (3 * 6 + 2 * 2));
+      expect(seen).toBe(2 * 16 * (2 * 3 * 6 + 2 * 2));
       expect(graphDrawingStyles(few, 1).stage.background).toBe(surface);
       // Each mark color is told from the surface, and a label is read on it.
       for (const mark of [ink, inkMuted, inkSubtle, inkTertiary])
@@ -617,10 +671,15 @@ describe("Graph drawing marks", () => {
       expect(vertex(few, { label: "placed" }, false)).toMatchObject({
         label: "192.0.2.1",
         labelVisibility: "visible",
+        labelPosition: "right",
         labelDepth: "labels",
         labelColor: ink,
         labelBackgroundColor: surface,
       });
+      expect(
+        vertex(few, { label: "placed", labelSide: "left" }, false)
+          .labelPosition,
+      ).toBe("left");
       expect(vertex(few, { label: "pointed" }, false).labelDepth).toBe(
         "pointedLabels",
       );

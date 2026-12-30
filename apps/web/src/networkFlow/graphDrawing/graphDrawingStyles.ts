@@ -1,6 +1,7 @@
 import { cartularyDesignTokenVars } from "@cartulary/ui-contracts";
 import type { BaseEdgeState, BaseGraphState, BaseNodeState } from "sigma/types";
 import {
+  type GraphDrawingLabelSide,
   graphDrawingLabelPadding,
   graphDrawingLabelTextSize,
   graphDrawingRingReach,
@@ -31,6 +32,7 @@ export const graphDrawingVertexState = {
   /** Whether it is the mark under the pointer. */
   pointed: false as boolean,
   label: "none" as GraphDrawingLabelState,
+  labelSide: "right" as GraphDrawingLabelSide,
 };
 export const graphDrawingLineState = {
   selected: false as boolean,
@@ -178,7 +180,8 @@ export function graphDrawingStyles(
         state.label === "pointed"
           ? ("pointedLabels" as const)
           : ("labels" as const),
-      labelPosition: "right" as const,
+      labelPosition: (_: GraphDrawingVertexMark, state: VertexState) =>
+        state.labelSide,
       labelColor: ink,
       labelSize: graphDrawingLabelTextSize,
       labelFont: `${metadata.weight} ${metadata.family}`,

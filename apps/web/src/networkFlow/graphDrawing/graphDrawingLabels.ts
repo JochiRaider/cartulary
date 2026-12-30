@@ -1,10 +1,9 @@
 import { type GraphDrawingModel, graphDrawingCount } from "./graphDrawingModel";
 
 /**
- * Which vertices' labels a drawing shows (Design §13.1). A label lies to the
- * right of its vertex. Everything here is in CSS px of the view, and nothing
- * depends on where the view has been moved to, only on its zoom: moving the
- * view moves every label alike.
+ * Which vertices' labels a drawing shows, and on which side of its vertex
+ * each lies (Design §13.1). Everything here is in CSS px of the drawing's
+ * region, measured from its upper left corner.
  */
 
 /** A drawing's vertices in descending flow count, the order labels are offered in. */
@@ -56,31 +55,48 @@ export type GraphDrawingLabelSite = {
   readonly textWidth: number;
 };
 
-/** What a site's label would cover: its text and the backdrop around it. */
+/** The side of its vertex that a label lies on. */
+export type GraphDrawingLabelSide = "right" | "left";
+
+/** What a site's label covers on a side: its text and the backdrop around it. */
 export function graphDrawingLabelBox(
   site: GraphDrawingLabelSite,
+  side: GraphDrawingLabelSide,
 ): GraphDrawingBox {
-  const textStart = site.x + site.radius + graphDrawingLabelMargin;
+  const near = site.radius + graphDrawingLabelMargin - graphDrawingLabelPadding;
+  const far = near + site.textWidth + 2 * graphDrawingLabelPadding;
   const half = graphDrawingLabelTextSize / 2 + graphDrawingLabelPadding;
   return {
-    minX: textStart - graphDrawingLabelPadding,
-    maxX: textStart + site.textWidth + graphDrawingLabelPadding,
+    minX: side === "right" ? site.x + near : site.x - far,
+    maxX: side === "right" ? site.x + far : site.x - near,
     minY: site.y - half,
     maxY: site.y + half,
   };
 }
 
-/** What a selected vertex and its ring cover. */
-export function graphDrawingRingBox(
-  site: Pick<GraphDrawingLabelSite, "x" | "y" | "radius">,
-): GraphDrawingBox {
-  const reach = site.radius + graphDrawingRingReach;
-  return {
-    minX: site.x - reach,
-    maxX: site.x + reach,
-    minY: site.y - reach,
-    maxY: site.y + reach,
-  };
+/** The size of the drawing's region. */
+export type GraphDrawingRegionSize = {
+  readonly width: number;
+  readonly height: number;
+};
+
+/**
+ * The side a site's label lies on: the right, unless the region ends before
+ * the label does there and holds the whole label on the left. A label that
+ * neither side holds begins beside its vertex and loses its end.
+ */
+export function graphDrawingLabelSide(
+  site: GraphDrawingLabelSite,
+  { width, height }: GraphDrawingRegionSize,
+): GraphDrawingLabelSide {
+  if (graphDrawingLabelBox(site, "right").maxX <= width) return "right";
+  const left = graphDrawingLabelBox(site, "left");
+  return left.minX >= 0 &&
+    left.maxX <= width &&
+    left.minY >= 0 &&
+    left.maxY <= height
+    ? "left"
+    : "right";
 }
 
 const overlap = (a: GraphDrawingBox, b: GraphDrawingBox) =>
@@ -97,11 +113,16 @@ function coversShape(
 }
 
 const cell = 64;
+/** More rows of cells than a drawing has at any zoom that can be read. */
+const rows = 2 ** 24;
 
-/** Things found by the cells of a grid that their boxes lie in. */
+/**
+ * Things found by the cells of a grid that their boxes lie in. A cell's key
+ * is one number: the labels are chosen again on every frame the view moves.
+ */
 function placed<Thing>() {
-  const cells = new Map<string, Thing[]>();
-  const each = (box: GraphDrawingBox, visit: (key: string) => boolean) => {
+  const cells = new Map<number, Thing[]>();
+  const each = (box: GraphDrawingBox, visit: (key: number) => boolean) => {
     for (
       let column = Math.floor(box.minX / cell);
       column <= Math.floor(box.maxX / cell);
@@ -112,7 +133,7 @@ function placed<Thing>() {
         row <= Math.floor(box.maxY / cell);
         row += 1
       )
-        if (visit(`${column} ${row}`)) return true;
+        if (visit(column * rows + row)) return true;
     return false;
   };
   return {
@@ -132,21 +153,30 @@ function placed<Thing>() {
 }
 
 /**
- * The vertices whose labels are drawn. Every site of `always` shows its
- * label. The sites of `others` are taken in the order given, which is
- * descending flow count, and each shows its label only where that label
- * covers no label already drawn, no part of `keepClear`, and no vertex of
- * at least its own flow count: a label hides no vertex as busy as its own.
+ * The vertices whose labels are drawn, and the side each label lies on. No
+ * label but its own is drawn where it covers a part of the `selected`
+ * vertex's ring. Every other site of `always` shows its label. The sites of
+ * `others` are taken in the order given, which is descending flow count, and
+ * each shows its label only where that label covers no label already drawn
+ * and no vertex of at least its own flow count: a label hides no vertex as
+ * busy as its own.
  */
 export function graphDrawingLabels(
   always: readonly GraphDrawingLabelSite[],
   others: readonly GraphDrawingLabelSite[],
-  keepClear: readonly GraphDrawingBox[],
-): ReadonlySet<string> {
+  selected: GraphDrawingLabelSite | null,
+  region: GraphDrawingRegionSize,
+): ReadonlyMap<string, GraphDrawingLabelSide> {
   const taken = placed<GraphDrawingBox>();
   const shapes = placed<GraphDrawingLabelSite>();
-  const drawn = new Set<string>();
-  for (const box of keepClear) taken.put(box, box);
+  const drawn = new Map<string, GraphDrawingLabelSide>();
+  const coversRing = (site: GraphDrawingLabelSite, box: GraphDrawingBox) =>
+    selected !== null &&
+    selected.key !== site.key &&
+    coversShape(box, {
+      ...selected,
+      radius: selected.radius + graphDrawingRingReach,
+    });
   for (const site of [...always, ...others])
     shapes.put(
       {
@@ -158,13 +188,17 @@ export function graphDrawingLabels(
       site,
     );
   for (const site of always) {
-    drawn.add(site.key);
-    const box = graphDrawingLabelBox(site);
+    const side = graphDrawingLabelSide(site, region);
+    const box = graphDrawingLabelBox(site, side);
+    if (coversRing(site, box)) continue;
+    drawn.set(site.key, side);
     taken.put(box, box);
   }
   for (const site of others) {
     if (drawn.has(site.key)) continue;
-    const box = graphDrawingLabelBox(site);
+    const side = graphDrawingLabelSide(site, region);
+    const box = graphDrawingLabelBox(site, side);
+    if (coversRing(site, box)) continue;
     if (taken.some(box, (other) => overlap(box, other))) continue;
     if (
       shapes.some(
@@ -176,7 +210,7 @@ export function graphDrawingLabels(
       )
     )
       continue;
-    drawn.add(site.key);
+    drawn.set(site.key, side);
     taken.put(box, box);
   }
   return drawn;

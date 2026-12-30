@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 import { networkFlowDecoders } from "@cartulary/protocol-ts/network-flow";
 import {
+  cartularyDesignTokenVars,
   networkAnalysisEdgeTestId,
   networkAnalysisSavedGraphEdgeTestId,
   networkAnalysisSavedGraphVertexTestId,
@@ -136,7 +137,8 @@ const sameMarks = (a: DrawnMarks, b: DrawnMarks) =>
     return (
       other !== undefined &&
       near(at, other, 0.75) &&
-      (at.ring === null) === (other.ring === null)
+      (at.ring === null) === (other.ring === null) &&
+      at.label === other.label
     );
   });
 /** The vertex drawn at a point. */
@@ -647,9 +649,9 @@ test("Network Analysis sizes a drawing's marks by their counts, points its lines
     ).toBeLessThan(0.8);
   // The vertex of the greatest count shows its address before any other,
   // and vertices this far apart nearly all show theirs.
-  expect(drawn(resting, hub).labelled).toBe(true);
+  expect(drawn(resting, hub).label).not.toBeNull();
   expect(
-    atRest.vertices.filter((vertex) => vertex.labelled).length,
+    atRest.vertices.filter((vertex) => vertex.label !== null).length,
   ).toBeGreaterThanOrEqual(4);
 
   // Every line has the width its row count gives it, and an arrowhead at
@@ -692,7 +694,7 @@ test("Network Analysis sizes a drawing's marks by their counts, points its lines
   const pointed = vertexAt(await point(least), least);
   expect(pointed.paint).toBe("raised");
   expect(pointed.ring).toBeNull();
-  expect(pointed.labelled).toBe(true);
+  expect(pointed.label).not.toBeNull();
   expect(Math.abs(pointed.diameter - least.diameter)).toBeLessThan(0.5);
   const fourth = drawn(resting, "10.0.0.5");
   const onLine = await point(midpoint(fourth, drawn(resting, hub)));
@@ -710,8 +712,8 @@ test("Network Analysis sizes a drawing's marks by their counts, points its lines
     Math.abs((pointedLine?.painted ?? 0) - sizes.width("10.0.0.5", hub)),
   ).toBeLessThan(0.5);
   // Both of that line's endpoints show their addresses.
-  expect(vertexAt(onLine, fourth).labelled).toBe(true);
-  expect(vertexAt(onLine, drawn(resting, hub)).labelled).toBe(true);
+  expect(vertexAt(onLine, fourth).label).not.toBeNull();
+  expect(vertexAt(onLine, drawn(resting, hub)).label).not.toBeNull();
   // Nothing stays raised once the pointer has left.
   await restPointer(page);
   await expect
@@ -743,7 +745,7 @@ test("Network Analysis sizes a drawing's marks by their counts, points its lines
   const [center] = joined;
   if (!chosen || !center) throw new Error("No selection is drawn");
   expect(chosen.ring).not.toBeNull();
-  expect(chosen.labelled).toBe(true);
+  expect(chosen.label).not.toBeNull();
   expect(Math.abs(chosen.diameter - sizes.diameter("10.0.0.2"))).toBeLessThan(
     0.8,
   );
@@ -979,6 +981,260 @@ test("Network Analysis answers the pointer and a press in a crowded drawing with
 });
 
 /**
+ * A hub and 24 leaves that each send it one flow row. The leaves have equal
+ * counts and addresses of one length, and lie all about the hub.
+ */
+const wheelLeaves = 24;
+const wheel = Array.from({ length: wheelLeaves }, (_, index) =>
+  flowBetween(0, index, `10.0.1.${index + 101}`, "10.0.0.1", 443),
+);
+
+test("Network Analysis lays a label to the left of its vertex where the region cuts it on the right, keeps it off the selected vertex's ring, and names both ends of a pointed-at line", async ({
+  page,
+}) => {
+  await openGraph(page, "GNDRAWLABEL", wheel);
+  const region = graphDrawingRegion(page);
+  await expect(region).toBeVisible();
+  const count = wheelLeaves + 1;
+  /** The width of the widest and the narrowest leaf's address, as drawn. */
+  const [narrowest, widest] = await page.evaluate(
+    ({ font, texts }) => {
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) throw new Error("No 2D context to measure text");
+      context.font = font;
+      const widths = texts.map((text) => context.measureText(text).width);
+      return [Math.min(...widths), Math.max(...widths)] as const;
+    },
+    {
+      font: `${cartularyDesignTokenVars["--ct-typography-metadata-fontWeight"]} ${cartularyDesignTokenVars["--ct-typography-metadata-fontSize"]} ${cartularyDesignTokenVars["--ct-typography-metadata-fontFamily"]}`,
+      texts: wheel.map((row) => row.split(",")[2] ?? ""),
+    },
+  );
+  // A label's text begins 6 CSS px past its vertex's edge; its backdrop
+  // reaches 2 further than the text and is 16 tall.
+  const reach = (leaf: DrawnVertex, width: number) =>
+    leaf.diameter / 2 + 6 + width + 2;
+  /**
+   * The side Design §13.1 gives a leaf's label in the region, or null where
+   * the picture does not decide it. The drawing lies inside the region's
+   * border of 2 CSS px, and a capture holds whole pixels, up to one more than
+   * the region has: a label is whole from 4 px inside the capture's edge and
+   * cut from 1 px inside it.
+   */
+  const side = (leaf: DrawnVertex, { width, height }: DrawnMarks) => {
+    const whole = 4;
+    const cut = 1;
+    if (width - leaf.x - reach(leaf, widest) >= whole) return "right";
+    if (width - leaf.x - reach(leaf, narrowest) > cut) return null;
+    const rooms = [
+      leaf.x - reach(leaf, widest),
+      leaf.y - 8,
+      height - leaf.y - 8,
+    ];
+    if (rooms.every((room) => room >= whole)) return "left";
+    return rooms.some((room) => room <= cut) ? "right" : null;
+  };
+  const hubOf = (marks: DrawnMarks) => {
+    const [hub] = [...marks.vertices].sort((a, b) => b.diameter - a.diameter);
+    if (!hub) throw new Error("No hub is drawn");
+    return hub;
+  };
+  const leavesOf = (marks: DrawnMarks) =>
+    marks.vertices.filter((vertex) => vertex !== hubOf(marks));
+  /** Whether the text on a leaf's left is the label of a vertex further on. */
+  const neighborsText = (leaf: DrawnVertex, { vertices }: DrawnMarks) =>
+    leaf.label === "left" &&
+    vertices.some((other) => {
+      const between = leaf.x - leaf.diameter / 2 - other.x - other.diameter / 2;
+      return (
+        other.label === "right" &&
+        Math.abs(other.y - leaf.y) < 10 &&
+        between > 0 &&
+        between < widest + 2 * 14
+      );
+    });
+  /**
+   * The rightmost leaf's side in a drawing at rest, where every label that
+   * shows lies on the side it should.
+   */
+  const outermost = async () => {
+    const marks = await settledMarks(page, count);
+    for (const leaf of leavesOf(marks)) {
+      const wanted = side(leaf, marks);
+      if (leaf.label === null || wanted === null) continue;
+      if (wanted === "right" && neighborsText(leaf, marks)) continue;
+      expect(leaf.label, JSON.stringify({ leaf, wanted })).toBe(wanted);
+    }
+    const leaf = leavesOf(marks).at(-1);
+    if (!leaf) throw new Error("No leaf is drawn");
+    return { marks, leaf, wanted: side(leaf, marks) };
+  };
+
+  /**
+   * Drags the view until a leaf that lies at `from` lies at `to`. The view
+   * glides on after a drag by up to three times the drag's last step, so the
+   * last step is one pixel, to the left.
+   */
+  const dragLeaf = async (from: DrawnPoint, to: DrawnPoint) => {
+    // Beside the leaf, clear of its hit area.
+    const beside = ({ x, y }: DrawnPoint) => ({ x: x + 20, y: y + 20 });
+    await pointAtDrawing(page, beside(from));
+    await page.mouse.down();
+    await pointAtDrawing(page, beside(midpoint(from, to)));
+    await pointAtDrawing(page, beside({ x: to.x + 1, y: to.y }));
+    await pointAtDrawing(page, beside(to));
+    await page.mouse.up();
+  };
+
+  // In a region taller than it is wide the fitted drawing reaches from side
+  // to side, so the rightmost leaf's label has no room on its right.
+  const narrow = { width: 768, height: 1300 };
+  await page.setViewportSize(narrow);
+  await region.focus();
+  await page.keyboard.press("0");
+  const fitted = await outermost();
+  expect(fitted.marks.height).toBeGreaterThan(fitted.marks.width);
+  expect(fitted.wanted).toBe("left");
+  expect(fitted.leaf.label).toBe("left");
+  // Zoomed out it has room, and a move of the view takes that away.
+  await page.keyboard.press("-");
+  await expect.poll(async () => (await outermost()).leaf.label).toBe("right");
+  const inner = await outermost();
+  await dragLeaf(inner.leaf, { x: inner.marks.width - 40, y: inner.leaf.y });
+  await expect.poll(async () => (await outermost()).leaf.label).toBe("left");
+  // So does a change of the region's size.
+  await page.setViewportSize({ ...narrow, width: 1280 });
+  await expect.poll(async () => (await outermost()).leaf.label).toBe("right");
+  await page.setViewportSize(narrow);
+  await expect.poll(async () => (await outermost()).leaf.label).toBe("left");
+  // At the region's upper edge neither side holds the label whole, so it lies
+  // on the right. The leaf's shape is still whole there: the drawing begins
+  // inside the region's border, 2 CSS px down.
+  const { leaf: held } = await outermost();
+  const edge = { x: held.x, y: 8.5 };
+  await dragLeaf(held, edge);
+  const atEdge = async () =>
+    (await drawnMarks(page, [], undefined, { ...edge, reach: 6 })).vertices[0];
+  await expect.poll(async () => (await atEdge())?.label).toBe("right");
+  expect((await atEdge())?.y).toBeLessThan(9.7);
+
+  // Zoomed out, the leaves above and below the hub have no room for a label
+  // each. The pointer on such a leaf's line, where no other line is near,
+  // shows the addresses of that line's two ends.
+  await restPointer(page);
+  await page.setViewportSize(drawingSize);
+  await region.focus();
+  await page.keyboard.press("0");
+  let shown = (await outermost()).marks;
+  const unnamed = () => {
+    const hub = hubOf(shown);
+    const leaves = leavesOf(shown);
+    for (const leaf of leaves) {
+      const point = {
+        x: hub.x + 0.65 * (leaf.x - hub.x),
+        y: hub.y + 0.65 * (leaf.y - hub.y),
+      };
+      const others = leaves.filter((other) => other !== leaf);
+      if (
+        leaf.label === null &&
+        others.every((other) => fromSegment(point, other, hub) > 12) &&
+        [...others, hub].every(
+          (vertex) => !near(vertex, point, vertex.diameter / 2 + 8),
+        )
+      )
+        return { leaf, hub, point };
+    }
+    return null;
+  };
+  for (let step = 0; step < 3 && unnamed() === null; step += 1) {
+    await page.keyboard.press("-");
+    await expect
+      .poll(async () => {
+        const before = shown;
+        shown = (await outermost()).marks;
+        return !sameMarks(before, shown);
+      })
+      .toBe(true);
+  }
+  const chosen = unnamed();
+  if (!chosen) throw new Error("No leaf without a label has a line alone");
+  const labels = async (of: DrawnPoint) =>
+    vertexAt(await drawnMarks(page), of).label;
+  await pointAtDrawing(page, chosen.point);
+  await expect.poll(async () => labels(chosen.leaf)).toBe("right");
+  expect(await labels(chosen.hub)).toBe("right");
+  await restPointer(page);
+  await expect.poll(async () => labels(chosen.leaf)).toBeNull();
+
+  // With the hub selected, a label that would cover a part of its ring is not
+  // drawn, not even that of the vertex under the pointer.
+  await page.keyboard.press("0");
+  await pressDrawing(page, hubOf((await outermost()).marks));
+  await expect(
+    page.getByTestId(networkAnalysisTestId("contributor-drawer")),
+  ).toBeVisible();
+  await expect
+    .poll(async () => ringed(await settledMarks(page, count)) !== undefined)
+    .toBe(true);
+  const whole = await settledMarks(page, count);
+  const middle = await drawingMiddle(page);
+  /** The marks as they lie once zoomed out by a factor. */
+  const zoomed = (by: number) => {
+    const place = (mark: DrawnVertex) => ({
+      ...mark,
+      x: middle.x + (mark.x - middle.x) / by,
+      y: middle.y + (mark.y - middle.y) / by,
+    });
+    return { hub: place(hubOf(whole)), leaves: leavesOf(whole).map(place) };
+  };
+  /**
+   * A leaf whose label would run into the hub's ring, far enough from it for
+   * the text before the ring to be read.
+   */
+  const facing = (by: number) => {
+    const { hub, leaves } = zoomed(by);
+    const ring = hub.diameter / 2 + 4;
+    return leaves.find((leaf) => {
+      const begins = leaf.x + leaf.diameter / 2 + 6;
+      const ends = begins + narrowest;
+      const across = Math.max(begins - hub.x, 0, hub.x - ends);
+      const down = Math.max(Math.abs(leaf.y - hub.y) - 8, 0);
+      return (
+        hub.x - ring - begins > 28 &&
+        Math.hypot(across, down) < ring - 2 &&
+        leaves.every(
+          (other) => other === leaf || !near(other, leaf, leaf.diameter + 2),
+        )
+      );
+    });
+  };
+  await region.focus();
+  let zoom = 1;
+  for (let step = 0; step < 6 && !facing(zoom); step += 1) {
+    await page.keyboard.press("-");
+    zoom *= 1.5;
+  }
+  const leaf = facing(zoom);
+  if (!leaf) throw new Error("No leaf's label would meet the hub's ring");
+  const read = async () =>
+    (await drawnMarks(page, [], undefined, { ...leaf, reach: 4 })).vertices[0];
+  await pointAtDrawing(page, leaf);
+  await expect.poll(async () => (await read())?.paint).toBe("raised");
+  // The labels are chosen after the frame that raises the vertex.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  // Its label would lie on the right; another's may end on its left.
+  expect((await read())?.label).not.toBe("right");
+  // Selected itself, the leaf shows its label there: the hub has no ring.
+  await pressDrawing(page, leaf);
+  await expect.poll(async () => (await read())?.label).toBe("right");
+});
+
+/**
  * Two endpoints that each take one flow row from 500 others of their own,
  * and fifty rows from the first to the second: 1,001 lines, one more than a
  * drawing shows at full strength. The line between the two has the greatest
@@ -1057,10 +1313,10 @@ test("Network Analysis draws the lines of a drawing of more than 1,000 lines fai
     (
       await drawnMarks(page, [], smallest, { ...outer, reach: 4 })
     ).vertices.find((vertex) => near(vertex, outer, 1));
-  expect((await pointedAt())?.labelled).toBe(false);
+  expect((await pointedAt())?.label).toBeNull();
   await pointAtDrawing(page, outer);
   await expect.poll(async () => (await pointedAt())?.paint).toBe("raised");
-  await expect.poll(async () => (await pointedAt())?.labelled).toBe(true);
+  await expect.poll(async () => (await pointedAt())?.label).toMatch(/./u);
   expect(
     Math.abs(((await pointedAt())?.diameter ?? 0) - leastDiameter),
   ).toBeLessThan(0.6);
@@ -1068,7 +1324,7 @@ test("Network Analysis draws the lines of a drawing of more than 1,000 lines fai
   await expect
     .poll(async () => {
       const vertex = await pointedAt();
-      return vertex?.paint === "resting" && !vertex.labelled;
+      return vertex?.paint === "resting" && vertex.label === null;
     })
     .toBe(true);
 
@@ -1080,8 +1336,8 @@ test("Network Analysis draws the lines of a drawing of more than 1,000 lines fai
   const pointed = await between();
   expect(pointed.line.strength).toBeGreaterThan(0.9);
   expect(Math.abs(width(pointed.line) - 3)).toBeLessThan(0.5);
-  expect(pointed.first.labelled).toBe(true);
-  expect(pointed.second.labelled).toBe(true);
+  expect(pointed.first.label).not.toBeNull();
+  expect(pointed.second.label).not.toBeNull();
   await restPointer(page);
   await expect
     .poll(async () => (await between()).line.strength)

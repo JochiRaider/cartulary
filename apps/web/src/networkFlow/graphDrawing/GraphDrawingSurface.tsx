@@ -33,12 +33,12 @@ import {
   graphDrawingEmphasis,
 } from "./graphDrawingEmphasis";
 import {
+  type GraphDrawingLabelSide,
   type GraphDrawingLabelSite,
   graphDrawingLabelMargin,
   graphDrawingLabelOrder,
   graphDrawingLabels,
   graphDrawingLabelTextSize,
-  graphDrawingRingBox,
 } from "./graphDrawingLabels";
 import { arrangeGraphDrawing } from "./graphDrawingLayout";
 import { type GraphDrawingModel, graphDrawingCount } from "./graphDrawingModel";
@@ -68,7 +68,14 @@ import {
   graphDrawingViewState,
 } from "./graphDrawingStyles";
 
-type DrawnGraph = Graph<GraphDrawingVertexMark, GraphDrawingLineMark>;
+type DrawnGraph = Graph<
+  GraphDrawingVertexMark,
+  GraphDrawingLineMark,
+  {
+    /** Its vertices in the order their labels are offered room. */
+    labelOrder: readonly string[];
+  }
+>;
 type DrawingSigma = ReturnType<typeof createDrawing>;
 
 export type GraphDrawingSurfaceProps = {
@@ -209,8 +216,15 @@ function createDrawing(
   });
 }
 
-const noMarks = (): DrawnGraph =>
-  new Graph({ multi: true, type: "mixed", allowSelfLoops: true });
+function noMarks(): DrawnGraph {
+  const graph: DrawnGraph = new Graph({
+    multi: true,
+    type: "mixed",
+    allowSelfLoops: true,
+  });
+  graph.setAttribute("labelOrder", []);
+  return graph;
+}
 
 /**
  * Frames the drawing by the whole result and then gives it one object set's
@@ -238,6 +252,7 @@ function drawnGraph(
   scale: GraphDrawingScale,
 ): DrawnGraph | null {
   const graph = noMarks();
+  graph.setAttribute("labelOrder", graphDrawingLabelOrder(model));
   for (const vertex of model.vertices) {
     const at = positions.get(vertex.object.vertex_id);
     if (at === undefined) return null;
@@ -266,6 +281,29 @@ function drawnGraph(
   return graph;
 }
 
+/** The size and layer a vertex is drawn at, by what the drawing now shows. */
+function shownVertex(
+  drawing: {
+    readonly scale: GraphDrawingScale;
+    readonly emphasis: GraphDrawingEmphasis | null;
+    readonly pointedVertex: string | null;
+  },
+  key: string,
+  diameter: number,
+) {
+  const { scale, emphasis, pointedVertex } = drawing;
+  return graphDrawingVertexShown(
+    scale,
+    diameter,
+    {
+      selected: emphasis?.vertex === key,
+      joined: emphasis?.joinedVertices.has(key) ?? false,
+      pointed: pointedVertex === key,
+    },
+    emphasis !== null,
+  );
+}
+
 /** Measures a label's text as the browser sets it, once for each text. */
 function labelMeasure(): (text: string) => number {
   const context = document.createElement("canvas").getContext("2d");
@@ -284,7 +322,12 @@ function labelMeasure(): (text: string) => number {
   };
 }
 
-const noLabels: ReadonlyMap<string, GraphDrawingLabelState> = new Map();
+/** How one vertex's label is drawn. */
+type ShownLabel = {
+  readonly label: GraphDrawingLabelState;
+  readonly labelSide: GraphDrawingLabelSide;
+};
+const noLabels: ReadonlyMap<string, ShownLabel> = new Map();
 
 /** The extent of every position of the result, whichever bucket is drawn. */
 function positionsBox(positions: GraphDrawingPositions) {
@@ -371,11 +414,9 @@ function GraphDrawingCanvas({
     /** The mark drawn as under the pointer: a vertex, a line or neither. */
     pointedVertex: string | null;
     pointedLine: string | null;
-    /** The vertices in the order their labels are offered room. */
-    labelOrder: readonly string[];
     /** The vertices whose labels are shown. */
-    labels: ReadonlyMap<string, GraphDrawingLabelState>;
-    /** The zoom and size the labels were chosen for; null to choose again. */
+    labels: ReadonlyMap<string, ShownLabel>;
+    /** The view and size the labels were chosen for; null to choose again. */
     labelView: string | null;
   } | null>(null);
   const descriptionId = useId();
@@ -485,7 +526,7 @@ function GraphDrawingCanvas({
     const held = drawing.current;
     const element = container.current;
     if (held === null || element === null) return null;
-    const { sigma, emphasis } = held;
+    const { sigma } = held;
     // Distances are measured in CSS px from the graph's own origin: the view
     // is moved and zoomed and never turned, so one factor serves both axes.
     const unit = sigma.getGraphToViewportRatio();
@@ -495,16 +536,7 @@ function GraphDrawingCanvas({
       y: point.y + graphDrawingCanvasOffset(box.top, window.devicePixelRatio),
     });
     const circles = sigma.getGraph().mapNodes((key, mark) => {
-      const shown = graphDrawingVertexShown(
-        held.scale,
-        mark.diameter,
-        {
-          selected: emphasis?.vertex === key,
-          joined: emphasis?.joinedVertices.has(key) ?? false,
-          pointed: held.pointedVertex === key,
-        },
-        emphasis !== null,
-      );
+      const shown = shownVertex(held, key, mark.diameter);
       return {
         key,
         x: mark.x * unit,
@@ -572,38 +604,42 @@ function GraphDrawingCanvas({
     held.labelView = null;
   }).current;
   /**
-   * Chooses the labels for the frame just drawn, where its zoom, its size,
+   * Chooses the labels for the frame just drawn, where its view, its size,
    * its selection or the marks under the pointer differ from the frame the
-   * labels were last chosen for. Moving the view changes none of them.
+   * labels were last chosen for. A label may change sides as its vertex nears
+   * the region's edge, so moving the view alone chooses them again.
    */
   const chooseLabels = useRef(() => {
     const held = drawing.current;
     if (held === null) return;
     const { sigma, emphasis } = held;
     const { width, height } = sigma.getDimensions();
-    const view = `${sigma.getCamera().getState().ratio} ${width} ${height}`;
+    const { x, y, ratio } = sigma.getCamera().getState();
+    const view = `${x} ${y} ${ratio} ${width} ${height}`;
     if (held.labelView === view) return;
     held.labelView = view;
     const graph = sigma.getGraph();
-    const site = (key: string): GraphDrawingLabelSite | null => {
-      const shown = sigma.getNodeDisplayData(key);
-      if (shown === undefined) return null;
-      const { x, y } = sigma.framedGraphToViewport(shown);
+    // The view is moved and zoomed and never turned, so one origin and one
+    // factor along each axis place every vertex.
+    const origin = sigma.graphToViewport({ x: 0, y: 0 });
+    const unit = sigma.graphToViewport({ x: 1, y: 1 });
+    // The library places a label from the size it holds for its vertex.
+    const sizes = graphDrawingSizes(window.devicePixelRatio);
+    const site = (key: string): GraphDrawingLabelSite => {
       const mark = graph.getNodeAttributes(key);
       return {
         key,
-        x,
-        y,
-        radius: shown.size,
+        x: origin.x + mark.x * (unit.x - origin.x),
+        y: origin.y + mark.y * (unit.y - origin.y),
+        radius: sizes.vertex(shownVertex(held, key, mark.diameter).diameter),
         flowCount: mark.flowCount,
         textWidth: held.measure(mark.label),
       };
     };
     const sites = (keys: readonly (string | null)[]) =>
-      keys.flatMap((key) => {
-        const found = key !== null && graph.hasNode(key) ? site(key) : null;
-        return found === null ? [] : [found];
-      });
+      keys.flatMap((key) =>
+        key !== null && graph.hasNode(key) ? [site(key)] : [],
+      );
     const ends = (line: string | null) =>
       line !== null && graph.hasEdge(line)
         ? [graph.source(line), graph.target(line)]
@@ -613,29 +649,34 @@ function GraphDrawingCanvas({
       emphasis?.vertex ?? null,
       ...ends(emphasis?.line ?? null),
     ]);
-    const ring = sites([emphasis?.vertex ?? null]).map(graphDrawingRingBox);
     const drawn = graphDrawingLabels(
       [...selected, ...pointed],
-      sites(held.labelOrder),
-      ring,
+      graph.getAttribute("labelOrder").map(site),
+      sites([emphasis?.vertex ?? null])[0] ?? null,
+      { width, height },
     );
     const above = new Set(pointed.map(({ key }) => key));
-    const labels = new Map<string, GraphDrawingLabelState>();
-    for (const key of drawn)
-      labels.set(key, above.has(key) ? "pointed" : "placed");
-    const changed: Record<GraphDrawingLabelState, string[]> = {
-      none: [],
-      placed: [],
-      pointed: [],
-    };
-    for (const key of held.labels.keys())
-      if (!labels.has(key)) changed.none.push(key);
-    for (const [key, state] of labels)
-      if (held.labels.get(key) !== state) changed[state].push(key);
+    const labels = new Map<string, ShownLabel>();
+    for (const [key, labelSide] of drawn)
+      labels.set(key, {
+        label: above.has(key) ? "pointed" : "placed",
+        labelSide,
+      });
+    const off = [...held.labels.keys()].filter((key) => !labels.has(key));
+    if (off.length > 0) sigma.setNodesState(off, { label: "none" });
+    for (const label of ["placed", "pointed"] as const)
+      for (const labelSide of ["right", "left"] as const) {
+        const changed: string[] = [];
+        for (const [key, shown] of labels) {
+          if (shown.label !== label || shown.labelSide !== labelSide) continue;
+          const before = held.labels.get(key);
+          if (before?.label !== label || before.labelSide !== labelSide)
+            changed.push(key);
+        }
+        if (changed.length > 0)
+          sigma.setNodesState(changed, { label, labelSide });
+      }
     held.labels = labels;
-    for (const state of ["none", "placed", "pointed"] as const)
-      if (changed[state].length > 0)
-        sigma.setNodesState(changed[state], { label: state });
   }).current;
   /** Has the labels chosen again once the next frame is drawn. */
   const staleLabels = useRef(() => {
@@ -706,7 +747,6 @@ function GraphDrawingCanvas({
       lineUnder: null as string | null,
       pointedVertex: null,
       pointedLine: null,
-      labelOrder: graphDrawingLabelOrder(current.current.model),
       labels: noLabels,
       labelView: null,
     };
@@ -812,7 +852,6 @@ function GraphDrawingCanvas({
       clearLabels();
       showMarks(held.sigma, marks, positions);
       held.model = model;
-      held.labelOrder = graphDrawingLabelOrder(model);
     }
     showSelection(selectedVertex, selectedLine);
     staleLabels();

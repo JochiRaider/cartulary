@@ -99,8 +99,8 @@ Design units that WS-8 to WS-10 build are adopted.
 Adopted on 2026-12-29: units GD-6, GD-7 and GD-8, as Design 0.28.0 with
 `D-AC-118` to `D-AC-120`, on the maintainer's "Adopt GD-6, GD-7 and GD-8
 into Design" (sections 7.6 to 7.8). GD-6 was corrected first, by their
-answer. GD-6 is built by WS-8 and landed (section 8.13). GD-7 and GD-8
-are not built.
+answer. GD-6 is built by WS-8 and landed (section 8.13). GD-7 is built by
+WS-9 and landed (section 8.14). GD-8 is not built.
 
 Open:
 
@@ -109,11 +109,10 @@ Open:
   view as well as the Graph view.
 - Q-18 of section 6, which WS-7 raised: where a saved result's paused
   observation and failed load stand.
-- One case in which WS-2's build and Design differ, found at the recheck
-  for GD-4: a label that is always drawn may cover the selected vertex's
-  ring (section 8.6, "Readings of Design that are this plan's own").
-- The builds of GD-7 and GD-8: WS-9 and WS-10. Until they land, the
-  product does not meet these two units of Design.
+- WS-9's three readings of GD-7, which the maintainer may overturn
+  (section 8.14).
+- The build of GD-8: WS-10. Until it lands, the product on the main line
+  does not meet this unit of Design.
 - G-21, which WS-8 found: a line's arrowhead answers up to 3 CSS px
   further out than Design's 4.
 - G-20, which WS-13 found: the limit a refused graph names can differ
@@ -691,7 +690,7 @@ and 8.8). Q-15 is answered (form D). Design states it since GD-6
 
 **G-15. A label at the region's edge and at the selected ring (found by
 WS-2, section 8.6). Q-12 is answered (form A). Design states it since
-GD-7 (section 7.7). Not built.**
+GD-7 (section 7.7). Built by WS-9 and landed (section 8.14).**
 
 - Remediation: by Q-12's answer. A label lies to the left of its vertex
   where the region has no room for it on the right, stated in Design.
@@ -2048,9 +2047,9 @@ Proposed, as a new row after that row, which stays as it is:
 Drafted on 2026-12-29 from the maintainer's answer to Q-12 (section 6).
 **Adopted 2026-12-29** as Design 0.28.0, with
 `D-AC-119`, under the Appendix J record "Network Flow graph drawing GD-6,
-GD-7 and GD-8". WS-9 builds it. The `Now` quotes give Design 0.27.0, the
-text before adoption, and the `Proposed` blocks are in Design word for
-word. Read Design, not this section, for what governs.
+GD-7 and GD-8". WS-9 built it (section 8.14). The `Now` quotes give
+Design 0.27.0, the text before adoption, and the `Proposed` blocks are in
+Design word for word. Read Design, not this section, for what governs.
 
 Why. A label lies to the right of its vertex, which is the library's
 default and no sentence of Design. In a fitted drawing the rightmost
@@ -2171,7 +2170,7 @@ three units what section 7.5 describes for GD-5.
 | WS-7 Room for the Graph view | G-12 | Q-10, Q-13 and the adoption of a Design unit | DONE: built and landed 2026-12-29 as `90e312b81` (section 8.9), under GD-5, adopted 2026-12-28 (section 7.5) |
 | WS-V Closing validation | All | Every workstream above | DONE 2026-12-29 on `90e312b81` (section 8.10) |
 | WS-8 Which mark answers a press | G-14 | None; GD-6 is adopted and Q-15 is answered (form D) | DONE: built and landed 2026-12-29 (section 8.13) |
-| WS-9 A label at the edge and at the ring | G-15 | None; GD-7 is adopted and Q-12 is answered (form A); after WS-8 | TODO (section 8.11) |
+| WS-9 A label at the edge and at the ring | G-15 | None; GD-7 is adopted and Q-12 is answered (form A); after WS-8 | DONE: built 2026-12-29, landed 2026-12-30 (section 8.14) |
 | WS-10 Selection in the saved result viewer | G-16 | None; GD-8 is adopted and Q-14 is answered (form A) | TODO (section 8.11) |
 | WS-11 Rows that come and go above a saved result | G-17 | Q-18; after WS-10 | TODO (section 8.11) |
 | WS-12 Room in the states not measured | G-18 | None to measure; the maintainer's word before a merge of rows | TODO (section 8.11) |
@@ -3397,6 +3396,7 @@ of those makes a timing claim.
   certainty only on the line between the two busiest vertices, which
   show their labels at rest. A proof needs a drawing in which an
   endpoint has no label at rest and its line can be pointed at alone.
+  Proven since, by WS-9's row (section 8.14).
 - That no fault of the five kinds above is left in the rows. The fourth
   repeat passed 80 of 80 with two of them present.
 - How the sizes, the labels and the faint lines read on an analyst's
@@ -4798,7 +4798,7 @@ raised, and the proofs no run reached.
   section 8.6 says how, and which five faults that reading had.
 - The rows of owner `module.networkflow` that prove the drawing are the
   `browser_stateful` rows `graph_drawing_answer` (since WS-8),
-  `graph_drawing_faint_lines`,
+  `graph_drawing_faint_lines`, `graph_drawing_labels` (since WS-9),
   `graph_drawing_layout_worker`, `graph_drawing_marks`,
   `graph_drawing_no_context`, `graph_drawing_positions`,
   `graph_drawing_saved`, `graph_drawing_selection`,
@@ -4873,12 +4873,9 @@ section 5, the new rows proven by mutation, and this tracker updated.
   over the limit beside four runs (section 8.12). A canvas that lies at a fraction of a pixel is drawn
   on whole pixels, so the library may place the pointer up to half a CSS
   px off (section 8.6); read it in the product while here.
-- **WS-9. A label at the edge and at the ring (G-15).** GD-7 is adopted.
-  After WS-8, since both change
-  `GraphDrawingSurface.tsx`. A label that changes side moves in the
-  goldens that show a drawing. The surface chooses its labels again when
-  the zoom or the region's size changes and not when the view moves;
-  `D-AC-119` names a move of the view too.
+- **WS-9. A label at the edge and at the ring (G-15).** Built and landed;
+  section 8.14 has what changed, its readings, its proofs and its cost.
+  No golden moved.
 - **WS-10. Selection in the saved result viewer (G-16).** GD-8 is adopted.
   It adds the first browser row that opens a
   saved temporal result.
@@ -4940,8 +4937,9 @@ section 5, the new rows proven by mutation, and this tracker updated.
   its port to another session's run: run the suite again and the rest
   is reused.
 
-**A suggested order.** The three units are adopted. WS-8, WS-9, WS-10,
-WS-11 and WS-12 follow one at a time, since they share files.
+**A suggested order.** The three units are adopted. WS-8 and
+WS-9 have landed. WS-10, WS-11 and WS-12 follow one at a time, since they
+share files.
 WS-14 at any time. WS-16's first item whenever the maintainer can open a
 served page, then WS-15, and WS-V2 last.
 
@@ -5239,6 +5237,140 @@ move does not touch the drawing.
 G-19 is done by the way: a selection draws 3 or 4 pictures where it drew
 6. The likely cause, not tested, is that the library's late hover
 answers no longer ask for a picture.
+
+### 8.14 WS-9 results
+
+Started 2026-12-29 on the maintainer's "Do step 2, then stop: WS-9: a
+label moves left of its vertex at the edge, and stays off the selected
+ring (GD-7)". **Status: DONE on 2026-12-30.** Built on 2026-12-29 in the
+worktree `nf-graph-ws1` on `357127ae1`, replayed onto `2dbe9dd8e`, and
+landed in the commit that adds this section, on the maintainer's "Yes
+continue the plan" to the question "Go on with the plan, starting by
+landing WS-9 on main?".
+
+**What changed.** The client only, under
+`apps/web/src/networkFlow/graphDrawing/`.
+
+- A label lies to the right of its vertex. Where the region ends before
+  the label does on the right and holds the whole label on the left, it
+  lies to the left. The rule is one function, `graphDrawingLabelSide` in
+  `graphDrawingLabels.ts`, and a label takes its room among the others on
+  the side it lies on.
+- No label but its own is drawn where it covers a part of the selected
+  vertex's ring, the label of the vertex under the pointer and those of a
+  pointed-at line's two ends included. This closes the one case in which
+  WS-2's build and Design differed. The ring is tested as a circle, where
+  it was the box about it, so a label may now lie in the box's corner.
+- The labels are chosen again when the view moves, where only a zoom or
+  a new size did so before. `D-AC-119` names a move of the view.
+- One function, `shownVertex`, gives the size and layer a vertex is drawn
+  at to both the pointer's rule and the labels'.
+- The graph carries the order its labels are offered room in, where the
+  surface held it beside the graph.
+
+**The cost of choosing on every moved frame.** The first build took about
+20 ms a frame at 4,915 vertices, which a drag would have shown. A profile
+put nine tenths of it in asking the library for each vertex's place and
+size. The surface now works both out itself, from one origin and one
+factor for the view. On the scratch page, drawn in software:
+
+| Choosing the labels of 4,915 vertices | Median | 95th percentile |
+| --- | --- | --- |
+| A drag of the fitted view, first build | 20.2 ms | 30.3 ms |
+| The same, as built | 2.5 ms | 7.8 ms |
+| A drag of the zoomed view, first build | 18.3 ms | 24.0 ms |
+| The same, as built | 2.1 ms | 2.9 ms |
+
+**Readings of Design that are this plan's own.**
+
+- "The region" is the drawing inside the region's border, which is 2 CSS
+  px wide on each side. A label that ends under the border is cut.
+- A label is held on the left only where the region holds all of it, its
+  height too. A vertex at the upper or lower edge whose label is cut
+  there keeps it on the right.
+- The label of the vertex under the pointer is not drawn at all where it
+  would cover the selected vertex's ring. Design moves a label to the
+  left for the region's edge and for nothing else.
+
+**Tests.**
+
+| Test | What it holds |
+| --- | --- |
+| `graph_drawing_labels`, new browser row of `module.networkflow` | On a hub with 24 leaves: every label that shows is on the side the rule gives, and the rightmost leaf's goes left, right and left again with a fit, a zoom, a move of the view and two changes of the region's size. At the upper edge, where neither side holds it, it is on the right. A leaf with no label at rest shows it, with the hub's, while its line is pointed at. With the hub selected, a pointed-at leaf whose label would cover the ring shows none, and shows it once it is selected itself |
+| `graph_drawing_marks` of `web.networkflow`, one title more | The two rules by themselves, at the exact pixel where each answer changes, and the ring as a circle |
+| The picture reader, `drawing.ts` | It names the side a label shows on, where it said only whether one shows |
+
+The new row is also the proof section 8.6 lists as "Not proven", of a
+pointed-at line's two labels where an end has none at rest.
+
+Mutations, on the scratch page of WS-8 with the new row's own code: the
+code before this change; always right; left though the left cuts it; left
+wherever the left holds it; the ring kept clear of resting labels only;
+the side kept through a move, through a zoom and through a new size; and
+a pointed-at line's ends left unnamed. Each of the nine fails, and an
+unchanged copy passes.
+
+**A fault of the first build, found by a row that was there.** The library
+draws as soon as it is given another bucket's graph, and the surface then
+still held the order of the bucket before. The faster choice of labels
+asked the new graph for a vertex it does not hold, which is an error, and
+the drawing was gone. `graph_drawing_positions` caught it. The order is now
+an attribute of the graph it belongs to, so the two cannot differ.
+
+**Four faults of the new row, repaired before its first pass in the
+product.** For the next row that reads labels:
+
+- The region's border is 2 CSS px and no part of the drawing.
+- One text between two close vertices reads as a label of both. The reader
+  says what it sees, and the row does not judge a leaf whose text can be a
+  neighbor's.
+- The view glides on after a drag, by a multiple of the drag's last step.
+  The row's last step is one pixel.
+- The scratch page did not load the product's font, and a measure taken
+  there did not hold in the product. It loads it now.
+
+**The cost at the caps.** `graph_drawing_caps`, three runs, beside the
+range of WS-8's (section 8.13), region 648 px tall:
+
+| | WS-8 | WS-9 |
+| --- | --- | --- |
+| Press to the finished drawing | 6.2 to 6.7 s | 6.1, 6.3 and 6.5 s |
+| One drag step | 354 to 398 ms | 374, 358 and 370 ms |
+| One wheel step | 1,154 to 1,372 ms | 1,284, 1,257 and 1,014 ms |
+| The page's own work in a drag frame, 95th percentile | 1.4 to 1.6 ms | 4.4, 4.4 and 4.7 ms |
+| Press to the selection drawn | 965 to 1,147 ms | 1,406, 1,058 and 806 ms |
+
+The page's own work in a drag frame is the one figure that rises for a
+reason: it now holds the choice of the labels. It is 5 ms of the 16.7 a
+frame has at 60 a second.
+
+**Checks**, all on the built tree (runs `ws9b-*`): `make generate`;
+`make lint` for `types`, `frontend` and `frontend-boundary`;
+`make source-check CHECK=generated`; `make frontend-fallow-static`;
+`make test-slice OWNER=web.networkflow`; the affected set of `check`; the
+twelve browser rows that draw; the two Network Analysis visual rows, whose
+goldens are unchanged; and the measurement row. All pass.
+
+**Repeats.** `graph_drawing_labels`, `graph_drawing_marks`,
+`graph_drawing_faint_lines` and `graph_drawing_positions`, ten of ten each
+with nothing else of this session's running (`ws9b-stress`). An earlier
+ten, `ws9-stress`, failed ten of ten at the new row's window, which left
+the region wider than tall; it is the first round of the four faults
+above.
+
+Not run: `make check` as a whole, and the rows that `ci` alone holds for
+other owners.
+
+**Landing.** Replayed twice, since the main line moved during the first
+round of checks. In that round two tests that start the packaged server,
+`TestReadyState_Process` and
+`TestFreshEnvironmentRestoreWorkbookConsistency_Integration`, timed out
+waiting for it to be ready, both in the same 16 seconds and with two other
+sessions' runs on the host. Neither reads the drawing. They ran again in
+the second round, whose checks are those listed above except the repeats
+and the measurement row; the landing was made only if all of them passed.
+
+**Found and not built.** Nothing new.
 
 ## 9. Risks
 
@@ -5713,3 +5845,16 @@ answers no longer ask for a picture.
   during the first round of checks. That round found an unlisted source
   file and a row that depended on the layout; both are repaired in the
   same commit. Next: WS-9, which waits for its own word.
+- **2026-12-29. WS-9 built (section 8.14).** On the maintainer's "Do step
+  2, then stop: WS-9: a label moves left of its vertex at the edge, and
+  stays off the selected ring (GD-7)". A label takes the left of its
+  vertex where the region cuts it on the right, no other label covers the
+  selected vertex's ring, and the labels are chosen again as the view
+  moves. New: the browser row `graph_drawing_labels`. The picture reader
+  names a label's side. An existing row caught a fault of the first build
+  on a bucket change, which is repaired. Built in the worktree
+  `nf-graph-ws1` on `357127ae1`. Check: section 8.14, and
+  `make lint-markdown` passed in the worktree.
+- **2026-12-30. WS-9 landed (section 8.14).** On the maintainer's "Yes
+  continue the plan". Replayed onto `2dbe9dd8e` and checked again there.
+  Next: WS-10.

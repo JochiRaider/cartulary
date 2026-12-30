@@ -15,8 +15,12 @@ export type DrawnVertex = DrawnPoint & {
   readonly diameter: number;
   /** A ring about the shape: its gap from the shape's edge and its width. */
   readonly ring: { readonly gap: number; readonly width: number } | null;
-  /** Whether text is drawn to the right of the shape. */
-  readonly labelled: boolean;
+  /**
+   * The side of the shape on which text lies where its label would, or null
+   * for neither. A text between two shapes can lie so for both: it is then
+   * the right of the first and the left of the second.
+   */
+  readonly label: "right" | "left" | null;
 };
 /** A straight line between two drawn vertices, to be measured. */
 export type DrawnSegment = {
@@ -394,20 +398,28 @@ export async function drawnMarks(
           : null;
       };
       /**
-       * Whether a shape's own label shows: text to its right, several
-       * strokes in a row, that begins where its label would. A label's
-       * text begins 6 CSS px past its vertex's edge and a ring ends 4 past
-       * it, so the row is read from 5 past the edge, and text whose first
-       * stroke begins over 8 CSS px on is another vertex's.
+       * Whether text lies beside a shape where its own label would: several
+       * strokes in a row. A label's text begins 6 CSS px past its vertex's
+       * edge and a ring ends 4 past it, so the row is read from 5 past the
+       * edge, and text whose first stroke begins over 8 CSS px on is another
+       * vertex's.
        */
-      const labelled = (center: { x: number; y: number }, radius: number) => {
-        const from = center.x + (radius + 5) * scale;
+      const textBeside = (
+        center: { x: number; y: number },
+        radius: number,
+        away: 1 | -1,
+      ) => {
+        const from = center.x + away * (radius + 5) * scale;
         for (let row = -2; row <= 2; row += 1) {
           let strokes = 0;
           let inked = false;
           let begins = Number.POSITIVE_INFINITY;
           for (let at = 0; at < 40 * scale; at += 1) {
-            const part = share(from + at, center.y + row * scale, steps.raised);
+            const part = share(
+              from + away * at,
+              center.y + row * scale,
+              steps.raised,
+            );
             if (part >= 0.5 && !inked) {
               strokes += 1;
               begins = Math.min(begins, at);
@@ -513,7 +525,7 @@ export async function drawnMarks(
         paint: Paint;
         diameter: number;
         ring: { gap: number; width: number } | null;
-        labelled: boolean;
+        label: "right" | "left" | null;
       }[] = [];
       for (const paint of paints) {
         const to = vertexStep[paint];
@@ -539,7 +551,11 @@ export async function drawnMarks(
               paint === "raised"
                 ? ringAbout(disc.center, disc.reaches, disc.edge)
                 : null,
-            labelled: labelled(disc.center, diameter / 2),
+            label: textBeside(disc.center, diameter / 2, 1)
+              ? "right"
+              : textBeside(disc.center, diameter / 2, -1)
+                ? "left"
+                : null,
           });
         }
       }
@@ -637,7 +653,7 @@ export async function drawnMarks(
           back += 0.5
         ) {
           heads.push(across(tip - back, lineStep[most.paint]).sum);
-          // A label lies to the right of its vertex, a text's height tall.
+          // A label lies beside its vertex, a text's height tall.
           for (const side of [-2 * wide * scale, 0, 2 * wide * scale]) {
             const x =
               (from.x * scale + along.x * (tip - back) - along.y * side) /
@@ -645,13 +661,12 @@ export async function drawnMarks(
             const y =
               (from.y * scale + along.y * (tip - back) + along.x * side) /
               scale;
-            covered ||= vertices.some(
-              (vertex) =>
-                vertex.labelled &&
-                x > vertex.x + vertex.diameter / 2 &&
-                x < vertex.x + vertex.diameter / 2 + 100 &&
-                Math.abs(y - vertex.y) < 10,
-            );
+            covered ||= vertices.some((vertex) => {
+              if (vertex.label === null) return false;
+              const away = vertex.label === "right" ? 1 : -1;
+              const beyond = away * (x - vertex.x) - vertex.diameter / 2;
+              return beyond > 0 && beyond < 100 && Math.abs(y - vertex.y) < 10;
+            });
           }
         }
         return {
