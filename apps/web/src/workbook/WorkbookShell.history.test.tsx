@@ -1022,7 +1022,7 @@ describe("workbook history support coverage", () => {
     fireEvent.blur(input);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Open conflict recovery" }),
+      await screen.findByRole("button", { name: "Review recovery" }),
     );
     const resolver = await screen.findByTestId(
       workbookConflictResolverTestId(),
@@ -1079,7 +1079,7 @@ describe("workbook history support coverage", () => {
     await waitFor(() => {
       expect(screen.queryByTestId(workbookConflictResolverTestId())).toBeNull();
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Open conflict recovery" }),
+        screen.getByRole("button", { name: "Review recovery" }),
       );
       expect(screen.getByTestId(saveStateTestId()).textContent).toBe(
         "Conflict",
@@ -1159,7 +1159,7 @@ describe("workbook history support coverage", () => {
     ).toBeNull();
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Open conflict recovery",
+        name: "Review recovery",
       }),
     );
     const resolver = await screen.findByTestId(
@@ -1182,7 +1182,7 @@ describe("workbook history support coverage", () => {
     await waitFor(() => {
       expect(screen.queryByTestId(workbookConflictResolverTestId())).toBeNull();
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Open conflict recovery" }),
+        screen.getByRole("button", { name: "Review recovery" }),
       );
       expect(screen.getByTestId(saveStateTestId()).textContent).toBe(
         "Conflict",
@@ -1254,7 +1254,7 @@ describe("workbook history support coverage", () => {
     fireEvent.blur(input);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Open conflict recovery" }),
+      await screen.findByRole("button", { name: "Review recovery" }),
     );
     await screen.findByTestId(workbookConflictResolverTestId());
     fireEvent.change(
@@ -1301,7 +1301,7 @@ describe("workbook history support coverage", () => {
     await waitFor(() => {
       expect(screen.queryByTestId(workbookConflictResolverTestId())).toBeNull();
       expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Open conflict recovery" }),
+        screen.getByRole("button", { name: "Review recovery" }),
       );
     });
   });

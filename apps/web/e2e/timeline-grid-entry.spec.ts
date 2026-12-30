@@ -2419,7 +2419,7 @@ test("Timeline paste keeps ordered grouped conflicts and per-cell attributed cor
     held.release();
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
     await page
-      .getByRole("button", { name: "Open conflict recovery", exact: true })
+      .getByRole("button", { name: "Review recovery", exact: true })
       .click();
     await expect(
       page.getByRole("navigation", { name: "Workbook conflict navigator" }),
@@ -2500,7 +2500,7 @@ test("Timeline conflict completion preserves a newer grouped draft and focus", a
     paste.release();
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
     await page
-      .getByRole("button", { name: "Open conflict recovery", exact: true })
+      .getByRole("button", { name: "Review recovery", exact: true })
       .click();
     await expect(page.getByText("1 of 2", { exact: true })).toBeVisible();
     resolution = await holdBrowserRequest(page, {
@@ -2570,7 +2570,7 @@ test("Timeline refreshed conflict stays with A while B keeps its grouped draft a
     paste.release();
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
     await page
-      .getByRole("button", { name: "Open conflict recovery", exact: true })
+      .getByRole("button", { name: "Review recovery", exact: true })
       .click();
     await expect(page.getByText("1 of 2", { exact: true })).toBeVisible();
     resolution = await holdBrowserRequest(page, {
@@ -2742,7 +2742,7 @@ test("Timeline fill and tagging retain conflicts-only receipts and independent l
     await held.dispose();
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
     await page
-      .getByRole("button", { name: "Open conflict recovery", exact: true })
+      .getByRole("button", { name: "Review recovery", exact: true })
       .click();
     await page
       .getByRole("button", { name: "Close recovery", exact: true })

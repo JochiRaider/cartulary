@@ -84,6 +84,10 @@ describe("Workbook runtime responsibilities", () => {
     expect(
       projectWorkbookStatusForSurface(syncing, sheetRef).secondary?.message,
     ).toBe("Pending work is waiting for workbook refresh.");
+    // Recovery holds an item for a refresh that failed, none for one that runs.
+    expect(
+      projectWorkbookStatusForSurface(syncing, sheetRef).action,
+    ).toBeNull();
     const session = projectWorkbookMutationStatus({
       conflicts: [],
       explicitInFlightCount: 1,
@@ -110,8 +114,19 @@ describe("Workbook runtime responsibilities", () => {
       action: null,
     });
     expect(
+      projectWorkbookStatusForSurface(checking, sheetRef).action,
+    ).toBeNull();
+    expect(
       checking.secondaryCandidates.map((candidate) => candidate.kind),
     ).not.toContain("authentication_required");
+    const conflictAtSignIn = projectWorkbookMutationStatus({
+      conflicts: [conflict],
+      explicitInFlightCount: 1,
+      queue: { ...queue, authPaused: true },
+    });
+    expect(
+      projectWorkbookStatusForSurface(conflictAtSignIn, sheetRef).action,
+    ).toEqual({ kind: "session_recovery" });
     const failed = projectWorkbookMutationStatus({
       conflicts: [],
       explicitInFlightCount: 0,

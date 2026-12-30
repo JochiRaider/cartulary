@@ -1,6 +1,7 @@
 import {
   saveStateTestId,
   workbookFocusAnchorTestId,
+  workbookShellSlotTestId,
 } from "@cartulary/ui-contracts";
 import { requireViewContract } from "@cartulary/view-contracts";
 import {
@@ -16,7 +17,10 @@ import { deferred } from "../testing/fetchMockTestSupport";
 import { taskAuthority } from "../testing/taskWorkbookTestSupport";
 import { emptyPresenceScope } from "./collaboration/workbookPresencePresentation";
 import { WorkbookSaveAnnouncements } from "./components/WorkbookSaveAnnouncements";
-import { WorkbookStatusStrip } from "./components/WorkbookStatusStrip";
+import {
+  WorkbookExtensionStatusStrip,
+  WorkbookStatusStrip,
+} from "./components/WorkbookStatusStrip";
 import { useGenericSurfaceMutationController } from "./hooks/useGenericSurfaceMutationController";
 import { createWorkbookMutationRuntime } from "./runtime/createWorkbookMutationRuntime";
 import {
@@ -240,34 +244,47 @@ describe("Workbook save status", () => {
         expect(label.textContent).toBe(expectedLabel);
         expect(isInaccessible(label)).toBe(false);
         const message = status.secondary?.message;
+        // Work that Recovery can settle carries its command and its message in
+        // every band; other messages leave below the supported minimum.
+        const review = status.action !== null;
         if (message !== undefined) {
-          if (mode === "below_supported_minimum")
+          if (mode === "below_supported_minimum" && !review)
             expect(strip.queryByText(message)).toBeNull();
-          else
-            expect(
-              strip
-                .getAllByText(message)
-                .filter((node) => !isInaccessible(node)),
-            ).toHaveLength(1);
+          else {
+            const shown = strip
+              .getAllByText(message)
+              .filter((node) => !isInaccessible(node));
+            expect(shown).toHaveLength(1);
+            if (mode === "compact_desktop")
+              expect(shown[0]?.style.clipPath === "").toBe(review);
+          }
         }
-        if (mode !== "below_supported_minimum") {
-          expect(
-            strip.getByRole("img", {
-              name: "1 collaborator present on this sheet: Other Analyst viewing",
-            }),
-          ).toBeTruthy();
-        }
-        if (status.action !== null) {
+        // In the compact band the message takes the presence summary's room.
+        expect(
+          strip.queryAllByRole("img", {
+            name: "1 collaborator present on this sheet: Other Analyst viewing",
+          }),
+        ).toHaveLength(
+          mode === "below_supported_minimum" ||
+            (mode === "compact_desktop" && review)
+            ? 0
+            : 1,
+        );
+        expect(strip.queryAllByRole("button")).toHaveLength(review ? 1 : 0);
+        // The label itself is text; the command after it is the one way in.
+        expect(label.closest("button")).toBeNull();
+        if (review) {
           const button = strip.getByRole("button", {
-            name:
-              expectedLabel === "Conflict"
-                ? "Open conflict recovery"
-                : "Open save status details",
+            name: "Review recovery",
             description: new RegExp(
               `${expectedLabel}${status.unresolvedConflictCount > 0 ? ". 1 unresolved" : ""}`,
             ),
           });
-          if (message !== undefined && mode !== "below_supported_minimum") {
+          expect(
+            label.compareDocumentPosition(button) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+          ).not.toBe(0);
+          if (message !== undefined) {
             expect(
               strip.getByRole("button", {
                 description: new RegExp(
@@ -287,6 +304,79 @@ describe("Workbook save status", () => {
           expect(activate).toHaveBeenLastCalledWith(button, status.action);
         }
       }
+      strip.unmount();
+    }
+    // Sign-in and a failed access check are settled outside Recovery, so the
+    // label stays the way to them. Recovery holds nothing while sign-in blocks
+    // replay, so a conflict offers no review of it then.
+    for (const [status, expectedLabel] of [
+      [
+        projectWorkbookMutationStatus({
+          conflicts: [],
+          explicitInFlightCount: 0,
+          queue,
+          incidentAccess: "failed",
+        }),
+        "Saved",
+      ],
+      [
+        projectWorkbookMutationStatus({
+          conflicts: runtime.getSnapshot().conflicts,
+          explicitInFlightCount: 1,
+          queue: { ...queue, authPaused: true },
+        }),
+        "Conflict",
+      ],
+    ] as const) {
+      const strip = render(
+        <WorkbookStatusStrip
+          status={projectWorkbookStatusForSurface(status, surface)}
+          chromeMode="base"
+          workbookFocusAnchor={null}
+          onActivateConflict={vi.fn()}
+        />,
+      );
+      expect(
+        strip
+          .getByRole("button", { name: "Open save status details" })
+          .contains(strip.getByTestId(saveStateTestId())),
+      ).toBe(true);
+      expect(
+        strip.queryByRole("button", { name: "Review recovery" }),
+      ).toBeNull();
+      expect(strip.getByTestId(saveStateTestId()).textContent).toBe(
+        expectedLabel,
+      );
+      strip.unmount();
+    }
+    // The strip has one height in every supported band and grows with its
+    // lines below the minimum, in an extension workspace too.
+    for (const mode of [
+      "compact_desktop",
+      "below_supported_minimum",
+    ] as const) {
+      const strip = render(
+        <WorkbookExtensionStatusStrip
+          source={runtime.statusSource}
+          sheetRef={surface}
+          chromeMode={mode}
+          onActivateConflict={vi.fn()}
+          workspaceStatus={{ items: [{ kind: "state", text: "3 tables" }] }}
+        />,
+      );
+      const region = strip.getByTestId(workbookShellSlotTestId("status-strip"));
+      expect(strip.getByText("3 tables")).toBeTruthy();
+      expect(
+        strip.getByRole("button", { name: "Review recovery" }),
+      ).toBeTruthy();
+      expect(region.style.flexWrap).toBe(
+        mode === "below_supported_minimum" ? "wrap" : "",
+      );
+      expect(region.style.blockSize).toBe(
+        mode === "below_supported_minimum"
+          ? ""
+          : "var(--ct-layout-statusStripHeight)",
+      );
       strip.unmount();
     }
   });

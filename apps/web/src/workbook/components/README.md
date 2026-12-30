@@ -139,13 +139,13 @@ WorkbookReferenceControl keeps exact-ID typing in cells and stages candidate sel
 Shell recovery consumers register safe summaries through the shared recovery
 boundary. Their former independent triggers and panel placement are retired.
 `WorkbookActiveSurfaceFrame` contributes FIFO/overflow/conflict obligations and
-keeps urgent notices visible independently of the selected detail. Its
-work-area notice covers same-field conflicts, a transaction-identity blocker
-and queue overflow; a write the server refused is shown on its cell, in the
-status strip and in Recovery instead. The notice is portalled into the surface
-layout's host at the block end of the work area, above the footer, so its
-arrival moves no row and no persistent band; with no surface layout mounted it
-renders in place at the frame's block end. Explicit
+adds no notice of its own: `WorkbookStatusStrip` alone states work that needs
+recovery, with `Review recovery` after the save label as its one entry point.
+The command shows while the status's action lies in Recovery
+(`workbookStatusActionIsInRecovery`); for sign-in and a failed incident access
+check the label itself is the button. The strip keeps its one height in every
+supported band and shortens its message first; below the supported minimum the
+message takes a line of its own. Explicit
 status actions use semantic keys, including parent batch/compound operations.
 Opening never submits; closing never discards. Completed-notice suppression does
 not delete a receipt. Inspector and workspace dialog activation detach recovery.

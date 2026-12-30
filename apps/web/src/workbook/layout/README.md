@@ -22,7 +22,7 @@ repeated viewport subtraction in surface components.
 | [workbookDensity.ts](workbookDensity.ts) | Account density preference resolution. |
 | [workbookResponsiveLayout.ts](workbookResponsiveLayout.ts) | Responsive layout classification and surface-band helpers. |
 | [workbookShellStyles.ts](workbookShellStyles.ts) | Shared shell chrome, work-area, viewport-overlay, and responsive style slots. |
-| [WorkbookAuxiliaryDock.tsx](WorkbookAuxiliaryDock.tsx) | One presentation attachment for Record, Work and Recovery, hosted by the shared frame; the footer's navigation host; and the work-area host that places the shell's recovery notice above the footer. |
+| [WorkbookAuxiliaryDock.tsx](WorkbookAuxiliaryDock.tsx) | One presentation attachment for Record, Work and Recovery, hosted by the shared frame; and the footer's navigation host. |
 | [WorkbookSurfaceLayout.tsx](WorkbookSurfaceLayout.tsx) | Shared work-area, bounded contextual feedback above the grid, a notice band at the block end for notices that arrive while the analyst works, independently scrolling grid/inspector slots, overlay geometry, resize behavior, and focus restoration. |
 | [workbookInspectorCapacity.ts](workbookInspectorCapacity.ts) | Decides from rendered boxes whether inspector section labels fit as direct buttons or fold into the Sections chooser; writes no scroll position. |
 | [workbookInspectorNavigation.ts](workbookInspectorNavigation.ts) | Inspector section navigation state: current and retained section, explicit navigation, the Sections chooser, passive selection and focus transfer between presentations; observes no geometry. |

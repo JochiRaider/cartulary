@@ -286,7 +286,7 @@ test("Capture save-state, pending replay, transaction recovery, inline edit, and
     await expect.poll(() => conflictController.calls.length).toBe(1);
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
     await page
-      .getByRole("button", { name: "Open conflict recovery", exact: true })
+      .getByRole("button", { name: "Review recovery", exact: true })
       .click();
     await expect(page.getByTestId(workbookEditRecoveryTestId())).toBeVisible();
     await normalizeWorkbookGridVisualState(page, timelineViewSchemaId, {

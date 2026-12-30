@@ -24,9 +24,10 @@ import {
   notesViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
-import type { Page, Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { openSystemSurfaceBySwitcher } from "./pages/workbookInspector";
+import { withPresentation } from "./support/accessibility/presentation";
 import {
   editTimelineSummary,
   expectServerSummaries,
@@ -297,10 +298,9 @@ test("Keep a global FIFO blocker above concurrent local work and activate its ex
     for (const width of [1440, 1024, 768, 640]) {
       await page.setViewportSize({ width, height: 900 });
       await expectPrimaryGeometry();
-      if (width >= 768)
-        await expect(action).toHaveAccessibleDescription(
-          `Conflict ${explanation}`,
-        );
+      await expect(action).toHaveAccessibleDescription(
+        `Conflict ${explanation}`,
+      );
       expect(await saveEvents(page)).toEqual(eventsBeforeLayout);
     }
     await page.setViewportSize({ width: 1600, height: 1440 });
@@ -371,6 +371,186 @@ test("Keep a global FIFO blocker above concurrent local work and activate its ex
   } finally {
     holdCreateBarrier.cancel();
   }
+});
+
+/** The boxes that recovery work must not move, and the strip that states it. */
+async function stripAndWorkArea(page: Page) {
+  const box = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const { bottom, height, top } = element.getBoundingClientRect();
+      return { bottom, height, top };
+    });
+  return {
+    browsing: await box(page.getByRole("group", { name: "Workbook browsing" })),
+    grid: await box(page.getByTestId(gridShellTestId(timelineViewSchemaId))),
+    strip: await box(page.getByTestId(workbookShellSlotTestId("status-strip"))),
+  };
+}
+
+/**
+ * The labels of the strip that do not show whole, by the width of their text.
+ * A label a tenth of a pixel short already ends in an ellipsis, which
+ * `scrollWidth` does not tell.
+ */
+async function cutStripLabels(page: Page, shortened: string) {
+  return page
+    .getByTestId(workbookShellSlotTestId("status-strip"))
+    .evaluate((strip, message) => {
+      const cut: string[] = [];
+      for (const element of strip.querySelectorAll<HTMLElement>("*")) {
+        const text = element.textContent ?? "";
+        if (
+          text === "" ||
+          text === message ||
+          element.childElementCount > 0 ||
+          element.closest('[style*="clip-path"]')
+        )
+          continue;
+        let clip = element;
+        while (
+          clip !== strip &&
+          getComputedStyle(clip).overflowX === "visible" &&
+          clip.parentElement
+        )
+          clip = clip.parentElement;
+        const words = document.createRange();
+        words.selectNodeContents(element);
+        const style = getComputedStyle(clip);
+        const room =
+          clip.getBoundingClientRect().width -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight) -
+          Number.parseFloat(style.borderLeftWidth) -
+          Number.parseFloat(style.borderRightWidth);
+        if (words.getBoundingClientRect().width > room + 0.001) cut.push(text);
+      }
+      return cut;
+    }, shortened);
+}
+
+test("Show Review recovery with its message in every band and move nothing for it.", async ({
+  page,
+}) => {
+  const { row } = await seed(page);
+  const textSpacing = `
+    #root * {
+      letter-spacing: 0.12em !important;
+      line-height: 1.5 !important;
+      word-spacing: 0.16em !important;
+    }
+  `;
+  const bands = [
+    { width: 1440, spaced: false },
+    { width: 1024, spaced: false },
+    { width: 768, spaced: false },
+    { width: 768, spaced: true },
+    { width: 640, spaced: false },
+    { width: 480, spaced: false },
+  ];
+  const inEachBand = async (check: (index: number) => Promise<void>) => {
+    for (const [index, band] of bands.entries()) {
+      await page.setViewportSize({ width: band.width, height: 900 });
+      await withPresentation(
+        page,
+        band.spaced ? { textSpacing } : {},
+        async () => check(index),
+      );
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+  };
+  const command = page.getByRole("button", {
+    name: "Review recovery",
+    exact: true,
+  });
+  const quiet: Awaited<ReturnType<typeof stripAndWorkArea>>[] = [];
+  await inEachBand(async (index) => {
+    await expect(command).toHaveCount(0);
+    quiet[index] = await stripAndWorkArea(page);
+    // One line is the strip's one height, also where the strip can wrap.
+    expect(quiet[index]?.strip.height, `${bands[index]?.width}`).toBe(32);
+  });
+
+  const patches = await installPatchController(page);
+  patches.failNextPatch(409, "client_txn_conflict", {
+    recordId: row.record_id,
+  });
+  await editTimelineSummary(page, row.record_id, "Blocked in every band", {
+    outcome: "rejected",
+    rejectedMarker: "pending",
+  });
+  const message =
+    "A queued edit could not be replayed safely. Retry it with a new request ID, or discard the blocked edit to continue.";
+  const label = page.getByTestId(saveStateTestId());
+  await expect(label).toHaveText("Conflict");
+  await inEachBand(async (index) => {
+    const band = `${bands[index]?.width}${bands[index]?.spaced ? " spaced" : ""}`;
+    // One statement: the label is text and the command after it is the one
+    // way in, with the message beside or below it.
+    await expect(command, band).toHaveCount(1);
+    await expect(command, band).toBeInViewport({ ratio: 1 });
+    await expect(label.locator("xpath=ancestor::button"), band).toHaveCount(0);
+    const statement = await command.evaluate((element, testId) => {
+      const strip = element.closest('[aria-label="Status strip"]');
+      const save = strip?.querySelector(`[data-testid="${testId}"]`);
+      const detail = document.getElementById(
+        element.getAttribute("aria-describedby")?.split(" ")[1] ?? "",
+      );
+      if (!strip || !save || !detail)
+        throw new Error("The strip does not hold the whole statement");
+      const stripBox = strip.getBoundingClientRect();
+      const detailBox = detail.getBoundingClientRect();
+      return {
+        afterLabel:
+          (save.compareDocumentPosition(element) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0,
+        message: detail.textContent,
+        messageInside:
+          detailBox.left >= stripBox.left &&
+          detailBox.right <= stripBox.right &&
+          detailBox.top >= stripBox.top &&
+          detailBox.bottom <= stripBox.bottom,
+        messageWidth: detailBox.width,
+        stripBottom: stripBox.bottom,
+        viewportBottom: window.innerHeight,
+      };
+    }, saveStateTestId());
+    expect(statement.afterLabel, band).toBe(true);
+    expect(statement.message, band).toContain(message);
+    expect(statement.messageInside, band).toBe(true);
+    expect(statement.messageWidth, band).toBeGreaterThan(48);
+    expect(statement.stripBottom, band).toBeLessThanOrEqual(
+      statement.viewportBottom,
+    );
+    if (bands[index]?.width === 768)
+      expect(await cutStripLabels(page, message), band).toEqual([]);
+    const now = await stripAndWorkArea(page);
+    expect(Number.isInteger(now.grid.bottom), band).toBe(true);
+    // Below the supported minimum the message takes a line of its own.
+    if ((bands[index]?.width ?? 0) >= 768)
+      expect(now, band).toEqual(quiet[index]);
+  });
+
+  // Tab reaches the command from the strip's control before it.
+  await command.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(command).not.toBeFocused();
+  expect(
+    await page
+      .getByTestId(workbookShellSlotTestId("status-strip"))
+      .evaluate((strip) => strip.contains(document.activeElement)),
+  ).toBe(true);
+  await page.keyboard.press("Tab");
+  await expect(command).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expectRecoveryFocus(page, "Queued edit recovery");
+  await page.keyboard.press("Escape");
+  await expect(command).toBeFocused();
+  await command.press("Enter");
+  await page.getByTestId(workbookEditRecoveryDiscardButtonTestId()).click();
+  await expect(label).toHaveText("Saved");
+  await expect(command).toHaveCount(0);
+  await patches.dispose();
 });
 
 test("Keep queue overflow globally accessible after real editor admission reaches capacity.", async ({

@@ -17,10 +17,7 @@ import {
   useWorkbookInspectorReturn,
   type WorkbookInspectorReturn,
 } from "../inspector/useWorkbookInspectorReturn";
-import {
-  useWorkbookAuxiliaryDock,
-  WorkbookWorkAreaAttentionHost,
-} from "./WorkbookAuxiliaryDock";
+import { useWorkbookAuxiliaryDock } from "./WorkbookAuxiliaryDock";
 import { WorkbookQuerySummaryHost } from "./WorkbookQuerySummarySlot";
 import {
   WorkbookInspectorNavigationContext,
@@ -460,13 +457,11 @@ export function WorkbookSurfaceLayout({
               </WorkbookShellSlotRegion>
             )}
           </section>
-          <div style={workbookSurfaceNoticeBandStyle}>
-            {workAreaNotices}
-            <WorkbookWorkAreaAttentionHost />
-          </div>
+          <div style={workbookSurfaceNoticeBandStyle}>{workAreaNotices}</div>
         </div>
         {workAreaOnly ? null : (
           <WorkbookStatusStripRegion
+            chromeMode={chromeMode}
             style={workbookSurfaceStatusStripPlacement}
             viewSchemaId={viewSchemaId}
           >
@@ -491,7 +486,7 @@ export const workbookSurfaceGridShellStyle = {
   background: "var(--ct-colors-surface-1)",
 } satisfies CSSProperties;
 
-/** The work area's block end: the surface's notices, then the shell's. */
+/** The work area's block end, where the surface's notices arrive. */
 const workbookSurfaceNoticeBandStyle = {
   gridRow: 3,
   minWidth: 0,
@@ -536,8 +531,7 @@ export const workbookSurfaceOverlayPanelStyle = {
 const workbookSurfaceFrameStyle = {
   position: "relative" as const,
   display: "grid",
-  gridTemplateRows:
-    "var(--ct-layout-viewBarHeight) auto minmax(0, 1fr) var(--ct-layout-statusStripHeight)",
+  gridTemplateRows: "var(--ct-layout-viewBarHeight) auto minmax(0, 1fr) auto",
   blockSize: "100%",
   minBlockSize: 0,
   minHeight: 0,

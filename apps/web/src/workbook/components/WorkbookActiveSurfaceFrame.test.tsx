@@ -109,22 +109,13 @@ it("keeps the original editor accessible while conflict recovery opens and close
   expect(
     screen.queryByRole("region", { name: "Workbook conflict recovery" }),
   ).toBeNull();
-  // The notice arrives while the analyst works: it sits at the block end of
-  // the work area, after the rows, so it moves none. This frame is the work
-  // area alone; a surface's status strip comes after it.
-  const attention = screen.getByRole("region", { name: "Recovery attention" });
-  expect(
-    editor.compareDocumentPosition(attention) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).not.toBe(0);
-  const workArea = screen.getByRole("region", {
-    name: "Workbook work area frame",
-  });
-  expect(workArea.lastElementChild?.contains(attention)).toBe(true);
+  // The status strip alone states the conflict and leads into Recovery. This
+  // frame is the work area without a strip, so it states and offers nothing.
   expect(
     screen.queryByTestId(workbookShellSlotTestId("status-strip")),
   ).toBeNull();
-  expect(attention.closest("[data-workbook-slot]")).toBeNull();
+  expect(screen.queryByText(/same-field conflict/i)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Review recovery" })).toBeNull();
   act(() =>
     navigation.activate(
       workbookRecoveryKey("core", `conflict:${conflict.key}`),

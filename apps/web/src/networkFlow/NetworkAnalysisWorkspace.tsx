@@ -1436,8 +1436,7 @@ function DiagnosticsSummary({ table }: { readonly table: NetworkFlowTable }) {
 // and, last, the status strip.
 const workspaceStyle = {
   display: "grid",
-  gridTemplateRows:
-    "auto auto auto auto minmax(0, 1fr) var(--ct-layout-statusStripHeight)",
+  gridTemplateRows: "auto auto auto auto minmax(0, 1fr) auto",
   blockSize: "100%",
   minBlockSize: 0,
   minWidth: 0,

@@ -65,7 +65,7 @@ describe("WorkbookShell save-state status strip", () => {
       timelineMutationSubstrateReadyTestId(),
     );
     expect(workbookShell.style.gridTemplateRows).toBe(
-      "var(--ct-layout-viewBarHeight) auto minmax(0, 1fr) var(--ct-layout-statusStripHeight)",
+      "var(--ct-layout-viewBarHeight) auto minmax(0, 1fr) auto",
     );
 
     const statusStrip = screen.getByTestId(
@@ -81,7 +81,11 @@ describe("WorkbookShell save-state status strip", () => {
     expect(statusStrip.style.gridRow).toBe("4");
     // Footer navigation menus must escape the strip; individual status text remains clipped.
     expect(statusStrip.style.overflow).toBe("visible");
+    // The strip owns its height; the layout's row takes it.
     expect(statusStrip.style.minBlockSize).toBe(
+      "var(--ct-layout-statusStripHeight)",
+    );
+    expect(statusStrip.style.blockSize).toBe(
       "var(--ct-layout-statusStripHeight)",
     );
     expect(

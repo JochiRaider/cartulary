@@ -310,7 +310,7 @@ test("a11y.mutation-lifecycle.row-01 Verify grid navigation, edit entry/exit, pa
     const statusAction = page.getByTestId(saveStateActionButtonTestId());
     const recoveryMessage =
       "A queued edit could not be replayed safely. Retry it with a new request ID, or discard the blocked edit to continue.";
-    await expect(statusAction).toHaveAccessibleName("Open conflict recovery");
+    await expect(statusAction).toHaveAccessibleName("Review recovery");
     await expect(statusAction).toHaveAccessibleDescription(
       `Conflict ${recoveryMessage}`,
     );

@@ -3,7 +3,12 @@ import {
   saveStateTestId,
   workbookPresenceSummaryTestId,
 } from "@cartulary/ui-contracts";
-import { type ComponentProps, type CSSProperties, useId } from "react";
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type MouseEvent,
+  useId,
+} from "react";
 import { Button, FieldGroup } from "../../shared/controls/controls";
 import type { SheetRef } from "../../shared/sheetRef";
 import {
@@ -24,7 +29,10 @@ import {
 } from "../runtime/useWorkbookMutationRuntime";
 import type { WorkbookStatusPresentation } from "../runtime/workbookMutationStatusProjector";
 import { displayInitials } from "../utils/workbookPresence";
-import type { WorkbookStatusAction } from "../utils/workbookStatusSecondary";
+import {
+  type WorkbookStatusAction,
+  workbookStatusActionIsInRecovery,
+} from "../utils/workbookStatusSecondary";
 import {
   presenceAvatarStyle,
   presenceEmptyStyle,
@@ -33,6 +41,8 @@ import {
   statusStripItemStyle,
   statusStripPresenceStyle,
   statusStripSecondaryItemStyle,
+  statusStripWrappedItemStyle,
+  statusStripWrappedMessageStyle,
   visuallyHiddenStyle,
 } from "../utils/workbookStyles";
 import { presenceAccessibleLabel } from "./WorkbookPresenceMarkers";
@@ -72,14 +82,23 @@ export function WorkbookExtensionStatusStrip({
   readonly workspaceStatus?: WorkspaceStatus | undefined;
 }) {
   return (
-    <WorkbookStatusStripRegion viewSchemaId="extension">
+    <WorkbookStatusStripRegion
+      chromeMode={status.chromeMode}
+      viewSchemaId="extension"
+    >
       <WorkbookObservedStatusStrip
         {...status}
         showPresence={false}
         workbookFocusAnchor={null}
       />
       {workspaceStatus === undefined ? null : (
-        <span style={statusStripSecondaryItemStyle}>
+        <span
+          style={
+            status.chromeMode === "below_supported_minimum"
+              ? statusStripWrappedItemStyle
+              : statusStripSecondaryItemStyle
+          }
+        >
           <WorkspaceStatusLine status={workspaceStatus} />
         </span>
       )}
@@ -106,8 +125,10 @@ export function WorkbookStatusStrip({
   const detailId = useId();
   const primaryDescriptionId = useId();
   const message = status.secondary?.message ?? null;
-  const action = status.action;
-  const canActivate = action !== null && onActivateConflict !== undefined;
+  const activate = onActivateConflict;
+  const action = activate === undefined ? null : status.action;
+  const inRecovery =
+    action !== null && workbookStatusActionIsInRecovery(action);
   const label = (
     <strong
       data-density-role="narrow-metadata"
@@ -122,11 +143,21 @@ export function WorkbookStatusStrip({
       ? null
       : Array.from(message).slice(0, 40).join("") +
         (Array.from(message).length > 40 ? "…" : "");
-  const showSecondary =
-    chromeMode !== "below_supported_minimum" && message !== null;
+  const belowMinimum = chromeMode === "below_supported_minimum";
+  // A band that hides the message shows it while it says what to review.
+  const showSecondary = message !== null && (!belowMinimum || inRecovery);
+  const actionProps = {
+    tone: "quiet",
+    "aria-describedby": `${primaryDescriptionId}${showSecondary ? ` ${detailId}` : ""}`,
+    "data-testid": saveStateActionButtonTestId(),
+    "data-grid-editor-external-action": "true",
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (action !== null) activate?.(event.currentTarget, action);
+    },
+  } as const;
   return (
     <>
-      <WorkbookFooterNavigationHost />
+      <WorkbookFooterNavigationHost wrapping={belowMinimum} />
       <FieldGroup
         aria-label="Save status"
         style={{
@@ -135,26 +166,19 @@ export function WorkbookStatusStrip({
         }}
       >
         <span aria-hidden="true" style={statusIconStyle(status.primaryLabel)} />
-        {canActivate ? (
+        {action === null || inRecovery ? (
+          label
+        ) : (
           <Button
-            tone="quiet"
-            aria-label={
-              status.primaryLabel === "Conflict"
-                ? "Open conflict recovery"
-                : "Open save status details"
-            }
-            aria-describedby={`${primaryDescriptionId}${showSecondary ? ` ${detailId}` : ""}`}
-            data-testid={saveStateActionButtonTestId()}
-            data-grid-editor-external-action="true"
-            style={statusStripActionButtonStyle}
-            onClick={(event) => onActivateConflict(event.currentTarget, action)}
+            {...actionProps}
+            aria-label="Open save status details"
+            style={statusStripLabelButtonStyle}
           >
             {label}
           </Button>
-        ) : (
-          label
         )}
-        {canActivate ? (
+        {inRecovery ? <Button {...actionProps}>Review recovery</Button> : null}
+        {action !== null ? (
           <span id={primaryDescriptionId} style={visuallyHiddenStyle}>
             {status.primaryLabel}
             {status.unresolvedConflictCount > 0
@@ -167,9 +191,11 @@ export function WorkbookStatusStrip({
         <span
           id={detailId}
           style={
-            chromeMode === "compact_desktop"
-              ? visuallyHiddenStyle
-              : statusStripSecondaryItemStyle
+            belowMinimum
+              ? statusStripWrappedMessageStyle
+              : chromeMode === "compact_desktop" && !inRecovery
+                ? visuallyHiddenStyle
+                : statusStripSecondaryItemStyle
           }
         >
           {chromeMode === "narrow_desktop" ? (
@@ -182,7 +208,9 @@ export function WorkbookStatusStrip({
           )}
         </span>
       ) : null}
-      {showPresence && chromeMode !== "below_supported_minimum" ? (
+      {showPresence &&
+      !belowMinimum &&
+      !(chromeMode === "compact_desktop" && inRecovery) ? (
         <WorkbookPresenceSummary records={presence} />
       ) : null}
       <WorkbookContinuityAnchorStatus anchor={workbookFocusAnchor} />
@@ -232,8 +260,8 @@ export function WorkbookPresenceSummary({
   );
 }
 
-// Layout only: the action sits in the strip's line of status text.
-const statusStripActionButtonStyle = {
+// Layout only: the label sits in the strip's line of status text.
+const statusStripLabelButtonStyle = {
   font: "inherit",
   padding: "0.1rem 0.2rem",
   minBlockSize: 0,

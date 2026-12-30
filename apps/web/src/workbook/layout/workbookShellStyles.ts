@@ -219,6 +219,12 @@ export const activeSystemViewTitleStyle = {
   whiteSpace: "nowrap" as const,
 };
 
+// Without the surface tabs the footer has the room for the whole title.
+export const wholeActiveSystemViewTitleStyle = {
+  ...activeSystemViewTitleStyle,
+  maxInlineSize: undefined,
+};
+
 // Footer navigation yields space before the save status (Design §7.1): the
 // trigger label truncates instead of painting over the status landmark. Only
 // the trigger clips; the menu is its sibling and stays unclipped.

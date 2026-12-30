@@ -56,6 +56,20 @@ export const statusStripStyle = {
   boxSizing: "border-box",
 } satisfies CSSProperties;
 
+/** The strip's one height in every supported band (Design §7.1). */
+export const statusStripFixedHeightStyle = {
+  blockSize: "var(--ct-layout-statusStripHeight)",
+} satisfies CSSProperties;
+
+/**
+ * Below the supported minimum the message takes a line of its own. The footer
+ * navigation yields its room to the save status there as in every band.
+ */
+export const statusStripWrappingStyle = {
+  flexWrap: "wrap",
+  gap: "0 0.8rem",
+} satisfies CSSProperties;
+
 export const statusStripItemStyle = {
   display: "inline-flex",
   alignItems: "center",
@@ -68,15 +82,34 @@ const statusStripMutedItemStyle = {
   color: "var(--ct-colors-ink-subtle)",
 } satisfies CSSProperties;
 
+/**
+ * The message gives up its room before the footer navigation loses any. The
+ * factor is this large because a label cut by a tenth of a pixel already ends
+ * in an ellipsis: the navigation's share must round to nothing.
+ */
 export const statusStripSecondaryItemStyle = {
   ...statusStripMutedItemStyle,
   display: "block",
-  flex: "0 1 min(34rem, 42vw)",
+  flex: "0 100000 min(34rem, 42vw)",
   minWidth: 0,
   maxWidth: "min(34rem, 42vw)",
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
+} satisfies CSSProperties;
+
+/** An item of the wrapping strip, whole on as many lines as it needs. */
+export const statusStripWrappedItemStyle = {
+  minWidth: 0,
+  // A whole number of pixels, so the work area above ends on one too.
+  lineHeight: "20px",
+  color: "var(--ct-colors-ink-subtle)",
+  overflowWrap: "anywhere",
+} satisfies CSSProperties;
+
+export const statusStripWrappedMessageStyle = {
+  ...statusStripWrappedItemStyle,
+  flex: "1 0 100%",
 } satisfies CSSProperties;
 
 export const statusStripPresenceStyle = {

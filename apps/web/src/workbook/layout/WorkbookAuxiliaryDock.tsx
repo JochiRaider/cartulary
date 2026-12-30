@@ -27,10 +27,6 @@ const FooterContext = createContext<{
   readonly host: HTMLDivElement | null;
   readonly setHost: (node: HTMLDivElement | null) => void;
 } | null>(null);
-const AttentionContext = createContext<{
-  readonly host: HTMLDivElement | null;
-  readonly setHost: (node: HTMLDivElement | null) => void;
-} | null>(null);
 
 /** Presentation placement only; Recovery and source owners retain operation state. */
 export function WorkbookAuxiliaryDockProvider({
@@ -55,21 +51,19 @@ export function WorkbookAuxiliaryDockProvider({
     () => ({ host: footer, setHost: setFooter }),
     [footer],
   );
-  const [attention, setAttention] = useState<HTMLDivElement | null>(null);
-  const attentionValue = useMemo(
-    () => ({ host: attention, setHost: setAttention }),
-    [attention],
-  );
   return (
     <Context value={value}>
-      <FooterContext value={footerValue}>
-        <AttentionContext value={attentionValue}>{children}</AttentionContext>
-      </FooterContext>
+      <FooterContext value={footerValue}>{children}</FooterContext>
     </Context>
   );
 }
 export const useWorkbookAuxiliaryDock = () => useContext(Context);
-export function WorkbookFooterNavigationHost() {
+export function WorkbookFooterNavigationHost({
+  wrapping = false,
+}: {
+  /** The footer wraps: the navigation yields there and never causes a line. */
+  readonly wrapping?: boolean | undefined;
+}) {
   const context = useContext(FooterContext);
   return context ? (
     <div
@@ -78,7 +72,10 @@ export function WorkbookFooterNavigationHost() {
         display: "flex",
         alignItems: "center",
         minWidth: 0,
-        flex: "1 1 auto",
+        flex: wrapping ? "1 1 0" : "1 1 auto",
+        // Its controls are as high as the strip and share the pixel of the
+        // strip's border, so that one line does not make the strip higher.
+        ...(wrapping ? { marginBlock: "-0.5px" } : {}),
         gap: "var(--ct-spacing-xs)",
       }}
     />
@@ -95,25 +92,6 @@ export function WorkbookFooterNavigation({
       ? createPortal(children, context.host)
       : null
     : children;
-}
-/**
- * Where the shell's recovery notice sits: the block end of the work area,
- * above the footer. A notice arrives while the analyst works, so it takes its
- * space from the grid's lower edge and moves no row and no persistent band
- * (Core 03 REQ-03-300, Design §7.1).
- */
-export function WorkbookWorkAreaAttentionHost() {
-  const context = useContext(AttentionContext);
-  return context ? <div ref={context.setHost} style={{ minWidth: 0 }} /> : null;
-}
-/** Renders in place while no surface layout offers the work-area host. */
-export function WorkbookWorkAreaAttention({
-  children,
-}: {
-  readonly children: ReactNode;
-}) {
-  const host = useContext(AttentionContext)?.host;
-  return host ? createPortal(children, host) : children;
 }
 export const WorkbookAuxiliaryDock = forwardRef<
   HTMLElement,

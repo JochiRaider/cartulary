@@ -899,14 +899,14 @@ test("Timeline Find borrows collection and inspector editors without writes and 
     await expect(entry(page)).toHaveAttribute("aria-expanded", "false");
     const before = await findDepartureGeometry(page);
     rejectedGate.release();
-    // The late rejection reaches the status strip and Recovery, adds no
-    // work-area notice and moves nothing.
+    // The late rejection reaches the status strip and Recovery and moves
+    // nothing: the strip's command is the one way into Recovery it adds.
     await expect(
       page.getByTestId(saveStateActionButtonTestId()),
     ).toHaveAccessibleDescription(/A queued edit was not saved/);
     await expect(
-      page.getByRole("region", { name: "Recovery attention" }),
-    ).toHaveCount(0);
+      page.getByRole("button", { name: "Review recovery", exact: true }),
+    ).toHaveCount(1);
     expect(rejectedGate.hitCount()).toBe(1);
     expect(
       await outside.evaluate((element) => document.activeElement === element),

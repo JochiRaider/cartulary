@@ -1155,9 +1155,7 @@ describe("keyboard and grid anchor coverage", () => {
         "Conflict",
       ),
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Open conflict recovery" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Review recovery" }));
     await waitFor(() => {
       expect(screen.getByTestId(saveStateTestId()).textContent).toBe(
         "Conflict",

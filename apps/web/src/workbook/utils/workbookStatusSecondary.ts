@@ -20,6 +20,19 @@ export type WorkbookStatusAction =
   | { readonly kind: "recovery_list" }
   | { readonly kind: "surface_refresh"; readonly viewSchemaId: string };
 
+/**
+ * Whether the action's target lies in Recovery, so the strip offers
+ * `Review recovery` for it (Design §10.1). Sign-in and the incident access
+ * notice are elsewhere: the save label itself leads to them.
+ */
+export function workbookStatusActionIsInRecovery(
+  action: WorkbookStatusAction,
+): boolean {
+  return (
+    action.kind !== "incident_access" && action.kind !== "session_recovery"
+  );
+}
+
 export type WorkbookStatusSecondaryCandidate = {
   readonly kind: CartularyStatusSecondaryKind;
   readonly scope: WorkbookStatusScope;

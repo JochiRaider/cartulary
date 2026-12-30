@@ -472,7 +472,7 @@ export async function driveRealTimelineSummaryConflict({
     ).toHaveCount(0);
   }
   await page
-    .getByRole("button", { name: "Open conflict recovery", exact: true })
+    .getByRole("button", { name: "Review recovery", exact: true })
     .click();
   await expect(
     page.getByTestId(workbookConflictResolverTestId()),

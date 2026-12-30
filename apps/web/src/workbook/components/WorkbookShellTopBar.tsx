@@ -44,6 +44,7 @@ import {
   surfaceTabLayoutStyle,
   systemViewSlotStyle,
   tabStripStyle,
+  wholeActiveSystemViewTitleStyle,
 } from "../layout/workbookShellStyles";
 import type { WorkbookIncidentIdentity } from "../models/workbookIncidentIdentity";
 import {
@@ -465,7 +466,14 @@ export function WorkbookShellTopBar({
               onSelect={selectExplicitSurface}
             />
             {activeSystemSurfaceTitle ? (
-              <span style={activeSystemViewTitleStyle}>
+              <span
+                style={
+                  layout.chromeMode === "base" ||
+                  layout.chromeMode === "narrow_desktop"
+                    ? activeSystemViewTitleStyle
+                    : wholeActiveSystemViewTitleStyle
+                }
+              >
                 {activeSystemSurfaceTitle}
               </span>
             ) : null}

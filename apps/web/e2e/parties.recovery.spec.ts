@@ -439,7 +439,7 @@ async function recovery(
   if (mode === "rejected") {
     const resolver = page.getByTestId(workbookConflictResolverTestId());
     await page
-      .getByRole("button", { name: "Open conflict recovery", exact: true })
+      .getByRole("button", { name: "Review recovery", exact: true })
       .click();
     await expect(resolver).toBeVisible();
     await resolver

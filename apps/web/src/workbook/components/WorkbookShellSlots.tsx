@@ -10,7 +10,12 @@ import type {
   ReactNode,
   Ref,
 } from "react";
-import { statusStripStyle } from "../utils/workbookStyles";
+import type { WorkbookChromeMode } from "../layout/workbookResponsiveLayout";
+import {
+  statusStripFixedHeightStyle,
+  statusStripStyle,
+  statusStripWrappingStyle,
+} from "../utils/workbookStyles";
 
 export const workbookShellId = workbookShellReadyTestId();
 
@@ -55,10 +60,13 @@ export function WorkbookShellSlotRegion({
  */
 export function WorkbookStatusStripRegion({
   children,
+  chromeMode = "base",
   style,
   viewSchemaId,
 }: {
   readonly children: ReactNode;
+  /** Below the supported minimum the strip grows with what it must state. */
+  readonly chromeMode?: WorkbookChromeMode | undefined;
   /** Where the surface's own layout places the strip. */
   readonly style?: Pick<CSSProperties, "gridRow"> | undefined;
   readonly viewSchemaId?: string | undefined;
@@ -66,7 +74,13 @@ export function WorkbookStatusStripRegion({
   return (
     <WorkbookShellSlotRegion
       slot="status-strip"
-      style={{ ...statusStripStyle, ...style }}
+      style={{
+        ...statusStripStyle,
+        ...(chromeMode === "below_supported_minimum"
+          ? statusStripWrappingStyle
+          : statusStripFixedHeightStyle),
+        ...style,
+      }}
       viewSchemaId={viewSchemaId}
     >
       {children}

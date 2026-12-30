@@ -311,8 +311,13 @@ are a commit of their own on `400f1404f`. No gap they gate is built in it.
 On "Yes, commit, fast-forward main, then start G-44" that commit is
 `4d1be5ae1`, `main` is fast-forwarded to it, and G-44 is built (§10.37):
 `Alt+Enter` enters a line break in a multiline editor, and `Shift+Enter`
-leaves every grid editor upwards. It is one commit on `ffca4c5f7`, the
-commit that holds this sentence; it is not pushed. Two findings, F-118 and F-119, are recorded and not planned.
+leaves every grid editor upwards. It is one commit on `ffca4c5f7`,
+`43e8ca6f9`, and `main` was fast-forwarded to it; it is not pushed. Two
+findings, F-118 and F-119, are recorded and not planned. On "ok, restart"
+G-48 is built after it (§10.38): the status strip carries `Review recovery`
+in every width band, and the notice above it that said the same is gone. It
+is one commit on `61c7bf45d`, the commit that holds this sentence; it is not
+pushed. Two findings, F-120 and F-121, are recorded and not planned.
 
 ## 1. How the walk was done
 
@@ -6956,6 +6961,8 @@ three come from the reads of §10.1.
 | F-117 | **The conflict comparison shows identifiers for references.** | Read on 2026-12-29. `LineComparison` in `WorkbookSameFieldConflictResolver.tsx` prints the raw base, saved and unsaved values; a conflict fact holds the `value` only (REQ-01-615a). | An analyst who resolves a conflict on an owner or a linked record compares identifiers. | It holds for record references today and for member references after OS-24. Recorded, not planned. |
 | F-118 | **The other surfaces' cell editor has a second Enter handler that no key reaches.** | Read on 2026-12-29 while G-44 was built (§10.37). `commitOnEnter` in `WorkbookGridEditorControl.tsx` commits on Enter as the event bubbles. The grid adapter handles Enter in the capture phase around every editor and stops the event, so it never arrives there. The adapter's test version handles Enter only for spreadsheet grids, so in unit tests of the other surfaces this handler does the work. Not run: no probe counted its calls. | A reader keeps two owners of one key in step, and the unit tests of those surfaces commit through a path that analysts do not use. | The test adapter handles Enter as the production one does, and the Enter half of the handler goes. Its Escape half is read first: an open native list hands Escape on. Recorded, not planned. |
 | F-119 | **A Party unit test races its candidates' read.** | "Party socket invalidation retains loaded candidates as stale until an authorized reload" in `partyLinkControls.test.tsx` failed in two of two direct runs of all 160 workbook and adapter files on 2026-12-29, and passed in nine of nine runs of its file alone or with fewer files. It waits until the group of controls is enabled and then reads a candidate that has not arrived. It uses none of G-44's product files, but it loads the shared unit setup that G-44 extends; it was not run in that full selection without G-44. | A failure of `make check` under load that a rerun hides. | The test waits for the candidate it clicks. Recorded, not planned. |
+| F-120 | **A Report builder unit test allows a digest one timer turn.** | "inserts a record as a text block with a sources entry per copied field, and lists the drawing insertions as unavailable" in `OpenDeck.test.tsx` failed once on 2026-12-29 in a direct run of every workbook, Network Flow and Report builder unit file, beside other sessions' runs: the added block was not there yet. Its file passed alone, 46 of 46. The insertion waits for the browser's asynchronous SHA-256 of each copied field, and the test waits for one `setTimeout` of 0 ms. The cause is by reading; the order was not forced. | A unit row that can fail under load for a reason that is not the product's. | Wait for the block instead of a timer. It uses none of G-48's files. Recorded, not planned. |
+| F-121 | **A visual capture reads its seeded cells one browser call at a time, within a fixed 10 seconds.** | `verifyTimelineCaptureData` in `apps/web/e2e/support/visual/timelineVisualFixture.ts` polls all rows and ten fields of the investigation fixture, each cell by its own `allTextContents` call. On 2026-12-29 the pass `g48-visual-3` failed there on the default workbook shell capture: by the trace 468 calls had run in the 10 seconds and the first reading had not ended. The run shared the host with other sessions and with a slice of this one, and took twice its usual time. The same capture passed in the five other visual runs of the day. | An ordinary visual pass can fail on a loaded host with no difference in the product. | Read all cells in one call. Test support, outside G-48. Recorded, not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -7609,6 +7616,8 @@ unit OS-22.**
 - 2026-12-29 (§10.36): in the compact band the footer's presence summary
   leaves while `Review recovery` shows, and the message shortens before the
   footer navigation gives up a label. The strip was measured both ways.
+- Built, 2026-12-29 (§10.38). The notice was the wrapper's only content, so
+  `WorkbookWorkAreaAttention` and its host are deleted with it.
 
 #### Member names (WS-26)
 
@@ -8805,6 +8814,8 @@ OS-18).
 | 2026-12-29 | "Adopt all six", given to the question whether to adopt the six units with form A in OS-20 and OS-24, and the recommended answer to each of three questions of the recheck. | §10.36, "Adoption". OS-17's held row, OS-20, OS-22, OS-23, OS-24 and OS-28 are applied to Core 01, Core 03, Core 04, Design 0.27.0 and the harness specification, on `400f1404f` in the session worktree, with the Appendix J record "Other surfaces, six units". `make lint-markdown` passes: 1649 requirements, 715 criteria, 11715 pairs. Nothing is built. |
 | 2026-12-29 | "Yes, commit, fast-forward main, then start G-44". | The adopted text of the six units is a commit of its own, `4d1be5ae1`, on `400f1404f`, and `main` is fast-forwarded to it at 22:50 UTC. G-44 is built (§10.37) in the session worktree and not committed: `Alt+Enter` enters a line break in every multiline grid editor, the new row and the Inspector's compact rows, and `Shift+Enter` leaves every grid editor upwards. No capture changes. Findings F-118 and F-119 are recorded. |
 | 2026-12-29 | "ok, restart", the answer to the question whether to commit G-44, fast-forward `main` and start G-48, after a restart of the host. | Nothing was lost: the 24 files equal the patch saved before the restart. G-44 is one commit on `ffca4c5f7`, the commit that holds this row. In the main checkout another session's pending row of `tools/test_families/module.workbook.json` and its render-index line are kept, merged with this commit's copies. |
+| 2026-12-29 | The second part of the same request. | G-48 is built (§10.38) in the session worktree, on `7bb3e1dc8`: the status strip carries `Review recovery` in every width band, the work-area notice and its host are deleted, and the strip is 32 px high on every surface. 24 goldens are refreshed once, after every difference was reviewed. Findings F-120 and F-121 are recorded. |
+| 2026-12-29 | "Yes, commit G-48, fast-forward main, then start G-57". | G-48 is one commit, the commit that holds this row. `main` moved to `2031fde1d` (the Report builder's text editing) before the fast-forward found a gap between other runs, so the commit was rebased onto it, and then onto `61c7bf45d`, which changes Go only. Rechecked on the first: the affected `make check` rows, the lints and the dead-code gate, four text-editing browser rows and the Report builder's visual rows. One capture that the merge added, `report-builder-text-edit`, showed the strip's old height and was refreshed after review. `main`'s fast-forward to the commit follows it. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -16093,7 +16104,7 @@ workstream's state, this section is the later one.
 | WS-22 Run failures | Done (§10.13). | Nothing. |
 | WS-23 Commands that wait | Done (§10.14 to §10.16). | Nothing. |
 | WS-24 Workbook focus and keys | G-43 and G-45 done (§10.17). G-44 done (§10.37). | Nothing. |
-| WS-25 Cell state and inspector editing | G-46, G-47 and G-68 done (§10.18). | G-48. |
+| WS-25 Cell state and inspector editing | G-46, G-47 and G-68 done (§10.18). G-48 done (§10.38). | Nothing. |
 | WS-26 Member names | Not started. | G-49. |
 | WS-27 Account and shell | Done (§10.19). | Nothing. |
 | WS-28 Network Analysis | Done (§10.20 to §10.22). | Nothing. |
@@ -16103,21 +16114,21 @@ workstream's state, this section is the later one.
 | WS-32 Goldens and the review tool | Not started. | G-64 and G-65. |
 | WS-33 Validation and handoff | Not started. | All of it. |
 
-Six gaps are left to build: G-48, G-49, the rest of G-57, G-63, G-64 and
+Five gaps are left to build: G-49, the rest of G-57, G-63, G-64 and
 G-65. Each gap's remediation and its "Passes when" are in §10.3;
 the units' drafted words are in §10.11.
 
 #### What is left, in the order it can start
 
 **1. The held and undrafted units (WS-21).** Done on 2026-12-29: every unit
-is adopted, and each gap below can start. G-63 needs no unit and follows
-G-48.
+is adopted, and each gap below can start. G-63 needs no unit; G-48, which
+it follows, is done.
 
 | Unit | State | Open point | Gates |
 | --- | --- | --- | --- |
 | OS-17, the `chip.conflict` row, with `D-AC-100` | Adopted 2026-12-29. | None. | The conflict marks of G-57. |
 | OS-20, with `D-AC-102` | Adopted 2026-12-29, form A. | None. | G-44. |
-| OS-22, with `D-AC-104` | Adopted 2026-12-29. | None. The strip below 768 px is measured by the build. | G-48. |
+| OS-22, with `D-AC-104` | Adopted 2026-12-29. | None. The strip below 768 px is measured by the build (§10.38). | G-48. |
 | OS-23 | Adopted 2026-12-29. | None. | G-64. |
 | OS-24 | Adopted 2026-12-29, form A. | None. | G-49. |
 | OS-28 | Adopted 2026-12-29. | None. | G-65. |
@@ -16136,9 +16147,8 @@ G-48.
 **2. G-44, Alt+Enter (WS-24).** Done on 2026-12-29 (§10.37). F-94 held: the
 key model needed no change.
 
-**3. G-48, the strip carries `Review recovery` (WS-25).** After OS-22. It
-removes the work-area notice and its selector name, and the goldens that
-show the notice change.
+**3. G-48, the strip carries `Review recovery` (WS-25).** Done on
+2026-12-29 (§10.38).
 
 **4. The conflict marks of G-57 (WS-29).** After the held row of OS-17.
 Two suppressions of the native-element rule stand at lines 187 and 308 of
@@ -16176,7 +16186,7 @@ and the handoff record of the framework's §9.
 - Whether the package's guide, `deploy/mvp/README.md`, says that a restore
   target must stand at the release's migration position. It was not
   changed.
-- The 30 findings below, which join the plan only by a decision.
+- The findings listed below, which join the plan only by a decision.
 - A push of `main`, and any run of `make ci` or `make release-check`.
 
 #### Not verified, carried forward
@@ -16190,7 +16200,8 @@ and the handoff record of the framework's §9.
 - The dead-code gate, `make frontend-fallow-static`, failed on `main` for
   another thread's export, `textLimit`, when last run here (F-98). That
   thread's commit `cfe4d69c0` on `main` removes the export. The gate was
-  not run again here, so whether it passes is not known.
+  not run again when this section was written; it passes on 2026-12-29
+  (§10.37, §10.38).
 - The table of §10.8 stands as written, but for the rows its gaps have
   since settled.
 - Each workstream's record names what it did not cover (§10.13 to
@@ -16238,6 +16249,8 @@ that were fixed or settled, are not listed.
 | F-117 | The conflict comparison shows identifiers for references. | Structure, visible. |
 | F-118 | The other surfaces' cell editor has a second Enter handler that no key reaches. | Removal, with the test adapter. |
 | F-119 | A Party unit test races its candidates' read. | Test. |
+| F-120 | A Report builder unit test allows a digest one timer turn. | Test. |
+| F-121 | A visual capture reads its seeded cells one browser call at a time, in a fixed 10 s. | Test support. |
 
 The items of §10.7 are not planned either, each for the reason given there.
 
@@ -16445,3 +16458,109 @@ names the key; the three source guides that did are corrected.
 - The review tool's `Key` list has no `Alt+Enter`, so a seeded review cannot
   press it. That needs a revision of its interface (§10.36).
 - F-118 and F-119 are recorded and not fixed.
+
+### 10.38 G-48, the strip carries `Review recovery`, 2026-12-29
+
+On "ok, restart", whose question named G-48 as the next build. Built on
+`43e8ca6f9` in the session worktree, checked on `7bb3e1dc8` and `2031fde1d` and
+committed on `61c7bf45d`. Unit OS-22 is the rule: Design §5.3, §7.5, §10.1, §10.5 and §10.8, criterion
+`D-AC-104`.
+
+#### What an analyst sees
+
+| Situation | Before | Now |
+| --- | --- | --- |
+| Work needs recovery | A notice above the footer with the message and `Review recovery`, and the same message in the status strip. The browsing strip moved up by about 41 px. | The status strip alone: the label, `Review recovery`, the message. Nothing above it moves. |
+| 768 to 1023 px | The strip showed the label and the presence summary; the message was in the notice only. | The label, the command and the message, shortened if needed. The presence summary leaves meanwhile. The footer's labels stay whole. |
+| Below 768 px | The message was in the notice only. | The message takes a line of its own in the strip, whole. |
+| A conflict on another surface | The label was a button that opened the list of recovery items. | `Review recovery` opens that list. |
+| Sign-in is required, or an access check failed | The label is a button. | The same. The button now has one name in every band, `Open save status details`. |
+
+#### How it is built
+
+- `workbookStatusActionIsInRecovery` in `workbookStatusSecondary.ts` says
+  whether a status leads into Recovery. The strip draws the command by it,
+  and nothing else decides.
+- The strip owns its height. It is the token's 32 px in every supported
+  band, and the layouts of the workbook, Network Analysis and the Report
+  builder give it an `auto` row. The Report builder's strip was 33 px high.
+  Below 768 px the strip wraps, and one line is still 32 px.
+- The message gives up its room before the navigation loses any. An
+  ordinary flex factor was not enough: a label a tenth of a pixel short
+  already ends in an ellipsis, which `scrollWidth` does not report. The
+  browser check measures the text itself.
+- Deleted: the notice in `WorkbookActiveSurfaceFrame.tsx`, and
+  `WorkbookWorkAreaAttention`, its host and its context in
+  `WorkbookAuxiliaryDock.tsx`.
+
+#### Readings
+
+Design does not state these. They follow from its rule that the command
+opens the exact target.
+
+- A refresh that is still running offers no command. Recovery holds no item
+  for it, so there is nothing to open; a refresh that failed has its item
+  and its command. Design §10.5's row 7 names "the waiting refresh in
+  Recovery" as the target without telling the two apart.
+- While sign-in is required, a conflict's status leads to sign-in. Recovery
+  lists no item until then.
+- The first 40 characters of the message show at 1024 to 1279 px, as Design
+  §7.5 already says, also where the strip has room for more.
+
+#### Checks
+
+- Before the change three unit checks failed at the new rules. After it they
+  pass. Twelve mutations, each switching one part off, are all caught by a
+  unit test.
+- One browser row is new,
+  `module.workbook.browser_stateful.save_status_review_recovery`: the
+  command and its message at 1440, 1024, 768 (also with text spacing), 640
+  and 480 px; the work area's place before and while recovery work shows;
+  the strip's height; Tab, Enter and the way back.
+- The rows found three defects of the first build, all below 768 px, and one
+  in the new check. The navigation took a line of its own, the work area
+  ended on a fraction of a pixel, and a strip of one line was 33 px high.
+  Each is fixed, and the row covers the last two.
+- Final source, on `7bb3e1dc8`: 35 browser rows of seven owners pass (runs
+  `g48-f-*`), and so do the rows of `make check` that the change reaches
+  (`g48-affected`), the lints `standard`, `types`, `frontend` and
+  `frontend-boundary`, the dead-code gate and `source-check` for the catalog
+  and generated files.
+- Seven spec files pressed the command by its old name, `Open conflict
+  recovery`, or looked for the notice. They use `Review recovery` in the
+  strip now.
+
+#### Captures
+
+24 goldens are refreshed once, after each difference was reviewed.
+
+- Eleven show recovery work or the strip: the notice is gone, the grid and
+  the Inspector take its room, and the strip has the command. Three of them
+  also held an older paint of `More views` that had passed as a small
+  difference.
+- Thirteen are the Report builder's. The strip is one pixel lower, so the
+  stage is one pixel higher and the slide is drawn that much larger. The
+  content is the same.
+- Each new golden equals the image that was reviewed, but for a few pixels
+  of antialiasing in three of them. Two ordinary passes are clean
+  (`g48-visual-4`, `g48-visual-5`). One between them failed without a
+  difference in any picture; F-121 has its cause.
+- A 25th, `report-builder-text-edit`, came with the merge the commit was
+  rebased onto (`2031fde1d`) and held the strip's old height. It is
+  refreshed after the same review (`g48-rb-update`), and two ordinary
+  passes on the rebased commit follow (`g48-rb-pass-1`, `g48-rb-pass-2`).
+
+"Passes when" of G-48 is met: the status is drawn once; Tab reaches the
+command in the strip and it opens Recovery; the grid's lower edge is on a
+whole pixel and the browsing strip does not move; the goldens that showed
+the notice are reviewed and refreshed.
+
+#### Not covered
+
+- `make check` was not run; WS-33 runs it.
+- F-96 stands. The strip's controls are 32 px high in a content box of
+  31 px, and focus there can still scroll the work area by that pixel.
+- Below about 400 px with enlarged text spacing two footer labels are cut
+  slightly. Design asks whole labels in the compact band only.
+- F-120 and F-121 are recorded and not fixed.
+- Chromium on Linux only.

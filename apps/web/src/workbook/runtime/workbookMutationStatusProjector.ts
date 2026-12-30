@@ -8,6 +8,7 @@ import {
   selectWorkbookStatusSecondary,
   type WorkbookStatusAction,
   type WorkbookStatusSecondaryCandidate,
+  workbookStatusActionIsInRecovery,
 } from "../utils/workbookStatusSecondary";
 import {
   deriveWorkbookSaveState,
@@ -244,7 +245,9 @@ export function projectWorkbookMutationStatus({
           queue.queuedCount + queue.inFlightCount > 0
             ? "Queued edits are waiting for workbook refresh."
             : "Pending work is waiting for workbook refresh.",
-        action: { kind: "recovery_list" },
+        // A running refresh settles by itself and Recovery holds no item for
+        // it. One that failed is a refresh debt, which it does hold.
+        action: null,
       });
     }
     candidates.push({
@@ -291,8 +294,27 @@ export function projectWorkbookStatusForSurface(
     ...snapshot,
     affectedConflictCount: affected?.count ?? 0,
     secondary,
-    action:
-      secondary?.action ??
-      (snapshot.primaryLabel === "Conflict" ? { kind: "recovery_list" } : null),
+    action: workbookStatusAction(snapshot, secondary),
   };
+}
+
+function workbookStatusAction(
+  snapshot: WorkbookMutationSnapshot,
+  secondary: WorkbookStatusSecondaryCandidate | null,
+): WorkbookStatusAction | null {
+  // Nothing can be recovered while the incident's access is being checked.
+  if (secondary?.kind === "incident_authorization_uncertain")
+    return secondary.action;
+  // The conflict is on another surface, whose strip names its target.
+  const action =
+    secondary?.action ??
+    (snapshot.primaryLabel === "Conflict"
+      ? { kind: "recovery_list" as const }
+      : null);
+  // Recovery holds no item until the paused session is recovered.
+  return action !== null &&
+    snapshot.authPaused &&
+    workbookStatusActionIsInRecovery(action)
+    ? { kind: "session_recovery" }
+    : action;
 }

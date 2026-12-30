@@ -282,7 +282,7 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
     });
     expect(workbookShell).toBeInstanceOf(HTMLElement);
     expect((workbookShell as HTMLElement).style.gridTemplateRows).toBe(
-      "var(--ct-layout-viewBarHeight) auto minmax(0, 1fr) var(--ct-layout-statusStripHeight)",
+      "var(--ct-layout-viewBarHeight) auto minmax(0, 1fr) auto",
     );
     expect(
       screen.getByTestId(workbookShellSlotTestId("view-bar")).style.gridRow,

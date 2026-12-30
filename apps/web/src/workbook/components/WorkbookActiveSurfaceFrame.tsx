@@ -9,10 +9,8 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { Button } from "../../shared/controls/controls";
 import type { SheetRef } from "../../shared/sheetRef";
 import {
-  useWorkbookRecoveryActivation,
   useWorkbookRecoveryNavigation,
   useWorkbookRecoverySource,
   WorkbookRecoveryDetail,
@@ -21,7 +19,6 @@ import {
   type WorkbookRecoveryItem,
   workbookConflictRecoveryKey,
 } from "../../shared/workbookRecoveryNavigation";
-import { WorkbookWorkAreaAttention } from "../layout/WorkbookAuxiliaryDock";
 import { shellActiveSurfaceStyle } from "../layout/workbookShellStyles";
 import {
   builtInWorkbookSurfacePanelId,
@@ -69,7 +66,6 @@ export function WorkbookActiveSurfaceFrame({
     mutationRuntime.getPendingRecoverySnapshot,
   );
   const navigation = useWorkbookRecoveryNavigation();
-  const activateRecovery = useWorkbookRecoveryActivation();
   // Presentation continuation only: no request, draft, receipt or replay state.
   const retry = useRef<{
     unitId: string;
@@ -191,16 +187,6 @@ export function WorkbookActiveSurfaceFrame({
           selectedEntry?.operationIds?.includes(entry.compoundOperationId)) ||
         `conflict:${entry.key}` === selected,
   );
-  // A write the server refused is shown on its cell, in the status strip and
-  // in Recovery (Design §10.8): it gets no work-area notice. The notice is for
-  // the states whose recovery is a same-surface panel or notice.
-  const notice = mutationSnapshot.authPaused
-    ? null
-    : mutationSnapshot.secondary?.kind === "same_field_conflict" ||
-        mutationSnapshot.secondary?.kind === "queue_overflow" ||
-        blocked?.kind === "client_txn_conflict"
-      ? mutationSnapshot.secondary?.message
-      : null;
   const panelSurfaceId =
     builtInTablistVisible &&
     builtInTablistSurfaceId !== null &&
@@ -230,23 +216,6 @@ export function WorkbookActiveSurfaceFrame({
         tabIndex={-1}
       >
         {activeContent}
-        {notice ? (
-          <WorkbookWorkAreaAttention>
-            <section
-              aria-label="Recovery attention"
-              style={{
-                padding: "var(--ct-spacing-xs) var(--ct-spacing-sm)",
-                borderBlockStart: "var(--ct-border-hairline)",
-                overflowWrap: "anywhere",
-              }}
-            >
-              {notice}{" "}
-              <Button tone="secondary" onClick={() => activateRecovery()}>
-                Review recovery
-              </Button>
-            </section>
-          </WorkbookWorkAreaAttention>
-        ) : null}
         <WorkbookRecoveryDetail source="core" item={selected}>
           {blocked && selected === `fifo:${blocked.unitId}` ? (
             <WorkbookEditRecoveryPanel
