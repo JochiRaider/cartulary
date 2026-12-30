@@ -202,8 +202,14 @@ A refusal retains the original editor. Abandoning a destination does not cancel
 an admitted write. No traversal fetches records or includes creation drafts.
 
 Printable entry and F2 retain valid geometry; F2 preserves the value and puts a
-supported text caret at the end. Multiline Shift+Enter, native select Enter,
-reference popups, nested controls and IME keep their local keys. Editor Escape
+supported text caret at the end. Native select Enter, reference popups, nested
+controls and IME keep their local keys. In a multiline editor Alt+Enter enters a
+line break and the editor stays open; Shift+Enter leaves it as it leaves any
+other editor. A browser need not give Alt+Enter a meaning, so
+`enterEditorLineBreak` (`domInteraction.ts`) enters the line break through the browser's own text entry,
+which reports it as input and keeps it in the Undo history. The new row and the
+Inspector's compact rows, whose editors no editor session holds, call the same
+function. Editor Escape
 precedes grid-owned Escape, which collapses a multi-cell range to its active
 member. Shift+Arrow extends from that member while retaining the original anchor.
 Explicit replacement navigation (including Find) still replaces selection;

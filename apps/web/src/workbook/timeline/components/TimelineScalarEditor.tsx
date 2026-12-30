@@ -1,5 +1,6 @@
 import {
   clipboardTextWithinLimit,
+  enterEditorLineBreak,
   type GridEditorFocusTarget,
 } from "@cartulary/grid-adapter";
 import { gridCellEditorControlClassName } from "@cartulary/ui-contracts";
@@ -203,10 +204,7 @@ export function TimelineScalarEditor({
     event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     if (event.defaultPrevented) return;
-    if (
-      event.nativeEvent.isComposing ||
-      (event.key === "Enter" && event.shiftKey)
-    ) {
+    if (event.nativeEvent.isComposing || enterEditorLineBreak(event)) {
       event.stopPropagation();
       return;
     }

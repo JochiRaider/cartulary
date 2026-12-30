@@ -1344,7 +1344,7 @@ test("Timeline range entry preserves multiline composition Find restoration and 
   await page.keyboard.press("F2");
   const input = editor(page, a, raw);
   await input.fill("first");
-  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.press("Alt+Enter");
   await page.keyboard.type("second");
   await expect(input).toHaveValue("first\nsecond");
   await dimensions(page, 2, 1);

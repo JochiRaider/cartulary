@@ -490,15 +490,24 @@ describe("keyboard and grid anchor coverage", () => {
       "20000000-0000-4000-8000-000000000002",
       "timeline.activity_synopsis_text",
     );
-    // Multiline Shift+Enter belongs to native text entry. Reverse traversal
-    // starts only after returning to grid navigation mode.
+    // Shift+Enter moves up from a multiline editor as from a cell. Enter in
+    // navigation comes back, and Shift+Enter there moves up again.
     expect(
       fireEvent.keyDown(record2Editor, { key: "Enter", shiftKey: true }),
-    ).toBe(true);
-    expect(screen.getByTestId(workbookFocusAnchorTestId()).textContent).toBe(
-      `${timelineViewSchemaId}:20000000-0000-4000-8000-000000000002:timeline.activity_synopsis_text`,
-    );
-    fireEvent.keyDown(record2Editor, { key: "Escape" });
+    ).toBe(false);
+    const record1Cell = () =>
+      screen
+        .getByTestId(
+          rowCellTestId(
+            "20000000-0000-4000-8000-000000000001",
+            "timeline.activity_synopsis_text",
+          ),
+        )
+        .closest('[role="gridcell"]');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(record1Cell());
+    });
+    fireEvent.keyDown(record1Cell() as HTMLElement, { key: "Enter" });
     await waitFor(() => {
       expect(document.activeElement).toBe(
         screen

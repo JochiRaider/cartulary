@@ -1535,21 +1535,28 @@ test("Timeline spreadsheet keys commit and navigate across multiple rows", async
   }
   const summaryDraft = page.getByTestId(draftCellTestId(synopsis));
   await expect(summaryDraft).toBeFocused();
-  await page.keyboard.press("Shift+Enter");
+  // Every Timeline text field admits a line break, so Alt+Enter adds one in
+  // each cell of the new row and moves nowhere. Shift+Enter moves up from the
+  // new row to the last row, and an empty new row stays uncreated.
+  await page.keyboard.press("Alt+Enter");
   await expect(summaryDraft).toBeFocused();
   await expect(summaryDraft).toHaveValue("\n");
   await summaryDraft.fill("");
+  await page.keyboard.press("Shift+Enter");
+  await expect(cell(page, required(rows[2]).record_id)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(summaryDraft).toBeFocused();
   await page.keyboard.press("Tab");
-  // Every Timeline text field admits a line break, so Shift+Enter adds one
-  // in each cell of the new row and moves nowhere.
   const sourceDraft = page.getByTestId(draftCellTestId(source));
   await expect(sourceDraft).toBeFocused();
-  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.press("Alt+Enter");
   await expect(sourceDraft).toBeFocused();
   await expect(sourceDraft).toHaveValue("\n");
   await sourceDraft.fill("");
-  // From a cell that is not being edited, Shift+Enter moves up a row.
-  await selectCell(page, required(rows[2]).record_id, source);
+  await page.keyboard.press("Shift+Enter");
+  await expect(cell(page, required(rows[2]).record_id, source)).toBeFocused();
+  await expect(sourceDraft).toHaveValue("");
+  // From a cell that is not being edited, Shift+Enter moves up as well.
   await page.keyboard.press("Shift+Enter");
   await expect(cell(page, required(rows[1]).record_id, source)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -1605,6 +1612,27 @@ test("Timeline spreadsheet keys commit and navigate across multiple rows", async
     expect(row.cells[source]?.value).toBe(`Source ${index}`);
   }
   await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
+  // Shift+Enter leaves a filled new row upwards at once. The row is created
+  // once, and its acceptance leaves focus where the analyst went.
+  const held = await holdBrowserRequest(page, {
+    method: "POST",
+    path: `/api/v1/incidents/${incidentId}/views/${timelineViewSchemaId}/rows`,
+  });
+  await summaryDraft.click();
+  await page.keyboard.type("Left upwards");
+  await held.waitForHit;
+  await page.keyboard.press("Shift+Enter");
+  await expect(cell(page, required(rows[2]).record_id)).toBeFocused();
+  held.release();
+  await expect(page.getByTestId(saveStateTestId())).toHaveText("Saved");
+  await expect(cell(page, required(rows[2]).record_id)).toBeFocused();
+  expect(held.hitCount()).toBe(1);
+  await held.dispose();
+  expect(
+    (await queryViewRows(page, incidentId, timelineViewSchemaId)).filter(
+      (row) => row.cells[synopsis]?.value === "Left upwards",
+    ),
+  ).toHaveLength(1);
 });
 
 test("A shrinking grid keeps its focused cell in view", async ({ page }) => {
@@ -1767,16 +1795,23 @@ test("Timeline text cells keep their line breaks through a grid edit", async ({
   };
   for (const field of fields) {
     // One character typed after the existing text changes nothing else.
+    // Shift+Enter saves it: there is no row above, so the cell keeps focus.
     await open(field);
     await page.keyboard.type("!");
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Enter");
+    await expect(cell(page, id, field)).toBeFocused();
     await expect
       .poll(() => saved(field), { message: field })
       .toBe(`${seeded(field)}!`);
-    // Shift+Enter adds a line break in a field that admits one.
+    // Alt+Enter adds a line break, which Undo takes back as it does typing.
     await open(field);
-    await page.keyboard.press("Shift+Enter");
+    const typed = await editor(page, id, field).inputValue();
+    await page.keyboard.press("Alt+Enter");
     await expect(editor(page, id, field)).toBeFocused();
+    await expect(editor(page, id, field)).toHaveValue(`${typed}\n`);
+    await page.keyboard.press("Control+z");
+    await expect(editor(page, id, field)).toHaveValue(typed);
+    await page.keyboard.press("Alt+Enter");
     await page.keyboard.type("added");
     await page.keyboard.press("Tab");
     await expect

@@ -1350,7 +1350,8 @@ test("Timeline modified departure keys leave production editors and capture in p
   const chords = [
     "Control+Enter",
     "Meta+Enter",
-    "Alt+Enter",
+    // Alt+Enter alone is a line break; with another modifier it is nothing.
+    "Alt+Shift+Enter",
     "Control+Tab",
     "Meta+Tab",
     "Alt+Tab",

@@ -164,20 +164,29 @@ it("TimelineScalarEditor leaves managed departure to the grid owner", () => {
   );
   const input = screen.getByTestId(dataTestId) as HTMLTextAreaElement;
   // Every Timeline text field stores line endings exactly. Its control holds
-  // them, and Shift+Enter stays with the control to add one.
+  // them, and Alt+Enter adds one where the caret is.
   expect(input.tagName).toBe("TEXTAREA");
   expect(input.rows).toBe(1);
   expect(input.value).toBe("Saved\nsecond line");
-  const lineBreak = createEvent.keyDown(input, {
-    key: "Enter",
-    shiftKey: true,
-  });
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+  const lineBreak = createEvent.keyDown(input, { key: "Enter", altKey: true });
   fireEvent(input, lineBreak);
-  expect(lineBreak.defaultPrevented).toBe(false);
+  expect(lineBreak.defaultPrevented).toBe(true);
   expect(onKeyCommit).not.toHaveBeenCalled();
+  expect(onDraftChange).toHaveBeenLastCalledWith(
+    "record-2",
+    "analystText",
+    "grid",
+    "Saved\r\nsecond line\n",
+    { composing: false, pasteCompleted: false },
+  );
+  // Every other chord goes to the key owner, Shift+Enter among them.
+  fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
   for (const key of ["Enter", "Tab"] as const)
-    for (const modifier of ["ctrlKey", "metaKey", "altKey"] as const)
+    for (const modifier of ["ctrlKey", "metaKey"] as const)
       fireEvent.keyDown(input, { key, [modifier]: true });
+  fireEvent.keyDown(input, { key: "Tab", altKey: true });
   expect(onCloseGridEditor).not.toHaveBeenCalled();
   expect(onKeyCommit).toHaveBeenCalledTimes(6);
   expect(input.value).toBe("Saved\nsecond line");

@@ -5362,16 +5362,45 @@ it("keeps multiline select and composition keys local in the production editor",
       });
     });
     fireEvent.keyDown(document.activeElement as Element, { key: "F2" });
-    const control = await screen.findByLabelText("Local control");
-    expect(
-      fireEvent.keyDown(control, { key: "Enter", shiftKey: kind === "text" }),
-    ).toBe(true);
-    for (const key of ["Enter", "Tab", "Escape"])
-      fireEvent.keyDown(control, { key, isComposing: true });
+    const control = await screen.findByLabelText<
+      HTMLTextAreaElement | HTMLSelectElement
+    >("Local control");
+    if (control instanceof HTMLTextAreaElement) {
+      // Alt+Enter alone enters a line break, at the caret and over a
+      // selection; the editor stays open and nothing is committed.
+      control.setSelectionRange(1, 1);
+      for (const modifier of ["ctrlKey", "metaKey", "shiftKey"] as const)
+        fireEvent.keyDown(control, {
+          key: "Enter",
+          altKey: true,
+          [modifier]: true,
+        });
+      expect(control.value).toBe("A");
+      expect(fireEvent.keyDown(control, { key: "Enter", altKey: true })).toBe(
+        false,
+      );
+      expect(control.value).toBe("A\n");
+      expect(control.selectionStart).toBe(2);
+      control.setSelectionRange(0, 2);
+      fireEvent.keyDown(control, { key: "Enter", altKey: true });
+      expect(control.value).toBe("\n");
+    } else {
+      expect(fireEvent.keyDown(control, { key: "Enter" })).toBe(true);
+    }
+    for (const altKey of [false, true])
+      for (const key of ["Enter", "Tab", "Escape"])
+        fireEvent.keyDown(control, { key, altKey, isComposing: true });
     expect(document.activeElement).toBe(control);
     expect(commit).not.toHaveBeenCalled();
-    fireEvent.keyDown(control, { key: "Tab" });
+    // Shift+Enter leaves a multiline editor as it leaves any other.
+    fireEvent.keyDown(
+      control,
+      kind === "text" ? { key: "Enter", shiftKey: true } : { key: "Tab" },
+    );
     await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
+    expect(commit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ draftValue: kind === "text" ? "\n" : "A" }),
+    );
     cleanup();
   }
 });

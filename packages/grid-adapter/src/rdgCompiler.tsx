@@ -33,6 +33,7 @@ import type {
 } from "./core";
 import { gridNewRowGutterName, gridRowGutterLabel } from "./core";
 import {
+  enterEditorLineBreak,
   gridEditorDepartureChord,
   nativeEditorOwnsKey,
 } from "./domInteraction";
@@ -881,6 +882,10 @@ function SemanticGridEditor<Row>({
             action.focus({ preventScroll: true });
             return;
           }
+        }
+        if (enterEditorLineBreak(event)) {
+          event.stopPropagation();
+          return;
         }
         if (nativeEditorOwnsKey(event)) return;
         if (

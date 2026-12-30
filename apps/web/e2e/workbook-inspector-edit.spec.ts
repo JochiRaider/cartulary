@@ -1783,14 +1783,16 @@ test("Inspector field editors attach in place and a compact row submits on Enter
   await expect(value).toContainText("Ana Li Jr");
   await expectUnmoved(read, "saved and closed");
 
-  // A compact value keeps its line breaks: Shift+Enter inserts one, Enter
-  // submits it exactly, and a later edit leaves it in place.
+  // A compact value keeps its line breaks: Alt+Enter inserts one, Shift+Enter
+  // does nothing, Enter submits exactly, and a later edit leaves it in place.
   await page.keyboard.press("Enter");
   await expect(control(analyst)).toBeFocused();
   // The second and later saves here leave their notice with the editor.
   await control(analyst).press("End");
-  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.press("Alt+Enter");
   await page.keyboard.type("second line");
+  await page.keyboard.press("Shift+Enter");
+  await expect(control(analyst)).toHaveValue("Ana Li Jr\nsecond line");
   expect(writes).toHaveLength(1);
   await expect(update).toBeEnabled();
   await page.keyboard.press("Enter");

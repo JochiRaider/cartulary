@@ -308,6 +308,11 @@ that gate six of them, and the validation. On "Commit the handoff and
 continue the plan" that section is committed, as `23ccf6a5c`, and the six
 units are drafted in full. On "Adopt all six" they are adopted (§10.36) and
 are a commit of their own on `400f1404f`. No gap they gate is built in it.
+On "Yes, commit, fast-forward main, then start G-44" that commit is
+`4d1be5ae1`, `main` is fast-forwarded to it, and G-44 is built (§10.37):
+`Alt+Enter` enters a line break in a multiline editor, and `Shift+Enter`
+leaves every grid editor upwards. It is one commit on `ffca4c5f7`, the
+commit that holds this sentence; it is not pushed. Two findings, F-118 and F-119, are recorded and not planned.
 
 ## 1. How the walk was done
 
@@ -6949,6 +6954,8 @@ three come from the reads of §10.1.
 | F-115 | **History names no person.** | Read on 2026-12-29 (§10.36). `WorkbookRecordHistoryPresentation.tsx` line 420 passes no actor label, so `workbookHistoryPresentationModel.ts` shows every actor as `Identifier` and the identifier. A change of an owner field shows identifiers before and after, because Core REQ-01-052A closes a History value to retained public facts. | An analyst cannot read from History who made a change or whom a task was given to. | A change of the closed History representation, so it starts in Core. Recorded, not planned. |
 | F-116 | **The filter form takes an identifier for a member field.** | Read on 2026-12-29. The view schemas give the member fields `eq` and `prefix`, and the form draws a text operand. | With OS-24 the cell shows a name, and the filter still needs an identifier the page no longer shows. | Follows from OS-24. A choice of members by name in the form needs no change to the stored filter. Recorded, not planned. |
 | F-117 | **The conflict comparison shows identifiers for references.** | Read on 2026-12-29. `LineComparison` in `WorkbookSameFieldConflictResolver.tsx` prints the raw base, saved and unsaved values; a conflict fact holds the `value` only (REQ-01-615a). | An analyst who resolves a conflict on an owner or a linked record compares identifiers. | It holds for record references today and for member references after OS-24. Recorded, not planned. |
+| F-118 | **The other surfaces' cell editor has a second Enter handler that no key reaches.** | Read on 2026-12-29 while G-44 was built (§10.37). `commitOnEnter` in `WorkbookGridEditorControl.tsx` commits on Enter as the event bubbles. The grid adapter handles Enter in the capture phase around every editor and stops the event, so it never arrives there. The adapter's test version handles Enter only for spreadsheet grids, so in unit tests of the other surfaces this handler does the work. Not run: no probe counted its calls. | A reader keeps two owners of one key in step, and the unit tests of those surfaces commit through a path that analysts do not use. | The test adapter handles Enter as the production one does, and the Enter half of the handler goes. Its Escape half is read first: an open native list hands Escape on. Recorded, not planned. |
+| F-119 | **A Party unit test races its candidates' read.** | "Party socket invalidation retains loaded candidates as stale until an authorized reload" in `partyLinkControls.test.tsx` failed in two of two direct runs of all 160 workbook and adapter files on 2026-12-29, and passed in nine of nine runs of its file alone or with fewer files. It waits until the group of controls is enabled and then reads a candidate that has not arrived. It uses none of G-44's product files, but it loads the shared unit setup that G-44 extends; it was not run in that full selection without G-44. | A failure of `make check` under load that a rerun hides. | The test waits for the candidate it clicks. Recorded, not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -7469,6 +7476,8 @@ Visible. Needs unit OS-20.**
 - 2026-12-29 (§10.36): the inspector's compact row is inside the gap after
   all, because it uses the grid editor's keys. Editors outside Timeline are
   too: OS-20's second draft gives `Shift+Enter` a rule there.
+- Built, 2026-12-29 (§10.37). The Inspector's compact rows took the key too, so the sentence "The
+  Inspector's editors are outside the gap" above no longer holds.
 
 **G-45. A nested scrollport takes the movement of content that arrives in
 it (A9). Visible only in that a press is no longer lost. Needs unit
@@ -8794,7 +8803,8 @@ OS-18).
 | 2026-12-29 | "Commit the handoff and continue the plan". | §10.35 is a commit of its own on the branch `ws29-part-a`, on `585c570ad`, with this row; its opening is corrected for what `main` gained since it was written. `make lint-markdown` passes. `main`'s fast-forward follows the commit. This session goes on with the first step of §10.35, the held and undrafted units. |
 | 2026-12-29 | The second part of the same request. | §10.36. `main` is fast-forwarded to the handoff's commit, `23ccf6a5c`. The held units OS-17 (its row), OS-20 and OS-22 have second drafts, OS-23's open point is settled, and OS-24 and OS-28 are drafted from the traces of G-49 and G-65. The compact strip was measured and service workers were tried in a scratch probe. F-115 to F-117 are recorded. No unit is adopted and nothing but this tracker changed. |
 | 2026-12-29 | "Adopt all six", given to the question whether to adopt the six units with form A in OS-20 and OS-24, and the recommended answer to each of three questions of the recheck. | §10.36, "Adoption". OS-17's held row, OS-20, OS-22, OS-23, OS-24 and OS-28 are applied to Core 01, Core 03, Core 04, Design 0.27.0 and the harness specification, on `400f1404f` in the session worktree, with the Appendix J record "Other surfaces, six units". `make lint-markdown` passes: 1649 requirements, 715 criteria, 11715 pairs. Nothing is built. |
-| 2026-12-29 | "Yes, commit, fast-forward main, then start G-44". | The adopted text of the six units is a commit of its own on the branch `ws29-part-a`, on `400f1404f`, with this row. `main`'s fast-forward follows the commit. G-44 starts after it. |
+| 2026-12-29 | "Yes, commit, fast-forward main, then start G-44". | The adopted text of the six units is a commit of its own, `4d1be5ae1`, on `400f1404f`, and `main` is fast-forwarded to it at 22:50 UTC. G-44 is built (§10.37) in the session worktree and not committed: `Alt+Enter` enters a line break in every multiline grid editor, the new row and the Inspector's compact rows, and `Shift+Enter` leaves every grid editor upwards. No capture changes. Findings F-118 and F-119 are recorded. |
+| 2026-12-29 | "ok, restart", the answer to the question whether to commit G-44, fast-forward `main` and start G-48, after a restart of the host. | Nothing was lost: the 24 files equal the patch saved before the restart. G-44 is one commit on `ffca4c5f7`, the commit that holds this row. In the main checkout another session's pending row of `tools/test_families/module.workbook.json` and its render-index line are kept, merged with this commit's copies. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -16082,7 +16092,7 @@ workstream's state, this section is the later one.
 | WS-21 Specification | All 27 units adopted. The last six are of 2026-12-29 (§10.36), committed on their own. | Nothing. |
 | WS-22 Run failures | Done (§10.13). | Nothing. |
 | WS-23 Commands that wait | Done (§10.14 to §10.16). | Nothing. |
-| WS-24 Workbook focus and keys | G-43 and G-45 done (§10.17). | G-44. |
+| WS-24 Workbook focus and keys | G-43 and G-45 done (§10.17). G-44 done (§10.37). | Nothing. |
 | WS-25 Cell state and inspector editing | G-46, G-47 and G-68 done (§10.18). | G-48. |
 | WS-26 Member names | Not started. | G-49. |
 | WS-27 Account and shell | Done (§10.19). | Nothing. |
@@ -16093,8 +16103,8 @@ workstream's state, this section is the later one.
 | WS-32 Goldens and the review tool | Not started. | G-64 and G-65. |
 | WS-33 Validation and handoff | Not started. | All of it. |
 
-Seven gaps are left to build: G-44, G-48, G-49, the rest of G-57, G-63,
-G-64 and G-65. Each gap's remediation and its "Passes when" are in §10.3;
+Six gaps are left to build: G-48, G-49, the rest of G-57, G-63, G-64 and
+G-65. Each gap's remediation and its "Passes when" are in §10.3;
 the units' drafted words are in §10.11.
 
 #### What is left, in the order it can start
@@ -16123,10 +16133,8 @@ G-48.
   other threads' text and needed two commits of their own to separate
   (§10.34).
 
-**2. G-44, Alt+Enter (WS-24).** After OS-20. Finding F-94 is read first:
-no key reaches the `save` and `navigate` answers of
-`timelineKeyboardIntentModel.ts`, and Enter and Tab are handled in the
-controller, so the key changes there.
+**2. G-44, Alt+Enter (WS-24).** Done on 2026-12-29 (§10.37). F-94 held: the
+key model needed no change.
 
 **3. G-48, the strip carries `Review recovery` (WS-25).** After OS-22. It
 removes the work-area notice and its selector name, and the goldens that
@@ -16228,6 +16236,8 @@ that were fixed or settled, are not listed.
 | F-115 | History names no person, neither an actor nor a member in a changed value. | Specification, then structure. |
 | F-116 | The filter form takes an identifier for a member field. | Follows from OS-24. |
 | F-117 | The conflict comparison shows identifiers for references. | Structure, visible. |
+| F-118 | The other surfaces' cell editor has a second Enter handler that no key reaches. | Removal, with the test adapter. |
+| F-119 | A Party unit test races its candidates' read. | Test. |
 
 The items of §10.7 are not planned either, each for the reason given there.
 
@@ -16360,3 +16370,78 @@ maintainer took the corrected words for all of them:
 `make lint-markdown` passes with 1649 requirements, 715 criteria and 11715
 pairs, one more of each than before. No product check was run: only
 documents changed.
+
+### 10.37 G-44, the line-break key, 2026-12-29
+
+On "Yes, commit, fast-forward main, then start G-44". Built on `4d1be5ae1`
+in the session worktree and committed on `ffca4c5f7`. Unit OS-20 with form A is the rule:
+Core 03 REQ-03-218 and §2.3A, Design §8.6 and §12.5, criterion `D-AC-102`.
+While it was built `main` moved to `ffca4c5f7`, documents only.
+
+#### What an analyst sees
+
+| Key | Before | Now |
+| --- | --- | --- |
+| `Alt+Enter` in a multiline editor of a grid, in Timeline's new row and in a compact Inspector row | Nothing | A line break at the caret; the editor stays open. `Ctrl+Z` takes it back. |
+| `Shift+Enter` in a multiline editor of a grid | A line break | Saves and moves up, as in a one-line editor. With no row above, the cell keeps focus. |
+| `Shift+Enter` in Timeline's new row | A line break | Moves to the same field of the last row. A filled new row is created once; an empty one is not created. |
+| `Shift+Enter` in a compact Inspector row | A line break | Nothing: a row there has none above it. |
+| `Alt+Enter` in a one-line editor, and with `Shift`, `Ctrl` or `Meta` | Nothing | Nothing. |
+
+A narrative Inspector row, the create forms and the dialogs keep the
+browser's own keys.
+
+#### How it is built
+
+- One function, `enterEditorLineBreak` in the grid adapter's
+  `domInteraction.ts`, beside the shared departure chord. The adapter calls
+  it for every cell editor, Timeline's text editor for the new row, and the
+  Inspector for its compact row. The adapter no longer treats `Shift+Enter`
+  in a text area as the browser's key.
+- It enters the line break with the browser's `insertText` editing command,
+  so the control reports it as typed input. Two things follow: Undo takes it
+  back, and an edit still leaves the line endings it did not touch (criterion
+  `D-AC-097`). Writing the control's value would lose the Undo history. The
+  command is marked deprecated in the web standards, with no successor for
+  this use.
+- F-94 held: Enter reaches the departure code of
+  `useTimelineKeyboardController.ts`, which already moved up from the new
+  row for the collection fields. `timelineKeyboardIntentModel.ts` is not
+  changed.
+- jsdom has no editing commands, so the unit setup `testSetup.dom.ts` has an
+  `insertText` of its own. Undo is checked in the browser rows only.
+
+#### Checks
+
+- Before the change four unit tests and five browser rows failed at the new
+  keys. After it they pass. Nine mutations, each switching one part off, are
+  all caught by a unit test.
+- One browser row is new, `module.workbook.browser.cell_departure_line_break`:
+  the multiline and the one-line editor of Decisions, with Undo and the top
+  edge. Existing rows took the new keys: Timeline's keyboard, line-break and
+  range rows, and the Inspector's row on editing in place.
+- One row pinned the old rule and was missed when the files to change were
+  listed: "Timeline modified departure keys leave production editors and
+  capture in place" pressed `Alt+Enter` as a chord that does nothing. It
+  failed in the first wider run and presses `Alt+Shift+Enter` now.
+- Final source: the `package.grid_adapter` slice, 40 rows of
+  `module.timeline`, 20 of `module.workbook` and 18 of `web.workbook` pass
+  (runs `g44-v2-*`). So do the lints `standard`, `types`, `frontend` and
+  `frontend-boundary`, the dead-code gate, `source-check` for the catalog and
+  generated files, and `make lint-markdown`.
+- Probed, not kept as a check: `Shift+Enter` in the new row of a Timeline
+  with no rows saves the text and leaves the editor focused.
+
+"Passes when" of G-44 is met: the line break on `Alt+Enter` with the editor
+kept, and the move up on `Shift+Enter` in a multiline field, a one-line
+field and the new row, in unit and browser rows. No text of the product
+names the key; the three source guides that did are corrected.
+
+#### Not covered
+
+- `make check` was not run, and no visual row: nothing drawn changes.
+- Chromium on Linux only, through simulated key presses. No press on a real
+  keyboard, on Windows or on macOS was tried.
+- The review tool's `Key` list has no `Alt+Enter`, so a seeded review cannot
+  press it. That needs a revision of its interface (§10.36).
+- F-118 and F-119 are recorded and not fixed.

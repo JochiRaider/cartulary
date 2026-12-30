@@ -1833,6 +1833,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.browser.cell_departure_line_break",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook-cell-departure.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_cell_departure_line_break"
+        ],
+        "titles": [
+          "Alt+Enter adds a line and Shift+Enter moves up in the multiline and one-line editors of Decisions"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.browser.cell_departure_reauthentication",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.browser",

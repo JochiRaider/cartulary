@@ -81,6 +81,40 @@ if (
   });
 }
 
+// jsdom has no editing commands. The product enters text through one of them,
+// so that the browser reports it as input and can undo it. Here the text goes
+// in at the caret and the control reports it; undo belongs to the browser rows.
+if (
+  typeof Document !== "undefined" &&
+  typeof Document.prototype.execCommand !== "function"
+) {
+  Object.defineProperty(Document.prototype, "execCommand", {
+    configurable: true,
+    value(this: Document, command: string, _showUi?: boolean, text = "") {
+      const control = this.activeElement;
+      if (
+        command !== "insertText" ||
+        !(control instanceof HTMLTextAreaElement) ||
+        control.readOnly
+      )
+        return false;
+      control.setRangeText(
+        text,
+        control.selectionStart,
+        control.selectionEnd,
+        "end",
+      );
+      return control.dispatchEvent(
+        new InputEvent("input", {
+          bubbles: true,
+          data: text,
+          inputType: "insertText",
+        }),
+      );
+    },
+  });
+}
+
 // jsdom has no scrolling implementation. Semantic tests exercise focus and
 // ownership; physical scroll/clipping assertions belong to production browsers.
 if (

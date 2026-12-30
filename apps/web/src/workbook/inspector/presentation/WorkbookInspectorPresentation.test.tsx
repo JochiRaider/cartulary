@@ -354,10 +354,26 @@ describe("Workbook Inspector presentation", () => {
         ?.contains(update),
     ).toBe(true);
     expect(close.parentElement?.querySelectorAll("button")).toHaveLength(1);
-    // A compact row takes the grid editor's keys: Enter submits once, and
-    // Shift+Enter, composition and Enter on a command stay with the browser.
-    fireEvent.keyDown(control, { key: "Enter", shiftKey: true });
-    fireEvent.keyDown(control, { key: "Enter", altKey: true });
+    // A compact row takes the grid editor's keys: Enter submits once and
+    // Alt+Enter adds a line. Shift+Enter has no row above to go to, so it
+    // does nothing. Composition and Enter on a command stay with the browser.
+    expect(fireEvent.keyDown(control, { key: "Enter", shiftKey: true })).toBe(
+      false,
+    );
+    const insertText = vi.spyOn(document, "execCommand");
+    expect(fireEvent.keyDown(control, { key: "Enter", altKey: true })).toBe(
+      false,
+    );
+    expect(insertText).toHaveBeenCalledExactlyOnceWith(
+      "insertText",
+      false,
+      "\n",
+    );
+    expect(fireEvent.keyDown(update, { key: "Enter", altKey: true })).toBe(
+      true,
+    );
+    expect(insertText).toHaveBeenCalledOnce();
+    insertText.mockRestore();
     fireEvent.keyDown(control, { key: "Enter", isComposing: true });
     fireEvent.keyDown(update, { key: "Enter" });
     fireEvent.keyDown(control, { key: "Tab" });

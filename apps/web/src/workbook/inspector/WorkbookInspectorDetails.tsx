@@ -1,4 +1,7 @@
-import { gridEditorDepartureChord } from "@cartulary/grid-adapter";
+import {
+  enterEditorLineBreak,
+  gridEditorDepartureChord,
+} from "@cartulary/grid-adapter";
 import {
   cartularyDesignPresentation,
   genericEditSubmitTestId,
@@ -296,14 +299,14 @@ export function WorkbookInspectorDetails({
   // show that the saved value does not, so its row reads as saved.
   const attachedField = disabledReason && !unsaved ? "" : activeField;
   const active = contract.fieldMap[activeField];
-  // A compact row holds the control the grid uses for the field, so the same
-  // Enter submits there; a narrative row keeps Enter for its text.
+  // A compact row holds the control the grid uses for the field, so it takes
+  // the grid editor's keys; a narrative row keeps Enter for its text.
   const compact =
     !!active &&
     inspectorFieldLayout(contract.viewSchemaId, active) === "property";
-  const submitsLikeGridEditor = (event: KeyboardEvent<HTMLElement>) =>
+  const isGridEditorEnter = (event: KeyboardEvent<HTMLElement>) =>
+    compact &&
     gridEditorDepartureChord(event) === "Enter" &&
-    !event.shiftKey &&
     event.target === controlRef.current &&
     !(event.target instanceof HTMLSelectElement) &&
     !(event.target instanceof HTMLButtonElement);
@@ -433,10 +436,16 @@ export function WorkbookInspectorDetails({
                         event.preventDefault();
                         event.stopPropagation();
                         detach();
+                      } else if (compact && enterEditorLineBreak(event)) {
+                        event.stopPropagation();
+                      } else if (isGridEditorEnter(event) && event.shiftKey) {
+                        // In the grid it moves up; a row here has nowhere to go.
+                        event.preventDefault();
+                        event.stopPropagation();
                       } else if (
                         (event.key === "Enter" &&
                           (event.ctrlKey || event.metaKey)) ||
-                        (compact && submitsLikeGridEditor(event))
+                        isGridEditorEnter(event)
                       ) {
                         event.preventDefault();
                         event.stopPropagation();

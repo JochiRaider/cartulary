@@ -18,14 +18,40 @@ export function gridEditorDepartureChord(event: {
   return event.key === "Enter" || event.key === "Tab" ? event.key : null;
 }
 
-/** Browser text and option interaction takes priority over grid departure. */
+/**
+ * Alt+Enter enters a line break in a multiline editor and leaves the editor
+ * open. A browser need not give the chord a meaning, so the editor asks for the
+ * line break through the browser's own text entry: the control reports it as
+ * input, and Undo takes it back. Answers whether the chord was a line break's.
+ */
+export function enterEditorLineBreak(event: {
+  readonly target: EventTarget;
+  readonly key: string;
+  readonly altKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+  preventDefault(): void;
+}): boolean {
+  if (
+    event.key !== "Enter" ||
+    !event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    !(event.target instanceof HTMLTextAreaElement)
+  )
+    return false;
+  event.preventDefault();
+  event.target.ownerDocument.execCommand("insertText", false, "\n");
+  return true;
+}
+
+/** Browser option interaction takes priority over grid departure. */
 export function nativeEditorOwnsKey(event: {
   readonly target: EventTarget;
   readonly key: string;
-  readonly shiftKey: boolean;
 }): boolean {
-  if (event.target instanceof HTMLTextAreaElement)
-    return event.key === "Enter" && event.shiftKey;
   if (!(event.target instanceof HTMLSelectElement)) return false;
   if (
     event.key === "Enter" ||

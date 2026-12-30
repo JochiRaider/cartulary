@@ -53,5 +53,6 @@ focus publishes its semantic anchor and presence without selecting Inspector
 context; stationary pointer inspection remains explicit. All ten Timeline text
 fields share one string contract, which stores line endings exactly, so they
 share one editor: a one-row textarea, in committed cells and in the new row. A
-single-line input drops every line break of the value it is given. Shift+Enter
-and composition remain local text input in that editor.
+single-line input drops every line break of the value it is given. Alt+Enter
+enters a line break and composition remains local text input in that editor;
+Shift+Enter commits and moves up, from the new row to the last row.

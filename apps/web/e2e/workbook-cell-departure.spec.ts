@@ -15,6 +15,7 @@ import {
   workbookGridEditorTestId,
 } from "@cartulary/ui-contracts";
 import {
+  decisionsViewSchemaId,
   hostsViewSchemaId,
   identitiesViewSchemaId,
   requireViewContract,
@@ -77,6 +78,8 @@ const surfaces = [
   },
 ] as const;
 type Surface = (typeof surfaces)[number];
+/** Where a field's cells are; the helpers that drive one cell need no more. */
+type CellField = { readonly view: string; readonly field: string };
 
 function required<T>(value: T | undefined): T {
   if (value === undefined) throw new Error("Missing cell departure fixture");
@@ -104,7 +107,7 @@ async function createRows(page: Page, surface: Surface, count: number) {
   return { incident, rows, ids: rows.map((row) => row.record_id) };
 }
 
-async function openSurface(page: Page, surface: Surface, incident: string) {
+async function openSurface(page: Page, surface: CellField, incident: string) {
   const sockets = installIncidentSocketMonitor(page, incident);
   await page.goto(`/?incident_id=${incident}&view_schema_id=${surface.view}`);
   await sockets.waitForAcceptedSocket();
@@ -119,11 +122,11 @@ async function seed(page: Page, surface: Surface, count = 3) {
   return fixture;
 }
 
-const display = (page: Page, surface: Surface, id: string) =>
+const display = (page: Page, surface: CellField, id: string) =>
   page.getByTestId(rowCellTestId(id, surface.field));
-const cell = (page: Page, surface: Surface, id: string) =>
+const cell = (page: Page, surface: CellField, id: string) =>
   committedGridCell(page, id, surface.field);
-const editor = (page: Page, surface: Surface, id: string) =>
+const editor = (page: Page, surface: CellField, id: string) =>
   page.getByTestId(
     surface.view === timelineViewSchemaId
       ? timelineScalarEditorTestId({
@@ -134,7 +137,7 @@ const editor = (page: Page, surface: Surface, id: string) =>
       : workbookGridEditorTestId(id, surface.field),
   );
 
-async function open(page: Page, surface: Surface, id: string) {
+async function open(page: Page, surface: CellField, id: string) {
   await scrollGridCellIntoView({
     page,
     surface: surface.view,
@@ -235,7 +238,7 @@ async function holdPatch(
 
 async function savedValue(
   page: Page,
-  surface: Surface,
+  surface: CellField,
   incident: string,
   id: string,
 ) {
@@ -604,4 +607,74 @@ test("A write whose response never arrives leaves other cells reachable and edit
     await expect(cell(page, surface, b)).toBeFocused();
     await held.dispose();
   }
+});
+
+test("Alt+Enter adds a line and Shift+Enter moves up in the multiline and one-line editors of Decisions", async ({
+  page,
+}) => {
+  const summary = { view: decisionsViewSchemaId, field: "decision.summary" };
+  const rationale = {
+    view: decisionsViewSchemaId,
+    field: "decision.rationale",
+  };
+  const incident = await createIncident(
+    page,
+    uniqueIncidentKey("LINE-KEY"),
+    "Editor line break evidence",
+  );
+  const ids: string[] = [];
+  for (const index of [0, 1]) {
+    const row = await createViewRow(page, incident, summary.view, {
+      client_txn_id: uniqueTxn("line-key-row"),
+      "decision.summary": `${index} decision`,
+      "decision.decision_type": "containment",
+      "decision.status": "proposed",
+      "decision.rationale": `reason ${index}`,
+    });
+    ids.push(row.record_id);
+  }
+  const above = required(ids[0]),
+    below = required(ids[1]);
+  await openSurface(page, summary, incident);
+
+  const reason = await open(page, rationale, below);
+  await reason.press("Control+End");
+  await reason.press("Alt+Enter");
+  await expect(reason).toBeFocused();
+  await expect(reason).toHaveValue("reason 1\n");
+  // The browser entered the line break, so Undo takes it back.
+  await reason.press("Control+z");
+  await expect(reason).toHaveValue("reason 1");
+  await reason.press("Alt+Enter");
+  await page.keyboard.type("and why");
+  await reason.press("Shift+Enter");
+  await expect(cell(page, rationale, above)).toBeFocused();
+  await expect(reason).toHaveCount(0);
+  await expect
+    .poll(() => savedValue(page, rationale, incident, below))
+    .toBe("reason 1\nand why");
+
+  // A one-line editor has no line break to add: the chord does nothing.
+  const title = await open(page, summary, below);
+  await title.press("End");
+  await title.press("Alt+Enter");
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue("1 decision");
+  await page.keyboard.type(", dated");
+  await title.press("Shift+Enter");
+  await expect(cell(page, summary, above)).toBeFocused();
+  await expect
+    .poll(() => savedValue(page, summary, incident, below))
+    .toBe("1 decision, dated");
+
+  // The first row has none above it: the edit is saved and the cell stays.
+  const first = await open(page, rationale, above);
+  await first.press("Control+End");
+  await page.keyboard.type("!");
+  await first.press("Shift+Enter");
+  await expect(first).toHaveCount(0);
+  await expect(cell(page, rationale, above)).toBeFocused();
+  await expect
+    .poll(() => savedValue(page, rationale, incident, above))
+    .toBe("reason 0!");
 });

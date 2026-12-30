@@ -77,13 +77,14 @@ import {
   type SemanticDataGridProps,
 } from "./core";
 import {
+  enterEditorLineBreak,
   focusAdjacentOutsideGrid,
   gridEditorDepartureChord,
   isInteractiveCellActionTarget,
   nativeEditorOwnsKey,
 } from "./domInteraction";
 
-export { gridEditorDepartureChord };
+export { enterEditorLineBreak, gridEditorDepartureChord };
 
 import { GridOperationalStatePlane } from "./GridOperationalStatePlane";
 import { decideSemanticActiveCellTransition } from "./semanticActiveCellPolicy";
@@ -2192,6 +2193,10 @@ function TestGridEditor<Row>({
             action.focus();
             return;
           }
+        }
+        if (enterEditorLineBreak(event)) {
+          event.stopPropagation();
+          return;
         }
         if (nativeEditorOwnsKey(event)) return;
         if (

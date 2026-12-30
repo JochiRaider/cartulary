@@ -127,7 +127,7 @@ export function workbookGridEditorAdapter<Row>({
           context.cancel();
           return;
         }
-        if (gridEditorDepartureChord(event) === "Enter" && !event.shiftKey) {
+        if (gridEditorDepartureChord(event) === "Enter") {
           event.preventDefault();
           context.commit();
         }

@@ -148,8 +148,8 @@ The control's line holds the control, its Clear command and Close editor.
 `Update` belongs to the unsaved change: the component draws it beside that
 region's title once a draft exists, so it takes no room on the control's line.
 Update and Ctrl/Cmd+Enter submit everywhere, and Enter submits in a compact
-row, where Shift+Enter inserts a line break; a narrative row keeps Enter for its
-text. Without a draft there is nothing to submit and the keys send nothing. Blur retains the attached
+row, where Alt+Enter inserts a line break and Shift+Enter does nothing; a
+narrative row keeps Enter for its text. Without a draft there is nothing to submit and the keys send nothing. Blur retains the attached
 editor; field switching, closing and Escape detach without submitting.
 
 A saved field's read actions sit in the row's last column. Copy and Edit are
