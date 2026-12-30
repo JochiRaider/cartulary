@@ -4,7 +4,7 @@ import {
   addSlide,
   deleteSlide,
   setSlideTitle,
-  setTypedText,
+  setTextContent,
 } from "./deckEdits";
 import type { Draft } from "./deckMerge";
 import {
@@ -13,7 +13,7 @@ import {
   deck,
   slide,
   text,
-  typedOf,
+  wordsOf,
 } from "./deckModelTestSupport";
 import {
   emptyHistory,
@@ -25,6 +25,7 @@ import {
   typingPause,
   undo,
 } from "./history";
+import { plainContent } from "./slideText";
 
 const start: Draft = {
   title: "Deck",
@@ -32,10 +33,12 @@ const start: Draft = {
 };
 const typed = (draft: Draft, blockId: string, words: string): Draft => ({
   ...draft,
-  document: accepted(setTypedText(draft.document, blockId, words)),
+  document: accepted(
+    setTextContent(draft.document, blockId, plainContent(words)),
+  ),
 });
 const typedIn = (document: DeckDocument, slideIndex: number) =>
-  typedOf(document.slides[slideIndex]?.rows[0]?.columns[0]?.blocks[0]);
+  wordsOf(document.slides[slideIndex]?.rows[0]?.columns[0]?.blocks[0]);
 
 /** Records each change as typing in `field` at the given times. */
 function typing(

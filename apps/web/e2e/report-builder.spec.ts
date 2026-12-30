@@ -157,7 +157,8 @@ test("an analyst builds a five-slide deck with two diagrams, a cropped screensho
   await setSlideTitle(page, "Phishing briefing");
   await addTextBlock(
     page,
-    "- The phishing email reached 14 mailboxes\n- Two accounts signed in from it",
+    "The phishing email reached 14 mailboxes\nTwo accounts signed in from it",
+    "text-bullets",
   );
 
   const spread =
@@ -1148,6 +1149,8 @@ test("the preview server and the application server serve one notices text that 
     "react-dom",
     "lucide-react",
     "@codemirror/view",
+    "prosemirror-view",
+    "prosemirror-model",
     "diff",
     "mermaid",
     "d3",

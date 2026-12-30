@@ -214,6 +214,57 @@
       ]
     },
     {
+      "id": "frontend-slide-text-editor-package-boundary",
+      "level": "error",
+      "message": "Import the ProseMirror packages only from the report builder's slide text editor; other code reaches the editor through SlideTextEditor.",
+      "applies_to": {
+        "include": [
+          "**"
+        ],
+        "exclude": []
+      },
+      "allowed_importers": [
+        "apps/web/src/reportBuilder/editor/slideText/**"
+      ],
+      "restricted_imports": [
+        {
+          "kind": "package",
+          "name": "prosemirror-commands",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "prosemirror-history",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "prosemirror-keymap",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "prosemirror-model",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "prosemirror-state",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "prosemirror-transform",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
+          "name": "prosemirror-view",
+          "include_subpaths": true
+        }
+      ]
+    },
+    {
       "id": "frontend-graph-drawing-package-boundary",
       "level": "error",
       "message": "Import the graph drawing packages only from the Network Flow graph drawing folder; other code reaches the drawing through GraphDrawingSurface.",

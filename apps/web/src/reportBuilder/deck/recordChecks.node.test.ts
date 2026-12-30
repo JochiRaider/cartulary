@@ -20,7 +20,9 @@ import {
   deck,
   diagram,
   frozen,
+  paragraph,
   slide,
+  styled,
   text,
 } from "../model/deckModelTestSupport";
 import { sha256Hex } from "../model/sha256";
@@ -139,7 +141,28 @@ async function fixture() {
         ],
         [
           withSources(
-            text("b_key", "1. **08:14** Password sprayed\n2. **08:20** Logon"),
+            text("b_key", [
+              {
+                kind: "list",
+                ordered: true,
+                items: [
+                  {
+                    marker: "1.",
+                    content: [
+                      styled("bold", "08:14"),
+                      styled("plain", " Password sprayed"),
+                    ],
+                  },
+                  {
+                    marker: "2.",
+                    content: [
+                      styled("bold", "08:20"),
+                      styled("plain", " Logon"),
+                    ],
+                  },
+                ],
+              },
+            ]),
             [
               await source(first, synopsis, "Password sprayed"),
               await source(first, time, "08:14"),
@@ -150,13 +173,18 @@ async function fixture() {
         ],
       ),
       slide("s_two", [
-        withSources(text("b_note", "**Scope**"), [
+        withSources(text("b_note", [paragraph(styled("bold", "Scope"))]), [
           await source(note, "note.title", "Scope"),
         ]),
-        withSources(text("b_same", "**08:20** Logon"), [
-          await source(second, synopsis, "Logon"),
-          await source(second, time, "08:20"),
-        ]),
+        withSources(
+          text("b_same", [
+            paragraph(styled("bold", "08:20"), styled("plain", " Logon")),
+          ]),
+          [
+            await source(second, synopsis, "Logon"),
+            await source(second, time, "08:20"),
+          ],
+        ),
       ]),
     ),
   );

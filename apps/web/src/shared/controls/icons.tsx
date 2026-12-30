@@ -1,12 +1,16 @@
 import {
   ArrowUpDown,
+  Badge,
+  Bold,
   Bookmark,
+  Braces,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   CircleAlert,
+  Code,
   Columns2,
   Columns3,
   Copy,
@@ -17,11 +21,14 @@ import {
   FileClock,
   FolderSearch,
   Group,
+  Hash,
   Highlighter,
   Image as ImageGlyph,
+  Italic,
   LayoutTemplate,
   LineStyle,
   Link2,
+  List,
   ListOrdered,
   ListTree,
   type LucideProps,
@@ -31,6 +38,7 @@ import {
   Package,
   Palette,
   PanelRight,
+  PanelTop,
   Paperclip,
   Pencil,
   PenTool,
@@ -45,9 +53,11 @@ import {
   SlidersHorizontal,
   Spline,
   Square,
+  SquareCode,
   SquarePen,
   SquarePlus,
   SunDim,
+  SwatchBook,
   Table2,
   Tag,
   Trash2,
@@ -107,10 +117,20 @@ const applicationIconGlyphs = {
   arrow_mark: MoveUpRight,
   /** The administrative audit trail. */
   audit: FileClock,
+  /** A short label on a filled shape in a text. */
+  badge: Badge,
+  /** Bold text. */
+  bold: Bold,
+  /** A list whose items have bullets. */
+  bulleted_list: List,
   /** Copied text whose source record has changed since. */
   changed_source: CircleAlert,
   /** Closes a panel, drawer or dialog that is not the Inspector. */
   close: X,
+  /** Lines of code on their own background. */
+  code_block: SquareCode,
+  /** The language a code block is colored in. */
+  code_language: Braces,
   /** Folds away the content the control opened. */
   collapse: ChevronUp,
   /** The color of the selected part. */
@@ -149,6 +169,10 @@ const applicationIconGlyphs = {
   import: Upload,
   /** The incident's records, to find one and bring it in. */
   incident_records: FolderSearch,
+  /** Code within a line of text. */
+  inline_code: Code,
+  /** Italic text. */
+  italic: Italic,
   /** The words on a part of a drawing or a picture. */
   label: Tag,
   /** How an arrow's line is drawn. */
@@ -157,6 +181,8 @@ const applicationIconGlyphs = {
   link: Link2,
   /** Opens further actions for the item. */
   more_actions: MoreHorizontal,
+  /** A list whose items have numbers. */
+  numbered_list: Hash,
   /** Makes the last undone change again. */
   redo: Redo2,
   /** Reference packs. */
@@ -191,6 +217,10 @@ const applicationIconGlyphs = {
   step_next: ChevronRight,
   /** Shows the step before. */
   step_previous: ChevronLeft,
+  /** A line of text cut into parts, each under its own color. */
+  strip: PanelTop,
+  /** A sample of a color with its meaning beside it. */
+  swatch: SwatchBook,
   /** Text that is typed. */
   text: Type,
   /** Takes the last change back. */

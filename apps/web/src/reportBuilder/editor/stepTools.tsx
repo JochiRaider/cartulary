@@ -5,7 +5,12 @@
 // marked, and none is when the selected parts appear on different steps.
 // Dim turns dimming on for the selection, or off when all of it is dimmed.
 
-import { deckLimits, type Slide, slideStepCount } from "@cartulary/slide-kit";
+import {
+  type Block,
+  deckLimits,
+  type Slide,
+  slideStepCount,
+} from "@cartulary/slide-kit";
 import {
   reportBuilderTestId,
   type StableTestId,
@@ -138,5 +143,40 @@ export function DimToggle({
       testId={testId}
       onClick={onToggle}
     />
+  );
+}
+
+/** Step and Dim for the selected block, also while its text is edited. */
+export function BlockStepTools({
+  slide,
+  block,
+  onStep,
+  onDim,
+}: {
+  readonly slide: Slide;
+  /** The selected block; null when there is none. */
+  readonly block: Block | null;
+  /** Sets the block's step; 0 shows it always. */
+  readonly onStep: (step: number) => void;
+  readonly onDim: (dimmed: boolean) => void;
+}) {
+  const dimmed = block?.dimmed ?? false;
+  return (
+    <FieldGroup aria-label="Steps and dimming" className="rb-ribbon-group">
+      <StepMenu
+        current={block?.step ?? null}
+        enabled={block !== null}
+        onChoose={onStep}
+        slide={slide}
+        subject="the selected block"
+        testId={reportBuilderTestId("step-menu")}
+      />
+      <DimToggle
+        enabled={block !== null}
+        onToggle={() => onDim(!dimmed)}
+        pressed={dimmed}
+        testId={reportBuilderTestId("dim")}
+      />
+    </FieldGroup>
   );
 }

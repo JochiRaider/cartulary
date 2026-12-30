@@ -30,7 +30,17 @@ ${root} .rb-deck-header {
   background: ${cssToken("--ct-colors-surface-1")};
 }
 
+/* While text is in edit the room is held, and the ribbon may outgrow it over
+   the top of the canvas (useHeldRibbon). */
+${root} .rb-ribbon-room {
+  position: relative;
+  z-index: 4;
+  flex: none;
+}
+
 ${root} .rb-ribbon {
+  box-sizing: border-box;
+  min-block-size: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -64,6 +74,10 @@ ${root} .rb-ribbon-message {
   margin: 0;
   text-align: end;
   overflow-wrap: anywhere;
+}
+
+${root} .rb-text-start {
+  inline-size: 72px;
 }
 
 ${root} .rb-canvas-field {

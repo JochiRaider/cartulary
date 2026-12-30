@@ -6,6 +6,7 @@ import {
   type DiagramResult,
   deckIconGlyphs,
   deckIconNames,
+  deckLimits,
   deckSchemaID,
   type FlowchartPlaces,
   type ImageBody,
@@ -13,6 +14,7 @@ import {
 } from "@cartulary/slide-kit";
 import {
   cartularyReportBuilderTypingContract,
+  type ReportBuilderSelector,
   reportBuilderBlockTestId,
   reportBuilderColumnTestId,
   reportBuilderDrawingPartTestId,
@@ -52,7 +54,7 @@ import { recordDragType } from "../drawer/recordInsertion";
 import type { DeckEdit } from "../model/DeckController";
 import type { BlockPlace } from "../model/deckEdits";
 import { counterIds } from "../model/deckModelTestSupport";
-import { readTyped } from "../model/slideText";
+import { plainContent } from "../model/slideText";
 import { createSlideImageStore } from "../view/slideImageStore";
 import type { SlideImage } from "../view/slideImages";
 import type { SlideViewContext } from "../view/slideViewContext";
@@ -79,14 +81,14 @@ vi.mock("../view/slideImages", async (importOriginal) => ({
 
 const incidentId = "10000000-0000-4000-8000-000000000001";
 
-const text = (blockId: string, typed: string, step = 0): Block => ({
+const text = (blockId: string, words: string, step = 0): Block => ({
   block_id: blockId,
   kind: "text",
   height: null,
   step,
   dimmed: false,
   sources: [],
-  text: { content: readTyped(typed), size: "normal" },
+  text: { content: plainContent(words), size: "normal" },
   diagram: null,
   image: null,
 });
@@ -185,7 +187,7 @@ const offsets = {
   offsetWidth: "width",
   offsetHeight: "height",
 } as const;
-const region = { width: 1280, height: 720 };
+const region = { width: 1280, height: 720, ribbon: 38 };
 // The size the kit draws an image's picture at, in slide pixels.
 const picture = { width: 200, height: 100 };
 
@@ -206,17 +208,25 @@ afterAll(() => {
   if (!hadPointerEvent) Reflect.deleteProperty(window, "PointerEvent");
 });
 
-// jsdom has no object URLs and does not decode images; the kit uses both.
-const imageShims = [
+// jsdom has no object URLs and does not decode images; the kit uses both. It
+// lays out no text and has no editing commands; the text editor asks for both.
+const noRects = Object.assign([], { item: () => null });
+const shims = [
   [URL, "createObjectURL", () => "blob:slide-image"],
   [URL, "revokeObjectURL", () => {}],
   [HTMLImageElement.prototype, "decode", async () => {}],
+  [window, "scrollBy", () => {}],
+  [Document.prototype, "execCommand", () => false],
+  [Document.prototype, "elementFromPoint", () => null],
+  [ShadowRoot.prototype, "elementFromPoint", () => null],
+  [Range.prototype, "getClientRects", () => noRects],
+  [Range.prototype, "getBoundingClientRect", () => new DOMRect()],
 ] as const;
-const shimmed = imageShims.map(
+const shimmed = shims.map(
   ([target, name]) =>
     [target, name, Object.getOwnPropertyDescriptor(target, name)] as const,
 );
-for (const [target, name, value] of imageShims)
+for (const [target, name, value] of shims)
   Object.defineProperty(target, name, { configurable: true, value });
 afterAll(() => {
   for (const [target, name, descriptor] of shimmed)
@@ -227,6 +237,7 @@ afterAll(() => {
 beforeEach(() => {
   region.width = 1280;
   region.height = 720;
+  region.ribbon = 38;
   picture.width = 200;
   picture.height = 100;
   slideImages.load.mockReset();
@@ -237,6 +248,8 @@ beforeEach(() => {
       name as keyof typeof offsets,
       "get",
     ).mockImplementation(function (this: HTMLElement) {
+      if (member === "height" && this.classList.contains("rb-ribbon-room"))
+        return region.ribbon;
       return slideLayout(this)?.[member] ?? 0;
     });
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
@@ -357,7 +370,9 @@ function renderEditor(
     }, []);
     return (
       <BuilderContext.Provider value={services}>
-        <div data-testid="ribbon-slot" ref={setSlot} />
+        <div className="rb-ribbon-room">
+          <div data-testid="ribbon-slot" ref={setSlot} />
+        </div>
         <SlideEditor
           change={change}
           onEditBlock={() => {
@@ -453,6 +468,44 @@ function ribbonIcons(): Record<string, string | null> {
   );
 }
 
+/** A text editor's own element, once its library has opened it. */
+async function textEditor(): Promise<HTMLElement> {
+  const host = await screen.findByTestId(
+    reportBuilderTestId("canvas-text-editor"),
+  );
+  const editor = host.shadowRoot?.querySelector<HTMLElement>("[role=textbox]");
+  if (!editor) throw new Error("the text editor did not open");
+  return editor;
+}
+/** Opens a text block's editor by key, which puts the caret at the end:
+ * jsdom has no place for a press. */
+async function openText(user: User, blockId: string): Promise<HTMLElement> {
+  select(blockId).focus();
+  await user.keyboard("{Enter}");
+  return textEditor();
+}
+const noTextEditor = () =>
+  expect(
+    screen.queryByTestId(reportBuilderTestId("canvas-text-editor")),
+  ).toBeNull();
+/** Whether focus, and with it typing, is in the text. */
+const inText = (editor: HTMLElement) =>
+  document.activeElement ===
+    screen.queryByTestId(reportBuilderTestId("canvas-text-editor")) &&
+  (editor.getRootNode() as ShadowRoot).activeElement === editor;
+/** Puts text at the caret as a paste does: jsdom types nothing. */
+function putText(editor: HTMLElement, words: string) {
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: { getData: (type: string) => (type === "text/plain" ? words : "") },
+  });
+  fireEvent(editor, event);
+}
+const textTool = (name: ReportBuilderSelector) =>
+  screen.getByTestId(reportBuilderTestId(name));
+const contentOf = (slide: Slide, column = 0, index = 0) =>
+  slide.rows[0]?.columns[column]?.blocks[index]?.text?.content;
+
 type Menu = "block-menu" | "column-menu" | "row-menu";
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -529,72 +582,333 @@ describe("slide canvas", () => {
 
   it("selects a text block and edits its text in place, keeping the text on Escape", async () => {
     const user = userEvent.setup();
+    const { state, slide, root } = renderEditor(findings());
+    await drawn();
+    const editor = await openText(user, "b_1");
+    expect(state.selections).toEqual(["b_1"]);
+    expect(inText(editor)).toBe(true);
+    expect(editor.getAttribute("aria-label")).toBe("Text");
+    expect(editor.textContent).toBe("First");
+    // The slide still draws the block, for its place, and hides it under the
+    // editor; opening it changed nothing.
+    const block = () => root().querySelector<HTMLElement>(".block");
+    expect(block()?.style.visibility).toBe("hidden");
+    expect(state.changes).toBe(0);
+    // Marks are characters.
+    putText(editor, " **one**");
+    expect(state.changes).toBe(1);
+    expect(contentOf(slide())).toEqual(plainContent("First **one**"));
+    expect(editor.textContent).toBe("First **one**");
+    expect(block()?.textContent).toBe("First **one**");
+    // An empty line where the caret is belongs to the editor: the slide keeps
+    // its room, and nothing stored changes until a word follows it.
+    fireEvent.keyDown(editor, { key: "Enter" });
+    expect(editor.querySelectorAll("p")).toHaveLength(2);
+    expect(block()?.querySelectorAll("p")).toHaveLength(2);
+    expect(state.changes).toBe(1);
+    putText(editor, "- x");
+    expect(contentOf(slide())).toEqual(plainContent("First **one**\n\n- x"));
+    fireEvent.keyDown(editor, { key: "Escape" });
+    noTextEditor();
+    expect(document.activeElement).toBe(select("b_1"));
+    expect(block()?.style.visibility).toBe("");
+    expect(state.selections).toEqual(["b_1"]);
+    expect(contentOf(slide())).toEqual(plainContent("First **one**\n\n- x"));
+  });
+
+  it("shows the text tools while text is edited, each acting on the text and giving it focus back", async () => {
+    const user = userEvent.setup();
     const { state, slide } = renderEditor(findings());
     await drawn();
-    await user.click(select("b_1"));
-    expect(state.selections).toEqual(["b_1"]);
-    const editor = within(
-      screen.getByTestId(reportBuilderBlockTestId("b_1")),
-    ).getByRole("textbox", { name: "Text" });
-    expect(document.activeElement).toBe(editor);
-    expect((editor as HTMLInputElement).value).toBe("First");
-    await user.type(editor, " **one**");
-    expect(state.changes).toBe(8);
-    const first = slide().rows[0]?.columns[0]?.blocks[0];
-    // The marks typed say what is meant, and are no part of what is stored.
-    expect(first?.kind === "text" && first.text.content).toEqual([
+    const editor = await openText(user, "b_1");
+    expect(ribbonIcons()).toEqual({
+      Bold: "bold",
+      Italic: "italic",
+      Code: "inline_code",
+      "Bulleted list": "bulleted_list",
+      "Numbered list": "numbered_list",
+      "Code block": "code_block",
+      Strip: "strip",
+      Badge: "badge",
+      Swatch: "swatch",
+      Step: "step",
+      Dim: "dim",
+      Done: "done",
+    });
+    const pressed = () =>
+      within(screen.getByTestId("ribbon-slot"))
+        .getAllByRole("button", { pressed: true })
+        .map((button) => button.textContent);
+    // Selected characters take a form and give it back.
+    fireEvent.keyDown(editor, { key: "a", ctrlKey: true });
+    for (const [name, kind] of [
+      ["text-bold", "bold"],
+      ["text-italic", "italic"],
+      ["text-code", "code"],
+    ] as const) {
+      await user.click(textTool(name));
+      expect(contentOf(slide())).toEqual([
+        { kind: "paragraph", lines: [[{ kind, text: "First" }]] },
+      ]);
+      expect(pressed()).toEqual([textTool(name).textContent]);
+      expect(inText(editor)).toBe(true);
+    }
+    await user.click(textTool("text-code"));
+    expect(contentOf(slide())).toEqual(plainContent("First"));
+    expect(state.changes).toBe(4);
+    // Bold has a key. Undo takes one use of a tool back at a time, and stays
+    // the text's when it has nothing left: the deck's would act behind it.
+    const press = (key: string) =>
+      fireEvent.keyDown(editor, { key, ctrlKey: true });
+    press("b");
+    expect(pressed()).toEqual([textTool("text-bold").textContent]);
+    press("z");
+    expect(contentOf(slide())).toEqual(plainContent("First"));
+    press("z");
+    expect(contentOf(slide())).toEqual([
+      { kind: "paragraph", lines: [[{ kind: "code", text: "First" }]] },
+    ]);
+    for (const _ of ["italic", "bold", "plain", "nothing left", "still"])
+      expect(press("z")).toBe(false);
+    expect(contentOf(slide())).toEqual(plainContent("First"));
+    // What was typed right before a tool is a step of its own.
+    putText(editor, "Second");
+    await user.click(textTool("text-bullets"));
+    press("z");
+    expect(contentOf(slide())).toEqual(plainContent("Second"));
+    press("z");
+    expect(contentOf(slide())).toEqual(plainContent("First"));
+    for (const [name, kind] of [
+      ["text-badge", "badge"],
+      ["text-swatch", "swatch"],
+    ] as const) {
+      await user.click(textTool(name));
+      expect(contentOf(slide())).toEqual([
+        {
+          kind: "paragraph",
+          lines: [[{ kind, text: "First", color: "grey" }]],
+        },
+      ]);
+    }
+    // Step and Dim act on the block, and its text stays in edit.
+    const blocksOf = (of: Slide) =>
+      of.rows.flatMap((row) => row.columns.flatMap(({ blocks }) => blocks));
+    for (const dimmed of [true, false]) {
+      await user.click(screen.getByTestId(reportBuilderTestId("dim")));
+      expect(blocksOf(slide())[0]?.dimmed).toBe(dimmed);
+      expect(inText(editor)).toBe(true);
+    }
+    await user.click(screen.getByTestId(reportBuilderTestId("step-menu")));
+    await user.click(screen.getByRole("menuitemradio", { name: "Step 1" }));
+    expect(blocksOf(slide())[0]?.step).toBe(1);
+    act(() => editor.focus());
+    expect(inText(editor)).toBe(true);
+    // The badge became a swatch: a label has one form.
+    expect(pressed()).toEqual([textTool("text-swatch").textContent]);
+    expect(textTool("text-badge").getAttribute("aria-pressed")).toBe("false");
+    // The menu for the color is there while the caret is in a label.
+    await user.click(textTool("text-color"));
+    const colors = screen.getAllByRole("menuitemradio");
+    expect(
+      colors.map((item) => [
+        item.textContent,
+        item.getAttribute("aria-checked"),
+      ]),
+    ).toEqual([
+      ["Red", "false"],
+      ["Blue", "false"],
+      ["Navy", "false"],
+      ["Grey", "true"],
+      ["Dashed", "false"],
+    ]);
+    await user.click(colors[2] as HTMLElement);
+    expect(contentOf(slide())).toEqual([
       {
         kind: "paragraph",
-        lines: [
-          [
-            { kind: "plain", text: "First " },
-            { kind: "bold", text: "one" },
-          ],
-        ],
+        lines: [[{ kind: "swatch", text: "First", color: "navy" }]],
       },
     ]);
-    expect((editor as HTMLInputElement).value).toBe("First **one**");
-    // A line break at the end means the same content: the box keeps it and
-    // nothing stored changes, until a word follows it.
-    await user.type(editor, "{Enter}");
-    expect((editor as HTMLInputElement).value).toBe("First **one**\n");
-    expect(state.changes).toBe(8);
-    await user.type(editor, "- x");
-    expect(state.changes).toBe(11);
-    const listed = slide().rows[0]?.columns[0]?.blocks[0];
-    expect(listed?.kind === "text" && listed.text.content[1]).toEqual({
-      kind: "list",
-      ordered: false,
-      items: [{ marker: "", content: [{ kind: "plain", text: "x" }] }],
-    });
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("textbox", { name: "Text" })).toBeNull();
+    expect(inText(editor)).toBe(true);
+    await user.click(textTool("text-swatch"));
+    expect(screen.queryByTestId(reportBuilderTestId("text-color"))).toBeNull();
+    // Whole lines: a strip, a code block with its language, and lists.
+    await user.click(textTool("text-strip"));
+    expect(contentOf(slide())).toEqual([
+      { kind: "strip", segments: [{ text: "First", color: "grey" }] },
+    ]);
+    await user.click(textTool("text-code-block"));
+    await user.click(textTool("text-language"));
+    const languages = screen.getAllByRole("menuitemradio");
+    expect(languages.map((item) => item.textContent)).toEqual([
+      "No language",
+      "PowerShell",
+      "Shell",
+      "KQL",
+      "SPL",
+      "Log",
+      "JSON",
+      "SQL",
+    ]);
+    await user.click(languages[3] as HTMLElement);
+    expect(contentOf(slide())).toEqual([
+      { kind: "code", language: "kql", text: "First" },
+    ]);
+    expect(inText(editor)).toBe(true);
+    await user.click(textTool("text-code-block"));
+    await user.click(textTool("text-bullets"));
+    expect(contentOf(slide())).toMatchObject([
+      { kind: "list", ordered: false },
+    ]);
+    expect(pressed()).toEqual(["Bulleted list"]);
+    // Done ends the edit on the block, and the canvas's own tools are back.
+    await user.click(textTool("text-done"));
+    noTextEditor();
     expect(document.activeElement).toBe(select("b_1"));
-    expect(state.selections).toEqual(["b_1"]);
+    expect(ribbonIcons()).toMatchObject({
+      Text: "text",
+      "Edit block": "edit_block",
+    });
+  });
+
+  it("keeps the ribbon's room as it was while text is edited, until the window changes its size", async () => {
+    const user = userEvent.setup();
+    renderEditor(findings());
+    await drawn();
+    const room = screen
+      .getByTestId("ribbon-slot")
+      .closest<HTMLElement>(".rb-ribbon-room") as HTMLElement;
+    expect(room.style.blockSize).toBe("");
+    let editor = await openText(user, "b_1");
+    expect(room.style.blockSize).toBe("38px");
+    // The room it had before the edit, not what the text's tools need.
+    region.ribbon = 70;
+    putText(editor, "x");
+    expect(room.style.blockSize).toBe("38px");
+    fireEvent(window, new Event("resize"));
+    expect(room.style.blockSize).toBe("");
+    fireEvent.keyDown(editor, { key: "Escape" });
+    region.ribbon = 38;
+    editor = await openText(user, "b_1");
+    fireEvent.keyDown(editor, { key: "Escape" });
+    expect(room.style.blockSize).toBe("");
+  });
+
+  it("sets a numbered list's start with Enter in its field and leaves it as it was otherwise", async () => {
+    const user = userEvent.setup();
+    const { slide } = renderEditor(findings());
+    await drawn();
+    const editor = await openText(user, "b_1");
+    expect(screen.queryByTestId(reportBuilderTestId("text-start"))).toBeNull();
+    await user.click(textTool("text-numbers"));
+    const markers = () => {
+      const [list] = contentOf(slide()) ?? [];
+      return list?.kind === "list" && list.items.map((item) => item.marker);
+    };
+    expect(markers()).toEqual(["1."]);
+    const field = screen.getByRole("textbox", { name: "Start at" });
+    expect(field).toBe(textTool("text-start"));
+    expect((field as HTMLInputElement).value).toBe("1");
+    // The field takes focus and the edit goes on; it holds digits only.
+    await user.click(field);
+    await user.clear(field);
+    await user.type(field, "1x2");
+    expect((field as HTMLInputElement).value).toBe("12");
+    expect(markers()).toEqual(["1."]);
+    await user.keyboard("{Enter}");
+    expect(markers()).toEqual(["12."]);
+    expect(inText(editor)).toBe(true);
+    await user.click(field);
+    await user.type(field, "3");
+    await user.keyboard("{Escape}");
+    expect(markers()).toEqual(["12."]);
+    expect((field as HTMLInputElement).value).toBe("12");
+    expect(inText(editor)).toBe(true);
+    await user.click(field);
+    await user.clear(field);
+    await user.keyboard("{Enter}");
+    expect(markers()).toEqual(["12."]);
+    expect(inText(editor)).toBe(true);
+  });
+
+  it("ends a text edit when focus leaves the text and its tools, and only then", async () => {
+    const user = userEvent.setup();
+    const { state } = renderEditor(findings());
+    await drawn();
+    const editor = await openText(user, "b_1");
+    // Shift+Tab goes to the tools, where Escape goes back to the text.
+    fireEvent.keyDown(editor, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(textTool("text-bold"));
+    await user.tab();
+    expect(document.activeElement).toBe(textTool("text-italic"));
+    await user.keyboard("{Escape}");
+    expect(inText(editor)).toBe(true);
+    // A window that loses focus keeps the edit: focus comes back to the text.
+    fireEvent.blur(editor, { relatedTarget: null });
+    expect(await textEditor()).toBe(editor);
+    // Another text block opens its own.
+    await user.click(select("b_2"));
+    const second = await textEditor();
+    expect(second).not.toBe(editor);
+    expect(second.textContent).toBe("Second");
+    expect(inText(second)).toBe(true);
+    expect(state.selections).toEqual(["b_1", "b_2"]);
+    await user.click(screen.getByTestId(reportBuilderTestId("notes")));
+    noTextEditor();
+    expect(document.activeElement).toBe(
+      screen.getByTestId(reportBuilderTestId("notes")),
+    );
+    expect(state.changes).toBe(0);
+  });
+
+  it("keeps the text it had when the deck refuses a change, and says why", async () => {
+    const user = userEvent.setup();
+    const { slide } = renderEditor(findings());
+    await drawn();
+    const editor = await openText(user, "b_1");
+    const most = "A text block holds at most 5,000 characters.";
+    for (const words of [
+      "x".repeat(deckLimits.textCharacters - 4),
+      "x".repeat(deckLimits.textCharacters + 1),
+    ]) {
+      putText(editor, words);
+      expect(screen.getByText(most)).toBeDefined();
+      expect(editor.textContent).toBe("First");
+      expect(contentOf(slide())).toEqual(plainContent("First"));
+      putText(editor, "");
+    }
+    putText(editor, "!");
+    expect(screen.queryByText(most)).toBeNull();
+    expect(contentOf(slide())).toEqual(plainContent("First!"));
   });
 
   it("marks an x typed at the end of the in-place text editor as AC-693's accepted input, and no other input", async () => {
     const user = userEvent.setup();
     renderEditor(findings());
     await drawn();
-    await user.click(select("b_1"));
-    const editor = screen.getByTestId(
-      reportBuilderTestId("canvas-text-editor"),
-    ) as HTMLTextAreaElement;
+    const editor = await openText(user, "b_1");
     const mark = cartularyReportBuilderTypingContract.start_mark;
     const marks = () => performance.getEntriesByName(mark, "mark").length;
+    const input = (data: string, init: InputEventInit = {}) =>
+      fireEvent(
+        editor,
+        new InputEvent("input", {
+          bubbles: true,
+          data,
+          inputType: "insertText",
+          ...init,
+        }),
+      );
     performance.clearMarks(mark);
-    await user.type(editor, "x");
-    expect(editor.value).toBe("Firstx");
+    input("x");
     expect(marks()).toBe(1);
-    await user.type(editor, "y");
+    input("y");
+    input("x", { inputType: "insertFromPaste" });
+    input("x", { isComposing: true });
     expect(marks()).toBe(1);
-    // An x typed anywhere but the end is not the predicate's input.
-    await user.type(editor, "x", {
-      initialSelectionStart: 0,
-      initialSelectionEnd: 0,
-    });
-    expect(editor.value).toBe("xFirstxy");
+    // An x typed anywhere but at a caret at the end is not the predicate's
+    // input.
+    fireEvent.keyDown(editor, { key: "a", ctrlKey: true });
+    input("x");
     expect(marks()).toBe(1);
     performance.clearMarks(mark);
   });
@@ -676,7 +990,7 @@ describe("slide canvas", () => {
     expect(select("b_3").getAttribute("aria-pressed")).toBe("true");
     // A diagram is edited in the drawer, not in place: choosing it again
     // opens its controls there.
-    expect(screen.queryByRole("textbox", { name: "Text" })).toBeNull();
+    noTextEditor();
     expect(state.edits).toBe(0);
     await user.click(select("b_3"));
     expect(state.edits).toBe(1);
@@ -1032,9 +1346,9 @@ describe("slide canvas", () => {
     const typed = slide().rows[0]?.columns[1]?.blocks[2];
     expect(typed).toMatchObject({ kind: "text", text: { content: [] } });
     expect(state.selections.at(-1)).toBe(typed?.block_id);
-    const editor = screen.getByRole("textbox", { name: "Text" });
-    expect(document.activeElement).toBe(editor);
-    await user.type(editor, "New");
+    const editor = await textEditor();
+    expect(inText(editor)).toBe(true);
+    putText(editor, "New");
     expect(slide().rows[0]?.columns[1]?.blocks[2]).toMatchObject({
       text: {
         content: [
@@ -1042,6 +1356,7 @@ describe("slide canvas", () => {
         ],
       },
     });
+    fireEvent.keyDown(editor, { key: "Escape" });
     await user.click(
       screen.getByTestId(reportBuilderTestId("block-add-image")),
     );
@@ -1104,10 +1419,9 @@ describe("slide canvas", () => {
     expect(later()?.classList.contains("hidden")).toBe(true);
     await user.click(select("b_2"));
     expect(state.selections).toEqual(["b_2"]);
-    expect(
-      (screen.getByRole("textbox", { name: "Text" }) as HTMLInputElement).value,
-    ).toBe("Later");
-    await user.keyboard("{Escape}");
+    const editor = await textEditor();
+    expect(editor.textContent).toBe("Later");
+    fireEvent.keyDown(editor, { key: "Escape" });
     await user.click(screen.getByTestId(reportBuilderTestId("step-next")));
     await user.click(screen.getByTestId(reportBuilderTestId("step-next")));
     expect(state.steps).toEqual([2, 3]);

@@ -10,8 +10,10 @@ import {
   expectSaveState,
   openDeck,
   openReportBuilder,
+  openText,
   selectSlide,
   slideOnCanvas,
+  textTool,
 } from "./support/reportBuilder/builder";
 import { codeDeck, codeSlides } from "./support/reportBuilder/codeDeck";
 import {
@@ -19,7 +21,21 @@ import {
   type CorpusWorker,
   corpusFixture,
 } from "./support/reportBuilder/corpus";
-import { seedDeck } from "./support/reportBuilder/decks";
+import {
+  badge,
+  bold,
+  bullets,
+  code,
+  deckSchemaId,
+  numbers,
+  oneRowSlide,
+  paragraph,
+  plain,
+  seedDeck,
+  strip,
+  swatch,
+  textBlock,
+} from "./support/reportBuilder/decks";
 import { copyAndDim } from "./support/reportBuilder/dimCopy";
 import { draftMap, seedMap } from "./support/reportBuilder/draftMap";
 import { expectations } from "./support/reportBuilder/expectations";
@@ -176,4 +192,58 @@ test("Capture a code block in each language on the canvas", async ({
         : "report-builder-code-records",
     );
   }
+});
+
+// The editor on the slide, drawn as the slide draws the text, with the most
+// tools one place in the text has: the caret is in a badge in a numbered
+// list. The functional rows measure that no character moves.
+test("Capture text with its tools while it is edited on the canvas", async ({
+  page,
+  corpus,
+}) => {
+  const { incidentId } = await seedIncident(page, corpus, "story", {});
+  const deck = await seedDeck(page, incidentId, {
+    title: "Next steps",
+    document: {
+      schema_id: deckSchemaId,
+      slides: [
+        oneRowSlide("s_steps", "The account is contained", [
+          {
+            width: 7,
+            blocks: [
+              textBlock(
+                "b_steps",
+                strip("Contained", "navy"),
+                paragraph([
+                  plain("The attacker signed in to "),
+                  bold("one mailbox"),
+                  plain(" and ran "),
+                  code("New-InboxRule"),
+                  plain("."),
+                ]),
+                bullets("Password reset", [
+                  swatch("Host", "blue"),
+                  plain(" isolated"),
+                ]),
+                numbers(3, "Review the consent log", [
+                  plain("Remove the grant "),
+                  badge("Today", "red"),
+                ]),
+              ),
+            ],
+          },
+          { width: 5, blocks: [textBlock("b_owner", "Owner: identity team")] },
+        ]),
+      ],
+    },
+  });
+  await enterBuilder(page, incidentId, deck);
+  await ready(page);
+  await openText(page, "b_steps");
+  await page.keyboard.press("ArrowLeft");
+  for (const tool of ["text-numbers", "text-badge"] as const)
+    await expect(textTool(page, tool)).toHaveAttribute("aria-pressed", "true");
+  await expect(textTool(page, "text-color")).toBeVisible();
+  await expect(textTool(page, "text-start")).toHaveValue("3");
+  await assertViewportVisualRegression(page, "report-builder-text-edit");
 });

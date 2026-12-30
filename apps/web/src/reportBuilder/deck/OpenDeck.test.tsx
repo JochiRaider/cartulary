@@ -45,14 +45,16 @@ import {
   diagram,
   image,
   incidentId,
+  paragraph,
   resource,
   slide,
+  styled,
   text,
-  typedOf,
+  wordsOf,
 } from "../model/deckModelTestSupport";
 import { OpenDecks } from "../model/openDecks";
 import { recoveryKey, writeRecovery } from "../model/recovery";
-import { readTyped } from "../model/slideText";
+import { plainContent } from "../model/slideText";
 import { OpenDeck } from "./OpenDeck";
 
 // The other regions render nothing until their owners finish; these stand-ins
@@ -1493,6 +1495,13 @@ describe("open deck drawer", () => {
   });
 });
 
+const copied = [
+  paragraph(
+    styled("bold", "2026-11-02 08:14"),
+    styled("plain", " Password sprayed"),
+  ),
+];
+
 describe("open deck Incident panel", () => {
   const eventId = "60000000-0000-4000-8000-0000000000e1";
   const hostId = "60000000-0000-4000-8000-0000000000e2";
@@ -1578,10 +1587,7 @@ describe("open deck Incident panel", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     const blocks = added();
-    expect(blocks.map(typedOf)).toEqual([
-      "",
-      "**2026-11-02 08:14** Password sprayed",
-    ]);
+    expect(blocks.map((block) => block.text?.content)).toEqual([[], copied]);
     expect(blocks[1]?.sources).toEqual([
       {
         record_id: eventId,
@@ -1647,10 +1653,10 @@ describe("open deck Incident panel", () => {
       fireEvent.click(choices[0] as HTMLElement);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(added().map(typedOf)).toEqual([
-      "",
-      "**2026-11-02 08:14** Password sprayed",
-      "",
+    expect(added().map((block) => block.text?.content)).toEqual([
+      [],
+      copied,
+      [],
     ]);
 
     act(() =>
@@ -1776,9 +1782,20 @@ describe("open deck Incident panel", () => {
     expect(chart?.blocks[0]?.diagram?.mermaid).toBe(
       'flowchart LR\n  n1("WS-114")\n  n2("j.doe")\n  n3(("1"))\n  n3 e1@--- n1\n  n2 e2@---|"2"| n1\n',
     );
-    expect(typedOf(key?.blocks[0])).toBe(
-      "1. **2026-11-02 08:14** Password sprayed\n2. **2026-11-02 08:14** Logon to WS-114",
-    );
+    const item = (marker: string, words: string) => ({
+      marker,
+      content: [styled("bold", "2026-11-02 08:14"), styled("plain", words)],
+    });
+    expect(key?.blocks[0]?.text?.content).toEqual([
+      {
+        kind: "list",
+        ordered: true,
+        items: [
+          item("1.", " Password sprayed"),
+          item("2.", " Logon to WS-114"),
+        ],
+      },
+    ]);
     // Two events, two ends and one circle, two lines.
     expect(context.announce).toHaveBeenLastCalledWith(
       "Map drafted: 2 events, 3 boxes, 2 lines. 1 of the selected events is no longer in the incident and is left out.",
@@ -2134,7 +2151,7 @@ describe("open deck change checks", () => {
         ]),
         slide("s_c", [
           {
-            ...text("b_c", "**Scope**"),
+            ...text("b_c", [paragraph(styled("bold", "Scope"))]),
             sources: [await source(noteId, "note.title", "Scope")],
           },
         ]),
@@ -2193,18 +2210,18 @@ describe("open deck change checks", () => {
       });
 
     // Nothing changed until a choice; Update puts the host's name now.
-    expect(typedOf(editor().slide.rows[0]?.columns[0]?.blocks[0])).toBe(
+    expect(wordsOf(editor().slide.rows[0]?.columns[0]?.blocks[0])).toBe(
       "WS-114",
     );
     await choose("b_a", hostId, "update");
     expect(editor().slide.rows[0]?.columns[0]?.blocks[0]).toMatchObject({
-      text: { content: readTyped("WS-115") },
+      text: { content: plainContent("WS-115") },
       sources: [await source(hostId, "host.display_name", "WS-115")],
     });
     expect(announce).toHaveBeenLastCalledWith("Updated", "polite");
     expect(marker("s_a")).toBeNull();
     fireEvent.click(screen.getByTestId(testId("undo")));
-    expect(typedOf(editor().slide.rows[0]?.columns[0]?.blocks[0])).toBe(
+    expect(wordsOf(editor().slide.rows[0]?.columns[0]?.blocks[0])).toBe(
       "WS-114",
     );
     expect(marker("s_a")).not.toBeNull();
@@ -2229,7 +2246,7 @@ describe("open deck change checks", () => {
       await Promise.resolve();
     });
     await vi.waitFor(() => expect(blockDrawer().changes).toEqual([]));
-    expect(typedOf(editor().slide.rows[0]?.columns[0]?.blocks[0])).toBe(
+    expect(wordsOf(editor().slide.rows[0]?.columns[0]?.blocks[0])).toBe(
       "WS-115",
     );
     expect(announce).toHaveBeenLastCalledWith("Updated", "polite");
@@ -2249,7 +2266,7 @@ describe("open deck change checks", () => {
     });
     select("s_c");
     expect(editor().slide.rows[0]?.columns[0]?.blocks[0]).toMatchObject({
-      text: { content: readTyped("**Scope**") },
+      text: { content: [paragraph(styled("bold", "Scope"))] },
       sources: [],
     });
     expect(changedAnnouncements()).toHaveLength(1);

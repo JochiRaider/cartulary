@@ -95,7 +95,9 @@ export interface SlideViewReport {
 }
 
 export interface SlideViewController {
-  show(slide: Slide, step: number): void;
+  /** Shows the slide at a step. `covered` is the text block whose drawing an
+   * editor covers: it keeps its room and is not visible. */
+  show(slide: Slide, step: number, covered?: string | null): void;
   dispose(): void;
 }
 
@@ -276,7 +278,11 @@ export function createSlideViewController(
 
   const diagrams = new Map<string, DiagramEntry>();
   const images = new Map<string, ImageEntry>();
-  let current: { slide: Slide; step: number } | null = null;
+  let current: {
+    slide: Slide;
+    step: number;
+    covered: string | null;
+  } | null = null;
   let drawn: DrawnSlide | null = null;
   // The picture each image block drew last, and the last of its pictures
   // that could be copied, which a pending cover copies. They differ while
@@ -442,7 +448,7 @@ export function createSlideViewController(
     // with another font; if they fail, the slide is drawn and the failure
     // reported.
     if (!current || fonts === "loading") return report(new Map());
-    const { slide, step } = current;
+    const { slide, step, covered } = current;
     const pendingImages = new Map<string, HTMLCanvasElement>();
     for (const [id, entry] of images) {
       const last = drawnPictures.get(id);
@@ -486,6 +492,8 @@ export function createSlideViewController(
     });
     drawnPictures.clear();
     for (const { block, element } of blocks) {
+      if (block.block_id === covered && element instanceof HTMLElement)
+        element.style.visibility = "hidden";
       const image = images.get(block.block_id)?.image;
       const frame = element.querySelector(".frame");
       if (block.kind === "image" && image?.kind === "withheld" && frame)
@@ -628,9 +636,9 @@ export function createSlideViewController(
   );
 
   return {
-    show(slide, step) {
+    show(slide, step, covered = null) {
       if (disposed) return;
-      current = { slide, step };
+      current = { slide, step, covered };
       const blocks = deckBlocks(slide);
       const ids = new Set(blocks.map((block) => block.block_id));
       // State is kept for the blocks of the slide on show.

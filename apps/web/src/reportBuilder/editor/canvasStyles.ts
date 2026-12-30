@@ -31,6 +31,12 @@ ${root} .rb-canvas-stage {
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: clip;
+}
+
+/* The canvas shows the whole slide and never scrolls, but to follow the caret
+   in text that runs past the slide's end. */
+${root} .rb-canvas-stage[data-editing-text] {
   overflow: hidden;
 }
 
@@ -55,7 +61,6 @@ ${root} .rb-canvas-column,
 ${root} .rb-canvas-block,
 ${root} .rb-canvas-title,
 ${root} .rb-canvas-title-input,
-${root} .rb-canvas-text-editor,
 ${root} .rb-canvas-boundary,
 ${root} .rb-canvas-crop,
 ${root} .rb-canvas-crop-handle,
@@ -108,8 +113,7 @@ ${root} .rb-canvas-title-placeholder {
   line-height: ${cssToken("--ct-typography-metadata-lineHeight")};
 }
 
-${root} .rb-canvas-title-input,
-${root} .rb-canvas-text-editor {
+${root} .rb-canvas-title-input {
   z-index: 2;
 }
 
@@ -347,13 +351,26 @@ ${root} .rb-canvas-title-input {
   min-block-size: 32px;
 }
 
+/* The text in edit is drawn as the slide draws it, at the slide's own size
+   and scaled with it. Its block, which is selected, wears the ring, over the
+   editor as over the slide. */
+${root} .rb-canvas-block[data-editing] > .rb-canvas-block-select {
+  z-index: 3;
+  pointer-events: none;
+}
+
+${root} .rb-canvas-text-layer {
+  display: contents;
+}
+
 ${root} .rb-canvas-text-editor {
-  inset-inline: 0;
-  inset-block-start: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  min-block-size: 96px;
-  resize: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  inline-size: 0;
+  block-size: 0;
+  transform-origin: 0 0;
 }
 
 ${root} .rb-canvas-boundary {

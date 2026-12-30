@@ -20,6 +20,8 @@ import { createIncident } from "./support/incidents/fixtures";
 import {
   expectSaveState,
   openReportBuilder,
+  textEditor,
+  textTool,
 } from "./support/reportBuilder/builder";
 import {
   deckSchemaId,
@@ -137,7 +139,7 @@ const reflows = (page: Page) =>
 // Design §13.2 and §14: every builder action has a keyboard path, focus
 // returns where it came from, changes of place are announced, and the
 // builder's controls are named and meet the contrast rows.
-test("a11y.report-builder.row-01 Verify the report builder's named controls, keyboard paths for slide order, block moves, column widths and crop, focus return from the create dialog, the drawer and presenting, announcements, contrast, and reflow at 200% zoom.", async ({
+test("a11y.report-builder.row-01 Verify the report builder's named controls, keyboard paths for slide order, block moves, column widths, text editing and crop, focus return from the create dialog, the drawer and presenting, announcements, contrast, and reflow at 200% zoom.", async ({
   testActorPage: page,
 }) => {
   test.setTimeout(240_000);
@@ -447,8 +449,81 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
   await expect(drawer).toHaveCount(0);
   await expect(controls).toBeFocused();
 
-  // The crop: the drawer's fields are its keyboard path.
+  // Text is edited on the slide from the keyboard (Design §13.2): Enter on
+  // its block opens it, the ribbon shows its tools, Shift+Tab goes to them
+  // and each gives focus back to the text, and the block keeps the ring.
   await press(page.getByTestId(reportBuilderSlideTestId("first", "select")));
+  const textBlockSelect = page.getByTestId(
+    reportBuilderBlockTestId("first_text", "select"),
+  );
+  await press(textBlockSelect);
+  const text = textEditor(page);
+  await expect(text).toBeFocused();
+  await expect(text).toHaveAccessibleDescription(
+    "Shift and Tab go to the text tools. Escape ends the edit.",
+  );
+  await expect
+    .poll(() =>
+      textBlockSelect.evaluate(
+        (element) => getComputedStyle(element).outlineStyle,
+      ),
+    )
+    .toBe("solid");
+  await expectAllInteractiveControlsNamed(page);
+  expect(await expectRibbonIsOneFamily(page)).toEqual(
+    expect.arrayContaining([
+      "Bold",
+      "Italic",
+      "Code",
+      "Bulleted list",
+      "Numbered list",
+      "Code block",
+      "Strip",
+      "Badge",
+      "Swatch",
+      "Done",
+    ]),
+  );
+  await page.keyboard.press("Shift+Tab");
+  const boldTool = textTool(page, "text-bold");
+  await expect(boldTool).toBeFocused();
+  await expectVisibleFocus(boldTool);
+  await page.keyboard.press("Escape");
+  await expect(text).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(text).toBeFocused();
+  await expect(boldTool).toHaveAttribute("aria-pressed", "true");
+  await expect(text.locator("strong")).toHaveText("Two accounts");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(boldTool).toHaveAttribute("aria-pressed", "false");
+  // The tools wrap inside the ribbon at the narrowest supported width.
+  await textTool(page, "text-numbers").click();
+  await expect(textTool(page, "text-start")).toHaveAccessibleName("Start at");
+  await withPresentation(
+    page,
+    { viewport: { width: 768, height: 640 } },
+    async () => {
+      await expect(text).toBeFocused();
+      expect(await controlsOutside(page.getByTestId(id("ribbon")))).toEqual([]);
+      expect(await reflows(page)).toBe(true);
+    },
+  );
+  await page.keyboard.press("ControlOrMeta+z");
+  // Tab leaves the text for the slide's next control and changes nothing.
+  await page.keyboard.press("Tab");
+  await expect(text).toHaveCount(0);
+  await expect(
+    page.getByTestId(reportBuilderBlockTestId("first_image", "select")),
+  ).toBeFocused();
+  await press(textBlockSelect);
+  await expect(text).toHaveText("Two accounts");
+  await page.keyboard.press("Escape");
+  await expect(text).toHaveCount(0);
+  await expect(textBlockSelect).toBeFocused();
+
+  // The crop: the drawer's fields are its keyboard path.
   await press(
     page.getByTestId(reportBuilderBlockTestId("first_image", "select")),
   );

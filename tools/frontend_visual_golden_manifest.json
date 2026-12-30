@@ -863,6 +863,10 @@
       "sha256": "168fe8cead84bd6c0aa15531ab821157f3643ab60584e1753d67ef1cb5b91cbc"
     },
     {
+      "path": "apps/web/e2e/visual-goldens/report-builder-text-edit-linux.png",
+      "sha256": "cf82a2180c2109fc067814625086c3736260911a21ab6be6beeb2cde48edd118"
+    },
+    {
       "path": "apps/web/e2e/visual-goldens/timeline-grid-active-edit-cell-linux.png",
       "sha256": "bc06bd02b9e9925c3b9e39901a1055a0c43dc0a8536abd7c400e9f8762f82141"
     },

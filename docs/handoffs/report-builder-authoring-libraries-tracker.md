@@ -73,7 +73,8 @@ tools (F-112 to F-114, D-89, K-74). A prototype
 of the editor in scratch space, 2026-12-29, drew every tried text where
 the slide kit draws it, and AL-7b's sentence was redrafted for the
 lines a document cannot hold (F-115 to F-118, D-90, D-91; K-73 is
-closed). WS-10 waits on nothing and is the next build.
+closed). WS-10 built the editor on 2026-12-29 in the worktree (F-119 to
+F-122, D-93 to D-97); it is not on `main` (section 8.3, step 5).
 Q-13, which WS-15
 raised, was answered on
 2026-12-28: the server labels every file of the web build with its
@@ -2437,6 +2438,41 @@ gap.
   - The library takes back a caret that jumps to the start of the text
     within 200 ms of focus, so a browser row that presses Home at once
     sees no effect.
+- **F-119. What else the caret needs, found while WS-10 was built.**
+  Class: run in Chromium, 2026-12-29. Chromium puts no caret before a
+  list's first marker and holds no selection that starts there, so
+  Ctrl+Home and Ctrl+A in a list missed its first characters. The
+  editor sets both itself.
+- **F-120. Composed text went wrong in two more places.** Class: run in
+  Chromium through its debugging interface, 2026-12-29.
+  - The library reads a caret that a key moved only a moment after the
+    key. A composition that started within that moment put its text
+    where the caret had been, for example between an emoji and its
+    hidden selector. The editor now reads the browser's caret when a
+    composition starts.
+  - While text is composed the library reads the changed run back from
+    the page. The marks for bold, italic and code had no rule to be
+    read by. Composing after an emoji in bold left the placeholder
+    character of F-118 in the stored text, and composing between two
+    bold emoji stored text twice. Each run now carries an attribute it
+    is read back by, and nothing pasted or dropped is read that way.
+  - 32 places are composed into at three speeds and with no pause, and
+    each gives the same, right text.
+- **F-121. Typing in a long block stays within a third of the budget.**
+  Class: run in scratch, 2026-12-29, on the real builder in the pinned
+  Chromium at 1920 by 1080, from the key to the second painted frame,
+  30 keys a case. The largest time at the 95th percentile is 29.8 ms,
+  against 100 ms in AC-693. The cases are code blocks of 4,900
+  characters in four languages, with the caret in the code and after
+  it, one paragraph of 4,900 characters, 490 lines, 200 list items and
+  200 paragraphs. A short paragraph takes 29.7 ms. This is a probe and
+  not a row (K-72).
+- **F-122. A click on a text block opens its edit, so the block's tools
+  left the ribbon.** Class: found by a visual row, 2026-12-29. The row
+  clicks a text block and presses Dim. With the text tools alone in the
+  ribbon there was no Dim to press. Section 13.2 of Design asks for the
+  text tools while text is edited and for Step and Dim on the selected
+  block, and the drawing editor already shows both kinds (D-94).
 
 ## 5. Gap register
 
@@ -3578,6 +3614,12 @@ Follows G-8.**
   the kit's lines without characters are repaired first, as this
   workstream's first part (F-117, D-91); and the caret, composed text
   and side by side runs need handling of the builder's own (F-118).
+- Built 2026-12-29 in the worktree (section 12; F-119 to F-122, D-93 to
+  D-97). Sizes, raw and gzipped, from the build of the last measurement
+  run: the builder's chunk is 298,766 and 89,753 bytes, against 315,401
+  and 94,719 in a build of `main` of the same day, because the typed
+  forms and the text box left it. The editor and its library are a
+  chunk of their own of 231,533 and 71,698.
 
 **G-11. The renderer's PDF library (F-12). Declined 2026-12-27 (Q-6).**
 
@@ -4894,6 +4936,42 @@ changes it.
   put to the maintainer, not taken. `prosemirror-schema-list` and
   `prosemirror-inputrules` are not authorized, and `prosemirror-tables`
   stays a question of its own (section 8.3, step 7).
+- **D-93.** Keys in slide text, 2026-12-29. AL-7 sets none (D-89), the
+  maintainer was asked and named none, so WS-10 follows the keys the
+  builder has. Enter starts a paragraph, an item, a segment or a line
+  of code; Shift+Enter a line of the same paragraph; Ctrl/Cmd+Enter
+  goes on below a code block. Tab inserts nothing and leaves the text,
+  as in the diagram text field. Shift+Tab goes to the text tools and
+  keeps the edit. Escape ends the edit, or returns from the tools to
+  the text. Ctrl/Cmd+Z, Shift+Z and Y are the text's own undo while it
+  is edited; after the edit they are the deck's. Ctrl/Cmd+B and I are
+  bold and italic. No other form has a chord.
+- **D-94.** The ribbon while text is edited holds the nine text tools,
+  the menus of the caret's place, the block's Step and Dim, the changed
+  records' menu where there is one, and `Done`, which ends the edit as
+  in the drawing editor. The Block, Column and Row menus and the
+  insert tools come back when the edit ends; Escape leaves the block
+  selected. Numbered list has an icon of its own, because Step has the
+  one it first shared.
+- **D-95.** The ribbon keeps the room it had when the edit started. A
+  second row of tools, which the caret can bring and take away, lies
+  over the top 28 px of the region below in a window 1440 px wide. At
+  1440 by 900 that is the slide's top margin, and its title stays
+  clear; at 1920 by 1080 one row holds the tools. The other choice was
+  a slide that moves when an edit starts, which section 13.2 of Design
+  forbids.
+- **D-96.** Six of the seven authorized packages are used.
+  `prosemirror-commands` is not needed: its commands do not know the
+  forms of a slide, and the builder has its own. The lockfile gains
+  `orderedmap` and `rope-sequence` with the six.
+- **D-97.** The editor and its library are a chunk of their own whose
+  load starts with the builder's and beside it, as D-31 settled for the
+  diagram text field. Section 8.3, K-15 and the question of Q-16 said
+  it would load when a text block is first edited. The reason against
+  that is D-31's: the application has no answer for a chunk that fails
+  to load (F-48), and a lost connection must not keep text from being
+  edited. D-31 left the choice to this workstream. It is one line to
+  change, and the maintainer is told of it.
 
 ## 7. Specification units
 
@@ -7902,7 +7980,7 @@ disagree, the entry is right and this section is corrected.
 | 2 | Done 2026-12-29: K-73, a prototype of the in-place editor beside the slide kit's drawing, in scratch space (F-115 to F-118). | Nothing | Given on 2026-12-29 |
 | 3 | Done 2026-12-29: Q-16, ProseMirror is authorized as a dependency of the web client (D-92). | Nothing | Given on 2026-12-29 |
 | 4 | Done 2026-12-29: WS-S: AL-7 is adopted in all three parts, and its text is committed on `main` with this tracker (section 7.18). | Nothing | Given on 2026-12-29 |
-| 5 | WS-10, visual text editing (G-10). | Nothing since steps 3 and 4 | To start, to commit and to merge |
+| 5 | WS-10, visual text editing (G-10). Built in the worktree on 2026-12-29 and committed on its branch; not on `main`. | Nothing since steps 3 and 4 | Given to start, on 2026-12-29; and to commit; still to merge |
 | 6 | WS-S: draft AL-9, the table (G-13). | AL-7 adopted: the table builds on its commands and changes its paste rule | None for a draft |
 | 7 | Authorize `prosemirror-tables`, and adopt AL-9. | Step 6 | Both answers |
 | 8 | WS-13, tables in slide text (G-13). | Steps 5 and 7 | To start, to commit and to merge |
@@ -7950,6 +8028,12 @@ does not say what Tab and Ctrl/Cmd+Z do in the text (D-89). The
 maintainer may want those settled before WS-10.
 
 #### Step 5, WS-10
+
+Built on 2026-12-29 on the branch
+`rb-authoring-ws10-visual-text-editing` in the worktree. The last entry
+of section 12 has what was built, its proofs and what is not verified;
+F-119 to F-122 and D-93 to D-97 its findings and choices. What follows
+is the brief it was built from.
 
 Read first: G-10; F-10, F-11 and F-112 to F-118; D-90 and D-91; K-1,
 K-2, K-15, K-60, K-72, K-74 and K-75; section 9; the adopted text of AL-7; and the other
@@ -8201,7 +8285,7 @@ by AL-7.
 | K-12. The Sankey draws only with gradients. | It needs an SVG allowance or is left out. | WS-0 item 12 found three link colors that draw without one; the profile sets one. |
 | K-13. The table is adopted after the tree. | The document contract changes twice. | Happened. AL-5 was adopted on 2026-12-28 without AL-9, and the maintainer chose the order code, editor, tables (Q-4, D-79). The deck document changed with the tree (AL-5) and with a code block's language (AL-6), and changes again with the table. Each change is a cutover without a conversion while no deck exists outside tests (Q-2). Section 8.3, step 6, has what AL-9 asks again. Open until AL-9 is adopted. |
 | K-14. A notice tool does not fit the build. | The plugin fails under Rolldown, a tool needs the network, or the plugin's eight dependencies are more than the build should take for one file. | WS-0 item 13: `go-licenses` meets D-14's rule once pinned. The plugin cannot for the diagram frame (F-17), so a script serves the browser half. |
-| K-15. The builder's chunk triples. | The three libraries are 258 KB gzipped beside a 121 KB chunk, so the builder opens more slowly for every deck. | Settled for WS-7 (D-31): the diagram text field and its library are a chunk of their own that loads beside the builder's, and the builder's own load grew by 1,958 bytes gzipped (G-7's sizes). Still recommended for the other two: the visual editor loads when a text block is first edited and the highlighter when a deck first draws a code block with a language. WS-9 and WS-10 record their chunks' sizes against WS-0 item 2. |
+| K-15. The builder's chunk triples. | The three libraries are 258 KB gzipped beside a 121 KB chunk, so the builder opens more slowly for every deck. | Settled for WS-7 (D-31): the diagram text field and its library are a chunk of their own that loads beside the builder's, and the builder's own load grew by 1,958 bytes gzipped (G-7's sizes). Still recommended for the other two: the visual editor loads when a text block is first edited and the highlighter when a deck first draws a code block with a language. WS-9 needed no library (D-81). WS-10 loads its editor beside the builder instead (D-97), and section 12 has the sizes. |
 | K-16. The release license report names no npm package (F-16). | G-4 has nothing to compare the browser half with, and a release reviewer reads an inventory without any npm package. | WS-4 compares with the lockfile and each package's own license field. The producer's repair is harness work outside this plan and waits on the maintainer. |
 | K-17. Characters outside the deck fonts still differ. | After G-3 the canvas can show a symbol that the PDF prints as a box: twelve of the symbols tried, and any other character no deck font holds. | Planned in WS-3 since Q-10 was answered on 2026-12-27: a closing face draws the box on the canvas too (F-56, G-3). Closed 2026-12-27 by WS-3: a character no deck font holds is drawn from the closing face on the builder page, in a flowchart label drawn by the frame, and in the PDF (G-3's result). |
 | K-18. The visual rows cannot see a diagram's colors change. | WS-1 changed eight builder captures and every visual row still passed, so the committed goldens show the old colors, and a later color regression would pass too. | The slide kit drawing test holds the exact colors. The next change that fails those captures' comparison refreshes them, and its reviewer should expect the grey boxes. WS-2 was that change: on 2026-12-26 its refresh replaced all eight on its branch, and `main` keeps the old ones until that branch is merged. The rule stays for later color changes. |
@@ -8258,10 +8342,10 @@ by AL-7.
 | K-69. A report builder unit test waits one timer tick for a digest (F-104). | The Incident panel's insertion case in `deck/OpenDeck.test.tsx`: when the digest ends after the timer, the row fails with one block where two are expected. It failed once in 150 rows on 2026-12-28, beside two other sessions' runs, and passes alone. A failure of this row in `make check` or `make ci` may be this and not the change under test. | Open: the case should wait for the block and not for a tick, at lines 1578 and 1648. Not changed: a test edit was not among the steps, and the race is read, not forced. |
 | K-70. A hostile line of code holds the builder or an export (F-107). | Under the library's shell grammar one line of 5,000 `<` takes 23.6 s to color, and the 4 MiB document bound leaves room for about 800 such lines in one deck. It can arise only once WS-9 is built, and only with a tokenizer whose work is not bounded by the text's length. | AL-6a's last sentence forbids it. Q-15 decided on 2026-12-29 how that is met: the slide kit's own readers (D-81). A reader can still be written badly, as the prototype's first form of one pattern was (F-109), so WS-9 proves each with the cases of `RC-FIX-130`. Closed 2026-12-29 for the seven languages: the proportion tests hold at the text bound for one character and for one pair repeated, in every language (D-85), and a planted reader that searches the whole text at each token fails them. A language added later needs the same tests. |
 | K-71. A text the slide kit draws on a fill fails the contrast sentence of AL-6b. | A finding against a diagram's text, after the fact. Design §13.2 now measures a slide text color against the fill under the text. Checked before adoption: the theme's four inks on the code background, white on the four badge fills, and the pairs the kit's two test files hold. Not checked: every text of every diagram type against the fill under it (F-108). | WS-9 measured the six inks and the plain text color on the code background (D-83), and its drawing row keeps each at 4.5:1 or more. The diagram texts need a list of their own, which no workstream holds yet. Open. |
-| K-72. Typing beside a long code block slows, and no row shows it. | A later change to the drawing or to the reader slows typing in a long block, and no run says so. AC-693's row types into a short block, and its helper cannot time a text box taller than the slide. The figures of F-111 come from a probe that was removed. | The proportion tests bound the reader and the drawing (D-85). A measurement for a long block needs a helper that times a text box of any height. It belongs with WS-10, which changes how text is edited. Open. |
+| K-72. Typing beside a long code block slows, and no row shows it. | A later change to the drawing or to the reader slows typing in a long block, and no run says so. AC-693's row types into a short block, and its helper cannot time a text box taller than the slide. The figures of F-111 come from a probe that was removed. | The proportion tests bound the reader and the drawing (D-85). A measurement for a long block needs a helper that times a text box of any height. It belongs with WS-10, which changes how text is edited. Since WS-10 a probe on the real builder gives at most 29.8 ms for the longest texts a block can hold, against 100 ms (F-121). There is still no row for it. Open, and small. |
 | K-73. AL-7b's sentence on 1 CSS px is adopted before an editor has been drawn. | A Design requirement that WS-10 cannot meet for one form, and a second unit to change it. | Closed 2026-12-29: a prototype in scratch space drew the cases, and the sentence was redrafted for the one kind that fails (F-116, D-90). |
-| K-74. The typed forms end for everyone when WS-10 is built. | An analyst who types `- ` or `**` gets those characters. The builder's tests that type a form, and the analyst guide's section on typed forms, describe a product that is gone. | WS-10 changes the tests and the guide in its own commit, and the guide says how each form is made. From the adoption of AL-7a until WS-10, `main`'s product keeps the text field and is behind Composition by that unit. Open. |
-| K-75. The editor was tried in one browser and without a real input method. | An analyst who writes with an input method or a dead key gets characters in the wrong place beside a badge, or loses some, and no row shows it. The prototype sent composed text through Chromium's debugging interface (F-118). | WS-10 keeps the ten places of F-118 as cases of a browser row, and someone types into them once with a real input method before it is merged. Open. |
+| K-74. The typed forms end for everyone when WS-10 is built. | An analyst who types `- ` or `**` gets those characters. The builder's tests that type a form, and the analyst guide's section on typed forms, describe a product that is gone. | WS-10 changes the tests and the guide in its own commit, and the guide says how each form is made. From the adoption of AL-7a until WS-10, `main`'s product keeps the text field and is behind Composition by that unit. WS-10 is built in the worktree with both (section 12). It closes when WS-10 is on `main`. |
+| K-75. The editor was tried in one browser and without a real input method. | An analyst who writes with an input method or a dead key gets characters in the wrong place beside a badge, or loses some, and no row shows it. The prototype sent composed text through Chromium's debugging interface (F-118). | WS-10 keeps the ten places of F-118 as cases of a browser row, and someone types into them once with a real input method before it is merged. WS-10's browser row holds the ten places and more, driven through the debugging interface (F-120). No one has typed with a real input method yet. Open until someone has. |
 
 ## 11. Considered and not planned
 
@@ -10732,4 +10816,86 @@ lockfile holds 1.18.0.
   Not done: no source file changed; no package is added; WS-10 is not
   started; nothing is pushed.
   Next, at the maintainer's word: WS-10 (section 8.3, step 5).
+  Checked with `make lint-markdown`.
+- **2026-12-29, WS-10 built in the worktree: visual text editing.** At
+  the maintainer's word ("Do step 5, then stop"). Built on the branch
+  `rb-authoring-ws10-visual-text-editing`, cut at `4d1be5ae1`, and
+  committed there in the commit that holds this record, at the
+  maintainer's word of the same day ("Do step 1, then stop: WS-10:
+  commit visual text editing on its branch in the worktree").
+  What was built.
+  The slide kit: a line, an item or a code line without drawn
+  characters takes a line's room (F-117, D-91).
+  The editor: a click or Enter on a text block opens it where it
+  stands. It is a ProseMirror view with the kit's elements, classes and
+  style sheet, laid over the block while the kit goes on drawing the
+  slide around it. A typed character stays that character. The caret at
+  the edges of a badge and a swatch, hidden selectors, composed text,
+  lists and their numbers are handled by the builder's own code (F-118
+  to F-120). Its keys are D-93.
+  The ribbon: nine text tools, the Language and Color menus, `Start
+  at`, and the block's Step and Dim beside them (D-94, D-95).
+  What went: `readTyped`, `writeTyped` and `setTypedText`, with the
+  text box and its style. The builder's edits set a block's content.
+  Packages: six, at the versions of F-115 (D-96), in a chunk that loads
+  beside the builder's (D-97).
+  Rows: three browser rows, three unit rows and one visual row are new;
+  one unit row, for the typed forms, is gone; six rows changed their
+  titles or their files.
+  Documents: the analyst guide's "Text on a slide" is new and its
+  passages on typed forms are gone (K-74); the READMEs of the editor,
+  the model and the kit.
+  Proofs, on the tree as it stands: no source file changed after them.
+  The owner's rows, `make test-slice OWNER=module.reportcomposition`
+  (run `ws10-owner2`): 121 rows, all passed. The three new browser rows
+  are among them. One opens and leaves each content and finds every
+  character within 1 CSS px, one types marks and forms text by each
+  tool, and one composes text at the places of F-118 and F-120.
+  The planner's selection for the 72 changed paths, `make test-slice
+  AFFECTED=check` (run `ws10-affected-check2`): 919 rows, all passed.
+  Rows that only `ci` runs, chosen by what they read of the change: 71
+  rows of 15 owners, all passed (the runs `ws10-ci-a-*`).
+  AC-693's row, alone on a quiet host (run `ws10-typing-ack2`): passed,
+  25.7 ms at the median and 26.6 ms at the 95th percentile over 100
+  keys. The same row on the tree before the change gave 30.5 and 31.2
+  (run `ws10-typing-base1`). F-121 has the long blocks.
+  Static: `make generate` and `make format`; `make lint` for types,
+  frontend, scripts and frontend-boundary; `make source-check` for
+  schema, generated and catalog; `make frontend-fallow-static`. All
+  pass.
+  Mutants, each planted, run against its test, removed, and the file
+  compared byte for byte: six in the kit, 53 in the editor by unit
+  rows, and three by the composed texts in Chromium. All fail their
+  test but two of the 53, whose code did nothing and was taken out.
+  The captures. `make browser-e2e-visual-update` (run
+  `ws10-visual-update1`) wrote one file and its entry in the golden
+  manifest. The 277 earlier files of the folder were compared byte for
+  byte with a copy taken before, and none changed. Two ordinary passes
+  followed (runs `ws10-visual-pass1` and `ws10-visual-pass2`): 59 rows
+  passed in each.
+  Refresh record. Trigger: an adopted UI contract changed (section 13.2
+  of Design), and this is its first capture. Row:
+  `module.reportcomposition.visual.capture_text_with_its_tools_while_it_is_edited_o_c662a8c59b`.
+  Scenario: `scenario_report_builder_text_edit_capture`. File:
+  `report-builder-text-edit-linux.png`. Viewport, zoom, masks, scroll
+  normalization and screenshot scope are those of the other builder
+  captures. Review: the picture was read against the block's content,
+  and sent to the maintainer.
+  A host restart cut one run off (`ws10-affected-check1`). It was run
+  again under a new name. By their dates no source file changed after
+  the runs that had passed before the restart, and by their digests none
+  changed in the runs after it.
+  Not verified. No one has typed with a real input method; the composed
+  texts came through Chromium's debugging interface (K-75). No other
+  browser was tried. Not run: `make check`, `make ci` and `make
+  release-check` as wholes, and about 600 rows of other owners that only
+  `ci` runs, nearly all browser rows, which the change reaches through
+  the web build and the lockfile alone.
+  At the merge: when this was committed `main` stood at `7bb3e1dc8`,
+  three commits above the branch's base. Two files of this change are in
+  them, the browser batch manifest and the render index, and both are
+  generated.
+  New here: F-119 to F-122, D-93 to D-97.
+  Next, at the maintainer's word: merge the branch into `main`. K-75
+  asks that someone types with a real input method first.
   Checked with `make lint-markdown`.
