@@ -36,6 +36,8 @@ export const deckSchemaId = "cartulary.report_composition.v3";
 export type TextNode = NonNullable<DeckBlock["text"]>["content"][number];
 type Paragraph = Extract<TextNode, { kind: "paragraph" }>;
 type Strip = Extract<TextNode, { kind: "strip" }>;
+type Table = Extract<TextNode, { kind: "table" }>;
+type TableCell = Table["rows"][number][number];
 type ListItem = Extract<TextNode, { kind: "list" }>["items"][number];
 type Line = Paragraph["lines"][number];
 type InlineItem = Line[number];
@@ -109,6 +111,34 @@ export const strip = (text: string, color: InkColor): TextNode => ({
   kind: "strip",
   segments: [{ text, color }],
 });
+
+/** A table cell of the given lines; `cell()` is an empty one. */
+export const cell = (...lines: (string | Line)[]): TableCell => ({
+  lines: lines.map(line),
+});
+
+/** A table; a string is a cell of one plain line, and "" an empty cell. Its
+ * columns are as wide as each other unless `widths` says otherwise. */
+export function table(
+  rows: readonly (readonly (string | TableCell)[])[],
+  {
+    header = false,
+    widths = (rows[0] ?? []).map(() => 50),
+  }: { header?: boolean; widths?: readonly number[] } = {},
+): TextNode {
+  const cells = rows.map((row) =>
+    row.map((held) =>
+      typeof held === "string" ? (held === "" ? cell() : cell(held)) : held,
+    ),
+  );
+  // The generated types spell out each number of rows and columns.
+  return {
+    kind: "table",
+    header,
+    widths: [...widths] as Table["widths"],
+    rows: cells as unknown as Table["rows"],
+  };
+}
 
 /** A text block; a string is a paragraph of one plain line. */
 export function textBlock(

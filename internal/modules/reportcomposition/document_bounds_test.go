@@ -92,7 +92,8 @@ func TestCompositionDocumentBounds_Unit(t *testing.T) {
 			return boundDeck(boundSlide("s", boundText("b", strings.Repeat("ß", n))))
 		}, 5000, firstBlock + ".text.content"},
 		{"text characters across every text and marker", func(n int) Deck {
-			// A marker, a badge, a code block and a segment count like a run.
+			// A marker, a badge, a code block, a segment and a table cell's
+			// text count like a run.
 			block := boundText("b", "")
 			block.Text.Content = []TextNode{
 				List{Kind: TextNodeList, Ordered: true, Items: []ListItem{{Marker: "12.", Content: []InlineItem{
@@ -100,24 +101,39 @@ func TestCompositionDocumentBounds_Unit(t *testing.T) {
 				}}}},
 				CodeBlock{Kind: TextNodeCode, Text: "\U0001F4DD\n"},
 				Strip{Kind: TextNodeStrip, Segments: []StripSegment{{Text: "abc", Color: "grey"}}},
-				Paragraph{Kind: TextNodeParagraph, Lines: [][]InlineItem{{Run{Kind: InlinePlain, Text: strings.Repeat("a", n-10)}}}},
+				boundTable(1, 1, []InlineItem{Run{Kind: InlinePlain, Text: "é"}, ColoredItem{Kind: InlineSwatch, Text: "ab", Color: "red"}}),
+				Paragraph{Kind: TextNodeParagraph, Lines: [][]InlineItem{{Run{Kind: InlinePlain, Text: strings.Repeat("a", n-13)}}}},
 			}
 			return boundDeck(boundSlide("s", block))
 		}, 5000, firstBlock + ".text.content"},
 		{"text parts", func(n int) Deck {
 			// A list is one part and each of its items another; a paragraph
-			// is one part, its line a second and the line's run a third.
+			// is one part, its line a second and the line's run a third. A
+			// table is one, each of its two rows and six cells another, and
+			// the one line and its run two more.
 			block := boundText("b", "")
-			items := make([]ListItem, n-4)
+			items := make([]ListItem, n-15)
 			for i := range items {
 				items[i] = ListItem{Content: []InlineItem{}}
 			}
 			block.Text.Content = []TextNode{
 				List{Kind: TextNodeList, Items: items},
 				Paragraph{Kind: TextNodeParagraph, Lines: [][]InlineItem{{Run{Kind: InlinePlain, Text: "a"}}}},
+				boundTable(2, 3, []InlineItem{Run{Kind: InlinePlain, Text: "a"}}),
 			}
 			return boundDeck(boundSlide("s", block))
 		}, 2000, firstBlock + ".text.content"},
+		{"table columns", func(n int) Deck {
+			// The second table is past its bound, so its place is named.
+			block := boundText("b", "")
+			block.Text.Content = []TextNode{boundTable(1, 1, nil), boundTable(40, n, nil)}
+			return boundDeck(boundSlide("s", block))
+		}, 12, firstBlock + ".text.content[1].widths"},
+		{"table rows", func(n int) Deck {
+			block := boundText("b", "")
+			block.Text.Content = []TextNode{boundTable(n, 12, nil)}
+			return boundDeck(boundSlide("s", block))
+		}, 40, firstBlock + ".text.content[0].rows"},
 		{"diagram text in bytes", func(n int) Deck {
 			// 65,536 bytes are 32,768 two-byte scalar values.
 			mermaid := strings.Repeat("é", n/2) + strings.Repeat("a", n%2)
@@ -188,6 +204,25 @@ func TestCompositionDocumentBounds_Unit(t *testing.T) {
 	objectAt(t, document, "slides.0")["notes"] = nil
 	_, err := admitted(document)
 	expectRejection(t, "structure before limits", err, CodeSchemaInvalid, "document.slides[0].notes")
+}
+
+// boundTable is a table of empty cells, or with the one line of items in its
+// first cell.
+func boundTable(rows, columns int, line []InlineItem) Table {
+	table := Table{Kind: TextNodeTable, Widths: make([]int64, columns), Rows: make([][]TableCell, rows)}
+	for i := range table.Widths {
+		table.Widths[i] = 1
+	}
+	for i := range table.Rows {
+		table.Rows[i] = make([]TableCell, columns)
+		for j := range table.Rows[i] {
+			table.Rows[i][j].Lines = [][]InlineItem{}
+		}
+	}
+	if line != nil {
+		table.Rows[0][0].Lines = [][]InlineItem{line}
+	}
+	return table
 }
 
 // canonicalBoundDeck returns a deck of n canonical bytes, for n a little

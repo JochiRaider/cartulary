@@ -30,6 +30,7 @@ import {
   TextSelection,
   type Transaction,
 } from "prosemirror-state";
+import { tableEditing } from "prosemirror-tables";
 import { ReplaceStep } from "prosemirror-transform";
 import { EditorView } from "prosemirror-view";
 
@@ -38,7 +39,13 @@ import { sameJSON } from "../../model/deckMerge";
 import { plainContent } from "../../model/slideText";
 import type { TextCommand, TextFormState } from "../textForms";
 import { markTypingAcknowledgement } from "../typingAcknowledgement";
-import { copyText, outsideText, pasteText } from "./slideTextClipboard";
+import {
+  copyText,
+  dropText,
+  outsideText,
+  pasteText,
+} from "./slideTextClipboard";
+import { columnEdges, draggedWidths, setWidths } from "./slideTextColumnEdges";
 import { commandTransaction, textFormState } from "./slideTextCommands";
 import {
   editorDocument,
@@ -53,11 +60,20 @@ import {
   slideTextEditorStyle,
 } from "./slideTextDrawing";
 import { toNextRow, toRowEdge } from "./slideTextRows";
-import { textEnd, WholeText } from "./slideTextSelection";
 import {
+  holdsCells,
+  slideTextSelections,
+  textEnd,
+  WholeText,
+} from "./slideTextSelection";
+import { leaveCells, toCell } from "./slideTextTables";
+import {
+  besideCell,
   caretAt,
+  clearForText,
   crossLabelEdge,
   deleteBeside,
+  deleteSelected,
   endLine,
   paragraphBeside,
   typeText,
@@ -95,7 +111,8 @@ export interface SlideTextOptions {
   readonly onForms: (forms: TextFormState) => void;
   /** Escape: the text is kept and the edit ends. */
   readonly onLeave: () => void;
-  /** Shift+Tab: focus goes to the text tools, and the edit goes on. */
+  /** Shift+Tab or Alt+F10: focus goes to the text tools, and the edit goes
+   * on. */
   readonly onTools: () => void;
 }
 
@@ -136,6 +153,11 @@ const placeholderPlugin = new Plugin<number | null>({
 const endsUndrawn = (text: string | undefined) =>
   /\p{Variation_Selector}$/u.test(text ?? "");
 
+/** Types `text` in place of the selection, with the form of what it replaces;
+ * over cells or tables, in the first cell or where they stood. */
+const typeOver = (tr: Transaction, text: string) =>
+  (holdsCells(tr.selection) ? clearForText(tr) : tr).insertText(text);
+
 /** Puts the placeholder where a composition needs it. Over a selection it
  * takes the selection's place, as a typed character does. */
 function holdPlace(state: EditorState): Transaction | null {
@@ -145,7 +167,7 @@ function holdPlace(state: EditorState): Transaction | null {
     ? nodeBefore.isText
     : nodeAfter?.isText && !isLabel($from.parent);
   if (empty && inText && !endsUndrawn(nodeBefore?.text)) return null;
-  const tr = state.tr.insertText(placeholder);
+  const tr = typeOver(state.tr, placeholder);
   if (empty) tr.setMeta(asIs, true);
   // In the place of a whole badge's text the caret comes to stand outside.
   let at = tr.selection.from - 1;
@@ -239,7 +261,11 @@ const pastEdge =
     const edge = (count: number) => (direction < 0 ? 0 : count - 1);
     if ($from.index(0) !== edge(doc.childCount)) return false;
     const block = $from.node(1);
-    if (block.type === nodes.list && $from.index(1) !== edge(block.childCount))
+    // The library goes from a table to the paragraph beside it.
+    if (
+      (block.type === nodes.list || block.type === nodes.table) &&
+      $from.index(1) !== edge(block.childCount)
+    )
       return false;
     return (
       view?.endOfTextblock(direction < 0 ? "up" : "down", state) === true &&
@@ -274,6 +300,25 @@ const selectToEnd = (direction: 1 | -1) =>
       ),
     ),
   );
+
+/** The arrows over selected cells; `Shift` extends the selection. */
+const cellKeys = keymap(
+  Object.fromEntries(
+    (
+      [
+        ["ArrowLeft", "horiz", -1],
+        ["ArrowRight", "horiz", 1],
+        ["ArrowUp", "vert", -1],
+        ["ArrowDown", "vert", 1],
+      ] as const
+    ).flatMap(([key, axis, direction]) =>
+      [false, true].map((extend) => [
+        extend ? `Shift-${key}` : key,
+        typed((tr) => leaveCells(tr, axis, direction, extend)),
+      ]),
+    ),
+  ),
+);
 
 const editingKeys = keymap({
   Enter: typed((tr) => endLine(tr, "block")),
@@ -356,30 +401,37 @@ export function createSlideTextView(
 
   const showForms = (state: EditorState) => {
     const next = textFormState(state);
-    const { selected, available, language, color, start } = next;
+    const { selected, available, language, color, start, table } = next;
     const key = JSON.stringify([
       [...selected],
       [...available],
       language && [language.value ?? null, language.value === undefined],
       color && [color.value ?? null],
       start,
+      table,
     ]);
     if (key === forms) return;
     forms = key;
     options.onForms(next);
   };
-  const shownNow = (state: EditorState) =>
-    shownContent((leavePlace(state) ?? state).doc);
+  const shownNow = (state: EditorState) => {
+    const tr = leavePlace(state) ?? state.tr;
+    const dragged = draggedWidths(state);
+    return shownContent((dragged ? setWidths(tr, dragged) : tr).doc);
+  };
 
   const showContent = (shown: TextContent) =>
     options.onShown(sameJSON(shown, stored) ? null : shown);
 
   const apply = (transaction: Transaction, form = false) => {
     const next = view.state.apply(transaction);
-    if (next.doc !== view.state.doc) {
+    if (
+      next.doc !== view.state.doc ||
+      draggedWidths(next) !== draggedWidths(view.state)
+    ) {
       const shown = shownNow(next);
       const content = storedContent(shown);
-      if (!sameJSON(content, stored)) {
+      if (next.doc !== view.state.doc && !sameJSON(content, stored)) {
         // Refused, the editor keeps the text it had.
         if (!options.onChange(content, form)) {
           view.updateState(view.state);
@@ -392,12 +444,15 @@ export function createSlideTextView(
     view.updateState(next);
     showForms(next);
   };
-  const run = (command: TextCommand) => {
-    const transaction = commandTransaction(view.state, command);
-    if (!transaction) return;
-    // Its own step for Undo: typing before and after it is not part of it.
+  /** Carries out a change as its own step for Undo: typing before and after
+   * it is not part of it. */
+  const once = (transaction: Transaction) => {
     apply(closeHistory(transaction).scrollIntoView(), true);
     apply(closeHistory(view.state.tr.setStoredMarks(view.state.storedMarks)));
+  };
+  const run = (command: TextCommand) => {
+    const transaction = commandTransaction(view.state, command);
+    if (transaction) once(transaction);
   };
 
   const clipboard = (event: ClipboardEvent, cut: boolean) => {
@@ -407,7 +462,7 @@ export function createSlideTextView(
     if (state.selection.empty) return true;
     event.clipboardData.clearData();
     copyText(state, event.clipboardData);
-    if (cut) apply(state.tr.deleteSelection().scrollIntoView());
+    if (cut) apply(deleteSelected(state.tr).scrollIntoView());
     return true;
   };
   const insert = (state: EditorState, text: string) => {
@@ -418,6 +473,15 @@ export function createSlideTextView(
     else apply(typeText(state.tr, text).scrollIntoView());
   };
 
+  // The library hears a button let go over the editor only. One let go
+  // elsewhere is passed on, so no selection goes on without a button.
+  const passRelease = (event: MouseEvent) => {
+    if (event.composedPath().includes(root)) return;
+    const { clientX, clientY, button } = event;
+    root.dispatchEvent(new MouseEvent("mouseup", { clientX, clientY, button }));
+  };
+  document.addEventListener("mouseup", passRelease, true);
+
   const events = new Plugin({
     props: {
       attributes: {
@@ -425,7 +489,7 @@ export function createSlideTextView(
         "aria-multiline": "true",
         "aria-label": "Text",
         "aria-description":
-          "Shift and Tab go to the text tools. Escape ends the edit.",
+          "Shift and Tab, or Alt and F10, go to the text tools. In a table Tab goes to the next cell, and Shift and Tab to the one before. Escape ends the edit.",
       },
       handleKeyDown(_, event) {
         const plain = !(event.ctrlKey || event.metaKey || event.altKey);
@@ -434,7 +498,14 @@ export function createSlideTextView(
           options.onLeave();
           return true;
         }
-        if (event.key === "Tab" && event.shiftKey && plain) {
+        if (event.key === "Tab" && plain) {
+          const cell = toCell(view.state.tr, event.shiftKey ? -1 : 1);
+          if (cell?.docChanged) once(cell);
+          else if (cell) apply(cell.scrollIntoView());
+          else if (event.shiftKey) options.onTools();
+          return cell !== null || event.shiftKey;
+        }
+        if (event.key === "F10" && event.altKey && !event.shiftKey) {
           options.onTools();
           return true;
         }
@@ -470,9 +541,19 @@ export function createSlideTextView(
             event.preventDefault();
             return true;
           }
-          if (inputType !== "insertText" || !data) return false;
           if (isComposing || view.composing) return false;
-          const { $from, empty } = view.state.selection;
+          const { selection, tr } = view.state;
+          if (inputType.startsWith("delete")) {
+            // A browser takes cells apart.
+            const direction = inputType.endsWith("Forward") ? 1 : -1;
+            if (!holdsCells(selection) && !besideCell(tr, direction))
+              return false;
+            event.preventDefault();
+            apply((deleteBeside(tr, direction) ?? tr).scrollIntoView());
+            return true;
+          }
+          if (inputType !== "insertText" || !data) return false;
+          const { $from, empty } = selection;
           if (
             empty &&
             !isLabel($from.nodeBefore) &&
@@ -482,7 +563,7 @@ export function createSlideTextView(
           )
             return false;
           event.preventDefault();
-          apply(view.state.tr.insertText(data).scrollIntoView());
+          apply(typeOver(tr, data).scrollIntoView());
           return true;
         },
         compositionstart() {
@@ -493,7 +574,7 @@ export function createSlideTextView(
           const shown = shownSelection(view);
           if (
             shown &&
-            !(selection instanceof WholeText) &&
+            selection instanceof TextSelection &&
             !(
               sameToBrowser(doc, shown.anchor, selection.anchor) &&
               sameToBrowser(doc, shown.head, selection.head)
@@ -516,6 +597,11 @@ export function createSlideTextView(
             if (transaction) apply(transaction);
           }, 30);
           return false;
+        },
+        // The browser would drag the text of the last cell alone.
+        dragstart(_, event) {
+          if (holdsCells(view.state.selection)) event.preventDefault();
+          return event.defaultPrevented;
         },
         copy: (_, event) => clipboard(event, false),
         cut: (_, event) => clipboard(event, true),
@@ -551,18 +637,41 @@ export function createSlideTextView(
           return true;
         },
       },
+      // Typed over cells or tables, which the library does in the last one.
+      handleTextInput(_view, _from, _to, text) {
+        const { selection, tr } = view.state;
+        if (!holdsCells(selection)) return false;
+        apply(typeOver(tr, text).scrollIntoView());
+        return true;
+      },
+      handleDrop(_, event, _slice, moved) {
+        const place = view.posAtCoords({
+          left: event.clientX,
+          top: event.clientY,
+        });
+        const transaction =
+          place && dropText(view.state, place.pos, moved !== false);
+        if (!transaction) return false;
+        apply(transaction.scrollIntoView());
+        view.focus();
+        return true;
+      },
     },
   });
 
   const start = EditorState.create({
     doc: editorDocument(options.content),
     plugins: [
+      columnEdges(once),
       events,
+      cellKeys,
       editingKeys,
       history(),
       placeholderPlugin,
       slideTextDrawing,
       slideTextUpkeep,
+      tableEditing(),
+      slideTextSelections,
     ],
   });
   const view = new EditorView(
@@ -600,6 +709,7 @@ export function createSlideTextView(
     focus: () => view.focus(),
     destroy() {
       clearTimeout(placeTimer);
+      document.removeEventListener("mouseup", passRelease, true);
       view.destroy();
       root.replaceChildren();
     },

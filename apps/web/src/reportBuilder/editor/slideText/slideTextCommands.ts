@@ -1,7 +1,8 @@
 // The text tools' commands (Report Composition REQ-RC-109, Design §13.2), as
 // changes to the editor's state. A run, a badge and a swatch are forms of the
-// selected characters; a list, a code block and a strip are forms of whole
-// lines (slideTextLines). Every command keeps every character it works on.
+// selected characters; a list, a code block, a strip and a table are forms of
+// whole lines (slideTextLines). Every command keeps every character it works
+// on, except those that remove a table's rows or columns (slideTextTables).
 
 import type { CodeLanguage, Color } from "@cartulary/slide-kit";
 import type { Node as EditorNode } from "prosemirror-model";
@@ -11,7 +12,12 @@ import {
   type Transaction,
 } from "prosemirror-state";
 
-import type { TextCommand, TextForm, TextFormState } from "../textForms";
+import {
+  isTableCommand,
+  type TextCommand,
+  type TextForm,
+  type TextFormState,
+} from "../textForms";
 import { isLabel, marks, nodes, slideTextSchema } from "./slideTextDocument";
 import {
   convertLines,
@@ -20,7 +26,10 @@ import {
   type LineTarget,
   touchedLines,
 } from "./slideTextLines";
+import { holdsCells } from "./slideTextSelection";
+import { tablePlace, tableTransaction } from "./slideTextTables";
 import { markerNumber } from "./slideTextUpkeep";
+import { columnPercent } from "./tableWidths";
 
 type RunForm = "bold" | "italic" | "code";
 type LabelForm = "badge" | "swatch";
@@ -32,11 +41,14 @@ const lineForms: Readonly<Record<LineForm, LineTarget>> = {
   numbers: { kind: "list", ordered: true },
   code_block: { kind: "code", language: null },
   strip: { kind: "strip" },
+  table: { kind: "table" },
 };
 
 /** Whether a node's text can hold runs, badges and swatches. */
 const holdsForms = (node: EditorNode) =>
-  node.type === nodes.paragraph || node.type === nodes.item;
+  node.type === nodes.paragraph ||
+  node.type === nodes.item ||
+  node.type === nodes.words;
 
 /** A stretch of selected characters in one text node. */
 interface Stretch {
@@ -47,15 +59,15 @@ interface Stretch {
 }
 
 function selectedStretches(state: EditorState): Stretch[] {
-  const { from, to } = state.selection;
   const stretches: Stretch[] = [];
-  state.doc.nodesBetween(from, to, (node, pos, parent) => {
-    if (!node.isText || !parent) return;
-    const start = Math.max(from, pos);
-    const end = Math.min(to, pos + node.nodeSize);
-    if (end > start) stretches.push({ node, parent, from: start, to: end });
-  });
-  return stretches;
+  for (const { $from, $to } of state.selection.ranges)
+    state.doc.nodesBetween($from.pos, $to.pos, (node, pos, parent) => {
+      if (!node.isText || !parent) return;
+      const from = Math.max($from.pos, pos);
+      const to = Math.min($to.pos, pos + node.nodeSize);
+      if (to > from) stretches.push({ node, parent, from, to });
+    });
+  return stretches.sort((one, other) => one.from - other.from);
 }
 
 /** The nodes `wanted` accepts that hold the caret or selected characters. */
@@ -63,17 +75,22 @@ function touchedNodes(
   state: EditorState,
   wanted: (node: EditorNode) => boolean,
 ): { node: EditorNode; pos: number }[] {
-  const { $from, from, to, empty } = state.selection;
+  const { $from, empty, ranges } = state.selection;
   if (empty)
     return wanted($from.parent)
       ? [{ node: $from.parent, pos: $from.before() }]
       : [];
   const found: { node: EditorNode; pos: number }[] = [];
-  state.doc.nodesBetween(from, to, (node, pos) => {
-    if (wanted(node) && pos + 1 < to && pos + node.nodeSize - 1 > from)
-      found.push({ node, pos });
-  });
-  return found;
+  for (const { $from, $to } of ranges)
+    state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+      if (
+        wanted(node) &&
+        pos + 1 < $to.pos &&
+        pos + node.nodeSize - 1 > $from.pos
+      )
+        found.push({ node, pos });
+    });
+  return found.sort((one, other) => one.pos - other.pos);
 }
 
 const isColored = (node: EditorNode) =>
@@ -81,9 +98,16 @@ const isColored = (node: EditorNode) =>
 
 const hasLineForm = (block: EditorNode | undefined, form: LineForm) => {
   const target = lineForms[form];
-  return target.kind === "list"
-    ? block?.type === nodes.list && block.attrs.ordered === target.ordered
-    : block?.type === (target.kind === "code" ? nodes.code_block : nodes.strip);
+  switch (target.kind) {
+    case "list":
+      return (
+        block?.type === nodes.list && block.attrs.ordered === target.ordered
+      );
+    case "code":
+      return block?.type === nodes.code_block;
+    default:
+      return block?.type === nodes[target.kind];
+  }
 };
 
 /** The one value all of `values` have; undefined when they differ. */
@@ -112,14 +136,24 @@ export function textFormState(state: EditorState): TextFormState {
     )
       selected.add(form);
   }
+  const tables = touched.filter((block) => block.type === nodes.table);
   for (const form of Object.keys(lineForms) as LineForm[]) {
+    // A table takes no other line form, and gives up its own whole.
+    if (
+      tables.length > 0 &&
+      (form !== "table" || tables.length < touched.length)
+    )
+      continue;
     available.add(form);
     if (touched.every((block) => hasLineForm(block, form))) selected.add(form);
   }
   if (
     (empty || stretches.length > 0) &&
     touched.every(
-      (block) => block.type === nodes.paragraph || block.type === nodes.list,
+      (block) =>
+        block.type === nodes.paragraph ||
+        block.type === nodes.list ||
+        block.type === nodes.table,
     )
   )
     for (const form of labelForms) {
@@ -136,6 +170,7 @@ export function textFormState(state: EditorState): TextFormState {
       ? touchedNodes(state, isColored)
       : [];
   const list = touched[0];
+  const place = tablePlace(state.selection);
   return {
     selected,
     available,
@@ -158,6 +193,13 @@ export function textFormState(state: EditorState): TextFormState {
       lines.every((line) => line.block === lines[0]?.block)
         ? { value: markerNumber(list.firstChild?.attrs.marker) }
         : null,
+    table: place && {
+      header: place.table.attrs.header as boolean,
+      columnPercent: columnPercent(
+        place.table.attrs.widths as readonly number[],
+        place.column,
+      ),
+    },
   };
 }
 
@@ -177,12 +219,18 @@ function formRun(state: EditorState, form: RunForm, has: boolean): Transaction {
  * and swatches, and no white space at its ends. */
 function labelRange(state: EditorState, line: EditorLine) {
   const { doc, selection } = state;
+  const range = selection.ranges.find(
+    ({ $from, $to }) => $to.pos >= line.from && $from.pos <= line.to,
+  );
   const outside = (at: number, side: "before" | "after") => {
     const $at = doc.resolve(at);
     return isLabel($at.parent) ? $at[side]() : at;
   };
-  let from = outside(Math.max(selection.from, line.from), "before");
-  let to = outside(Math.min(selection.to, line.to), "after");
+  let from = outside(
+    Math.max(range?.$from.pos ?? line.from, line.from),
+    "before",
+  );
+  let to = outside(Math.min(range?.$to.pos ?? line.to, line.to), "after");
   const blank = /^\p{White_Space}*/u;
   const lead = blank.exec(doc.resolve(from).nodeAfter?.text ?? "")?.[0] ?? "";
   if (from + lead.length < to) from += lead.length;
@@ -210,6 +258,7 @@ function formLabel(
       anchor = inside(anchor);
       head = inside(head);
     }
+    if (holdsCells(selection)) return tr;
     return tr.setSelection(TextSelection.create(tr.doc, anchor, head));
   }
   if (
@@ -220,6 +269,7 @@ function formLabel(
     const { anchor, head } = selection;
     for (const { node, pos } of labels)
       tr.setNodeMarkup(pos, nodes[form], node.attrs);
+    if (holdsCells(selection)) return tr;
     return tr.setSelection(TextSelection.create(tr.doc, anchor, head));
   }
   if (empty)
@@ -237,7 +287,7 @@ function formLabel(
     );
   const first = ranges[0];
   const last = ranges.at(-1);
-  if (!first || !last) return tr;
+  if (!first || !last || holdsCells(selection)) return tr;
   const end = tr.mapping.map(last.to) - 1;
   return tr.setSelection(TextSelection.create(tr.doc, first.from + 1, end));
 }
@@ -256,12 +306,13 @@ function formLines(state: EditorState, form: LineForm, has: boolean) {
   });
 }
 
-/** What a text tool, a menu or the `Start at` field does; null when the
+/** What a text tool, a menu or a field of the ribbon does; null when the
  * selection takes nothing of it. */
 export function commandTransaction(
   state: EditorState,
   command: TextCommand,
 ): Transaction | null {
+  if (isTableCommand(command)) return tableTransaction(state.tr, command);
   const forms = textFormState(state);
   if (command.kind === "form") {
     const { form } = command;

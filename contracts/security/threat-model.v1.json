@@ -489,11 +489,14 @@
       ],
       "threat": "Script execution from incident-authored text in the UI (CWE-79).",
       "controls": [
-        "No `dangerouslySetInnerHTML`, `innerHTML`, `insertAdjacentHTML`, `eval` or `srcdoc` in `apps/web/src`; clipboard HTML parsed into an inert `<template>` with active elements rejected (`packages/grid-adapter/src/clipboardCodec.ts:292`); evidence links must be same-origin handle paths; no HTML-rendering dependency. The preview iframe is B04-E1."
+        "No `dangerouslySetInnerHTML`, `innerHTML`, `insertAdjacentHTML`, `eval` or `srcdoc` in `apps/web/src`; clipboard HTML parsed into an inert `<template>` with active elements rejected (`packages/grid-adapter/src/clipboardCodec.ts:307`), and for slide text into a document without a window, of which only each cell's place and characters are read (`apps/web/src/reportBuilder/editor/slideText/copiedCells.ts`); evidence links must be same-origin handle paths; no HTML-rendering dependency. The preview iframe is B04-E1."
       ],
       "verification_hooks": [
         {
           "row_id": "module.imports.frontend.committed_sources"
+        },
+        {
+          "row_id": "module.reportcomposition.frontend.cells_copied_outside_the_builder_give_their_plac_0c8e3e8467"
         },
         {
           "row_id": "package.grid_adapter.regression.clipboard_representation"

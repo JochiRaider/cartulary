@@ -11,9 +11,11 @@ const (
 	maxSlideTitle     = 200   // scalar values
 	maxNotes          = 10000 // scalar values
 	maxTextCharacters = 5000  // scalar values of a text block's text and markers
-	maxTextParts      = 2000  // text nodes, lines, list items, segments and inline items
+	maxTextParts      = 2000  // text nodes, lines, list items, segments, table rows and cells, and inline items
 	maxItemText       = 200   // scalar values of a badge, a swatch or a strip segment
 	maxListMarker     = 16    // scalar values
+	maxTableRows      = 40
+	maxTableColumns   = 12
 	maxMermaidBytes   = 64 * 1024
 	maxPositions      = 500
 	maxMarks          = 50
@@ -95,6 +97,19 @@ func blockLimits(block Block, path string) *rejection {
 		if count.parts > maxTextParts {
 			return limitRejection(path+".text.content", maxTextParts)
 		}
+		for index, node := range block.Text.Content {
+			table, isTable := node.(Table)
+			if !isTable {
+				continue
+			}
+			nodePath := indexPath(path+".text.content", index)
+			if len(table.Widths) > maxTableColumns {
+				return limitRejection(nodePath+".widths", maxTableColumns)
+			}
+			if len(table.Rows) > maxTableRows {
+				return limitRejection(nodePath+".rows", maxTableRows)
+			}
+		}
 	case block.Diagram != nil:
 		diagramPath := path + ".diagram"
 		if len(block.Diagram.Mermaid) > maxMermaidBytes {
@@ -147,11 +162,16 @@ func (count *textCount) inline(items []InlineItem) {
 	}
 }
 
-func (node Paragraph) size(count *textCount) {
-	count.parts += 1 + len(node.Lines)
-	for _, line := range node.Lines {
+func (count *textCount) lines(lines [][]InlineItem) {
+	count.parts += len(lines)
+	for _, line := range lines {
 		count.inline(line)
 	}
+}
+
+func (node Paragraph) size(count *textCount) {
+	count.parts++
+	count.lines(node.Lines)
 }
 
 func (node CodeBlock) size(count *textCount) {
@@ -171,6 +191,16 @@ func (node Strip) size(count *textCount) {
 	count.parts += 1 + len(node.Segments)
 	for _, segment := range node.Segments {
 		count.characters += scalarCount(segment.Text)
+	}
+}
+
+func (node Table) size(count *textCount) {
+	count.parts += 1 + len(node.Rows)
+	for _, row := range node.Rows {
+		count.parts += len(row)
+		for _, cell := range row {
+			count.lines(cell.Lines)
+		}
 	}
 }
 

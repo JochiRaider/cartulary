@@ -15,6 +15,7 @@ import {
   deckLimits,
   deckSchemaID,
   type ImageBody,
+  type InlineItem,
   isWellFormed,
   type JSONValue,
   type Mark,
@@ -26,6 +27,7 @@ import {
   scalarCount,
   type TextBody,
   type TextContent,
+  type TextNode,
   textSize,
   validBlockText,
   validDiagramRef,
@@ -896,22 +898,30 @@ function withText(
   );
 }
 
+function inlineOf(node: TextNode): readonly (readonly InlineItem[])[] {
+  switch (node.kind) {
+    case "paragraph":
+      return node.lines;
+    case "list":
+      return node.items.map((item) => item.content);
+    case "table":
+      return node.rows.flatMap((row) => row.flatMap((cell) => cell.lines));
+    default:
+      return [];
+  }
+}
+
 /** The characters of each badge, swatch and strip segment. */
 const labelsOf = (content: TextContent): string[] =>
   content.flatMap((node) =>
-    node.kind === "code"
-      ? []
-      : node.kind === "strip"
-        ? node.segments.map((segment) => segment.text)
-        : (node.kind === "list"
-            ? node.items.map((item) => item.content)
-            : node.lines
-          ).flatMap((items) =>
-            items.flatMap((item) => ("color" in item ? [item.text] : [])),
-          ),
+    node.kind === "strip"
+      ? node.segments.map((segment) => segment.text)
+      : inlineOf(node).flatMap((items) =>
+          items.flatMap((item) => ("color" in item ? [item.text] : [])),
+        ),
   );
 
-/** What a text block cannot hold (Tables 7-F1a to 7-F1h and 13-A), in words
+/** What a text block cannot hold (Tables 7-F1a to 7-F1j and 13-A), in words
  * an analyst reads. */
 function textRefusal(content: TextContent): EditRefusal | null {
   const text = contentCharacters(content);
@@ -937,7 +947,18 @@ function textRefusal(content: TextContent): EditRefusal | null {
   if (size.parts > deckLimits.textParts)
     return {
       kind: "limit",
-      message: `A text block holds at most ${deckLimits.textParts.toLocaleString("en-US")} lines, list items and runs of text.`,
+      message: `A text block holds at most ${deckLimits.textParts.toLocaleString("en-US")} lines, list items, table cells and runs of text.`,
+    };
+  const tables = content.filter((node) => node.kind === "table");
+  if (tables.some((table) => table.rows.length > deckLimits.tableRows))
+    return {
+      kind: "limit",
+      message: `A table holds at most ${deckLimits.tableRows} rows.`,
+    };
+  if (tables.some((table) => table.widths.length > deckLimits.tableColumns))
+    return {
+      kind: "limit",
+      message: `A table holds at most ${deckLimits.tableColumns} columns.`,
     };
   return null;
 }

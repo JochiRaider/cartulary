@@ -17,6 +17,7 @@
   },
   "exports": {
     ".": "./src/index.tsx",
+    "./clipboard": "./src/clipboardCodec.ts",
     "./test-support": "./src/test-support.tsx"
   }
 }

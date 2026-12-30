@@ -20,6 +20,7 @@ import { createIncident } from "./support/incidents/fixtures";
 import {
   expectSaveState,
   openReportBuilder,
+  slideOnCanvas,
   textEditor,
   textTool,
 } from "./support/reportBuilder/builder";
@@ -460,7 +461,7 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
   const text = textEditor(page);
   await expect(text).toBeFocused();
   await expect(text).toHaveAccessibleDescription(
-    "Shift and Tab go to the text tools. Escape ends the edit.",
+    "Shift and Tab, or Alt and F10, go to the text tools. In a table Tab goes to the next cell, and Shift and Tab to the one before. Escape ends the edit.",
   );
   await expect
     .poll(() =>
@@ -479,6 +480,7 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
       "Numbered list",
       "Code block",
       "Strip",
+      "Table",
       "Badge",
       "Swatch",
       "Done",
@@ -511,6 +513,61 @@ test("a11y.report-builder.row-01 Verify the report builder's named controls, key
     },
   );
   await page.keyboard.press("ControlOrMeta+z");
+  // A table is one to assistive technology, with its rows, headings and
+  // cells, and every tool of it is reached from the caret by key alone.
+  await page.keyboard.press("Alt+F10");
+  await expect(boldTool).toBeFocused();
+  const tableTool = textTool(page, "text-table");
+  await press(tableTool);
+  await expect(text).toBeFocused();
+  const drawnTable = text.getByRole("table");
+  await expect(drawnTable.getByRole("row")).toHaveCount(2);
+  await expect(drawnTable.getByRole("cell")).toHaveCount(4);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(text).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(boldTool).toBeFocused();
+  const parts = textTool(page, "text-table-parts");
+  await expect(parts).toHaveAccessibleName("Rows and columns");
+  await expect(textTool(page, "text-column-width")).toHaveAccessibleName(
+    "Column width",
+  );
+  await expectAllInteractiveControlsNamed(page);
+  await press(parts);
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Row above",
+    "Row below",
+    "Column left",
+    "Column right",
+    "Remove rows",
+    "Remove columns",
+  ]);
+  const heading = menu.getByRole("menuitemcheckbox", { name: "Header row" });
+  await expect(heading).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("End");
+  await expect(heading).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(text).toBeFocused();
+  await expect(drawnTable.getByRole("columnheader")).toHaveCount(2);
+  await withPresentation(
+    page,
+    { viewport: { width: 768, height: 640 } },
+    async () => {
+      expect(await controlsOutside(page.getByTestId(id("ribbon")))).toEqual([]);
+      expect(await reflows(page)).toBe(true);
+    },
+  );
+  await page.keyboard.press("Escape");
+  await expect(text).toHaveCount(0);
+  const slideTable = slideOnCanvas(page).getByRole("table");
+  await expect(slideTable.getByRole("columnheader")).toHaveCount(2);
+  await expect(slideTable.getByRole("cell")).toHaveCount(2);
+  await press(textBlockSelect);
+  await press(tableTool);
+  await expect(text).toBeFocused();
+  await expect(text.locator("table")).toHaveCount(0);
   // Tab leaves the text for the slide's next control and changes nothing.
   await page.keyboard.press("Tab");
   await expect(text).toHaveCount(0);

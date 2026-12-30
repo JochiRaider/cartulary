@@ -6,6 +6,9 @@ import {
   decodeGridClipboard,
   encodeClipboardTable,
   encodeGridClipboard,
+  isWorkbookClipboardTable,
+  neutralizedClipboardValue,
+  workbookClipboardValue,
 } from "./clipboardCodec";
 
 describe("clipboard representation", () => {
@@ -63,6 +66,34 @@ describe("clipboard representation", () => {
           : { kind: "table", values, headerMode: "none" },
       );
     }
+    // The apostrophe a copy adds is told from one that a value has: the
+    // markup's values read back whole, also apart from the grid.
+    const held = ["=1+1", "'=literal", "''", "'a", "-4", "a"];
+    const row = encodeGridClipboard([held]);
+    if ("kind" in row) throw new Error("not copied");
+    const markup = new DOMParser().parseFromString(
+      row["text/html"] ?? "",
+      "text/html",
+    );
+    const [table] = markup.querySelectorAll("table");
+    expect(table && isWorkbookClipboardTable(table)).toBe(true);
+    expect(
+      [...markup.querySelectorAll("td")].map(({ textContent }) =>
+        workbookClipboardValue(textContent ?? ""),
+      ),
+    ).toEqual(held);
+    const [other] = new DOMParser()
+      .parseFromString("<table><tr><td>a</td></tr></table>", "text/html")
+      .querySelectorAll("table");
+    expect(other && isWorkbookClipboardTable(other)).toBe(false);
+    expect(held.map(neutralizedClipboardValue)).toEqual([
+      "'=1+1",
+      "'=literal",
+      "''",
+      "'a",
+      "'-4",
+      "a",
+    ]);
     expect(
       decodeGridClipboard({ "text/plain": 'Hello, "world"' }),
     ).toMatchObject({ kind: "scalar", value: 'Hello, "world"' });

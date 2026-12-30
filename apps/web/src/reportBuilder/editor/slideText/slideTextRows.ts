@@ -1,15 +1,22 @@
-// Home, End and the arrows up and down beside a badge or a swatch. Each is a
-// box in the line, and Chromium takes the box for a line of its own: Home and
-// End stop at it, and the arrows do not leave it. Where the caret's row holds
-// one, the editor therefore finds the row itself, from where the characters
-// are drawn. Every other row is left to the browser.
+// Home, End and the arrows up and down beside a badge or a swatch and in a
+// table. A badge is a box in the line, and Chromium takes the box for a line
+// of its own: Home and End stop at it, and the arrows do not leave it. Between
+// the cells of a table an arrow would go to the start of the text of the next
+// cell, wherever the caret stood. Where the caret's row holds one, or the
+// arrow goes from or to a cell, the editor therefore finds the row itself,
+// from where the characters are drawn. Every other row is left to the browser.
 
 import type { Node as EditorNode } from "prosemirror-model";
 import { type Command, TextSelection } from "prosemirror-state";
+import { nextCell } from "prosemirror-tables";
 import type { EditorView } from "prosemirror-view";
 
 import { isLabel, nodes } from "./slideTextDocument";
-import { type EditorLine, editorBlocks } from "./slideTextLines";
+import {
+  type EditorBlock,
+  type EditorLine,
+  editorBlocks,
+} from "./slideTextLines";
 
 type Direction = 1 | -1;
 
@@ -62,13 +69,14 @@ function rowAt(
 // that place.
 const rowEnds = new WeakMap<EditorView, number>();
 
-/** The caret's row in a line that holds a badge or a swatch, and whether
- * the row itself does. Null in any other line. */
+/** The caret's row, and whether it holds a badge or a swatch. */
 function caretRow(view: EditorView) {
   const { doc, selection } = view.state;
   const at = selection.head;
-  const lines = editorBlocks(doc).flatMap((block) => block.lines);
-  const line = lines.find(({ from, to }) => at >= from && at <= to);
+  const blocks = editorBlocks(doc);
+  const line = blocks
+    .flatMap((block) => block.lines)
+    .find(({ from, to }) => at >= from && at <= to);
   const holds = ({ from, to }: { from: number; to: number }) => {
     let held = isLabel(selection.$head.parent);
     doc.nodesBetween(from, to, (node) => {
@@ -76,10 +84,44 @@ function caretRow(view: EditorView) {
     });
     return held;
   };
-  if (!line || !holds(line)) return null;
+  if (!line) return null;
   const side: Direction = at === line.to || rowEnds.get(view) === at ? -1 : 1;
   const row = rowAt(view, line, at, side);
-  return { row, lines, side, held: holds(row) };
+  return { row, blocks, side, lineHolds: holds(line), held: holds(row) };
+}
+
+/** The line above (`-1`) or below another: from cell to cell in a column, and
+ * into a table in the column that `x` is in. */
+function lineBeyond(
+  view: EditorView,
+  blocks: readonly EditorBlock[],
+  line: EditorLine,
+  direction: Direction,
+  x: number,
+): EditorLine | undefined {
+  const near = (lines: readonly EditorLine[]) =>
+    lines.at(direction < 0 ? -1 : 0);
+  const lines = blocks[line.block]?.lines ?? [];
+  const beside = lines[lines.indexOf(line) + direction];
+  if (beside && beside.cell === line.cell) return beside;
+  if (line.cell !== null) {
+    const $cell = view.state.doc.resolve(line.cell);
+    const next = nextCell($cell, "vert", direction)?.pos;
+    if (next !== undefined)
+      return near(lines.filter((other) => other.cell === next));
+  }
+  const block = blocks[line.block + direction];
+  if (!block || block.node.type !== nodes.table)
+    return near(block?.lines ?? []);
+  const row = direction < 0 ? block.node.childCount - 1 : 0;
+  const inRow = block.lines.filter(
+    ({ cell }) =>
+      cell !== null && view.state.doc.resolve(cell).index(1) === row,
+  );
+  const right = ({ cell }: EditorLine) =>
+    (view.nodeDOM(cell ?? 0) as Element).getBoundingClientRect().right;
+  const cell = (inRow.find((other) => x < right(other)) ?? inRow.at(-1))?.cell;
+  return near(inRow.filter((other) => other.cell === cell));
 }
 
 function rowStart(doc: EditorNode, { line, from }: Row, head: number): number {
@@ -119,7 +161,7 @@ export const toRowEdge =
   (direction: Direction, extend = false): Command =>
   (state, dispatch, view) => {
     const place = view && caretRow(view);
-    if (!view || !place) return false;
+    if (!view || !place?.lineHolds) return false;
     const { row, held } = place;
     const { anchor, head } = state.selection;
     if (direction < 0)
@@ -172,22 +214,29 @@ export const toNextRow =
   (direction: Direction, extend = false): Command =>
   (state, dispatch, view) => {
     const place = view && caretRow(view);
-    if (!view || !place?.held) return false;
-    const { row, lines, side } = place;
+    if (!view || !place) return false;
+    const { row, blocks, side, held } = place;
     const { anchor, head } = state.selection;
-    const index = lines.indexOf(row.line);
+    const kept = columns.get(view);
+    const x =
+      kept?.head === head ? kept.x : boxAt(view, row.line, head, side).left;
     const wraps =
       direction < 0 ? row.from > row.line.from : row.to < row.line.to;
-    const line = wraps ? row.line : lines[index + direction];
+    const line = wraps
+      ? row.line
+      : lineBeyond(view, blocks, row.line, direction, x);
+    // Without a badge, a swatch or a table the browser finds the row.
+    if (
+      !held &&
+      (wraps || (row.line.cell === null && !(line && line.cell !== null)))
+    )
+      return false;
     if (!line) return toRowEdge(direction, extend)(state, dispatch, view);
     const next = wraps
       ? rowAt(view, line, direction < 0 ? row.from : row.to, direction)
       : direction < 0
         ? rowAt(view, line, line.to, -1)
         : rowAt(view, line, line.from, 1);
-    const kept = columns.get(view);
-    const x =
-      kept?.head === head ? kept.x : boxAt(view, row.line, head, side).left;
     const at = nearest(view, next, x);
     columns.set(view, { x, head: at });
     return select(anchor, at, extend)(state, dispatch);

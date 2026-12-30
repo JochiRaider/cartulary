@@ -5,7 +5,15 @@
 // slide is drawn here; speaker notes never are.
 
 import { tokenKinds } from "./code-readers.ts";
-import { codeFill, codeInk, ink, paper, slideText, tint } from "./colors.ts";
+import {
+  codeFill,
+  codeInk,
+  ink,
+  paper,
+  slideText,
+  tableLine,
+  tint,
+} from "./colors.ts";
 import { type DiagramDrawing, revealIndex } from "./diagram.ts";
 import type {
   Block,
@@ -89,6 +97,15 @@ ${tokenKinds.map((kind) => `.text pre .t-${kind} { color: ${codeInk[kind]}; }`).
 .seg.c-blue { border-color: ${ink.blue}; color: #0b2545; font-weight: 700; }
 .seg.c-navy { border-color: ${ink.navy}; color: ${ink.navy}; font-weight: 700; }
 .seg.c-dashed { border-top-style: dashed; border-color: ${ink.dashed}; }
+.table { display: block; width: 100%; border: solid ${tableLine}; border-width: 1px 0 0 1px; }
+.table tbody { display: block; }
+.table tr { display: grid; grid-template-columns: var(--columns); }
+.table td, .table th { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: clip; padding: 0;
+  border: solid ${tableLine}; border-width: 0 1px 1px 0; font-weight: 400; text-align: left; white-space: pre-wrap; }
+/* The text of a cell takes all of the cell, so that a press anywhere in it is
+   on the text when it is edited. In a narrow column its padding leaves room. */
+.table td > div, .table th > div { padding: 0.2em min(0.45em, 10%); }
+.table.header tr:first-child > * { background: ${tint.grey}; font-weight: 700; }
 .diagram .frame { position: absolute; inset: 0; }
 .diagram svg.drawing { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .image { display: flex; flex-direction: column; gap: 3px; }

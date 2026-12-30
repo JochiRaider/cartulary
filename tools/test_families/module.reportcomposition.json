@@ -42,6 +42,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.reportcomposition.browser.an_analyst_makes_and_edits_a_table_by_key_and_po_b8f0c72628",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-text.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_table_editing"
+        ],
+        "titles": [
+          "an analyst makes a table of three lines, moves between its cells, adds and removes rows and columns, sets its headings and widths, copies cells and takes the table away, and each change is one to undo and changes nothing else"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.reportcomposition.browser.builder_diagram_frame_draws_the_five_deck_diagra_9898ed3e77",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.browser",
@@ -500,6 +537,43 @@
       ]
     },
     {
+      "row_id": "module.reportcomposition.browser.copied_cells_paste_as_a_table_of_their_character_70d5bf68f5",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-text.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_copied_cells"
+        ],
+        "titles": [
+          "cells copied from the workbook, a spreadsheet and a web page paste as a table of their characters, and one cell, a copy without its cells and one past a table's limit do not"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.reportcomposition.browser.deck_fonts_draw_symbols_and_boxes_alike_in_the_b_611f3a1245",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.browser",
@@ -756,7 +830,7 @@
           "scenario_report_builder_text_still"
         ],
         "titles": [
-          "opening a text block for editing and leaving it moves no character on the slide and saves nothing, in every form and size, dimmed, at another height and in a column drawn smaller to fit"
+          "opening a text block for editing and leaving it moves no character on the slide and saves nothing, in every form and size, dimmed, at another height, in a table and in a column drawn smaller to fit"
         ]
       },
       "evidence_class": "browser",
@@ -1025,6 +1099,46 @@
         ],
         "titles": [
           "All shared story decks draw with current sources and every presentation step matches its PDF page"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v5"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.browser.tables_draw_at_their_bounds_with_nothing_outside_a4f5769140",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_table_pages"
+        ],
+        "titles": [
+          "A table of 40 rows and 12 columns and one in each text size, with every kind of cell in columns of 1, 30 and 100 parts, draw in the builder and in Present with nothing outside a cell, and each PDF page matches its slide within 1 px"
         ]
       },
       "evidence_class": "browser",
@@ -1342,6 +1456,42 @@
           "canvas places works in the first empty column when nothing is selected, else the first column"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.cells_copied_outside_the_builder_give_their_plac_0c8e3e8467",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/slideText/copiedCells.test.ts",
+        "project_id": "browser-unit",
+        "titles": [
+          "cells copied outside the builder reads a line for each that a cell draws and leaves the markup's own white space out",
+          "cells copied outside the builder reads each cell's place and characters from a spreadsheet's copy",
+          "cells copied outside the builder reads one table without other text and nothing else",
+          "cells copied outside the builder runs nothing and requests nothing that the markup names",
+          "cells copied outside the builder takes spanning cells apart, their characters in the first place",
+          "pasting cells copied outside the builder gives a deck one row or column more than it holds, and no more, to refuse",
+          "pasting cells copied outside the builder gives the values of the workbook's cells as the workbook holds them",
+          "pasting cells copied outside the builder makes a table of them in a paragraph and fills a table's cells from the caret's on",
+          "pasting cells copied outside the builder pastes characters where no table goes, for one cell, and without markup"
+        ]
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",
@@ -2889,11 +3039,13 @@
           "slide canvas keeps the ribbon's room as it was while text is edited, until the window changes its size",
           "slide canvas keeps the text it had when the deck refuses a change, and says why",
           "slide canvas leaves the slide as it was on a refused edit and shows the refusal's message",
+          "slide canvas makes a table of the text and offers its rows, columns, headings and column width while the caret is in it",
           "slide canvas marks a block whose copied text changed at its corner and offers its records' Update and Keep mine there and, while it is selected, in the ribbon, to writers only",
           "slide canvas marks an x typed at the end of the in-place text editor as AC-693's accepted input, and no other input",
           "slide canvas moves, sizes and deletes the selected block with its controls and announces each move once",
           "slide canvas names why a diagram is not drawn on its block, over the slide and never in it, to viewers and writers",
           "slide canvas offers Use the new file on an image withheld because its file was replaced, which keeps the crop and covers and names the new file",
+          "slide canvas refuses a pasted table past a deck's rows whole and says why",
           "slide canvas selects a block by click or by focus and Enter, outlines it, and Escape with no editor clears nothing",
           "slide canvas selects a text block and edits its text in place, keeping the text on Escape",
           "slide canvas sets a numbered list's start with Enter in its field and leaves it as it was otherwise",
@@ -3175,6 +3327,45 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.reportcomposition.frontend.tables_in_slide_text_keep_each_cell_apart_and_ga_8f1b0c1068",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/slideText/slideTextTables.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "tables in slide text adds and removes rows and columns beside the caret's or the selected cells and leaves the rest as it was",
+          "tables in slide text copies cells with their forms and as characters a spreadsheet takes for text",
+          "tables in slide text ends lines in the same cell and joins no cell's text with another's or with text beside the table",
+          "tables in slide text forms, empties and types over whole selected cells and no other",
+          "tables in slide text gives back a table as it was stored, with every kind of cell",
+          "tables in slide text goes from cell to cell row by row and adds a row behind the last",
+          "tables in slide text makes a table of the selected lines, a row for each, and gives its lines back row by row",
+          "tables in slide text moves dragged text into a cell and out of one, and leaves other drags to the library",
+          "tables in slide text offers in a table the forms its cells take and no other form of a line",
+          "tables in slide text puts copied cells in the caret's cell and those to its right and below, and adds the rows and columns they need",
+          "tables in slide text puts other text into a cell as its lines with their forms",
+          "tables in slide text sets whether the first row holds headings and the width of the caret's column"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.reportcomposition.frontend.text_difference_marks_words_and_lines_in_a_budget_46a70e1462",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.frontend",
@@ -3221,6 +3412,36 @@
           "builder collaboration events names the record a record change announces, every record after missed changes, and nothing for other events"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.the_widths_of_a_table_s_columns_stay_whole_numbe_df18f60abf",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/slideText/tableWidths.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "the widths of a table's columns gives the caret's column the whole percent typed and leaves the others as wide as each other as they were",
+          "the widths of a table's columns keeps every column in the table, however wide or narrow one is set",
+          "the widths of a table's columns moves width from one column to the next with the edge between them"
+        ]
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",
@@ -3631,6 +3852,7 @@
           "slide kit drawing in Chromium draws a diagram from its text without variation selectors, to the bytes of the same text typed without them, and offers a flowchart for editing by drawing while only its labels hold one",
           "slide kit drawing in Chromium draws a hand-placed flowchart to the same SVG bytes twice and keeps every box in place while reveals are hidden",
           "slide kit drawing in Chromium draws a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds to the same bytes twice, the Sankey without a gradient and with room for every node, and refuses each one past its bound by name",
+          "slide kit drawing in Chromium draws a table as rows, heading cells and cells, each column its part of the width whatever its cells hold, with nothing drawn outside a cell",
           "slide kit drawing in Chromium draws each allowed diagram type and refuses other types and Table 9-A constructs before any request leaves the page",
           "slide kit drawing in Chromium draws flowchart boxes with listed icons under ELK and with hand placement to the same bytes twice from the kit's own glyphs and colors, reveals and dims an icon box as any box, and refuses an unlisted icon, a participant's icon and a size no browser draws",
           "slide kit drawing in Chromium draws slide text as characters so markup, template syntax and scripts run nothing",
@@ -4581,6 +4803,48 @@
         ],
         "titles": [
           "Capture text with its tools while it is edited on the canvas"
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v5"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.visual.report_builder_table_editing_visual_89dc437404",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_report_builder_table_edit_capture"
+        ],
+        "titles": [
+          "Capture a table with two selected cells and its tools while it is edited on the canvas"
         ]
       },
       "evidence_class": "visual",

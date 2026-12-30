@@ -91,6 +91,15 @@ import { pdfRGBImages } from "./support/reportBuilder/pdfImages";
 import { expectPicture } from "./support/reportBuilder/pictures";
 import { replaceScreenshotFile } from "./support/reportBuilder/screenshots";
 import { symbols, symbolsDeck } from "./support/reportBuilder/symbolsDeck";
+import {
+  cellOf,
+  columnParts,
+  partWidths,
+  pixelsOutsideCells,
+  rowsOnSlide,
+  tableDeck,
+  unbroken,
+} from "./support/reportBuilder/tableDeck";
 import { apiBase } from "./support/runtime/configuration";
 import { uniqueEmail, uniqueTxn } from "./support/runtime/fixtureIdentity";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
@@ -1243,6 +1252,67 @@ test("A code block in each language draws its tokens in the slide kit's inks in 
     { kind: "paragraph", lines: [[{ kind: "plain", text: "No language" }]] },
     { kind: "code", text: typed, language: "json" },
   ]);
+});
+
+// Report Composition RC-FIX-133, REQ-RC-100b: the largest table a deck may
+// hold, and a table in each text size with columns as unlike as they may be,
+// whose cells hold each thing a cell may hold.
+test("A table of 40 rows and 12 columns and one in each text size, with every kind of cell in columns of 1, 30 and 100 parts, draw in the builder and in Present with nothing outside a cell, and each PDF page matches its slide within 1 px", async ({
+  testActorPage: page,
+  corpus,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const { incidentId } = await seedIncident(page, corpus, "story", {});
+  const content = tableDeck();
+  const deck = await seedDeck(page, incidentId, {
+    title: "Tables",
+    document: content,
+  });
+  expect((await readDeck(page, incidentId, deck)).document).toEqual(content);
+
+  // Each column has its part of the table, whatever its cells hold.
+  const all = partWidths.reduce<number>((total, width) => total + width, 0);
+  const expectColumns = async (slide: Locator, slideId: string) => {
+    const [parts = []] = await columnParts(slide);
+    const expected =
+      slideId === "s_largest"
+        ? parts.map(() => 1 / 12)
+        : partWidths.map((width) => width / all);
+    expect(parts, slideId).toHaveLength(slideId === "s_largest" ? 12 : 3);
+    for (const [column, part] of parts.entries())
+      expect(
+        Math.abs(part - itemAt(expected, column, "Column")) * 1280,
+        `${slideId} column ${column + 1}`,
+      ).toBeLessThanOrEqual(1);
+  };
+
+  await enter(page, incidentId, deck);
+  const canvas = slideOnCanvas(page);
+  for (const { slide_id: slideId } of content.slides) {
+    await selectSlide(page, slideId);
+    await expect(canvas).toHaveAttribute("data-slide-state", "drawn");
+    await expectColumns(canvas, slideId);
+  }
+  // The slide's body cuts a table that is higher at the smallest text.
+  let rows = 0;
+  const frames = await present(page, content, [1, 1, 1, 1], {
+    pictures: true,
+    each: async (slide, slideId) => {
+      await expectColumns(slide, slideId);
+      if (slideId === "s_largest") rows = await rowsOnSlide(slide);
+      expect(await pixelsOutsideCells(slide), slideId).toBe(0);
+    },
+  });
+  const pdf = await printDeck(page, testInfo, incidentId, deck, "slides", 4);
+  const printed = pdfPageTexts(pdf).map(compact);
+  expect(rows).toBeGreaterThanOrEqual(30);
+  for (let row = 1; row <= rows; row += 1)
+    for (let column = 1; column <= 12; column += 1)
+      expect(printed[0]).toContain(cellOf(row, column));
+  for (const page of printed.slice(1))
+    for (const words of ["Plain,bold,italicandwhoami/all", unbroken])
+      expect(page).toContain(words);
+  await checkPdfAlignment(testInfo, "tables", "slides", pdf, frames);
 });
 
 test("Copy slide and dim the rest preserves the original story map and dims every unselected part", async ({

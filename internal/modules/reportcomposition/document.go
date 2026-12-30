@@ -62,12 +62,13 @@ type TextBody struct {
 	Size    string     `json:"size"`
 }
 
-// Text node kinds (Tables 7-F1a to 7-F1e).
+// Text node kinds (Tables 7-F1a to 7-F1i).
 const (
 	TextNodeParagraph = "paragraph"
 	TextNodeCode      = "code"
 	TextNodeList      = "list"
 	TextNodeStrip     = "strip"
+	TextNodeTable     = "table"
 )
 
 // Inline item kinds (Tables 7-F1g and 7-F1h).
@@ -80,8 +81,8 @@ const (
 	InlineSwatch = "swatch"
 )
 
-// TextNode is one of Paragraph, CodeBlock, List and Strip: the table its
-// kind names. Each holds exactly that table's members.
+// TextNode is one of Paragraph, CodeBlock, List, Strip and Table: the
+// document table its kind names. Each holds exactly that table's members.
 type TextNode interface {
 	// size adds what Table 13-A counts in the node: the scalar values of its
 	// text and marker members, and its parts.
@@ -127,6 +128,21 @@ type Strip struct {
 type StripSegment struct {
 	Color string `json:"color"`
 	Text  string `json:"text"`
+}
+
+// Table is Table 7-F1i. A column takes the part of the table's width that
+// its entry in Widths is of their sum (REQ-RC-100b), and each row holds one
+// cell for each column. With Header set the first row holds the headings.
+type Table struct {
+	Header bool          `json:"header"`
+	Kind   string        `json:"kind"`
+	Rows   [][]TableCell `json:"rows"`
+	Widths []int64       `json:"widths"`
+}
+
+// TableCell is Table 7-F1j: lines as in a paragraph, or none.
+type TableCell struct {
+	Lines [][]InlineItem `json:"lines"`
 }
 
 // InlineItem is one of Run and ColoredItem: the table its kind names.
@@ -233,7 +249,7 @@ type Source struct {
 var (
 	blockKinds = []string{BlockKindText, BlockKindDiagram, BlockKindImage}
 	textSizes  = []string{"small", "normal", "large"}
-	textNodes  = []string{TextNodeParagraph, TextNodeCode, TextNodeList, TextNodeStrip}
+	textNodes  = []string{TextNodeParagraph, TextNodeCode, TextNodeList, TextNodeStrip, TextNodeTable}
 	runKinds   = []string{InlinePlain, InlineBold, InlineItalic, InlineCode}
 	// codeLanguages is Table 4-C's code_language.
 	codeLanguages = []string{"powershell", "shell", "kql", "spl", "log", "json", "sql"}

@@ -57,7 +57,8 @@ AL-9, the table in slide text, was adopted on 2026-12-29 in all three
 parts, as Report Composition 2.14.0, Design 0.29.0 and two passages of
 Core 04, with one Appendix J record (section 7.19). Q-17, whether
 `prosemirror-tables` is authorized, was answered the same day: yes
-(D-101). WS-13 waits on nothing but the word to start.
+(D-101). WS-13 is built and committed on its branch in the worktree
+since 2026-12-30, and not on `main` (section 12).
 
 Q-16, whether the editor library of WS-10 is authorized, was answered
 on 2026-12-29: yes, seven packages of ProseMirror (D-92). Q-15, which tokenizer colors a code
@@ -2560,6 +2561,24 @@ gap.
   record does not hold. By reading, this was so before WS-10 as well. The
   same section has the workbook read one table of a copy's markup
   inertly, and refuse merged cells.
+- **F-130. One copied workbook cell carries its markup too.** Class: run
+  in the builder's browser row in Chromium, 2026-12-30. A cell that is
+  selected and not in edit is copied with the workbook's mark, so the
+  builder takes the added apostrophe off for one cell as for several. A
+  cell in edit is copied by the browser as the text of its field, without
+  markup, so there is no mark and no apostrophe to take off.
+- **F-131. A drag of selected slide text does not always start.** Class:
+  seen in Chromium in scratch space, 2026-12-29. Whether the browser
+  starts to drag a selected word depended on the pointer's timing. The
+  editor of WS-10 did the same in one of the drags tried, so tables did
+  not bring it. Not explained and not repaired. Cut and paste moves the
+  same text.
+- **F-132. A narrow column makes a slide's table high.** Class: read and
+  run in Chromium, 2026-12-30. Nothing widens a column (REQ-RC-100b), so
+  text in a column thinner than a word wraps letter by letter and the row
+  grows with it. Only small text is fitted to the slide, as before tables,
+  so rows of normal or large text past the slide's edge do not print. The
+  slide on the canvas is cut the same way.
 
 ## 5. Gap register
 
@@ -3896,6 +3915,10 @@ shape and the keys. Follows G-8 and G-10.**
 - Trap: column widths. A browser's own table layout differs between
   engines, so widths left to it could break the 1 px agreement between
   the canvas and the PDF. D-10 keeps them out of the browser's hands.
+- Built 2026-12-30, committed on its branch (section 12; F-130 to
+  F-132, D-102 to D-104). The editor's chunk is 273,801 bytes, 85,611
+  gzipped, against 231,533 and 71,698 when WS-10 was measured. The
+  workbook's grid is not in it.
 
 **G-14. Marked changes (F-15). AL-10 is adopted (Design 0.19.0); D-12 and
 D-13 settle the version and the marks.**
@@ -5109,6 +5132,20 @@ changes it.
   between cells and Alt+F10 goes to the text tools; the form in which only
   the arrow keys move is not taken. The builder takes merged cells of a
   copied range apart, where the workbook's paste refuses them.
+- **D-102.** The plain text of copied slide cells is made safe as the
+  workbook's is, 2026-12-30. Two or more cells copied from a slide reach a
+  spreadsheet as cells, so a value that it would take for a formula has an
+  apostrophe before it (Core 04 REQ-04-053). The copy's forms, which only
+  the builder reads, hold the value as it is. The text of one cell is
+  copied as text and has none.
+- **D-103.** The fixture corpus keeps its revision, 2026-12-30. Every deck
+  stored before tables stays valid (D-100), so the corpus holds what it
+  held, and the tables of `RC-FIX-129` and `RC-FIX-133` to `RC-FIX-135` are
+  built by the tests that use them.
+- **D-104.** A heading cell in the editor is the cell element with the role
+  of a column heading, 2026-12-30. The slide draws a heading element. One
+  element for both kinds lets `Header row` change without replacing the
+  cells of the row, and assistive technology gets the same role from both.
 
 ## 7. Specification units
 
@@ -8478,7 +8515,7 @@ found two faults and one rule the draft had missed.
 | WS-10 Visual text editing | G-10 | WS-2, WS-4, WS-8; AL-7, adopted 2026-12-29 (section 7.18); Q-16, answered the same day (D-92) | DONE 2026-12-29 at `47a87c077` and `10a3f2e65`, on `main` since the merge of the same day (section 12) |
 | WS-11 Renderer PDF library | G-11 | WS-0, Q-6 | NOT PLANNED: Q-6 answered 2026-12-27, the renderer stays on `pdf-lib` 1.17.1 |
 | WS-12 Further diagram types | G-12 | WS-1, WS-5, AL-8 | DONE 2026-12-27, commit `ecfbc60d2` on `rb-authoring-ws12-diagram-types` above WS-5's commit, on `main` since the merge `0ce536b91` |
-| WS-13 Tables in slide text | G-13 | WS-8, WS-10; AL-9, adopted 2026-12-29 (section 7.19); the tables package, authorized the same day (Q-17) | TODO (section 8.3, step 8) |
+| WS-13 Tables in slide text | G-13 | WS-8, WS-10; AL-9, adopted 2026-12-29 (section 7.19); the tables package, authorized the same day (Q-17) | BUILT 2026-12-30, committed on `rb-authoring-ws13-tables`, not merged (section 12) |
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
 | WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | DONE 2026-12-28, on `main` since the merge `6a1bcda09`: commit `4cd3a1874` on `rb-authoring-ws16-static-file-answers`, above `6fbf2418a` (G-3, F-79 to F-83, D-63, D-64, section 12) |
@@ -8578,7 +8615,7 @@ disagree, the entry is right and this section is corrected.
 
 - Done and on `main`: WS-0 to WS-10, WS-12 and WS-14 to WS-20. WS-11 is
   not planned (Q-6).
-- Left: WS-13 and WS-V.
+- Left: the merge of WS-13, and WS-V.
 - When this section was written `main` stood at `3c93b9580`. Each of
   the 26 branches named `rb-authoring-*` is an ancestor of it, so no
   work has to be taken from a branch. `origin/main`, as last fetched,
@@ -8587,9 +8624,9 @@ disagree, the entry is right and this section is corrected.
 - Adopted text on `main`, with AL-9: Report Composition 2.14.0 and
   Design 0.29.0. Core 04 carries no version.
 - Libraries the plan added: CodeMirror 6 for the diagram text field
-  (WS-7), `diff` 9.0.0 (WS-14) and six packages of ProseMirror for slide
-  text (WS-10, D-92, D-96). Authorized for WS-13 and not added yet:
-  `prosemirror-tables` 1.8.5 (D-101).
+  (WS-7), `diff` 9.0.0 (WS-14), six packages of ProseMirror for slide
+  text (WS-10, D-92, D-96) and, on WS-13's branch, `prosemirror-tables`
+  1.8.5 (D-101).
   Decided against: Shiki (Q-15) and `@cantoo/pdf-lib` (Q-6).
 - The thread that wrote this worked in the worktree
   `.claude/worktrees/rb-authoring-ws0`. A thread that takes over makes
@@ -8613,7 +8650,7 @@ disagree, the entry is right and this section is corrected.
 | 5 | Done 2026-12-29: WS-10, visual text editing (G-10), is built and merged into `main`. | Nothing | Given on 2026-12-29 |
 | 6 | Done 2026-12-29: WS-S: AL-9, the table (G-13), is drafted in section 7.19. | Nothing | Given on 2026-12-29 |
 | 7 | Done 2026-12-29: `prosemirror-tables` is authorized (Q-17) and AL-9 is adopted in all three parts. Its text is committed on `main` with this tracker (section 7.19). | Nothing | Given on 2026-12-29 |
-| 8 | WS-13, tables in slide text (G-13). | Steps 5 and 7 | To start, to commit and to merge |
+| 8 | WS-13, tables in slide text (G-13). Built 2026-12-30 and committed on its branch. | Its merge: a range copied from a real spreadsheet (K-76), and Alt+F10 on a desktop (K-77) | To merge |
 | 9 | WS-V, closing validation. | Step 8, or the maintainer's word that the plan ends sooner | To run `make check`; whether `make release-check` runs |
 
 Step 8 is the last in the order the maintainer
@@ -8748,6 +8785,10 @@ writes one, and the apostrophe it takes off a copied value. Before its
 merge someone copies a range out of a real spreadsheet (K-76), and tries
 Alt+F10 on a desktop (K-77).
 
+Built on 2026-12-30 on `rb-authoring-ws13-tables`, cut at `9236d3f03`,
+and committed there. Section 12 has what was built and proved. The two
+tries are open.
+
 #### Step 9, WS-V
 
 Section 8.2 defines it: the affected rows over the diff, the rows
@@ -8846,7 +8887,7 @@ told of the move.
 
 #### Numbers
 
-Last used: F-129, D-101, K-77, Q-17, AL-15 for a unit and WS-20.
+Last used: F-132, D-104, K-77, Q-17, AL-15 for a unit and WS-20.
 `RC-FIX-135` is the last scenario number, taken by AL-9.
 
 ## 9. Execution rules
@@ -11642,3 +11683,90 @@ lockfile holds 1.18.0.
   in the Appendix J record are one criterion and two pairs higher, because
   they were read beside SC-1's text, as the record says.
   Next: step 8, WS-13, at the maintainer's word.
+- **2026-12-30, WS-13 built in the worktree: tables in slide text.** At
+  the maintainer's word ("Do step 8, then stop: WS-13: build tables in
+  slide text in the worktree"). Built on the branch
+  `rb-authoring-ws13-tables`, cut at `9236d3f03`.
+  What was built.
+  The stored form: Tables 7-F1i and 7-F1j in the contract, its generated
+  code, the server's check and the slide kit's, with the bounds of Table
+  13-A. Decks stored before stay valid (D-103).
+  The slide kit draws a table as a grid of its columns' shares, with
+  heading cells, a role on every part, and nothing drawn outside a cell.
+  The editor: `prosemirror-tables` 1.8.5 for the selection of cells, and
+  the builder's own code for the keys, rows, columns, headings, widths,
+  the edge between two columns, and what a selection takes of a table.
+  The ribbon: Table, the Rows and columns menu and Column width.
+  Alt+F10 goes to the text tools from anywhere in slide text.
+  Pasting: `copiedCells.ts` reads the cells of a copy's markup in a
+  document that runs and requests nothing. The workbook's added
+  apostrophe is taken off, for one cell too (F-130). The workbook's copy
+  rules stay in one module, which the builder reaches through a narrow
+  entry of the grid package.
+  Rows: three browser rows, three unit rows and one visual row are new;
+  the titles of three others changed. The threat model names the second
+  reader of copied markup.
+  Documents: the analyst guide's "Tables in a text block", its limits and
+  keys, and the READMEs of the editor, the kit and the grid package.
+  Found while proving it. The picture of the new capture showed that
+  selected cells had no outline: the rule named the ring's width and
+  style twice, so the browser dropped it, and the test counted marked
+  cells only. The outline is repaired, with a dark line beside it that
+  shows on white paper, and the browser row now asks for it.
+  Proofs, on the tree as it stands: by their digests no source file
+  changed after them.
+  The planner's selection for the 76 changed paths, `make test-slice
+  AFFECTED=check` (run `ws13-affected1`): 1,910 rows, all passed. It is
+  larger than WS-10's because the contract and the server's check changed.
+  Rows that only `ci` runs, 205 of 24 owners, all passed (the runs
+  `ws13-ci-*`): every row outside the browser that the change reaches, the
+  report builder's own browser rows, three of the harness, and the
+  workbook's rows on copying and pasting. The owner's one row outside
+  both sets, on the pages of exported PDFs, passed too (`ws13-pdfrow1`).
+  With the captures below, each of the owner's 137 rows has passed.
+  AC-693's row (run `ws13-typing1`): 25.2 ms at the median and 26.0 ms at
+  the 95th percentile. The same row, changed for one run so that it types
+  in the last cell of a table (run `ws13-typing-cell1`): 24.7 and 25.5.
+  Another session's run was active on the host during the first, with the
+  processor under little pressure. In a table of 40 rows and 12 columns a
+  key took 27.8 and 35.1 ms to its frame, in scratch space.
+  Static: `make generate` and `make format`; `make lint` for types,
+  frontend, frontend-boundary, scripts, go and backend-boundary; `make
+  source-check` for schema, generated and catalog; `make
+  frontend-fallow-static`. All pass.
+  Mutants. In scratch copies of the web client and the kit, 48 faults
+  were planted one at a time: 47 fail their tests. Three of the 47 were
+  not caught at first, and three checks were added for them. The other
+  one changes nothing that can be drawn, because a cell's own layout
+  keeps its column from growing as well. Nine faults in the server's
+  check, planted through build overlays, all fail their tests.
+  Five more faults were planted in the web client, one for each browser
+  row on tables, and each row failed at its own fault (run
+  `ws13-browsermut1`). The files were compared byte for byte afterwards.
+  The captures. `make browser-e2e-visual-update` (run `ws13-golden2`)
+  wrote two files and their entries in the golden manifest.
+  Two ordinary passes followed (runs `ws13-visualpass1` and
+  `ws13-visualpass2`): 60 rows passed in each.
+  Refresh record. Trigger: an adopted UI contract changed (section 13.2
+  of Design). Rows:
+  `module.reportcomposition.visual.report_builder_table_editing_visual_89dc437404`
+  (new, `report-builder-table-edit-linux.png`) and
+  `module.reportcomposition.visual.capture_text_with_its_tools_while_it_is_edited_o_c662a8c59b`
+  (`report-builder-text-edit-linux.png`, where the Table tool is new and
+  Badge and Swatch stand further right, and nothing else changed).
+  Fixtures: the second capture's is unchanged and the first's is its own
+  deck. Viewport, zoom, masks, scroll normalization and screenshot scope
+  are those of the other builder captures. Review: both pictures and the
+  difference of the second were read before they were accepted.
+  Not verified. No range from a real spreadsheet was pasted (K-76), and
+  Alt+F10 was not tried on a desktop (K-77). No other browser than
+  Chromium was tried.
+  Not run: `make check`, `make ci` and `make release-check` as wholes,
+  and 583 rows that only `ci` runs. 564 of them are browser rows of other
+  owners, which the change reaches through the web build and the lockfile
+  alone, and 19 are operations that run on every change.
+  New here: F-130 to F-132, D-102 to D-104.
+  Committed on the branch the same day, at the maintainer's word ("Yes,
+  continue the plan"), in the commit that holds this entry.
+  Next: the merge into `main`, once K-76 and K-77 are tried.
+  Checked with `make lint-markdown`.

@@ -6,6 +6,7 @@ import {
   badge,
   bold,
   bullets,
+  cell,
   code,
   codeBlock,
   italic,
@@ -13,6 +14,7 @@ import {
   plain,
   strip,
   swatch,
+  table,
 } from "../test-support/text.ts";
 import {
   codeLanguages,
@@ -221,7 +223,7 @@ describe("slide kit deck document check", () => {
       limit: 120,
     });
 
-    // A text block's content (Tables 7-F1a to 7-F1h). Each refusal names the
+    // A text block's content (Tables 7-F1a to 7-F1j). Each refusal names the
     // member the saved-document check names for the same content.
     const text = "slides[0].rows[0].columns[0].blocks[0].text";
     const withContent = (content: unknown) =>
@@ -251,6 +253,17 @@ describe("slide kit deck document check", () => {
           },
           bullets("- **typed** marks stay characters"),
           strip(["2 Nov", "grey"]),
+          table(
+            [
+              ["Host", "", "State"],
+              [
+                cell([code("WS207"), badge("KEY", "red")], "10.0.4.207"),
+                "",
+                cell([swatch("Compromised", "red")]),
+              ],
+            ],
+            { header: true, widths: [30, 1, 100] },
+          ),
         ]),
         // biome-ignore lint/suspicious/noExplicitAny: each case breaks one member of a valid tree.
       ) as any[];
@@ -361,7 +374,7 @@ describe("slide kit deck document check", () => {
       [
         "another text node kind",
         (c) => {
-          c[0].kind = "table";
+          c[0].kind = "quote";
         },
         "content[0].kind",
       ],
@@ -520,6 +533,125 @@ describe("slide kit deck document check", () => {
         },
         "content[4].segments[0].color",
       ],
+      [
+        "header that is no boolean",
+        (c) => {
+          c[5].header = "yes";
+        },
+        "content[5].header",
+      ],
+      [
+        "table without a column",
+        (c) => {
+          c[5].widths = [];
+        },
+        "content[5].widths",
+      ],
+      [
+        "widths that is no array",
+        (c) => {
+          c[5].widths = 3;
+        },
+        "content[5].widths",
+      ],
+      [
+        "column width 0",
+        (c) => {
+          c[5].widths[1] = 0;
+        },
+        "content[5].widths[1]",
+      ],
+      [
+        "column width 101",
+        (c) => {
+          c[5].widths[1] = 101;
+        },
+        "content[5].widths[1]",
+      ],
+      [
+        "column width as text",
+        (c) => {
+          c[5].widths[1] = "30";
+        },
+        "content[5].widths[1]",
+      ],
+      [
+        "table without a row",
+        (c) => {
+          c[5].rows = [];
+        },
+        "content[5].rows",
+      ],
+      [
+        "row that is no array",
+        (c) => {
+          c[5].rows[1] = {};
+        },
+        "content[5].rows[1]",
+      ],
+      [
+        "row of fewer cells than columns",
+        (c) => {
+          c[5].rows[1].pop();
+        },
+        "content[5].rows[1]",
+      ],
+      [
+        "row of more cells than columns",
+        (c) => {
+          c[5].rows[0].push({ lines: [] });
+        },
+        "content[5].rows[0]",
+      ],
+      [
+        "cell that is no object",
+        (c) => {
+          c[5].rows[1][0] = "WS207";
+        },
+        "content[5].rows[1][0]",
+      ],
+      [
+        "cell lines that is no array",
+        (c) => {
+          c[5].rows[1][0].lines = null;
+        },
+        "content[5].rows[1][0].lines",
+      ],
+      [
+        "empty line in a cell",
+        (c) => {
+          c[5].rows[1][0].lines[1] = [];
+        },
+        "content[5].rows[1][0].lines[1]",
+      ],
+      [
+        "text node in a cell",
+        (c) => {
+          c[5].rows[1][0].lines[0][0] = paragraph();
+        },
+        "content[5].rows[1][0].lines[0][0].kind",
+      ],
+      [
+        "cell badge of another color",
+        (c) => {
+          c[5].rows[1][0].lines[0][1].color = "green";
+        },
+        "content[5].rows[1][0].lines[0][1].color",
+      ],
+      [
+        "table without its rows",
+        (c) => {
+          delete c[5].rows;
+        },
+        "content[5].rows",
+      ],
+      [
+        "cell with another member",
+        (c) => {
+          c[5].rows[1][0].span = 2;
+        },
+        "content[5].rows[1][0].span",
+      ],
     ];
     for (const [name, change, field] of refusals) {
       const content = every();
@@ -538,7 +670,8 @@ describe("slide kit deck document check", () => {
       },
       codeBlock("\u{1f4dd}\n"),
       strip(["abc", "grey"]),
-      paragraph("a".repeat(characters - 10)),
+      table([[cell([plain("\u00e9"), swatch("ab", "red")])]]),
+      paragraph("a".repeat(characters - 13)),
     ];
     const most = deckLimits.textCharacters;
     expect(readDeckDocument(withContent(filled(most))).ok).toBe(true);
@@ -548,10 +681,15 @@ describe("slide kit deck document check", () => {
       limit: most,
     });
     // A list is one part and each item another; a paragraph is one part,
-    // its line a second and the line's run a third.
+    // its line a second and the line's run a third. A table is one, each of
+    // its two rows and six cells another, and the line and its run two more.
     const parted = (parts: number) => [
-      bullets(...Array.from({ length: parts - 4 }, () => "")),
+      bullets(...Array.from({ length: parts - 15 }, () => "")),
       paragraph("a"),
+      table([
+        ["a", "", ""],
+        ["", "", ""],
+      ]),
     ];
     expect(readDeckDocument(withContent(parted(deckLimits.textParts))).ok).toBe(
       true,
@@ -560,6 +698,24 @@ describe("slide kit deck document check", () => {
       code: "composition_limit_exceeded",
       field: `${text}.content`,
       limit: deckLimits.textParts,
+    });
+    // A table's own bounds name the member that is past its bound.
+    const sized = (rows: number, columns: number) =>
+      table(
+        Array.from({ length: rows }, () =>
+          Array.from({ length: columns }, () => ""),
+        ),
+      );
+    expect(readDeckDocument(withContent([sized(40, 12)])).ok).toBe(true);
+    expect(failure(withContent([sized(1, 1), sized(41, 12)]))).toEqual({
+      code: "composition_limit_exceeded",
+      field: `${text}.content[1].rows`,
+      limit: 40,
+    });
+    expect(failure(withContent([sized(1, 1), sized(40, 13)]))).toEqual({
+      code: "composition_limit_exceeded",
+      field: `${text}.content[1].widths`,
+      limit: 12,
     });
     // Both bounds passed: the characters are named.
     expect(

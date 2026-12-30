@@ -62,6 +62,11 @@ export interface MenuItem {
    * then a radio item, marked when current.
    */
   readonly checked?: boolean;
+  /**
+   * For what the item turns on and off: whether it is on. The item is then a
+   * checkbox item, marked while it is on.
+   */
+  readonly on?: boolean;
   readonly onSelect: (origin: MenuOrigin) => void;
 }
 
@@ -169,16 +174,17 @@ function MenuList({
           onClick: () => choose(item),
           onMouseDown: (event: MouseEvent) => event.preventDefault(),
         } as const;
-        return item.checked === undefined ? (
+        const marked = item.checked ?? item.on;
+        return marked === undefined ? (
           <MenuItemControl key={item.key} role="menuitem" {...shared}>
             {item.glyph}
             {item.label}
           </MenuItemControl>
         ) : (
           <MenuItemControl
-            aria-checked={item.checked}
+            aria-checked={marked}
             key={item.key}
-            role="menuitemradio"
+            role={item.on === undefined ? "menuitemradio" : "menuitemcheckbox"}
             {...shared}
           >
             {item.glyph}

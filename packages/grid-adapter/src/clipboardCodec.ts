@@ -174,6 +174,23 @@ export function clipboardRepresentations(
 const marker = "data-cartulary-clipboard";
 const intentMarker = "data-cartulary-clipboard-intent";
 const formulaPrefix = /^[=+\-@\t\r]/u;
+
+/** A value as a spreadsheet takes it for text: with an apostrophe before one
+ * that it would take for a formula (Core 04 REQ-04-053). */
+export const neutralizedClipboardValue = (value: string): string =>
+  formulaPrefix.test(value) ? `'${value}` : value;
+
+/** Whether a table in clipboard markup is a copy the workbook wrote. */
+export const isWorkbookClipboardTable = (table: Element): boolean =>
+  table.getAttribute(marker) === "1";
+
+/** The value of a cell of a copy the workbook wrote, without the apostrophe
+ * that the copy added. */
+export const workbookClipboardValue = (text: string): string =>
+  text.startsWith("'") && (text[1] === "'" || formulaPrefix.test(text.slice(1)))
+    ? text.slice(1)
+    : text;
+
 function escapeHTML(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -220,9 +237,7 @@ export function encodeGridClipboard(
       }
     }
   }
-  const portable = values.map((row) =>
-    row.map((value) => (formulaPrefix.test(value) ? `'${value}` : value)),
-  );
+  const portable = values.map((row) => row.map(neutralizedClipboardValue));
   const plain = scalar
     ? (portable[0]?.[0] ?? "")
     : encodeClipboardTable(portable);
@@ -346,13 +361,13 @@ function decodeHTML(html: string): ClipboardDecodeResult | null {
       let text = htmlCellText(cell);
       if (text === null) return clipboardFailure("unsupported_table");
       if (marked) {
+        const value = workbookClipboardValue(text);
         if (
-          text.startsWith("'") &&
-          (text[1] === "'" || formulaPrefix.test(text.slice(1)))
+          value === text &&
+          (text.startsWith("'") || formulaPrefix.test(text))
         )
-          text = text.slice(1);
-        else if (text.startsWith("'") || formulaPrefix.test(text))
           return clipboardFailure("unsupported_table");
+        text = value;
       }
       cells.push(text);
     }

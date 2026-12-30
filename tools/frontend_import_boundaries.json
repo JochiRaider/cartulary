@@ -254,6 +254,11 @@
         },
         {
           "kind": "package",
+          "name": "prosemirror-tables",
+          "include_subpaths": true
+        },
+        {
+          "kind": "package",
           "name": "prosemirror-transform",
           "include_subpaths": true
         },

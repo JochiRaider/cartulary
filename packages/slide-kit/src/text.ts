@@ -1,5 +1,5 @@
 // Drawing a text block's content (Report Composition §8, REQ-RC-100 to
-// REQ-RC-103). The content is the stored tree of Tables 7-F1a to 7-F1h, and
+// REQ-RC-103). The content is the stored tree of Tables 7-F1a to 7-F1j, and
 // nothing here reads a character as a mark: every `text` and `marker` goes
 // into a text node as it is, inside elements the kit creates with class
 // names from closed sets. Markup, template syntax and addresses therefore
@@ -11,6 +11,7 @@ import {
   type Color,
   type InlineItem,
   scalarCount,
+  type Table,
   type TextContent,
 } from "./document.ts";
 import { drawnText } from "./drawn-text.ts";
@@ -90,6 +91,67 @@ function keepLine(document: Document, parent: Node) {
   parent.appendChild(element(document, "br"));
 }
 
+function drawLines(
+  document: Document,
+  parent: Node,
+  lines: readonly (readonly InlineItem[])[],
+) {
+  lines.forEach((line, index) => {
+    if (index > 0) parent.appendChild(element(document, "br"));
+    drawInline(document, parent, line);
+  });
+  if (!holdsPlace(lines.at(-1) ?? [])) keepLine(document, parent);
+}
+
+/** The columns of a table's grid: each takes its entry's part of the width
+ * and no more, whatever its cells hold (REQ-RC-100b). */
+export const tableColumns = (widths: readonly number[]) =>
+  widths.map((width) => `minmax(0, ${width}fr)`).join(" ");
+
+/** What each part of a table is to assistive technology. The parts are laid
+ * out as a grid, which some browsers take for no table at all. */
+export const tableRoles = {
+  table: "table",
+  body: "rowgroup",
+  row: "row",
+  heading: "columnheader",
+  cell: "cell",
+} as const;
+
+export const tableClass = (header: boolean) =>
+  header ? "table header" : "table";
+
+function drawTable(document: Document, node: Table): HTMLElement {
+  const part = <K extends "table" | "tbody" | "tr" | "td" | "th">(
+    tag: K,
+    role: (typeof tableRoles)[keyof typeof tableRoles],
+  ) => {
+    const created = element(document, tag);
+    created.setAttribute("role", role);
+    return created;
+  };
+  const table = part("table", tableRoles.table);
+  table.className = tableClass(node.header);
+  table.style.setProperty("--columns", tableColumns(node.widths));
+  const body = part("tbody", tableRoles.body);
+  node.rows.forEach((cells, index) => {
+    const row = part("tr", tableRoles.row);
+    for (const { lines } of cells) {
+      const cell =
+        node.header && index === 0
+          ? part("th", tableRoles.heading)
+          : part("td", tableRoles.cell);
+      const text = element(document, "div");
+      drawLines(document, text, lines);
+      cell.appendChild(text);
+      row.appendChild(cell);
+    }
+    body.appendChild(row);
+  });
+  table.appendChild(body);
+  return table;
+}
+
 // A code block's text: one text node, or with a language a text node for
 // each stretch of the text, the tokens inside an element named for their
 // kind (REQ-RC-100a). Both draw the same characters in the same order, so a
@@ -137,11 +199,7 @@ export function drawText(
   for (const node of content) {
     if (node.kind === "paragraph") {
       const paragraph = element(document, "p");
-      node.lines.forEach((line, index) => {
-        if (index > 0) paragraph.appendChild(element(document, "br"));
-        drawInline(document, paragraph, line);
-      });
-      if (!holdsPlace(node.lines.at(-1) ?? [])) keepLine(document, paragraph);
+      drawLines(document, paragraph, node.lines);
       container.appendChild(paragraph);
     } else if (node.kind === "code") {
       container.appendChild(
@@ -174,7 +232,9 @@ export function drawText(
         list.appendChild(row);
       }
       container.appendChild(list);
-    } else {
+    } else if (node.kind === "table")
+      container.appendChild(drawTable(document, node));
+    else {
       const strip = element(document, "div", "strip");
       for (const segment of node.segments) {
         const part = element(document, "span", `seg c-${segment.color}`);
