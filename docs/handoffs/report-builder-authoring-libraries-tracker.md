@@ -4,9 +4,11 @@ Plan written 2026-12-26 on `main` at `dbc05f8d8`; G-11 to G-14 were added
 the same day with `main` at `e36ebde4d`. WS-0, the baseline, ran the same
 day at `c113eaef6`, and section 3.3 holds its results.
 
-A thread that takes this plan over starts at section 8.3. It lists
-what is left, in order, and what each step waits on. Everything built
-so far is on `main`.
+Every step of the plan's order is done since 2026-12-30: the last
+workstream, WS-13, is on `main` as `ebf8431dc`, and the closing
+validation, WS-V, passed on that commit (section 12). Section 8.3 lists
+what stands beside the order: small pieces, and what waits on the
+maintainer, a release check among it.
 
 Built in the worktree `.claude/worktrees/rb-authoring-ws0` and on `main`
 since 2026-12-27, through the merge commit `0ce536b91` (section 12):
@@ -8502,7 +8504,7 @@ found two faults and one rule the draft had missed.
 | Workstream | Gap | Depends on | Status |
 | --- | --- | --- | --- |
 | WS-0 Baseline and pins | All | None | DONE 2026-12-26 at `c113eaef6`; two rows left to WS-10 and WS-V (section 3.3, item 1) |
-| WS-S Specification units | G-3, G-5 to G-10, G-12 to G-14 | The decision each unit waits on | DOING: AL-2, AL-3, AL-4, AL-8 and AL-10 adopted and applied 2026-12-26 (section 7.1), AL-4a after them (section 7.9), and AL-11 on 2026-12-27 (section 7.10); AL-1, AL-5, AL-6 and AL-12 to AL-15 were adopted later, each in the parts its section names (sections 7.11 to 7.17); AL-7 was adopted and committed 2026-12-29 (section 7.18); AL-9 was adopted and committed the same day (section 7.19). No unit is left to draft |
+| WS-S Specification units | G-3, G-5 to G-10, G-12 to G-14 | The decision each unit waits on | DONE 2026-12-29: AL-2, AL-3, AL-4, AL-8 and AL-10 adopted and applied 2026-12-26 (section 7.1), AL-4a after them (section 7.9), and AL-11 on 2026-12-27 (section 7.10); AL-1, AL-5, AL-6 and AL-12 to AL-15 were adopted later, each in the parts its section names (sections 7.11 to 7.17); AL-7 was adopted and committed 2026-12-29 (section 7.18); AL-9 was adopted and committed the same day (section 7.19). No unit is left to draft |
 | WS-1 Diagram colors | G-1 | WS-0 | DONE 2026-12-26, commit `0fba5600a` on `rb-authoring-ws1-diagram-colors`, on `main` since the merge `0ce536b91`; its goldens were refreshed by WS-2 (K-18) |
 | WS-2 Ribbon icons | G-2 | WS-0 | DONE 2026-12-26, commit `eb6a79c08` on `rb-authoring-ws2-ribbon-icons` above WS-1's commit, on `main` since the merge `0ce536b91`; nine goldens refreshed |
 | WS-3 Symbols font | G-3 | WS-0, Q-3, Q-10, Q-11 and AL-1b, all met on 2026-12-27; AL-1a and AL-12, adopted 2026-12-27 | DONE 2026-12-27, on `main` since the fast-forward of that day: commit `6f2cee4e3` on `rb-authoring-ws3-symbols-font`, above `a95e59b84` (G-3, section 12) |
@@ -8523,7 +8525,7 @@ found two faults and one rule the draft had missed.
 | WS-18 WebSocket answer over HTTP/2 | K-62 | None: Q-14 was answered on 2026-12-28, and no unit is needed (F-97, D-72) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `85050982b` on `rb-authoring-ws17-http2-offer`, above `7e0f6cb07`; `ws.Accept` answers a request that did not arrive over HTTP/1.x with a plain `400`, before the library; a case in the wrapper's registered test proves it over HTTP/2, and the cases beside it open a WebSocket over HTTP/1.1 as before. Owner `platform.ws`, outside the builder (F-98, D-73, K-65, section 12) |
 | WS-19 Package tool staging test | K-67 | None: K-67 was answered on 2026-12-28, and no unit is needed (F-101, D-76) | DONE 2026-12-28, on `main` since the fast-forward of that day: commit `c309dd686` on `rb-authoring-ws19-package-staging-test`. The fixture copy as one exported function with a reads directive, fixed staged names in place of arguments (D-77), and a case in the tool's own test that performs the copy. Proved by the row `package_readiness_contract`, three planted defects and the three smoke rows (F-102). Owner `harness.release`, outside the builder |
 | WS-20 WebSocket wrapper row in `make check` | K-65 | WS-19 committed, met 2026-12-28; no unit by the plan's reading of TH-HARNESS-REQ-066 (F-103) | DONE: built 2026-12-28 in the worktree, committed on 2026-12-29 as `a09138b64` and on `main` since that day: one word in the row's family file and the regenerated render index (D-78, F-105). Owner `platform.ws`, outside the builder |
-| WS-V Closing validation | All | Every workstream above | TODO (section 8.3, step 9) |
+| WS-V Closing validation | All | Every workstream above | DONE 2026-12-30 on `ebf8431dc` (section 12); `make release-check` was not run |
 
 WS-4 comes before the first workstream that bundles a new package, so each
 library arrives with its notice. Since 2026-12-27 that holds for an npm
@@ -8615,7 +8617,7 @@ disagree, the entry is right and this section is corrected.
 
 - Done and on `main`: WS-0 to WS-10 and WS-12 to WS-20. WS-11 is not
   planned (Q-6).
-- Left: WS-V.
+- Left in the order: nothing. WS-V passed on 2026-12-30 (step 9).
 - When this section was written `main` stood at `3c93b9580`. Each of
   the 26 branches named `rb-authoring-*` is an ancestor of it, so no
   work has to be taken from a branch. `origin/main`, as last fetched,
@@ -8651,7 +8653,7 @@ disagree, the entry is right and this section is corrected.
 | 6 | Done 2026-12-29: WS-S: AL-9, the table (G-13), is drafted in section 7.19. | Nothing | Given on 2026-12-29 |
 | 7 | Done 2026-12-29: `prosemirror-tables` is authorized (Q-17) and AL-9 is adopted in all three parts. Its text is committed on `main` with this tracker (section 7.19). | Nothing | Given on 2026-12-29 |
 | 8 | Done 2026-12-30: WS-13, tables in slide text (G-13), is built and merged into `main`. | Nothing | Given on 2026-12-30 |
-| 9 | WS-V, closing validation. | Step 8, or the maintainer's word that the plan ends sooner | To run `make check`; whether `make release-check` runs |
+| 9 | Done 2026-12-30: WS-V, closing validation, passed on `ebf8431dc`. | Nothing | Given on 2026-12-30 for `make check`; not given for `make release-check` |
 
 Step 8 is the last in the order the maintainer
 chose (Q-4, D-79), and the plan can end before them.
@@ -8804,6 +8806,7 @@ outside `make check` that the diff reaches, and one `make check`.
 - WS-0 left Recovery's browser row that reopens a deck to WS-V. A
   Recovery browser row that seeds a deck has run since (K-61, and
   among WS-9's rows). WS-V confirms it is the same row, or runs both.
+  Confirmed 2026-12-30: one row does both, and it passed.
 - `make release-check` runs only at the maintainer's word. The reasons
   to ask: WS-3, WS-4 and the pin move of Q-9 changed what the image
   holds; WS-16 and WS-17 changed how the server answers; and K-57
@@ -8811,6 +8814,9 @@ outside `make check` that the diff reaches, and one `make check`.
   beside two other sessions' runs: one smoke passed, and two reached
   their time limit and passed alone afterwards. The three smoke rows
   passed on 2026-12-28 on K-66's tree.
+
+Done on 2026-12-30, except the release check, which was not asked for.
+Section 12 has the runs and what did not run.
 
 #### Beside the order
 
@@ -8824,6 +8830,8 @@ the maintainer's word:
   the contract deck. Not examined; adding the file is a catalog edit.
 - K-71: the texts of the diagram types are not checked against the
   fills under them for the contrast sentence of AL-6b.
+- K-78: no test restores a deck that holds a chart, a table or colored
+  code from a backup.
 - K-72 goes with WS-10, and K-57 with a release check.
 
 Waiting on the maintainer, outside the steps: the legal reading of
@@ -8887,7 +8895,7 @@ told of the move.
 
 #### Numbers
 
-Last used: F-132, D-104, K-77, Q-17, AL-15 for a unit and WS-20.
+Last used: F-132, D-104, K-78, Q-17, AL-15 for a unit and WS-20.
 `RC-FIX-135` is the last scenario number, taken by AL-9.
 
 ## 9. Execution rules
@@ -9011,6 +9019,7 @@ Last used: F-132, D-104, K-77, Q-17, AL-15 for a unit and WS-20.
 | K-75. The editor was tried in one browser and without a real input method. | An analyst who writes with an input method or a dead key gets characters in the wrong place beside a badge, or loses some, and no row shows it. The prototype sent composed text through Chromium's debugging interface (F-118). | WS-10 keeps the ten places of F-118 as cases of a browser row, and someone types into them once with a real input method before it is merged. WS-10's browser row holds the ten places and more, driven through the debugging interface (F-120). Making a page for the try found three more places and repaired them (F-124). The maintainer typed with an input method into the repaired editor on that page on 2026-12-29 and said it worked; which method, which browser and which of the page's places were not said. Closed 2026-12-29 for the merge of WS-10. Another browser than Chromium has not been tried by this plan's thread. |
 | K-76. No real spreadsheet's copy was read for AL-9c (F-127). | A range from Excel, Google Sheets or LibreOffice arrives in a form the rule does not take, and pastes as lines of text, or its text gains spaces from the markup's source lines. | AL-9c was adopted without one. In WS-13, before its merge, someone copies a range out of each spreadsheet the analysts use, and the copies' markup and plain text become cases of the builder's test. Tried 2026-12-30: the maintainer pasted a spreadsheet range into the editor on a scratch page and reported that it worked. Which program it came from was not said and its markup was not kept, so no case was added, and a second program's copy may still differ. Reduced. |
 | K-77. Alt+F10 was not tried on a desktop. | A window manager or another program takes the key, and an analyst in a table has no key to the text tools but Escape or the way out through the first cell. | WS-13 tries it on the analysts' desktops with its real-input try, and the ribbon's tools stay in reach of the pointer. Tried 2026-12-30: the maintainer pressed it on their own desktop and reported that it worked. Closed for that desktop; no other was tried. |
+| K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Open: adding them to the fixture's deck, `internal/testutil/recoverybrowsertest/deck_seed.go`, would show it. |
 
 ## 11. Considered and not planned
 
@@ -11799,4 +11808,36 @@ lockfile holds 1.18.0.
   Not run: `make check`, `make ci` and `make release-check` as wholes
   (WS-V), and the 583 rows that the entry above names.
   Next: step 9 of section 8.3, WS-V.
+  Checked with `make lint-markdown`.
+- **2026-12-30, WS-V, the closing validation, passed (step 9).** At the
+  maintainer's word ("Yes, continue the plan", on the steps commit, merge
+  and closing validation). `main` was fast-forwarded to the merge commit
+  of the entry above, `ebf8431dc`, and everything here ran on it in the
+  worktree, or on the same tree but for this tracker.
+  - `make check` as a whole: 2,122 rows, all passed (run `wsv-check1`).
+  - The visual suite: 60 rows (run `ws13q-visual1`).
+  - Rows outside `make check` that the change of WS-13 reaches: 205 of
+    24 owners (runs `ws13q-ci-*`). Rows outside it that earlier steps of
+    the plan ran in this worktree and that no run above holds: 45 of 14
+    owners (runs `wsv-ci-*`). All passed.
+  - Among those 45, Recovery's row that restores a backup and reopens a
+    deck, which WS-0 left to this step. It is the row of K-61. Its deck
+    holds no chart, so the note of G-5 on a restored chart stays open
+    (K-78).
+  - AC-693, a typed key to its drawing: 25.3 ms at the median and
+    26.4 ms at the 95th percentile, and the row passed (run
+    `wsv-typing1`).
+  Together 2,432 of the catalog's 3,121 rows passed on this code. Cached
+  results count where the harness found nothing in a row's key changed.
+  Not run: 606 rows that only `make ci` runs, 547 of them browser rows,
+  and 83 rows that run only by name, the three release smokes among
+  them. `make ci` and `make release-check` were not run as wholes.
+  New here: K-78.
+  Left beside the order: the small pieces and the maintainer's points of
+  section 8.3.
+  Committed the same day, at the maintainer's word ("Do step 1, then
+  stop: Commit the tracker's closing record and fast-forward main to
+  it"), in the commit that holds this entry: this one file, built on
+  `main`'s tip for a fast-forward. One commit of another session reached
+  `main` after `ebf8431dc`, so the runs above do not hold it.
   Checked with `make lint-markdown`.
