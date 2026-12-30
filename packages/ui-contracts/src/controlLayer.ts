@@ -19,8 +19,16 @@ export const cartularyControlTones = {
   icon_button: ["default", "danger"],
   tab: ["default"],
   menu_item: ["default", "destructive"],
-  // A mention chip names the state of its mention (Design §12.2).
-  chip: ["neutral", "unresolved", "resolved", "auto_resolved", "dismissed"],
+  // A mention chip names the state of its mention, and a cell's conflict mark
+  // is a chip of its own tone (Design §12.2).
+  chip: [
+    "neutral",
+    "unresolved",
+    "resolved",
+    "auto_resolved",
+    "dismissed",
+    "conflict",
+  ],
 } as const;
 
 export type CartularyControlFamily = keyof typeof cartularyControlTones;
@@ -504,6 +512,11 @@ const controlPaints = [
     background: "transparent",
     color: token("--ct-colors-ink-muted"),
     border: hairline,
+  }),
+  chip(["conflict"], {
+    background: token("--ct-colors-surface-2"),
+    color: token("--ct-colors-semantic-conflict"),
+    border: `1px solid ${token("--ct-colors-semantic-conflict")}`,
   }),
 ] as const;
 

@@ -316,8 +316,13 @@ leaves every grid editor upwards. It is one commit on `ffca4c5f7`,
 findings, F-118 and F-119, are recorded and not planned. On "ok, restart"
 G-48 is built after it (§10.38): the status strip carries `Review recovery`
 in every width band, and the notice above it that said the same is gone. It
-is one commit on `61c7bf45d`, the commit that holds this sentence; it is not
-pushed. Two findings, F-120 and F-121, are recorded and not planned.
+is one commit on `61c7bf45d`, `b61ad84ec`, and `main` was fast-forwarded to
+it; it is not pushed. Two findings, F-120 and F-121, are recorded and not
+planned. On the second part of that request the two conflict marks of G-57
+are built (§10.39): the mark is a chip of the control layer with a place of
+its own beside the value, and no exception to the native-element rule is
+left. It is one commit on `9236d3f03`, the commit that holds this sentence; it
+is not pushed. One finding, F-122, is recorded and not planned.
 
 ## 1. How the walk was done
 
@@ -653,7 +658,7 @@ W-1 to W-3). These are added.
 | F-41 | **The review tool reports a page error that its own setting causes.** | R-4. `tools/harness/browser/ui-review/browser.mjs` creates its context with `serviceWorkers: "block"`, which the harness specification requires. The browser driver implements the option with a script, run in every frame, that reads `navigator.serviceWorker`; in a frame sandboxed without `allow-same-origin` that read throws. With the same option a Report builder row fails on R-4's message (`ws6-mut-m3-r4-20261225a`); without it the message is absent from 641 rows. | Every review of a page that holds the diagram frame lists one error that is not the product's, so a clean console and a real error look alike at a glance. | Not planned. A change is to the review tool and starts from its specification. Planned on 2026-12-26 as G-65 (§10.3). |
 | F-42 | **Browser rows outside the three surfaces do not reject runtime errors.** | 135 of the 179 spec files do not set `runtimeErrors`. Ten of them call `rejectUnexpectedPageErrors` in single tests; it sees page errors only and fails a row with `feature.settle=1` and no text. Two more, `evidence-integration.spec.ts` and `timeline-range-selection.spec.ts`, keep a listener of their own. In the measuring run these files logged nothing unexpected except F-40. | Two mechanisms serve one purpose, and a page error or console error in most workbook rows fails nothing. | Not planned. Making `reject` the default for every row waits for F-40. Planned on 2026-12-26 as G-39 (§10.3). |
 | F-43 | **Network Analysis view switches are tabs that carry `aria-pressed`.** | `NetworkAnalysisWorkspace.tsx`: `Rows`, `Rejected` and `Graph`, and `Explore` and `Saved`, are `Tab` with `aria-pressed`. Design §12.2 gives `tab.selected` the attribute `aria-selected` in a tablist or `aria-current` for a location button, and keeps `aria-pressed` for toggle buttons. The layer paints a tab as selected for any of these attributes. | Assistive technology announces a view switch as a pressed button. The paint is right. | Not planned. Planned on 2026-12-26 as G-54 (§10.3). |
-| F-44 | **Two workbook conflict marks are native buttons outside the control layer.** | `useTimelineScalarRenderers.tsx` keeps two `noRestrictedElements` suppressions, each for a cell's conflict mark. They are the last two in the client's production source. | Their pointer states are what their own styles give, and no row checks them. The layer's picture parts and their `marker` kind exist for this (§9.26). | Not planned. Planned on 2026-12-26 as G-57 (§10.3). |
+| F-44 | **Two workbook conflict marks are native buttons outside the control layer.** | `useTimelineScalarRenderers.tsx` keeps two `noRestrictedElements` suppressions, each for a cell's conflict mark. They are the last two in the client's production source. | Their pointer states are what their own styles give, and no row checks them. The layer's picture parts and their `marker` kind exist for this (§9.26). | Not planned. Planned on 2026-12-26 as G-57 (§10.3). **Done** on 2026-12-29 (§10.39), as a chip tone and not a picture part. |
 | F-45 | **The three areas hold a wider system vocabulary than G-23 and G-24 cover.** | The parser scan of §9.27: 136 interface strings outside its proposal use `retained` (42), `observation` (29), `exact request` or `exact attempt` (23), `replay` (20), `captured` (19), `acknowledged` (14), `dispatch` (11), `declaration` (10), `receipt` (7) or `settle` (3); a string may hold several. 88 are in Network Analysis, 45 in the shell and 3 in reporting. Examples: `Replay exact action`, `Observation paused. Server work may continue; resume the known job.`, `The acknowledgement was not received. The request may have committed. Replay the exact request to recover its receipt.` | Design §12.8 names four terms and says "such as", so these stand against the rule in its sense, not its letter. After WS-7 a panel reads in two vocabularies where a rewritten sentence names a command that keeps its name. | Joined the proposal of §9.27 on the maintainer's "Add the wider set", 2026-12-25: 133 are worded and three stay as they are, for the reasons given there. Not applied. |
 | F-46 | **The workbook's own interface text still says `confirmed`.** | The same scan over `workbook`, `services` and `imports`: 42 strings in the workbook say `confirmed` or `unconfirmed` and one says `durable`; `services` has two and `imports` one. Examples: `The write is confirmed.`, `Request not confirmed`, `Access could not be confirmed. Checking continues automatically, and Retry is available.` Together with `collaboration`, these directories also say `uncertain` in 22 strings and `unknown` in 18 for the one state. The word list of the wider set (§9.27) matches 303 strings of the workbook, 4 of `imports` and 4 of `services`, among them the workbook's own `Replay exact action`, `Retry exact request` and `Pause observation`. Some are the workbook's noun for an indicator's observation; they were not sorted. | G-24 covers the three areas only, so the rule its lint enforces cannot cover the client. The workbook remediation left the word as an open item. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). |
 | F-47 | **Reference packs shows the cancellation-requested sentence on an operation that is already cancelled.** | Captures `reference-pack-canceled`, `-failed` and `-succeeded` of §9.28: under `Canceled` the operation reads `Cancelled. Changes already made are not undone.` and, on the next line, `Cancellation requested. The operation may still finish, and nothing is undone yet.` From source, `cancelLabels.acknowledged` in `ReferencePackAdminPanel.tsx` is drawn whenever the cancel request was answered, whatever the operation's state. The pair predates WS-7 (`The server confirmed cancellation…` over `Cancellation acknowledged…`); the accepted wording makes the second line contradict the first. | The line belongs to an operation that has not ended. Drawing it only until the operation ends removes the contradiction without a new string. | Not planned. Planned on 2026-12-26 as G-52 (§10.3). |
@@ -6962,7 +6967,8 @@ three come from the reads of §10.1.
 | F-118 | **The other surfaces' cell editor has a second Enter handler that no key reaches.** | Read on 2026-12-29 while G-44 was built (§10.37). `commitOnEnter` in `WorkbookGridEditorControl.tsx` commits on Enter as the event bubbles. The grid adapter handles Enter in the capture phase around every editor and stops the event, so it never arrives there. The adapter's test version handles Enter only for spreadsheet grids, so in unit tests of the other surfaces this handler does the work. Not run: no probe counted its calls. | A reader keeps two owners of one key in step, and the unit tests of those surfaces commit through a path that analysts do not use. | The test adapter handles Enter as the production one does, and the Enter half of the handler goes. Its Escape half is read first: an open native list hands Escape on. Recorded, not planned. |
 | F-119 | **A Party unit test races its candidates' read.** | "Party socket invalidation retains loaded candidates as stale until an authorized reload" in `partyLinkControls.test.tsx` failed in two of two direct runs of all 160 workbook and adapter files on 2026-12-29, and passed in nine of nine runs of its file alone or with fewer files. It waits until the group of controls is enabled and then reads a candidate that has not arrived. It uses none of G-44's product files, but it loads the shared unit setup that G-44 extends; it was not run in that full selection without G-44. | A failure of `make check` under load that a rerun hides. | The test waits for the candidate it clicks. Recorded, not planned. |
 | F-120 | **A Report builder unit test allows a digest one timer turn.** | "inserts a record as a text block with a sources entry per copied field, and lists the drawing insertions as unavailable" in `OpenDeck.test.tsx` failed once on 2026-12-29 in a direct run of every workbook, Network Flow and Report builder unit file, beside other sessions' runs: the added block was not there yet. Its file passed alone, 46 of 46. The insertion waits for the browser's asynchronous SHA-256 of each copied field, and the test waits for one `setTimeout` of 0 ms. The cause is by reading; the order was not forced. | A unit row that can fail under load for a reason that is not the product's. | Wait for the block instead of a timer. It uses none of G-48's files. Recorded, not planned. |
-| F-121 | **A visual capture reads its seeded cells one browser call at a time, within a fixed 10 seconds.** | `verifyTimelineCaptureData` in `apps/web/e2e/support/visual/timelineVisualFixture.ts` polls all rows and ten fields of the investigation fixture, each cell by its own `allTextContents` call. On 2026-12-29 the pass `g48-visual-3` failed there on the default workbook shell capture: by the trace 468 calls had run in the 10 seconds and the first reading had not ended. The run shared the host with other sessions and with a slice of this one, and took twice its usual time. The same capture passed in the five other visual runs of the day. | An ordinary visual pass can fail on a loaded host with no difference in the product. | Read all cells in one call. Test support, outside G-48. Recorded, not planned. |
+| F-121 | **A visual capture reads its seeded cells one browser call at a time, within a fixed 10 seconds.** | `verifyTimelineCaptureData` in `apps/web/e2e/support/visual/timelineVisualFixture.ts` polls all rows and ten fields of the investigation fixture, each cell by its own `allTextContents` call. On 2026-12-29 the pass `g48-visual-3` failed there on the default workbook shell capture: by the trace 468 calls had run in the 10 seconds and the first reading had not ended. The run shared the host with other sessions and with a slice of this one, and took twice its usual time. The same capture passed in the five other visual runs of the day. It failed a second time that evening, in `g57-visual-1` on the narrow workbook shell capture, with nothing of this session beside it; other sessions' runs kept the host's load near 27. | An ordinary visual pass can fail on a loaded host with no difference in the product. | Read all cells in one call. Test support, outside G-48. Recorded, not planned. |
+| F-122 | **A compact cell cuts the focus ring of a chip above and below.** | Seen on 2026-12-29 in the pictures of §10.39. The ring of a chip in a compact row is 28.4 px high (20.4 px of chip, twice 2 px of offset and 2 px of ring), and the cell shows 23 px, because the grid's content box hides what overflows it. The ring's two sides show. At the default and comfortable densities it shows whole. By reading, it holds for every chip in a compact cell, the relationship and tag chips included; only the conflict mark was drawn. The former conflict mark was cut the same way: 18 px and 8 px of ring. | Keyboard focus on a chip is marked by two short arcs at the densest setting. Design §12.5 asks a visible focus indicator for correction controls, and §3.9 has the active cell and the grid's editor draw theirs inside the cell's box. | A Design question first: whether a control in a grid cell draws its ring inside its box, as the editor does. Recorded, not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -7996,6 +8002,10 @@ is traced first and needs D-29.**
     of the native-element rule remains" is not met. The Return control's
     options keep their own glyph (F-92). The `Surfaces` menu gets no
     scrolling check: in a supported window it cannot outgrow its room.
+  - **The conflict marks built, 2026-12-29 (§10.39)**, on the row
+    `chip.conflict` of unit OS-17. They are a tone of the layer's chip and
+    not its picture part, as the unit has it. No suppression of the
+    native-element rule remains, so the gap is done.
 
 **G-58. One model for the earlier cursors of a paged read (F-25).
 Structure. Needs D-18. Trace first.**
@@ -8815,7 +8825,9 @@ OS-18).
 | 2026-12-29 | "Yes, commit, fast-forward main, then start G-44". | The adopted text of the six units is a commit of its own, `4d1be5ae1`, on `400f1404f`, and `main` is fast-forwarded to it at 22:50 UTC. G-44 is built (§10.37) in the session worktree and not committed: `Alt+Enter` enters a line break in every multiline grid editor, the new row and the Inspector's compact rows, and `Shift+Enter` leaves every grid editor upwards. No capture changes. Findings F-118 and F-119 are recorded. |
 | 2026-12-29 | "ok, restart", the answer to the question whether to commit G-44, fast-forward `main` and start G-48, after a restart of the host. | Nothing was lost: the 24 files equal the patch saved before the restart. G-44 is one commit on `ffca4c5f7`, the commit that holds this row. In the main checkout another session's pending row of `tools/test_families/module.workbook.json` and its render-index line are kept, merged with this commit's copies. |
 | 2026-12-29 | The second part of the same request. | G-48 is built (§10.38) in the session worktree, on `7bb3e1dc8`: the status strip carries `Review recovery` in every width band, the work-area notice and its host are deleted, and the strip is 32 px high on every surface. 24 goldens are refreshed once, after every difference was reviewed. Findings F-120 and F-121 are recorded. |
-| 2026-12-29 | "Yes, commit G-48, fast-forward main, then start G-57". | G-48 is one commit, the commit that holds this row. `main` moved to `2031fde1d` (the Report builder's text editing) before the fast-forward found a gap between other runs, so the commit was rebased onto it, and then onto `61c7bf45d`, which changes Go only. Rechecked on the first: the affected `make check` rows, the lints and the dead-code gate, four text-editing browser rows and the Report builder's visual rows. One capture that the merge added, `report-builder-text-edit`, showed the strip's old height and was refreshed after review. `main`'s fast-forward to the commit follows it. |
+| 2026-12-29 | "Yes, commit G-48, fast-forward main, then start G-57". | G-48 is one commit, the commit that holds this row. `main` moved to `2031fde1d` (the Report builder's text editing) before the fast-forward found a gap between other runs, so the commit was rebased onto it, and then onto `61c7bf45d`, which changes Go only. Rechecked on the first: the affected `make check` rows, the lints and the dead-code gate, four text-editing browser rows and the Report builder's visual rows. One capture that the merge added, `report-builder-text-edit`, showed the strip's old height and was refreshed after review. `main` is fast-forwarded to it, `b61ad84ec`, at 03:34 UTC on 2026-12-30. |
+| 2026-12-29 | The second part of the same request. | The two conflict marks of G-57 are built (§10.39) in the session worktree, on `357127ae1`: a chip of the control layer in the tone `conflict`, named `Conflict on` and its field, in a place of its own beside the value. The gap and WS-29 are done. Three goldens are refreshed after review. F-122 is new, and F-121 failed a second run. It is committed by the row below. |
+| 2026-12-29 | "Yes, commit G-57 on the branch ws29-part-a on top of main's current tip, fast-forward main to that commit, and then start building G-49". | G-57 is one commit on `9236d3f03`, the commit that holds this row. That tip adds Markdown only to the base the checks ran on, and no file is shared. `main`'s fast-forward to the commit follows it. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -16108,14 +16120,13 @@ workstream's state, this section is the later one.
 | WS-26 Member names | Not started. | G-49. |
 | WS-27 Account and shell | Done (§10.19). | Nothing. |
 | WS-28 Network Analysis | Done (§10.20 to §10.22). | Nothing. |
-| WS-29 The layer's remaining native parts | Parts A, B and C done (§10.25 to §10.31). G-58 is closed unbuilt. | The two conflict marks of G-57. |
+| WS-29 The layer's remaining native parts | Done (§10.25 to §10.31 and §10.39). G-58 is closed unbuilt. | Nothing. |
 | WS-30 Server and data | Done (§10.32 to §10.34). | Nothing built. Its unverified points are below. |
 | WS-31 Wording | Not started. | G-63. |
 | WS-32 Goldens and the review tool | Not started. | G-64 and G-65. |
 | WS-33 Validation and handoff | Not started. | All of it. |
 
-Five gaps are left to build: G-49, the rest of G-57, G-63, G-64 and
-G-65. Each gap's remediation and its "Passes when" are in §10.3;
+Four gaps are left to build: G-49, G-63, G-64 and G-65. Each gap's remediation and its "Passes when" are in §10.3;
 the units' drafted words are in §10.11.
 
 #### What is left, in the order it can start
@@ -16126,7 +16137,7 @@ it follows, is done.
 
 | Unit | State | Open point | Gates |
 | --- | --- | --- | --- |
-| OS-17, the `chip.conflict` row, with `D-AC-100` | Adopted 2026-12-29. | None. | The conflict marks of G-57. |
+| OS-17, the `chip.conflict` row, with `D-AC-100` | Adopted 2026-12-29. | None. The mark's fit in a compact row is measured by the build (§10.39). | The conflict marks of G-57. |
 | OS-20, with `D-AC-102` | Adopted 2026-12-29, form A. | None. | G-44. |
 | OS-22, with `D-AC-104` | Adopted 2026-12-29. | None. The strip below 768 px is measured by the build (§10.38). | G-48. |
 | OS-23 | Adopted 2026-12-29. | None. | G-64. |
@@ -16150,11 +16161,7 @@ key model needed no change.
 **3. G-48, the strip carries `Review recovery` (WS-25).** Done on
 2026-12-29 (§10.38).
 
-**4. The conflict marks of G-57 (WS-29).** After the held row of OS-17.
-Two suppressions of the native-element rule stand at lines 187 and 308 of
-`apps/web/src/workbook/timeline/components/useTimelineScalarRenderers.tsx`.
-With them gone the criterion "no suppression of the native-element rule
-remains" is met and G-57 is done.
+**4. The conflict marks of G-57 (WS-29).** Done on 2026-12-29 (§10.39).
 
 **5. G-49, member names (WS-26).** The trace is done and OS-24 is adopted.
 It is the one contract change left: the row read and the view schemas,
@@ -16250,7 +16257,8 @@ that were fixed or settled, are not listed.
 | F-118 | The other surfaces' cell editor has a second Enter handler that no key reaches. | Removal, with the test adapter. |
 | F-119 | A Party unit test races its candidates' read. | Test. |
 | F-120 | A Report builder unit test allows a digest one timer turn. | Test. |
-| F-121 | A visual capture reads its seeded cells one browser call at a time, in a fixed 10 s. | Test support. |
+| F-121 | A visual capture reads its seeded cells one browser call at a time, in a fixed 10 s. It has failed two runs. | Test support. |
+| F-122 | A compact cell cuts the focus ring of a chip above and below. | Design question. |
 
 The items of §10.7 are not planned either, each for the reason given there.
 
@@ -16563,4 +16571,101 @@ the notice are reviewed and refreshed.
 - Below about 400 px with enlarged text spacing two footer labels are cut
   slightly. Design asks whole labels in the compact band only.
 - F-120 and F-121 are recorded and not fixed.
+- Chromium on Linux only.
+
+### 10.39 The conflict marks of G-57, 2026-12-29
+
+On "Yes, commit G-48, fast-forward main, then start G-57". Built in the
+session worktree on `b61ad84ec`, checked on `357127ae1` and committed on
+`9236d3f03`. The rule is the
+row `chip.conflict` of Design §12.2 (unit OS-17), criterion `D-AC-100`, with
+§8.2 for the name and §10.4 for the saved value, which stays visible in a
+conflicted cell.
+
+#### What an analyst sees
+
+| Situation | Before | Now |
+| --- | --- | --- |
+| A Timeline cell in conflict | `Conflict` lay over the end of the value, and the cell's `!` glyph lay over the word's last letter. | The value ends in an ellipsis before the mark, and the word is whole beside the glyph. |
+| The pointer on the mark | No change. | The mark hovers and presses like every chip. |
+| The same cell with its editor open | The mark lay over the text being typed. | The editor ends before the mark. |
+| A screen reader | "Conflict". | "Conflict on Activity Synopsis". |
+
+#### How it is built
+
+- **The layer.** The chip family has one more tone, `conflict`: the fill, ink
+  and border of the row. Its hover, press and focus are the family's.
+- **The mark.** The saved cell and the open editor shared nothing but a
+  style object. One function draws the mark for both, with the box that the
+  other chips in a grid cell have. The two suppressions and the style object
+  are gone. So is the attribute `data-grid-prevent-cell-edit`, which nothing
+  read.
+- **Its place.** `WorkbookPresenceCellLayout` already gave a presence marker
+  a place beside the value. It takes the cell's own mark the same way, so
+  nothing lies over the value or an editor.
+- **The glyphs' room.** The grid adapter draws the state glyphs, so its
+  stylesheet states the room they take, as
+  `--cartulary-grid-state-marker-room`. The mark ends before it, also when a
+  Find match adds a second glyph.
+
+#### Measured
+
+The question OS-17 left open was whether the layer's chip fits a compact
+row. It does, with the font size of the cell, as the other chips there have.
+
+| Density | Row | Mark | Free above and below | To the glyph |
+| --- | --- | --- | --- | --- |
+| Compact | 24 px | 20.4 px | 1.3 px and 2.3 px | 2.2 px |
+| Default | 32 px | 21.6 px | 4.7 px and 5.7 px | 2.2 px |
+| Comfortable | 40 px | 22.8 px | 8.1 px and 9.1 px | 2.2 px |
+
+The lower figure holds the row's boundary of 1 px. The open editor gives the
+same figures. The probe that measured them was removed.
+
+#### Checks
+
+- Three checks failed first, each for its reason: the layer's stylesheet
+  test, the grouped-paste test of `WorkbookShell.sentinel.test.tsx`, and the
+  browser row `module.timeline.browser.spreadsheet_rejection`. No test title
+  is new. The browser row checks the word, the name, the value's end and both
+  glyphs, in the saved cell, with a Find match and in an open editor, and
+  opens the resolver by keyboard and pointer.
+- Eleven parts switched off one at a time, each caught: five by the unit
+  tests, six by the browser row.
+- Fourteen browser rows of four owners pass on the final source (`g57-f-co`,
+  `g57-f-ds`, `g57-f-tl`, `g57-f-wb`), among them the resolver, the
+  paste conflicts, the presence anchors and the table of control states,
+  which states the new tone's paint.
+- `make test-slice AFFECTED=check` (`g57-affected`), the lints `types`,
+  `standard`, `frontend` and `frontend-boundary`, `make
+  frontend-fallow-static`, and `source-check` for `catalog` and `generated`
+  pass. They ran on `b61ad84ec`; what `main` gained since is the Network Flow
+  drawing and one tracker, and no file is shared.
+
+#### Captures
+
+Three goldens are refreshed once, after review: `collaboration-conflict-resolver`,
+`collaboration-grid-blocked-conflict` and `collaboration-grid-conflict-resolver`.
+Only the mark differs in each. Two ordinary passes are clean on `357127ae1`
+(`g57-pass-2`, `g57-pass-3`).
+
+Two runs failed without a difference in any picture:
+
+- `g57-visual-1`, in the way of F-121.
+- `g57-pass-1`: two captures, contextual coordination and presence, reached
+  the test's limit of 60 seconds. They run in 24 to 36 seconds in five other
+  visual runs of the evening, two of them on this source. By their traces
+  every call was slow in the same minute, in which two runs of another
+  session began, and none hung. No finding is written for it.
+
+"Passes when" of G-57 is met: no suppression of the native-element rule
+remains, and with parts A and B the gap is done.
+
+#### Not covered
+
+- `make check` was not run; WS-33 runs it.
+- F-122: in a compact row the cell cuts the mark's focus ring above and
+  below. The former mark's ring was cut too.
+- Only Timeline draws this mark. The other surfaces show a conflicted cell
+  by its glyph, as before.
 - Chromium on Linux only.

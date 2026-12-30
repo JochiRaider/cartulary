@@ -173,6 +173,7 @@ const contract: {
       "--ct-colors-ink",
     ),
     dismissed: chip("transparent", "--ct-colors-ink-muted"),
+    conflict: chip("--ct-colors-surface-2", "--ct-colors-semantic-conflict"),
   },
 };
 

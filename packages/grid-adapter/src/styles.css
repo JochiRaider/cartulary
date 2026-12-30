@@ -185,9 +185,31 @@
   text-overflow: ellipsis;
 }
 
+/* The room the cell's own state glyphs take at the inline end, measured from
+   the edge its content is laid out to. A mark that a renderer places at that
+   end keeps this much free, so no glyph covers it. A Find glyph stands before
+   the state's. */
+.cartulary-grid-cell-content {
+  --cartulary-grid-state-marker-extent: 0px;
+  --cartulary-grid-state-marker-room: max(
+    0px,
+    var(--cartulary-grid-state-marker-extent) -
+    var(--cartulary-grid-cell-padding-inline)
+  );
+}
+
+.cartulary-grid-cell-content:has(> .cartulary-grid-state-marker) {
+  --cartulary-grid-state-marker-extent: 1.2rem;
+}
+
+.cartulary-grid-cell-content:has(> .cartulary-grid-state-marker-find-match) {
+  --cartulary-grid-state-marker-extent: 2.4rem;
+}
+
 /* An editor fills the box and applies the same padding itself. Its
    correction controls open outside the cell. */
 .cartulary-grid-cell-content[data-grid-editing="true"] {
+  --cartulary-grid-state-marker-room: var(--cartulary-grid-state-marker-extent);
   background: var(--ct-colors-surface-1);
   overflow: visible;
   padding: 0;

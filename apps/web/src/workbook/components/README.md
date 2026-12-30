@@ -52,7 +52,7 @@ lifetime and placement.
 | [WorkbookActiveSurfaceFrame.test.tsx](WorkbookActiveSurfaceFrame.test.tsx) | Keeps the original editor accessible and checks grouped conflict selection, drafts, feedback and focus through delayed resolution and projection refresh. |
 | [WorkbookActiveSurfacePresentation.tsx](WorkbookActiveSurfacePresentation.tsx) | Exact built-in or extension renderer selection with lazy extension lifecycle binding. |
 | [WorkbookIncidentControlsPresentation.tsx](WorkbookIncidentControlsPresentation.tsx) | Incident-controls drawer content and lazy Import Assistant renderer selection. |
-| [WorkbookPresenceMarkers.tsx](WorkbookPresenceMarkers.tsx) | Shared row-gutter and cell presence markers with design-owned capacity and overflow behavior. |
+| [WorkbookPresenceMarkers.tsx](WorkbookPresenceMarkers.tsx) | Shared row-gutter and cell presence markers with design-owned capacity and overflow behavior, and the cell layout that gives a presence marker and a cell's own mark a place beside the value. |
 | [WorkbookShellSlots.tsx](WorkbookShellSlots.tsx) | Stable shell slot IDs, labels, and layout slot helpers; `WorkbookStatusStripRegion`, the status strip's one container on every surface. |
 | [WorkbookShellTopBar.test.tsx](WorkbookShellTopBar.test.tsx) | Tests desktop manual navigation, explicit activation, and responsive selector focus ownership. |
 | [WorkbookShellTopBar.tsx](WorkbookShellTopBar.tsx) | Manual desktop built-in tab navigation, responsive selector focus ownership, registered menu focus, incident identity, presence, and account presentation. |

@@ -95,6 +95,48 @@ const cell = (page: Page, recordId: string, fieldKey = synopsis) =>
     .getByTestId(rowCellTestId(recordId, fieldKey))
     .locator("xpath=ancestor::*[@role='gridcell'][1]");
 
+/**
+ * The conflict mark has a place of its own in its cell: it stays inside the
+ * cell, shows its whole word, and neither the value nor one of the cell's state
+ * glyphs meets it. `value` is the box the value is drawn and cut in.
+ */
+async function expectConflictMarkClear(
+  page: Page,
+  recordId: string,
+  value: Locator,
+  states: readonly string[] = ["conflicted"],
+) {
+  const mark = page.getByTestId(conflictMarkerTestId(recordId, synopsis));
+  await expect(mark).toHaveText("Conflict");
+  await expect(mark).toHaveAccessibleName("Conflict on Activity Synopsis");
+  const valueBox = required(await value.boundingBox());
+  const drawn = await mark.evaluate((element) => {
+    const holder = element.closest('[role="gridcell"]');
+    if (!holder) throw new Error("The conflict mark is outside a grid cell.");
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    const held = holder.getBoundingClientRect();
+    return {
+      left,
+      inside:
+        left >= held.left &&
+        right <= held.right &&
+        top >= held.top &&
+        bottom <= held.bottom,
+      whole: element.scrollWidth <= element.clientWidth,
+      glyphs: [...holder.querySelectorAll("[data-grid-state-marker]")].map(
+        (glyph) => ({
+          state: glyph.getAttribute("data-grid-state-marker"),
+          room: glyph.getBoundingClientRect().left - right,
+        }),
+      ),
+    };
+  });
+  expect(drawn).toMatchObject({ inside: true, whole: true });
+  expect(drawn.glyphs.map(({ state }) => state)).toEqual(states);
+  for (const { room } of drawn.glyphs) expect(room).toBeGreaterThanOrEqual(0);
+  expect(valueBox.x + valueBox.width).toBeLessThanOrEqual(drawn.left);
+}
+
 async function openTimeline(page: Page, incidentId: string) {
   await page.goto(`/?incident_id=${incidentId}`);
   await expect(
@@ -1262,6 +1304,8 @@ test("Timeline rejected edits keep correction local and preserve rough date text
     "timeline.activity_utc_text",
     "not-a-timestamp",
   );
+  // Longer than its column, so it is cut before the mark.
+  const saved = "Concurrent saved fact, with more text than its column shows";
   await selectCell(page, id);
   await page.keyboard.type("My conflict draft");
   const held = await holdBrowserRequest(page, {
@@ -1272,7 +1316,7 @@ test("Timeline rejected edits keep correction local and preserve rough date text
   await held.waitForHit;
   const destination = await focusedCellTestId(page);
   expect(destination).not.toBeNull();
-  await externalPatch(page, incidentId, id, synopsis, "Concurrent saved fact");
+  await externalPatch(page, incidentId, id, synopsis, saved);
   held.release();
   // The conflict arrives after the editor closed: it marks the departed cell
   // and leaves focus where Tab put it.
@@ -1286,9 +1330,34 @@ test("Timeline rejected edits keep correction local and preserve rough date text
     (await queryViewRows(page, incidentId, timelineViewSchemaId)).find(
       (row) => row.record_id === id,
     )?.cells[synopsis]?.value,
-  ).toBe("Concurrent saved fact");
+  ).toBe(saved);
   await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
-  await page.getByTestId(conflictMarkerTestId(id, synopsis)).click();
+  await expectConflictMarkClear(
+    page,
+    id,
+    page.getByTestId(rowCellTestId(id, synopsis)).locator(".."),
+  );
+  // A Find match draws its glyph before the state's, and the mark clears both.
+  await cell(page, id).press("Control+f");
+  await page.keyboard.type("Concurrent");
+  await expect(
+    cell(page, id).locator('[data-grid-state-marker="find-match"]'),
+  ).toBeVisible();
+  await expectConflictMarkClear(
+    page,
+    id,
+    page.getByTestId(rowCellTestId(id, synopsis)).locator(".."),
+    ["conflicted", "find-match"],
+  );
+  await page.keyboard.press("Escape");
+  // An open editor keeps its own box beside the mark.
+  await page.getByTestId(rowCellTestId(id, synopsis)).click();
+  await expect(editor(page, id)).toHaveValue("My conflict draft");
+  await expectConflictMarkClear(page, id, editor(page, id));
+  await editor(page, id).press("Escape");
+  await expect(editor(page, id)).toHaveCount(0);
+  // The mark opens the resolver from the keyboard and by pointer.
+  await page.getByTestId(conflictMarkerTestId(id, synopsis)).press("Enter");
   await page
     .getByRole("button", { name: "Close conflict recovery", exact: true })
     .click();
@@ -1296,9 +1365,7 @@ test("Timeline rejected edits keep correction local and preserve rough date text
   await page
     .getByRole("button", { name: "Discard local draft", exact: true })
     .click();
-  await expect(page.getByTestId(rowCellTestId(id, synopsis))).toHaveText(
-    "Concurrent saved fact",
-  );
+  await expect(page.getByTestId(rowCellTestId(id, synopsis))).toHaveText(saved);
   await expect(cell(page, id)).toBeFocused();
   await page.keyboard.type("Continued after conflict");
   await page.keyboard.press("Enter");

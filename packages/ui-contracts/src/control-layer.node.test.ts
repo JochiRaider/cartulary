@@ -132,11 +132,30 @@ function contrast(foreground: string, background: string) {
 
 describe("Cartulary control layer", () => {
   it("declares rest, hover, pressed and disabled paint for every family and tone", () => {
-    expect(controls).toHaveLength(15);
+    expect(controls).toHaveLength(16);
     for (const tone of cartularyControlTones.chip)
       expect(cartularyInformationChipAttributes(tone)).toEqual({
         "data-ct-chip": tone,
       });
+    // Design §12.2, `chip.conflict`: the mark's text and border name the
+    // conflict, and the text keeps the text contrast target on its fill.
+    const conflictRest = rulesOf.find(
+      ({ selector }) =>
+        selector.startsWith('[data-ct-control="chip"]') &&
+        selector.includes('[data-ct-tone="conflict"]') &&
+        !/:hover|:active|aria-|:disabled/u.test(selector),
+    );
+    expect(conflictRest?.body).toEqual([
+      "background-color: var(--ct-colors-surface-2);",
+      "color: var(--ct-colors-semantic-conflict);",
+      "border: 1px solid var(--ct-colors-semantic-conflict);",
+    ]);
+    expect(
+      contrast(
+        cartularyDesignTokenVars["--ct-colors-semantic-conflict"],
+        cartularyDesignTokenVars["--ct-colors-surface-2"],
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
     // A menu item draws no surface of its own unless it is hovered, pressed
     // or chosen, so an entry is never a box on its menu or its list.
     for (const tone of cartularyControlTones.menu_item) {

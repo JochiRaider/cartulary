@@ -420,7 +420,10 @@ export function MenuItems(props: Omit<ComponentProps<"div">, "role">) {
   return <div {...props} role="menu" />;
 }
 
-/** A chip that acts when activated. A mention chip's tone is its state. */
+/**
+ * A chip that acts when activated. A mention chip's tone is its state; the
+ * tone `conflict` is a cell's conflict mark.
+ */
 export function Chip({
   tone = "neutral",
   ...props

@@ -5,13 +5,13 @@ import {
   timelineScalarEditorTestId,
 } from "@cartulary/ui-contracts";
 import { useCallback, useSyncExternalStore } from "react";
-import { Button } from "../../../shared/controls/controls";
+import { Button, Chip } from "../../../shared/controls/controls";
 import type { PresenceScope } from "../../collaboration/workbookPresencePresentation";
 import {
   WorkbookCellPresenceMarker,
   WorkbookPresenceCellLayout,
 } from "../../components/WorkbookPresenceMarkers";
-import { workbookTypography } from "../../components/workbookFormStyles";
+import { workbookRelationshipChipBaseStyle } from "../../components/WorkbookRelationshipChip";
 import type { WorkbookCellWriteReader } from "../../hooks/useWorkbookCellWriteState";
 import { workbookCellWriteShown } from "../../runtime/workbookCellWriteProjection";
 import { stringifyGridValue } from "../../utils/workbookValueFormat";
@@ -85,6 +85,29 @@ export function useTimelineScalarRenderers({
         .map((value) => value.replace(/[^a-zA-Z0-9_-]+/g, "-"))
         .join("-"),
     [],
+  );
+
+  /** The mark of a cell in conflict. It opens the field's resolver. */
+  const conflictMark = useCallback(
+    (row: WorkbookRow, fieldKey: string, editing: boolean) => {
+      const conflict =
+        row.recordId === null
+          ? undefined
+          : conflictQueue[`${row.recordId}:${fieldKey}`];
+      return row.recordId === null || conflict === undefined ? null : (
+        <Chip
+          aria-label={`Conflict on ${timelineBindingLabel(fieldKey)}`}
+          data-grid-editor-external-action={editing ? "true" : undefined}
+          data-testid={conflictMarkerTestId(row.recordId, fieldKey)}
+          style={workbookRelationshipChipBaseStyle}
+          tone="conflict"
+          onClick={() => setActiveConflictKey(conflict.key)}
+        >
+          Conflict
+        </Chip>
+      );
+    },
+    [conflictQueue, setActiveConflictKey, timelineBindingLabel],
   );
 
   const renderTimelineScalarControl = useCallback(
@@ -183,21 +206,6 @@ export function useTimelineScalarRenderers({
               label={label}
             />
           ) : null}
-          {localConflict ? (
-            // biome-ignore lint/correctness/noRestrictedElements: a cell's conflict mark is drawn in the conflict colour, which no tone of the layer carries
-            <button
-              data-grid-editor-external-action="true"
-              data-testid={conflictMarkerTestId(
-                row.recordId ?? "draft",
-                binding.fieldKey,
-              )}
-              style={conflictMarkerStyle}
-              type="button"
-              onClick={() => setActiveConflictKey(localConflict.key)}
-            >
-              Conflict
-            </button>
-          ) : null}
         </>
       );
       return row.recordId === null ? (
@@ -213,12 +221,14 @@ export function useTimelineScalarRenderers({
               presences={editingPresenceForCell(row.recordId, binding.fieldKey)}
             />
           }
+          mark={conflictMark(row, binding.fieldKey, true)}
         >
           {content}
         </WorkbookPresenceCellLayout>
       );
     },
     [
+      conflictMark,
       conflictQueue,
       editingPresenceForCell,
       editorDraftRegistry,
@@ -229,7 +239,6 @@ export function useTimelineScalarRenderers({
       readOnly,
       readCurrentRow,
       registerInput,
-      setActiveConflictKey,
       timelineBindingLabel,
       updateTimelineSurfaceFocusAnchor,
     ],
@@ -265,10 +274,6 @@ export function useTimelineScalarRenderers({
 
   const renderTimelineScalarCell = useCallback(
     (row: WorkbookRow, binding: TimelineScalarBinding) => {
-      const conflictKey =
-        row.recordId === null ? null : `${row.recordId}:${binding.fieldKey}`;
-      const localConflict =
-        conflictKey === null ? undefined : conflictQueue[conflictKey];
       // An admitted or rejected write shows what was submitted, where the
       // client holds it; the cell's marker says it is not saved (Design
       // §8.2).
@@ -293,6 +298,7 @@ export function useTimelineScalarRenderers({
               recordId={row.recordId}
             />
           }
+          mark={conflictMark(row, binding.fieldKey, false)}
         >
           <span
             data-testid={
@@ -304,29 +310,13 @@ export function useTimelineScalarRenderers({
           >
             {text === "" ? "—" : text}
           </span>
-          {localConflict === undefined ? null : (
-            // biome-ignore lint/correctness/noRestrictedElements: a cell's conflict mark is drawn in the conflict colour, which no tone of the layer carries
-            <button
-              data-grid-prevent-cell-edit="true"
-              data-testid={conflictMarkerTestId(
-                row.recordId ?? "draft",
-                binding.fieldKey,
-              )}
-              style={conflictMarkerStyle}
-              type="button"
-              onClick={() => setActiveConflictKey(localConflict.key)}
-            >
-              Conflict
-            </button>
-          )}
         </WorkbookPresenceCellLayout>
       );
     },
     [
       cellWriteState,
-      conflictQueue,
+      conflictMark,
       editingPresenceForCell,
-      setActiveConflictKey,
       timelineBindingLabel,
     ],
   );
@@ -365,25 +355,3 @@ function TimelineDraftReview({
     </span>
   ) : null;
 }
-
-// A status marker in the conflict colour, which no tone of the control layer
-// carries; it is not on the layer.
-const conflictMarkerStyle = {
-  ...workbookTypography("button"),
-  border: "1px solid",
-  borderRadius: "var(--ct-component-button-secondary-rounded)",
-  cursor: "pointer",
-  position: "absolute" as const,
-  insetBlockStart: "4px",
-  insetInlineEnd: "6px",
-  boxSizing: "border-box" as const,
-  minHeight: 0,
-  height: "18px",
-  margin: 0,
-  borderColor: "var(--ct-colors-semantic-conflict)",
-  color: "var(--ct-colors-semantic-conflict)",
-  background: "var(--ct-colors-surface-2)",
-  padding: "0 0.35rem",
-  fontSize: "0.68rem",
-  lineHeight: 1,
-};

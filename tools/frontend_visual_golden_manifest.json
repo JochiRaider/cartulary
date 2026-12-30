@@ -192,7 +192,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-conflict-resolver-linux.png",
-      "sha256": "e35beb432377215d2219a84b3b2de6ba2fcf4ebbbfe1bc0f0f88a185d885ace9"
+      "sha256": "0747a3fb1f07941c17768d1639b90d00c6a182433dfe475c4ef43411c0430b4f"
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-conflict-strip-linux.png",
@@ -200,7 +200,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-grid-blocked-conflict-linux.png",
-      "sha256": "5ccbef94ad0a52ec416d07b46145f45e18c9de8f434a57b8816add737370781a"
+      "sha256": "4c2e69c0d860926bed8ed688bbd710f20139ce68fcfc2a06e910d9b2e60e538a"
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-grid-conflict-resolver-compact-linux.png",
@@ -208,7 +208,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-grid-conflict-resolver-linux.png",
-      "sha256": "4cb54b579294575e1bc5f9d07628a00ab90ca8a31665a3d686e4634473d95f63"
+      "sha256": "22f29ce079194da9e82caf65940f0094479e22f7761233377ecdccdb5f5ae1a8"
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-grid-conflict-resolver-narrow-linux.png",

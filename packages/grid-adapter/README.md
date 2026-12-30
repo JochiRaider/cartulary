@@ -171,6 +171,11 @@ afterwards is cell state, which the owner supplies through `getCellState`
 unconditional vendor range collapse have been retired. Native editors, embedded
 actions, column sizing/reordering and fill handles keep their separate ownership.
 
+A cell's state glyphs lie over its inline end. The stylesheet states the room
+they take as `--cartulary-grid-state-marker-room`, measured from the edge the
+cell's content is laid out to, in the read state and in an editor. A renderer
+that places a mark of its own at that end keeps this room free after it.
+
 ## Semantic Find seam
 
 `GridHandle.presentation` publishes ordered visible semantic field keys and

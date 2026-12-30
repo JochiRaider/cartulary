@@ -67,7 +67,8 @@ application mounts that stylesheet once, beside the theme's variables.
   place-marking button is a `Tab`; a toggle, which arms a tool or switches a
   property on and off, is a `Button` with `aria-pressed` and never a `Tab`; a
   pressable chip is a `Chip`, whose tone is
-  `neutral` or the state of its mention. A chip that is only read is an
+  `neutral`, the state of its mention, or `conflict` for a cell's conflict
+  mark. A chip that is only read is an
   `InformationChip`: it has its tone's rest paint and no state.
 - **Icon buttons on a line of text:** an `IconButton` has the baseline of a
   labelled button, from an empty label the stylesheet adds. Place it beside

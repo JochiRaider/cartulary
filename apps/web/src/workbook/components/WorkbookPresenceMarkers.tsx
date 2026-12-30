@@ -79,19 +79,25 @@ export function WorkbookCellPresenceMarker({
   );
 }
 
-/** A layout slot, not an overlay: values, editors and focus outlines retain their own box. */
+/**
+ * Layout slots, not overlays: values, editors and focus outlines retain their
+ * own box. `mark` is the cell's own command, such as its conflict mark; it ends
+ * before the glyphs the grid draws at the cell's inline end.
+ */
 export function WorkbookPresenceCellLayout({
   children,
   marker,
+  mark = null,
   editing = false,
 }: {
   readonly children: ReactNode;
   readonly marker: ReactElement<{ presences: PresenceScope }>;
+  readonly mark?: ReactElement | null;
   readonly editing?: boolean;
 }) {
   // Keep the editor's DOM identity when peers arrive or leave. Replacing the
   // wrapper would unmount its input, lose focus and publish an editing stop.
-  if (!editing && marker.props.presences.users.length === 0)
+  if (!editing && mark === null && marker.props.presences.users.length === 0)
     return <>{children}</>;
   return (
     <span style={cellLayoutStyle}>
@@ -106,6 +112,7 @@ export function WorkbookPresenceCellLayout({
         {children}
       </span>
       {marker}
+      {mark === null ? null : <span style={cellMarkStyle}>{mark}</span>}
     </span>
   );
 }
@@ -176,6 +183,11 @@ const cellLayoutStyle = {
   minInlineSize: 0,
   inlineSize: "100%",
   blockSize: "100%",
+} satisfies CSSProperties;
+const cellMarkStyle = {
+  display: "flex",
+  flex: "0 0 auto",
+  marginInlineEnd: "var(--cartulary-grid-state-marker-room)",
 } satisfies CSSProperties;
 const cellContentStyle = {
   flex: "1 1 auto",

@@ -1166,14 +1166,22 @@ describe("keyboard and grid anchor coverage", () => {
       expect(screen.getByTestId(workbookFocusAnchorTestId()).textContent).toBe(
         `${timelineViewSchemaId}:20000000-0000-4000-8000-000000000001:timeline.activity_synopsis_text`,
       );
-      expect(
-        screen.getByTestId(
-          conflictMarkerTestId(
-            "20000000-0000-4000-8000-000000000002",
-            "timeline.activity_synopsis_text",
-          ),
+      // The mark is a chip of the control layer, named by its label and its
+      // field.
+      const mark = screen.getByTestId(
+        conflictMarkerTestId(
+          "20000000-0000-4000-8000-000000000002",
+          "timeline.activity_synopsis_text",
         ),
-      ).toBeTruthy();
+      );
+      expect(mark.textContent).toBe("Conflict");
+      expect(mark.getAttribute("aria-label")).toBe(
+        "Conflict on Activity Synopsis",
+      );
+      expect([
+        mark.getAttribute("data-ct-control"),
+        mark.getAttribute("data-ct-tone"),
+      ]).toEqual(["chip", "conflict"]);
       expect(
         screen.getByTestId(workbookConflictControlTestId("paste-navigator")),
       ).toBeTruthy();
