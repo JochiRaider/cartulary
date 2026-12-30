@@ -30152,7 +30152,7 @@
         "additionalProperties": true,
         "properties": {
           "display_text": {
-            "description": "Label of the record a single record-reference field names. Present only with view_schema_id.",
+            "description": "Label of the record a single record-reference field names, where it is present only with view_schema_id, or the current display name of the user a user field names, where it accompanies every non-null value.",
             "minLength": 1,
             "type": "string"
           },
@@ -30245,7 +30245,8 @@
               "timestamp",
               "date",
               "enum",
-              "collection"
+              "collection",
+              "user"
             ],
             "type": "string"
           },

@@ -11,6 +11,7 @@ import {
   buildGenericPatchChange,
   extractEmailFromPartyText,
   genericCellLabel,
+  genericCellLabelForCell,
   genericCellLabelForField,
   genericCollectionItems,
   genericContractColumnWidth,
@@ -21,6 +22,7 @@ import {
   initialGenericCreateDraft,
   isMultilineGenericField,
   normalizeGenericTextValue,
+  savedCellReference,
   workbookCreateMinimumSatisfied,
   workbookCreationAvailable,
 } from "./genericWorkbookModel";
@@ -459,6 +461,25 @@ describe("genericWorkbookModel", () => {
       },
     };
 
+    // A user reads as the name the server sends, and never as "unavailable":
+    // the server sends one with every user (Core 01 REQ-01-725).
+    const owner = { value: "user-1", display_text: "Ada Example" };
+    expect(
+      genericCellLabelForCell(
+        evidenceViewSchemaId,
+        "evidence.owner_user_id",
+        owner,
+      ),
+    ).toBe("Ada Example");
+    expect(
+      genericCellLabelForCell(evidenceViewSchemaId, "evidence.owner_user_id", {
+        value: null,
+      }),
+    ).toBe("None");
+    expect(savedCellReference(owner)).toEqual([
+      { recordId: "user-1", displayText: "Ada Example", viewSchemaId: null },
+    ]);
+    expect(savedCellReference({ value: null })).toEqual([]);
     expect(genericRowLabel(evidence, row)).toBe(
       "Endpoint package (evidence-1)",
     );

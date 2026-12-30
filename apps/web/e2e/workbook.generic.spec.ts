@@ -1,19 +1,27 @@
 import {
+  changeGrouping,
   scrollGridCellIntoView,
   scrollGridTargetIntoView,
 } from "@cartulary/test-utils/grid";
 import {
   genericCreateFieldTestId,
   genericCreateSubmitTestId,
+  genericEditSubmitTestId,
+  genericEditValueTestId,
+  gridGroupRowTestId,
   gridShellTestId,
   rowCellTestId,
+  workbookGridEditorTestId,
+  workbookInspectorPanelTestId,
   workbookInspectorToggleTestId,
 } from "@cartulary/ui-contracts";
 import {
   commLogViewSchemaId,
   decisionsViewSchemaId,
   evidenceViewSchemaId,
+  findingsViewSchemaId,
   handoffViewSchemaId,
+  investigativeQueriesViewSchemaId,
   lessonViewSchemaId,
   listViewContracts,
   notesViewSchemaId,
@@ -25,17 +33,33 @@ import {
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createIncident } from "./support/incidents/fixtures";
+import { createIncidentMemberUser } from "./support/incidents/memberships";
+import { responseBarrier } from "./support/runtime/cleanup";
 import {
+  uniqueEmail,
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import {
+  awaitResponseBarrier,
+  installOwnedRoute,
+} from "./support/transport/requestInterception";
+import {
+  committedGridCell,
+  expectCellWriteMarker,
+  expectCellWriteSettled,
+  recordCellText,
+} from "./support/workbook/cellWriteState";
 import { createViewRow, waitForViewRowByCell } from "./support/workbook/query";
 import {
   activateCandidateIdentities,
   openReferenceCandidates,
   selectReferenceCandidates,
 } from "./support/workbook/references";
-import { editGenericCell } from "./support/workbook/rowMutations";
+import {
+  editGenericCell,
+  openGenericInspectorForRecord,
+} from "./support/workbook/rowMutations";
 
 test("creates and edits required workbook mutation surfaces through typed generic controls", async ({
   page,
@@ -607,3 +631,227 @@ async function waitForReferenceCandidate(
     candidates.locator(`[value="${value}"], [value$=":${value}"]`),
   ).toHaveCount(1);
 }
+
+test("names the owner and the creator of a record in the grid the group headers and the inspector", async ({
+  page,
+  testActor,
+  testActorRequest,
+}) => {
+  const actorName = "Playwright Test Actor";
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("USER-NAMES"),
+    "Member names in the workbook",
+  );
+  const member = async (name: string) =>
+    await createIncidentMemberUser(page, incidentId, {
+      email: uniqueEmail("user-names"),
+      display_name: name,
+      initial_password: "MemberNames1!",
+      role: "editor",
+      is_deployment_admin: false,
+      mfa_required: false,
+    });
+  const ada = await member("Ada Example");
+  const departed = await member("mia Moved");
+  const owner = "decision.owner_user_id";
+  const decision = await createViewRow(
+    page,
+    incidentId,
+    decisionsViewSchemaId,
+    {
+      client_txn_id: uniqueTxn("user-names-decision"),
+      "decision.summary": "Contain the host",
+      "decision.decision_type": "containment",
+      "decision.rationale": "The host beacons",
+    },
+  );
+  const findings: string[] = [];
+  for (const user of [departed, ada, testActor]) {
+    // The typed create body names no Findings field; the route accepts them.
+    const finding: Record<string, string> = {
+      "finding.statement": `Finding ${findings.length}`,
+      "finding.owner_user_id": user.user_id,
+    };
+    const row = await createViewRow(page, incidentId, findingsViewSchemaId, {
+      client_txn_id: uniqueTxn("user-names-finding"),
+      ...finding,
+    });
+    findings.push(row.record_id);
+  }
+  const task = await createViewRow(page, incidentId, taskRequestsViewSchemaId, {
+    client_txn_id: uniqueTxn("user-names-task"),
+    "task.title": "Ask for the image",
+    "task.task_kind": "question",
+    "task.owner_user_id": departed.user_id,
+  });
+  // The create body names no field of a query either.
+  const purpose: Record<string, string> = {
+    "investigative_query.platform": "SQL",
+    "investigative_query.purpose": "Find the beacons",
+    "investigative_query.query_text": "select value",
+  };
+  const query = await createViewRow(
+    page,
+    incidentId,
+    investigativeQueriesViewSchemaId,
+    { client_txn_id: uniqueTxn("user-names-query"), ...purpose },
+  );
+  const saved = (view: string, field: string) =>
+    page
+      .getByTestId(workbookInspectorPanelTestId(view, "details"))
+      .locator(
+        `[data-inspector-saved-field="${field}"] [data-inspector-saved-text]`,
+      );
+  const open = async (view: string) => {
+    await page.goto(`/?incident_id=${incidentId}&view_schema_id=${view}`);
+    await expect(page.getByTestId(gridShellTestId(view))).toBeVisible();
+  };
+  const shown = async (view: string, recordId: string, field: string) => {
+    await scrollGridCellIntoView({
+      page,
+      surface: view,
+      recordId,
+      cellKey: field,
+    });
+    return page.getByTestId(rowCellTestId(recordId, field));
+  };
+
+  // A field the analyst writes: the name shows before, during and after.
+  await open(decisionsViewSchemaId);
+  await openGenericInspectorForRecord(
+    page,
+    decisionsViewSchemaId,
+    decision.record_id,
+  );
+  await expect(saved(decisionsViewSchemaId, owner)).toHaveText(actorName);
+  await expect(
+    await shown(decisionsViewSchemaId, decision.record_id, owner),
+  ).toHaveText(actorName);
+  await page.locator(`[data-inspector-edit-field="${owner}"]`).click();
+  const chooser = await openReferenceCandidates(
+    page,
+    genericEditValueTestId(decisionsViewSchemaId),
+  );
+  await expect(chooser.picker).toContainText(actorName);
+  await expect(chooser.picker).not.toContainText("label not loaded");
+  await selectReferenceCandidates(
+    page,
+    genericEditValueTestId(decisionsViewSchemaId),
+    ada.user_id,
+  );
+  const sent = responseBarrier(page);
+  const answer = responseBarrier(page);
+  const held = await installOwnedRoute(
+    page,
+    `**/api/v1/records/${decision.record_id}`,
+    async (route) => {
+      if (route.request().method() !== "PATCH") {
+        await route.fallback();
+        return;
+      }
+      sent.release();
+      if (await awaitResponseBarrier(route, answer.promise))
+        await route.continue();
+    },
+    () => {
+      sent.cancel();
+      answer.cancel();
+    },
+  );
+  const texts = await recordCellText(page, decision.record_id, owner);
+  await page
+    .getByTestId(genericEditSubmitTestId(decisionsViewSchemaId))
+    .click();
+  await sent.promise;
+  const cell = committedGridCell(page, decision.record_id, owner);
+  await expectCellWriteMarker(cell, "pending");
+  await expect(cell).toContainText("Ada Example");
+  answer.release();
+  await expectCellWriteSettled(cell);
+  await page
+    .getByRole("button", { name: "Close editor for Owner", exact: true })
+    .click();
+  await expect(saved(decisionsViewSchemaId, owner)).toHaveText("Ada Example");
+  expect(await texts.stop()).toEqual([actorName, "Ada Example"]);
+  await held.dispose();
+
+  // A user who left the incident keeps their name, in the cell and at the head
+  // of their group. Groups stand in the order of the names.
+  expect(
+    (
+      await testActorRequest.delete(
+        `/api/v1/incidents/${incidentId}/memberships/${departed.user_id}`,
+        { data: { base_membership_version: 1 } },
+      )
+    ).status(),
+  ).toBe(204);
+  await open(findingsViewSchemaId);
+  await expect(
+    await shown(
+      findingsViewSchemaId,
+      findings[0] ?? "",
+      "finding.owner_user_id",
+    ),
+  ).toHaveText("mia Moved");
+  await changeGrouping(page, findingsViewSchemaId, "finding.owner_user_id");
+  const heads = ["Ada Example", "mia Moved", actorName].map((name) =>
+    page.getByTestId(
+      gridGroupRowTestId(findingsViewSchemaId, "finding.owner_user_id", name),
+    ),
+  );
+  const tops: number[] = [];
+  for (const head of heads) {
+    await expect(head).toBeVisible();
+    tops.push((await head.boundingBox())?.y ?? Number.NaN);
+  }
+  expect(tops).toEqual([...tops].sort((left, right) => left - right));
+  await expect(
+    page.getByTestId(gridShellTestId(findingsViewSchemaId)),
+  ).not.toContainText(departed.user_id);
+  // Nobody can choose them again, and the editor of their cell names them.
+  const editing = findings[0] ?? "";
+  await (await shown(findingsViewSchemaId, editing, "finding.owner_user_id"))
+    .locator("xpath=ancestor::*[@role='gridcell'][1]")
+    .dblclick();
+  await page
+    .getByTestId(workbookGridEditorTestId(editing, "finding.owner_user_id"))
+    .locator("xpath=ancestor::*[.//button][1]")
+    .getByRole("button", { name: "Choose owner", exact: true })
+    .click();
+  const picker = page.getByRole("dialog", {
+    name: "Choose owner",
+    exact: true,
+  });
+  await expect(picker).toContainText("mia Moved");
+  await expect(picker).not.toContainText("label not loaded");
+
+  // So does the lifecycle editor of a Task.
+  await open(taskRequestsViewSchemaId);
+  await openGenericInspectorForRecord(
+    page,
+    taskRequestsViewSchemaId,
+    task.record_id,
+  );
+  await expect(
+    page
+      .getByTestId("task-lifecycle-owner")
+      .locator("xpath=ancestor::*[.//*[@role='status']][1]")
+      .getByRole("status"),
+  ).toHaveText("mia Moved");
+
+  // A field nobody writes: the creator of a query.
+  const creator = "investigative_query.created_by_user_id";
+  await open(investigativeQueriesViewSchemaId);
+  await openGenericInspectorForRecord(
+    page,
+    investigativeQueriesViewSchemaId,
+    query.record_id,
+  );
+  await expect(saved(investigativeQueriesViewSchemaId, creator)).toHaveText(
+    actorName,
+  );
+  await expect(
+    await shown(investigativeQueriesViewSchemaId, query.record_id, creator),
+  ).toHaveText(actorName);
+});

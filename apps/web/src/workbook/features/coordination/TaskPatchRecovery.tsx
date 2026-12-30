@@ -60,7 +60,8 @@ export function TaskPatchRecovery({
               </p>
               {row ? (
                 <p style={{ margin: 0 }}>
-                  Owner: {taskValue(row, "task.owner_user_id") || "none"}.{" "}
+                  Owner:{" "}
+                  {row.cells["task.owner_user_id"]?.display_text ?? "none"}.{" "}
                   {taskValue(row, "task.blocked_reason")
                     ? `Blocked reason: ${taskValue(row, "task.blocked_reason")}. `
                     : ""}

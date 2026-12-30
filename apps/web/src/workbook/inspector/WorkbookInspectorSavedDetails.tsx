@@ -1,8 +1,7 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
-import {
-  isRecordReferenceField,
-  type ViewContract,
-  type ViewFieldContract,
+import type {
+  ViewContract,
+  ViewFieldContract,
 } from "@cartulary/view-contracts";
 import {
   type CSSProperties,
@@ -21,9 +20,9 @@ import {
 } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
 import { workbookTypography } from "../components/workbookFormStyles";
-import { genericCellLabelForField } from "../models/genericWorkbookModel";
 import { useWorkbookWorkbench } from "../navigation/WorkbookWorkbenchContext";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
+import { inspectorSavedCellText } from "./inspectorSavedCellText";
 import { revealWorkbookInspectorTarget } from "./presentation/workbookInspectorFieldReveal";
 import {
   inspectorRelatedRecords,
@@ -116,28 +115,7 @@ export function WorkbookInspectorSavedDetails({
       {contract.fields.map((field) => {
         const cell = row.cells[field.fieldKey];
         const value = cell?.value;
-        const saved =
-          !cell || value === undefined
-            ? "Not loaded"
-            : value === null
-              ? "Not set"
-              : value === ""
-                ? "Empty text"
-                : typeof value === "boolean"
-                  ? value
-                    ? "True"
-                    : "False"
-                  : isRecordReferenceField(field) && typeof value === "string"
-                    ? // A record reference reads as its record's label, never
-                      // as an identifier.
-                      (cell.display_text ?? "Unavailable record")
-                    : typeof value === "string" && field.readKind === "text"
-                      ? value
-                      : genericCellLabelForField(
-                          contract.viewSchemaId,
-                          field.fieldKey,
-                          value,
-                        );
+        const saved = inspectorSavedCellText(contract, field.fieldKey, cell);
         const kind = inspectorSavedValueKind(field);
         const property =
           inspectorFieldLayout(contract.viewSchemaId, field) === "property";
@@ -282,13 +260,7 @@ function inspectorSavedValueKind(
     field.stringContractId === "timeline_visible_text_v1"
   )
     return "narrative";
-  if (
-    ["text", "timestamp", "date", "number", "boolean", "enum"].includes(
-      field.readKind,
-    )
-  )
-    return "scalar";
-  return "stacked";
+  return field.readKind === "collection" ? "stacked" : "scalar";
 }
 
 function SavedFieldActions({

@@ -124,7 +124,7 @@ func (s *service) handleLocate(w http.ResponseWriter, r *http.Request) {
 			fail(fmt.Errorf("locator cursor binding failed"))
 			return
 		}
-		rows, next, err := pageBoundedWorkbookResources(binding, query.Meta, location.Page)
+		rows, next, err := pageBoundedWorkbookResources(schema.ViewSchemaID, binding, query.Meta, location.Page)
 		if err != nil {
 			fail(err)
 			return

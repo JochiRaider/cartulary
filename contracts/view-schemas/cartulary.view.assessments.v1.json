@@ -243,7 +243,7 @@
       "header_sort_field_key": null,
       "filter_ops": [],
       "groupable": false,
-      "read_kind": "text",
+      "read_kind": "user",
       "write_kind": "direct_value",
       "grid_editable": false,
       "conflict_resolution_class": "atomic_replace",

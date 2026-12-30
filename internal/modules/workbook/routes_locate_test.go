@@ -70,6 +70,22 @@ func TestWorkbookRejectsPreFoldCursor(t *testing.T) {
 	if _, _, reason := codec.ResolveViewQuery(pagination.Query{CursorToken: &previous}, "workbook.view-query", "user-1", indicator); reason != "cursor_query_mismatch" {
 		t.Fatalf("changed enum vocabulary: %q", reason)
 	}
+	// A user field orders by its user's name (REQ-01-725). A cursor of the
+	// earlier order by identifier names no place in it.
+	owners := viewschema.QueryMeta{Sort: []viewschema.SortEntry{{FieldKey: "decision.owner_user_id", Direction: "asc"}}}
+	named, err := workbookQueryScope(uuid.New(), viewschema.MustLookup("cartulary.view.decisions.v1"), owners)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byIdentifier := maps.Clone(named)
+	delete(byIdentifier, "order:decision.owner_user_id")
+	previous, err = codec.Encode(pagination.Cursor{Mode: pagination.ModeKeyset, Route: "workbook.view-query", ActorUserID: "user-1", Limit: 2, Scope: byIdentifier, Position: map[string]string{"record_id": uuid.NewString()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, reason := codec.ResolveViewQuery(pagination.Query{CursorToken: &previous}, "workbook.view-query", "user-1", named); reason != "cursor_query_mismatch" {
+		t.Fatalf("cursor ordered by identifier: %q", reason)
+	}
 	token, err := codec.Encode(pagination.Cursor{Mode: pagination.ModeKeyset, Route: "workbook.view-query", ActorUserID: "user-1", Limit: 2, Scope: old, Position: map[string]string{"record_id": uuid.NewString()}})
 	if err != nil {
 		t.Fatal(err)

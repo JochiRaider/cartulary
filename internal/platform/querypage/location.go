@@ -15,10 +15,13 @@ type Location struct {
 	Predecessor map[string]string
 }
 
-func PositionForRow(row map[string]any, sort []viewschema.SortEntry) (map[string]string, error) {
+// PositionForRow is the row's place in the order: the value of each sort
+// field, and for a user field the pair of its display name and value, in the
+// order AppendWindow compares them.
+func PositionForRow(schemaID string, row map[string]any, sort []viewschema.SortEntry) (map[string]string, error) {
 	position := make(map[string]string, len(sort))
 	for _, entry := range sort {
-		value, ok := rowSortValue(row, entry.FieldKey)
+		value, ok := rowSortValue(schemaID, row, entry.FieldKey)
 		if !ok {
 			return nil, fmt.Errorf("workbook cursor sort field %q missing from row", entry.FieldKey)
 		}
@@ -31,7 +34,7 @@ func PositionForRow(row map[string]any, sort []viewschema.SortEntry) (map[string
 	return position, nil
 }
 
-func rowSortValue(row map[string]any, fieldKey string) (any, bool) {
+func rowSortValue(schemaID string, row map[string]any, fieldKey string) (any, bool) {
 	switch fieldKey {
 	case "record_id", "row_version":
 		value, ok := row[fieldKey]
@@ -46,12 +49,16 @@ func rowSortValue(row map[string]any, fieldKey string) (any, bool) {
 			return nil, false
 		}
 		value, ok := cell["value"]
-		return value, ok
+		if contract, known := viewschema.LookupField(schemaID, fieldKey); !known || contract.ReadKind != viewschema.ReadKindUser || value == nil {
+			return value, ok
+		}
+		label, ok := cell["display_text"].(string)
+		return []any{label, value}, ok
 	}
 }
 
 // Locate evaluates membership and a target-first window through one caller-owned consistent read.
-func Locate(recordID string, query viewschema.QueryMeta, read func(viewschema.QueryMeta, Window) (Result, error)) (Location, error) {
+func Locate(schemaID, recordID string, query viewschema.QueryMeta, read func(viewschema.QueryMeta, Window) (Result, error)) (Location, error) {
 	membership := query
 	membership.Filters = nil
 	targetWindow := Window{Limit: 1, TargetRecordIDs: []string{recordID}}
@@ -69,7 +76,7 @@ func Locate(recordID string, query viewschema.QueryMeta, read func(viewschema.Qu
 	if len(matching.Rows) == 0 {
 		return Location{Outcome: "outside_query"}, nil
 	}
-	position, err := PositionForRow(matching.Rows[0], query.Sort)
+	position, err := PositionForRow(schemaID, matching.Rows[0], query.Sort)
 	if err != nil {
 		return Location{}, err
 	}
@@ -79,7 +86,7 @@ func Locate(recordID string, query viewschema.QueryMeta, read func(viewschema.Qu
 	}
 	var start map[string]string
 	if len(predecessor.Rows) != 0 {
-		start, err = PositionForRow(predecessor.Rows[0], query.Sort)
+		start, err = PositionForRow(schemaID, predecessor.Rows[0], query.Sort)
 		if err != nil {
 			return Location{}, err
 		}

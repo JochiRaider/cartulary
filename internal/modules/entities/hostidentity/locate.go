@@ -18,7 +18,7 @@ func (s *Store) LocateHostRows(ctx context.Context, incidentID uuid.UUID, record
 	read := func(q viewschema.QueryMeta, window querypage.Window) (querypage.Result, error) {
 		return s.queryHostRowsPageTx(ctx, tx, incidentID, q, window)
 	}
-	location, err := querypage.Locate(recordID.String(), query, read)
+	location, err := querypage.Locate(HostSurface().ViewSchemaID(), recordID.String(), query, read)
 	if err != nil {
 		return querypage.Location{}, err
 	}
@@ -34,7 +34,7 @@ func (s *Store) LocateIdentityRows(ctx context.Context, incidentID uuid.UUID, re
 	read := func(q viewschema.QueryMeta, window querypage.Window) (querypage.Result, error) {
 		return s.queryIdentityRowsPageTx(ctx, tx, incidentID, q, window)
 	}
-	location, err := querypage.Locate(recordID.String(), query, read)
+	location, err := querypage.Locate(IdentitySurface().ViewSchemaID(), recordID.String(), query, read)
 	if err != nil {
 		return querypage.Location{}, err
 	}

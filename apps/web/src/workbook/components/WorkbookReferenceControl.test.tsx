@@ -18,6 +18,7 @@ import { prepareWorkbookInspectorChange } from "../inspector/prepareWorkbookInsp
 import { useWorkbookInspectorEditDraft } from "../inspector/useWorkbookInspectorEditDraft";
 import { WorkbookInspectorDraftStore } from "../inspector/WorkbookInspectorDraftStore";
 import { WorkbookInspectorEditControl } from "../inspector/WorkbookInspectorEditControl";
+import { WorkbookChosenUserNames } from "../models/WorkbookChosenUserNames";
 import type { WorkbookPortResult } from "../ports/WorkbookPortResult";
 import type {
   WorkbookReferencePage,
@@ -407,6 +408,55 @@ it("navigates the query disclosure without submitting an enclosing form and keep
   expect(submit).not.toHaveBeenCalled();
 });
 
+it("names the saved user before any read and keeps the name a user was chosen by", async () => {
+  const user = userEvent.setup();
+  const store = new WorkbookInspectorDraftStore();
+  store.setAuthority(taskAuthority);
+  const names = new WorkbookChosenUserNames();
+  const write = vi.fn();
+  const reader = {
+    page: vi.fn(async (input: WorkbookReferenceRequest) => accepted(input, 0)),
+  };
+  const form = (
+    fieldKey: string,
+    saved?: { value: string; display_text: string },
+  ) => (
+    <Form
+      store={store}
+      fieldKey={fieldKey}
+      write={write}
+      reader={reader}
+      chosenUserNames={names}
+      saved={saved}
+    />
+  );
+  const { rerender } = render(
+    form("task.owner_user_id", { value: id(800), display_text: "Ada Example" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Choose owner" }));
+  expect(screen.getByRole("dialog").textContent).toContain("Ada Example");
+  expect(screen.getByRole("dialog").textContent).not.toContain("not loaded");
+  await user.selectOptions(
+    await screen.findByRole("listbox"),
+    `incident_member:${id(2)}`,
+  );
+  expect(names.read(id(2))).toBeUndefined();
+  await user.click(screen.getByRole("button", { name: "Use selection" }));
+  expect(names.read(id(2))).toBe("Candidate 2");
+  // Only users are kept: a record's label is its own surface's to send.
+  rerender(form("task.requester_party_id"));
+  await user.click(
+    screen.getByRole("button", { name: "Choose requester party" }),
+  );
+  await user.selectOptions(
+    await screen.findByRole("listbox"),
+    `party:${id(3)}`,
+  );
+  await user.click(screen.getByRole("button", { name: "Use selection" }));
+  expect(names.read(id(3))).toBeUndefined();
+  expect(write).not.toHaveBeenCalled();
+});
+
 function accepted(
   input: WorkbookReferenceRequest,
   offset: number,
@@ -440,6 +490,8 @@ function Form({
   reader,
   recordEvidence = evidence,
   recordId = id(999),
+  chosenUserNames = new WorkbookChosenUserNames(),
+  saved = { value: null },
 }: {
   store: WorkbookInspectorDraftStore;
   fieldKey: string;
@@ -447,6 +499,8 @@ function Form({
   reader: WorkbookReferenceReadPort;
   recordEvidence?: WorkbookCommittedRecordPort;
   recordId?: string;
+  chosenUserNames?: WorkbookChosenUserNames;
+  saved?: { value: string | null; display_text?: string } | undefined;
 }) {
   const field = contract.fieldMap[fieldKey];
   if (!field) throw new Error("Missing test field");
@@ -455,7 +509,7 @@ function Form({
     row: {
       record_id: recordId,
       row_version: 1,
-      cells: { [fieldKey]: { value: null } },
+      cells: { [fieldKey]: saved },
     },
     field,
     viewSchemaId: view,
@@ -467,6 +521,7 @@ function Form({
       value={{
         reader,
         evidence: recordEvidence,
+        chosenUserNames,
         onAuthorityFailure: () => store.setAuthority(null),
       }}
     >

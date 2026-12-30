@@ -219,6 +219,7 @@
           "TestValidateExtensionProfileFactClosureRejectsStaleConfigurationDigest",
           "TestValidateRecoveryRegistryRejectsUnsortedSchemaIDs",
           "TestValidateViewSchemaAcceptsCanonicalArtifactSourceFilter",
+          "TestValidateViewSchemaBindsUserReadKind",
           "TestValidateViewSchemaIndexRejectsStaleArtifactPaths",
           "TestValidateViewSchemaRejectsDuplicateFieldKeys",
           "TestValidateViewSchemaRejectsInvalidCanonicalSourceFilter",

@@ -936,6 +936,13 @@ func validateViewSchemaField(field map[string]any, label string) (string, error)
 		}
 	}
 	readKind, _ := field["read_kind"].(string)
+	holdsUser := strings.HasSuffix(fieldKey, "_user_id") || field["direct_reference_contract_id"] == "incident_member_user_ref_v1"
+	if holdsUser && readKind != "user" {
+		return "", fmt.Errorf("%s holds a user identifier and requires read_kind=user", fieldKey)
+	}
+	if !holdsUser && readKind == "user" {
+		return "", fmt.Errorf("%s holds no user identifier and may not use read_kind=user", fieldKey)
+	}
 	for _, key := range []string{"default_hidden", "sortable", "groupable", "clearable", "writable", "grid_editable"} {
 		if _, err := requiredBool(field, key, label); err != nil {
 			return "", err

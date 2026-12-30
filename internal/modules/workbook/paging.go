@@ -8,7 +8,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
-func pageBoundedWorkbookResources(binding pagination.Binding, query viewschema.QueryMeta, page querypage.Result) ([]json.RawMessage, *pagination.Cursor, error) {
+func pageBoundedWorkbookResources(schemaID string, binding pagination.Binding, query viewschema.QueryMeta, page querypage.Result) ([]json.RawMessage, *pagination.Cursor, error) {
 	rows, err := pagination.MarshalResources(page.Rows)
 	if err != nil {
 		return nil, nil, err
@@ -16,7 +16,7 @@ func pageBoundedWorkbookResources(binding pagination.Binding, query viewschema.Q
 	if !page.HasMore || len(page.Rows) == 0 {
 		return rows, nil, nil
 	}
-	position, err := cursorPositionForRow(page.Rows[len(page.Rows)-1], query.Sort)
+	position, err := querypage.PositionForRow(schemaID, page.Rows[len(page.Rows)-1], query.Sort)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -28,8 +28,4 @@ func pageBoundedWorkbookResources(binding pagination.Binding, query viewschema.Q
 		Scope:       binding.Scope,
 		Position:    position,
 	}, nil
-}
-
-func cursorPositionForRow(row map[string]any, sort []viewschema.SortEntry) (map[string]string, error) {
-	return querypage.PositionForRow(row, sort)
 }

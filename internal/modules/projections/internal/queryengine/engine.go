@@ -49,6 +49,10 @@ type Surface struct {
 	// record (Core 01 REQ-01-615a). CompileSurface derives them from the view
 	// schema; a plan never lists them.
 	ReferenceFields []string
+	// UserFields are the fields whose value is one user identifier. Each of
+	// their cells also carries that user's current display name, which the
+	// field sorts by (Core 01 REQ-01-725). CompileSurface derives them too.
+	UserFields []string
 }
 
 // CompileSurface validates one private executable plan and returns a defensive
@@ -115,6 +119,12 @@ func CompileSurface(surface Surface) (Surface, error) {
 			return Surface{}, fmt.Errorf("%s reference field %s is not mapped", surface.ViewSchemaID, fieldKey)
 		}
 	}
+	userFields := schema.UserFields()
+	for _, fieldKey := range userFields {
+		if _, exists := seenFieldKeys[fieldKey]; !exists {
+			return Surface{}, fmt.Errorf("%s user field %s is not mapped", surface.ViewSchemaID, fieldKey)
+		}
+	}
 	return Surface{
 		ViewSchemaID:    surface.ViewSchemaID,
 		FromSQL:         surface.FromSQL,
@@ -124,6 +134,7 @@ func CompileSurface(surface Surface) (Surface, error) {
 		Fields:          fields,
 		GroupingFields:  append([]string(nil), groupingFields...),
 		ReferenceFields: append([]string(nil), referenceFields...),
+		UserFields:      append([]string(nil), userFields...),
 	}, nil
 }
 
@@ -300,6 +311,11 @@ func BuildQueryPageSQL(incidentID uuid.UUID, definition Surface, query viewschem
 		}
 		pageFields[field.Key] = querypage.ViewField(definition.ViewSchemaID, field.Key, field.Expr, cast)
 	}
+	for _, fieldKey := range definition.UserFields {
+		field := pageFields[fieldKey]
+		field.LabelKey = userSQL(querypage.FoldSQL(userNameColumn), field.Expression)
+		pageFields[fieldKey] = field
+	}
 	if err := querypage.AppendWindow(&builder, &args, query.Sort, pageFields, window); err != nil {
 		return sqlshape.Fragment{}, nil, err
 	}
@@ -349,7 +365,7 @@ func appendScalarFilter(builder *sqlshape.Builder, args *[]any, schemaID string,
 	}
 	if field.Kind == FieldKindText {
 		field.Expr = sqlshape.Format("(%s)::text", field.Expr)
-		if contract.ReadKind == "text" {
+		if viewschema.FoldsFilterOperands(field.Key, contract.ReadKind) {
 			field.Expr = querypage.FoldSQL(field.Expr)
 		}
 	}
@@ -589,13 +605,14 @@ func bindWithFieldCast(args *[]any, value any, field Field) sqlshape.Fragment {
 
 // rowValueCount is the number of columns writeSelectList produces.
 func rowValueCount(definition Surface) int {
-	return len(definition.Fields) + 2 + len(definition.ReferenceFields)
+	return len(definition.Fields) + 2 + len(definition.ReferenceFields) + len(definition.UserFields)
 }
 
 // writeSelectList writes the columns of every row statement: the record
-// identifier, its version, one value for each field, then one reference-member
-// object for each reference field. The page statement and the single-row load
-// share it, so a row reads the same from either.
+// identifier, its version, one value for each field, one reference-member
+// object for each reference field, then one display name for each user field.
+// The page statement and the single-row load share it, so a row reads the same
+// from either.
 func writeSelectList(builder *sqlshape.Builder, definition Surface) error {
 	builder.Write(definition.RecordExpr)
 	builder.Write(sqlshape.Literal(", r.row_version"))
@@ -610,6 +627,14 @@ func writeSelectList(builder *sqlshape.Builder, definition Surface) error {
 		}
 		builder.Write(sqlshape.Literal(", "))
 		builder.Write(referenceMembersSQL(field.Expr, definition.IncidentExpr))
+	}
+	for _, fieldKey := range definition.UserFields {
+		field, ok := definition.Field(fieldKey)
+		if !ok {
+			return fmt.Errorf("user field %q not mapped for %s", fieldKey, definition.ViewSchemaID)
+		}
+		builder.Write(sqlshape.Literal(", "))
+		builder.Write(userSQL(userNameColumn, field.Expr))
 	}
 	return nil
 }
@@ -748,6 +773,12 @@ func BuildRow(definition Surface, values []any) (map[string]any, error) {
 		cell := cells[fieldKey].(map[string]any)
 		for member, value := range members {
 			cell[member] = value
+		}
+	}
+	for index, fieldKey := range definition.UserFields {
+		name := values[len(definition.Fields)+2+len(definition.ReferenceFields)+index]
+		if err := AttachUserName(cells[fieldKey].(map[string]any), name); err != nil {
+			return nil, fmt.Errorf("query workbook rows: user field %s: %w", fieldKey, err)
 		}
 	}
 	row := map[string]any{

@@ -1,7 +1,7 @@
 import type { ViewContract } from "@cartulary/view-contracts";
 import { Button } from "../../shared/controls/controls";
-import { genericCellLabel } from "../models/genericWorkbookModel";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
+import { inspectorSavedCellText } from "./inspectorSavedCellText";
 import type { WorkbookInspectorEditDraft } from "./useWorkbookInspectorEditDraft";
 
 export function WorkbookInspectorDraftFeedback({
@@ -44,7 +44,8 @@ export function WorkbookInspectorDraftFeedback({
       {edit.staleFields.map((key) => (
         <div role="status" key={key}>
           Saved {contract.fieldMap[key]?.label ?? "field"} changed to{" "}
-          {savedReviewValue(row?.cells[key]?.value)}. Your draft is retained.{" "}
+          {inspectorSavedCellText(contract, key, row?.cells[key])}. Your draft
+          is retained.{" "}
           <Button
             type="button"
             tone="quiet"
@@ -81,16 +82,4 @@ export function WorkbookInspectorDraftFeedback({
       ) : null}
     </>
   );
-}
-
-function savedReviewValue(value: unknown): string {
-  return value === undefined
-    ? "Not loaded"
-    : value === null
-      ? "Not set"
-      : value === ""
-        ? "Empty text"
-        : typeof value === "string"
-          ? value
-          : genericCellLabel(value);
 }

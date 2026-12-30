@@ -209,7 +209,7 @@
         "prefix"
       ],
       "groupable": false,
-      "read_kind": "text",
+      "read_kind": "user",
       "write_kind": "read_only",
       "grid_editable": false,
       "conflict_resolution_class": null,

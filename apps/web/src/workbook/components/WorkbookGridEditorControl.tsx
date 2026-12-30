@@ -21,6 +21,7 @@ import {
   taskGuardFields,
   taskViewId,
 } from "../features/coordination/taskLifecycleModel";
+import { savedCellReference } from "../models/genericWorkbookModel";
 import type {
   WorkbookGridDraftIdentity,
   WorkbookGridDraftStore,
@@ -141,6 +142,9 @@ export function workbookGridEditorAdapter<Row>({
               inputLabel={editorName}
               value={draftValue}
               sourceRecordId={readRow(context.row).record_id}
+              retained={savedCellReference(
+                readRow(context.row).cells[field.fieldKey],
+              )}
               compact
               invalid={context.outcome?.kind === "validation_error"}
               focusTargetRef={context.focusTargetRef}

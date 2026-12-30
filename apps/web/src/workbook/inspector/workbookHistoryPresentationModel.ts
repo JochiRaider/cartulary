@@ -273,9 +273,5 @@ function historyValueLayout(key: string): "scalar" | "stacked" {
     ].includes(field.stringContractId ?? "")
   )
     return "stacked";
-  return ["text", "timestamp", "date", "number", "boolean", "enum"].includes(
-    field.readKind,
-  )
-    ? "scalar"
-    : "stacked";
+  return field.readKind === "collection" ? "stacked" : "scalar";
 }

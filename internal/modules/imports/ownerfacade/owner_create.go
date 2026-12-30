@@ -425,13 +425,10 @@ func validImportOwnerCreateReason(reasonCode string) bool {
 }
 
 func isUUIDImportField(fieldKey string, field viewschema.Field) bool {
-	if field.ReadKind == "uuid" {
-		return true
-	}
 	// A field that declares a string contract holds text, whatever its key
 	// ends in.
 	if field.StringContractID != nil {
 		return false
 	}
-	return strings.HasSuffix(fieldKey, "_user_id") || strings.HasSuffix(fieldKey, "_party_id") || strings.HasSuffix(fieldKey, "_record_id") || strings.HasSuffix(fieldKey, "_ref")
+	return field.ReadKind == viewschema.ReadKindUser || strings.HasSuffix(fieldKey, "_party_id") || strings.HasSuffix(fieldKey, "_record_id") || strings.HasSuffix(fieldKey, "_ref")
 }

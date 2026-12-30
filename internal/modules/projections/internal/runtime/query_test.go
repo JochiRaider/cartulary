@@ -112,6 +112,16 @@ func TestGenericProjectionContractQueryFieldsAreMapped(t *testing.T) {
 	}
 }
 
+// sampleCellMembers are the columns after a row's values: no reference has a
+// target, and every user has a name.
+func sampleCellMembers(surface queryengine.Surface) []any {
+	members := make([]any, len(surface.ReferenceFields), len(surface.ReferenceFields)+len(surface.UserFields))
+	for _, fieldKey := range surface.UserFields {
+		members = append(members, "name in "+fieldKey)
+	}
+	return members
+}
+
 func TestGenericProjectionRowShapeForEverySurface(t *testing.T) {
 	recordID := uuid.MustParse("00000000-0000-0000-0000-000000000901")
 	for viewSchemaID, surface := range querySurfacesForTest() {
@@ -125,8 +135,7 @@ func TestGenericProjectionRowShapeForEverySurface(t *testing.T) {
 			for _, field := range surface.Fields {
 				values = append(values, sampleProjectionValue(field))
 			}
-			// No reference target: the row carries values only.
-			values = append(values, make([]any, len(surface.ReferenceFields))...)
+			values = append(values, sampleCellMembers(surface)...)
 			row, err := queryengine.BuildRow(surface, values)
 			if err != nil {
 				t.Fatalf("build generic row: %v", err)
@@ -188,8 +197,7 @@ func TestGenericProjectionNullAndCollectionCellShape(t *testing.T) {
 					}
 					values = append(values, sampleProjectionValue(candidate))
 				}
-				// No reference target: the row carries values only.
-				values = append(values, make([]any, len(surface.ReferenceFields))...)
+				values = append(values, sampleCellMembers(surface)...)
 				row, err := queryengine.BuildRow(surface, values)
 				if err != nil {
 					t.Fatalf("build generic row with null %s: %v", field.Key, err)
@@ -437,8 +445,7 @@ func TestGenericProjectionCollectionCanonicalOrder(t *testing.T) {
 						}
 						values = append(values, sampleProjectionValue(candidate))
 					}
-					// No reference target: the row carries values only.
-					values = append(values, make([]any, len(surface.ReferenceFields))...)
+					values = append(values, sampleCellMembers(surface)...)
 					row, err := queryengine.BuildRow(surface, values)
 					if err != nil {
 						t.Fatalf("build row: %v", err)

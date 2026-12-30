@@ -153,6 +153,35 @@ describe("view row normalization", () => {
       { display_text: 7, view_schema_id: "cartulary.view.hosts.v1" },
     ])
       expect(referenced(partial)).toEqual(fixtureCells()[firstKey]);
+    // A user's name needs no surface, and a surface beside it is not kept.
+    const owned = (members: Record<string, unknown>) =>
+      normalizeViewRowPatchV1(
+        {
+          ...contract,
+          fieldMap: {
+            ...contract.fieldMap,
+            "fixture.sort": { ...field("fixture.sort"), readKind: "user" },
+          },
+        },
+        {
+          cells: { "fixture.sort": { value: "user-1", ...members } },
+          record_id: "record-1",
+          row_version: 2,
+        },
+      ).cells["fixture.sort"];
+    for (const members of [
+      { display_text: "Ada Example" },
+      {
+        display_text: "Ada Example",
+        view_schema_id: "cartulary.view.hosts.v1",
+      },
+    ])
+      expect(owned(members)).toEqual({
+        value: "user-1",
+        display_text: "Ada Example",
+      });
+    for (const members of [{}, { display_text: "" }, { display_text: 7 }])
+      expect(owned(members)).toEqual({ value: "user-1" });
     expect(Object.isFrozen(row)).toBe(true);
     expect(Object.isFrozen(row.cells)).toBe(true);
     expect(Object.isFrozen(row.groupValues)).toBe(true);

@@ -234,7 +234,8 @@
               "timestamp",
               "date",
               "enum",
-              "collection"
+              "collection",
+              "user"
             ]
           },
           "write_kind": {

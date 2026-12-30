@@ -181,6 +181,7 @@
       ],
       "source_authority_modules": [
         "assessments",
+        "auth",
         "links",
         "records"
       ],
@@ -226,6 +227,7 @@
       ],
       "source_authority_modules": [
         "artifacts",
+        "auth",
         "links",
         "parties",
         "records"
@@ -264,6 +266,7 @@
         "evidence"
       ],
       "source_authority_modules": [
+        "auth",
         "evidence",
         "links",
         "records"
@@ -336,6 +339,7 @@
         "task_request"
       ],
       "source_authority_modules": [
+        "auth",
         "links",
         "records",
         "tasksdecisions"
@@ -374,6 +378,7 @@
         "decision"
       ],
       "source_authority_modules": [
+        "auth",
         "links",
         "records",
         "tasksdecisions"

@@ -4,6 +4,7 @@ The runtime also owns ordinary committed-cell drafts through `gridDrafts`.
 Presentation detachment does not retire them. Current authority controls access;
 account/incident retirement clears them. Managed queue and accepted-row tests in
 `WorkbookGridAutosave.node.test.ts` cover revision settlement and first-dispatch bases.
+The names analysts chose users by, `chosenUserNames`, are retired with them.
 
 Managed enqueue returns an admission ticket whose completion represents server
 acknowledgement. The driver retains each field's contributed draft revision;

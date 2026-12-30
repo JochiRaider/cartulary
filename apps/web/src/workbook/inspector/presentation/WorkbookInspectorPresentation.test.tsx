@@ -26,12 +26,14 @@ import {
   workbookInspectorSectionFocusDestination,
 } from "../../layout/workbookInspectorNavigation";
 import { inspectorContextualCapabilities } from "../inspectorCapabilityResolver";
+import type { WorkbookInspectorEditDraft } from "../useWorkbookInspectorEditDraft";
 import { WorkbookInspectorContextualActions } from "../WorkbookInspectorContextualActions";
 import { WorkbookInspectorDeclaredPanelList } from "../WorkbookInspectorDeclaredPanelList";
 import {
   WorkbookInspectorDetails,
   type WorkbookInspectorFieldFocusRequest,
 } from "../WorkbookInspectorDetails";
+import { WorkbookInspectorDraftFeedback } from "../WorkbookInspectorDraftFeedback";
 import { WorkbookInspectorSavedDetails } from "../WorkbookInspectorSavedDetails";
 import { workbookHistoryEventPresentation } from "../workbookHistoryPresentationModel";
 import {
@@ -832,6 +834,62 @@ describe("Workbook Inspector presentation", () => {
       });
       view.unmount();
     }
+    // A user reads as their name, on a line of its own as any short value.
+    const decisions = requireViewContract("cartulary.view.decisions.v1");
+    const named = render(
+      <WorkbookInspectorSavedDetails
+        contract={decisions}
+        row={{
+          record_id: "decision-a",
+          row_version: 1,
+          cells: {
+            "decision.owner_user_id": {
+              value: "0190a000-0000-7000-8000-000000000001",
+              display_text: "Ada Example",
+            },
+          },
+        }}
+      />,
+    );
+    const owner = named.container.querySelector(
+      '[data-inspector-saved-field="decision.owner_user_id"]',
+    );
+    expect(
+      owner?.querySelector("[data-inspector-saved-text]")?.textContent,
+    ).toBe("Ada Example");
+    expect(owner?.getAttribute("data-inspector-field-layout")).toBe("property");
+    named.unmount();
+    // So does the saved value a retained draft is compared with.
+    const changed = render(
+      <WorkbookInspectorDraftFeedback
+        contract={decisions}
+        edit={
+          {
+            draft: null,
+            needsResume: false,
+            review: vi.fn(),
+            staleFields: ["decision.owner_user_id", "decision.superseded"],
+          } as unknown as WorkbookInspectorEditDraft
+        }
+        row={{
+          record_id: "decision-a",
+          row_version: 2,
+          cells: {
+            "decision.owner_user_id": {
+              value: "0190a000-0000-7000-8000-000000000001",
+              display_text: "Ada Example",
+            },
+          },
+        }}
+      />,
+    );
+    expect(
+      screen.getAllByRole("status").map((status) => status.textContent),
+    ).toEqual([
+      expect.stringContaining("Saved Owner changed to Ada Example. Your draft"),
+      expect.stringContaining("changed to Not loaded. Your draft"),
+    ]);
+    changed.unmount();
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, "writeText");
     const source = "  saved\ttext\r\nnext\n\r\n";

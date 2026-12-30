@@ -79,7 +79,7 @@ func descriptor() providercontract.ProviderDescriptor {
 		SourceOwnerModule:            "assessments",
 		ViewSchemaIDs:                []string{assessmentpolicy.ViewSchemaID},
 		SourceRecordTypes:            []string{"assessment"},
-		SourceAuthorityModules:       []string{"assessments", "links", "records"},
+		SourceAuthorityModules:       []string{"assessments", "auth", "links", "records"},
 		ProjectionTableIDs:           []string{"assessment_grid_projection"},
 		ProjectionStorageOwnerModule: "projections",
 		Capabilities: providercontract.ProviderCapabilities{

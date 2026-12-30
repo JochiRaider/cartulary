@@ -151,7 +151,7 @@ func Descriptor() providercontract.ProviderDescriptor {
 		SourceOwnerModule:            "evidence",
 		ViewSchemaIDs:                []string{evidenceViewSchemaID},
 		SourceRecordTypes:            []string{"evidence"},
-		SourceAuthorityModules:       []string{"evidence", "links", "records"},
+		SourceAuthorityModules:       []string{"auth", "evidence", "links", "records"},
 		ProjectionTableIDs:           []string{"evidence_grid_projection"},
 		ProjectionStorageOwnerModule: "projections",
 		Capabilities: providercontract.ProviderCapabilities{

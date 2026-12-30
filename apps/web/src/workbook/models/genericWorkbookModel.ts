@@ -310,26 +310,49 @@ export function genericCellLabel(value: unknown): string {
   return genericCellPresentation(value).text;
 }
 
+type LabelledCell = {
+  readonly value: unknown;
+  readonly display_text?: string;
+  readonly view_schema_id?: string;
+};
+
 /**
  * The label of one cell. A single record reference reads as the label of the
  * record it names and never as an identifier; when that record is not
- * available the cell says so.
+ * available the cell says so. A user reads as the display name the server
+ * sends with every one (Core 01 REQ-01-725).
  */
 export function genericCellLabelForCell(
   surface: string,
   fieldKey: string,
-  cell: { readonly value: unknown; readonly display_text?: string } | undefined,
+  cell: LabelledCell | undefined,
 ): string {
   const field = getViewContract(surface)?.fieldMap[fieldKey];
   const value = cell?.value;
-  if (
-    field &&
-    isRecordReferenceField(field) &&
-    typeof value === "string" &&
-    value !== ""
-  )
-    return cell?.display_text ?? "Unavailable record";
+  if (field && typeof value === "string" && value !== "") {
+    if (isRecordReferenceField(field))
+      return cell?.display_text ?? "Unavailable record";
+    if (field.readKind === "user" && cell?.display_text !== undefined)
+      return cell.display_text;
+  }
   return genericCellLabelForField(surface, fieldKey, value);
+}
+
+/** What the saved cell of a single reference calls the record or user it names. */
+export function savedCellReference(cell: LabelledCell | undefined): readonly {
+  readonly recordId: string;
+  readonly displayText: string;
+  readonly viewSchemaId: string | null;
+}[] {
+  return typeof cell?.value === "string" && cell.display_text !== undefined
+    ? [
+        {
+          recordId: cell.value,
+          displayText: cell.display_text,
+          viewSchemaId: cell.view_schema_id ?? null,
+        },
+      ]
+    : [];
 }
 
 export function genericCellLabelForField(

@@ -67,7 +67,7 @@ var SourceCatalog = []SourceSurface{
 		DirectFields: []DirectField{
 			{FieldKey: "finding.confidence_score", Table: "artifact_findings", Column: "confidence_score", View: ViewFieldFacts{ReadKind: "number", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: true, ReferenceContractID: ""}},
 			{FieldKey: "finding.kind", Table: "artifact_findings", Column: "kind", View: ViewFieldFacts{ReadKind: "enum", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: ""}},
-			{FieldKey: "finding.owner_user_id", Table: "artifact_findings", Column: "owner_user_id", View: ViewFieldFacts{ReadKind: "text", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: "incident_member_user_ref_v1"}},
+			{FieldKey: "finding.owner_user_id", Table: "artifact_findings", Column: "owner_user_id", View: ViewFieldFacts{ReadKind: "user", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: "incident_member_user_ref_v1"}},
 			{FieldKey: "finding.state", Table: "artifact_findings", Column: "state", View: ViewFieldFacts{ReadKind: "enum", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: ""}},
 			{FieldKey: "finding.statement", Table: "artifact_findings", Column: "statement", View: ViewFieldFacts{ReadKind: "text", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: ""}},
 		},
@@ -89,9 +89,9 @@ var SourceCatalog = []SourceSurface{
 		DirectFields: []DirectField{
 			{FieldKey: "handoff.acknowledged_at", Table: "artifacts", Column: "acknowledged_at", View: ViewFieldFacts{ReadKind: "timestamp", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: true, ReferenceContractID: ""}},
 			{FieldKey: "handoff.current_state_summary", Table: "artifacts", Column: "current_state_summary", View: ViewFieldFacts{ReadKind: "text", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: ""}},
-			{FieldKey: "handoff.incoming_owner_user_id", Table: "artifacts", Column: "incoming_owner_user_id", View: ViewFieldFacts{ReadKind: "text", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: "incident_member_user_ref_v1"}},
+			{FieldKey: "handoff.incoming_owner_user_id", Table: "artifacts", Column: "incoming_owner_user_id", View: ViewFieldFacts{ReadKind: "user", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: "incident_member_user_ref_v1"}},
 			{FieldKey: "handoff.next_checks", Table: "artifacts", Column: "next_checks", View: ViewFieldFacts{ReadKind: "text", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: true, ReferenceContractID: ""}},
-			{FieldKey: "handoff.outgoing_owner_user_id", Table: "artifacts", Column: "outgoing_owner_user_id", View: ViewFieldFacts{ReadKind: "text", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: "incident_member_user_ref_v1"}},
+			{FieldKey: "handoff.outgoing_owner_user_id", Table: "artifacts", Column: "outgoing_owner_user_id", View: ViewFieldFacts{ReadKind: "user", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: "incident_member_user_ref_v1"}},
 			{FieldKey: "handoff.timestamp_utc", Table: "artifacts", Column: "timestamp_utc", View: ViewFieldFacts{ReadKind: "timestamp", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: ""}},
 		},
 		CollectionFields: []CollectionField{
@@ -111,7 +111,7 @@ var SourceCatalog = []SourceSurface{
 	{ViewSchemaID: "cartulary.view.lesson.v1", ArtifactType: "lesson",
 		DirectFields: []DirectField{
 			{FieldKey: "lesson.closure_state", Table: "artifacts", Column: "closure_state", View: ViewFieldFacts{ReadKind: "enum", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: ""}},
-			{FieldKey: "lesson.owner_user_id", Table: "artifacts", Column: "owner_user_id", View: ViewFieldFacts{ReadKind: "text", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: "incident_member_user_ref_v1"}},
+			{FieldKey: "lesson.owner_user_id", Table: "artifacts", Column: "owner_user_id", View: ViewFieldFacts{ReadKind: "user", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: "incident_member_user_ref_v1"}},
 			{FieldKey: "lesson.summary", Table: "artifacts", Column: "summary", View: ViewFieldFacts{ReadKind: "text", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: ""}},
 			{FieldKey: "lesson.timestamp_utc", Table: "artifacts", Column: "timestamp_utc", View: ViewFieldFacts{ReadKind: "timestamp", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: ""}},
 		},
@@ -134,7 +134,7 @@ var SourceCatalog = []SourceSurface{
 			{FieldKey: "status_review.active_risks_summary", Table: "artifacts", Column: "active_risks_summary", View: ViewFieldFacts{ReadKind: "text", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: true, ReferenceContractID: ""}},
 			{FieldKey: "status_review.current_state_summary", Table: "artifacts", Column: "current_state_summary", View: ViewFieldFacts{ReadKind: "text", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: ""}},
 			{FieldKey: "status_review.next_report_at", Table: "artifacts", Column: "next_report_at", View: ViewFieldFacts{ReadKind: "timestamp", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: true, ReferenceContractID: ""}},
-			{FieldKey: "status_review.review_owner_user_id", Table: "artifacts", Column: "review_owner_user_id", View: ViewFieldFacts{ReadKind: "text", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: "incident_member_user_ref_v1"}},
+			{FieldKey: "status_review.review_owner_user_id", Table: "artifacts", Column: "review_owner_user_id", View: ViewFieldFacts{ReadKind: "user", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: "incident_member_user_ref_v1"}},
 			{FieldKey: "status_review.timestamp_utc", Table: "artifacts", Column: "timestamp_utc", View: ViewFieldFacts{ReadKind: "timestamp", WriteKind: "direct_value", Writable: true, CreateWritable: false, Clearable: false, ReferenceContractID: ""}},
 		},
 		CollectionFields: []CollectionField{

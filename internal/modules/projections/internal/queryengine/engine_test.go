@@ -308,6 +308,78 @@ func TestReferenceCellMembers(t *testing.T) {
 	}
 }
 
+// TestUserCellNames checks the Core 01 REQ-01-725 cell of a user field: every
+// such field of a compiled plan selects its user's display name with no test
+// of that user's state, the row builder places the name beside the value, and
+// a stored user without a name fails instead of showing an identifier.
+func TestUserCellNames(t *testing.T) {
+	incidentID := uuid.MustParse("00000000-0000-0000-0000-000000000950")
+	compact := func(text string) string { return strings.Join(strings.Fields(text), "") }
+	held := []string{}
+	for _, group := range [][]Surface{TimelinePlans(), EvidencePlans(), AssessmentPlans(), TaskRequestPlans(), DecisionPlans(), ArtifactPlans(), IndicatorPlans(), PartyPlans()} {
+		for _, plan := range group {
+			compiled, err := CompileSurface(plan)
+			if err != nil {
+				t.Fatalf("CompileSurface %s: %v", plan.ViewSchemaID, err)
+			}
+			schema, _ := viewschema.Lookup(plan.ViewSchemaID)
+			if want := schema.UserFields(); !slices.Equal(compiled.UserFields, want) {
+				t.Fatalf("%s user fields = %v, want %v", plan.ViewSchemaID, compiled.UserFields, want)
+			}
+			held = append(held, compiled.UserFields...)
+			sqlText, _, err := BuildQueryPageSQL(incidentID, compiled, viewschema.QueryMeta{Sort: []viewschema.SortEntry{{FieldKey: "record_id", Direction: "asc"}}}, querypage.Window{Limit: 25})
+			if err != nil {
+				t.Fatalf("build page SQL for %s: %v", plan.ViewSchemaID, err)
+			}
+			text := compact(sqlshape.Text(sqlText))
+			for _, fieldKey := range compiled.UserFields {
+				field, _ := compiled.Field(fieldKey)
+				if want := compact("(SELECT named.display_name FROM users named WHERE named.id = " + sqlshape.Text(field.Expr) + ")"); strings.Count(text, want) != 1 {
+					t.Fatalf("%s does not select the name of %s once", plan.ViewSchemaID, fieldKey)
+				}
+			}
+			if len(compiled.UserFields) == 0 {
+				continue
+			}
+			values := make([]any, rowValueCount(compiled))
+			values[0], values[1] = uuid.MustParse("00000000-0000-0000-0000-000000000951"), int64(1)
+			row, err := BuildRow(compiled, values)
+			if err != nil {
+				t.Fatalf("BuildRow %s without users: %v", plan.ViewSchemaID, err)
+			}
+			for _, fieldKey := range compiled.UserFields {
+				if cell := row["cells"].(map[string]any)[fieldKey].(map[string]any); len(cell) != 1 {
+					t.Fatalf("%s cell %s without a user must carry value only, got %#v", plan.ViewSchemaID, fieldKey, cell)
+				}
+			}
+			for index, field := range compiled.Fields {
+				if slices.Contains(compiled.UserFields, field.Key) {
+					values[index+2] = "user of " + field.Key
+				}
+			}
+			if _, err := BuildRow(compiled, values); err == nil {
+				t.Fatalf("%s: a user without a name must be rejected", plan.ViewSchemaID)
+			}
+			names := values[len(values)-len(compiled.UserFields):]
+			for index, fieldKey := range compiled.UserFields {
+				names[index] = "name in " + fieldKey
+			}
+			if row, err = BuildRow(compiled, values); err != nil {
+				t.Fatalf("BuildRow %s: %v", plan.ViewSchemaID, err)
+			}
+			for _, fieldKey := range compiled.UserFields {
+				cell := row["cells"].(map[string]any)[fieldKey].(map[string]any)
+				if cell["value"] != "user of "+fieldKey || cell["display_text"] != "name in "+fieldKey || len(cell) != 2 {
+					t.Fatalf("%s cell %s = %#v", plan.ViewSchemaID, fieldKey, cell)
+				}
+			}
+		}
+	}
+	if len(held) != 11 {
+		t.Fatalf("expected eleven user fields, got %v", held)
+	}
+}
+
 // TestFullTextFilterSQL checks the Core 01 REQ-01-719 predicate on every
 // surface that declares it: the query tokens are bound once as one array, and
 // the row's tokens are split from exactly the declared source fields, each

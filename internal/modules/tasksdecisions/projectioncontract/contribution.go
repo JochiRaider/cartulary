@@ -138,7 +138,7 @@ func descriptors(catalog *sourcecatalog.Catalog) []providercontract.ProviderDesc
 			SourceOwnerModule:            "tasksdecisions",
 			ViewSchemaIDs:                []string{surface.ViewSchemaID},
 			SourceRecordTypes:            []string{surface.RecordType},
-			SourceAuthorityModules:       []string{"links", "records", "tasksdecisions"},
+			SourceAuthorityModules:       []string{"auth", "links", "records", "tasksdecisions"},
 			ProjectionTableIDs:           []string{surface.BaseProjection},
 			ProjectionStorageOwnerModule: "projections",
 			Capabilities: providercontract.ProviderCapabilities{

@@ -80,6 +80,7 @@ import {
   workbookCreationAvailable,
   workbookRowName,
 } from "../models/genericWorkbookModel";
+import type { WorkbookChosenUserNames } from "../models/WorkbookChosenUserNames";
 import {
   workbookContractColumns,
   workbookGridRows,
@@ -92,7 +93,10 @@ import {
   workbookGridDataState,
 } from "../models/workbookGridState";
 import type { WorkbookQueryState } from "../models/workbookQuery";
-import { workbookGroupValue } from "../models/workbookQuery";
+import {
+  workbookGroupUserNames,
+  workbookGroupValue,
+} from "../models/workbookQuery";
 import { requireWorkbookSurfaceRegistration } from "../models/workbookSurfaceRegistration";
 import type { WorkbookMutationCommandPorts } from "../mutations/workbookMutationCommandPorts";
 import type { WorkbookNavigationActions } from "../navigation/WorkbookWorkbenchContext";
@@ -446,7 +450,19 @@ export function ContractWorkbookSurface({
           },
     [creationInFlight, showOrdinaryDraft, draftApiRow, surface],
   );
-  const compareValues = useGroupComparison(contract, queryState.groupBy);
+  const groupField =
+    queryState.groupBy === null
+      ? undefined
+      : contract.fieldMap[queryState.groupBy];
+  const groupUserNames = useMemo(
+    () => workbookGroupUserNames(rows, groupField),
+    [rows, groupField],
+  );
+  const compareValues = useGroupComparison(
+    contract,
+    queryState.groupBy,
+    groupUserNames,
+  );
   const grouping =
     useMemo<GridGroupingDescriptor<WorkbookQueryRow> | null>(() => {
       const fieldKey = queryState.groupBy;
@@ -457,15 +473,22 @@ export function ContractWorkbookSurface({
         fieldKey,
         compareValues,
         formatLabel: (value) =>
+          (typeof value === "string" ? groupUserNames.get(value) : undefined) ??
           genericCellLabelForField(surface, fieldKey, value),
         getTestId: (groupFieldKey, _value, label) =>
           label === null
             ? undefined
             : gridGroupRowTestId(surface, groupFieldKey, label),
         getValue: (row) => workbookGroupValue(row, fieldKey),
-        label: contract.fieldMap[fieldKey]?.label ?? fieldKey,
+        label: groupField?.label ?? fieldKey,
       };
-    }, [compareValues, contract.fieldMap, queryState.groupBy, surface]);
+    }, [
+      compareValues,
+      groupField,
+      groupUserNames,
+      queryState.groupBy,
+      surface,
+    ]);
   const gridHandleRef = useRef<GridHandle | null>(null);
   // The Inspector shows the grid's active row, so the row it was opened from
   // is the active row at the close.
@@ -622,11 +645,12 @@ export function ContractWorkbookSurface({
                       : undefined
                   }
                 >
-                  {referenceAwareCellLabel(
+                  {shownCellLabel(
                     surface,
                     column.fieldKey,
                     row,
                     displayedValue(row),
+                    mutationRuntime.chosenUserNames,
                   )}
                 </span>
               </WorkbookPresenceCellLayout>
@@ -891,18 +915,24 @@ const draftCellPlaceholderStyle = {
 };
 
 /**
- * The label of a displayed value. The committed cell of a record reference
- * carries its record's label; a value that differs from the committed one is
- * local work, which has no server label yet.
+ * The label of a displayed value. The committed cell of a reference carries
+ * the label of the record or user it names; a value that differs from the
+ * committed one is local work, which has no server label yet. A user in it
+ * shows the name it was chosen by, where it was chosen by one.
  */
-function referenceAwareCellLabel(
+function shownCellLabel(
   surface: string,
   fieldKey: string,
   row: WorkbookQueryRow,
   displayed: unknown,
+  chosenUserNames: WorkbookChosenUserNames,
 ): string {
   const cell = row.cells[fieldKey];
-  return cell !== undefined && Object.is(cell.value, displayed)
-    ? genericCellLabelForCell(surface, fieldKey, cell)
-    : genericCellLabelForField(surface, fieldKey, displayed);
+  if (cell !== undefined && Object.is(cell.value, displayed))
+    return genericCellLabelForCell(surface, fieldKey, cell);
+  return (
+    (typeof displayed === "string"
+      ? chosenUserNames.read(displayed)
+      : undefined) ?? genericCellLabelForField(surface, fieldKey, displayed)
+  );
 }

@@ -29,7 +29,7 @@ func TestEvidenceProjectionContractOwnsSemanticSurface(t *testing.T) {
 		SchemaVersion: "projection_provider_descriptor.v3", Status: "active", ProviderID: "evidence",
 		SourceOwnerModule: "evidence", ProjectionStorageOwnerModule: "projections",
 		ViewSchemaIDs: []string{"cartulary.view.evidence.v1"}, SourceRecordTypes: []string{"evidence"},
-		SourceAuthorityModules: []string{"evidence", "links", "records"}, ProjectionTableIDs: []string{"evidence_grid_projection"},
+		SourceAuthorityModules: []string{"auth", "evidence", "links", "records"}, ProjectionTableIDs: []string{"evidence_grid_projection"},
 		Capabilities:   providercontract.ProviderCapabilities{Query: true, RefreshRow: true, RestoreRebuild: true, IncidentRebuild: true},
 		RestoreRebuild: "required", FacadePackages: []string{"internal/modules/evidence/projectioncontract"}, RebuildAfter: []string{"artifact"},
 		CharacterizationRefs: []string{"internal/modules/evidence/projection_collaboration_integration_test.go", "internal/modules/projections/internal/runtime/query_test.go"},

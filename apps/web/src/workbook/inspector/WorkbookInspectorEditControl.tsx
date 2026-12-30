@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import { Button } from "../../shared/controls/controls";
 import { GenericMutationControl } from "../components/GenericMutationControl";
 import { WorkbookReferenceControl } from "../components/WorkbookReferenceControl";
+import { savedCellReference } from "../models/genericWorkbookModel";
 import type { WorkbookInspectorEditDraft } from "./useWorkbookInspectorEditDraft";
 import { inspectorFieldLayout } from "./WorkbookInspectorSavedDetails";
 
@@ -40,7 +41,12 @@ export function WorkbookInspectorEditControl({
               value={edit.value ?? ""}
               disabled={!edit.canEdit}
               sourceRecordId={edit.identity.recordId}
-              retained={edit.draft?.references}
+              retained={[
+                ...(edit.draft?.references ?? []),
+                ...savedCellReference(
+                  edit.baseline?.cells[props.field.fieldKey],
+                ),
+              ]}
               testId={props.testId}
               invalid={props.invalid}
               describedBy={props.describedBy}

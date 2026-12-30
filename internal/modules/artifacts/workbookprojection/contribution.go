@@ -92,7 +92,7 @@ func descriptor(catalog *sourcecatalog.Catalog) providercontract.ProviderDescrip
 		SourceOwnerModule:            "artifacts",
 		ViewSchemaIDs:                viewSchemaIDs,
 		SourceRecordTypes:            []string{"artifact"},
-		SourceAuthorityModules:       []string{"artifacts", "links", "parties", "records"},
+		SourceAuthorityModules:       []string{"artifacts", "auth", "links", "parties", "records"},
 		ProjectionTableIDs:           []string{"artifact_grid_projection"},
 		ProjectionStorageOwnerModule: "projections",
 		Capabilities: providercontract.ProviderCapabilities{

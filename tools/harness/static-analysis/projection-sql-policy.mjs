@@ -55,6 +55,9 @@ export const declarationBindings = {
     "RecordSummaryLabelsTx": "compiled_projection",
     // REQ-01-712 counterpart label and base surface read every grid projection.
     "RecordSummariesTx": "compiled_projection",
+    // REQ-01-725 display name of the user a user field names.
+    "userSQL": "compiled_projection",
+    "UserNamesTx": "compiled_projection",
     "IndicatorPlans": "indicator",
     "EvidencePlans": "evidence",
     "AssessmentPlans": "assessment",

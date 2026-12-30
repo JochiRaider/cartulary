@@ -1171,6 +1171,40 @@ func TestValidateViewSchemaRejectsMismatchedEnumMetadata(t *testing.T) {
 	})
 }
 
+// TestValidateViewSchemaBindsUserReadKind checks Core 01 REQ-01-725 (AC-707):
+// a field that holds a user identifier, by its key or by its reference
+// contract, reads as a user, and no other field does.
+func TestValidateViewSchemaBindsUserReadKind(t *testing.T) {
+	for name, tc := range map[string]struct {
+		key, readKind string
+		contract      any
+		wantError     string
+	}{
+		"user key read as a user":            {"item.owner_user_id", "user", nil, ""},
+		"user key read as text":              {"item.owner_user_id", "text", nil, "item.owner_user_id holds a user identifier and requires read_kind=user"},
+		"member reference read as a user":    {"item.assessor", "user", "incident_member_user_ref_v1", ""},
+		"member reference read as text":      {"item.assessor", "text", "incident_member_user_ref_v1", "item.assessor holds a user identifier and requires read_kind=user"},
+		"another field read as a user":       {"item.title", "user", nil, "item.title holds no user identifier and may not use read_kind=user"},
+		"another reference read as a user":   {"item.party_id", "user", "same_incident_party_ref_v1", "item.party_id holds no user identifier and may not use read_kind=user"},
+		"another field read as text":         {"item.title", "text", nil, ""},
+		"a key that only resembles the name": {"item.owner_user_identity", "text", nil, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			field := validViewField(tc.key)
+			field["read_kind"] = tc.readKind
+			field["direct_reference_contract_id"] = tc.contract
+			_, err := validateViewSchemaField(field, "field")
+			if tc.wantError == "" {
+				if err != nil {
+					t.Fatalf("validate %s: %v", tc.key, err)
+				}
+				return
+			}
+			requireErrorContains(t, err, tc.wantError)
+		})
+	}
+}
+
 func TestValidateViewSchemaAcceptsCanonicalArtifactSourceFilter(t *testing.T) {
 	schema := validViewSchema("cartulary.view.test.v1")
 	schema["base_projection"] = "artifact_grid_projection"

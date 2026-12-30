@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
@@ -33,6 +34,9 @@ type Field struct {
 	Expression sqlshape.Fragment
 	Cast       sqlshape.Fragment
 	Key        func(sqlshape.Fragment) sqlshape.Fragment
+	// LabelKey is the folded label a user field orders by before its value
+	// (Core 01 REQ-01-725). Other fields order by their value alone.
+	LabelKey sqlshape.Fragment
 }
 
 func (f Field) key(value sqlshape.Fragment) sqlshape.Fragment {
@@ -40,6 +44,28 @@ func (f Field) key(value sqlshape.Fragment) sqlshape.Fragment {
 		return f.Key(value)
 	}
 	return value
+}
+
+// foldedText is the ordering key of text (REQ-01-488).
+func foldedText(value sqlshape.Fragment) sqlshape.Fragment {
+	return FoldSQL(sqlshape.Format("(%s)::text", value))
+}
+
+// term is one ordering expression, with the key a cursor position has under
+// the same ordering. A sort entry orders by one term, or by two when its
+// field has a label.
+type term struct {
+	expression sqlshape.Fragment
+	key        func(sqlshape.Fragment) sqlshape.Fragment
+	descending bool
+}
+
+func (f Field) terms(descending bool) []term {
+	value := term{expression: f.key(f.Expression), key: f.key, descending: descending}
+	if f.LabelKey.Empty() {
+		return []term{value}
+	}
+	return []term{{expression: f.LabelKey, key: foldedText, descending: descending}, value}
 }
 
 // ViewField projects the ordering declared by the schema. Keys accept both
@@ -55,9 +81,9 @@ func ViewField(schemaID, name string, expression, cast sqlshape.Fragment) Field 
 	}
 	switch contract.ReadKind {
 	case "text":
-		f.Key = func(value sqlshape.Fragment) sqlshape.Fragment {
-			return FoldSQL(sqlshape.Format("(%s)::text", value))
-		}
+		f.Key = foldedText
+	case viewschema.ReadKindUser:
+		f.Cast = sqlshape.Literal("uuid")
 	case "enum":
 		f.Key = func(value sqlshape.Fragment) sqlshape.Fragment {
 			var builder sqlshape.Builder
@@ -78,16 +104,20 @@ func AppendWindow(builder *sqlshape.Builder, args *[]any, order []viewschema.Sor
 		return err
 	}
 	builder.Write(sqlshape.Literal(" ORDER BY "))
-	for i, entry := range order {
+	terms := make([]term, 0, len(order))
+	for _, entry := range order {
 		field, ok := fields[entry.FieldKey]
 		if !ok {
 			return fmt.Errorf("query sort field %q not mapped", entry.FieldKey)
 		}
+		terms = append(terms, field.terms(entry.Direction == "desc")...)
+	}
+	for i, term := range terms {
 		if i > 0 {
 			builder.Write(sqlshape.Literal(", "))
 		}
-		builder.Write(field.key(field.Expression))
-		if (entry.Direction == "desc") != window.Before {
+		builder.Write(term.expression)
+		if term.descending != window.Before {
 			builder.Write(sqlshape.Literal(" DESC"))
 		} else {
 			builder.Write(sqlshape.Literal(" ASC"))
@@ -122,10 +152,10 @@ func appendKeyset(builder *sqlshape.Builder, args *[]any, sort []viewschema.Sort
 	if len(position) == 0 {
 		return nil
 	}
-	values := make([]any, len(sort))
-	expressions := make([]sqlshape.Fragment, len(sort))
-	placeholders := make([]sqlshape.Fragment, len(sort))
-	for index, entry := range sort {
+	values := make([]any, 0, len(sort))
+	terms := make([]term, 0, len(sort))
+	placeholders := make([]sqlshape.Fragment, 0, len(sort))
+	for _, entry := range sort {
 		field, ok := fields[entry.FieldKey]
 		if !ok || field.Expression.Empty() {
 			return fmt.Errorf("query page sort field %q not mapped", entry.FieldKey)
@@ -134,23 +164,26 @@ func appendKeyset(builder *sqlshape.Builder, args *[]any, sort []viewschema.Sort
 		if !ok {
 			return fmt.Errorf("%w: missing sort field %q", ErrInvalidPosition, entry.FieldKey)
 		}
-		decoder := json.NewDecoder(strings.NewReader(encoded))
-		decoder.UseNumber()
-		if err := decoder.Decode(&values[index]); err != nil {
+		fieldTerms := field.terms(entry.Direction == "desc")
+		fieldValues, err := decodePosition(encoded, len(fieldTerms))
+		if err != nil {
 			return fmt.Errorf("%w: field %q: %v", ErrInvalidPosition, entry.FieldKey, err)
 		}
-		*args = append(*args, values[index])
-		placeholders[index] = sqlshape.Parameter(len(*args))
-		if !field.Cast.Empty() {
-			placeholders[index] = sqlshape.Concat(placeholders[index], sqlshape.Literal("::"), field.Cast)
+		for index, term := range fieldTerms {
+			*args = append(*args, fieldValues[index])
+			placeholder := sqlshape.Parameter(len(*args))
+			if index == len(fieldTerms)-1 && !field.Cast.Empty() {
+				placeholder = sqlshape.Concat(placeholder, sqlshape.Literal("::"), field.Cast)
+			}
+			placeholders = append(placeholders, term.key(placeholder))
 		}
-		expressions[index] = field.key(field.Expression)
-		placeholders[index] = field.key(placeholders[index])
+		terms = append(terms, fieldTerms...)
+		values = append(values, fieldValues...)
 	}
 
 	builder.Write(sqlshape.Literal("\n   AND ("))
 	wroteBranch := false
-	for index, entry := range sort {
+	for index, term := range terms {
 		if values[index] == nil && !before {
 			continue
 		}
@@ -162,20 +195,20 @@ func appendKeyset(builder *sqlshape.Builder, args *[]any, sort []viewschema.Sort
 			if previous > 0 {
 				builder.Write(sqlshape.Literal(" AND "))
 			}
-			builder.Write(expressions[previous])
+			builder.Write(terms[previous].expression)
 			builder.Write(sqlshape.Literal(" IS NOT DISTINCT FROM "))
 			builder.Write(placeholders[previous])
 		}
 		if index > 0 {
 			builder.Write(sqlshape.Literal(" AND "))
 		}
-		expr := expressions[index]
+		expr := term.expression
 		builder.Write(sqlshape.Literal("("))
 		builder.Write(expr)
 		if values[index] == nil {
 			builder.Write(sqlshape.Literal(" IS NOT NULL"))
 		} else {
-			if (entry.Direction == "desc") != before {
+			if term.descending != before {
 				builder.Write(sqlshape.Literal(" < "))
 			} else {
 				builder.Write(sqlshape.Literal(" > "))
@@ -194,6 +227,28 @@ func appendKeyset(builder *sqlshape.Builder, args *[]any, sort []viewschema.Sort
 	}
 	builder.Write(sqlshape.Literal(")"))
 	return nil
+}
+
+// decodePosition reads one sort entry's position: its value, or, for a field
+// with a label, the pair PositionForRow writes. A null stands for every term.
+func decodePosition(encoded string, terms int) ([]any, error) {
+	decoder := json.NewDecoder(strings.NewReader(encoded))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	if terms == 1 {
+		return []any{value}, nil
+	}
+	if value == nil {
+		return make([]any, terms), nil
+	}
+	pair, ok := value.([]any)
+	if !ok || len(pair) != terms || slices.Contains(pair, nil) {
+		return nil, fmt.Errorf("want a label and a value, got %s", encoded)
+	}
+	return pair, nil
 }
 
 func AppendLimit(builder *sqlshape.Builder, args *[]any, limit int) error {

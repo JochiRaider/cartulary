@@ -190,7 +190,7 @@ export type WorkbookSurfaceContract = {
 
 export type ViewRowCellV1 = {
   readonly value: unknown;
-  /** Label of the record a single record-reference field names. */
+  /** Label of the record, or name of the user, a single reference names. */
   readonly display_text?: string;
   /** Base surface of that record; absent when it has none or is not active. */
   readonly view_schema_id?: string;

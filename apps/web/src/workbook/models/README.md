@@ -21,6 +21,7 @@ App workflow state remains in [app](../../app/README.md), operation lifetime in
 | [workbookTimestampFilterOperand.ts](workbookTimestampFilterOperand.ts) | Explicit-zone timestamp query parsing and nanosecond comparison, independent of write workflows. |
 | [WorkbookGridDraftStore.ts](WorkbookGridDraftStore.ts) | Retained raw grid input, revision-specific validation, original baseline, explicit clear and authorization lifetime. |
 | [WorkbookGridDraftStore.node.test.ts](WorkbookGridDraftStore.node.test.ts) | Exact input, stale completion, review and account/incident retirement evidence. |
+| [WorkbookChosenUserNames.ts](WorkbookChosenUserNames.ts) | The names users were chosen by, shown in a cell from its submission until the server answers with the saved name. |
 | [workbookGridEditValue.ts](workbookGridEditValue.ts) | Declared grid-only scalar and reference validation without changing unfinished text. |
 | [workbookGridEditValue.node.test.ts](workbookGridEditValue.node.test.ts) | Field-family input, explicit-null and non-editable-field dispositions. |
 | [assessmentWorkbookModel.node.test.ts](assessmentWorkbookModel.node.test.ts) | Tests contract-backed Assessment defaults, creation payloads, confidence, and support models. |
@@ -37,7 +38,7 @@ App workflow state remains in [app](../../app/README.md), operation lifetime in
 | [evidenceLifecycleViewModel.node.test.ts](evidenceLifecycleViewModel.node.test.ts) | Tests owner-valid Evidence lifecycle and object-blob upload combinations. |
 | [evidenceLifecycleViewModel.ts](evidenceLifecycleViewModel.ts) | Evidence lifecycle display/count view-model helpers. |
 | [genericWorkbookModel.node.test.ts](genericWorkbookModel.node.test.ts) | Tests generic creation/edit payloads, omission, explicit clears, and authoring minima. |
-| [genericWorkbookModel.ts](genericWorkbookModel.ts) | Generic system-view create/edit payload, enum, validation, and row-label helpers. |
+| [genericWorkbookModel.ts](genericWorkbookModel.ts) | Generic system-view create/edit payload, enum and validation helpers, and the labels of rows and cells: a record reference reads as its record's label, a user as their name. |
 | [workbookClipboardPaste.node.test.ts](workbookClipboardPaste.node.test.ts) | Tests bounded paste columns/targets and exact generated paste-capable surface identities. |
 | [workbookClipboardPaste.ts](workbookClipboardPaste.ts) | Exact generated paste-capable view parser plus bounded column/target constructors and semantic surface validation. |
 | [workbookIncidentIdentity.ts](workbookIncidentIdentity.ts) | Incident identity normalization and loading-state model. |
@@ -55,7 +56,7 @@ App workflow state remains in [app](../../app/README.md), operation lifetime in
 | [workbookGridQueryControls.node.test.ts](workbookGridQueryControls.node.test.ts) | Tests ordered-sort lifecycle, duplicate/limit rejection, and reference-preserving no-ops. |
 | [workbookGridQueryControls.ts](workbookGridQueryControls.ts) | Pure query-control projection, closure-free command descriptors, exact controlled-value parsers, ordered-sort commands, and surface-keyed transient reducer. |
 | [workbookQuery.node.test.ts](workbookQuery.node.test.ts) | Tests declared query operators, argument shapes, sort, and grouping construction. |
-| [workbookQuery.ts](workbookQuery.ts) | Workbook query, filter, sort, grouping, and request-building helpers. |
+| [workbookQuery.ts](workbookQuery.ts) | Workbook query, filter, sort, grouping, and request-building helpers, with the names and the order of groups of users. |
 | [workbookSurfaceQueryRuntime.ts](workbookSurfaceQueryRuntime.ts) | Resolves exact view-schema contracts and rejects unknown schemas. |
 | [workbookSurfaceRegistration.node.test.ts](workbookSurfaceRegistration.node.test.ts) | Tests for policy registration completeness, uniqueness, and extension-workspace exclusion. |
 | [workbookSurfaceRegistration.ts](workbookSurfaceRegistration.ts) | Exact `view_schema_id` registration and bounded-context policy registry for all exposed workbook schemas. |

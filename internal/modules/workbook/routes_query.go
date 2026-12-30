@@ -98,7 +98,7 @@ func (s *service) handleQuery(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	rows, nextCursor, err := pageBoundedWorkbookResources(binding, query.Meta, page)
+	rows, nextCursor, err := pageBoundedWorkbookResources(schema.ViewSchemaID, binding, query.Meta, page)
 	switch {
 	case errors.Is(err, pagination.ErrInvalidCursorToken), errors.Is(err, querypage.ErrInvalidPosition):
 		apiErr := invalidViewQuery("", pagination.ReasonInvalidCursorToken)
@@ -173,17 +173,23 @@ func workbookQueryScope(incidentID uuid.UUID, schema viewschema.Schema, queryMet
 		"text_comparison": fieldnorm.TextComparison,
 	}
 	// A cursor carries display values. Reclassification or reordering of
-	// a closed vocabulary must never reinterpret those values as new ranks.
+	// a closed vocabulary must never reinterpret those values as new ranks,
+	// and a position in another order of a user field is not one in this.
 	for _, term := range queryMeta.Sort {
 		field, ok := schema.Field(term.FieldKey)
-		if !ok || field.ReadKind != "enum" {
+		if !ok {
 			continue
 		}
-		order, err := json.Marshal(field.EnumValues)
-		if err != nil {
-			return nil, err
+		switch field.ReadKind {
+		case "enum":
+			order, err := json.Marshal(field.EnumValues)
+			if err != nil {
+				return nil, err
+			}
+			scope["order:"+term.FieldKey] = string(order)
+		case viewschema.ReadKindUser:
+			scope["order:"+term.FieldKey] = "display_text,value"
 		}
-		scope["order:"+term.FieldKey] = string(order)
 	}
 	return scope, nil
 }

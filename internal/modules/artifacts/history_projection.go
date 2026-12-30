@@ -5,6 +5,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/sourcecatalog"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/historycontract"
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 func artifactHistoryProjector(catalog *sourcecatalog.Catalog) historycontract.Projector {
@@ -30,7 +31,8 @@ func artifactHistoryProjector(catalog *sourcecatalog.Catalog) historycontract.Pr
 				continue
 			}
 			valueType := field.View.ReadKind
-			if valueType == "enum" || valueType == "timestamp" {
+			switch valueType {
+			case "enum", "timestamp", viewschema.ReadKindUser:
 				valueType = "text"
 			}
 			fields = append(fields, historycontract.Field{Key: field.FieldKey, Path: field.Storage.SnapshotPath(), Type: valueType, Kind: "field"})

@@ -29,6 +29,7 @@ import { ListPaging } from "../../shared/ListPaging";
 import { DecisionSupersessionContext } from "../features/coordination/DecisionSupersessionContext";
 import { NoteCreateContext } from "../features/notes/NoteCreateContext";
 import { genericInspectorRowLabel } from "../models/genericWorkbookModel";
+import type { WorkbookChosenUserNames } from "../models/WorkbookChosenUserNames";
 import type { WorkbookOperationFailure } from "../mutations/workbookOperationOutcome";
 import {
   type WorkbookReference,
@@ -51,6 +52,8 @@ export const WorkbookReferenceContext = createContext<{
         displayName: string;
       }>
     | undefined;
+  /** Where the names of accepted members are kept for the cells they go to. */
+  readonly chosenUserNames: WorkbookChosenUserNames;
   readonly onAuthorityFailure: (failure: WorkbookOperationFailure) => void;
 } | null>(null);
 const noSubscribe = () => () => {};
@@ -137,6 +140,8 @@ export function WorkbookReferenceControl(props: Props) {
       : []
   ).map((id) => {
     const retained = props.retained?.find((item) => item.recordId === id);
+    const label =
+      retained?.displayText || boundary?.chosenUserNames.read(id) || null;
     const viewSchemaId =
       props.field.identityKind === "incident_member"
         ? null
@@ -147,8 +152,8 @@ export function WorkbookReferenceControl(props: Props) {
     return present({
       identity: { kind: props.field.identityKind, id },
       viewSchemaId,
-      displayText: retained?.displayText || id,
-      presentation: retained?.displayText ? "retained" : "unresolved",
+      displayText: label ?? id,
+      presentation: label === null ? "unresolved" : "retained",
     });
   });
   const close = () => {
@@ -337,6 +342,7 @@ export function WorkbookReferenceControl(props: Props) {
             onCancel={close}
             onAccept={(items) => {
               close();
+              boundary.chosenUserNames.record(items);
               props.onAccept(items);
             }}
           />

@@ -46,6 +46,7 @@ export function compareWorkbookGroupValues(
   right: GridGroupingScalar,
   field?: Pick<ViewFieldContract, "readKind" | "enumValues">,
   fold?: (value: string) => string,
+  userNames?: ReadonlyMap<string, string>,
 ): number {
   if (left === right) return 0;
   if (left === null) return 1;
@@ -54,10 +55,12 @@ export function compareWorkbookGroupValues(
     if (field?.readKind === "enum" && field.enumValues) {
       return field.enumValues.indexOf(left) - field.enumValues.indexOf(right);
     }
-    if (field?.readKind === "text") {
+    if (field?.readKind === "text" || field?.readKind === "user") {
       if (!fold) throw new Error("Text grouping requires the Unicode fold");
+      // Users stand in the order of their names, as a sort puts them.
+      const key = (value: string) => fold(userNames?.get(value) ?? value);
       return (
-        compareScalars(fold(left), fold(right)) || compareScalars(left, right)
+        compareScalars(key(left), key(right)) || compareScalars(left, right)
       );
     }
     if (field?.readKind === "timestamp") {
@@ -80,6 +83,33 @@ export function workbookGroupValue(
     typeof value === "number"
     ? value
     : null;
+}
+
+const noUserNames: ReadonlyMap<string, string> = new Map();
+
+/**
+ * The display names of the users a user field groups the rows by, which the
+ * group headers show in place of the identifiers (Core 01 REQ-01-725).
+ */
+export function workbookGroupUserNames(
+  rows: readonly {
+    readonly cells: Readonly<
+      Record<
+        string,
+        { readonly value: unknown; readonly display_text?: string }
+      >
+    >;
+  }[],
+  field: ViewFieldContract | undefined,
+): ReadonlyMap<string, string> {
+  if (field?.readKind !== "user") return noUserNames;
+  const names = new Map<string, string>();
+  for (const row of rows) {
+    const cell = row.cells[field.fieldKey];
+    if (typeof cell?.value === "string" && cell.display_text !== undefined)
+      names.set(cell.value, cell.display_text);
+  }
+  return names;
 }
 
 export type WorkbookFilterOperator =

@@ -1366,7 +1366,7 @@ export interface ViewRow {
  */
 export interface ViewCell {
   /**
-   * Label of the record a single record-reference field names. Present only with view_schema_id.
+   * Label of the record a single record-reference field names, where it is present only with view_schema_id, or the current display name of the user a user field names, where it accompanies every non-null value.
    */
   display_text?: string;
   value: unknown;
@@ -4017,7 +4017,7 @@ export interface ViewFieldEntry {
   groupable: boolean;
   header_sort_field_key: string | null;
   label: string;
-  read_kind: "text" | "number" | "boolean" | "timestamp" | "date" | "enum" | "collection";
+  read_kind: "text" | "number" | "boolean" | "timestamp" | "date" | "enum" | "collection" | "user";
   sortable: boolean;
   string_contract_id: string | null;
   write_kind: "read_only" | "direct_value" | "action_payload";

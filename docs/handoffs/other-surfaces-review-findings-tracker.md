@@ -321,8 +321,13 @@ it; it is not pushed. Two findings, F-120 and F-121, are recorded and not
 planned. On the second part of that request the two conflict marks of G-57
 are built (§10.39): the mark is a chip of the control layer with a place of
 its own beside the value, and no exception to the native-element rule is
-left. It is one commit on `9236d3f03`, the commit that holds this sentence; it
-is not pushed. One finding, F-122, is recorded and not planned.
+left. It is one commit on `9236d3f03`, `9ad73a019`, and `main` was
+fast-forwarded to it; it is not pushed. One finding, F-122, is recorded and
+not planned. On the last part of that request G-49 is built (§10.40): the
+eleven fields that hold a person show that person's name, also for one who
+has left. It is one commit on `c8f310699`, the commit that holds this
+sentence; it is not pushed. Two findings, F-123 and F-124, are recorded and
+not planned.
 
 ## 1. How the walk was done
 
@@ -6908,7 +6913,7 @@ three come from the reads of §10.1.
 
 | ID | Finding | Evidence | Risk | Classification |
 | --- | --- | --- | --- | --- |
-| F-62 | **A member reference is read as text in ten views.** | Nine fields with the member reference contract: `decision.owner_user_id`, `evidence.owner_user_id`, `finding.owner_user_id`, `handoff.outgoing_owner_user_id`, `handoff.incoming_owner_user_id`, `lesson.owner_user_id`, `status_review.review_owner_user_id`, `task.owner_user_id`, and the read-only `assessment.assessor`. Two creator fields with no reference contract: `investigative_query.created_by_user_id` and `note.created_by_user_id`. Each has `read_kind: "text"`. | Answer A3 named `Owner` in the Decisions inspector. The same identifier shows wherever one of the eleven fields is drawn. How the reference editor and the inspector's reference summary name a member was not read. | Owner-required behaviour missing; G-49. |
+| F-62 | **A member reference is read as text in ten views.** | Nine fields with the member reference contract: `decision.owner_user_id`, `evidence.owner_user_id`, `finding.owner_user_id`, `handoff.outgoing_owner_user_id`, `handoff.incoming_owner_user_id`, `lesson.owner_user_id`, `status_review.review_owner_user_id`, `task.owner_user_id`, and the read-only `assessment.assessor`. Two creator fields with no reference contract: `investigative_query.created_by_user_id` and `note.created_by_user_id`. Each has `read_kind: "text"`. | Answer A3 named `Owner` in the Decisions inspector. The same identifier shows wherever one of the eleven fields is drawn. How the reference editor and the inspector's reference summary name a member was not read. | Owner-required behaviour missing; G-49. **Done** on 2026-12-30 (§10.40). |
 | F-63 | **Commands disable themselves natively while their request runs across the client, not only in the shell.** | 108 lines by the search of §10.1, against the 21 that F-32 counted in the shell with a wider pattern. The probe of F-32 ran on one command. | The focus loss of F-32 is to be expected at every such command, and at a form field that holds focus when its form submits. Only one site was run. | Defect pattern; G-41. |
 | F-64 | **Eight rules of the adopted units are named by no criterion of Design §18.** | §9.33, "The typed projection and the criteria". | A rendered design-conformance claim under §18 does not cover them. | Specification gap; G-66. Closed on 2026-12-26: unit OS-25 gave each of the eight rules a criterion (§10.11). |
 | F-65 | **Text is still painted in the tertiary ink in three places.** Network Analysis paints a disabled input and a disabled select in it on `surface-2`, 3.67:1, and an input's placeholder in it; the workbook's record history paints an empty-state line in it. | Found while drafting unit OS-11, 2026-12-26: `networkFlow/NetworkFlowControls.tsx` and `workbook/inspector/WorkbookRecordHistoryPresentation.tsx`. Ratios computed from Design's tokens; nothing rendered. | The disabled fields follow today's `text_input.disabled` row and differ from Design since OS-11 was adopted on 2026-12-26. All three are below the 4.5:1 of §14.3 for text. | Implementation gap; G-72. |
@@ -6966,9 +6971,11 @@ three come from the reads of §10.1.
 | F-117 | **The conflict comparison shows identifiers for references.** | Read on 2026-12-29. `LineComparison` in `WorkbookSameFieldConflictResolver.tsx` prints the raw base, saved and unsaved values; a conflict fact holds the `value` only (REQ-01-615a). | An analyst who resolves a conflict on an owner or a linked record compares identifiers. | It holds for record references today and for member references after OS-24. Recorded, not planned. |
 | F-118 | **The other surfaces' cell editor has a second Enter handler that no key reaches.** | Read on 2026-12-29 while G-44 was built (§10.37). `commitOnEnter` in `WorkbookGridEditorControl.tsx` commits on Enter as the event bubbles. The grid adapter handles Enter in the capture phase around every editor and stops the event, so it never arrives there. The adapter's test version handles Enter only for spreadsheet grids, so in unit tests of the other surfaces this handler does the work. Not run: no probe counted its calls. | A reader keeps two owners of one key in step, and the unit tests of those surfaces commit through a path that analysts do not use. | The test adapter handles Enter as the production one does, and the Enter half of the handler goes. Its Escape half is read first: an open native list hands Escape on. Recorded, not planned. |
 | F-119 | **A Party unit test races its candidates' read.** | "Party socket invalidation retains loaded candidates as stale until an authorized reload" in `partyLinkControls.test.tsx` failed in two of two direct runs of all 160 workbook and adapter files on 2026-12-29, and passed in nine of nine runs of its file alone or with fewer files. It waits until the group of controls is enabled and then reads a candidate that has not arrived. It uses none of G-44's product files, but it loads the shared unit setup that G-44 extends; it was not run in that full selection without G-44. | A failure of `make check` under load that a rerun hides. | The test waits for the candidate it clicks. Recorded, not planned. |
-| F-120 | **A Report builder unit test allows a digest one timer turn.** | "inserts a record as a text block with a sources entry per copied field, and lists the drawing insertions as unavailable" in `OpenDeck.test.tsx` failed once on 2026-12-29 in a direct run of every workbook, Network Flow and Report builder unit file, beside other sessions' runs: the added block was not there yet. Its file passed alone, 46 of 46. The insertion waits for the browser's asynchronous SHA-256 of each copied field, and the test waits for one `setTimeout` of 0 ms. The cause is by reading; the order was not forced. | A unit row that can fail under load for a reason that is not the product's. | Wait for the block instead of a timer. It uses none of G-48's files. Recorded, not planned. |
+| F-120 | **A Report builder unit test allows a digest one timer turn.** | "inserts a record as a text block with a sources entry per copied field, and lists the drawing insertions as unavailable" in `OpenDeck.test.tsx` failed once on 2026-12-29 in a direct run of every workbook, Network Flow and Report builder unit file, beside other sessions' runs: the added block was not there yet. Its file passed alone, 46 of 46. The insertion waits for the browser's asynchronous SHA-256 of each copied field, and the test waits for one `setTimeout` of 0 ms. The cause is by reading; the order was not forced. It failed a second time on 2026-12-30, in the first run of G-49's affected rows on `c8f310699` (`g49-affected-3`), with the same missing block, and passed in the next (`g49-affected-4`). | A unit row that can fail under load for a reason that is not the product's. | Wait for the block instead of a timer. It uses none of G-48's files. Recorded, not planned. |
 | F-121 | **A visual capture reads its seeded cells one browser call at a time, within a fixed 10 seconds.** | `verifyTimelineCaptureData` in `apps/web/e2e/support/visual/timelineVisualFixture.ts` polls all rows and ten fields of the investigation fixture, each cell by its own `allTextContents` call. On 2026-12-29 the pass `g48-visual-3` failed there on the default workbook shell capture: by the trace 468 calls had run in the 10 seconds and the first reading had not ended. The run shared the host with other sessions and with a slice of this one, and took twice its usual time. The same capture passed in the five other visual runs of the day. It failed a second time that evening, in `g57-visual-1` on the narrow workbook shell capture, with nothing of this session beside it; other sessions' runs kept the host's load near 27. | An ordinary visual pass can fail on a loaded host with no difference in the product. | Read all cells in one call. Test support, outside G-48. Recorded, not planned. |
 | F-122 | **A compact cell cuts the focus ring of a chip above and below.** | Seen on 2026-12-29 in the pictures of §10.39. The ring of a chip in a compact row is 28.4 px high (20.4 px of chip, twice 2 px of offset and 2 px of ring), and the cell shows 23 px, because the grid's content box hides what overflows it. The ring's two sides show. At the default and comfortable densities it shows whole. By reading, it holds for every chip in a compact cell, the relationship and tag chips included; only the conflict mark was drawn. The former conflict mark was cut the same way: 18 px and 8 px of ring. | Keyboard focus on a chip is marked by two short arcs at the densest setting. Design §12.5 asks a visible focus indicator for correction controls, and §3.9 has the active cell and the grid's editor draw theirs inside the cell's box. | A Design question first: whether a control in a grid cell draws its ring inside its box, as the editor does. Recorded, not planned. |
+| F-123 | **Copying a person or a record reference gives the identifier.** | Read on 2026-12-30 while G-49 was built (§10.40). The inspector's `Copy` and the grid's clipboard take the cell's `value`. For a record reference that was so before; since G-49 the cell of a person shows a name too, and the copy still gives the identifier. | A paste into a reference field needs the identifier, so the copy cannot simply become the name. | Design question; not planned. |
+| F-124 | **The text box of a person or a record reference holds the identifier.** | Seen on 2026-12-30 in the pictures of G-49 (§10.40). The exact-identifier input of a reference field shows the raw value beside the chooser's button, which shows the name. A new Task or Decision starts with the analyst as owner, so every new row shows an identifier. Two captures hide the `Owner` column for that reason. | Design §12.8 keeps raw identifiers out of visible text. A search of Design and Core found no text that asks for this input, so whether it stays, and what it shows at rest, is a question for Design. | Design question; not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -7664,6 +7671,8 @@ Needs unit OS-24. Trace first.**
   `display_text` beside the cell's `value`, as a record reference already
   has. A pending cell shows the name the analyst chose, or the identifier
   where the client was given no name.
+- 2026-12-30, built (§10.40), on unit OS-24 with form A. "Passes when" is
+  met. The Decisions inspector's capture has no rule for `Owner`.
 
 #### Account and shell (WS-27)
 
@@ -8827,7 +8836,9 @@ OS-18).
 | 2026-12-29 | The second part of the same request. | G-48 is built (§10.38) in the session worktree, on `7bb3e1dc8`: the status strip carries `Review recovery` in every width band, the work-area notice and its host are deleted, and the strip is 32 px high on every surface. 24 goldens are refreshed once, after every difference was reviewed. Findings F-120 and F-121 are recorded. |
 | 2026-12-29 | "Yes, commit G-48, fast-forward main, then start G-57". | G-48 is one commit, the commit that holds this row. `main` moved to `2031fde1d` (the Report builder's text editing) before the fast-forward found a gap between other runs, so the commit was rebased onto it, and then onto `61c7bf45d`, which changes Go only. Rechecked on the first: the affected `make check` rows, the lints and the dead-code gate, four text-editing browser rows and the Report builder's visual rows. One capture that the merge added, `report-builder-text-edit`, showed the strip's old height and was refreshed after review. `main` is fast-forwarded to it, `b61ad84ec`, at 03:34 UTC on 2026-12-30. |
 | 2026-12-29 | The second part of the same request. | The two conflict marks of G-57 are built (§10.39) in the session worktree, on `357127ae1`: a chip of the control layer in the tone `conflict`, named `Conflict on` and its field, in a place of its own beside the value. The gap and WS-29 are done. Three goldens are refreshed after review. F-122 is new, and F-121 failed a second run. It is committed by the row below. |
-| 2026-12-29 | "Yes, commit G-57 on the branch ws29-part-a on top of main's current tip, fast-forward main to that commit, and then start building G-49". | G-57 is one commit on `9236d3f03`, the commit that holds this row. That tip adds Markdown only to the base the checks ran on, and no file is shared. `main`'s fast-forward to the commit follows it. |
+| 2026-12-29 | "Yes, commit G-57 on the branch ws29-part-a on top of main's current tip, fast-forward main to that commit, and then start building G-49". | G-57 is one commit on `9236d3f03`, the commit that holds this row. That tip adds Markdown only to the base the checks ran on, and no file is shared. `main` is fast-forwarded to it, `9ad73a019`, on 2026-12-30. |
+| 2026-12-30 | The last part of the same request. | G-49 is built (§10.40) in the session worktree, first on `9ad73a019` and then on `c8f310699`, with one conflict in Workbook import resolved for both sides. F-123 and F-124 are new. WS-26 is done. It is committed by the row below. |
+| 2026-12-30 | "Yes, commit G-49 on the branch ws29-part-a, fast-forward the local main branch to that commit without pushing, and then draft the G-63 wording table". | G-49 is one commit on `c8f310699`, the commit that holds this row. `main`'s fast-forward to the commit follows it. Nothing is pushed. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -16117,7 +16128,7 @@ workstream's state, this section is the later one.
 | WS-23 Commands that wait | Done (§10.14 to §10.16). | Nothing. |
 | WS-24 Workbook focus and keys | G-43 and G-45 done (§10.17). G-44 done (§10.37). | Nothing. |
 | WS-25 Cell state and inspector editing | G-46, G-47 and G-68 done (§10.18). G-48 done (§10.38). | Nothing. |
-| WS-26 Member names | Not started. | G-49. |
+| WS-26 Member names | Done (§10.40). | Nothing. |
 | WS-27 Account and shell | Done (§10.19). | Nothing. |
 | WS-28 Network Analysis | Done (§10.20 to §10.22). | Nothing. |
 | WS-29 The layer's remaining native parts | Done (§10.25 to §10.31 and §10.39). G-58 is closed unbuilt. | Nothing. |
@@ -16126,7 +16137,7 @@ workstream's state, this section is the later one.
 | WS-32 Goldens and the review tool | Not started. | G-64 and G-65. |
 | WS-33 Validation and handoff | Not started. | All of it. |
 
-Four gaps are left to build: G-49, G-63, G-64 and G-65. Each gap's remediation and its "Passes when" are in §10.3;
+Three gaps are left to build: G-63, G-64 and G-65. Each gap's remediation and its "Passes when" are in §10.3;
 the units' drafted words are in §10.11.
 
 #### What is left, in the order it can start
@@ -16163,10 +16174,7 @@ key model needed no change.
 
 **4. The conflict marks of G-57 (WS-29).** Done on 2026-12-29 (§10.39).
 
-**5. G-49, member names (WS-26).** The trace is done and OS-24 is adopted.
-It is the one contract change left: the row read and the view schemas,
-with the generated clients. The trace found no migration. It also settles what a pending cell shows for a member reference (G-46), and
-the Decisions inspector's capture then needs no rule for `Owner`.
+**5. G-49, member names (WS-26).** Done on 2026-12-30 (§10.40).
 
 **6. G-63, one vocabulary (WS-31).** After G-48, the last gap that adds or
 removes strings. A proposal in the form of §9.27 comes first, and no
@@ -16256,9 +16264,11 @@ that were fixed or settled, are not listed.
 | F-117 | The conflict comparison shows identifiers for references. | Structure, visible. |
 | F-118 | The other surfaces' cell editor has a second Enter handler that no key reaches. | Removal, with the test adapter. |
 | F-119 | A Party unit test races its candidates' read. | Test. |
-| F-120 | A Report builder unit test allows a digest one timer turn. | Test. |
+| F-120 | A Report builder unit test allows a digest one timer turn. It has failed two runs. | Test. |
 | F-121 | A visual capture reads its seeded cells one browser call at a time, in a fixed 10 s. It has failed two runs. | Test support. |
 | F-122 | A compact cell cuts the focus ring of a chip above and below. | Design question. |
+| F-123 | Copying a person or a record reference gives the identifier. | Design question. |
+| F-124 | The text box of a person or a record reference holds the identifier. | Design question. |
 
 The items of §10.7 are not planned either, each for the reason given there.
 
@@ -16668,4 +16678,108 @@ remains, and with parts A and B the gap is done.
   below. The former mark's ring was cut too.
 - Only Timeline draws this mark. The other surfaces show a conflicted cell
   by its glyph, as before.
+- Chromium on Linux only.
+
+### 10.40 G-49, member names, 2026-12-30
+
+On "Yes, commit G-57 on the branch ws29-part-a on top of main's current tip,
+fast-forward main to that commit, and then start building G-49". Built in the
+session worktree on `9ad73a019`, then moved to `c8f310699`, checked there and
+committed on it.
+The rule is Core 01 REQ-01-725 with REQ-01-034, REQ-01-288, REQ-01-310 and
+REQ-01-615a, criterion AC-707, and Design §8.2 for a pending cell (unit
+OS-24, form A).
+
+#### What an analyst sees
+
+| Situation | Before | Now |
+| --- | --- | --- |
+| An owner, assessor or creator in a grid cell, or in the inspector | An identifier. | The person's name, also for one who has left the incident. |
+| Groups by such a field | Identifiers as headers, in the identifiers' order. | Names as headers, in the names' order. |
+| A sort on such a field | The identifiers' order. | The names' order; people of one name keep a fixed order, and empty cells come last both ways. |
+| The chooser of such a field | The saved person was an identifier until the first read. | The saved person's name from the start. |
+| A cell while a new person is being saved | The identifier. | The name the person was chosen by, or the identifier where the client was given no name. |
+| The recovery text of a Task | `Owner:` and an identifier. | `Owner:` and the name. |
+
+#### How it is built
+
+- **A declared kind of field.** The eleven fields of F-62 have
+  `read_kind: "user"` in their ten view schemas. The generator refuses a
+  field that holds a user under another kind, and the kind on a field that
+  holds none, so a twelfth field cannot be read as text.
+- **The read.** Every row read, an accepted write's answer included, puts
+  `display_text` beside the identifier, in the same statement. Nothing about
+  the person's account or membership is asked or sent.
+- **The order.** `querypage` takes a second key for a term, the text that
+  orders it. The sort, the page cursor and the row locator share it, so
+  paging follows the names.
+- **The sources.** Five projections read the name, so each names `auth`
+  among its source modules (REQ-01-622).
+- **The client.** The shared row reader keeps the name, one function gives a
+  cell's text, and the grid, the group headers, the inspector, the chooser
+  and the recovery text use it. The names a person was chosen by live in the
+  workbook's runtime and end with it.
+- **Removed.** Two hand-written copies of the inspector's saved-value
+  wording are one file, and the rule that laid a field out by a list of
+  scalar kinds asks only whether it is a collection.
+
+Two effects that follow from the kind and are not visible in a grid: the
+import of an Assessment's assessor takes an identifier as the other user
+fields do, and a user field is no longer offered as the text source of an
+indicator observation, which reads text fields only.
+
+No schema migration and no stored data changed.
+
+#### Checks
+
+- Failing checks came first on each side: the generator's rule, the order,
+  the cursor and the page statement as Go units; a written row, a page, a
+  sort, a prefix filter and a member who has left through the routes; the
+  labels, the group order and the chooser as client units; and one new
+  browser row, `module.workbook.browser.user_names`. It reads a writable
+  field, a read-only one and a member who has left in the grid, the group
+  headers, the inspector, the choosers and a pending cell.
+- Twenty-one parts switched off one at a time, each caught: eight by client
+  units, five by Go units, three through the routes and five in the browser.
+- `make test-slice AFFECTED=check` passes on `c8f310699` (`g49-affected-4`,
+  and `g49-affected-5` with the refreshed golden), with the lints it holds. `lint CHECK=types`, `make frontend-fallow-static`
+  and `source-check` for `schema`, `catalog` and `generated` pass there too.
+- Rows that only `make ci` holds: 83 server and unit rows of 17 owners
+  (`g49-n1-*`, `g49-n2-module-artifacts`) and 81 browser rows of seven owners
+  (`g49-b1-*`) on the surfaces that draw these fields.
+- The first runs found four things, all repaired: the shared row reader
+  dropped a name that came without a surface; one import crossed a module
+  boundary; the five projections did not name `auth`; and a Note test pinned
+  the creator's cell without its name.
+- One unit test of the Report builder failed once and passed in the next run
+  (F-120).
+
+#### Captures
+
+One golden is refreshed, after review: `decision-supersession-review`. Two
+lines of its text stand one pixel row lower. The panels of the inspector
+share one scrolling body, and in Details above this review `Owner` took two
+lines as an identifier and takes one as a name: the capture scrolls to
+1672 px, before to 1688 px. It failed four runs of four with this change and
+passed on `c8f310699` alone, so the change is the cause.
+
+The refresh (`g49-update-1`) changed that golden and its manifest and nothing
+else. Two ordinary passes are clean after it (`g49-pass-1`, `g49-pass-2`).
+
+No golden shows a person's name. The two captures that would, the Tasks grid
+and this review's grid, hide the `Owner` column. That rule was taken out and
+put back: the new row's text box shows an identifier that differs in every
+run (F-124). The browser row holds the names instead.
+
+#### Not covered
+
+- `make check` was not run; WS-33 runs it.
+- History, the filter form and the conflict comparison still show
+  identifiers: F-115, F-116 and F-117.
+- F-123, new: the inspector's `Copy` and the grid's clipboard take the
+  identifier of a person, as they do for a record reference.
+- F-124, new: the text box of an open cell editor and of the new row holds
+  the identifier, beside the chooser that shows the name. A new Task or
+  Decision starts with the analyst as owner, so its row shows an identifier
+  before anything is typed.
 - Chromium on Linux only.

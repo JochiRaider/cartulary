@@ -355,7 +355,8 @@
           "TestFullTextFilterSQL",
           "TestRecordIDFilterSQL",
           "TestReferenceCellMembers",
-          "TestRelatedRecordFilterSQL"
+          "TestRelatedRecordFilterSQL",
+          "TestUserCellNames"
         ]
       },
       "evidence_class": "unit",

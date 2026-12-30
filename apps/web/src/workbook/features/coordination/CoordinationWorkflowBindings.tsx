@@ -28,6 +28,7 @@ import {
   workbookInspectorDisabledReason,
   workbookInspectorDisabledReasonText,
 } from "../../inspector/presentation/workbookInspectorPresentationModel";
+import { savedCellReference } from "../../models/genericWorkbookModel";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import {
   type TaskLifecycleDraftStore,
@@ -158,6 +159,7 @@ function TaskLifecycleEditor(
           label="Task lifecycle owner"
           value={editor.value("task.owner_user_id")}
           sourceRecordId={props.row.record_id}
+          retained={savedCellReference(props.row.cells["task.owner_user_id"])}
           disabled={props.disabled}
           id={`task-lifecycle-${props.row.record_id}-task.owner_user_id`}
           testId="task-lifecycle-owner"

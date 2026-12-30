@@ -6756,6 +6756,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.workbook.browser.user_names",
+      "owner_id": "module.workbook",
+      "family_id": "module.workbook.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.workbook.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/workbook.generic.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_workbook_user_names"
+        ],
+        "titles": [
+          "names the owner and the creator of a record in the grid the group headers and the inspector"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.workbook.browser.verify_browser_command_helpers_for_sort_filter_g_8f8dc4efe2",
       "owner_id": "module.workbook",
       "family_id": "module.workbook.browser",
@@ -8849,7 +8886,8 @@
           "TestRecordIDPredicates_Integration",
           "TestReferenceCellMembers_Integration",
           "TestRelatedRecordPredicate_Integration",
-          "TestTextPredicates_Integration"
+          "TestTextPredicates_Integration",
+          "TestUserNameCells_Integration"
         ]
       },
       "evidence_class": "integration",

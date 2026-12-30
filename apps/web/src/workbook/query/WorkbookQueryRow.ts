@@ -21,7 +21,7 @@ export type WorkbookQueryRow = {
     string,
     {
       readonly value: unknown;
-      /** Label of the record a single record-reference field names. */
+      /** Label of the record, or name of the user, a single reference names. */
       readonly display_text?: string;
       /** Base surface of that record. */
       readonly view_schema_id?: string;

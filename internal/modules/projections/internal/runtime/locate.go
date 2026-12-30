@@ -18,7 +18,7 @@ func (s *Store) LocateRows(ctx context.Context, incidentID uuid.UUID, viewSchema
 	read := func(q viewschema.QueryMeta, window querypage.Window) (querypage.Result, error) {
 		return s.queryRowsPage(ctx, tx, incidentID, viewSchemaID, q, window)
 	}
-	location, err := querypage.Locate(recordID.String(), query, read)
+	location, err := querypage.Locate(viewSchemaID, recordID.String(), query, read)
 	if err != nil {
 		return querypage.Location{}, err
 	}

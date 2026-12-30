@@ -2,6 +2,7 @@ import type {
   NormalizedViewRowPatchV1,
   NormalizedViewRowV1,
   ViewContract,
+  ViewFieldContract,
   ViewRowCellV1,
 } from "./types.js";
 
@@ -54,14 +55,20 @@ function sanitizeViewRowCell(
   value: unknown,
   source: string,
   fieldKey: string,
+  field: ViewFieldContract | undefined,
 ): ViewRowCellV1 {
   const cell = requireRowObject(value, source, `cells.${fieldKey}`);
   if (!hasOwn(cell, "value")) {
     viewRowInvariant(source, `cell ${fieldKey} missing value`);
   }
+  const label = cell.display_text;
+  // A user carries a name and has no surface.
+  if (field?.readKind === "user")
+    return typeof label === "string" && label !== ""
+      ? Object.freeze({ value: cell.value, display_text: label })
+      : Object.freeze({ value: cell.value });
   // A single record reference carries its record's label and base surface
   // beside the value. Both travel together or not at all.
-  const label = cell.display_text;
   const surface = cell.view_schema_id;
   return typeof label === "string" &&
     label !== "" &&
@@ -152,7 +159,12 @@ function normalizeViewRowCells({
     if (!dataFields.has(fieldKey)) {
       viewRowInvariant(source, `unknown cell ${fieldKey}`);
     }
-    normalized[fieldKey] = sanitizeViewRowCell(cell, source, fieldKey);
+    normalized[fieldKey] = sanitizeViewRowCell(
+      cell,
+      source,
+      fieldKey,
+      contract.fieldMap[fieldKey],
+    );
   }
 
   if (!allowSparse) {

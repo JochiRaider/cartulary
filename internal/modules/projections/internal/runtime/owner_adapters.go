@@ -246,8 +246,8 @@ func (r *EvidenceRows) RefreshEvidenceTx(ctx context.Context, tx pgx.Tx, recordI
 
 // LoadEvidenceTx builds the Evidence row from source state, which a write
 // reads before its projection is refreshed. The cells of its record-reference
-// fields then take the label and base surface the compiled plan gives them, so
-// a write response carries the same cells a page does.
+// and user fields then take the members the compiled plan gives them, so a
+// write response carries the same cells a page does.
 func (r *EvidenceRows) LoadEvidenceTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (map[string]any, error) {
 	if r == nil || r.source == nil {
 		return nil, errors.New("evidence projection source is required")
@@ -264,6 +264,9 @@ func (r *EvidenceRows) LoadEvidenceTx(ctx context.Context, tx pgx.Tx, recordID u
 	if err := attachReferenceMembersTx(ctx, tx, evidenceViewSchemaID, input.IncidentID, row); err != nil {
 		return nil, err
 	}
+	if err := attachUserNamesTx(ctx, tx, evidenceViewSchemaID, row); err != nil {
+		return nil, err
+	}
 	return row, nil
 }
 
@@ -275,18 +278,7 @@ func attachReferenceMembersTx(ctx context.Context, tx pgx.Tx, viewSchemaID strin
 		return fmt.Errorf("missing view schema %s", viewSchemaID)
 	}
 	cells, _ := row["cells"].(map[string]any)
-	targets := map[string]uuid.UUID{}
-	recordIDs := []uuid.UUID{}
-	for _, fieldKey := range schema.RelatedReferenceFields() {
-		cell, _ := cells[fieldKey].(map[string]any)
-		text, _ := cell["value"].(string)
-		target, err := uuid.Parse(text)
-		if err != nil {
-			continue
-		}
-		targets[fieldKey] = target
-		recordIDs = append(recordIDs, target)
-	}
+	targets, recordIDs := cellIdentifiers(cells, schema.RelatedReferenceFields())
 	members, err := queryengine.ReferenceMembersTx(ctx, tx, incidentID, recordIDs)
 	if err != nil {
 		return err
@@ -298,6 +290,45 @@ func attachReferenceMembersTx(ctx context.Context, tx pgx.Tx, viewSchemaID strin
 		}
 	}
 	return nil
+}
+
+// attachUserNamesTx adds, to a row an owner built from source state, the
+// display names of the view's user fields.
+func attachUserNamesTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, row map[string]any) error {
+	schema, ok := viewschema.Lookup(viewSchemaID)
+	if !ok {
+		return fmt.Errorf("missing view schema %s", viewSchemaID)
+	}
+	cells, _ := row["cells"].(map[string]any)
+	users, userIDs := cellIdentifiers(cells, schema.UserFields())
+	names, err := queryengine.UserNamesTx(ctx, tx, userIDs)
+	if err != nil {
+		return err
+	}
+	for fieldKey, userID := range users {
+		if err := queryengine.AttachUserName(cells[fieldKey].(map[string]any), names[userID]); err != nil {
+			return fmt.Errorf("user field %s: %w", fieldKey, err)
+		}
+	}
+	return nil
+}
+
+// cellIdentifiers reads the identifiers the given fields hold; a null cell
+// holds none.
+func cellIdentifiers(cells map[string]any, fieldKeys []string) (map[string]uuid.UUID, []uuid.UUID) {
+	held := map[string]uuid.UUID{}
+	identifiers := []uuid.UUID{}
+	for _, fieldKey := range fieldKeys {
+		cell, _ := cells[fieldKey].(map[string]any)
+		text, _ := cell["value"].(string)
+		identifier, err := uuid.Parse(text)
+		if err != nil {
+			continue
+		}
+		held[fieldKey] = identifier
+		identifiers = append(identifiers, identifier)
+	}
+	return held, identifiers
 }
 
 type PartyRows struct {

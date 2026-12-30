@@ -323,7 +323,7 @@ func exerciseContextualNoteWriterOverlap(t *testing.T) {
 			"cells": map[string]any{
 				"note.title":               map[string]any{"value": fmt.Sprintf("Concurrent Note %d", i)},
 				"note.body":                map[string]any{"value": nil},
-				"note.created_by_user_id":  map[string]any{"value": actor.ID.String()},
+				"note.created_by_user_id":  map[string]any{"value": actor.ID.String(), "display_text": actor.DisplayName},
 				"note.updated_at":          map[string]any{"value": "2026-11-14T09:00:00Z"},
 				"note.linked_record_count": map[string]any{"value": 1},
 				"note.tags":                map[string]any{"value": map[string]any{"items": []any{}, "kind": "collection_value_v1", "ordered": false}},

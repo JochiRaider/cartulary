@@ -15,7 +15,9 @@
         "package": "./internal/platform/querypage",
         "tests": [
           "TestAppendKeysetBuildsNullsLastLexicographicPredicate",
-          "TestAppendKeysetRejectsIncompletePositionAndFinishBoundsRows"
+          "TestAppendKeysetRejectsIncompletePositionAndFinishBoundsRows",
+          "TestPositionForRowReadsTheSortedCell",
+          "TestUserFieldOrdersByNameThenValue"
         ]
       },
       "evidence_class": "unit",

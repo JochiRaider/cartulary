@@ -308,7 +308,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/decision-supersession-review-linux.png",
-      "sha256": "0401d17d68bad5f6467c2fdc81183233a12143b542478d543a12979a6853cb64"
+      "sha256": "d8b96150d43e19e4406eefc971987b772b072df636048cf4e54ad119796f19bc"
     },
     {
       "path": "apps/web/e2e/visual-goldens/decision-supersession-review-narrow-linux.png",

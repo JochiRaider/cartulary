@@ -35,6 +35,7 @@ import type { WorkbookRecordHistoryOwner } from "../history/WorkbookRecordHistor
 import { WorkbookInspectorDraftStore } from "../inspector/WorkbookInspectorDraftStore";
 import type { WorkbookMutationInvalidationReason } from "../lifecycle/workbookInvalidation";
 import { workbookRowName } from "../models/genericWorkbookModel";
+import { WorkbookChosenUserNames } from "../models/WorkbookChosenUserNames";
 import {
   type WorkbookGridDraftIdentity,
   WorkbookGridDraftStore,
@@ -446,6 +447,7 @@ export class WorkbookMutationRuntime {
   private readonly ledger: WorkbookClientTransactionLedger;
   private readonly lifecycle: WorkbookRuntimeLifecycle;
   readonly gridDrafts = new WorkbookGridDraftStore();
+  readonly chosenUserNames = new WorkbookChosenUserNames();
   /** Unsaved work per committed cell, for every surface's cell-state port. */
   readonly cellWrites: WorkbookCellWriteSource;
   private readonly managedPatches: WorkbookManagedPatchDriver;
@@ -1746,6 +1748,7 @@ export class WorkbookMutationRuntime {
       this.writeCoordinator.dispose();
       this.inspectorDrafts.retire();
       this.gridDrafts.retire();
+      this.chosenUserNames.clear();
       for (const drafts of this.localEditorDrafts.values()) drafts.clear();
       this.localEditorDrafts.clear();
       this.taskDrafts.clear();

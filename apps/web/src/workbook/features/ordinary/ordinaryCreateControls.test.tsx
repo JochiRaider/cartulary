@@ -20,6 +20,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { WorkbookReferenceContext } from "../../components/WorkbookReferenceControl";
+import { WorkbookChosenUserNames } from "../../models/WorkbookChosenUserNames";
 import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
 import { OrdinaryCreateControl } from "./OrdinaryCreateControl";
 import { OrdinaryCreateNotice } from "./OrdinaryCreateNotice";
@@ -83,6 +84,7 @@ function renderFieldControl(
       value={{
         actorPresentation,
         reader: { page: vi.fn() },
+        chosenUserNames: new WorkbookChosenUserNames(),
         evidence: {
           subscribe: () => () => {},
           getSnapshot: () => ({ authority: null }),

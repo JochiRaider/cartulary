@@ -135,6 +135,8 @@ async function exerciseTaskPatchRecovery(
   await expect(
     page.getByRole("button", { name: "Refresh Task view" }),
   ).toBeVisible();
+  // The saved Task names its owner.
+  await expect(page.getByText("Owner: Playwright Test Actor.")).toBeVisible();
   expect(requests).toHaveLength(2);
   expect(requests[1]).toBe(requests[0]);
   if (loss !== "before") expect(receipts[1]).toEqual(receipts[0]);

@@ -34,6 +34,7 @@ import {
   replaceWorkbookSort,
   updateGroupBy,
   validateFilterDraft,
+  workbookGroupUserNames,
   workbookGroupValue,
   workbookQueryStateFromSavedViewQueryJson,
 } from "./workbookQuery";
@@ -1162,6 +1163,32 @@ describe("workbookQuery", () => {
     expect(
       ["canonical", null, "stub"].sort(compare("host.host_state")),
     ).toEqual(["stub", "canonical", null]);
+
+    // Users group in the order of their names and head each group with one.
+    const findings = requireViewContract("cartulary.view.findings.v1");
+    const owner = findings.fieldMap["finding.owner_user_id"];
+    const names = workbookGroupUserNames(
+      [
+        { value: "user-1", display_text: "zoe" },
+        { value: "user-2", display_text: "Ada" },
+        { value: "user-4", display_text: "Ada" },
+        { value: "user-3", display_text: "bob" },
+        { value: null },
+      ].map((cell) => ({ cells: { "finding.owner_user_id": cell } })),
+      owner,
+    );
+    expect(names.get("user-1")).toBe("zoe");
+    expect(
+      [null, "user-1", "user-4", "user-3", "user-2"].sort((a, b) =>
+        compareWorkbookGroupValues(a, b, owner, fold, names),
+      ),
+    ).toEqual(["user-2", "user-4", "user-3", "user-1", null]);
+    expect(
+      workbookGroupUserNames(
+        [{ cells: { "host.criticality": { value: "high" } } }],
+        hosts.fieldMap["host.criticality"],
+      ).size,
+    ).toBe(0);
 
     expect([null, "z", "a"].sort(compareWorkbookGroupValues)).toEqual([
       "a",

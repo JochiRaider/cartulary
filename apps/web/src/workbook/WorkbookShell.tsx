@@ -1297,6 +1297,10 @@ function WorkbookShellContent({
                                                         infrastructure
                                                           .mutationRuntime
                                                           .explicitPatches,
+                                                      chosenUserNames:
+                                                        infrastructure
+                                                          .mutationRuntime
+                                                          .chosenUserNames,
                                                       onAuthorityFailure:
                                                         reportAttachedDenial,
                                                     }}

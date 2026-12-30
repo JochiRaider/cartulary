@@ -5571,6 +5571,7 @@
           "keeps a keyboard-activated Next focusable through pending and exhausted reads",
           "keeps keyboard Retry present during a held read and permits repeated failure",
           "moves staged removal focus by stable identity and leaves the parent draft untouched",
+          "names the saved user before any read and keeps the name a user was chosen by",
           "navigates the query disclosure without submitting an enclosing form and keeps membership unfiltered",
           "removes collection Retry once its read succeeds while plain activations retain every staged identity",
           "retires a pending read when the ordinary filter is applied",
