@@ -379,6 +379,55 @@ test("browser timeout requires a fresh snapshot, redirects stay at the borrowed 
   await browser.browser.close(); assert.equal(lost.diagnostic, "session_lost");
   assert.equal((await fetch(browser.origin)).status, 200);
 });
+test("a review shows what the server sent beside a service worker, and records no error of its own", async (t) => {
+  let foreign = 0, browser, admission;
+  const elsewhere = createServer((_request, response) => { foreign++; response.end("elsewhere"); });
+  const server = createServer((request, response) => {
+    const send = (type, body) => { response.setHeader("content-type", type); response.end(body); };
+    if (request.url === "/worker.js") send("text/javascript", `
+      self.addEventListener("install", () => self.skipWaiting());
+      self.addEventListener("activate", (event) => event.waitUntil(clients.claim()));
+      self.addEventListener("fetch", (event) => {
+        const { pathname } = new URL(event.request.url);
+        if (pathname === "/answered") event.respondWith(new Response("worker", { headers: { "content-type": "text/html" } }));
+        if (pathname === "/leave") event.respondWith(Response.redirect("http://127.0.0.1:${elsewhere.address().port}/"));
+      });`);
+    else if (request.url === "/dedicated.js") send("text/javascript", 'onmessage = async () => postMessage(await (await fetch("/answered")).text());');
+    else if (request.url === "/answered" || request.url === "/leave") send("text/html", "server");
+    // The sandboxed frame has an opaque origin, where reading navigator.serviceWorker throws.
+    else send("text/html", `<html><head><link rel="icon" href="data:,"></head><body>
+      <iframe sandbox srcdoc="<p>Diagram</p>"></iframe><iframe name="inner" src="/answered"></iframe>
+      <script>window.registered = navigator.serviceWorker.register("/worker.js").then(() => navigator.serviceWorker.ready);</script></body></html>`);
+  });
+  t.after(async () => { elsewhere.closeAllConnections(); elsewhere.close(); await closeReviewBrowserFixture({ browser, admission, server }); });
+  for (const each of [elsewhere, server]) await new Promise((resolve) => each.listen(0, "127.0.0.1", resolve));
+  browser = new ReviewBrowser({ origin: `http://127.0.0.1:${server.address().port}`, mode: "dev" });
+  const action = (name, parameters = {}) => ({ schema_id: schemaID("action"), expected_epoch: browser.epoch, action: name, parameters });
+  const text = (scope) => scope.evaluate(async () => (await fetch("/answered")).text());
+  const controlled = async () => {
+    await browser.page.waitForLoadState("load");
+    assert.deepEqual((await browser.action(action("snapshot"))).console.records, []);
+    await browser.page.evaluate(async () => { await window.registered; });
+    await browser.page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    assert.equal(await text(browser.page), "server");
+    assert.equal(await text(browser.page.frame("inner")), "server");
+    assert.equal(await browser.page.evaluate(() => new Promise((resolve) => {
+      const dedicated = new Worker("/dedicated.js"); dedicated.onmessage = ({ data }) => resolve(data); dedicated.postMessage(null);
+    })), "server");
+  };
+  admission = await acquireHostAdmission({ parent: inheritedHostLease(), claims: { browser_stack: 1 }, capacities: hostCapacity({ root: repoRoot }).capacities });
+  await browser.start();
+  await controlled();
+  for (const path_ of ["/answered", "/leave"]) {
+    await browser.action(action("navigate", { path: path_ }));
+    assert.equal(await browser.page.evaluate(() => document.body.textContent), "server");
+  }
+  assert.deepEqual((await browser.action(action("snapshot"))).console.records, []);
+  // Every later context, as each authentication makes one, has the same bypass.
+  await browser.newContext(); await browser.page.goto(browser.origin);
+  await controlled();
+  assert.equal(foreign, 0);
+});
 function cleanEnvironment() {
   const env = { ...process.env };
   for (const name of Object.keys(env)) if (/^(?:MAKE|MFLAGS|CARTULARY_(?:HARNESS|MAKE|TEST|OUTPUT)|OWNER$|ROWS$|UI_)/u.test(name)) delete env[name];

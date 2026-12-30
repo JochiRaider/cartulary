@@ -58,7 +58,7 @@ export class ReviewBrowser {
     await this.context?.close(); this.references.clear(); this.fault = null;
     // A new page has its pointer at the viewport origin.
     this.hovering = false; this.parking = Promise.resolve();
-    this.context = await this.browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: "en-US", colorScheme: "light", acceptDownloads: false, serviceWorkers: "block" });
+    this.context = await this.browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: "en-US", colorScheme: "light", acceptDownloads: false });
     await this.context.route("**/*", async (route) => {
       const request = route.request();
       if (request.isNavigationRequest() && new URL(request.url()).origin !== this.origin) { this.fault = new ReviewFailure("navigation_boundary"); await route.abort(); }
@@ -69,6 +69,11 @@ export class ReviewBrowser {
     // request-stage interception applies the same origin boundary to every hop.
     // This stays private to the pinned Playwright adapter.
     const navigation = await this.context.newCDPSession(this.page);
+    // A service worker could answer for the server or send a navigation elsewhere.
+    // Chromium bypasses workers itself, and only while the Network domain is on;
+    // Playwright's own option is a script in every frame, which throws in a sandboxed one.
+    await navigation.send("Network.enable");
+    await navigation.send("Network.setBypassServiceWorker", { bypass: true });
     await navigation.send("Fetch.enable", { patterns: [{ resourceType: "Document", requestStage: "Request" }] });
     navigation.on("Fetch.requestPaused", async ({ requestId, request }) => {
       try {

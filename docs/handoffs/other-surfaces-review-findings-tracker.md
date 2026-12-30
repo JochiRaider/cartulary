@@ -333,6 +333,11 @@ G-63 was proposed (§10.41), and on "Accept the strings" it is applied
 text covers all of it. One accepted row contradicted Core 03 and is taken
 out. It is one commit on `a3bf3fe90`, to which `main` is fast-forwarded; it
 is not pushed. Three findings, F-125 to F-127, are recorded and not planned.
+On "Start G-65" the review tool's own error is gone (§10.43): the browser
+bypasses service workers itself, and no script of the driver runs in the
+page's frames. It is one commit on `ebf8431dc`, to which `main` is
+fast-forwarded; it is not pushed. One finding, F-128, is recorded and not
+planned.
 
 ## 1. How the walk was done
 
@@ -665,7 +670,7 @@ W-1 to W-3). These are added.
 | F-38 | **A backup from before migration 60 restores members without an object.** | Recovery binds a backup to the table catalog (`recovery_state_catalog_sha256`); I found no check of the migration version in `internal/modules/recovery`. Migration 60 changes no table, and `make generate` left the Recovery contracts unchanged. Read from source, not run. | After such a restore REQ-01-150 does not hold: those members' reads answer 404 again. No backup exists today (maintainer, 2026-12-06). | Not planned. Planned on 2026-12-26 as G-62 (§10.3). Traced on 2026-12-28 and confirmed; unit OS-27 is adopted the same day, and nothing is built (§10.32). |
 | F-39 | **A current member's missing object is answered as `incident_not_found`.** | Both preference reads map a missing row to 404 `incident_not_found` after the membership check has passed (`routes_startup.go`). Since §9.25 a missing row is a broken invariant for a member's object, as it always was for the incident-wide one. | A server fault would be reported as a client error, and the client would recheck access. Core's `PUT` also still says it creates the object "if it does not yet exist", which no member can reach now; OS-8 recorded that choice. | Not planned. Planned on 2026-12-26 as G-60 (§10.3). **Settled in the session worktree on 2026-12-28 by G-60 (§10.32), not committed.** |
 | F-40 | **A workbook collaboration row throws an uncaught `RangeError`.** | The measuring run of §9.26 (`ws6-measure-functional-20261225a`), `collaboration.spec.ts`, the test of multi-client live updates and delete and restore invalidation: `RangeError: Invalid index : 4` from `Array.prototype.with`, reached from the grid's `selectCell`. Seen once, in one run; the row passed. Not traced. | An exception in the grid's selection goes unreported; what the analyst sees then was not determined. No row fails on it, because workbook rows do not reject page errors (F-42). | Not planned. Planned on 2026-12-26 as G-38 (§10.3). |
-| F-41 | **The review tool reports a page error that its own setting causes.** | R-4. `tools/harness/browser/ui-review/browser.mjs` creates its context with `serviceWorkers: "block"`, which the harness specification requires. The browser driver implements the option with a script, run in every frame, that reads `navigator.serviceWorker`; in a frame sandboxed without `allow-same-origin` that read throws. With the same option a Report builder row fails on R-4's message (`ws6-mut-m3-r4-20261225a`); without it the message is absent from 641 rows. | Every review of a page that holds the diagram frame lists one error that is not the product's, so a clean console and a real error look alike at a glance. | Not planned. A change is to the review tool and starts from its specification. Planned on 2026-12-26 as G-65 (§10.3). |
+| F-41 | **The review tool reports a page error that its own setting causes.** | R-4. `tools/harness/browser/ui-review/browser.mjs` creates its context with `serviceWorkers: "block"`, which the harness specification requires. The browser driver implements the option with a script, run in every frame, that reads `navigator.serviceWorker`; in a frame sandboxed without `allow-same-origin` that read throws. With the same option a Report builder row fails on R-4's message (`ws6-mut-m3-r4-20261225a`); without it the message is absent from 641 rows. | Every review of a page that holds the diagram frame lists one error that is not the product's, so a clean console and a real error look alike at a glance. | Not planned. A change is to the review tool and starts from its specification. Planned on 2026-12-26 as G-65 (§10.3). Done on 2026-12-30 (§10.43). |
 | F-42 | **Browser rows outside the three surfaces do not reject runtime errors.** | 135 of the 179 spec files do not set `runtimeErrors`. Ten of them call `rejectUnexpectedPageErrors` in single tests; it sees page errors only and fails a row with `feature.settle=1` and no text. Two more, `evidence-integration.spec.ts` and `timeline-range-selection.spec.ts`, keep a listener of their own. In the measuring run these files logged nothing unexpected except F-40. | Two mechanisms serve one purpose, and a page error or console error in most workbook rows fails nothing. | Not planned. Making `reject` the default for every row waits for F-40. Planned on 2026-12-26 as G-39 (§10.3). |
 | F-43 | **Network Analysis view switches are tabs that carry `aria-pressed`.** | `NetworkAnalysisWorkspace.tsx`: `Rows`, `Rejected` and `Graph`, and `Explore` and `Saved`, are `Tab` with `aria-pressed`. Design §12.2 gives `tab.selected` the attribute `aria-selected` in a tablist or `aria-current` for a location button, and keeps `aria-pressed` for toggle buttons. The layer paints a tab as selected for any of these attributes. | Assistive technology announces a view switch as a pressed button. The paint is right. | Not planned. Planned on 2026-12-26 as G-54 (§10.3). |
 | F-44 | **Two workbook conflict marks are native buttons outside the control layer.** | `useTimelineScalarRenderers.tsx` keeps two `noRestrictedElements` suppressions, each for a cell's conflict mark. They are the last two in the client's production source. | Their pointer states are what their own styles give, and no row checks them. The layer's picture parts and their `marker` kind exist for this (§9.26). | Not planned. Planned on 2026-12-26 as G-57 (§10.3). **Done** on 2026-12-29 (§10.39), as a chip tone and not a picture part. |
@@ -6984,6 +6989,7 @@ three come from the reads of §10.1.
 | F-125 | **The workbook draws record identifiers beside names outside its reviews.** | Read on 2026-12-30 while the wording of G-63 was drafted (§10.41). Reference choosers list the identifier under each candidate and put it in the option's accessible name; an unsaved cell's entry reads label, identifier, reason; the Recovery entries of a Timeline action name the target and its replacement with theirs. The three finished areas show the name alone since WS-7. | Design §12.8 keeps raw identifiers out of visible text. Core 03 REQ-03-322 asks for them in the reviews of a merge and of a supersession. Two candidates of one name would need another mark to be told apart. | Not planned. |
 | F-126 | **The client spells one word two ways: `time zone` and `timezone`.** | Read on 2026-12-30 while G-63 was applied (§10.42). The strings of its table say `time zone`. The audit panels, the Network Flow mapping, the workbook's authoring rules and the timestamp error of Evidence created from an anchor say `timezone`; the last one is the table's own sentence in other words, which its scan did not list because it holds none of the terms. | Two sentences for one mistake. Each needs a row accepted under D-7. | Wording; not planned. |
 | F-127 | **A line says twice that a record was created.** | Seen on 2026-12-30 in the pictures of §10.42. After a Task or Decision is created from a source and the refresh fails, `ContextualCreateRecovery.tsx` joins the record's own sentence and the owner's message: `Decisions created. Created. The views still need a refresh; …`. The old wording repeated it as well. The Note, Coordination and Evidence owners say it once. | The accepted string is right alone and wrong in its place. Without its first word it would read as the others do. | Wording; not planned. |
+| F-128 | **A review cannot press the key for a line break.** | Read on 2026-12-30. Core 03 REQ-03-218 and Design §8.6 give the line break of a multiline editor to `Alt+Enter` since OS-20. The review's `press` action takes a closed list of keys (the harness specification, `Key`), and `Alt+Enter` is not in it; `Shift+Enter`, the former key, is. The specification says of the list: "a key newly assigned there takes a later interface revision". | A review can check every other key of a multiline editor, and not that one. The browser rows press it. | Harness specification, then the action's next schema revision; not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -8259,6 +8265,7 @@ unit OS-28. Trace first.**
   navigation interception remains enforceable". The ordinary rows' context
   would let a worker answer for the server, so OS-28 keeps the reason and
   has the browser bypass workers instead.
+- Built on 2026-12-30 (§10.43).
 
 #### Specification (WS-21)
 
@@ -8852,6 +8859,8 @@ OS-18).
 | 2026-12-30 | The last part of the same request. | The wording of G-63 is proposed (§10.41): 554 rows for 662 places. No string is applied. F-125 is new. The table waits for acceptance and is not committed. |
 | 2026-12-30 | "Accept the strings". | The table of §10.41 is applied (§10.42) in the session worktree, first on `bb40135e4` and then on `d63bfd790`. One accepted row is not applied, because Core 03 REQ-03-302 and AC-486 fix the label it changed. The goldens are refreshed once. F-126 and F-127 are new. WS-31 is done. It is committed by the row below. |
 | 2026-12-30 | "Yes, land G-63". | G-63 is one commit, replayed onto `a3bf3fe90`, which shares two files with it, and rechecked there (§10.42). `main` is fast-forwarded to it. Nothing is pushed. |
+| 2026-12-30 | "Start G-65". | G-65 is built (§10.43) in the session worktree, on `1dc561689`. A seeded review of the Report builder lists no error. F-128 is new. It is committed by the row below. |
+| 2026-12-30 | "Yes, land and start", given to the question whether to commit G-65, replay it onto `main`'s new tip, recheck it there, fast-forward `main` without pushing and then start G-64. | G-65 is one commit, replayed onto `ebf8431dc`, which shares only the generated render index with it, and rechecked there (§10.43). `main` is fast-forwarded to it. Nothing is pushed. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -16147,10 +16156,10 @@ workstream's state, this section is the later one.
 | WS-29 The layer's remaining native parts | Done (§10.25 to §10.31 and §10.39). G-58 is closed unbuilt. | Nothing. |
 | WS-30 Server and data | Done (§10.32 to §10.34). | Nothing built. Its unverified points are below. |
 | WS-31 Wording | Done (§10.41 and §10.42). | Nothing. |
-| WS-32 Goldens and the review tool | Not started. | G-64 and G-65. |
+| WS-32 Goldens and the review tool | G-65 done (§10.43). | G-64. |
 | WS-33 Validation and handoff | Not started. | All of it. |
 
-Two gaps are left to build: G-64 and G-65. Each gap's remediation and its "Passes when" are in §10.3;
+One gap is left to build: G-64. Its remediation and its "Passes when" are in §10.3;
 the units' drafted words are in §10.11.
 
 #### What is left, in the order it can start
@@ -16193,9 +16202,9 @@ key model needed no change.
 F-84, two job messages on the server, is wording of the same kind and was
 not in the gap.
 
-**7. G-65, then G-64 (WS-32).** G-65 is traced and can start. G-64's
-replacement runs after every workstream
-that refreshes goldens, so after steps 2 to 6. The captures that pass
+**7. G-65, then G-64 (WS-32).** G-65 is done on 2026-12-30 (§10.43). G-64
+can start: its replacement runs after every workstream
+that refreshes goldens, so after steps 2 to 6, and those are done. The captures that pass
 while they differ from the product are counted again then: 31 on
 2026-12-26 and 49 on 2026-12-28 (§10.29).
 
@@ -16283,6 +16292,7 @@ that were fixed or settled, are not listed.
 | F-125 | The workbook draws record identifiers beside names outside its reviews. | Structure, visible. |
 | F-126 | The client spells `time zone` and `timezone`. | Wording. |
 | F-127 | A line says twice that a record was created. | Wording. |
+| F-128 | A review cannot press `Alt+Enter`. | Harness specification, then the tool. |
 
 The items of §10.7 are not planned either, each for the reason given there.
 
@@ -17741,3 +17751,70 @@ and after. No other one is gone.
   the command under it keeps `Retry with a new request ID`. The table worded
   the two together, and only the sentence could change.
 - Chromium on Linux only.
+
+### 10.43 WS-32: a review reports only the product's errors (G-65), 2026-12-30
+
+On "Start G-65". Built in the session worktree on `1dc561689`, by the
+adopted unit OS-28 (TH-HARNESS-REQ-415 and TH-HARNESS-AC-105). On "Yes, land
+and start" it is one commit on `ebf8431dc`, the Report builder's table
+editing. The render index is regenerated there; no other file is shared.
+
+#### What changed
+
+- **The bypass.** `tools/harness/browser/ui-review/browser.mjs` no longer
+  sets the driver's `serviceWorkers: "block"`. The page's own browser
+  session, which already holds the navigation check, turns on
+  `Network.setBypassServiceWorker` before the first navigation. Chromium
+  then sends every request of the page past a worker, and nothing runs in
+  the page or its frames.
+- **One condition.** The bypass works only while the session's `Network`
+  domain is on. Without `Network.enable` the command is accepted and does
+  nothing, and the worker goes on answering. The code says so at the place.
+- **The check.** `test-ui-review-lifecycle.mjs` has a case for
+  TH-HARNESS-AC-105. Its page registers a worker that claims open pages,
+  answers one path itself and redirects another to a second origin, and the
+  page holds a sandboxed frame. The server answers the page, a plain frame,
+  a dedicated worker and a navigation; the second origin gets no request;
+  the console is empty. It holds for the first context and for a later one,
+  as each sign-in makes.
+- **The generated render index** follows the two files.
+
+#### Checks
+
+- The case failed first, on the two entries the trace named: the page error
+  "Failed to read the 'serviceWorker' property from 'Navigator'" and the
+  warning "Service Worker registration blocked by Playwright"
+  (`g65-red2`). It passes with the change (`g65-green1`).
+- It fails with either half of the change taken out: without
+  `Network.enable`, and without the bypass.
+- **A real review** (`g65-review1`, seeded, as the editor): the incident
+  directory, a workbook, the Report builder's list, a new deck, a slide and
+  a drawing. The list and the deck page hold the diagram frame. Every
+  snapshot's console is empty, and the closing receipt counts no console
+  error and no failed request. The walk of WS-20 listed the error on both
+  pages.
+- The review tool's suite (`g65-suite1`): seven of nine rows passed. Two
+  were refused with `capacity_exceeded`, which the tool gives when it gets
+  no slot on the host in time; another session was running browser rows.
+  Both pass alone (`g65-two1`).
+- The 29 `make check` rows the change reaches pass (`g65-affected1`).
+- The eight rows that only `make ci` holds and whose inputs name the changed
+  files pass: three of the browser harness, one of the command surface, one
+  of evidence accounting and three browser rows of Recovery
+  (`g65-cionly-*`).
+- `make lint` for `scripts` and `frontend`, and `make source-check
+  CHECK=generated` after `make generate`.
+- **On `ebf8431dc`**, after `make bootstrap PART=frontend`: the same lints
+  and source check, the 29 rows again (`g65-affected2`), and the review
+  tool's nine rows. Six of the nine pass in the suite (`g65-suite2`). Three
+  were refused a slot on the host, beside a stress run and a measurement of
+  two other sessions, and pass one at a time, one of them after a further
+  refusal (`g65-land-*`).
+
+#### Not covered
+
+- The renderer packages and the slide kit's tests set the same option for
+  pages of their own. OS-28 leaves them as they are.
+- The operation rows that only `make ci` runs on every change. WS-33 runs
+  them.
+- F-128, new: a review cannot press `Alt+Enter`.

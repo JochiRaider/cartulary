@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:c3aa2bc8fb4abd2448b2e81a6aa6527142285210d092f3262c7b89e48ff0145d",
+  "input_digest": "sha256:7b923184480665b8816a15e96f31781d680827950fb08436d977a7546d9280cb",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -667,7 +667,7 @@
     {
       "path": "tools/harness/browser/ui-review/browser.mjs",
       "role": "renderer_source",
-      "hash": "sha256:4e3e7125354f39c9cb0d9d1fb822aadf993f7e7f6fa472351301315ae9ec0cf4"
+      "hash": "sha256:fef64b7d08daa77cf48755665dcbdedbd672068fc95134668f845336c67024d9"
     },
     {
       "path": "tools/harness/browser/ui-review/bundle-model.mjs",
