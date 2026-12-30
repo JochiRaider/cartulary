@@ -6,9 +6,10 @@ day at `c113eaef6`, and section 3.3 holds its results.
 
 Every step of the plan's order is done since 2026-12-30: the last
 workstream, WS-13, is on `main` as `ebf8431dc`, and the closing
-validation, WS-V, passed on that commit (section 12). Section 8.3 lists
-what stands beside the order: small pieces, and what waits on the
-maintainer, a release check among it.
+validation, WS-V, passed on that commit (section 12). The whole release
+check passed the same day on `8bfda7936`, `main`'s newest commit then.
+Section 8.3 lists what stands beside the order: small pieces, and what
+waits on the maintainer.
 
 Built in the worktree `.claude/worktrees/rb-authoring-ws0` and on `main`
 since 2026-12-27, through the merge commit `0ce536b91` (section 12):
@@ -117,7 +118,7 @@ fail on `main` since WS-8's merge (F-99, D-74, K-66). The repair,
 three lines in the tool and the render probe, is commit `a5c1cbc95`,
 on `main` by fast-forward the same day. On its tree the three smoke
 rows pass, with the packaged image behind the HTTP/2 listener (F-100,
-D-75, K-67). The whole release check has not run on it. K-67 was
+D-75, K-67). The whole release check passed on 2026-12-30. K-67 was
 answered on 2026-12-28: the tool's own test, which every `make ci`
 runs, is to perform the fixture copy. WS-19 built that on 2026-12-28:
 the copy is one function that the test runs, and the two staged files
@@ -8525,7 +8526,7 @@ found two faults and one rule the draft had missed.
 | WS-18 WebSocket answer over HTTP/2 | K-62 | None: Q-14 was answered on 2026-12-28, and no unit is needed (F-97, D-72) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `85050982b` on `rb-authoring-ws17-http2-offer`, above `7e0f6cb07`; `ws.Accept` answers a request that did not arrive over HTTP/1.x with a plain `400`, before the library; a case in the wrapper's registered test proves it over HTTP/2, and the cases beside it open a WebSocket over HTTP/1.1 as before. Owner `platform.ws`, outside the builder (F-98, D-73, K-65, section 12) |
 | WS-19 Package tool staging test | K-67 | None: K-67 was answered on 2026-12-28, and no unit is needed (F-101, D-76) | DONE 2026-12-28, on `main` since the fast-forward of that day: commit `c309dd686` on `rb-authoring-ws19-package-staging-test`. The fixture copy as one exported function with a reads directive, fixed staged names in place of arguments (D-77), and a case in the tool's own test that performs the copy. Proved by the row `package_readiness_contract`, three planted defects and the three smoke rows (F-102). Owner `harness.release`, outside the builder |
 | WS-20 WebSocket wrapper row in `make check` | K-65 | WS-19 committed, met 2026-12-28; no unit by the plan's reading of TH-HARNESS-REQ-066 (F-103) | DONE: built 2026-12-28 in the worktree, committed on 2026-12-29 as `a09138b64` and on `main` since that day: one word in the row's family file and the regenerated render index (D-78, F-105). Owner `platform.ws`, outside the builder |
-| WS-V Closing validation | All | Every workstream above | DONE 2026-12-30 on `ebf8431dc` (section 12); `make release-check` was not run |
+| WS-V Closing validation | All | Every workstream above | DONE 2026-12-30 on `ebf8431dc` (section 12); `make release-check` passed later that day on `8bfda7936` |
 
 WS-4 comes before the first workstream that bundles a new package, so each
 library arrives with its notice. Since 2026-12-27 that holds for an npm
@@ -8653,7 +8654,7 @@ disagree, the entry is right and this section is corrected.
 | 6 | Done 2026-12-29: WS-S: AL-9, the table (G-13), is drafted in section 7.19. | Nothing | Given on 2026-12-29 |
 | 7 | Done 2026-12-29: `prosemirror-tables` is authorized (Q-17) and AL-9 is adopted in all three parts. Its text is committed on `main` with this tracker (section 7.19). | Nothing | Given on 2026-12-29 |
 | 8 | Done 2026-12-30: WS-13, tables in slide text (G-13), is built and merged into `main`. | Nothing | Given on 2026-12-30 |
-| 9 | Done 2026-12-30: WS-V, closing validation, passed on `ebf8431dc`. | Nothing | Given on 2026-12-30 for `make check`; not given for `make release-check` |
+| 9 | Done 2026-12-30: WS-V, closing validation, passed on `ebf8431dc`. | Nothing | Given on 2026-12-30 for `make check`, and later that day for `make release-check` |
 
 Step 8 is the last in the order the maintainer
 chose (Q-4, D-79), and the plan can end before them.
@@ -8807,16 +8808,17 @@ outside `make check` that the diff reaches, and one `make check`.
   Recovery browser row that seeds a deck has run since (K-61, and
   among WS-9's rows). WS-V confirms it is the same row, or runs both.
   Confirmed 2026-12-30: one row does both, and it passed.
-- `make release-check` runs only at the maintainer's word. The reasons
-  to ask: WS-3, WS-4 and the pin move of Q-9 changed what the image
+- `make release-check` ran on 2026-12-30 at the maintainer's word and
+  passed. What this list said before: it runs only at that word. The
+  reasons to ask: WS-3, WS-4 and the pin move of Q-9 changed what the image
   holds; WS-16 and WS-17 changed how the server answers; and K-57
   waits on it. The plan's one whole release check ran on 2026-12-27
   beside two other sessions' runs: one smoke passed, and two reached
   their time limit and passed alone afterwards. The three smoke rows
   passed on 2026-12-28 on K-66's tree.
 
-Done on 2026-12-30, except the release check, which was not asked for.
-Section 12 has the runs and what did not run.
+Done on 2026-12-30, the release check included. Section 12 has the
+runs and what did not run.
 
 #### Beside the order
 
@@ -8832,7 +8834,8 @@ the maintainer's word:
   fills under them for the contrast sentence of AL-6b.
 - K-78: no test restores a deck that holds a chart, a table or colored
   code from a backup.
-- K-72 goes with WS-10, and K-57 with a release check.
+- K-72 went with WS-10. K-57 stays open after the release check, which
+  asks for two static files without a browser.
 
 Waiting on the maintainer, outside the steps: the legal reading of
 `elkjs` (Q-5, K-9); the review of the threat model for HTTP/2 (K-64);
@@ -8998,13 +9001,13 @@ Last used: F-132, D-104, K-78, Q-17, AL-15 for a unit and WS-20.
 | K-54. The check before each use costs a request per file (Q-13, D-62). | Opening the application asks the server about 16 files and the builder about 12 more, each answered without a body when unchanged. Measured by WS-16 on 2026-12-28 (F-81, F-82). On loopback nothing changes. With 50 ms an answer a return visit opens the application in 253 ms where it took 131, and with 150 ms in 644 where it took 222, which is what a first visit takes; a builder session's first diagram comes 86 and 300 ms later. A line in a face the root document does not preload stands in the fallback face for one round trip at each load, where it stood for one or two frames. Measured again on 2026-12-28 in the product's transport, TLS 1.3 and HTTP/1.1 (F-84, F-85): at a round trip of 150 ms a return visit opens in 1,558 ms where it took 684, and at 50 ms in 557 where it took 286. A browser other than the pinned Chromium, a real link, a proxy in front of the server and the screens behind the session check are not examined. | Answered 2026-12-28 (D-65, D-66): the maintainer chose to examine an offer of HTTP/2 and to leave the fonts. Examined the same day (F-86). Closed 2026-12-28 for the opening time: WS-17 is on `main` since the merge `c8e96db84`, and from the built listener a return visit opens in 846 ms at a round trip of 150 ms and in 342 ms at 50 ms (F-94). Never-changing files and font preloads are not planned (section 11). |
 | K-55. A browser that kept files from a build without AL-14a is not reached by it (F-78). | Such a browser keeps the earlier frame document, font files and `fonts.css` until its cache drops them, as today. The maintainer's answers of 2026-12-28 (no deck outside tests; the text form as a cutover before release) treat the builder as not released, and this plan knows of no released build. | WS-16 is built before the first release that holds the builder. If a released build already serves the files with fixed names, the maintainer decides whether their addresses change once; that is not planned. |
 | K-56. `main` moved after WS-16's branch point. | `main` is at `76f7a3ceb`, two commits above the branch point: `357f795a2` (other-surfaces WS-29 part B: 332 files, no Go file, two test family files and the render index among them) and a tracker of that thread. WS-16's branch is cut at `6fbf2418a`. The generated render index differs on both sides and is regenerated at the merge. | Closed 2026-12-28: merged as `6a1bcda09` at `76f7a3ceb`, with the render index regenerated. No file of WS-16 is in `main`'s two commits. |
-| K-57. The product's static file handler is proved without a browser row (F-83). | A fault that only a browser shows against the Go server would pass every row. The scratch runs of F-81 and F-82 and of the kept copy use the real handler and the built archive, and are not kept in the tree. | Open. A release check starts the image and asks for two files; it was not run for WS-16. |
+| K-57. The product's static file handler is proved without a browser row (F-83). | A fault that only a browser shows against the Go server would pass every row. The scratch runs of F-81 and F-82 and of the kept copy use the real handler and the built archive, and are not kept in the tree. | Open, and smaller since 2026-12-30: in the release check that passed on `8bfda7936`, the packaged image answers the root page and one script or style file to `curl`, and `make ci` runs the handler's own rows. Neither puts a browser in front of the Go server. |
 | K-58. `make frontend-fallow-static` reports an unused export on `main`. | `textLimit` in `apps/web/src/reportBuilder/model/deckEdits.ts` is exported and called only in its own file, since WS-8's commit `8a5920047`. Fallow runs in `ci` only, so `check` passes. Another session reported it on 2026-12-28; a search confirms it. | Closed 2026-12-28: commit `cfe4d69c0`, on `main` by fast-forward the same day. The `export` keyword is removed, and `make frontend-fallow-static` passes (F-104). |
 | K-59. Under HTTP/2 the server's one time limit does not apply (F-86). | A client could hold an HTTP/2 connection open without ever finishing a request, for as long as it likes; today's HTTP/1.1 connection that has sent no complete request header is closed after five seconds. One whose request has been answered is kept without limit today (F-89). | Closed 2026-12-28, on `main` since the merge `c8e96db84`: every case of AC-704 passes at 120 and 5 seconds on the test clock (F-93) and on the real clock (F-94). What the limit does not cover is in section 7.16, note 6. |
 | K-60. The other-surfaces thread's part C changes the builder's fields. | From that thread on 2026-12-28, on `main` since `d8ecb0f3f` of that day: the classes `rb-input`, `rb-select` and `rb-textarea` go, fields become the control layer's `TextField`, `TextArea` and `Select`, the frontend lint rejects a native `input`, `select` or `textarea`, and the Mermaid field's frame moves to the layer (its G-72), which changes the golden `report-builder-diagram-drawer-linux.png`. | Part C is on `main` since `d8ecb0f3f` (2026-12-28). What stays: WS-9 and WS-10 are reread against `main` before they start. |
 | K-61. A browser row of Recovery failed on `main` from WS-8's merge until 2026-12-28 (F-90). | The fixture's deck was refused, so the row that captures a retained restore failed before its own assertions. The functional browser suite reported it; this plan's runs did not include the row. | Closed 2026-12-28: commit `af5eb6585` (D-68), on `main` by fast-forward the same day (section 12). The row fails on the tree before the commit and passes on the commit's tree, as do the package's own two rows and the 28 check rows the file reaches; the runs were in the worktree, not in the main checkout, which holds other sessions' pending work. The rule that keeps a later change of form from the same miss is in section 9. |
 | K-62. A WebSocket request over HTTP/2 gets an answer that HTTP/2 forbids (F-95). | A signed-in member's hand-made request to the WebSocket route over HTTP/2 is answered `426` with an `Upgrade` field, and a strict client such as `curl` reports a protocol error for it. No browser sends one. Reachable once WS-17 is merged. | Closed 2026-12-28, on `main` since the merge `c8e96db84`: the transport answers a plain `400` (Q-14, D-72, F-98). |
-| K-63. The release smokes and the readiness probes now speak HTTP/2, and no run of WS-17 holds the smokes. | They call `curl` without naming a version, and `curl` selects HTTP/2 from the built listener (F-94). By reading, each request is answered as before, the package smoke's two WebSocket probes among them (F-95). Those two no longer travel as a browser's WebSocket request does; `--http1.1` on them would keep them on that path. Only `make release-check` runs the smokes. | Answered 2026-12-28 (D-74): the three smoke rows. On `3b75c0d26` they failed before any server started, on a defect of WS-8 (F-99, K-66). On the repaired tree they pass, with the packaged image behind the HTTP/2 listener (F-100); the run records no protocol for a request, and the whole release check is not run. Closed 2026-12-28 for the smokes: K-66's commit `a5c1cbc95` is on `main` (section 12). |
+| K-63. The release smokes and the readiness probes now speak HTTP/2, and no run of WS-17 holds the smokes. | They call `curl` without naming a version, and `curl` selects HTTP/2 from the built listener (F-94). By reading, each request is answered as before, the package smoke's two WebSocket probes among them (F-95). Those two no longer travel as a browser's WebSocket request does; `--http1.1` on them would keep them on that path. Only `make release-check` runs the smokes. | Answered 2026-12-28 (D-74): the three smoke rows. On `3b75c0d26` they failed before any server started, on a defect of WS-8 (F-99, K-66). On the repaired tree they pass, with the packaged image behind the HTTP/2 listener (F-100); the run records no protocol for a request. The whole release check passed on 2026-12-30. Closed 2026-12-28 for the smokes: K-66's commit `a5c1cbc95` is on `main` (section 12). |
 | K-64. The threat model has no entry for abuse of HTTP/2 itself. | One connection now carries up to 250 requests at once, as the listener's settings announce (F-89), and HTTP/2 has floods of its own: resets, settings, unfinished header blocks. What bounds them is Go's server at its defaults, neither read nor run here beyond that number. The idle limit closes only a connection with no open request (section 7.16, note 6). | Open: the maintainer's review of the model (D-71). |
 | K-65. The case that proves the WebSocket answer over HTTP/2 runs outside `make check`. | The wrapper's one row is placed `full`, so `make ci` and an owner's slice run it and `make check` does not (F-98). A change to the wrapper or to the WebSocket library that brings the forbidden field back passes `make check`. | Answered 2026-12-28 (D-78): the row moves into `make check`, as WS-20. Closed 2026-12-29: built 2026-12-28, committed as `a09138b64` and on `main` (F-105). One sentence of TH-HARNESS-REQ-066 can be read to ask for a specification unit first (F-103); the plan reads it as binding a test that moves. |
 | K-66. The release smokes fail on `main` since WS-8's merge (F-99). | `make release-check` and the three smoke rows stop in the package tool's prepare step, in every session and whatever the change under test. No check or ci run meets it. | Repaired 2026-12-28 by commit `a5c1cbc95` on the branch `rb-authoring-k66-package-tool-deck`, above `3b75c0d26` (D-75): three lines in the tool and the render probe, and the three smoke rows pass on its tree (F-100). Closed 2026-12-28: on `main` by fast-forward the same day (section 12). |
@@ -11840,4 +11843,42 @@ lockfile holds 1.18.0.
   it"), in the commit that holds this entry: this one file, built on
   `main`'s tip for a fast-forward. One commit of another session reached
   `main` after `ebf8431dc`, so the runs above do not hold it.
+  Checked with `make lint-markdown`.
+- **2026-12-30, the release check, passed (after step 9).** At the
+  maintainer's word ("Do step 1, then stop: Run make release-check on
+  main's newest commit, once the computer is quiet"). It ran once, in the
+  worktree with a clean tree, on `8bfda7936`, `main`'s newest commit. No
+  other session's run was active when it began, and the host had been up
+  for 19 hours.
+  - `make release-check`: exit 0 in 523 s (run
+    `rb-release-check-20261230a`). 27 units and 7 rows, all passed, and
+    none came from the cache. All 40 cleanup steps completed.
+  - The three smokes start the packaged image, against a limit of 600 s
+    each: the package in 271 s, operational recovery in 317 s, the
+    reference packs in 373 s.
+  - It also passed the software inventory and the license report, the
+    cryptographic policy, and the SeaweedFS gate and compatibility
+    profile.
+  This is the first whole release check since the image gained the five
+  deck fonts, and since the server answers static files by digest and
+  offers HTTP/2. It is also the first whole one to pass with the notices
+  and the newer system packages: the one of 2026-12-27 had them, and two
+  of its smokes reached their limit beside other sessions' runs.
+  Another session ran `make ci` as a whole on `8a767cbd1` the same day
+  (run `main-ci-1` in the main checkout): 547 units and 2,979 rows, all
+  passed, by its record and the run's own summary. That commit holds all
+  of this plan's code, and `8bfda7936` adds one document to it. So the
+  606 rows that WS-V left to `make ci` have passed too.
+  Not run on this commit: the rows that run only by name and that the
+  release check does not select, the visual suite and the typing
+  measurement among them; both last passed in WS-V. No browser but
+  Chromium was tried.
+  K-57 stays open, smaller. Nothing else is new here.
+  The run still prints `[RECOVERY-FAIL]` for `ws10-affected-check1`, an
+  earlier run of this worktree that a restart cut off. It stopped
+  nothing; its folder waits with those of K-40.
+  Committed the same day, at the maintainer's word ("Do step 1, then
+  stop: Commit the tracker's release check record and fast-forward main
+  to it"), in the commit that holds this entry: this one file, on
+  `8bfda7936`.
   Checked with `make lint-markdown`.
