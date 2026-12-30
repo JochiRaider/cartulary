@@ -8841,8 +8841,8 @@ the maintainer's word:
   the contract deck. Not examined; adding the file is a catalog edit.
 - K-71: the texts of the diagram types are not checked against the
   fills under them for the contrast sentence of AL-6b.
-- K-78: built and committed on 2026-12-30 on its own branch, and not on
-  `main` yet (section 12).
+- K-78 is closed: commit `7300d7950`, on `main` since 2026-12-30
+  (section 12).
 - K-72 went with WS-10. K-57 stays open after the release check, which
   asks for two static files without a browser.
 
@@ -9031,7 +9031,7 @@ Last used: F-133, D-104, K-78, Q-17, AL-15 for a unit and WS-20.
 | K-75. The editor was tried in one browser and without a real input method. | An analyst who writes with an input method or a dead key gets characters in the wrong place beside a badge, or loses some, and no row shows it. The prototype sent composed text through Chromium's debugging interface (F-118). | WS-10 keeps the ten places of F-118 as cases of a browser row, and someone types into them once with a real input method before it is merged. WS-10's browser row holds the ten places and more, driven through the debugging interface (F-120). Making a page for the try found three more places and repaired them (F-124). The maintainer typed with an input method into the repaired editor on that page on 2026-12-29 and said it worked; which method, which browser and which of the page's places were not said. Closed 2026-12-29 for the merge of WS-10. Another browser than Chromium has not been tried by this plan's thread. |
 | K-76. No real spreadsheet's copy was read for AL-9c (F-127). | A range from Excel, Google Sheets or LibreOffice arrives in a form the rule does not take, and pastes as lines of text, or its text gains spaces from the markup's source lines. | AL-9c was adopted without one. In WS-13, before its merge, someone copies a range out of each spreadsheet the analysts use, and the copies' markup and plain text become cases of the builder's test. Tried 2026-12-30: the maintainer pasted a spreadsheet range into the editor on a scratch page and reported that it worked. Which program it came from was not said and its markup was not kept, so no case was added, and a second program's copy may still differ. Reduced. |
 | K-77. Alt+F10 was not tried on a desktop. | A window manager or another program takes the key, and an analyst in a table has no key to the text tools but Escape or the way out through the first cell. | WS-13 tries it on the analysts' desktops with its real-input try, and the ribbon's tools stay in reach of the pointer. Tried 2026-12-30: the maintainer pressed it on their own desktop and reported that it worked. Closed for that desktop; no other was tried. |
-| K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Built 2026-12-30 on the branch `rb-authoring-k78-restored-content`: the fixture's deck has a second slide with a chart, a table and colored code, and the row checks each after the restore (section 12). Committed there the same day; not on `main` yet. |
+| K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Built 2026-12-30 on the branch `rb-authoring-k78-restored-content`: the fixture's deck has a second slide with a chart, a table and colored code, and the row checks each after the restore (section 12). Closed the same day: commit `7300d7950`, on `main` by fast-forward. |
 
 ## 11. Considered and not planned
 
@@ -11934,6 +11934,12 @@ lockfile holds 1.18.0.
   New here: F-133.
   Committed the same day, at the maintainer's word ("K-78: commit the
   restore test change and its record on its branch in the worktree"), in
-  the commit that holds this entry: the two files and this tracker.
-  Next, at the maintainer's word: fast-forward `main` to it.
+  one commit of the two files and this tracker: `7300d7950`.
+  `main` was fast-forwarded to it the same day, at the maintainer's word
+  ("K-78: fast-forward main to it, with no run active there"). `main`
+  was still at `709aea7c5`, so there was no merge commit and nothing was
+  rerun. Nothing was pending in the main checkout, and the landed files
+  equal the commit's.
+  These lines, and the two others on K-78 that said it was not on
+  `main`, were corrected the same day in a commit of this file alone.
   Checked with `make lint-markdown`.
