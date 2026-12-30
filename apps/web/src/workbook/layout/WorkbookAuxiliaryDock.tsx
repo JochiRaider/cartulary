@@ -73,9 +73,6 @@ export function WorkbookFooterNavigationHost({
         alignItems: "center",
         minWidth: 0,
         flex: wrapping ? "1 1 0" : "1 1 auto",
-        // Its controls are as high as the strip and share the pixel of the
-        // strip's border, so that one line does not make the strip higher.
-        ...(wrapping ? { marginBlock: "-0.5px" } : {}),
         gap: "var(--ct-spacing-xs)",
       }}
     />

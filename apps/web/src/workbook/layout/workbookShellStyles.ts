@@ -1,5 +1,6 @@
 import type { MenuSurfaceStyle } from "../../shared/controls/controls";
 import { workbookTypography } from "../components/workbookFormStyles";
+import { statusStripControlBlockSize } from "../utils/workbookStyles";
 
 export const panelStyle = {
   boxSizing: "border-box" as const,
@@ -197,7 +198,7 @@ export const builtInSurfaceFocusStyles = `
 export const surfaceTabLayoutStyle = {
   padding: "0 0.35rem",
   whiteSpace: "nowrap" as const,
-  minBlockSize: "var(--ct-layout-statusStripHeight)",
+  minBlockSize: statusStripControlBlockSize,
 };
 
 export const systemViewSlotStyle = {

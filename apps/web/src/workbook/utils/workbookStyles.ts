@@ -56,6 +56,14 @@ export const statusStripStyle = {
   boxSizing: "border-box",
 } satisfies CSSProperties;
 
+/**
+ * What the strip's hairline leaves of its height. A control that fills the
+ * strip is this high; one as high as the strip itself reaches out of it, and
+ * focus there scrolls the work area.
+ */
+export const statusStripControlBlockSize =
+  "calc(var(--ct-layout-statusStripHeight) - 1px)";
+
 /** The strip's one height in every supported band (Design §7.1). */
 export const statusStripFixedHeightStyle = {
   blockSize: "var(--ct-layout-statusStripHeight)",

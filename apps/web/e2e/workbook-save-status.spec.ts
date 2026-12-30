@@ -388,6 +388,53 @@ async function stripAndWorkArea(page: Page) {
 }
 
 /**
+ * The strip's controls that reach out of its content box, and those whose
+ * focus scrolls something around the strip. A control half a pixel too high
+ * does both: the work area then moves by a pixel, or the control stays cut.
+ */
+async function stripControlsOutOfPlace(page: Page) {
+  return page
+    .getByTestId(workbookShellSlotTestId("status-strip"))
+    .evaluate((strip) => {
+      const around: Element[] = [];
+      for (
+        let element = strip.parentElement;
+        element;
+        element = element.parentElement
+      )
+        around.push(element);
+      const offsets = () => around.map((element) => element.scrollTop);
+      const before = document.activeElement;
+      const top =
+        strip.getBoundingClientRect().top +
+        Number.parseFloat(getComputedStyle(strip).borderTopWidth);
+      const bottom = strip.getBoundingClientRect().bottom;
+      const wrong: string[] = [];
+      for (const control of strip.querySelectorAll<HTMLElement>("button")) {
+        const name = control.getAttribute("aria-label") ?? control.textContent;
+        const box = control.getBoundingClientRect();
+        if (box.height === 0) continue;
+        if (box.top < top || box.bottom > bottom)
+          wrong.push(
+            `${name}: ${box.top} to ${box.bottom} in ${top} to ${bottom}`,
+          );
+        const rest = offsets();
+        control.focus();
+        const moved = offsets();
+        if (moved.some((offset, index) => offset !== rest[index]))
+          wrong.push(`${name}: focus scrolls ${rest} to ${moved}`);
+        around.forEach((element, index) => {
+          element.scrollTop = rest[index] ?? 0;
+        });
+      }
+      const last = document.activeElement;
+      if (last instanceof HTMLElement) last.blur();
+      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
+      return wrong;
+    });
+}
+
+/**
  * The labels of the strip that do not show whole, by the width of their text.
  * A label a tenth of a pixel short already ends in an ellipsis, which
  * `scrollWidth` does not tell.
@@ -468,6 +515,10 @@ test("Show Review recovery with its message in every band and move nothing for i
     quiet[index] = await stripAndWorkArea(page);
     // One line is the strip's one height, also where the strip can wrap.
     expect(quiet[index]?.strip.height, `${bands[index]?.width}`).toBe(32);
+    expect(
+      await stripControlsOutOfPlace(page),
+      `${bands[index]?.width}`,
+    ).toEqual([]);
   });
 
   const patches = await installPatchController(page);
@@ -524,6 +575,7 @@ test("Show Review recovery with its message in every band and move nothing for i
     );
     if (bands[index]?.width === 768)
       expect(await cutStripLabels(page, message), band).toEqual([]);
+    expect(await stripControlsOutOfPlace(page), band).toEqual([]);
     const now = await stripAndWorkArea(page);
     expect(Number.isInteger(now.grid.bottom), band).toBe(true);
     // Below the supported minimum the message takes a line of its own.

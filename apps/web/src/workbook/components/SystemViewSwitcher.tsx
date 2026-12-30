@@ -15,6 +15,7 @@ import {
 import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverlayNavigation";
 import { workbookFocusLandmarkId } from "../../shared/workbookFocusLandmarks";
 import { listSystemWorkbookSurfaceGroups } from "../models/workbookSurfaceRegistry";
+import { statusStripControlBlockSize } from "../utils/workbookStyles";
 import { workbookTypography } from "./workbookFormStyles";
 
 const systemWorkbookSurfaceGroups = listSystemWorkbookSurfaceGroups();
@@ -213,13 +214,13 @@ const systemViewSwitcherStyle = {
   position: "relative" as const,
 };
 
-// Layout only: the trigger fills its slot and keeps the strip's height.
+// Layout only: the trigger fills its slot and the height the strip leaves it.
 const systemViewSwitcherTriggerStyle = {
   width: "100%",
   minWidth: 0,
   justifyContent: "space-between",
   gap: "0.75rem",
-  minBlockSize: "var(--ct-layout-statusStripHeight)",
+  minBlockSize: statusStripControlBlockSize,
 };
 
 // Footer navigation yields before save status; the accessible name stays whole.
