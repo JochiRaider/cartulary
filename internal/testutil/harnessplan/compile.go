@@ -66,6 +66,9 @@ type Options struct {
 	BrowserLanes int
 	// BrowserMode is the selection's browser mode.
 	BrowserMode string
+	// ReplacedGoldens are the committed goldens a snapshot update writes
+	// anew although they pass, in order.
+	ReplacedGoldens []string
 }
 
 // Compile turns a selection into a work graph.

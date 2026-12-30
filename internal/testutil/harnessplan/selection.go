@@ -33,7 +33,7 @@ type Request struct {
 
 // selectionControls are public inputs the planner consumes to select work;
 // they are never forwarded to an operation's command.
-var selectionControls = []string{"AFFECTED", "BROWSER_LANES", "CHANGES", "CHECK", "COMPONENT", "DETAIL", "GO_SHUFFLE_SEED", "JSON", "OPERATION", "OWNER", "READ_BOUNDARY", "ROWS", "SCOPE", "SUITE"}
+var selectionControls = []string{"AFFECTED", "BROWSER_LANES", "CHANGES", "CHECK", "COMPONENT", "DETAIL", "GO_SHUFFLE_SEED", "JSON", "OPERATION", "OWNER", "READ_BOUNDARY", "REPLACE", "ROWS", "SCOPE", "SUITE"}
 
 // command is a request resolved against its public command.
 type command struct {

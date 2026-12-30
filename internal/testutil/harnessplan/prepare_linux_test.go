@@ -642,6 +642,47 @@ func TestPlanPreparation(t *testing.T) {
 			if strings.HasPrefix(id, "browser_group:") && unit.Command.Environment["CARTULARY_BROWSER_MAINTENANCE_MODE"] != "snapshot_update" {
 				t.Fatalf("%s does not run in snapshot update mode", id)
 			}
+			if named, ok := unit.Command.Environment["CARTULARY_VISUAL_REPLACED_GOLDENS"]; ok {
+				t.Fatalf("%s replaces %q, and no golden is named", id, named)
+			}
+		}
+	})
+
+	t.Run("the snapshot update takes the goldens to replace by name", func(t *testing.T) {
+		const first, second = "apps/web/e2e/visual-goldens/account-menu-controls-compact-linux.png", "apps/web/e2e/visual-goldens/timeline-grid-saved-strip-linux.png"
+		replace := func(lines string) (*Plan, error) {
+			names := filepath.Join(t.TempDir(), "goldens.txt")
+			if err := os.WriteFile(names, []byte(lines), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			return Prepare(root, Request{Kind: "command", Target: visualUpdateTarget, Environment: environment(map[string]string{"REPLACE": names})}, now, 42)
+		}
+		plan, err := replace("# drawn before the change\n" + second + "\n\n" + first + "\n" + second + "\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		groups := 0
+		for id, unit := range plan.Graph.Units {
+			if strings.HasPrefix(id, "browser_group:") {
+				groups++
+				if named := unit.Command.Environment["CARTULARY_VISUAL_REPLACED_GOLDENS"]; named != first+","+second {
+					t.Fatalf("%s replaces %q", id, named)
+				}
+			}
+			if slices.ContainsFunc(unit.Command.Args, func(argument string) bool { return strings.Contains(argument, "goldens.txt") }) {
+				t.Fatalf("%s receives the file of names: %v", id, unit.Command.Args)
+			}
+		}
+		if groups == 0 {
+			t.Fatal("the update runs no browser group")
+		}
+		for _, line := range []string{"apps/web/e2e/visual-goldens/absent-linux.png", "account-menu-controls-compact-linux.png", "tools/frontend_visual_golden_manifest.json", "../" + first} {
+			if _, err := replace(first + "\n" + line + "\n"); !errors.Is(err, ErrSelection) || !strings.Contains(err.Error(), line) {
+				t.Fatalf("%s: %v", line, err)
+			}
+		}
+		if _, err := Prepare(root, Request{Kind: "command", Target: visualUpdateTarget, Environment: environment(map[string]string{"REPLACE": filepath.Join(t.TempDir(), "absent.txt")})}, now, 42); !errors.Is(err, ErrSelection) {
+			t.Fatalf("an absent file of names: %v", err)
 		}
 	})
 

@@ -255,6 +255,7 @@ import {
   restoreVisualMetadata,
   verifyVisualMetadata,
 } from "./metadataNormalization";
+import { clearReplacedGolden } from "./replacedGoldens";
 import { verifyTimelineCaptureData } from "./timelineVisualFixture";
 import { attachVisualRenderDiagnostics } from "./workbookGeometry";
 
@@ -430,16 +431,20 @@ async function captureVisual(
         });
       }
       await attachVisualRenderDiagnostics(page, name, options.renderSurface);
-      await visualCaptureStep(name, "validate capture evidence", () =>
-        emitVisualCaptureIntent(
-          page,
-          name,
-          `apps/web/e2e/support/visual/capture.ts#${mode.kind === "locator" ? "assertVisualRegression" : "assertViewportVisualRegression"}`,
-        ),
+      const golden = await visualCaptureStep(
+        name,
+        "validate capture evidence",
+        () =>
+          emitVisualCaptureIntent(
+            page,
+            name,
+            `apps/web/e2e/support/visual/capture.ts#${mode.kind === "locator" ? "assertVisualRegression" : "assertViewportVisualRegression"}`,
+          ),
       );
       // Soft comparisons retain subsequent capture intents for exact reconciliation.
       await visualCaptureStep(name, "compare visual screenshot", async () => {
         await verifyVisualMetadata(page);
+        clearReplacedGolden(golden);
         if (mode.kind === "locator") {
           await expect.soft(mode.locator).toHaveScreenshot(`${name}.png`, {
             animations: "disabled",

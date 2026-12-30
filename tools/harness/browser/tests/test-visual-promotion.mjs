@@ -1,8 +1,12 @@
 import { publishBrowserTargetResult } from "../browser-target-finalizer-cli.mjs";
 import assert from "node:assert/strict";
 import { chmodSync, lstatSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { crc32, deflateSync } from "node:zlib";
+import { resolvePlaywrightPackages } from "../../readiness/playwright-packages.mjs";
 import { promoteVisualSnapshotCandidate, stageVisualSnapshotCandidate, writeVisualManifestCandidate } from "../visual-snapshot-promotion.mjs";
 import test from "node:test";
 import { browserTargetResult, harnessUnitResult } from "../../test-support/documents.mjs";
@@ -66,6 +70,68 @@ test("visual snapshot promotion rolls back a failed manifest swap and preserves 
         rmSync(promotionRoot, { force: true, recursive: true });
     }
 });
+// One flat 8 by 8 picture.
+function picture(level) {
+    const chunk = (type, data) => {
+        const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+        const length = Buffer.alloc(4), check = Buffer.alloc(4);
+        length.writeUInt32BE(data.length);
+        check.writeUInt32BE(crc32(body));
+        return Buffer.concat([length, body, check]);
+    };
+    const header = Buffer.from([0, 0, 0, 8, 0, 0, 0, 8, 8, 2, 0, 0, 0]);
+    const lines = Buffer.concat(Array.from({ length: 8 }, () => Buffer.concat([Buffer.from([0]), Buffer.alloc(24, level)])));
+    return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header), chunk("IDAT", deflateSync(lines)), chunk("IEND", Buffer.alloc(0))]);
+}
+
+// The pinned Playwright compares and writes here, with the module the captures
+// use, so its own rule for a passing golden is part of the check.
+//cartulary:reads apps/web/e2e/support/visual/replacedGoldens.ts
+test("an update replaces a named golden that passes, and no other passing golden", () => {
+    const repository = path.resolve(import.meta.dirname, "../../../..");
+    const { playwrightPath } = resolvePlaywrightPackages(repository);
+    const module = (file) => JSON.stringify(pathToFileURL(file).href);
+    const golden = (name) => `apps/web/e2e/visual-goldens/${name}.png`;
+    // The product draws `fresh`. A faint difference passes, a clear one fails.
+    const fresh = picture(100), faint = picture(103), clear = picture(200);
+    const committed = { named: faint, passing: faint, failing: clear, unselected: faint };
+    const replaced = (names) => {
+        const scratch = mkdtempSync(path.join(os.tmpdir(), "cartulary-visual-replace."));
+        try {
+            const candidates = path.join(scratch, "candidates");
+            mkdirSync(candidates);
+            for (const [name, bytes] of Object.entries(committed)) writeFileSync(path.join(candidates, `${name}.png`), bytes);
+            writeFileSync(path.join(scratch, "replace.spec.mjs"), `
+                import { expect, test } from ${module(path.join(playwrightPath, "test.mjs"))};
+                import { clearReplacedGolden } from ${module(path.join(repository, "apps/web/e2e/support/visual/replacedGoldens.ts"))};
+                for (const name of ["named", "passing", "failing"]) test(name, () => {
+                    clearReplacedGolden("apps/web/e2e/visual-goldens/" + name + ".png");
+                    expect(Buffer.from(${JSON.stringify(fresh.toString("base64"))}, "base64")).toMatchSnapshot(name + ".png");
+                });
+            `);
+            writeFileSync(path.join(scratch, "config.mjs"), `export default ${JSON.stringify({ testDir: scratch, snapshotPathTemplate: path.join(candidates, "{arg}{ext}"), updateSnapshots: "none", retries: 0, workers: 1 })};`);
+            const child = spawnSync(process.execPath, [path.join(playwrightPath, "cli.js"), "test", "--config", path.join(scratch, "config.mjs"), "--update-snapshots=changed"], {
+                cwd: scratch, encoding: "utf8", timeout: 60_000,
+                env: { ...process.env, CARTULARY_VISUAL_SNAPSHOT_ROOT: candidates, CARTULARY_VISUAL_REPLACED_GOLDENS: names.map(golden).join(",") },
+            });
+            assert.equal(child.status, 0, `${child.stdout}${child.stderr}`);
+            assert.deepEqual(readdirSync(candidates).sort(), Object.keys(committed).map((name) => `${name}.png`).sort());
+            return Object.keys(committed).filter((name) => {
+                const bytes = readFileSync(path.join(candidates, `${name}.png`));
+                assert.ok(bytes.equals(committed[name]) || bytes.equals(fresh), name);
+                return bytes.equals(fresh);
+            });
+        }
+        finally {
+            rmSync(scratch, { force: true, recursive: true });
+        }
+    };
+    assert.deepEqual(replaced([]), ["failing"]);
+    assert.deepEqual(replaced(["named"]), ["named", "failing"]);
+    // A named golden that no capture reaches keeps its bytes.
+    assert.deepEqual(replaced(["unselected"]), ["failing"]);
+});
+
 function passingUpdate() {
     const digest = `sha256:${"a".repeat(64)}`;
     return browserTargetResult({ target_id: "browser-e2e-visual-update", status: "pass",

@@ -718,6 +718,7 @@
         },
         {
           "target": "browser-e2e-visual-update",
+          "usage": "[REPLACE=<paths-file>]",
           "description": "refresh committed visual browser E2E goldens"
         },
         {
@@ -3279,6 +3280,21 @@
             "invalid_reason": "usage_error",
             "summary_emission": "value",
             "child_forwarding": "runtime_env"
+          },
+          {
+            "name": "REPLACE",
+            "type": "path",
+            "binding": "make_variable",
+            "allowed_sources": [
+              "make_command_line"
+            ],
+            "required": false,
+            "default": null,
+            "empty_string": "invalid",
+            "normalization": "path_token",
+            "invalid_reason": "usage_error",
+            "summary_emission": "value",
+            "child_forwarding": "argv"
           },
           {
             "name": "BROWSER_LANES",

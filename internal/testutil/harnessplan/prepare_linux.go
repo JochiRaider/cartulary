@@ -113,6 +113,11 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 		return nil, fmt.Errorf("%w: %v", ErrInput, err)
 	}
 	options := Options{CPUTokens: budget, GoEnvironment: goEnvironment, GoShuffleSeed: value("GO_SHUFFLE_SEED", ""), AttachedServices: mode == "attach", BrowserLanes: int(lanes)}
+	if file, ok := inputs["REPLACE"]; ok {
+		if options.ReplacedGoldens, err = replacedGoldens(root, file.Value); err != nil {
+			return nil, err
+		}
+	}
 	source, err := CaptureSource(root)
 	if err != nil {
 		return nil, err

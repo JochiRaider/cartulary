@@ -142,18 +142,28 @@ func (plan *Plan) ImpactWindow(root, target string, wanted int, analysis *Impact
 // FileChangeSet reads a change-set from a file of repository-relative paths,
 // one to a line. Blank lines and lines that start with # are ignored.
 func FileChangeSet(root, file string) (ChangeSet, error) {
+	paths, err := pathLines(root, "INPUT", file)
+	if err != nil {
+		return ChangeSet{}, err
+	}
+	return ChangeSet{Label: "paths", Paths: paths}, nil
+}
+
+// pathLines reads the file of paths an input names, one to a line. Blank
+// lines and lines that start with # are ignored.
+func pathLines(root, input, file string) ([]string, error) {
 	if !filepath.IsAbs(file) {
 		file = filepath.Join(root, file)
 	}
 	data, err := readBounded(file)
 	if err != nil {
-		return ChangeSet{}, fmt.Errorf("%w: INPUT must name a bounded regular file of paths: %v", ErrSelection, err)
+		return nil, fmt.Errorf("%w: %s must name a bounded regular file of paths: %v", ErrSelection, input, err)
 	}
-	set := ChangeSet{Label: "paths"}
+	var paths []string
 	for _, line := range strings.Split(string(data), "\n") {
 		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
-			set.Paths = append(set.Paths, line)
+			paths = append(paths, line)
 		}
 	}
-	return set, nil
+	return paths, nil
 }

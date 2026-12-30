@@ -337,7 +337,12 @@ On "Start G-65" the review tool's own error is gone (§10.43): the browser
 bypasses service workers itself, and no script of the driver runs in the
 page's frames. It is one commit on `ebf8431dc`, to which `main` is
 fast-forwarded; it is not pushed. One finding, F-128, is recorded and not
-planned.
+planned. On the last part of that request G-64 is built (§10.44): the
+visual update takes the names of goldens to replace although they pass, and
+goldens that no longer showed the product are replaced once. It is one
+commit on `87d526943`, to which `main` is fast-forwarded; it is not pushed.
+Two findings, F-129 and F-130, are recorded and not planned. No gap of the
+iteration is left to build.
 
 ## 1. How the walk was done
 
@@ -689,8 +694,8 @@ W-1 to W-3). These are added.
 | F-57 | **A saved change still states its version counter away from its field.** | The same file: where the notice is not at its field, the line reads `Saved, version N.` WS-7 took version counters out of the three areas' text (§9.27); the workbook was outside it (F-46). At its field the version is the attribute `data-row-version` since G-26. | A counter in interface text. Belongs with F-46. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). Done (§10.42). |
 | F-58 | **The candidate discovery's snapshot holds a field nothing reads.** | `WorkbookCandidateDiscovery.ts` declares `failedRead` on its snapshot and writes it in four places. No production module and no test reads it, at HEAD or now; the two `failedRead` readers in the workbook read the entity candidates hook's own field of that name. The dead-code gate does not see an unread property. | Dead state on a published snapshot. Small. | Not planned. Planned on 2026-12-26 as G-59 (§10.3). |
 | F-59 | **The busy state of a command is written two ways in the workbook.** | A text search of `apps/web/src/workbook`: 9 lines write `aria-busy` as `… \|\| undefined`, absent while idle, as `ListPaging` and the lists of G-35 do. 21 other lines pass a value directly, which for a boolean leaves `aria-busy="false"` on an idle command. Counted by text; the 21 were not each read. | Tests must know which form a site uses, and assertions of G-35's tests changed with the form. No rule states one form. | Not planned. Planned on 2026-12-26 as G-41 (§10.3). |
-| F-60 | **Three audit goldens pass while showing the changes table's cells in the earlier ink.** | The strict comparison of §9.32 (run `ws9-visual-probe-20261226a`): `administrative-audit-inspected-narrow`, `-spacing` and `-zoom` differ from the product in 10,741, 11,939 and 25,823 pixels, by up to 49 levels in a channel. The goldens draw the cell text in muted ink. The product draws the surface's ink since G-18 (§9.23). `-spacing` and `-zoom` equal the committed files; `-narrow` was replaced earlier in the iteration and is the only golden the iteration replaced that differs in a region. | A later return to muted ink would pass, and a reader of these goldens sees the earlier ink. Update mode replaces only a failing comparison, and the guide keeps a golden that satisfies it, so none was forced. | Not planned. Planned on 2026-12-26 as G-64 (§10.3). |
-| F-61 | **Eight status strip goldens show `More views` as a filled, bordered button.** | The same comparison: `collaboration-conflict-strip`, `collaboration-recovered-saved-strip`, `collaboration-grid-recovered-saved-strip`, `collaboration-grid-saved-strip`, `collaboration-grid-syncing-strip`, `timeline-grid-conflict-strip`, `timeline-grid-saved-strip` and `timeline-grid-syncing-strip` differ in 2,881 or 2,972 pixels. The goldens draw the trigger with the secondary button's fill `#161A20` and a hairline border. The product draws it with no fill and no border, as a quiet command. The goldens and the trigger's `tone="quiet"` are both as committed in `41199e16f`, and this iteration changed neither that tone nor the quiet rules, so the difference predates it. The eight are not among the 28 goldens the earlier effort's comparison of 2026-12-23 listed. | As F-60. | Not planned. Planned on 2026-12-26 as G-64 (§10.3). |
+| F-60 | **Three audit goldens pass while showing the changes table's cells in the earlier ink.** | The strict comparison of §9.32 (run `ws9-visual-probe-20261226a`): `administrative-audit-inspected-narrow`, `-spacing` and `-zoom` differ from the product in 10,741, 11,939 and 25,823 pixels, by up to 49 levels in a channel. The goldens draw the cell text in muted ink. The product draws the surface's ink since G-18 (§9.23). `-spacing` and `-zoom` equal the committed files; `-narrow` was replaced earlier in the iteration and is the only golden the iteration replaced that differs in a region. | A later return to muted ink would pass, and a reader of these goldens sees the earlier ink. Update mode replaces only a failing comparison, and the guide keeps a golden that satisfies it, so none was forced. | Not planned. Planned on 2026-12-26 as G-64 (§10.3). Done on 2026-12-30 (§10.44). |
+| F-61 | **Eight status strip goldens show `More views` as a filled, bordered button.** | The same comparison: `collaboration-conflict-strip`, `collaboration-recovered-saved-strip`, `collaboration-grid-recovered-saved-strip`, `collaboration-grid-saved-strip`, `collaboration-grid-syncing-strip`, `timeline-grid-conflict-strip`, `timeline-grid-saved-strip` and `timeline-grid-syncing-strip` differ in 2,881 or 2,972 pixels. The goldens draw the trigger with the secondary button's fill `#161A20` and a hairline border. The product draws it with no fill and no border, as a quiet command. The goldens and the trigger's `tone="quiet"` are both as committed in `41199e16f`, and this iteration changed neither that tone nor the quiet rules, so the difference predates it. The eight are not among the 28 goldens the earlier effort's comparison of 2026-12-23 listed. | As F-60. | Not planned. Planned on 2026-12-26 as G-64 (§10.3). Done on 2026-12-30 (§10.44). |
 
 ### 9.3 Gap register
 
@@ -6982,7 +6987,7 @@ three come from the reads of §10.1.
 | F-118 | **The other surfaces' cell editor has a second Enter handler that no key reaches.** | Read on 2026-12-29 while G-44 was built (§10.37). `commitOnEnter` in `WorkbookGridEditorControl.tsx` commits on Enter as the event bubbles. The grid adapter handles Enter in the capture phase around every editor and stops the event, so it never arrives there. The adapter's test version handles Enter only for spreadsheet grids, so in unit tests of the other surfaces this handler does the work. Not run: no probe counted its calls. | A reader keeps two owners of one key in step, and the unit tests of those surfaces commit through a path that analysts do not use. | The test adapter handles Enter as the production one does, and the Enter half of the handler goes. Its Escape half is read first: an open native list hands Escape on. Recorded, not planned. |
 | F-119 | **A Party unit test races its candidates' read.** | "Party socket invalidation retains loaded candidates as stale until an authorized reload" in `partyLinkControls.test.tsx` failed in two of two direct runs of all 160 workbook and adapter files on 2026-12-29, and passed in nine of nine runs of its file alone or with fewer files. It waits until the group of controls is enabled and then reads a candidate that has not arrived. It uses none of G-44's product files, but it loads the shared unit setup that G-44 extends; it was not run in that full selection without G-44. | A failure of `make check` under load that a rerun hides. | The test waits for the candidate it clicks. Recorded, not planned. |
 | F-120 | **A Report builder unit test allows a digest one timer turn.** | "inserts a record as a text block with a sources entry per copied field, and lists the drawing insertions as unavailable" in `OpenDeck.test.tsx` failed once on 2026-12-29 in a direct run of every workbook, Network Flow and Report builder unit file, beside other sessions' runs: the added block was not there yet. Its file passed alone, 46 of 46. The insertion waits for the browser's asynchronous SHA-256 of each copied field, and the test waits for one `setTimeout` of 0 ms. The cause is by reading; the order was not forced. It failed a second time on 2026-12-30, in the first run of G-49's affected rows on `c8f310699` (`g49-affected-3`), with the same missing block, and passed in the next (`g49-affected-4`). | A unit row that can fail under load for a reason that is not the product's. | Wait for the block instead of a timer. It uses none of G-48's files. Recorded, not planned. |
-| F-121 | **A visual capture reads its seeded cells one browser call at a time, within a fixed 10 seconds.** | `verifyTimelineCaptureData` in `apps/web/e2e/support/visual/timelineVisualFixture.ts` polls all rows and ten fields of the investigation fixture, each cell by its own `allTextContents` call. On 2026-12-29 the pass `g48-visual-3` failed there on the default workbook shell capture: by the trace 468 calls had run in the 10 seconds and the first reading had not ended. The run shared the host with other sessions and with a slice of this one, and took twice its usual time. The same capture passed in the five other visual runs of the day. It failed a second time that evening, in `g57-visual-1` on the narrow workbook shell capture, with nothing of this session beside it; other sessions' runs kept the host's load near 27. | An ordinary visual pass can fail on a loaded host with no difference in the product. | Read all cells in one call. Test support, outside G-48. Recorded, not planned. |
+| F-121 | **A visual capture reads its seeded cells one browser call at a time, within a fixed 10 seconds.** | `verifyTimelineCaptureData` in `apps/web/e2e/support/visual/timelineVisualFixture.ts` polls all rows and ten fields of the investigation fixture, each cell by its own `allTextContents` call. On 2026-12-29 the pass `g48-visual-3` failed there on the default workbook shell capture: by the trace 468 calls had run in the 10 seconds and the first reading had not ended. The run shared the host with other sessions and with a slice of this one, and took twice its usual time. The same capture passed in the five other visual runs of the day. It failed a second time that evening, in `g57-visual-1` on the narrow workbook shell capture, with nothing of this session beside it; other sessions' runs kept the host's load near 27. It failed a third time on 2026-12-30, in `g64-visual-pass-1` on the same capture, at a load near 24. | An ordinary visual pass can fail on a loaded host with no difference in the product. | Read all cells in one call. Test support, outside G-48. Recorded, not planned. |
 | F-122 | **A compact cell cuts the focus ring of a chip above and below.** | Seen on 2026-12-29 in the pictures of §10.39. The ring of a chip in a compact row is 28.4 px high (20.4 px of chip, twice 2 px of offset and 2 px of ring), and the cell shows 23 px, because the grid's content box hides what overflows it. The ring's two sides show. At the default and comfortable densities it shows whole. By reading, it holds for every chip in a compact cell, the relationship and tag chips included; only the conflict mark was drawn. The former conflict mark was cut the same way: 18 px and 8 px of ring. | Keyboard focus on a chip is marked by two short arcs at the densest setting. Design §12.5 asks a visible focus indicator for correction controls, and §3.9 has the active cell and the grid's editor draw theirs inside the cell's box. | A Design question first: whether a control in a grid cell draws its ring inside its box, as the editor does. Recorded, not planned. |
 | F-123 | **Copying a person or a record reference gives the identifier.** | Read on 2026-12-30 while G-49 was built (§10.40). The inspector's `Copy` and the grid's clipboard take the cell's `value`. For a record reference that was so before; since G-49 the cell of a person shows a name too, and the copy still gives the identifier. | A paste into a reference field needs the identifier, so the copy cannot simply become the name. | Design question; not planned. |
 | F-124 | **The text box of a person or a record reference holds the identifier.** | Seen on 2026-12-30 in the pictures of G-49 (§10.40). The exact-identifier input of a reference field shows the raw value beside the chooser's button, which shows the name. A new Task or Decision starts with the analyst as owner, so every new row shows an identifier. Two captures hide the `Owner` column for that reason. | Design §12.8 keeps raw identifiers out of visible text. A search of Design and Core found no text that asks for this input, so whether it stays, and what it shows at rest, is a question for Design. | Design question; not planned. |
@@ -6990,6 +6995,8 @@ three come from the reads of §10.1.
 | F-126 | **The client spells one word two ways: `time zone` and `timezone`.** | Read on 2026-12-30 while G-63 was applied (§10.42). The strings of its table say `time zone`. The audit panels, the Network Flow mapping, the workbook's authoring rules and the timestamp error of Evidence created from an anchor say `timezone`; the last one is the table's own sentence in other words, which its scan did not list because it holds none of the terms. | Two sentences for one mistake. Each needs a row accepted under D-7. | Wording; not planned. |
 | F-127 | **A line says twice that a record was created.** | Seen on 2026-12-30 in the pictures of §10.42. After a Task or Decision is created from a source and the refresh fails, `ContextualCreateRecovery.tsx` joins the record's own sentence and the owner's message: `Decisions created. Created. The views still need a refresh; …`. The old wording repeated it as well. The Note, Coordination and Evidence owners say it once. | The accepted string is right alone and wrong in its place. Without its first word it would read as the others do. | Wording; not planned. |
 | F-128 | **A review cannot press the key for a line break.** | Read on 2026-12-30. Core 03 REQ-03-218 and Design §8.6 give the line break of a multiline editor to `Alt+Enter` since OS-20. The review's `press` action takes a closed list of keys (the harness specification, `Key`), and `Alt+Enter` is not in it; `Shift+Enter`, the former key, is. The specification says of the list: "a key newly assigned there takes a later interface revision". | A review can check every other key of a multiline editor, and not that one. The browser rows press it. | Harness specification, then the action's next schema revision; not planned. |
+| F-129 | **Two evidence captures allow 8,000 differing pixels, and a row that moved by 187 px, and by 367 px, passed.** | Found on 2026-12-30 by the strict comparison of §10.44. `evidence-grid-timeline-evidence-badge` and `evidence-timeline-evidence-count` pass `maxDiffPixels: 8_000` in `apps/web/e2e/evidence.visual.spec.ts`, since `c18a729da`. Their goldens still drew the new row at the foot of the grid, with its hatch, where the product has drawn it after the last row since the workbook iteration. 8,284 and 7,127 pixels differed by more than three levels, 5,439 and 4,647 by more than twelve. No other capture of the suite sets an allowance. | A whole row can appear, go or move in these two captures and the suite passes. | Test: read why the two need an allowance, and drop it or bound it by a region; not planned. |
+| F-130 | **A visual row fails about half of its single runs: the page behind its last capture rests at one of two scroll positions.** | Found on 2026-12-30 while a difference of §10.44 was explained. The row is `module.workbook.visual.capture_default_timeline_workbook_shell_with_vie_c06bbcbee0`. Its last capture, `workbook-more-views-menu`, was added with G-57 (`357f795a2`). Before it the test sets the window back to 1440 by 900 px and does not set the grid's scroll, which it does before each capture of the shell. The grid then stands at 542 or at 574 px, and one pixel column of it lies inside the picture. On `633a5fcca` five single runs gave 574 four times and 542 once, and all passed. `5fba209c4` retook the golden one pixel higher; on `de1142cb7` six of ten single runs failed by 2 pixels, three with a probe that read 542 each time and three without. The same row passed in the three whole-suite runs on that base. The work area's own extra pixel, seen in the first runs, was F-96 and is repaired. | A visual pass can fail with no difference in the product. An analyst's rows can also stand 32 px apart after the same steps; why was not traced. | Test: set the grid's scroll before the capture. Then trace why the grid settles in two places after the window grows; not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -8861,6 +8868,8 @@ OS-18).
 | 2026-12-30 | "Yes, land G-63". | G-63 is one commit, replayed onto `a3bf3fe90`, which shares two files with it, and rechecked there (§10.42). `main` is fast-forwarded to it. Nothing is pushed. |
 | 2026-12-30 | "Start G-65". | G-65 is built (§10.43) in the session worktree, on `1dc561689`. A seeded review of the Report builder lists no error. F-128 is new. It is committed by the row below. |
 | 2026-12-30 | "Yes, land and start", given to the question whether to commit G-65, replay it onto `main`'s new tip, recheck it there, fast-forward `main` without pushing and then start G-64. | G-65 is one commit, replayed onto `ebf8431dc`, which shares only the generated render index with it, and rechecked there (§10.43). `main` is fast-forwarded to it. Nothing is pushed. |
+| 2026-12-30 | The last part of the same request. | G-64 is built (§10.44) in the session worktree, on `633a5fcca`. `make browser-e2e-visual-update REPLACE=<file>` replaces the goldens the file names although they pass. 44 were reviewed and named, and 43 replaced; the other was drawn equal to its golden. F-129 and F-130 are new. It is committed by the row below. |
+| 2026-12-30 | "Yes, land and start", given to the question whether to commit G-64, replay it onto `main`'s new tip, recheck it there, fast-forward `main` without pushing and then start WS-33. | G-64 is one commit, replayed onto `87d526943`, and `main` is fast-forwarded to it; it is not pushed. `main`'s version of 17 goldens is kept. The recheck is in §10.44. F-130 proved to fail its row. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -16156,11 +16165,10 @@ workstream's state, this section is the later one.
 | WS-29 The layer's remaining native parts | Done (§10.25 to §10.31 and §10.39). G-58 is closed unbuilt. | Nothing. |
 | WS-30 Server and data | Done (§10.32 to §10.34). | Nothing built. Its unverified points are below. |
 | WS-31 Wording | Done (§10.41 and §10.42). | Nothing. |
-| WS-32 Goldens and the review tool | G-65 done (§10.43). | G-64. |
+| WS-32 Goldens and the review tool | Done (§10.43 and §10.44). | Nothing. |
 | WS-33 Validation and handoff | Not started. | All of it. |
 
-One gap is left to build: G-64. Its remediation and its "Passes when" are in §10.3;
-the units' drafted words are in §10.11.
+No gap is left to build. WS-33 is what remains.
 
 #### What is left, in the order it can start
 
@@ -16202,11 +16210,11 @@ key model needed no change.
 F-84, two job messages on the server, is wording of the same kind and was
 not in the gap.
 
-**7. G-65, then G-64 (WS-32).** G-65 is done on 2026-12-30 (§10.43). G-64
-can start: its replacement runs after every workstream
-that refreshes goldens, so after steps 2 to 6, and those are done. The captures that pass
-while they differ from the product are counted again then: 31 on
-2026-12-26 and 49 on 2026-12-28 (§10.29).
+**7. G-65, then G-64 (WS-32).** Both are done on 2026-12-30 (§10.43 and
+§10.44). The captures that passed while they differed from the product in a
+region were 31 on 2026-12-26, 49 on 2026-12-28 (§10.29) and 45 on
+2026-12-30. None is left: 26 are replaced by G-64, 17 by it and by
+`5fba209c4` alike, and two vary from run to run.
 
 **8. WS-33, validation and handoff.** The recipe of §9.32: the scans and
 both guards, `make test-slice SUITE=beyond-check`, the reached rows that
@@ -16285,7 +16293,7 @@ that were fixed or settled, are not listed.
 | F-118 | The other surfaces' cell editor has a second Enter handler that no key reaches. | Removal, with the test adapter. |
 | F-119 | A Party unit test races its candidates' read. | Test. |
 | F-120 | A Report builder unit test allows a digest one timer turn. It has failed two runs. | Test. |
-| F-121 | A visual capture reads its seeded cells one browser call at a time, in a fixed 10 s. It has failed two runs. | Test support. |
+| F-121 | A visual capture reads its seeded cells one browser call at a time, in a fixed 10 s. It has failed three runs. | Test support. |
 | F-122 | A compact cell cuts the focus ring of a chip above and below. | Design question. |
 | F-123 | Copying a person or a record reference gives the identifier. | Design question. |
 | F-124 | The text box of a person or a record reference holds the identifier. | Design question. |
@@ -16293,6 +16301,8 @@ that were fixed or settled, are not listed.
 | F-126 | The client spells `time zone` and `timezone`. | Wording. |
 | F-127 | A line says twice that a record was created. | Wording. |
 | F-128 | A review cannot press `Alt+Enter`. | Harness specification, then the tool. |
+| F-129 | Two evidence captures allow 8,000 differing pixels. | Test. |
+| F-130 | A visual row fails about half of its single runs; the grid behind it rests at one of two scroll positions. | Test, then a trace; visible. |
 
 The items of §10.7 are not planned either, each for the reason given there.
 
@@ -17818,3 +17828,175 @@ editing. The render index is regenerated there; no other file is shared.
 - The operation rows that only `make ci` runs on every change. WS-33 runs
   them.
 - F-128, new: a review cannot press `Alt+Enter`.
+
+### 10.44 WS-32: named goldens are replaced after review (G-64), 2026-12-30
+
+On "Yes, land and start". Built in the session worktree on `633a5fcca`, by
+the adopted unit OS-23 (TH-HARNESS-REQ-255 and the contract of
+`browser-e2e-visual-update`). It closes F-60 and F-61.
+
+#### What changed
+
+- **The input.** `make browser-e2e-visual-update REPLACE=<file>`. The file
+  names committed goldens, one path to a line; a blank line and a line that
+  begins with `#` are ignored, as in the file of `CHANGES`. The two inputs
+  are read by one function.
+- **The refusal.** The planner compares the names with the committed golden
+  manifest. An unknown name, an empty value and an unreadable file are
+  usage errors, exit 2, in a quarter of a second and before any group runs.
+  The update selects every row that produces a snapshot, and its
+  reconciliation refuses a golden that none of them captures, so a
+  committed golden is one of a selected row.
+- **The replacement.** The names reach each visual group in one registered
+  variable, `CARTULARY_VISUAL_REPLACED_GOLDENS`. Just before a named capture
+  is compared, `apps/web/e2e/support/visual/replacedGoldens.ts` removes its
+  copy from the candidate directory, so the update writes the fresh image as
+  it does for a missing golden. Everything after that is as before: the
+  reconciliation, the manifest and the promotion of the whole candidate.
+- **What it does not do.** The committed file is never touched by a group. A
+  named golden whose capture is not reached keeps its copy, so a run that
+  fails cannot lose it. Without names nothing differs from before.
+- **The guide.** `docs/guides/cartulary_visual_golden_maintenance.md` says
+  when a passing golden may be named: after a comparison with a fresh image
+  and with an accepted trigger that explains the difference.
+
+#### Checks
+
+- **Failed first.** The planner's case failed because no name reached a
+  group (`g64-red1`), and the update's case because the module did not
+  exist.
+- **The update's case** is in `test-visual-promotion.mjs`. The pinned
+  Playwright compares four pictures with the module the captures use, so its
+  own rule for a passing golden is part of the check. Without names only the
+  failing golden is rewritten. With one name that golden and the failing one
+  are, and a third that also passes is not. A named golden that no capture
+  reaches keeps its bytes. It fails when the module removes nothing, and
+  when it removes every golden.
+- **The planner's case** covers the order of the names, duplicates, comment
+  and blank lines, four kinds of wrong name and an absent file. It fails
+  without the refusal (`g64-mut1`) and when the names are not passed on
+  (`g64-mut2`).
+- The 52 rows of `make check` the change reaches pass (`g64-affected1`).
+- Thirteen rows that only `make ci` holds pass: four of the browser harness,
+  among them the one that runs the update's case (`g64-ci-browser`), eight of
+  the command surface (`g64-ci-surface`) and one of the test catalog
+  (`g64-ci-catalog`).
+- `make lint` for `scripts`, `frontend`, `types`, `frontend-boundary`, `go`
+  and `backend-boundary`; `make source-check` for `schema`, `catalog` and
+  `generated`; `make frontend-fallow-static`.
+
+#### The goldens
+
+- **Counted again.** One visual run with a temporary probe, which kept a
+  fresh image of each of the 279 captures (`g64-probe-1`). The probe is
+  removed.
+
+| Class | Captures |
+| --- | --- |
+| Identical | 176 |
+| Differ by one to three levels | 44 |
+| Differ by more in 1 to 14 pixels | 14 |
+| Differ by more in a region | 45 |
+
+- **Read.** The 45 were grouped by the exact pair of pictures inside the
+  difference, and one of each kind was opened, golden beside fresh image.
+
+| Captures | What the golden still drew | Why the product differs |
+| --- | --- | --- |
+| 16 | The new row's two icon buttons with a fill and a border | They are quiet commands of the control layer |
+| 14 | The view bar's `Group` select 1 px taller | OS-36, 32 px |
+| 5 | `More views` as a filled, bordered button | F-61, a quiet command |
+| 2 | The new row at the foot of the grid, hatched | The new row follows the last row |
+| 2 | The text of a sign-in field one pixel row higher | OS-36 |
+| 1 | The stale grid's hatch on the row headers | The hatch is gone |
+| 1 | The changes table's cells in muted ink | F-60, the surface's ink |
+| 1 | Lines of an inspected audit event 1 px away | Part C's fields above them (§10.28) |
+| 1 | The sign-in fields without a fill while the page loads | Design §12.2, `text_input.disabled` |
+| 2 | One pixel column that varies from run to run | Not stale, below |
+
+- **Replaced: 43.** One update named 44 (`g64-replace-1`). 43 files changed,
+  each equal to the image that was reviewed, and no file that was not named.
+- **Two are not stale.** `workbook-inspector-rollback-preview` differs in
+  the one-pixel column at the inspector's edge, by 12 or 22 pixels in three
+  runs, and was not named. `workbook-more-views-menu` was named by mistake.
+  Its difference is one column of the page behind the menu. It repeated in
+  three runs, and a trial without the client part of G-48 drew the golden, so
+  I took G-48 for its cause. The update then drew the golden as well. Five
+  more runs on one tree drew the golden four times and the other picture
+  once: the grid behind comes to rest in one of two places (F-130).
+- **The 16 of the new row:**
+  `collaboration-grid-presence-markers`, `design-grid-background-refresh`,
+  `timeline-grid-active-edit-cell`, `timeline-grid-adapter-editor`,
+  `timeline-grid-adapter-fill-handle`,
+  `timeline-grid-adapter-grouped-frozen`,
+  `timeline-grid-cell-write-states`, `timeline-grid-grouped-grid`,
+  `timeline-mutation-active-edit-cell`,
+  `timeline-mutation-empty-timeline-query`,
+  `workbook-query-empty-compact`,
+  `workbook-query-empty-density-comfortable`,
+  `workbook-query-empty-density-compact`, `workbook-query-empty-narrow`,
+  `workbook-query-empty-successful-query`,
+  `workbook-query-filtered-empty`.
+- **The 14 of the `Group` select:**
+  `account-menu-workbook-root`, `collaboration-presence-markers`,
+  `incident-directory-default-timeline-workbook-shell`,
+  `incident-directory-narrow-desktop-workbook-shell`,
+  `timeline-grid-timeline-default`, `workbook-inspector-details`,
+  `workbook-query-empty-text-spacing`,
+  `workbook-query-saved-view-query-controls`,
+  `workbook-view-bar-long-columns`,
+  `workbook-view-bar-maximum-pressure-base`,
+  `workbook-view-bar-maximum-pressure-narrow`,
+  `workbook-view-bar-saved-view-clean`,
+  `workbook-view-bar-saved-view-modified`,
+  `workbook-view-bar-text-spacing`.
+- **The five of `More views`:**
+  `collaboration-grid-recovered-saved-strip`,
+  `collaboration-grid-saved-strip`, `collaboration-grid-syncing-strip`,
+  `timeline-grid-saved-strip`, `timeline-grid-syncing-strip`.
+- **The others:** `evidence-grid-timeline-evidence-badge`,
+  `evidence-timeline-evidence-count`, `auth-invalid-mfa`, `auth-submitting`,
+  `auth-loading`, `design-grid-stale-refresh`,
+  `administrative-audit-inspected-spacing` and
+  `membership-audit-inspected-spacing`.
+- **Two fresh ordinary passes** of the visual suite, 60 rows each
+  (`g64-visual-pass-2`, `g64-visual-pass-3`). The run before them,
+  `g64-visual-pass-1`, is not counted: one row failed on F-121, the fixed
+  10 seconds for reading a capture's seeded cells, with two other sessions
+  running and the host's load near 24. No comparison failed in it.
+- **The strict comparison again** (`g64-probe-2`, the probe removed after
+  it): no capture differs in a region. 221 are identical, 40 differ by one
+  to three levels, and 18 by more in 1 to 10 pixels. Which captures are in
+  the last two classes changes from run to run. In this run the menu drew
+  its golden.
+
+#### Replayed onto `main`
+
+`main` had gained thirteen commits. One of them, `5fba209c4`, refreshed 77
+goldens for the status strip, 17 of them among the 43 here.
+
+- `main`'s version of those 17 is kept, so this commit replaces 26. The
+  golden manifest and the render index were written again by
+  `make generate`.
+- On `de1142cb7`: a strict comparison of all 279 captures
+  (`g64-probe-3`) found none that differs in a region. 224 are identical,
+  40 differ by one to three levels and 15 by more in 1 to 13 pixels.
+- Two fresh ordinary passes there, 60 rows each (`g64-visual-pass-4`,
+  `g64-visual-pass-5`).
+- The 52 rows of `make check` the change reaches (`g64-affected3`), the 13
+  rows only `make ci` holds (`g64-n-surface`, `g64-n-catalog`,
+  `g64-n-browser`), the six lints, the three source checks and the dead-code
+  gate pass there.
+- The last of the thirteen, `87d526943`, came after those runs. It changes
+  tests of the graph view, their catalog and a tracker, and no product file.
+  The render index was written again, and the affected rows and the source
+  checks passed on it.
+
+#### Not covered
+
+- The captures that differ by at most three levels or in a few pixels
+  keep their goldens; the guide calls such differences incidental.
+- No strict comparison is added to the harness; OS-23 says so. The count
+  above comes from a temporary probe, as each time before.
+- F-129 and F-130, new.
+- `make check` was not run; WS-33 runs it.

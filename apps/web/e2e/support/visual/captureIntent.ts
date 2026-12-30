@@ -263,4 +263,5 @@ export async function emitVisualCaptureIntent(
     ),
     contentType: "application/json",
   });
+  return expectedGoldenPath;
 }

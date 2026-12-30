@@ -26,7 +26,9 @@ refresh. `docs/design.md` supplies design direction only.
 - Ordinary Visual validation also includes the five Visual support rows.
 - Visual and UI-Review never run implicitly in aggregate gates, including release.
 - Snapshot update selects only snapshot-producing rows, not support assertions.
-- Refresh goldens only with `make browser-e2e-visual-update`.
+- Refresh goldens only with `make browser-e2e-visual-update`. It replaces the
+  goldens that fail comparison. `REPLACE=<file>` also replaces the goldens the
+  file names, one path to a line, although they pass.
 - Visual specs are feature-owned files selected by the authored catalog; there is
   no single required visual spec or filename-derived owner.
 - Committed goldens live in
@@ -225,6 +227,15 @@ ordinary visual runs to pass against the promoted manifest.
 Update mode retains existing goldens that already satisfy the ordinary comparison
 contract. Only missing or failing comparisons produce replacement candidates;
 incidental byte differences within the existing tolerance do not justify churn.
+
+A golden can pass while it shows a paint the product no longer has, because the
+comparison accepts a small difference in each pixel. To replace such a golden,
+compare a fresh image of its capture with it, confirm that an accepted trigger
+explains the difference, and name its path in the `REPLACE` file. The command
+refuses a name that is not a committed golden before any group runs. It writes
+only the named goldens and those that fail; the refresh record and the two
+fresh ordinary passes apply to a named golden as to any other. A path with
+nothing but incidental byte differences is not named.
 
 If the visual validation fails before screenshot comparison, fix the functional
 or infrastructure defect first. A successful refresh never substitutes for

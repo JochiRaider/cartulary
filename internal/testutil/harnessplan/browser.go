@@ -274,6 +274,9 @@ func (c *compiler) browserUnit(id string, stack []string) (string, error) {
 	if c.options.BrowserMode == snapshotUpdateMode {
 		environment["CARTULARY_BROWSER_MAINTENANCE_MODE"] = snapshotUpdateMode
 		environment["CARTULARY_PLAYWRIGHT_UPDATE_SNAPSHOTS"] = "1"
+		if len(c.options.ReplacedGoldens) != 0 {
+			environment["CARTULARY_VISUAL_REPLACED_GOLDENS"] = strings.Join(c.options.ReplacedGoldens, ",")
+		}
 	}
 	shared, exclusive := []string{"host_activity"}, []string(nil)
 	renderer := "pooled"

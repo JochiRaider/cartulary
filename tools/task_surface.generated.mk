@@ -200,7 +200,8 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'  make check                          run the developer verification gate' \
 	'  make browser-e2e' \
 	'                                      SUITE=<suite> run the complete explicitly selected browser suite' \
-	'  make browser-e2e-visual-update      refresh committed visual browser E2E goldens' \
+	'  make browser-e2e-visual-update' \
+	'                                      [REPLACE=<paths-file>] refresh committed visual browser E2E goldens' \
 	'  make harness-contract' \
 	'                                      SUITE=contract run an exact harness assertion preset' \
 	'' \
@@ -286,7 +287,7 @@ TASK_SURFACE_HELP_ALL_LINES := \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
 	'browser-e2e inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off), SUITE=functional|stateful|accessibility|visual|support (required), CARTULARY_TEST_SERVICES_MODE=owned|attach (default owned), CARTULARY_TEST_SERVICES_SESSION_FILE=path (optional), BROWSER_LANES=positive_integer (default 4)' \
 	'  side effects: retained_artifacts, service_start, service_resource_mutation, runtime_reset' \
-	'browser-e2e-visual-update inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off), BROWSER_LANES=positive_integer (default 4)' \
+	'browser-e2e-visual-update inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off), REPLACE=path (optional), BROWSER_LANES=positive_integer (default 4)' \
 	'  side effects: retained_artifacts, authored_source_write, service_start, service_resource_mutation, runtime_reset' \
 	'harness-contract inputs: CARTULARY_HARNESS_CACHE_MODE=normal|cold|off (default normal), CARTULARY_HARNESS_CAPACITY_OVERRIDE=path (optional), HARNESS_DIAGNOSTICS=off|basic|raw (default off), HARNESS_ACCOUNTING=off|required (default off), SUITE=contract|smoke|execution|regression|lifecycle|full|runtime|fixtures|runtime-boundary|artifact-consumers|ui-review (default contract)' \
 	'  side effects: retained_artifacts' \
