@@ -30,9 +30,12 @@ import {
 import {
   downloadExport,
   drawnPixelsOf,
+  expectDiagramDrawn,
   exportPdf,
   openDeck,
   openReportBuilder,
+  selectSlide,
+  slideOnCanvas,
 } from "./support/reportBuilder/builder";
 
 type RestoreTarget = {
@@ -40,11 +43,18 @@ type RestoreTarget = {
   // The deck the fixture made before the backup, for a new incident's restore.
   deck?: {
     composition_id: string;
+    document: unknown;
     image_block_id: string;
     export_id: string;
     export_pdf_sha256: string;
     band_rgb: [number, number, number];
     secret_rgb: [number, number, number];
+    // The second slide, and what the builder draws for its chart, its table
+    // and its colored code.
+    content_slide_id: string;
+    chart_labels: string[];
+    table_cells: string[][];
+    code_text: string;
   };
   consistency_point_at: string;
   incident_id: string;
@@ -376,18 +386,35 @@ test("restore recovers workbook surface, executes a built-in workbook query, and
   ).toBe(true);
 
   // Report builder BW-9.3: the deck made before the backup opens with its
-  // screenshot drawn under its cover, its export downloads unchanged, and a
-  // new export of the restored deck is the same PDF (two exports of one
-  // document are identical, Phase 5).
+  // screenshot drawn under its cover and its chart, table and colored code
+  // drawn, its export downloads unchanged, and a new export of the restored
+  // deck is the same PDF (two exports of one document are identical, Phase 5).
   const deck = ready.deck;
   if (deck === undefined) throw new Error("the restored incident has no deck");
+  const deckPath = `${ready.origin}/api/v1/incidents/${incidentId}/report-compositions/${deck.composition_id}`;
+  const restoredDeck = await page.request.get(deckPath);
+  expect(restoredDeck.ok(), await restoredDeck.text()).toBeTruthy();
+  expect((await restoredDeck.json()).data.document).toEqual(deck.document);
   await openReportBuilder(page);
   await openDeck(page, deck.composition_id);
   await expect
     .poll(() => drawnPixelsOf(page, deck.band_rgb), { timeout: 30_000 })
     .toBeGreaterThan(0);
   expect(await drawnPixelsOf(page, deck.secret_rgb)).toBe(0);
-  const exportsPath = `${ready.origin}/api/v1/incidents/${incidentId}/report-compositions/${deck.composition_id}/exports`;
+  await selectSlide(page, deck.content_slide_id);
+  await expectDiagramDrawn(page, deck.chart_labels);
+  const slide = slideOnCanvas(page);
+  expect(
+    await slide
+      .locator("tr")
+      .evaluateAll((rows) =>
+        rows.map((row) => [...row.children].map((cell) => cell.textContent)),
+      ),
+  ).toEqual(deck.table_cells);
+  // Code without a language is drawn as characters alone, without a token.
+  expect(await slide.locator("pre").textContent()).toBe(deck.code_text);
+  await expect(slide.locator("pre > span")).not.toHaveCount(0);
+  const exportsPath = `${deckPath}/exports`;
   const listExports = async () => {
     const response = await page.request.get(exportsPath);
     expect(response.ok(), await response.text()).toBeTruthy();

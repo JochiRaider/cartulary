@@ -2582,6 +2582,15 @@ gap.
   grows with it. Only small text is fitted to the slide, as before tables,
   so rows of normal or large text past the slide's edge do not print. The
   slide on the canvas is cut the same way.
+- **F-133. Opening a deck does not compare it with its digest.** Class:
+  read and run, 2026-12-30. The resource route returns the stored
+  document and, beside it, the digest stored with it, and computes none.
+  A document changed in the database under an unchanged digest opened in
+  the builder. An export does compare the two (`export_store.go`), and
+  that deck's export ended in the panel's failure message. So a test that
+  compares digests alone does not show that content is equal. No
+  adopted sentence was searched for a rule on this, and nothing is
+  changed.
 
 ## 5. Gap register
 
@@ -8832,8 +8841,8 @@ the maintainer's word:
   the contract deck. Not examined; adding the file is a catalog edit.
 - K-71: the texts of the diagram types are not checked against the
   fills under them for the contrast sentence of AL-6b.
-- K-78: no test restores a deck that holds a chart, a table or colored
-  code from a backup.
+- K-78: built and committed on 2026-12-30 on its own branch, and not on
+  `main` yet (section 12).
 - K-72 went with WS-10. K-57 stays open after the release check, which
   asks for two static files without a browser.
 
@@ -8898,7 +8907,7 @@ told of the move.
 
 #### Numbers
 
-Last used: F-132, D-104, K-78, Q-17, AL-15 for a unit and WS-20.
+Last used: F-133, D-104, K-78, Q-17, AL-15 for a unit and WS-20.
 `RC-FIX-135` is the last scenario number, taken by AL-9.
 
 ## 9. Execution rules
@@ -9022,7 +9031,7 @@ Last used: F-132, D-104, K-78, Q-17, AL-15 for a unit and WS-20.
 | K-75. The editor was tried in one browser and without a real input method. | An analyst who writes with an input method or a dead key gets characters in the wrong place beside a badge, or loses some, and no row shows it. The prototype sent composed text through Chromium's debugging interface (F-118). | WS-10 keeps the ten places of F-118 as cases of a browser row, and someone types into them once with a real input method before it is merged. WS-10's browser row holds the ten places and more, driven through the debugging interface (F-120). Making a page for the try found three more places and repaired them (F-124). The maintainer typed with an input method into the repaired editor on that page on 2026-12-29 and said it worked; which method, which browser and which of the page's places were not said. Closed 2026-12-29 for the merge of WS-10. Another browser than Chromium has not been tried by this plan's thread. |
 | K-76. No real spreadsheet's copy was read for AL-9c (F-127). | A range from Excel, Google Sheets or LibreOffice arrives in a form the rule does not take, and pastes as lines of text, or its text gains spaces from the markup's source lines. | AL-9c was adopted without one. In WS-13, before its merge, someone copies a range out of each spreadsheet the analysts use, and the copies' markup and plain text become cases of the builder's test. Tried 2026-12-30: the maintainer pasted a spreadsheet range into the editor on a scratch page and reported that it worked. Which program it came from was not said and its markup was not kept, so no case was added, and a second program's copy may still differ. Reduced. |
 | K-77. Alt+F10 was not tried on a desktop. | A window manager or another program takes the key, and an analyst in a table has no key to the text tools but Escape or the way out through the first cell. | WS-13 tries it on the analysts' desktops with its real-input try, and the ribbon's tools stay in reach of the pointer. Tried 2026-12-30: the maintainer pressed it on their own desktop and reported that it worked. Closed for that desktop; no other was tried. |
-| K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Open: adding them to the fixture's deck, `internal/testutil/recoverybrowsertest/deck_seed.go`, would show it. |
+| K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Built 2026-12-30 on the branch `rb-authoring-k78-restored-content`: the fixture's deck has a second slide with a chart, a table and colored code, and the row checks each after the restore (section 12). Committed there the same day; not on `main` yet. |
 
 ## 11. Considered and not planned
 
@@ -11881,4 +11890,50 @@ lockfile holds 1.18.0.
   stop: Commit the tracker's release check record and fast-forward main
   to it"), in the commit that holds this entry: this one file, on
   `8bfda7936`.
+  Checked with `make lint-markdown`.
+- **2026-12-30, the restore row's deck gains the new content (K-78).** At
+  the maintainer's word ("Add them"). Branch
+  `rb-authoring-k78-restored-content`, cut at `709aea7c5` in the
+  worktree. Two files changed:
+  - `internal/testutil/recoverybrowsertest/deck_seed.go`: the deck has a
+    second slide with a chart of bars and a line, a table of two columns
+    and three rows, and a PowerShell code block. The first slide, with
+    the marked screenshot, is as it was.
+  - `apps/web/e2e/restore.spec.ts`: after the restore the row compares
+    the whole document with the one that was sent, and checks that the
+    builder draws the chart with its labels, the table's cells, and the
+    code with its characters and colors. The row's PDF comparison was
+    there and now covers both slides. Its title and its catalog entry
+    did not change.
+  The document is compared, not its digest, because of F-133.
+  Planted faults. The restored database was changed after the restore,
+  the row ran, and the files were put back:
+  - The chart lost its line and its names, one table cell its text and
+    the code its language, under an unchanged digest: the document, the
+    chart, the table and the color checks each failed, and the new
+    export failed (run `k78-fault-all`).
+  - The code lost its language alone: the document and the color checks
+    failed, and the new export (run `k78-fault-language`).
+  - The same with a digest to match: the document, the color and the PDF
+    checks failed (run `k78-fault-language-digest`).
+  What this shows: the row notices such a loss. It shows no fault in a
+  restore, and the unchanged row found none.
+  Runs on the finished files, all passed:
+  - The three browser rows of `restore.spec.ts`, this one among them
+    (run `k78-z-recovery`). This row took 16 s beside four other lanes.
+  - The fixture package's two rows and the admission row that K-61 names
+    (run `k78-z-browser`).
+  - `make test-slice AFFECTED=check` over the two files: 30 rows (run
+    `k78-z-affected`).
+  - `make lint` for `types`, `frontend`, `frontend-boundary`, `go` and
+    `backend-boundary`.
+  Not run: the other rows outside `make check` that
+  `make test-affected TARGET=ci` lists for the two files, which are
+  harness and architecture rows that do not run the changed code; and
+  `make check` and `make ci`.
+  New here: F-133.
+  Committed the same day, at the maintainer's word ("K-78: commit the
+  restore test change and its record on its branch in the worktree"), in
+  the commit that holds this entry: the two files and this tracker.
+  Next, at the maintainer's word: fast-forward `main` to it.
   Checked with `make lint-markdown`.

@@ -1,11 +1,12 @@
 package recoverybrowsertest
 
 // The restored incident's deck (report builder BW-9.3): a screenshot uploaded
-// to Evidence, a deck that shows it under a cover with a label, and one PDF
-// export of that deck, all made through the public routes before the backup
-// is taken. The browser test opens the deck on the restored deployment, finds
-// the picture drawn with its cover, downloads the export kept from before the
-// backup and exports again.
+// to Evidence, a deck that shows it under a cover with a label and holds a
+// chart, a table and colored code on a second slide, and one PDF export of
+// that deck, all made through the public routes before the backup is taken.
+// The browser test opens the deck on the restored deployment, finds both
+// slides drawn, downloads the export kept from before the backup and exports
+// again.
 
 import (
 	"bytes"
@@ -33,14 +34,22 @@ const evidenceViewSchemaID = "cartulary.view.evidence.v1"
 // readyDeck tells the browser test what the source deck held before the
 // backup.
 type readyDeck struct {
-	CompositionID   string `json:"composition_id"`
-	ImageBlockID    string `json:"image_block_id"`
-	ExportID        string `json:"export_id"`
-	ExportPDFSHA256 string `json:"export_pdf_sha256"`
+	CompositionID string `json:"composition_id"`
+	// The document itself: the server returns the digest it stored beside the
+	// document, so an equal digest does not show equal content.
+	Document        reportcomposition.Deck `json:"document"`
+	ImageBlockID    string                 `json:"image_block_id"`
+	ExportID        string                 `json:"export_id"`
+	ExportPDFSHA256 string                 `json:"export_pdf_sha256"`
 	// The screenshot's background, which the picture shows, and the colour of
 	// the area its cover hides, which neither the picture nor a PDF may show.
 	BandRGB   [3]uint8 `json:"band_rgb"`
 	SecretRGB [3]uint8 `json:"secret_rgb"`
+	// The second slide, and what the builder draws for its three contents.
+	ContentSlideID string     `json:"content_slide_id"`
+	ChartLabels    []string   `json:"chart_labels"`
+	TableCells     [][]string `json:"table_cells"`
+	CodeText       string     `json:"code_text"`
 }
 
 var (
@@ -48,7 +57,74 @@ var (
 	deckSecret = color.RGBA{R: 13, G: 37, B: 201, A: 255}
 	// The secret's area, which the deck covers exactly.
 	deckSecretArea = image.Rect(40, 40, 120, 80)
+
+	deckChartLabels = []string{"Sign-in failures", "4 Nov", "Failed", "Locked out"}
+	deckTableCells  = [][]string{{"Host", "State"}, {"WS-207", "Isolated"}, {"DC-01", "Watched"}}
 )
+
+const (
+	deckContentSlideID = "s_restored_content"
+	deckChart          = "xychart\n" +
+		"  title \"Sign-in failures\"\n" +
+		"  x-axis \"Day\" [\"3 Nov\", \"4 Nov\"]\n" +
+		"  y-axis \"Count\" 0 --> 100\n" +
+		"  bar \"Failed\" [42, 61]\n" +
+		"  line \"Locked out\" [2, 5]\n"
+	deckCode         = "# Accounts that may sign in\nGet-ADUser -Filter 'Enabled -eq $true'"
+	deckCodeLanguage = "powershell"
+)
+
+// deckContentSlide holds a chart beside a table and a colored code block.
+func deckContentSlide() reportcomposition.Slide {
+	rows := make([][]reportcomposition.TableCell, len(deckTableCells))
+	for at, texts := range deckTableCells {
+		for _, text := range texts {
+			rows[at] = append(rows[at], reportcomposition.TableCell{Lines: [][]reportcomposition.InlineItem{{
+				reportcomposition.Run{Kind: reportcomposition.InlinePlain, Text: text},
+			}}})
+		}
+	}
+	language := deckCodeLanguage
+	return reportcomposition.Slide{
+		SlideID: deckContentSlideID,
+		Title:   "What the logs show",
+		Rows: []reportcomposition.Row{{Columns: []reportcomposition.Column{
+			{Width: 6, Blocks: []reportcomposition.Block{{
+				BlockID: "b_restored_chart",
+				Kind:    reportcomposition.BlockKindDiagram,
+				Sources: []reportcomposition.Source{},
+				Diagram: &reportcomposition.DiagramBody{
+					DimmedBoxes: []string{},
+					Marks:       []reportcomposition.Mark{},
+					Mermaid:     deckChart,
+					Positions:   []reportcomposition.Position{},
+					Reveals:     []reportcomposition.Reveal{},
+				},
+			}}},
+			{Width: 6, Blocks: []reportcomposition.Block{{
+				BlockID: "b_restored_table_code",
+				Kind:    reportcomposition.BlockKindText,
+				Sources: []reportcomposition.Source{},
+				Text: &reportcomposition.TextBody{
+					Content: []reportcomposition.TextNode{
+						reportcomposition.Table{
+							Kind:   reportcomposition.TextNodeTable,
+							Header: true,
+							Widths: []int64{1, 1},
+							Rows:   rows,
+						},
+						reportcomposition.CodeBlock{
+							Kind:     reportcomposition.TextNodeCode,
+							Language: &language,
+							Text:     deckCode,
+						},
+					},
+					Size: "small",
+				},
+			}}},
+		}}},
+	}
+}
 
 // deckScreenshot is a 320 by 180 PNG of one colour with a secret rectangle.
 func deckScreenshot() ([]byte, error) {
@@ -126,7 +202,7 @@ func seedSourceDeck(ctx context.Context, client *http.Client, origin string, csr
 					},
 				}}},
 			}}},
-		}},
+		}, deckContentSlide()},
 	}
 	incidentPath := origin + "/api/v1/incidents/" + url.PathEscape(incidentID)
 	deck, err := doSourceJSON(ctx, client, http.MethodPost, incidentPath+"/report-compositions", csrf, map[string]any{
@@ -183,11 +259,16 @@ func seedSourceDeck(ctx context.Context, client *http.Client, origin string, csr
 	}
 	return readyDeck{
 		CompositionID:   compositionID,
+		Document:        document,
 		ImageBlockID:    imageBlockID,
 		ExportID:        exportID,
 		ExportPDFSHA256: pdfSHA256,
 		BandRGB:         [3]uint8{deckBand.R, deckBand.G, deckBand.B},
 		SecretRGB:       [3]uint8{deckSecret.R, deckSecret.G, deckSecret.B},
+		ContentSlideID:  deckContentSlideID,
+		ChartLabels:     deckChartLabels,
+		TableCells:      deckTableCells,
+		CodeText:        deckCode,
 	}, nil
 }
 
