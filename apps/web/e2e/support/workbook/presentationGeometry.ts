@@ -624,12 +624,14 @@ export async function expectOneNetworkAnalysisPrimary(
  * box below that row. In the viewer the list of saved graphs, the result and
  * the drawer lie side by side, and nothing in the list runs past its own
  * inline edge. The workspace's commands give way to its table tabs, which
- * show their names whole while one line can hold them.
+ * show their names whole while one line can hold them; a strip of more tables
+ * than that scrolls, and still cuts no name short.
  */
 export async function expectNetworkAnalysisGraphRoom(
   page: Page,
   view: "exploration" | "saved",
   drawer: "open" | "closed",
+  tableTabs: "one line" | "scrolling" = "one line",
 ) {
   const workspace = page.getByTestId(networkAnalysisTestId("workspace"));
   const workArea = workspace.getByRole("tabpanel", {
@@ -705,14 +707,14 @@ export async function expectNetworkAnalysisGraphRoom(
       return found;
     }),
     region: await box(region),
-    // The table tab strip and each part of a tab that holds more inline size
-    // than it shows: a strip that scrolls, or a name cut short.
+    // The table tab strip, unless it may scroll, and each part of a tab that
+    // holds more inline size than it shows, which is a name cut short.
     tableTabsCutShort: await workspace
       .getByRole("tablist", { name: "Network Flow tables", exact: true })
-      .evaluate((strip) => {
+      .evaluate((strip, mayScroll) => {
         const found: string[] = [];
         for (const part of [
-          strip,
+          ...(mayScroll ? [] : [strip]),
           ...strip.querySelectorAll<HTMLElement>("*"),
         ]) {
           const excess = part.scrollWidth - part.clientWidth;
@@ -721,7 +723,7 @@ export async function expectNetworkAnalysisGraphRoom(
           found.push(`${part.tagName.toLowerCase()} "${said}" ${excess}`);
         }
         return found;
-      }),
+      }, tableTabs === "scrolling"),
     workArea: await box(workArea),
   });
   const size = page.viewportSize();

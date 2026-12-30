@@ -108,9 +108,12 @@ Open:
 - WS-7's readings and choices (section 8.9), any of which the maintainer
   may overturn. The first of them changes the rows view and the rejected
   view as well as the Graph view.
-- Whether `Fit` moves beside the tabs in a narrow result column (section
-  8.16). With a build's updates paused and the drawer open, 6 px of the
-  drawing are left at 768 by 640, and that merge would give back some 22.
+- Q-19 of section 6, which WS-12 raised: which rows above a drawing are
+  merged. A saved temporal result does not meet `D-AC-117` at 768 by 640
+  with the drawer open, and with its updates paused not at 768 by 720
+  either (section 8.17).
+- G-22 and G-23, which WS-12 found: the active table's tab can be out of
+  view, and opened applied filters push the drawing down.
 - WS-9's three readings of GD-7, which the maintainer may overturn
   (section 8.14).
 - WS-10's five readings of GD-8, which the maintainer may overturn
@@ -779,7 +782,8 @@ above a drawing, and form A as built did not meet `D-AC-117`.**
   row is proven by mutation.
 
 **G-18. Room in the states the room check has not measured (found by
-WS-7, section 8.9). Needs no decision to measure. Not built.**
+WS-7, section 8.9). Measured by WS-12, whose browser row has landed
+(section 8.17). A merge waits on Q-19.**
 
 - Remediation: measure first. The room check's result has one table, no
   buckets and no notice. Its probe is extended to a temporal result,
@@ -870,6 +874,41 @@ maintainer's word. Not built.**
 - Passes when: a press 5 CSS px or more outside a thick line's arrowhead
   selects nothing, on both sides and at three places along the head, and
   the library's answer taken unheld fails it.
+
+**G-22. The active table's tab can be out of view (found by WS-12, section
+8.17). Not built.**
+
+- Remediation: bring the active table's tab into view in its strip when
+  the table becomes active and when the strip's size changes.
+- Area: `apps/web/src/networkFlow/NetworkAnalysisWorkspace.tsx`.
+- Rationale: with seven tables the strip is longer than its line and
+  scrolls. An import makes its new table the active one, whose tab is
+  last, and the strip stays at its start. No tab shown is then marked as
+  the active one, in any of the three views.
+- Long-term benefit: an analyst with many tables sees which one the rows
+  and the import facts belong to.
+- Compatibility and migration: none.
+- Risk if left: the wrong table is taken for the active one.
+- Passes when: after an import of a table whose tab does not fit, that tab
+  is in view and marked, and a browser row holds it.
+
+**G-23. Opened applied filters push the drawing down (found by WS-12,
+section 8.17). Not built.**
+
+- Remediation: open `Applied filters` over the work area, as `Query
+  controls` opens, or state that it may take the drawing's room.
+- Area: `NetworkFlowQueryControls.tsx` and `NetworkFlowControls.tsx` under
+  `apps/web/src/networkFlow/`.
+- Rationale: opened with one filter and a time window it takes 83 px from
+  the drawing, whose marks all move, and the row's applied scope is cut to
+  a few letters. GD-5 has the closed controls be one row, and says nothing
+  of this list in that row.
+- Long-term benefit: reading what is applied does not move the picture it
+  applies to.
+- Compatibility and migration: none.
+- Risk if left: 92 px of a drawing are left at 768 by 640 with buckets.
+- Passes when: opening the list changes no box below the row, at every
+  supported size.
 
 ## 6. Decisions for the maintainer
 
@@ -1168,6 +1207,23 @@ by name.
   offered were the top of the list's column, which was recommended; a
   compact row above the region; the sentence over the region's top edge;
   and the row as built, with an exception to `D-AC-117`.
+- **Q-19. Which rows above a drawing are merged, so that a saved temporal
+  result keeps its drawing?** Raised by WS-12 on 2026-12-30 (section
+  8.17). At 768 by 640 with the drawer open the drawing of a saved
+  temporal result has no block size, which `D-AC-117` forbids. Four
+  changes were measured. (1) `Fit` stands beside the tabs. (2) The bucket
+  row is compact: `Previous`, the bucket's number and `Next` on one line,
+  its range and counts below in the metadata size. (3) The active table's
+  import facts are not shown in the Graph view; the rows and the rejected
+  view keep them. (4) The sentence "Saved graphs use their saved queries"
+  leaves the query band. Form A: all four, the only form that holds the
+  rule in every state measured. Form B: (1) and (2), which hold it but
+  where the updates are paused as well. Form C: as built, with an
+  exception to `D-AC-117` drafted for adoption. Recommendation: form A.
+  Its third change rests on a reading: Table 7-A of the Network Flow
+  NLSpec has the workspace contain the diagnostics summary and names no
+  view. Any form but C moves the marks of the drawings it touches, and
+  their goldens.
 
 ### 6.1 Settled by recommendation
 
@@ -2182,7 +2238,7 @@ three units what section 7.5 describes for GD-5.
 | WS-9 A label at the edge and at the ring | G-15 | None; GD-7 is adopted and Q-12 is answered (form A); after WS-8 | DONE: built 2026-12-29, landed 2026-12-30 (section 8.14) |
 | WS-10 Selection in the saved result viewer | G-16 | None; GD-8 is adopted and Q-14 is answered (form A) | DONE: built and landed 2026-12-30 (section 8.15) |
 | WS-11 Rows that come and go above a saved result | G-17 | None; Q-18 is answered; after WS-10 | DONE: built and landed 2026-12-30 (section 8.16) |
-| WS-12 Room in the states not measured | G-18 | None to measure; the maintainer's word before a merge of rows | TODO (section 8.11) |
+| WS-12 Room in the states not measured | G-18 | None to measure; Q-19 before a merge of rows | MEASURED, its browser row landed 2026-12-30 (section 8.17); the merge waits on Q-19 |
 | WS-13 The graph read's columns and sort | G-13 | None; Q-16 is answered (form A) | DONE: built and landed 2026-12-29 (section 8.12) |
 | WS-14 The answer's size, to the platform's owner | Q-17 | Q-17 | TODO (section 8.11) |
 | WS-15 Fewer pictures for a selection | G-19 | None; better after WS-16's first item | TODO (section 8.11) |
@@ -4891,8 +4947,8 @@ section 5, the new rows proven by mutation, and this tracker updated.
   golden moved.
 - **WS-11. Rows that come and go above a saved result (G-17).** Built and
   landed; section 8.16. No golden moved.
-- **WS-12. Room in the states not measured (G-18).** The measuring
-  needs no decision and can start at once. A merge of rows waits on the
+- **WS-12. Room in the states not measured (G-18).** Measured; section
+  8.17. A merge of rows waits on the
   maintainer's word, and a stated least size on a Design unit. Any
   change to a row above the region changes the region's block size and
   so moves every mark of every drawing (section 8.9).
@@ -4947,7 +5003,8 @@ section 5, the new rows proven by mutation, and this tracker updated.
   is reused.
 
 **A suggested order.** The three units are adopted, and WS-8 to WS-11 have
-landed. WS-12 is next.
+landed. WS-12 has measured and its browser row has landed. The merge of
+rows that Q-19 decides is next.
 WS-14 at any time. WS-16's first item whenever the maintainer can open a
 served page, then WS-15, and WS-V2 last.
 
@@ -5566,6 +5623,130 @@ there, but for the repeats and the planted faults.
   paused row and the drawer open at 768 by 640 nothing would be left for
   the region. Not measured; it is a state of WS-12.
 
+### 8.17 WS-12 results
+
+Started 2026-12-30 on the maintainer's "Do step 1, then stop: WS-12:
+measure the Graph view's room in the states not measured yet". **Status:
+measured on 2026-12-30.** Nothing in the product changed. Its browser row
+was built in the worktree `nf-graph-ws1` on `7300d7950`, replayed onto
+`de1142cb7`, and landed in the commit that adds this section, on the
+maintainer's "Do step 1, then stop: Land WS-12 on main: the new browser
+test and its record, no product change".
+
+**What it found.** A saved temporal result does not meet `D-AC-117` in the
+smallest window. At 768 by 640 with the contributor drawer open the
+drawing has no block size and the result scrolls. With the updates of its
+build paused as well the same holds at 768 by 720. Every other state
+measured meets it.
+
+**The regions' block sizes in px**, read by a probe in the browser at the
+eight sizes of section 8.9, without and with the contributor drawer. The
+first row gives section 8.9's figures again, to the pixel.
+
+| Graph view (closed, open) | 1920 by 1080 | 1440 by 900 | 1366 by 768 | 1280 by 720 | 1024 by 720 | 1024 by 640 | 768 by 720 | 768 by 640 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| As section 8.9 measured it | 828, 828 | 648, 648 | 516, 516 | 468, 468 | 446, 446 | 366, 366 | 348, 308 | 268, 228 |
+| Time buckets | 771, 771 | 591, 591 | 459, 459 | 411, 375 | 388, 328 | 308, 248 | 255, 153 | 175, 73 |
+| Four tables | 828, 828 | 648, 648 | 516, 516 | 432, 432 | 410, 410 | 330, 330 | 348, 308 | 268, 228 |
+| Seven tables, long scope, time buckets | 735, 735 | 555, 555 | 423, 423 | 375, 339 | 352, 292 | 272, 212 | 255, 153 | 175, 73 |
+| The same, `Applied filters` opened | 652 | 472 | 340 | 292 | 270 | 190 | 172 | 92 |
+| The seed notice (closed) | 787 | 607 | 475 | 405 | 405 | 325 | 279 | 199 |
+
+| Saved result viewer (closed, open) | 1920 by 1080 | 1440 by 900 | 1366 by 768 | 1280 by 720 | 1024 by 720 | 1024 by 640 | 768 by 720 | 768 by 640 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Time buckets | 740, 740 | 560, 520 | 428, 388 | 380, 312 | 318, 241 | 238, 161 | 204, 66 | 124, 0 |
+| Four tables | 780, 780 | 600, 600 | 468, 468 | 384, 384 | 362, 333 | 282, 253 | 312, 215 | 232, 135 |
+| Seven tables, long scope, time buckets | 704, 704 | 524, 484 | 392, 352 | 344, 276 | 282, 205 | 202, 125 | 204, 66 | 124, 0 |
+| Time buckets, updates paused (open) | 692 | 452 | 320 | 243 | 152 | 72 | 0 | 0 |
+
+**Where it goes.**
+
+- **The bucket row is the largest.** In the Graph view it is one line of
+  32 px, and 113 at 768 with the drawer open. In the viewer, whose result
+  column is 254 px wide there, it is 141: a line with one button and the
+  bucket's number, three lines of the range and the counts, and a line
+  with the other button.
+- **The tabs' bar takes 100 px in that column**, with `Fit` alone on its
+  third line.
+- **The Graph view says one sentence more** of a temporal result, above
+  the region: 25 px, and 43 at 768 with the drawer open.
+- **Several tables cost 36 px once**, where the workspace's commands then
+  take a line of their own: four tables at 1280 and 1024 wide, seven at
+  every width from 1024 up. At 768 the commands always do.
+- **A long scope costs nothing.** It is cut short in its row, and the
+  aggregation after it stays whole.
+- **The seed notice takes 41 px, and 69 at 768.** Its result came from an
+  import whose facts wrap at 1280 as well, for 22 more.
+
+**One premise of G-18 was wrong.** A result with a notice of its own never
+stands above a drawing in the Graph view. "Graph sources changed" with
+`Recompute graph`, and a query the client refuses, withdraw the result
+first. The seed notice is the one notice that comes above a drawing there.
+In the viewer it is the row of paused updates (section 8.16).
+
+**What a merge would give**, measured by restyling the page in the probe
+and not built. The changes are numbered as in Q-19.
+
+| Saved, time buckets, drawer open | 1280 by 720 | 1024 by 640 | 768 by 720 | 768 by 640 |
+| --- | --- | --- | --- | --- |
+| As built | 312 | 161 | 66 | 0 |
+| 1. `Fit` beside the tabs | 312 | 161 | 106 | 26 |
+| 2. A compact bucket row | 355 | 207 | 115 | 35 |
+| 1 and 2 | 355 | 207 | 155 | 75 |
+| 1, 2 and 3 (no import facts) | 355 | 229 | 199 | 119 |
+| 1 to 4 (nor the note on saved queries) | 355 | 229 | 227 | 147 |
+
+| The same, with the updates paused | 1280 by 720 | 1024 by 640 | 768 by 720 | 768 by 640 |
+| --- | --- | --- | --- | --- |
+| As built | 243 | 72 | 0 | 0 |
+| 1 and 2 | 286 | 118 | 26 | 0 |
+| 1, 2 and 3 | 286 | 140 | 70 | 0 |
+| 1 to 4 | 286 | 140 | 98 | 18 |
+
+The estimate of section 8.16 was wrong. `Fit` beside the tabs gives 40 px
+in the viewer's column at 768 wide, not 22. In the Graph view it gives 12.
+With all four changes 18 px are left in the worst state measured. The seed
+notice above that state would take more than those, by sum.
+
+**What was built.** Two checks, and no change of the product.
+
+- The browser row `graph_view_room_states`: four tables, three of them
+  with names as long as a name may be, all in the applied scope; then the
+  same by the hour. It holds `D-AC-117` in the Graph view and in the
+  viewer, with the drawer closed and open, at the six supported sizes. The
+  one state that does not meet it, the viewer's temporal result beside the
+  drawer at 768 by 640, is left out with its reason in the row, and joins
+  it with the merge.
+- The entry row that reaches the seed notice now also holds `D-AC-117`
+  under it, with the drawer open, at 1280 by 720 and at 768 by 640.
+
+The room helper takes a word for a strip of tables that may scroll. It
+still finds a name cut short there.
+
+**Proof.** Four planted faults, all caught: a least size of 6rem for the
+Graph view's region, one of 5rem for the viewer's, table names cut at
+24rem, and a taller seed notice. The first three pass the older
+`graph_view_room`.
+
+**Checks**, all on the built tree (runs `ws12a-*`): `make lint` for
+`types`, `frontend` and `frontend-boundary`; `make source-check
+CHECK=generated`; `make frontend-fallow-static`; the affected set of
+`check`, 30 rows; and the four rows that read the room. All pass.
+
+**Repeats.** `graph_view_room_states` and the entry row, ten of ten each
+(`ws12a-stress`).
+
+Not run: `make check` as a whole, the rows that `ci` alone holds for other
+owners, the measurement rows and the visual rows. No product file changed.
+
+**Landing.** Replayed onto `de1142cb7`. The main line had gained one
+record of the report builder's plan. The checks listed above ran again
+there, but for the repeats and the planted faults.
+
+**Found and not built.** G-22 and G-23 of section 5. The Graph view's
+bucket row and its sentence on buckets also touch the panel's left edge,
+where the bar between them is inset.
+
 ## 9. Risks
 
 | Risk | Effect | Handling |
@@ -6078,3 +6259,16 @@ there, but for the repeats and the planted faults.
   1, then stop: Land WS-11 on main: one commit, replayed onto main's tip,
   rechecked, fast-forwarded". Replayed onto `e207c46c3` and checked again
   there. Next: WS-12.
+- **2026-12-30. WS-12 measured, its row built, not landed (section
+  8.17).** On the maintainer's "Do step 1, then stop: WS-12: measure the
+  Graph view's room in the states not measured yet". Found: a saved
+  temporal result has no drawing at 768 by 640 beside the drawer, against
+  `D-AC-117`. Raised: Q-19, G-22 and G-23. New: the browser row
+  `graph_view_room_states`. No product file changed. Built in the worktree
+  `nf-graph-ws1` on `7300d7950`. Check: section 8.17, and `make
+  lint-markdown` passed in the worktree. Next: its landing, then the merge
+  of rows once Q-19 is answered.
+- **2026-12-30. WS-12's measurement landed (section 8.17).** On the
+  maintainer's "Do step 1, then stop: Land WS-12 on main: the new browser
+  test and its record, no product change". Replayed onto `de1142cb7` and
+  checked again there. Next: the merge of rows, once Q-19 is answered.

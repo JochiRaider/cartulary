@@ -23,11 +23,13 @@ import { expect, test } from "./fixtures";
 import {
   importNetworkFlowCSV,
   openClaimedNetworkAnalysis,
+  openGraphLists,
   openNetworkFlowIncident,
 } from "./support/extensions/network_flow_activity/workspace";
 import { apiBase } from "./support/runtime/configuration";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
 import { installOwnedRoute } from "./support/transport/requestInterception";
+import { expectNetworkAnalysisGraphRoom } from "./support/workbook/presentationGeometry";
 import { createViewRow } from "./support/workbook/query";
 import { revealViewBarControl } from "./support/workbook/responsiveControls";
 import {
@@ -577,6 +579,25 @@ test("With no active table the entry opens the import empty state, and a malform
   ).toEqual([]);
   expect(carrying(seen, malformed)).toEqual([]);
   await expectNoRetainedValue(page, malformed);
+
+  // The notice stands above every view until it is dismissed. In the Graph
+  // view it takes its room from the graph's region alone (Design §13.1).
+  await openGraphLists(page);
+  await page
+    .getByRole("button", { name: /^Select vertex/u })
+    .first()
+    .click();
+  await expect(
+    page.getByTestId(networkAnalysisTestId("contributor-drawer")),
+  ).toBeVisible();
+  for (const [width, height] of [
+    [1280, 720],
+    [768, 640],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    await expectNetworkAnalysisGraphRoom(page, "exploration", "open");
+  }
 });
 
 test("Return from Network Analysis restores the Indicators surface, the selected record, its query and its scroll position.", async ({

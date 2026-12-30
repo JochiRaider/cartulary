@@ -2074,6 +2074,127 @@ test("Network Analysis keeps the Graph view and the saved result viewer inside t
   await room("saved", "open");
 });
 
+test("Network Analysis keeps the Graph view and the saved result viewer inside the work area while a result has time buckets, several source tables and a scope longer than its row", async ({
+  page,
+}) => {
+  await openGraph(page, "GNDRAWSTATES", [...chain, flow(2, 0, 1, 2, 443)]);
+  const region = graphDrawingRegion(page);
+  // Three more tables, whose names are as long as a table's name may be. The
+  // strip of tabs has more than a line of them, and so has the applied scope.
+  for (const [index, letter] of ["b", "c", "d"].entries())
+    await importNetworkFlowCSV(page, {
+      displayName: `router-${letter}-`.padEnd(64, "exported-flows-"),
+      file: {
+        name: `router-${letter}.csv`,
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          `${[header, ...chain, flow(0, 10 + index, 1, 2, 443)].join("\n")}\n`,
+        ),
+      },
+    });
+  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  await openGraphQueryControls(page);
+  await page.getByLabel("Selected tables", { exact: true }).check();
+  const tables = page
+    .getByTestId(networkAnalysisTestId("graph-scope"))
+    .getByRole("checkbox");
+  await expect(tables).toHaveCount(4);
+  for (const table of await tables.all()) await table.check();
+  const apply = async () => {
+    const queried = page.waitForResponse((r) => graphRoute.test(r.url()));
+    await page
+      .getByTestId(networkAnalysisTestId("accepted-query-apply"))
+      .click();
+    expect((await queried).status()).toBe(200);
+    await expect(region).toBeVisible();
+  };
+  await apply();
+  await expect(
+    page.getByText("Query totals: 4 tables · 4 vertices · 4 edges", {
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  // The drawing alone, then beside the contributor drawer.
+  const room = async (
+    view: "exploration" | "saved",
+    sizesBesideTheDrawer: readonly (readonly [number, number])[],
+  ) => {
+    const drawer = page.getByTestId(
+      networkAnalysisTestId(
+        view === "exploration"
+          ? "contributor-drawer"
+          : "saved-graph-contributors",
+      ),
+    );
+    const hold = async (
+      sizes: readonly (readonly [number, number])[],
+      state: "open" | "closed",
+    ) => {
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        await expectNetworkAnalysisGraphRoom(page, view, state, "scrolling");
+      }
+      await page.setViewportSize(drawingSize);
+    };
+    await hold(supportedSizes, "closed");
+    const [mark] = (await settledMarks(page, 4)).vertices;
+    if (!mark) throw new Error("No vertex is drawn");
+    await pressDrawing(page, mark);
+    await expect(drawer).toBeVisible();
+    await hold(sizesBesideTheDrawer, "open");
+    await drawer
+      .getByRole("button", { name: /^Close/u })
+      .first()
+      .click();
+    await expect(drawer).toHaveCount(0);
+  };
+  const panel = page.getByTestId(networkAnalysisTestId("saved-graphs"));
+  const save = async (name: string) => {
+    await page
+      .getByTestId(networkAnalysisTestId("graph-surface-saved"))
+      .click();
+    await panel
+      .getByTestId(networkAnalysisTestId("saved-graph-create"))
+      .click();
+    await page
+      .getByTestId(networkAnalysisTestId("saved-graph-name"))
+      .fill(name);
+    const read = page.waitForResponse((r) => savedResultRoute.test(r.url()));
+    await page.getByRole("button", { name: "Save graph" }).click();
+    expect((await read).status()).toBe(200);
+    await expect(panel.getByText("Graph built.", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(region).toBeVisible();
+  };
+  await room("exploration", supportedSizes);
+  await save("Four tables");
+  await room("saved", supportedSizes);
+
+  // The same scope by the hour, whose bucket navigation stands above the
+  // drawing in both views.
+  await page
+    .getByTestId(networkAnalysisTestId("graph-surface-explore"))
+    .click();
+  await openGraphQueryControls(page);
+  await page.getByLabel("Time buckets", { exact: true }).check();
+  await page.getByLabel("Flow starts at or after").fill("2026-07-10T00:00:00Z");
+  await page.getByLabel("Flow starts before").fill("2026-07-10T03:00:00Z");
+  await apply();
+  const bucket = page.getByText("Bucket 1 of 3", { exact: true });
+  await expect(bucket).toBeVisible();
+  await room("exploration", supportedSizes);
+  await save("Four tables by hour");
+  await expect(bucket).toBeVisible();
+  // The smallest window is left out beside the drawer: the rows above a saved
+  // temporal drawing leave it no block size there, which D-AC-117 forbids.
+  await room(
+    "saved",
+    supportedSizes.filter(([width, height]) => width > 768 || height > 640),
+  );
+});
+
 test("Network Analysis keeps a saved graph's drawing inside the work area, with its recovery command whole, while the updates of its build are paused", async ({
   page,
 }) => {
