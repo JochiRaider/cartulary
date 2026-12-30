@@ -18,6 +18,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/platform/recoverystate"
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
@@ -85,13 +86,12 @@ func TestRecoveryEvidenceInventoryClosure_Integration(t *testing.T) {
 		state, digest string
 		deleted       bool
 	}{{evidenceRecordID, availableAttachedID, "available", digestA, false}, {deletedEvidenceID, quarantinedAttachedID, "quarantined", digestC, true}} {
-		if _, err := harness.Pool.Exec(ctx, `WITH record AS (INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id,created_at,updated_at) VALUES($1,$2,'evidence',$3,$3,$4,$4)) INSERT INTO evidence(record_id,incident_id,title,lifecycle_state,received_at,blob_hash,upload_state,object_blob_id,created_at,updated_at) VALUES($1,$2,'Retained recovery Evidence',$5,$4,$6,$5,$7,$4,$4)`, item.record, incidentID, actorID, fixedAt, item.state, item.digest, item.blob); err != nil {
+		envelopetest.InsertEnvelope(t, harness.Pool, envelopetest.Envelope{RecordID: item.record, IncidentID: incidentID, RecordType: "evidence", CreatedBy: actorID, CreatedAt: fixedAt})
+		if _, err := harness.Pool.Exec(ctx, `INSERT INTO evidence(record_id,incident_id,title,lifecycle_state,received_at,blob_hash,upload_state,object_blob_id,created_at,updated_at) VALUES($1,$2,'Retained recovery Evidence',$4,$3,$5,$4,$6,$3,$3)`, item.record, incidentID, fixedAt, item.state, item.digest, item.blob); err != nil {
 			t.Fatal(err)
 		}
 		if item.deleted {
-			if _, err := harness.Pool.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, item.record, fixedAt, actorID); err != nil {
-				t.Fatal(err)
-			}
+			envelopetest.SoftDeleteRecord(t, harness.Pool, envelopetest.Tombstone{RecordID: item.record, DeletedBy: actorID, At: fixedAt})
 		}
 	}
 

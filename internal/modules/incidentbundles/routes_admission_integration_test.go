@@ -26,6 +26,7 @@ import (
 	timelineroutetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/routetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -820,14 +821,7 @@ SELECT cs.change_set_id::text
 	})
 	step("job expiry keeps the incident and its outputs", func(t *testing.T) {
 		// Job retention is independent of the committed incident and its durable outputs.
-		if _, err := targetHarness.DB.Exec(`
-UPDATE jobs SET submitted_at = now() - interval '8 days',
-       started_at = now() - interval '8 days', finished_at = now() - interval '8 days',
-       updated_at = now() - interval '8 days', retained_until = now() - interval '1 second'
- WHERE job_id = $1
-`, importJob["job_id"]); err != nil {
-			t.Fatal(err)
-		}
+		jobtest.ExpireJobFinishedAgo(t, targetHarness.DB, uuid.MustParse(importJob["job_id"].(string)), 8*24*time.Hour)
 		expired := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, targetHarness.Server.HTTP.URL+"/api/v1/jobs/"+importJob["job_id"].(string), nil, httptestx.WithCookies(targetAdmin.Session))
 		httptestx.RequireErrorEnvelope(t, expired, http.StatusNotFound, "job_not_found")
 		retainedStartup := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, targetHarness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID+"/workbook-startup", nil, httptestx.WithCookies(targetAdmin.Session))

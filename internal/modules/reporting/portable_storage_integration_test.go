@@ -10,6 +10,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/artifactport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -31,12 +32,14 @@ func TestPortableArtifactStreamRetention_Integration(t *testing.T) {
 	}{
 		{`INSERT INTO users(id,email,display_name,password_hash) VALUES($1,'stream@example.test','Stream fixture','unused')`, []any{actor}},
 		{`INSERT INTO incidents(id,incident_key,incident_key_canonical,title,status,created_by_user_id,updated_by_user_id) VALUES($1,'STREAM','stream','Stream fixture','active',$2,$2)`, []any{incident, actor}},
-		{`INSERT INTO jobs(job_id,scope_kind,status,cancelable,submitted_by_user_id,submitted_at,updated_at,progress_completed,handler_name,job_kind,progress_unit_id) VALUES($1,'deployment','queued',true,$2,now(),now(),0,'stream','stream','cartulary.stream.progress.v1')`, []any{operation, actor}},
 	} {
 		if _, err := pool.Exec(ctx, seed.sql, seed.args...); err != nil {
 			t.Fatal(err)
 		}
 	}
+	jobtest.InsertQueuedJob(t, pool, jobtest.Job{
+		JobID: operation, SubmittedBy: actor, HandlerName: "stream", JobKind: "stream", ProgressUnitID: "cartulary.stream.progress.v1",
+	})
 	const size = int64(65<<20 + 17)
 	digest := sha256.New()
 	if _, err := io.CopyBuffer(digest, &portablePatternReader{remaining: size}, make([]byte, 8192)); err != nil {

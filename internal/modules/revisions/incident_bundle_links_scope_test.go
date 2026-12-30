@@ -10,17 +10,17 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
 func seedRevisionsReferenceHost(t testing.TB, h revisionsPortabilityHarness, recordID, incidentID uuid.UUID) {
 	t.Helper()
-	if _, err := h.db.Exec(t.Context(), `INSERT INTO records
-(record_id,incident_id,record_type,created_by_user_id,created_at,updated_by_user_id,updated_at,row_version)
-VALUES($1,$2,'host',$3,$4,$3,$4,1)`, recordID, incidentID, h.actor.ID, h.createdAt); err != nil {
-		t.Fatal(err)
-	}
+	envelopetest.InsertEnvelope(t, h.db, envelopetest.Envelope{
+		RecordID: recordID, IncidentID: incidentID, RecordType: "host", CreatedBy: h.actor.ID,
+		CreatedAt: h.createdAt,
+	})
 	if _, err := h.db.Exec(t.Context(), `INSERT INTO hosts
 (record_id,incident_id,display_name,host_state,row_version,created_at,updated_at,created_by_user_id,updated_by_user_id)
 VALUES($1,$2,'Reference host','canonical',1,$3,$3,$4,$4)`, recordID, incidentID, h.createdAt, h.actor.ID); err != nil {

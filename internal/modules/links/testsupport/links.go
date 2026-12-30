@@ -1,4 +1,4 @@
-// Package testsupport seeds and asserts record links and tags in tests.
+// Package testsupport writes, breaks and asserts record links and tags in tests.
 package testsupport
 
 import (
@@ -57,48 +57,6 @@ func RequireActiveLink(
 
 func sameConfidence(left, right *int) bool {
 	return left == nil && right == nil || left != nil && right != nil && *left == *right
-}
-
-func SeedRecordLink(
-	t testing.TB,
-	db any,
-	incidentID uuid.UUID,
-	actorUserID uuid.UUID,
-	recordLinkID uuid.UUID,
-	srcRecordID uuid.UUID,
-	dstRecordID uuid.UUID,
-	linkType string,
-	provenance string,
-	confidence *int,
-) {
-	t.Helper()
-	if _, err := execDB(db, sqlshape.Command(`
-INSERT INTO record_links (
-    record_link_id, incident_id, src_record_id, dst_record_id, link_type,
-    provenance, confidence, owner_user_id, created_by_user_id, decided_at, created_at
-)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, now(), now())
-`), recordLinkID, incidentID, srcRecordID, dstRecordID, linkType, provenance, confidence, actorUserID); err != nil {
-		t.Fatalf("seed record link: %v", err)
-	}
-}
-
-func SeedRecordTag(
-	t testing.TB,
-	db any,
-	incidentID uuid.UUID,
-	actorUserID uuid.UUID,
-	recordTagID uuid.UUID,
-	recordID uuid.UUID,
-	tagName string,
-) {
-	t.Helper()
-	if _, err := execDB(db, sqlshape.Command(`
-INSERT INTO record_tags (record_tag_id, incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id)
-VALUES ($1, $2, $3, $4, $5, $6)
-`), recordTagID, incidentID, recordID, tagName, tagName, actorUserID); err != nil {
-		t.Fatalf("seed record tag: %v", err)
-	}
 }
 
 func LookupActiveLink(
@@ -165,16 +123,5 @@ func queryRowDB(db any, query sqlshape.Fragment, args ...any) rowScanner {
 		return typed.QueryRowContext(context.Background(), sqlshape.Text(query), args...)
 	default:
 		panic(fmt.Sprintf("unsupported Links test database %T", db))
-	}
-}
-
-func execDB(db any, query sqlshape.Statement, args ...any) (any, error) {
-	switch typed := db.(type) {
-	case dbport.DB:
-		return typed.Exec(context.Background(), sqlshape.CommandText(query), args...)
-	case *sql.DB:
-		return typed.ExecContext(context.Background(), sqlshape.CommandText(query), args...)
-	default:
-		return nil, fmt.Errorf("unsupported Links test database %T", db)
 	}
 }

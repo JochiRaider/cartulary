@@ -10,6 +10,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	indicatortest "github.com/JochiRaider/cartulary/internal/modules/indicators/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/rowtest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/asserttest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
@@ -154,9 +155,7 @@ func TestIndicatorsRoute_Integration(t *testing.T) {
 	if cells["indicator.observation_count"].(map[string]any)["value"] != float64(2) || cells["indicator.lifecycle_summary"].(map[string]any)["value"] != "active" {
 		t.Fatalf("indicator projection readback mismatch: %#v", cells)
 	}
-	if _, err := harness.DB.ExecContext(context.Background(), `DELETE FROM indicator_grid_projection WHERE incident_id = $1`, incidentID); err != nil {
-		t.Fatalf("clear indicator projections: %v", err)
-	}
+	rowtest.DeleteIndicatorRows(t, harness.DB, incidentID)
 	if err := harness.Projections.RebuildIncident(context.Background(), incidentID); err != nil {
 		t.Fatalf("rebuild indicator projections: %v", err)
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -135,11 +136,7 @@ func TestRevisionsIncidentBundleInvariantAttribution(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				for _, table := range []string{"records", "hosts"} {
-					if _, err := tx.Exec(t.Context(), "UPDATE "+table+" SET row_version=$2::bigint WHERE record_id=$1", h.recordID, version); err != nil {
-						t.Fatal(err)
-					}
-				}
+				envelopetest.SetRowVersion(t, tx, h.recordID, version)
 				captures := 0
 				for _, owner := range mustRevisionProviderContributions(t) {
 					for _, record := range owner.Records {
@@ -211,15 +208,7 @@ func TestRevisionsIncidentBundleInvariantAttribution(t *testing.T) {
 	} {
 		t.Run("nonterminal_"+member.name+"_is_complete", func(t *testing.T) {
 			h := newRevisionsPortabilityHarness(t, "nonterminal-"+member.name)
-			ctx := context.Background()
-			for _, query := range []string{
-				`UPDATE records SET row_version = 2 WHERE record_id = $1`,
-				`UPDATE hosts SET row_version = 2 WHERE record_id = $1`,
-			} {
-				if _, err := h.db.Exec(ctx, query, h.recordID); err != nil {
-					t.Fatalf("advance current fixture version: %v", err)
-				}
-			}
+			envelopetest.SetRowVersion(t, h.db, h.recordID, 2)
 			current := clonePortableRow(t, h.snapshot)
 			current["record"].(map[string]any)["row_version"] = json.Number("2")
 			current["source"].(map[string]any)["row_version"] = json.Number("2")
@@ -486,9 +475,7 @@ func TestRevisionsIncidentBundleInvariantAttribution(t *testing.T) {
 					if chain {
 						version = 2
 					}
-					if _, err := h.db.Exec(t.Context(), `UPDATE records SET row_version=$2 WHERE record_id=$1`, h.recordID, version); err != nil {
-						t.Fatal(err)
-					}
+					envelopetest.SetRowVersion(t, h.db, h.recordID, int64(version))
 					if _, err := h.db.Exec(t.Context(), `UPDATE hosts SET display_name=$2,row_version=$3 WHERE record_id=$1`, h.recordID, currentText, version); err != nil {
 						t.Fatal(err)
 					}
@@ -957,14 +944,10 @@ func newRevisionsPortabilityHarness(t testing.TB, suffix string) revisionsPortab
 	)
 	recordID := uuid.New()
 	createdAt := time.Date(2026, time.August, 1, 12, 0, 0, 123456000, time.UTC)
-	if _, err := store.DB.Exec(context.Background(), `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id, created_at,
-    updated_by_user_id, updated_at, row_version
-) VALUES ($1, $2, 'host', $3, $4, $3, $4, 1)
-`, recordID, incident.ID, actor.ID, createdAt); err != nil {
-		t.Fatalf("seed portable record envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, store.DB, envelopetest.Envelope{
+		RecordID: recordID, IncidentID: incident.ID, RecordType: "host", CreatedBy: actor.ID,
+		CreatedAt: createdAt,
+	})
 	if _, err := store.DB.Exec(context.Background(), `
 INSERT INTO hosts (
     record_id, incident_id, display_name, hostname, host_state,

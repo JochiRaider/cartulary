@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	projectiontest "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -1081,7 +1082,7 @@ func seedDecisionRecord(t testing.TB, harness *appsupport.ServerHarness, inciden
 INSERT INTO decisions (record_id, incident_id, summary, status, decision_type, decided_at, owner_user_id, rationale)
 VALUES ($1, $2, $3, 'approved', 'containment', '2026-04-24T12:00:00Z', $4, 'Contain the incident while preserving evidence')
 `, recordID, incidentID, summary, actorID)
-	seedDecisionProjection(t, harness, recordID)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.decisions.v1", recordID)
 	return recordID
 }
 
@@ -1093,7 +1094,7 @@ func seedTaskRecord(t testing.TB, harness *appsupport.ServerHarness, incidentID 
 INSERT INTO task_requests (record_id, incident_id, title, status, priority, task_kind, owner_user_id, updated_at)
 VALUES ($1, $2, $3, 'open', 'high', 'collection', $4, '2026-04-24T11:00:00Z')
 `, recordID, incidentID, title, actorID)
-	seedTaskRequestProjection(t, harness, recordID)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.task_requests.v1", recordID)
 	return recordID
 }
 
@@ -1105,12 +1106,7 @@ func seedEvidenceRecord(t testing.TB, harness *appsupport.ServerHarness, inciden
 INSERT INTO evidence (record_id, incident_id, title, lifecycle_state, upload_state, requested_at)
 VALUES ($1, $2, $3, 'received', 'pending', '2026-04-24T10:00:00Z')
 `, recordID, incidentID, title)
-	// Like the Task and Decision seeds, write the projection row that every
-	// production source write maintains; REQ-01-333a labels read it.
-	execSeed(t, harness, `
-INSERT INTO evidence_grid_projection (record_id, incident_id, row_version, title, lifecycle_state, requested_at, upload_state, edited_at)
-VALUES ($1, $2, 1, $3, 'received', '2026-04-24T10:00:00Z', 'pending', '2026-04-24T10:00:00Z')
-`, recordID, incidentID, title)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.evidence.v1", recordID)
 	return recordID
 }
 

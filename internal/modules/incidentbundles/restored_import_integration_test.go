@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -80,16 +81,12 @@ func TestRestoredImportsWithoutTheirUploads_Integration(t *testing.T) {
 	if _, claimed, err := manager.Claim(t.Context(), uuid.MustParse(running.JobID)); err != nil || !claimed {
 		t.Fatal("claim the running import", claimed, err)
 	}
-	if _, err := first.DB.Exec(`UPDATE jobs SET handler_lease_expires_at = now() - interval '1 minute' WHERE job_id = $1 AND status = 'running'`, running.JobID); err != nil {
-		t.Fatal(err)
-	}
+	jobtest.EndLease(t, first.DB, uuid.MustParse(running.JobID))
 	// The running import is on its last attempt, as a backup can hold it.
 	// Recovery's restore transaction releases its copied attempt without
 	// consuming that attempt (Core 01 §3.3.9.3), so it still reaches stage (2)
 	// instead of exhausting its attempts.
-	if _, err := first.DB.Exec(`UPDATE jobs SET handler_failure_count = $2 WHERE job_id = $1`, running.JobID, jobs.DefaultHandlerMaxAttempts-1); err != nil {
-		t.Fatal(err)
-	}
+	jobtest.SetFailureCount(t, first.DB, uuid.MustParse(running.JobID), jobs.DefaultHandlerMaxAttempts-1)
 	restoreTx, err := first.Pool.BeginTx(t.Context(), pgx.TxOptions{})
 	if err != nil {
 		t.Fatal(err)

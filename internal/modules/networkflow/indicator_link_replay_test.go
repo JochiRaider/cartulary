@@ -15,9 +15,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/receipttest"
 	"github.com/JochiRaider/cartulary/internal/modules/crossownertransaction"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	incidentstoretest "github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/storetest"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
@@ -112,7 +114,7 @@ func AssertIndicatorLinkReplayAdmission(t *testing.T, store *store, incidentID, 
 					case "closure":
 						exec("UPDATE incidents SET status='closed',closed_at=now() WHERE id=$1", incidentID)
 					case "target":
-						exec("UPDATE records SET deleted_at=updated_at,deleted_by_user_id=$2 WHERE record_id=$1", target, actorID)
+						envelopetest.SoftDeleteRecord(t, store.pool, envelopetest.Tombstone{RecordID: target, DeletedBy: actorID, AtLastUpdate: true})
 					case "source":
 						exec("UPDATE network_flow_tables SET table_status='soft_deleted',updated_at=GREATEST(updated_at,now()),deleted_at=GREATEST(updated_at,now()) WHERE incident_id=$1 AND network_flow_table_id=$2", incidentID, request.Selector.TableID)
 					}
@@ -130,17 +132,17 @@ func AssertIndicatorLinkReplayAdmission(t *testing.T, store *store, incidentID, 
 						case "closure":
 							exec("UPDATE incidents SET status='active',closed_at=NULL WHERE id=$1", incidentID)
 						case "target":
-							exec("UPDATE records SET deleted_at=NULL,deleted_by_user_id=NULL WHERE record_id=$1", target)
+							envelopetest.RestoreRecord(t, store.pool, target)
 						case "source":
 							exec("UPDATE network_flow_tables SET table_status='active',deleted_at=NULL WHERE incident_id=$1 AND network_flow_table_id=$2", incidentID, request.Selector.TableID)
 						}
 					}
 					if tc.malformed {
-						exec("UPDATE route_idempotency SET response_json=$3 WHERE actor_user_id=$1 AND client_txn_id=$2", actorID, request.ClientTxnID, original.ResponseJSON)
+						receipttest.SetResponse(t, store.pool, receipttest.Key{ClientTxnID: request.ClientTxnID, ActorID: actorID}, original.ResponseJSON)
 					}
 				}()
 				if tc.malformed {
-					exec("UPDATE route_idempotency SET response_json='{}' WHERE actor_user_id=$1 AND client_txn_id=$2", actorID, request.ClientTxnID)
+					receipttest.SetResponse(t, store.pool, receipttest.Key{ClientTxnID: request.ClientTxnID, ActorID: actorID}, []byte("{}"))
 				}
 				before := snapshot()
 				checker := &linkReplayAdmissionProbe{incidentAdmissionChecker: admission.NewChecker(store.pool)}

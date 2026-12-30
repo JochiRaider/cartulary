@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 )
 
@@ -26,6 +27,14 @@ func requireNonRowCurrentness(t testing.TB, db *sql.DB, incidentID, sourceID, ta
 			fields := strings.Join(slices.Sorted(maps.Keys(values)), ",")
 			set := func(payload []byte) {
 				t.Helper()
+				switch table {
+				case "record_links":
+					linktest.OverwriteLink(t, db, targetID, payload)
+					return
+				case "record_tags":
+					linktest.OverwriteTag(t, db, targetID, payload)
+					return
+				}
 				if _, err := db.Exec(`UPDATE `+table+` SET (`+fields+`)=(SELECT `+fields+` FROM jsonb_populate_record(NULL::`+table+`,$2::jsonb)) WHERE `+key+`=$1`, targetID, payload); err != nil {
 					t.Fatal(err)
 				}

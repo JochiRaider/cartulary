@@ -173,6 +173,15 @@
       "rationale": "Approved generated-contract test facade; does not start services."
     },
     {
+      "path": "internal/platform/jobs/testsupport",
+      "owner": "platform_jobs",
+      "posture": "platform_facade",
+      "runtime_scan": "excluded",
+      "support_scan": "included",
+      "service_starting": false,
+      "rationale": "Jobs-owned fixture rows and states that no job manager transition writes, for the tests of every owner; no runner and no service-starting surface."
+    },
+    {
       "path": "internal/platform/telemetry/testsupport",
       "owner": "platform_telemetry",
       "posture": "platform_facade",

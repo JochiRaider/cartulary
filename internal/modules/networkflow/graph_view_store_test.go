@@ -13,6 +13,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/graphprojection/postgresresult"
 	. "github.com/JochiRaider/cartulary/internal/modules/networkflow"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
 )
 
@@ -86,19 +87,11 @@ func TestNetworkFlowGraphViewPublicationRejectsStaleGenerationAndAllowsRename_In
 	jobID := uuid.New()
 	declaration := graphViewDeclarationFixture(graphViewID, incidentID, actor.ID, now)
 	declaration.LatestJobID = &jobID
-	if _, err := harness.DB.Exec(ctx, `
-INSERT INTO jobs (
-    job_id, scope_kind, incident_id, status, cancelable, submitted_by_user_id,
-    submitted_at, updated_at, progress_completed, auth_policy, handler_name,
-    job_kind, progress_unit_id
-) VALUES (
-    $1, 'incident', $2, 'queued', true, $3, $4, $4, 0,
-    'incident_membership', $5, $6,
-    'network_flow_activity.graph_view_materialize.projection_result.v1'
-)
-`, jobID, incidentID, actor.ID, now, GraphViewWorkerKind, GraphViewMaterializationJobKind); err != nil {
-		t.Fatalf("seed graph materialization job: %v", err)
-	}
+	jobtest.InsertQueuedJob(t, harness.DB, jobtest.Job{
+		JobID: jobID, IncidentID: incidentID, SubmittedBy: actor.ID, SubmittedAt: now,
+		HandlerName: GraphViewWorkerKind, JobKind: GraphViewMaterializationJobKind,
+		ProgressUnitID: "network_flow_activity.graph_view_materialize.projection_result.v1",
+	})
 	result := graphResultForReportingSource(t, graphViewID, now)
 	selected := GraphViewSelectedResultBinding{
 		ProjectionResultID: result.Binding.ProjectionResultID, SourceSnapshotID: result.Binding.SourceSnapshotID,

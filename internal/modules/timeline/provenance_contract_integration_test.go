@@ -17,6 +17,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/internal/provenancevalue"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
@@ -45,9 +46,7 @@ func TestTimelineProvenanceWriter_Integration(t *testing.T) {
 	}
 	seed := func(t testing.TB, tx pgx.Tx, scope uuid.UUID, kind string, event bool) {
 		t.Helper()
-		if _, err := tx.Exec(ctx, `INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES($1,$2,$3,$4,$4)`, record, scope, kind, actor); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: record, IncidentID: scope, RecordType: kind, CreatedBy: actor})
 		if event {
 			if _, err := tx.Exec(ctx, `INSERT INTO timeline_events(record_id,incident_id,capture_state,created_by_user_id,updated_by_user_id) VALUES($1,$2,'rough',$3,$3)`, record, scope, actor); err != nil {
 				t.Fatal(err)

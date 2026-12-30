@@ -14,12 +14,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/entitymergeassembly"
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
+	assessmenttest "github.com/JochiRaider/cartulary/internal/modules/assessments/testsupport"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
 	entitymerge "github.com/JochiRaider/cartulary/internal/modules/entities/merge"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/admissiontest"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	workbookstartuppostgres "github.com/JochiRaider/cartulary/internal/modules/workbook/startup/postgres"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -322,40 +324,23 @@ VALUES ($1, $2, $3, $4, 'canonical', $5, $5)
 func seedComposedMergeAssessment(t testing.TB, db dbport.DB, incidentID uuid.UUID, actorID uuid.UUID, assessmentID uuid.UUID, subjectID uuid.UUID) {
 	t.Helper()
 	seedComposedMergeRecord(t, db, incidentID, actorID, assessmentID, "assessment")
-	if _, err := db.Exec(context.Background(), `
-INSERT INTO assessments (record_id, incident_id, subject_record_id, subject_type, assessment_state, rationale, assessor_user_id)
-VALUES ($1, $2, $3, 'host', 'confirmed', 'Seeded merge protected set assessment.', $4)
-`, assessmentID, incidentID, subjectID, actorID); err != nil {
-		t.Fatalf("seed merge protected-set assessment: %v", err)
-	}
+	assessmenttest.InsertAssessment(t, db, assessmenttest.Assessment{
+		RecordID: assessmentID, IncidentID: incidentID, SubjectID: subjectID, SubjectType: "host",
+		State: "confirmed", Rationale: "Seeded merge protected set assessment.", AssessedBy: actorID,
+	})
 }
 
 // softDeleteComposedMergeAssessment marks a seeded assessment and its record
 // envelope deleted, and moves its judgment instant one second later.
 func softDeleteComposedMergeAssessment(t testing.TB, db dbport.DB, actorID uuid.UUID, assessmentID uuid.UUID) {
 	t.Helper()
-	if _, err := db.Exec(context.Background(), `
-UPDATE assessments
-   SET deleted_at = now(), deleted_by_user_id = $2, assessed_at = assessed_at + interval '1 second'
- WHERE record_id = $1
-`, assessmentID, actorID); err != nil {
-		t.Fatalf("soft-delete merge protected-set assessment: %v", err)
-	}
-	if _, err := db.Exec(context.Background(), `
-UPDATE records SET deleted_at = now(), deleted_by_user_id = $2 WHERE record_id = $1
-`, assessmentID, actorID); err != nil {
-		t.Fatalf("soft-delete merge protected-set record: %v", err)
-	}
+	assessmenttest.DeleteAssessmentSource(t, db, assessmentID, actorID)
+	envelopetest.SoftDeleteRecord(t, db, envelopetest.Tombstone{RecordID: assessmentID, DeletedBy: actorID})
 }
 
 func seedComposedMergeRecord(t testing.TB, db dbport.DB, incidentID uuid.UUID, actorID uuid.UUID, recordID uuid.UUID, recordType string) {
 	t.Helper()
-	if _, err := db.Exec(context.Background(), `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, $3, $4, $4)
-`, recordID, incidentID, recordType, actorID); err != nil {
-		t.Fatalf("seed merge protected-set record: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{RecordID: recordID, IncidentID: incidentID, RecordType: recordType, CreatedBy: actorID})
 }
 
 // composedRecordEffects is Revisions' record bookkeeping with the scope read

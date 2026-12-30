@@ -18,6 +18,7 @@ import (
 	reportingjson "github.com/JochiRaider/cartulary/internal/modules/reporting/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/extensionstore"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -151,8 +152,8 @@ func assertNativeReleaseReadiness(t *testing.T, harness *appsupport.ServerHarnes
 		})
 	}
 	t.Run("independent Jobs outcome", func(t *testing.T) {
-		exec(`UPDATE jobs SET result_summary_json=jsonb_set(result_summary_json,'{resource_refs,0,id}','"69000000-0000-4000-8000-000000000999"') WHERE job_id=$1`, jobID)
-		defer exec(`UPDATE jobs SET result_summary_json=$2 WHERE job_id=$1`, jobID, summary)
+		jobtest.SetResultResourceID(t, harness.DB, jobID, "69000000-0000-4000-8000-000000000999")
+		defer jobtest.SetResultSummary(t, harness.DB, jobID, summary)
 		if ready() == nil {
 			t.Fatal("recovery accepted another Job result")
 		}
@@ -163,7 +164,7 @@ func assertNativeReleaseReadiness(t *testing.T, harness *appsupport.ServerHarnes
 	if err := ready(); err != nil {
 		t.Fatal("restored native releases rejected", err)
 	}
-	compactNativeReleaseTestJob(t, harness, jobID)
+	jobtest.CompactJob(t, harness.DB, jobID)
 	if err := ready(); err != nil {
 		t.Fatal("public response expiry invalidated native release", err)
 	}
@@ -266,7 +267,7 @@ func assertFailedReleaseReadiness(t *testing.T, harness *appsupport.ServerHarnes
 	if err := reporting.ValidateRetainedReleases(ctx, harness.Jobs, harness.Pool, references); err != nil {
 		t.Fatal("retained failure rejected", err)
 	}
-	compactNativeReleaseTestJob(t, harness, jobID)
+	jobtest.CompactJob(t, harness.DB, jobID)
 	if err := reporting.ValidateRetainedReleases(ctx, harness.Jobs, harness.Pool, references); err != nil {
 		t.Fatal("expired failure history rejected", err)
 	}
@@ -346,15 +347,6 @@ func assertRetainedFailureIntegrity(t *testing.T, harness *appsupport.ServerHarn
 	}
 	if err := ready(); err != nil {
 		t.Fatal("restored failure diagnostics rejected", err)
-	}
-}
-
-func compactNativeReleaseTestJob(t *testing.T, harness *appsupport.ServerHarness, jobID uuid.UUID) {
-	t.Helper()
-	// Model a legitimate compacted Jobs tombstone; this does not exercise the
-	// Jobs expiry scheduler or change application clocks.
-	if _, err := harness.DB.Exec(`UPDATE jobs SET retained_until=finished_at,expired_at=now(),handler_payload_json=NULL,handler_attempt_id=NULL,handler_lease_expires_at=NULL,handler_failure_count=0,handler_next_attempt_at=NULL,handler_last_attempted_at=NULL,handler_last_error=NULL,result_summary_json=NULL,error_summary_json=NULL,message=NULL,extension_idempotency_identity=NULL,extension_idempotency_route_key=NULL,extension_idempotency_scope_key=NULL,extension_normalized_request_sha256=NULL WHERE job_id=$1`, jobID); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -439,7 +431,7 @@ func assertUnfinishedReleaseReadiness(t *testing.T, harness *appsupport.ServerHa
 				t.Fatal("unprepared cancellation retained a release", outcomes, err)
 			}
 			assertRetainedFailureIntegrity(t, harness, id, ready)
-			compactNativeReleaseTestJob(t, harness, id)
+			jobtest.CompactJob(t, harness.DB, id)
 
 		}
 		if err := ready(); err != nil {

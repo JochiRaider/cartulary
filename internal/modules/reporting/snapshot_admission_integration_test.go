@@ -10,6 +10,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -191,9 +192,7 @@ func TestSnapshotCurrentExecutionAuthority_Integration(t *testing.T) {
 					if err := barrier.Rollback(ctx); err != nil {
 						t.Fatal(err)
 					}
-					if _, err := harness.Pool.Exec(ctx, `UPDATE jobs SET handler_next_attempt_at=clock_timestamp()+interval '1 hour' WHERE job_id=$1`, id); err != nil {
-						t.Fatal(err)
-					}
+					jobtest.DeferJobs(t, harness.Pool, time.Now().Add(time.Hour), uuid.MustParse(id))
 					harness = runtime.CaptureRestoreServer(t, harness, appsupport.ServerOptions{Prefix: "snapshot-authority-restored", TestRouteMode: appserver.TestRouteModeDisabled})
 					defer harness.Server.Close()
 				}
@@ -220,9 +219,7 @@ func TestSnapshotCurrentExecutionAuthority_Integration(t *testing.T) {
 					if err := tx.QueryRow(ctx, `SELECT count(*) FROM reporting_job_payloads WHERE job_id=$1 AND request_json IS NOT NULL`, id).Scan(&captures); err != nil || captures != 0 {
 						t.Fatalf("restored deferred snapshot already captured: count=%d err=%v", captures, err)
 					}
-					if _, err := tx.Exec(ctx, `UPDATE jobs SET handler_next_attempt_at=NULL WHERE job_id=$1`, id); err != nil {
-						t.Fatal(err)
-					}
+					jobtest.ReleaseDeferredJobs(t, tx, uuid.MustParse(id))
 				}
 				if err := tx.Commit(ctx); err != nil {
 					t.Fatal(err)

@@ -18,8 +18,11 @@ import (
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/blobfixture"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	projectiontest "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
 	envelopetest "github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/eventtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/contracttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -262,7 +265,7 @@ func TestRollbackSelectorUnion_Unit(t *testing.T) {
 	t.Run("successful whole row restore and idempotency", func(t *testing.T) {
 		rowRestoreRecordID := uuid.New()
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, rowRestoreRecordID, "Row restore seed", "row-restore-host", "", "")
-		seedHostProjection(t, harness.DB, incidentID, rowRestoreRecordID)
+		projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", rowRestoreRecordID)
 		rowRestoreChangeSetID := mustUUID(t, "77777777-0000-4000-8000-000000000541")
 		seedRollbackHostPatch(t, harness.DB, incidentID, rowRestoreRecordID, actorID, rowRestoreChangeSetID, clockBase.Add(11*time.Minute), "row restore before", "row restore snapshot")
 		updatedAt := clockBase.Add(12*time.Minute + 0*time.Second)
@@ -275,7 +278,7 @@ UPDATE hosts
        updated_by_user_id = $2
  WHERE record_id = $1
 `, rowRestoreRecordID, actorID, clockBase.Add(12*time.Minute))
-		seedHostProjection(t, harness.DB, incidentID, rowRestoreRecordID)
+		projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", rowRestoreRecordID)
 		linkID := seedRecordLinkForRowRestore(t, harness.DB, incidentID, rowRestoreRecordID, actorID)
 		tagID := seedRecordTag(t, harness.DB, incidentID, rowRestoreRecordID, actorID)
 		beforeLinks := countRows(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE record_link_id = $1 AND deleted_at IS NULL`, linkID)
@@ -405,7 +408,7 @@ VALUES ($1, $2, 'Party Rollback Blocker', 'person', 'party-rollback-old@example.
 	t.Run("whole change set rollback fails all or nothing", func(t *testing.T) {
 		unsupportedRecordID := uuid.New()
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, unsupportedRecordID, "Unsupported after", "unsupported-after", "", "")
-		seedHostProjection(t, harness.DB, incidentID, unsupportedRecordID)
+		projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", unsupportedRecordID)
 		unsupportedChangeSetID := mustUUID(t, "77777777-0000-4000-8000-000000000535")
 		seedRollbackHostAndTagChangeSet(t, harness.DB, incidentID, actorID, unsupportedChangeSetID, unsupportedRecordID)
 		beforeCounts := StateCounts(t, harness.DB, unsupportedRecordID)
@@ -664,8 +667,11 @@ SELECT COUNT(*)
 				id, changed := uuid.New(), uuid.New()
 				const utc, local = "2026-01-01T12:00:00Z", "2026-01-01T07:00:00-05:00"
 				envelopetest.SeedRecordEnvelope(t, harness.DB, incidentID, actorID, id, "timeline_event")
-				mustExec(t, harness.DB, `INSERT INTO timeline_events (record_id,incident_id,created_by_user_id,updated_by_user_id,row_version,capture_state,activity_utc_text,activity_local_text,activity_synopsis_text,activity_time_pair_state)
-VALUES ($1,$2,$3,$3,2,'enriched',$4,$5,'after generated date edit','paired_user_preserved')`, id, incidentID, actorID, utc, local)
+				eventtest.InsertEvent(t, harness.DB, eventtest.Event{
+					RecordID: id, IncidentID: incidentID, Synopsis: "after generated date edit", ActivityUTC: utc,
+					ActivityLocal: local, PairState: "paired_user_preserved", CaptureState: "enriched", RowVersion: 2,
+					CreatedBy: actorID,
+				})
 				advanceRecordFixture(t, harness.DB, id, 2)
 				before := canonicalRowSnapshot(id, incidentID, actorID, "timeline_event", "cartulary.revisions.snapshot.timeline_event.v1", 1, map[string]any{
 					"capture_state": "rough", "activity_synopsis_text": "before generated date edit", "activity_utc_text": utc, "activity_local_text": local,
@@ -846,7 +852,8 @@ SELECT COUNT(*)
 			}},
 			{name: "record link patch with drifted link", reason: "stale_target", seed: func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID) {
 				src, changeSetID, linkID := linkPatch(t, incidentID)
-				mustExec(t, harness.DB, `UPDATE record_links SET owner_user_id = created_by_user_id WHERE record_link_id = $1`, linkID)
+				creatorID := mustUUID(t, stringScalar(t, harness.DB, `SELECT created_by_user_id::text FROM record_links WHERE record_link_id = $1`, linkID))
+				linktest.SetLinkOwner(t, harness.DB, linkID, creatorID)
 				return src, changeSetID
 			}},
 		}
@@ -1219,7 +1226,7 @@ VALUES ($1, 1, 'host', $2::text, 'field_update', $3, $4, $5, $6, ARRAY[$2::uuid]
 		jsonOrNil(t, afterValue),
 		createdAt,
 	)
-	seedHostProjection(t, db, incidentID, recordID)
+	projectiontest.RefreshRows(t, db, "cartulary.view.hosts.v1", recordID)
 }
 
 func seedRollbackTwoHostChangeSet(t testing.TB, db *sql.DB, incidentID uuid.UUID, actorID uuid.UUID, changeSetID uuid.UUID, left uuid.UUID, right uuid.UUID) {
@@ -1284,7 +1291,7 @@ UPDATE hosts
 		jsonOrNil(t, afterValue),
 		createdAt,
 	)
-	seedHostProjection(t, db, incidentID, recordID)
+	projectiontest.RefreshRows(t, db, "cartulary.view.hosts.v1", recordID)
 }
 
 // seedRollbackHostPatchedTwice seeds one change set that patches a Host twice:
@@ -1301,7 +1308,7 @@ func seedRollbackHostPatchedTwice(t testing.TB, db *sql.DB, incidentID uuid.UUID
 	insertMutation(t, db, changeSetID, 1, "host", recordID.String(), "field_update", snapshot(1, first), snapshot(2, second))
 	insertMutation(t, db, changeSetID, 2, "host", recordID.String(), "field_update", snapshot(2, second), snapshot(2, third))
 	seedHistoricalRecordRevision(t, db, changeSetID, recordID, jsonOrNil(t, snapshot(1, first)), jsonOrNil(t, snapshot(2, third)), createdAt)
-	seedHostProjection(t, db, incidentID, recordID)
+	projectiontest.RefreshRows(t, db, "cartulary.view.hosts.v1", recordID)
 }
 
 func seedHistoricalRecordRevision(
@@ -1373,10 +1380,10 @@ func seedRollbackTimelinePatch(t testing.TB, db *sql.DB, incidentID uuid.UUID, a
 	t.Helper()
 	recordID := uuid.New()
 	envelopetest.SeedRecordEnvelope(t, db, incidentID, actorID, recordID, "timeline_event")
-	mustExec(t, db, `
-INSERT INTO timeline_events (record_id, incident_id, activity_synopsis_text, raw_activity_text, data_source_text, capture_state, row_version, recorded_at, edited_at, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, $3, 'details', 'source', 'rough', 2, $4, $4, $5, $5)
-`, recordID, incidentID, afterSummary, time.Now().UTC(), actorID)
+	eventtest.InsertEvent(t, db, eventtest.Event{
+		RecordID: recordID, IncidentID: incidentID, Synopsis: afterSummary, RawActivity: "details",
+		DataSource: "source", RowVersion: 2, CreatedBy: actorID, RecordedAt: time.Now().UTC(),
+	})
 	advanceRecordFixture(t, db, recordID, 2)
 	before := canonicalRowSnapshot(recordID, incidentID, actorID, "timeline_event", "cartulary.revisions.snapshot.timeline_event.v1", 1, map[string]any{"activity_synopsis_text": beforeSummary, "raw_activity_text": "details", "data_source_text": "source", "capture_state": "rough"})
 	after := canonicalRowSnapshot(recordID, incidentID, actorID, "timeline_event", "cartulary.revisions.snapshot.timeline_event.v1", 2, map[string]any{"activity_synopsis_text": afterSummary, "raw_activity_text": "details", "data_source_text": "source", "capture_state": "rough"})
@@ -1409,10 +1416,10 @@ func seedRollbackRecordLinkCreate(t testing.TB, db *sql.DB, incidentID uuid.UUID
 	src, dst := seedRollbackHostPair(t, db, incidentID, actorID, "Link Src", "Link Dst")
 	linkID := uuid.New()
 	now := time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC)
-	mustExec(t, db, `
-INSERT INTO record_links (record_link_id, incident_id, src_record_id, dst_record_id, link_type, provenance, owner_user_id, created_by_user_id, decided_at, created_at)
-VALUES ($1, $2, $3, $4, 'references_record', 'manual', $5, $5, $6, $6)
-	`, linkID, incidentID, src, dst, actorID, now)
+	linktest.InsertLink(t, db, linktest.Link{
+		RecordLinkID: linkID, IncidentID: incidentID, SourceID: src, TargetID: dst,
+		LinkType: "references_record", CreatedBy: actorID, CreatedAt: now,
+	})
 	after := linkValueWithTimestamps(linkID, incidentID, src, dst, "references_record", nil, "manual", actorID, now, nil)
 	seedChangeSet(t, db, historySeed{IncidentID: incidentID, ActorID: actorID, RecordID: src, ChangeSetID: changeSetID, CreatedAt: now, Source: "history_revision.rollback.fixture"})
 	insertMutation(t, db, changeSetID, 1, "record_link", linkID.String(), "create", nil, after)
@@ -1425,10 +1432,11 @@ func seedRollbackRecordLinkDelete(t testing.TB, db *sql.DB, incidentID uuid.UUID
 	linkID := uuid.New()
 	deletedAt := time.Date(2026, 5, 10, 12, 2, 0, 0, time.UTC)
 	createdAt := deletedAt.Add(-time.Minute)
-	mustExec(t, db, `
-INSERT INTO record_links (record_link_id, incident_id, src_record_id, dst_record_id, link_type, provenance, owner_user_id, created_by_user_id, decided_at, created_at, deleted_at, deleted_by_user_id)
-VALUES ($1, $2, $3, $4, 'references_record', 'manual', $5, $5, $6, $6, $7, $5)
-	`, linkID, incidentID, src, dst, actorID, createdAt, deletedAt)
+	linktest.InsertLink(t, db, linktest.Link{
+		RecordLinkID: linkID, IncidentID: incidentID, SourceID: src, TargetID: dst,
+		LinkType: "references_record", CreatedBy: actorID, CreatedAt: createdAt, DeletedAt: deletedAt,
+		DeletedBy: actorID,
+	})
 	before := linkValueWithTimestamps(linkID, incidentID, src, dst, "references_record", nil, "manual", actorID, createdAt, nil)
 	after := linkValueWithTimestamps(linkID, incidentID, src, dst, "references_record", nil, "manual", actorID, createdAt, &deletedAt)
 	seedChangeSet(t, db, historySeed{IncidentID: incidentID, ActorID: actorID, RecordID: src, ChangeSetID: changeSetID, CreatedAt: time.Now().UTC(), Source: "history_revision.rollback.fixture"})
@@ -1443,13 +1451,12 @@ func seedRollbackRecordLinkPatch(t testing.TB, db *sql.DB, incidentID uuid.UUID,
 	linkID := uuid.New()
 	createdAt := time.Date(2026, 5, 10, 12, 3, 0, 0, time.UTC)
 	decidedAt := createdAt.Add(30 * time.Second)
-	mustExec(t, db, `
-INSERT INTO record_links (
-    record_link_id, incident_id, src_record_id, dst_record_id, link_type,
-    provenance, confidence, owner_user_id, created_by_user_id, decided_at, created_at
-)
-VALUES ($1, $2, $3, $4, 'observed_on_host', 'auto_match', 100, $5, $6, $7, $8)
-`, linkID, incidentID, src, dst, actorID, creator.ID, decidedAt, createdAt)
+	confidence := 100
+	linktest.InsertLink(t, db, linktest.Link{
+		RecordLinkID: linkID, IncidentID: incidentID, SourceID: src, TargetID: dst, LinkType: "observed_on_host",
+		Provenance: "auto_match", Confidence: &confidence, CreatedBy: creator.ID, OwnedBy: actorID,
+		CreatedAt: createdAt, DecidedAt: decidedAt,
+	})
 	before := linkValueWithTimestamps(linkID, incidentID, src, dst, "observed_on_host", nil, "manual", creator.ID, createdAt, nil)
 	after := linkValueWithTimestamps(linkID, incidentID, src, dst, "observed_on_host", nil, "auto_match", creator.ID, createdAt, nil)
 	after["confidence"] = 100
@@ -1462,13 +1469,15 @@ VALUES ($1, $2, $3, $4, 'observed_on_host', 'auto_match', 100, $5, $6, $7, $8)
 
 func seedRollbackAttachedEvidenceLinkCreate(t testing.TB, db *sql.DB, blobs blobfixture.DB, incidentID uuid.UUID, actorID uuid.UUID, changeSetID uuid.UUID) (uuid.UUID, uuid.UUID, uuid.UUID) {
 	t.Helper()
-	src, dst := seedRollbackTimelineEvidencePair(t, db, blobs, incidentID, actorID, "Attached Evidence Create", 1)
+	src, dst := seedRollbackTimelineEvidencePair(t, db, blobs, incidentID, actorID, "Attached Evidence Create")
 	linkID := uuid.New()
 	now := time.Date(2026, 5, 10, 12, 10, 0, 0, time.UTC)
-	mustExec(t, db, `
-INSERT INTO record_links (record_link_id, incident_id, src_record_id, dst_record_id, link_type, field_key, provenance, owner_user_id, created_by_user_id, decided_at, created_at)
-VALUES ($1, $2, $3, $4, 'attached_evidence', 'timeline.attached_evidence_ids', 'manual', $5, $5, $6, $6)
-`, linkID, incidentID, src, dst, actorID, now)
+	linktest.InsertLink(t, db, linktest.Link{
+		RecordLinkID: linkID, IncidentID: incidentID, SourceID: src, TargetID: dst,
+		LinkType: "attached_evidence", FieldKey: "timeline.attached_evidence_ids", CreatedBy: actorID,
+		CreatedAt: now,
+	})
+	refreshRollbackTimelineEvidencePair(t, db, src, dst)
 	after := linkValueWithTimestamps(linkID, incidentID, src, dst, "attached_evidence", stringPtr("timeline.attached_evidence_ids"), "manual", actorID, now, nil)
 	seedChangeSet(t, db, historySeed{IncidentID: incidentID, ActorID: actorID, RecordID: src, ChangeSetID: changeSetID, CreatedAt: now, Source: "history_revision.rollback.fixture"})
 	insertMutation(t, db, changeSetID, 1, "record_link", linkID.String(), "create", nil, after)
@@ -1477,14 +1486,16 @@ VALUES ($1, $2, $3, $4, 'attached_evidence', 'timeline.attached_evidence_ids', '
 
 func seedRollbackAttachedEvidenceLinkDelete(t testing.TB, db *sql.DB, blobs blobfixture.DB, incidentID uuid.UUID, actorID uuid.UUID, changeSetID uuid.UUID) (uuid.UUID, uuid.UUID, uuid.UUID) {
 	t.Helper()
-	src, dst := seedRollbackTimelineEvidencePair(t, db, blobs, incidentID, actorID, "Attached Evidence Delete", 0)
+	src, dst := seedRollbackTimelineEvidencePair(t, db, blobs, incidentID, actorID, "Attached Evidence Delete")
 	linkID := uuid.New()
 	now := time.Date(2026, 5, 10, 12, 11, 0, 0, time.UTC)
 	deletedAt := now.Add(time.Minute)
-	mustExec(t, db, `
-INSERT INTO record_links (record_link_id, incident_id, src_record_id, dst_record_id, link_type, field_key, provenance, owner_user_id, created_by_user_id, decided_at, created_at, deleted_at, deleted_by_user_id)
-VALUES ($1, $2, $3, $4, 'attached_evidence', 'timeline.attached_evidence_ids', 'manual', $5, $5, $6, $6, $7, $5)
-`, linkID, incidentID, src, dst, actorID, now, deletedAt)
+	linktest.InsertLink(t, db, linktest.Link{
+		RecordLinkID: linkID, IncidentID: incidentID, SourceID: src, TargetID: dst,
+		LinkType: "attached_evidence", FieldKey: "timeline.attached_evidence_ids", CreatedBy: actorID,
+		CreatedAt: now, DeletedAt: deletedAt, DeletedBy: actorID,
+	})
+	refreshRollbackTimelineEvidencePair(t, db, src, dst)
 	before := linkValueWithTimestamps(linkID, incidentID, src, dst, "attached_evidence", stringPtr("timeline.attached_evidence_ids"), "manual", actorID, now, nil)
 	after := linkValueWithTimestamps(linkID, incidentID, src, dst, "attached_evidence", stringPtr("timeline.attached_evidence_ids"), "manual", actorID, now, &deletedAt)
 	seedChangeSet(t, db, historySeed{IncidentID: incidentID, ActorID: actorID, RecordID: src, ChangeSetID: changeSetID, CreatedAt: deletedAt, Source: "history_revision.rollback.fixture"})
@@ -1492,21 +1503,15 @@ VALUES ($1, $2, $3, $4, 'attached_evidence', 'timeline.attached_evidence_ids', '
 	return src, dst, linkID
 }
 
-func seedRollbackTimelineEvidencePair(t testing.TB, db *sql.DB, blobs blobfixture.DB, incidentID uuid.UUID, actorID uuid.UUID, label string, evidenceCount int) (uuid.UUID, uuid.UUID) {
+func seedRollbackTimelineEvidencePair(t testing.TB, db *sql.DB, blobs blobfixture.DB, incidentID uuid.UUID, actorID uuid.UUID, label string) (uuid.UUID, uuid.UUID) {
 	t.Helper()
 	now := time.Date(2026, 5, 10, 12, 20, 0, 0, time.UTC)
 	timelineID := uuid.New()
 	envelopetest.SeedRecordEnvelope(t, db, incidentID, actorID, timelineID, "timeline_event")
-	mustExec(t, db, `
-INSERT INTO timeline_events (record_id, incident_id, activity_synopsis_text, raw_activity_text, data_source_text, capture_state, row_version, recorded_at, edited_at, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, $3, 'details', 'source', 'rough', 1, $4, $4, $5, $5)
-`, timelineID, incidentID, label, now, actorID)
-	mustExec(t, db, `
-INSERT INTO timeline_grid_projection (
-    record_id, incident_id, row_version, activity_synopsis_text, raw_activity_text, data_source_text, recorded_at, edited_at,
-    capture_state, evidence_count, has_evidence
-) VALUES ($1, $2, 1, $3, 'details', 'source', $4, $4, 'rough', $5, $6)
-`, timelineID, incidentID, label, now, evidenceCount, evidenceCount > 0)
+	eventtest.InsertEvent(t, db, eventtest.Event{
+		RecordID: timelineID, IncidentID: incidentID, Synopsis: label, RawActivity: "details",
+		DataSource: "source", CreatedBy: actorID, RecordedAt: now,
+	})
 
 	evidenceID := uuid.New()
 	blobID := uuid.New()
@@ -1522,35 +1527,24 @@ INSERT INTO timeline_grid_projection (
 INSERT INTO evidence (record_id, incident_id, title, lifecycle_state, upload_state, object_blob_id, requested_at, received_at, created_at, updated_at)
 VALUES ($1, $2, $3, 'available', 'available', $4, $5, $5, $5, $5)
 `, evidenceID, incidentID, label+" Evidence", blobID, now)
-	mustExec(t, db, `
-INSERT INTO evidence_grid_projection (
-    record_id, incident_id, row_version, title, lifecycle_state, requested_at, received_at,
-    blob_hash, upload_state, linked_record_count, edited_at
-) VALUES ($1, $2, 1, $3, 'available', $4, $4, $6, 'available', $5, $4)
-`, evidenceID, incidentID, label+" Evidence", now, evidenceCount, digest)
-	if evidenceCount > 0 {
-		mustExec(t, db, `
-UPDATE timeline_grid_projection
-   SET attached_evidence_refs = jsonb_build_array(jsonb_build_object(
-           'item_ref', 'record_ref:' || $2::text,
-           'item_kind', 'record_ref',
-           'display_text', $3::text,
-           'linked_record_id', $2::text
-       ))
- WHERE record_id = $1
-`, timelineID, evidenceID, label+" Evidence")
-	}
 	return timelineID, evidenceID
+}
+
+// refreshRollbackTimelineEvidencePair projects the pair once its link is there.
+func refreshRollbackTimelineEvidencePair(t testing.TB, db *sql.DB, timelineID, evidenceID uuid.UUID) {
+	t.Helper()
+	projectiontest.RefreshRows(t, db, "cartulary.view.timeline.v2", timelineID)
+	projectiontest.RefreshRows(t, db, "cartulary.view.evidence.v1", evidenceID)
 }
 
 func seedRollbackMentionPatch(t testing.TB, db *sql.DB, incidentID uuid.UUID, actorID uuid.UUID, changeSetID uuid.UUID) (uuid.UUID, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	source := uuid.New()
 	envelopetest.SeedRecordEnvelope(t, db, incidentID, actorID, source, "timeline_event")
-	mustExec(t, db, `
-INSERT INTO timeline_events (record_id, incident_id, activity_synopsis_text, raw_activity_text, data_source_text, capture_state, row_version, recorded_at, edited_at, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'mention source', 'details', 'source', 'rough', 2, $3, $3, $4, $4)
-`, source, incidentID, time.Now().UTC(), actorID)
+	eventtest.InsertEvent(t, db, eventtest.Event{
+		RecordID: source, IncidentID: incidentID, Synopsis: "mention source", RawActivity: "details",
+		DataSource: "source", RowVersion: 2, CreatedBy: actorID, RecordedAt: time.Now().UTC(),
+	})
 	target, _ := seedRollbackHostPair(t, db, incidentID, actorID, "Mention Host", "Mention Other")
 	mentionID := uuid.New()
 	linkID := uuid.New()
@@ -1562,10 +1556,10 @@ INSERT INTO entity_mentions (
     resolved_record_id, resolved_by_user_id, resolved_at, resolution_method
 ) VALUES ($1, $2, 'host', 'timeline.host_refs', 'manual_entry', 'history_revision', 'Mention Host', 'mention host', 'resolved', 2, 1, $3, $4, $5, $3, $4, 'explicit_resolve_route')
 `, mentionID, source, actorID, now, target)
-	mustExec(t, db, `
-INSERT INTO record_links (record_link_id, incident_id, src_record_id, dst_record_id, link_type, field_key, provenance, owner_user_id, created_by_user_id, decided_at, created_at)
-VALUES ($1, $2, $3, $4, 'observed_on_host', 'timeline.host_refs', 'manual', $5, $5, $6, $6)
-`, linkID, incidentID, source, target, actorID, now)
+	linktest.InsertLink(t, db, linktest.Link{
+		RecordLinkID: linkID, IncidentID: incidentID, SourceID: source, TargetID: target,
+		LinkType: "observed_on_host", FieldKey: "timeline.host_refs", CreatedBy: actorID, CreatedAt: now,
+	})
 	advanceRecordFixture(t, db, source, 2)
 	beforeMention := map[string]any{"entity_mention_id": mentionID.String(), "source_record_id": source.String(), "entity_type": "host", "source_field_key": "timeline.host_refs", "origin_kind": "manual_entry", "origin_locator": "history_revision", "raw_text": "Mention Host", "normalized_text": "mention host", "resolution_status": "unresolved", "row_version": 1, "ordinal": 1}
 	afterMention := map[string]any{"entity_mention_id": mentionID.String(), "source_record_id": source.String(), "entity_type": "host", "source_field_key": "timeline.host_refs", "origin_kind": "manual_entry", "origin_locator": "history_revision", "raw_text": "Mention Host", "normalized_text": "mention host", "resolution_status": "resolved", "row_version": 2, "ordinal": 1, "resolved_record_id": target.String(), "resolved_by_user_id": actorID.String(), "resolved_at": now.Format(time.RFC3339Nano), "resolution_method": "explicit_resolve_route"}
@@ -1600,10 +1594,11 @@ INSERT INTO entity_mentions (
     resolved_record_id, resolved_by_user_id, resolved_at, resolution_method
 ) VALUES ($1, $2, 'host', 'timeline.host_refs', 'manual_entry', 'history_revision-dismiss', 'Dismiss Host', 'dismiss host', 'dismissed', 2, 1, $3, $4, NULL, NULL, NULL, NULL)
 `, mentionID, source, actorID, now)
-	mustExec(t, db, `
-INSERT INTO record_links (record_link_id, incident_id, src_record_id, dst_record_id, link_type, field_key, provenance, owner_user_id, created_by_user_id, decided_at, created_at, deleted_at, deleted_by_user_id)
-VALUES ($1, $2, $3, $4, 'observed_on_host', 'timeline.host_refs', 'manual', $5, $5, $6, $6, $7, $5)
-`, linkID, incidentID, source, target, actorID, now, deletedAt)
+	linktest.InsertLink(t, db, linktest.Link{
+		RecordLinkID: linkID, IncidentID: incidentID, SourceID: source, TargetID: target,
+		LinkType: "observed_on_host", FieldKey: "timeline.host_refs", CreatedBy: actorID, CreatedAt: now,
+		DeletedAt: deletedAt, DeletedBy: actorID,
+	})
 	advanceRecordFixture(t, db, source, 2)
 	beforeMention := map[string]any{"entity_mention_id": mentionID.String(), "source_record_id": source.String(), "entity_type": "host", "source_field_key": "timeline.host_refs", "origin_kind": "manual_entry", "origin_locator": "history_revision-dismiss", "raw_text": "Dismiss Host", "normalized_text": "dismiss host", "resolution_status": "resolved", "row_version": 1, "ordinal": 1, "resolved_record_id": target.String(), "resolved_by_user_id": actorID.String(), "resolved_at": now.Format(time.RFC3339Nano), "resolution_method": "explicit_resolve_route"}
 	afterMention := map[string]any{"entity_mention_id": mentionID.String(), "source_record_id": source.String(), "entity_type": "host", "source_field_key": "timeline.host_refs", "origin_kind": "manual_entry", "origin_locator": "history_revision-dismiss", "raw_text": "Dismiss Host", "normalized_text": "dismiss host", "resolution_status": "dismissed", "row_version": 2, "ordinal": 1}
@@ -1659,10 +1654,10 @@ func seedRollbackSupersedesLinkCreate(t testing.TB, db *sql.DB, incidentID uuid.
 	timelinetest.SeedTimelineRecord(t, db, incidentID, actorID, superseded)
 	linkID := uuid.New()
 	now := time.Date(2026, 5, 10, 12, 24, 0, 0, time.UTC)
-	mustExec(t, db, `
-INSERT INTO record_links (record_link_id, incident_id, src_record_id, dst_record_id, link_type, provenance, owner_user_id, created_by_user_id, decided_at, created_at)
-VALUES ($1, $2, $3, $4, 'supersedes', 'manual', $5, $5, $6, $6)
-`, linkID, incidentID, replacement, superseded, actorID, now)
+	linktest.InsertLink(t, db, linktest.Link{
+		RecordLinkID: linkID, IncidentID: incidentID, SourceID: replacement, TargetID: superseded,
+		LinkType: "supersedes", CreatedBy: actorID, CreatedAt: now,
+	})
 	after := linkValueWithTimestamps(linkID, incidentID, replacement, superseded, "supersedes", nil, "manual", actorID, now, nil)
 	seedChangeSet(t, db, historySeed{IncidentID: incidentID, ActorID: actorID, RecordID: replacement, ChangeSetID: changeSetID, CreatedAt: now, Source: "timeline.records.supersede"})
 	insertMutation(t, db, changeSetID, 1, "record_link", linkID.String(), "create", nil, after)
@@ -1694,13 +1689,13 @@ func seedRecordLinkForRowRestore(t testing.TB, db *sql.DB, incidentID uuid.UUID,
 	t.Helper()
 	dst := uuid.New()
 	entitytest.SeedHostRecord(t, db, incidentID, actorID, dst, "Row Restore Linked Host", "row-restore-linked-"+dst.String(), "", "")
-	seedHostProjection(t, db, incidentID, dst)
+	projectiontest.RefreshRows(t, db, "cartulary.view.hosts.v1", dst)
 	linkID := uuid.New()
 	now := time.Now().UTC()
-	mustExec(t, db, `
-INSERT INTO record_links (record_link_id, incident_id, src_record_id, dst_record_id, link_type, provenance, owner_user_id, created_by_user_id, decided_at, created_at)
-VALUES ($1, $2, $3, $4, 'references_record', 'manual', $5, $5, $6, $6)
-`, linkID, incidentID, src, dst, actorID, now)
+	linktest.InsertLink(t, db, linktest.Link{
+		RecordLinkID: linkID, IncidentID: incidentID, SourceID: src, TargetID: dst,
+		LinkType: "references_record", CreatedBy: actorID, CreatedAt: now,
+	})
 	return linkID
 }
 
@@ -1710,8 +1705,8 @@ func seedRollbackHostPair(t testing.TB, db *sql.DB, incidentID uuid.UUID, actorI
 	right := uuid.New()
 	entitytest.SeedHostRecord(t, db, incidentID, actorID, left, leftName, leftName, "", "")
 	entitytest.SeedHostRecord(t, db, incidentID, actorID, right, rightName, rightName, "", "")
-	seedHostProjection(t, db, incidentID, left)
-	seedHostProjection(t, db, incidentID, right)
+	projectiontest.RefreshRows(t, db, "cartulary.view.hosts.v1", left)
+	projectiontest.RefreshRows(t, db, "cartulary.view.hosts.v1", right)
 	return left, right
 }
 

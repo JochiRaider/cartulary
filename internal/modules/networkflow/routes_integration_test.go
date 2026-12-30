@@ -14,7 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/receipttest"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 
 	"github.com/google/uuid"
@@ -1059,7 +1061,7 @@ SELECT COUNT(*) FROM deployment_admin_audit_events
 			{"role", `UPDATE incident_memberships SET role='reviewer' WHERE incident_id=$1 AND user_id=$2`, `UPDATE incident_memberships SET role='admin' WHERE incident_id=$1 AND user_id=$2`, "authorization_denied", 403},
 			{"role-with-concurrent-receipt", `UPDATE incident_memberships SET role='reviewer' WHERE incident_id=$1 AND user_id=$2`, `UPDATE incident_memberships SET role='admin' WHERE incident_id=$1 AND user_id=$2`, "authorization_denied", 403},
 			{"source", `UPDATE network_flow_tables SET table_status='soft_deleted',updated_at=GREATEST(updated_at,now()),deleted_at=GREATEST(updated_at,now()) WHERE incident_id=$1 AND network_flow_table_id=$2`, `UPDATE network_flow_tables SET table_status='active',deleted_at=NULL WHERE incident_id=$1 AND network_flow_table_id=$2`, "network_flow_table_not_active", 409},
-			{"target", `UPDATE records SET deleted_at=updated_at,deleted_by_user_id=$2 WHERE record_id=$1`, `UPDATE records SET deleted_at=NULL,deleted_by_user_id=NULL WHERE record_id=$1 AND incident_id=$2`, "network_flow_indicator_link_forbidden", 403},
+			{"target", "", "", "network_flow_indicator_link_forbidden", 403},
 		} {
 			t.Run("transaction rechecks "+race.name, func(t *testing.T) {
 				ctx, cancel := testdeadline.Context(t)
@@ -1080,18 +1082,17 @@ SELECT COUNT(*) FROM deployment_admin_audit_events
 				if race.name == "source" {
 					args = append(args, v6Table.TableID)
 				}
+				targetID := uuid.MustParse(v6Binding["target_indicator_ref"].(map[string]any)["indicator_id"].(string))
 				if race.name == "target" {
-					args = []any{v6Binding["target_indicator_ref"].(map[string]any)["indicator_id"], adminID}
-				}
-				if _, err = tx.Exec(ctx, race.change, args...); err != nil {
+					envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: targetID, DeletedBy: adminID, AtLastUpdate: true})
+				} else if _, err = tx.Exec(ctx, race.change, args...); err != nil {
 					t.Fatal(err)
 				}
 				defer func() {
 					_ = tx.Rollback(context.Background())
 					if race.name == "target" {
-						args = []any{v6Binding["target_indicator_ref"].(map[string]any)["indicator_id"], incidentID}
-					}
-					if _, err := harness.Pool.Exec(context.Background(), race.restore, args...); err != nil {
+						envelopetest.RestoreRecord(t, harness.Pool, targetID)
+					} else if _, err := harness.Pool.Exec(context.Background(), race.restore, args...); err != nil {
 						t.Error(err)
 					}
 				}()
@@ -1103,14 +1104,7 @@ SELECT COUNT(*) FROM deployment_admin_audit_events
 				if race.name == "role-with-concurrent-receipt" {
 					// The preflight sees no receipt. The locked denial must win even
 					// when a competing transaction commits a receipt for the key.
-					tag, err := tx.Exec(ctx, `INSERT INTO route_idempotency
-						(route_key, scope_key, client_txn_id, actor_user_id, request_hash, status_code, response_json)
-						SELECT route_key, scope_key, $1, actor_user_id, request_hash, status_code, response_json
-						FROM route_idempotency WHERE actor_user_id=$2 AND client_txn_id='matrix-v6-truncated'`,
-						racedBody["client_txn_id"], adminID)
-					if err != nil || tag.RowsAffected() != 1 {
-						t.Fatalf("seed concurrent receipt: %v, %v", tag, err)
-					}
+					receipttest.CopyReceipt(t, tx, receipttest.Key{ClientTxnID: "matrix-v6-truncated", ActorID: adminID}, racedBody["client_txn_id"].(string), nil)
 					receiptCount = 1
 				}
 				bindingsBefore := networkFlowRouteCountRows(t, harness.DB, `SELECT count(*) FROM network_flow_indicator_bindings WHERE incident_id=$1`, incidentID)
@@ -1201,9 +1195,7 @@ SELECT COUNT(*) FROM deployment_admin_audit_events
 		}
 		envelopetest.SoftDeleteRecord(t, harness.Pool, envelopetest.Tombstone{RecordID: uuid.MustParse(target["indicator_id"].(string)), DeletedBy: adminID})
 		httptestx.RequireErrorEnvelope(t, post(linkBody), http.StatusForbidden, "network_flow_indicator_link_forbidden")
-		if _, err := harness.Pool.Exec(context.Background(), `UPDATE records SET deleted_at=NULL,deleted_by_user_id=NULL WHERE record_id=$1`, target["indicator_id"]); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.RestoreRecord(t, harness.Pool, uuid.MustParse(target["indicator_id"].(string)))
 		if networkFlowRouteCountRows(t, harness.DB, `SELECT COUNT(*) FROM indicator_observations WHERE incident_id=$1`, incidentID) != 0 {
 			t.Fatal("binding-only linking created Core observations")
 		}
@@ -1238,9 +1230,7 @@ SELECT COUNT(*) FROM deployment_admin_audit_events
 			t.Fatal(err)
 		}
 		defer tx.Rollback(context.Background())
-		if _, err := tx.Exec(context.Background(), `UPDATE route_idempotency SET response_json = jsonb_set(response_json, '{schema_id}', '"cartulary.network_flow.indicator_link_result.v2"') WHERE client_txn_id = $1`, linkBody["client_txn_id"]); err != nil {
-			t.Fatal(err)
-		}
+		receipttest.SetResponseMember(t, tx, receipttest.Key{ClientTxnID: linkBody["client_txn_id"].(string)}, "schema_id", "cartulary.network_flow.indicator_link_result.v2")
 		read := func() string {
 			var value string
 			if err := tx.QueryRow(context.Background(), `SELECT response_json::text FROM route_idempotency WHERE client_txn_id = $1`, linkBody["client_txn_id"]).Scan(&value); err != nil {
@@ -1700,45 +1690,28 @@ func TestNetworkFlowSavedGraphLifecycleRoutes_Integration(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = tx.Rollback(ctx) }()
-			if _, err := tx.Exec(ctx, `INSERT INTO jobs
-SELECT fixture.*
-  FROM jobs source CROSS JOIN generate_series(1, $2::int) n
- CROSS JOIN LATERAL jsonb_populate_record(source, jsonb_build_object(
-       'job_id', ('00000000-0000-0000-0001-' || lpad(n::text, 12, '0'))::uuid,
-       'status', (ARRAY['queued','running','cancel_requested'])[1 + n % 3],
-       'cancelable', false,
-       'incident_id', CASE WHEN n % 2 = 0 THEN $3::uuid ELSE source.incident_id END,
-       'handler_payload_json', source.handler_payload_json || jsonb_build_object(
-           'incident_id', CASE WHEN n % 2 = 0 THEN $3::uuid ELSE source.incident_id END))) fixture
- WHERE source.job_id = $1 ORDER BY n DESC`, networkFlowJobID, count, otherIncidentID); err != nil {
-				t.Fatal(err)
+			for n := count; n > 0; n-- {
+				restored := jobtest.Copy{
+					JobID:  uuid.MustParse(fmt.Sprintf("00000000-0000-0000-0001-%012d", n)),
+					Status: []string{"queued", "running", "cancel_requested"}[n%3], NotCancelable: true,
+				}
+				if n%2 == 0 {
+					restored.IncidentID = otherIncidentID
+				}
+				jobtest.CopyJob(t, tx, networkFlowJobID, restored)
 			}
-			if _, err := tx.Exec(ctx, `UPDATE jobs SET extension_owner_profile_id = 'restore_neighbor' WHERE job_id = $1`, networkFlowJobID); err != nil {
-				t.Fatal(err)
-			}
+			jobtest.SetOwnerProfile(t, tx, networkFlowJobID, "restore_neighbor")
 			// Exclusion is independent in each scope dimension and terminal status.
-			if _, err := tx.Exec(ctx, `INSERT INTO jobs
-SELECT fixture.*
-  FROM jobs source CROSS JOIN generate_series(1,3) n
- CROSS JOIN LATERAL jsonb_populate_record(source, jsonb_build_object(
-       'job_id', ('00000000-0000-0000-0002-' || lpad(n::text, 12, '0'))::uuid,
-       'extension_owner_profile_id', $2::text, 'status', (ARRAY['succeeded','failed','canceled'])[n],
-       'cancelable', false, 'handler_attempt_id', NULL, 'handler_lease_expires_at', NULL,
-       'progress_completed', 1, 'finished_at', now(), 'retained_until', now()+interval '1 day',
-       'result_summary_json', CASE WHEN n = 2 THEN NULL ELSE '{}'::jsonb END,
-       'error_summary_json', CASE WHEN n = 2 THEN '{}'::jsonb ELSE NULL END)) fixture
- WHERE source.job_id = $1`, networkFlowJobID, ProfileID); err != nil {
-				t.Fatal(err)
+			for n, status := range []string{"succeeded", "failed", "canceled"} {
+				jobtest.CopyJob(t, tx, networkFlowJobID, jobtest.Copy{
+					JobID:  uuid.MustParse(fmt.Sprintf("00000000-0000-0000-0002-%012d", n+1)),
+					Status: status, OwnerProfileID: ProfileID, NotCancelable: true,
+				})
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO jobs
-SELECT fixture.*
-  FROM jobs source
- CROSS JOIN LATERAL jsonb_populate_record(source, jsonb_build_object(
-       'job_id', '00000000-0000-0000-0002-000000000004',
-       'extension_owner_profile_id', $2::text, 'job_kind', 'other.kind.v1')) fixture
- WHERE source.job_id = $1`, networkFlowJobID, ProfileID); err != nil {
-				t.Fatal(err)
-			}
+			jobtest.CopyJob(t, tx, networkFlowJobID, jobtest.Copy{
+				JobID:   uuid.MustParse("00000000-0000-0000-0002-000000000004"),
+				JobKind: "other.kind.v1", OwnerProfileID: ProfileID,
+			})
 			var cursor *uuid.UUID
 			selected := 0
 			for {
@@ -1769,22 +1742,31 @@ SELECT fixture.*
 			}
 			switch count {
 			case 1:
-				for _, defect := range []string{
-					`handler_payload_json = handler_payload_json || '{"source_snapshot_id":"not-a-snapshot"}'::jsonb`,
-					`handler_payload_json = handler_payload_json || '{"unknown":true}'::jsonb`,
-					`handler_payload_json = handler_payload_json || '{"schema_id":"invalid"}'::jsonb`,
-					`handler_payload_json = handler_payload_json || '{"graph_view_id":"invalid"}'::jsonb`,
-					`handler_payload_json = handler_payload_json || '{"materialization_generation":0}'::jsonb`,
-					`handler_payload_json = handler_payload_json || '{"source_snapshot_id":""}'::jsonb`,
-					`handler_payload_json = handler_payload_json || '{"incident_id":"00000000-0000-0000-0000-000000000001"}'::jsonb`,
+				for _, defect := range []struct {
+					member string
+					value  any
+				}{
+					{"source_snapshot_id", "not-a-snapshot"},
+					{"unknown", true},
+					{"schema_id", "invalid"},
+					{"graph_view_id", "invalid"},
+					{"materialization_generation", 0},
+					{"source_snapshot_id", ""},
+					{"incident_id", "00000000-0000-0000-0000-000000000001"},
 				} {
-					assertRejectedRestoreJob(t, tx, count, defect)
+					assertRejectedRestoreJob(t, tx, count, fmt.Sprintf("payload member %s=%v", defect.member, defect.value), func(tx pgx.Tx, jobID uuid.UUID) {
+						jobtest.SetPayloadMember(t, tx, jobID, defect.member, defect.value)
+					})
 				}
 			case 513:
 				// Validation rejects a defect on the last page, and Jobs refuses a
 				// restored job whose failure budget is spent.
-				assertRejectedRestoreJob(t, tx, count, `handler_payload_json = '{}'::jsonb`)
-				assertRejectedRestoreJob(t, tx, count, `handler_failure_count = 3`)
+				assertRejectedRestoreJob(t, tx, count, "an empty payload", func(tx pgx.Tx, jobID uuid.UUID) {
+					jobtest.EmptyPayload(t, tx, jobID)
+				})
+				assertRejectedRestoreJob(t, tx, count, "a spent failure budget", func(tx pgx.Tx, jobID uuid.UUID) {
+					jobtest.SetFailureCount(t, tx, jobID, jobs.DefaultHandlerMaxAttempts)
+				})
 			}
 
 			if _, err := jobs.ReleaseRestoredAttemptsTx(ctx, tx); err != nil {
@@ -1966,9 +1948,7 @@ SELECT fixture.*
 	if !reflect.DeepEqual(retiredReplay, created) {
 		t.Fatal("retirement altered original creation receipt")
 	}
-	if _, err := harness.Pool.Exec(context.Background(), `UPDATE jobs SET retained_until = $2 WHERE job_id = $1`, uuid.MustParse(jobID), time.Now().UTC().Add(-time.Minute)); err != nil {
-		t.Fatal(err)
-	}
+	jobtest.ExpireJobs(t, harness.Pool, uuid.MustParse(jobID))
 	expired := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, harness.Server.HTTP.URL+"/api/v1/jobs/"+jobID, nil, httptestx.WithCookies(adminLogin.Session))
 	httptestx.RequireErrorEnvelope(t, expired, http.StatusNotFound, "job_not_found")
 	expiredReplay := httptestx.RequireSuccessEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, collectionPath, createBody, mutationOptions...), http.StatusAccepted)["data"]
@@ -2029,7 +2009,7 @@ func restoreContainsExactGraphBinding(views []graphrestore.RestoreRebuiltView, g
 // assertRejectedRestoreJob injects one defect into the last selected job. The
 // restore path, Recovery's release of copied attempts and then Network Flow's
 // payload validation, refuses it, and rolling back keeps every attempt.
-func assertRejectedRestoreJob(t *testing.T, parent pgx.Tx, count int, defect string) {
+func assertRejectedRestoreJob(t *testing.T, parent pgx.Tx, count int, defect string, inject func(pgx.Tx, uuid.UUID)) {
 	t.Helper()
 	ctx := t.Context()
 	failedTx, err := parent.Begin(ctx)
@@ -2037,11 +2017,7 @@ func assertRejectedRestoreJob(t *testing.T, parent pgx.Tx, count int, defect str
 		t.Fatal(err)
 	}
 	defer func() { _ = failedTx.Rollback(ctx) }()
-	lastID := fmt.Sprintf("00000000-0000-0000-0001-%012d", count)
-	tag, err := failedTx.Exec(ctx, `UPDATE jobs SET `+defect+` WHERE job_id = $1`, lastID)
-	if err != nil || tag.RowsAffected() != 1 {
-		t.Fatalf("inject %s into last job: %v, changed %d", defect, err, tag.RowsAffected())
-	}
+	inject(failedTx, uuid.MustParse(fmt.Sprintf("00000000-0000-0000-0001-%012d", count)))
 	if _, err := jobs.ReleaseRestoredAttemptsTx(ctx, failedTx); err == nil {
 		if got, err := ValidateRestoredGraphJobsTx(ctx, failedTx); err == nil || got != 0 {
 			t.Fatalf("restore accepted %s: count=%d err=%v", defect, got, err)
@@ -2170,14 +2146,10 @@ func seedRestoredNetworkFlowGraphJob(
 	}
 	jobID := uuid.MustParse(resource.JobID)
 	now := time.Date(2026, 7, 10, 12, 41, 0, 0, time.UTC)
-	if _, err := tx.Exec(ctx, `
-UPDATE jobs
-   SET status = 'running', started_at = $2, updated_at = $2,
-       handler_attempt_id = $3, handler_lease_expires_at = $4
- WHERE job_id = $1
-`, jobID, now, restoredNetworkFlowSeedAttempt, time.Now().UTC().Add(time.Hour)); err != nil {
-		t.Fatalf("seed restored Network Flow execution lease: %v", err)
-	}
+	jobtest.StartJob(t, tx, jobID, jobtest.Attempt{
+		AttemptID: restoredNetworkFlowSeedAttempt, StartedAt: now, UpdatedAt: now,
+		LeaseExpiresAt: time.Now().UTC().Add(time.Hour),
+	})
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit restored Network Flow job: %v", err)
 	}

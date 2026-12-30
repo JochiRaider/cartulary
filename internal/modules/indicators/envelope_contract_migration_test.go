@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
@@ -53,26 +55,18 @@ VALUES ($1, 'IR-IND-CONTRACT-OTHER', 'ir-ind-contract-other', 'Other incident', 
 `, otherIncID, actorID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(ctx, `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id,
-    updated_by_user_id, row_version
-)
-VALUES
-    ($1, $2, 'indicator', $3, $3, 3),
-    ($4, $2, 'timeline_event', $3, $3, 2)
-`, indicatorID, incidentID, actorID, sourceID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(ctx, `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id,
-    updated_by_user_id, row_version
-)
-VALUES ($1, $2, 'timeline_event', $3, $3, 1)
-`, otherSrcID, otherIncID, actorID); err != nil {
-		t.Fatal(err)
-	}
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{
+		RecordID: uuid.MustParse(indicatorID), IncidentID: uuid.MustParse(incidentID),
+		RecordType: "indicator", CreatedBy: uuid.MustParse(actorID), RowVersion: 3,
+	})
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{
+		RecordID: uuid.MustParse(sourceID), IncidentID: uuid.MustParse(incidentID),
+		RecordType: "timeline_event", CreatedBy: uuid.MustParse(actorID), RowVersion: 2,
+	})
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{
+		RecordID: uuid.MustParse(otherSrcID), IncidentID: uuid.MustParse(otherIncID),
+		RecordType: "timeline_event", CreatedBy: uuid.MustParse(actorID),
+	})
 	if _, err := db.Exec(ctx, `
 INSERT INTO indicators (
 	record_id, incident_id, indicator_type, value_kind, display_value,

@@ -14,6 +14,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/receipttest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
@@ -233,15 +234,11 @@ SELECT COUNT(*)
 		// (Core 01 REQ-01-061), so this one cannot be compared: the replay is
 		// refused as a server fault, never answered as a replay or a conflict.
 		scope := incidentID.String() + ":" + assessments.AssessmentsViewSchemaID
-		updated, err := harness.DB.ExecContext(t.Context(), `UPDATE route_idempotency
-SET response_json = (response_json - 'default_assessed_at') || '{"schema_id":"cartulary.assessments.create_result.v1"}'::jsonb
-WHERE route_key = 'assessments.rows.create' AND actor_user_id = $1 AND scope_key = $2 AND client_txn_id = $3`, adminUserID, scope, body["client_txn_id"])
-		if err != nil {
-			t.Fatal(err)
+		receipt := receipttest.Key{
+			ClientTxnID: "txn-retired-assessment-receipt", RouteKey: "assessments.rows.create", ScopeKey: scope, ActorID: adminUserID,
 		}
-		if count, err := updated.RowsAffected(); err != nil || count != 1 {
-			t.Fatalf("rewrote %d receipts (%v), want 1", count, err)
-		}
+		receipttest.RemoveResponseMember(t, harness.DB, receipt, "default_assessed_at")
+		receipttest.SetResponseMember(t, harness.DB, receipt, "schema_id", "cartulary.assessments.create_result.v1")
 		readReceipt := func() ([]byte, []byte) {
 			t.Helper()
 			var storedHash, storedResponse []byte

@@ -15,8 +15,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/diagramcontract"
+	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/eventtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -174,17 +176,13 @@ func startReleaseContentFixture(t *testing.T, prefix string) releaseContentFixtu
 	incidentID := scenariotest.CreateIncident(t, harness.Server, admin, map[string]any{
 		"client_txn_id": "txn-" + prefix + "-incident", "incident_key": "IR-RELEASE-CONTENT", "title": "Release content",
 	})["incident_id"].(string)
-	if _, err := harness.DB.Exec(`
-WITH rec AS (
-    INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, $2, 'timeline_event', $3, $3)
-    RETURNING record_id
-)
-INSERT INTO timeline_events (record_id, incident_id, activity_synopsis_text, raw_activity_text, data_source_text, capture_state, created_by_user_id, updated_by_user_id)
-SELECT record_id, $2, 'Diagram timeline summary', 'Diagram timeline details', 'Diagram timeline source', 'rough', $3, $3
-  FROM rec`, eventID, incidentID, adminID.String()); err != nil {
-		t.Fatal(err)
-	}
+	eventRecord := envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{
+		RecordID: uuid.MustParse(eventID), IncidentID: uuid.MustParse(incidentID), RecordType: "timeline_event", CreatedBy: adminID,
+	})
+	eventtest.InsertEvent(t, harness.DB, eventtest.Event{
+		RecordID: eventRecord, IncidentID: uuid.MustParse(incidentID), Synopsis: "Diagram timeline summary",
+		RawActivity: "Diagram timeline details", DataSource: "Diagram timeline source", CreatedBy: adminID,
+	})
 	fixture := releaseContentFixture{harness: harness, admin: admin}
 	fixture.snapshotID = requireSucceededJobResourceID(t, harness, admin, fixture.post(t, "/api/v1/snapshots", map[string]any{
 		"incident_id": incidentID, "client_txn_id": "txn-" + prefix + "-snapshot",

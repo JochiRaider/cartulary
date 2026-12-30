@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
@@ -52,9 +53,7 @@ func exerciseRowTargetCurrentness(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if _, err := tx.Exec(ctx, `UPDATE records SET row_version=$2,updated_at=$3 WHERE record_id=$1`, recordID, version, now); err != nil {
-						t.Fatal(err)
-					}
+					envelopetest.AdvanceRecord(t, tx, envelopetest.Advance{RecordID: recordID, RowVersion: version, At: now})
 					if _, err := tx.Exec(ctx, `UPDATE hosts SET row_version=$2,updated_at=$3,display_name=$4 WHERE record_id=$1`, recordID, version, now, name); err != nil {
 						t.Fatal(err)
 					}

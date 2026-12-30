@@ -9,6 +9,7 @@ import (
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/harnesscontrol"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
@@ -193,12 +194,5 @@ UPDATE evidence
 
 func incrementRecordVersionInStore(t testing.TB, db dbport.DB, recordID uuid.UUID) {
 	t.Helper()
-	if _, err := db.Exec(context.Background(), `
-UPDATE records
-   SET row_version = row_version + 1,
-       updated_at = now()
- WHERE record_id = $1
-`, recordID); err != nil {
-		t.Fatalf("increment record row version in store: %v", err)
-	}
+	envelopetest.AdvanceRecord(t, db, envelopetest.Advance{RecordID: recordID})
 }

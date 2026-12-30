@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -27,9 +28,11 @@ func seedPortableDeletedTagHistory(t *testing.T, harness *appsupport.ServerHarne
 	end := start.Add(time.Minute)
 	before := map[string]any{"record_tag_id": id.String(), "incident_id": incident, "record_id": record, "tag_name": "Portable deleted tag", "normalized_tag_name": "portable deleted tag", "created_by_user_id": actor.String(), "created_at": start.Format(time.RFC3339Nano), "updated_at": start.Format(time.RFC3339Nano), "deleted_at": nil, "deleted_by_user_id": nil}
 	after := map[string]any{"record_tag_id": id.String(), "incident_id": incident, "record_id": record, "tag_name": "Portable deleted tag", "normalized_tag_name": "portable deleted tag", "created_by_user_id": actor.String(), "created_at": start.Format(time.RFC3339Nano), "updated_at": end.Format(time.RFC3339Nano), "deleted_at": end.Format(time.RFC3339Nano), "deleted_by_user_id": actor.String()}
-	if _, err := harness.DB.Exec(`INSERT INTO record_tags(record_tag_id,incident_id,record_id,tag_name,normalized_tag_name,created_by_user_id,created_at,updated_at,deleted_at,deleted_by_user_id) VALUES($1,$2,$3,'Portable deleted tag','portable deleted tag',$4,$5,$6,$6,$4)`, id, incident, record, actor, start, end); err != nil {
-		t.Fatal(err)
-	}
+	linktest.InsertTag(t, harness.DB, linktest.Tag{
+		RecordTagID: id, IncidentID: uuid.MustParse(incident), RecordID: uuid.MustParse(record),
+		Name: "Portable deleted tag", NormalizedName: "portable deleted tag", CreatedBy: actor,
+		CreatedAt: start, UpdatedAt: end, DeletedAt: end, DeletedBy: actor,
+	})
 	for _, action := range []struct {
 		id            uuid.UUID
 		at            time.Time
@@ -88,9 +91,7 @@ func exerciseImportedInverseActors(t *testing.T, harness *appsupport.ServerHarne
 	admin := login
 	login = flowtest.LoginLocalUser(t, http.DefaultClient, harness.Server.HTTP.URL, performer.Email, "InversePass1!", nil)
 	other := performer.ID
-	if _, err := harness.DB.Exec(`UPDATE record_tags SET created_by_user_id=$2 WHERE record_tag_id=$1`, deletedTagID, other); err != nil {
-		t.Fatal(err)
-	}
+	linktest.SetTagCreator(t, harness.DB, uuid.MustParse(deletedTagID), other)
 	beforeFailure := importedInverseState(t, harness, incident)
 	items := getRecordHistoryItems(t, harness.Server, login, record)
 	if item := requireHistoryItemForChangeSet(t, items, deletedChangeSet); item["reversible"] != false {
@@ -104,9 +105,7 @@ func exerciseImportedInverseActors(t *testing.T, harness *appsupport.ServerHarne
 	if got := importedInverseState(t, harness, incident); got != beforeFailure {
 		t.Fatal("rejected actor drift changed source/history/receipts/publications")
 	}
-	if _, err := harness.DB.Exec(`UPDATE record_tags SET created_by_user_id=$2 WHERE record_tag_id=$1`, deletedTagID, local); err != nil {
-		t.Fatal(err)
-	}
+	linktest.SetTagCreator(t, harness.DB, uuid.MustParse(deletedTagID), local)
 	// Reuse the rejected request identity: failure must not have committed a receipt.
 	response := postRollback(t, harness.Server, login, record, map[string]any{"base_row_version": 3, "client_txn_id": "txn-imported-tag-delete-inverse", "target": map[string]any{"kind": "change_set", "change_set_id": deletedChangeSet}})
 	data := requireSuccess("imported delete inverse", response)

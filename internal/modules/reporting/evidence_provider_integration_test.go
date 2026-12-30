@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -48,17 +49,12 @@ func TestReportingEvidenceProviderRedaction_Integration(t *testing.T) {
 	tagID := uuid.MustParse("00000000-0000-0000-0000-000000700007")
 	fixedAt := time.Date(2026, time.July, 7, 12, 34, 56, 0, time.UTC)
 	ctx := context.Background()
-	if _, err := harness.Pool.Exec(ctx, `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id, updated_by_user_id,
-    created_at, updated_at, deleted_at, deleted_by_user_id
-) VALUES
-    ($1, $4, 'evidence', $5, $5, $6, $6, NULL, NULL),
-    ($2, $4, 'evidence', $5, $5, $6, $6, $6, $5),
-    ($3, $4, 'task_request', $5, $5, $6, $6, NULL, NULL)
-`, eligibleID, deletedID, sourceID, incidentID, actorID.String(), fixedAt); err != nil {
-		t.Fatalf("seed Evidence reporting record envelopes: %v", err)
+	for recordID, recordType := range map[uuid.UUID]string{eligibleID: "evidence", deletedID: "evidence", sourceID: "task_request"} {
+		envelopetest.InsertEnvelope(t, harness.Pool, envelopetest.Envelope{
+			RecordID: recordID, IncidentID: incidentID, RecordType: recordType, CreatedBy: uuid.MustParse(actorID.String()), CreatedAt: fixedAt,
+		})
 	}
+	envelopetest.SoftDeleteRecord(t, harness.Pool, envelopetest.Tombstone{RecordID: deletedID, DeletedBy: uuid.MustParse(actorID.String()), At: fixedAt})
 	if _, err := harness.Pool.Exec(ctx, `
 INSERT INTO evidence (
     record_id, incident_id, title, lifecycle_state, requested_at, received_at,
@@ -77,26 +73,19 @@ INSERT INTO evidence (
 `, eligibleID, deletedID, incidentID, fixedAt); err != nil {
 		t.Fatalf("seed Evidence reporting rows: %v", err)
 	}
-	if _, err := harness.Pool.Exec(ctx, `
-INSERT INTO record_links (
-    record_link_id, incident_id, src_record_id, dst_record_id, link_type,
-    field_key, provenance, owner_user_id, decided_at, created_at,
-    created_by_user_id
-) VALUES
-    ($1, $4, $5, $6, 'supported_by', 'fixture.support_refs', 'manual', $7, $8, $8, $7),
-    ($2, $4, $5, $6, 'attached_evidence', NULL, 'manual', $7, $8, $8, $7),
-    ($3, $4, $5, $6, 'derived_from', NULL, 'manual', $7, $8, $8, $7)
-`, supportedLinkID, attachedLinkID, derivedLinkID, incidentID, sourceID, eligibleID, actorID.String(), fixedAt); err != nil {
-		t.Fatalf("seed logical Evidence support link: %v", err)
+	for _, link := range []linktest.Link{
+		{RecordLinkID: supportedLinkID, LinkType: "supported_by", FieldKey: "fixture.support_refs"},
+		{RecordLinkID: attachedLinkID, LinkType: "attached_evidence"},
+		{RecordLinkID: derivedLinkID, LinkType: "derived_from"},
+	} {
+		link.IncidentID, link.SourceID, link.TargetID = incidentID, sourceID, eligibleID
+		link.CreatedBy, link.CreatedAt = uuid.MustParse(actorID.String()), fixedAt
+		linktest.InsertLink(t, harness.Pool, link)
 	}
-	if _, err := harness.Pool.Exec(ctx, `
-INSERT INTO record_tags (
-    record_tag_id, incident_id, record_id, tag_name, normalized_tag_name,
-    created_by_user_id, created_at, updated_at
-) VALUES ($1, $2, $3, 'Priority', 'priority', $4, $5, $5)
-`, tagID, incidentID, sourceID, actorID.String(), fixedAt); err != nil {
-		t.Fatalf("seed Links Reporting tag: %v", err)
-	}
+	linktest.InsertTag(t, harness.Pool, linktest.Tag{
+		RecordTagID: tagID, IncidentID: incidentID, RecordID: sourceID, Name: "Priority",
+		NormalizedName: "priority", CreatedBy: uuid.MustParse(actorID.String()), CreatedAt: fixedAt,
+	})
 
 	tx, err := harness.Pool.Begin(ctx)
 	if err != nil {
@@ -267,9 +256,7 @@ INSERT INTO record_tags (
 	if len(inactiveLinkFacts.FieldFacts) != 1 || inactiveLinkFacts.FieldFacts[0].Path != "/tags/"+tagID.String() {
 		t.Fatalf("destination-deleted Links fields = %#v, want only active source tag", inactiveLinkFacts.FieldFacts)
 	}
-	if _, err := tx.Exec(ctx, `UPDATE records SET deleted_at = NULL, deleted_by_user_id = NULL WHERE record_id = $1`, eligibleID); err != nil {
-		t.Fatalf("reactivate Reporting link destination: %v", err)
-	}
+	envelopetest.RestoreRecord(t, tx, eligibleID)
 	envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: sourceID, DeletedBy: actorID, AtLastUpdate: true})
 	sourceDeletedSupportRefs, err := linksProvider.CollectSupportRefsTx(ctx, tx, incidentID)
 	if err != nil {

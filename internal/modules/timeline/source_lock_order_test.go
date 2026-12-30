@@ -9,6 +9,7 @@ import (
 	"time"
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -98,9 +99,7 @@ func exerciseTimelineEnvelopeSourceOrder(t *testing.T) {
 	if locked != source {
 		t.Fatalf("locked source=%s", locked)
 	}
-	if _, err := holder.Exec(ctx, `UPDATE records SET row_version=2 WHERE record_id=$1`, source); err != nil {
-		t.Fatal(err)
-	}
+	envelopetest.SetRowVersion(t, holder, source, 2)
 	if _, err := holder.Exec(ctx, `UPDATE timeline_events SET row_version=2,raw_activity_text='Coordinated source text' WHERE record_id=$1`, source); err != nil {
 		t.Fatal(err)
 	}

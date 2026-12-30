@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -22,9 +23,7 @@ func requirePortableTaskReferenceLifecycle(t *testing.T) {
 					task, target := uuid.New(), uuid.New()
 					seedTaskDecisionEnvelope(t, h, task, "task_request", now)
 					if deleted {
-						if _, err := h.db.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, task, now, h.actor.ID); err != nil {
-							t.Fatal(err)
-						}
+						envelopetest.SoftDeleteRecord(t, h.db, envelopetest.Tombstone{RecordID: task, DeletedBy: h.actor.ID, At: now})
 					}
 					targetIncident := h.incidentID
 					if targetState == "foreign" {
@@ -52,9 +51,7 @@ func requirePortableTaskReferenceLifecycle(t *testing.T) {
 							}
 						}
 						if targetState == "deleted" {
-							if _, err := h.db.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, target, now, h.actor.ID); err != nil {
-								t.Fatal(err)
-							}
+							envelopetest.SoftDeleteRecord(t, h.db, envelopetest.Tombstone{RecordID: target, DeletedBy: h.actor.ID, At: now})
 						}
 					}
 					row := validPortableTask(h, task, now)

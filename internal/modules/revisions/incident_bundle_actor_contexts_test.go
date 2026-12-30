@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 )
 
 func exerciseRevisionActorContextAdmission(t *testing.T, h revisionsPortabilityHarness, probe *revisionsPreparationEnvelopeProbe) {
@@ -103,11 +104,7 @@ func exerciseRevisionActorContextChains(t *testing.T) {
 	for _, scenario := range []string{"boundary", "reversed_history_order", "gapped_history_order", "repeated_import", "same_context_exact", "same_context_actor_drift", "native_actor_drift", "nonactor_drift", "reverse_boundary", "divergent_path", "inconsistent_actor_binding", "wrong_boundary_actor"} {
 		t.Run(scenario, func(t *testing.T) {
 			h := newRevisionsPortabilityHarness(t, "actor-context")
-			for _, table := range []string{"records", "hosts"} {
-				if _, err := h.db.Exec(t.Context(), "UPDATE "+table+" SET row_version=2 WHERE record_id=$1", h.recordID); err != nil {
-					t.Fatal(err)
-				}
-			}
+			envelopetest.SetRowVersion(t, h.db, h.recordID, 2)
 			actorA, actorB := uuid.NewString(), uuid.NewString()
 			actors, err := sourceport.NewActorCatalog([]sourceport.ActorDescriptor{{SourceActorID: h.actor.ID.String()}, {SourceActorID: actorA}, {SourceActorID: actorB}})
 			if err != nil {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 	"github.com/google/uuid"
@@ -40,9 +41,10 @@ func TestEvidencePortableRecordTransaction_Integration(t *testing.T) {
 	}
 	seed := func(t testing.TB, tx pgx.Tx, row map[string]any, kind string) {
 		t.Helper()
-		if _, err := tx.Exec(ctx, `INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES($1,$2,$3,$4,$4)`, row["record_id"], incident, kind, actor); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+			RecordID: uuid.MustParse(row["record_id"].(string)), IncidentID: incident, RecordType: kind,
+			CreatedBy: actor,
+		})
 	}
 	flushing := newFlushingEvidencePort()
 	var port sourceport.Port = flushing
@@ -84,9 +86,7 @@ func TestEvidencePortableRecordTransaction_Integration(t *testing.T) {
 					}
 					seed(t, tx, row, "evidence")
 					if deleted {
-						if _, err := tx.Exec(ctx, `UPDATE records SET deleted_at=now(),deleted_by_user_id=$2 WHERE record_id=$1`, row["record_id"], actor); err != nil {
-							t.Fatal(err)
-						}
+						envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: uuid.MustParse(row["record_id"].(string)), DeletedBy: actor})
 					}
 					prepared, input, _ := prepareAssociation(t, []map[string]any{row}, blob)
 					bridgeLegal := lifecycle == "requested" || lifecycle == "pending_receipt" || lifecycle == "received" || (lifecycle == "quarantined" && blobState == "quarantined") || ((lifecycle == "available" || lifecycle == "released") && blobState == "available")
@@ -111,9 +111,7 @@ func TestEvidencePortableRecordTransaction_Integration(t *testing.T) {
 						t.Fatalf("retained association changed: lifecycle=%s copy=%s blob=%s err=%v", storedLifecycle, storedCopy, storedBlob, err)
 					}
 					if deleted && !bridgeLegal {
-						if _, err := tx.Exec(ctx, `UPDATE records SET deleted_at=NULL,deleted_by_user_id=NULL WHERE record_id=$1`, row["record_id"]); err != nil {
-							t.Fatal(err)
-						}
+						envelopetest.RestoreRecord(t, tx, uuid.MustParse(row["record_id"].(string)))
 						requireEvidencePortableFailure(t, port.ValidateImportTx(ctx, tx, prepared, input), "lifecycle_legal")
 					}
 				})
@@ -163,9 +161,7 @@ func TestEvidencePortableRecordTransaction_Integration(t *testing.T) {
 					row := evidencePortableRow(incident, 1)
 					seed(t, tx, row, "evidence")
 					if deleted {
-						if _, err := tx.Exec(ctx, `UPDATE records SET deleted_at=now(),deleted_by_user_id=$2 WHERE record_id=$1`, row["record_id"], actor); err != nil {
-							t.Fatal(err)
-						}
+						envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: uuid.MustParse(row["record_id"].(string)), DeletedBy: actor})
 					}
 					party, partyIncident := uuid.New(), incident
 					row[field] = party.String()
@@ -180,18 +176,14 @@ func TestEvidencePortableRecordTransaction_Integration(t *testing.T) {
 						if target == "wrong type" {
 							kind = "host"
 						}
-						if _, err := tx.Exec(ctx, `INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES($1,$2,$3,$4,$4)`, party, partyIncident, kind, actor); err != nil {
-							t.Fatal(err)
-						}
+						envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: party, IncidentID: partyIncident, RecordType: kind, CreatedBy: actor})
 						if target != "missing subtype" {
 							if _, err := tx.Exec(ctx, `INSERT INTO parties(record_id,incident_id,display_name,party_kind) VALUES($1,$2,'Retained Party','organization')`, party, partyIncident); err != nil {
 								t.Fatal(err)
 							}
 						}
 						if target == "deleted" {
-							if _, err := tx.Exec(ctx, `UPDATE records SET deleted_at=now(),deleted_by_user_id=$2 WHERE record_id=$1`, party, actor); err != nil {
-								t.Fatal(err)
-							}
+							envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: party, DeletedBy: actor})
 						}
 					}
 					prepared, input, attributions := prepare(t, row)
@@ -236,9 +228,9 @@ func TestEvidencePortableRecordTransaction_Integration(t *testing.T) {
 							case "missing subtype":
 								_, err = nested.Exec(ctx, `DELETE FROM parties WHERE record_id=$1`, party)
 							case "wrong type":
-								_, err = nested.Exec(ctx, `UPDATE records SET record_type='host' WHERE record_id=$1`, party)
+								envelopetest.CorruptRecordType(t, nested, party, "host")
 							case "deleted":
-								_, err = nested.Exec(ctx, `UPDATE records SET deleted_at=now(),deleted_by_user_id=$2 WHERE record_id=$1`, party, actor)
+								envelopetest.SoftDeleteRecord(t, nested, envelopetest.Tombstone{RecordID: party, DeletedBy: actor})
 							}
 							if err != nil {
 								t.Fatal(err)

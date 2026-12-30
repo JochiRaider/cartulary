@@ -9,8 +9,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -19,9 +21,15 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	projectiontest "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting"
+	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/eventtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -48,9 +56,7 @@ func TestSnapshotReplayAndReleaseProvenanceAreStable_Integration(t *testing.T) {
 	fixture := seedReportingWorkbookFixture(t, harness.DB, incidentID, adminUserID.String())
 	assignment := seedReportingAssignment(t, harness.DB, incidentID, adminUserID.String(), fixture)
 	resolveReportingFixtureMention(t, harness.DB, adminUserID.String(), fixture)
-	if _, err := harness.DB.Exec(`UPDATE timeline_events SET activity_utc_text='2026-05-02T01:02:03.000001Z', activity_local_text='2020-01-01T00:00+01:00', date_entered_text='2026-05-02T00:30+02:00' WHERE record_id=$1`, fixture["timeline"]); err != nil {
-		t.Fatal(err)
-	}
+	eventtest.SetActivityTexts(t, harness.DB, uuid.MustParse(fixture["timeline"]), "2026-05-02T01:02:03.000001Z", "2020-01-01T00:00+01:00", "2026-05-02T00:30+02:00")
 
 	createSnapshot := func(clientTxnID string, watermark *string) *http.Response {
 		t.Helper()
@@ -774,7 +780,9 @@ func TestRetainedArtifactDownload_Integration(t *testing.T) {
 	}
 	digest := hex.EncodeToString(hash.Sum(nil))
 	op := uuid.New()
-	exec(`INSERT INTO jobs(job_id,scope_kind,status,cancelable,submitted_by_user_id,submitted_at,updated_at,progress_completed,handler_name,job_kind,progress_unit_id) VALUES($1,'deployment','queued',true,$2,now(),now(),0,'stream','stream','cartulary.stream.progress.v1')`, op, actor)
+	jobtest.InsertQueuedJob(t, h.DB, jobtest.Job{
+		JobID: op, SubmittedBy: actor, HandlerName: "stream", JobKind: "stream", ProgressUnitID: "cartulary.stream.progress.v1",
+	})
 	exec(`INSERT INTO reporting_imported_artifact_files(incident_id,bundle_path,operation_id,size_bytes,sha256) VALUES ($1,$2,$3,$4,$5)`, incident, path, op, size, digest)
 	exec(`INSERT INTO reporting_imported_artifact_chunks SELECT $1,$2,n,$3 FROM generate_series(0,$4::integer-1) n`, incident, path, block, chunks)
 	get := func(path string) *http.Response {
@@ -1197,246 +1205,134 @@ func TestExactShapesAndRouteScopedVisibility_Integration(t *testing.T) {
 
 func seedReportingWorkbookFixture(t testing.TB, db *sql.DB, incidentID string, actorID string) map[string]string {
 	t.Helper()
+	incident, actor := uuid.MustParse(incidentID), uuid.MustParse(actorID)
 	ids := map[string]string{}
-	ids["timeline"] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'timeline_event', $2, $2)
-    RETURNING record_id
-), inserted AS (
-    INSERT INTO timeline_events (record_id, incident_id, activity_synopsis_text, raw_activity_text, data_source_text, capture_state, created_by_user_id, updated_by_user_id)
-    SELECT record_id, $1, 'Initial timeline summary', 'Timeline details', 'Timeline source text', 'rough', $2, $2
-      FROM rec
-    RETURNING record_id
+	exec := func(statement string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(statement, args...); err != nil {
+			t.Fatalf("seed query failed: %v", err)
+		}
+	}
+	envelope := func(key, recordType string) uuid.UUID {
+		t.Helper()
+		id := envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{IncidentID: incident, RecordType: recordType, CreatedBy: actor})
+		ids[key] = id.String()
+		return id
+	}
+	eventtest.InsertEvent(t, db, eventtest.Event{
+		RecordID: envelope("timeline", "timeline_event"), IncidentID: incident, Synopsis: "Initial timeline summary",
+		RawActivity: "Timeline details", DataSource: "Timeline source text", CreatedBy: actor,
+	})
+	host := uuid.New()
+	ids["host"] = host.String()
+	entitytest.SeedHostRecord(t, db, incident, actor, host, "host-reporting-01", "host-reporting-01.example.test", "", "")
+	identity := envelope("identity", "identity")
+	exec(`
+INSERT INTO identities (
+    record_id, incident_id, display_name, upn, email, identity_state,
+    created_at, updated_at, created_by_user_id, updated_by_user_id
 )
-SELECT record_id::text FROM inserted
-`, incidentID, actorID)
-	ids["host"] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'host', $2, $2)
-    RETURNING record_id
-), host AS (
-    INSERT INTO hosts (record_id, incident_id, display_name, hostname, host_state, created_by_user_id, updated_by_user_id)
-    SELECT record_id, $1, 'host-reporting-01', 'host-reporting-01.example.test', 'canonical', $2, $2
-      FROM rec
-    RETURNING record_id
-), projection AS (
-    INSERT INTO host_grid_projection (record_id, incident_id, row_version, display_name, hostname, host_state, edited_at)
-    SELECT record_id, $1, 1, 'host-reporting-01', 'host-reporting-01.example.test', 'canonical', now()
-      FROM host
-    RETURNING record_id
-)
-SELECT record_id::text FROM projection
-`, incidentID, actorID)
-	ids["identity"] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'identity', $2, $2)
-    RETURNING record_id
-), identity AS (
-    INSERT INTO identities (record_id, incident_id, display_name, upn, email, identity_state, created_by_user_id, updated_by_user_id)
-    SELECT record_id, $1, 'Report Identity', 'report.identity@example.test', 'report.identity@example.test', 'canonical', $2, $2
-      FROM rec
-    RETURNING record_id
-), projection AS (
-    INSERT INTO identity_grid_projection (record_id, incident_id, row_version, display_name, upn, email, identity_state, edited_at)
-    SELECT record_id, $1, 1, 'Report Identity', 'report.identity@example.test', 'report.identity@example.test', 'canonical', now()
-      FROM identity
-    RETURNING record_id
-)
-SELECT record_id::text FROM projection
-`, incidentID, actorID)
-	ids["party"] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'party', $2, $2)
-    RETURNING record_id
-), inserted AS (
-    INSERT INTO parties (record_id, incident_id, display_name, party_kind, organization_name, primary_email)
-    SELECT record_id, $1, 'Recipient Organization', 'organization', 'Recipient Org', 'recipient@example.test'
-      FROM rec
-    RETURNING record_id
-)
-SELECT record_id::text FROM inserted
-`, incidentID, actorID)
-	ids["evidence"] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'evidence', $2, $2)
-    RETURNING record_id
-), inserted AS (
-    INSERT INTO evidence (record_id, incident_id, title, lifecycle_state, upload_state, requested_at, blob_hash, storage_ref)
-    SELECT record_id, $1, 'Evidence metadata only', 'received', 'complete', now(), 'raw-blob-hash-must-not-export', 'object://evidence/reporting'
-      FROM rec
-    RETURNING record_id
-)
-SELECT record_id::text FROM inserted
-`, incidentID, actorID)
-	ids["task"] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'task_request', $2, $2)
-    RETURNING record_id
-), task AS (
-    INSERT INTO task_requests (record_id, incident_id, title, status, owner_user_id, priority, task_kind, workstream)
-    SELECT record_id, $1, 'Contain reporting host', 'open', $2, 'high', 'remediation', 'containment'
-      FROM rec
-    RETURNING record_id
-), projection AS (
-    INSERT INTO task_request_grid_projection (
-        record_id, incident_id, row_version, title, status, owner_user_id,
-        priority, task_kind, workstream, linked_record_count, updated_at, no_owner
-    )
-    SELECT record_id, $1, 1, 'Contain reporting host', 'open', $2,
-           'high', 'remediation', 'containment', 0, now(), false
-      FROM task
-    RETURNING record_id
-)
-SELECT record_id::text FROM projection
-`, incidentID, actorID)
-	ids["decision"] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'decision', $2, $2)
-    RETURNING record_id
-), decision AS (
-    INSERT INTO decisions (record_id, incident_id, summary, status, owner_user_id, decision_type, rationale)
-    SELECT record_id, $1, 'Escalate reporting case', 'approved', $2, 'scope', 'Evidence supports escalation.'
-      FROM rec
-    RETURNING record_id
-), projection AS (
-    INSERT INTO decision_grid_projection (
-        record_id, incident_id, row_version, summary, status, owner_user_id,
-        decision_type, rationale, affected_record_count, updated_at, is_superseded
-    )
-    SELECT record_id, $1, 1, 'Escalate reporting case', 'approved', $2,
-           'scope', 'Evidence supports escalation.', 0, now(), false
-      FROM decision
-    RETURNING record_id
-)
-SELECT record_id::text FROM projection
-`, incidentID, actorID)
-	ids["note"] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'artifact', $2, $2)
-    RETURNING record_id
-), inserted AS (
-    INSERT INTO artifacts (record_id, incident_id, artifact_type, title, body, created_by_user_id)
-    SELECT record_id, $1, 'note', 'Reporting analyst note', 'Working note body', $2
-      FROM rec
-    RETURNING record_id
-)
-SELECT record_id::text FROM inserted
-`, incidentID, actorID)
-	seedReportingArtifactProjection(t, db, ids["note"])
-	ids["artifact"] = ids["note"]
-	ids["finding"] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'artifact', $2, $2)
-    RETURNING record_id
-), artifact AS (
-    INSERT INTO artifacts (record_id, incident_id, artifact_type, title, body, created_by_user_id)
-    SELECT record_id, $1, 'finding', 'Reporting finding', 'Finding working notes', $2
-      FROM rec
-    RETURNING record_id
-), finding AS (
-    INSERT INTO artifact_findings (record_id, incident_id, kind, statement, state, confidence_score, owner_user_id)
-    SELECT record_id, $1, 'finding', 'Evidence supports reporting escalation.', 'open', 85, $2
-      FROM artifact
-    RETURNING record_id
-)
-SELECT record_id::text FROM finding
-`, incidentID, actorID)
-	seedReportingArtifactProjection(t, db, ids["finding"])
-	for _, seed := range []struct {
-		key          string
-		artifactType string
-		title        string
-		body         string
-	}{
-		{key: "comm_log", artifactType: "comm_log", title: "Reporting communication", body: "Coordination communication body"},
-		{key: "handoff", artifactType: "handoff", title: "Reporting handoff", body: "Handoff risk body"},
-		{key: "status_review", artifactType: "status_review", title: "Reporting status review", body: "Status review body"},
-		{key: "lesson", artifactType: "lesson", title: "Reporting lesson", body: "Lesson body"},
+SELECT record_id, incident_id, 'Report Identity', 'report.identity@example.test', 'report.identity@example.test', 'canonical',
+       created_at, updated_at, created_by_user_id, updated_by_user_id
+  FROM records
+ WHERE record_id = $1
+`, identity)
+	exec(`
+INSERT INTO parties (record_id, incident_id, display_name, party_kind, organization_name, primary_email)
+VALUES ($1, $2, 'Recipient Organization', 'organization', 'Recipient Org', 'recipient@example.test')
+`, envelope("party", "party"), incident)
+	exec(`
+INSERT INTO evidence (record_id, incident_id, title, lifecycle_state, upload_state, requested_at, blob_hash, storage_ref)
+VALUES ($1, $2, 'Evidence metadata only', 'received', 'complete', now(), 'raw-blob-hash-must-not-export', 'object://evidence/reporting')
+`, envelope("evidence", "evidence"), incident)
+	task := envelope("task", "task_request")
+	exec(`
+INSERT INTO task_requests (record_id, incident_id, title, status, owner_user_id, priority, task_kind, workstream)
+VALUES ($1, $2, 'Contain reporting host', 'open', $3, 'high', 'remediation', 'containment')
+`, task, incident, actor)
+	decision := envelope("decision", "decision")
+	exec(`
+INSERT INTO decisions (record_id, incident_id, summary, status, owner_user_id, decision_type, rationale)
+VALUES ($1, $2, 'Escalate reporting case', 'approved', $3, 'scope', 'Evidence supports escalation.')
+`, decision, incident, actor)
+	artifacts := map[string]uuid.UUID{}
+	for _, seed := range []struct{ key, artifactType, title, body string }{
+		{"note", "note", "Reporting analyst note", "Working note body"},
+		{"finding", "finding", "Reporting finding", "Finding working notes"},
+		{"comm_log", "comm_log", "Reporting communication", "Coordination communication body"},
+		{"handoff", "handoff", "Reporting handoff", "Handoff risk body"},
+		{"status_review", "status_review", "Reporting status review", "Status review body"},
+		{"lesson", "lesson", "Reporting lesson", "Lesson body"},
+		{"investigative_query", "investigative_query", "Excluded reporting query", "Query working material"},
+		{"forensic_keyword", "forensic_keyword", "Excluded reporting keyword", "Keyword working material"},
 	} {
-		ids[seed.key] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'artifact', $2, $2)
-    RETURNING record_id
-), inserted AS (
-    INSERT INTO artifacts (record_id, incident_id, artifact_type, title, body, created_by_user_id)
-    SELECT record_id, $1, $3, $4, $5, $2
-      FROM rec
-    RETURNING record_id
+		artifacts[seed.key] = envelope(seed.key, "artifact")
+		exec(`
+INSERT INTO artifacts (record_id, incident_id, artifact_type, title, body, created_by_user_id)
+VALUES ($1, $2, $3, $4, $5, $6)
+`, artifacts[seed.key], incident, seed.artifactType, seed.title, seed.body, actor)
+	}
+	ids["artifact"] = ids["note"]
+	exec(`
+UPDATE artifacts
+   SET timestamp_utc = created_at, comm_id = 'COMM-REPORTING', comm_type = 'approval',
+       audience = 'Response team', channel_or_meeting = 'Bridge', summary = 'Reporting communication summary'
+ WHERE record_id = $1
+`, artifacts["comm_log"])
+	exec(`
+UPDATE artifacts
+   SET timestamp_utc = created_at, handoff_id = 'HANDOFF-REPORTING', outgoing_owner_user_id = $2,
+       incoming_owner_user_id = $2, current_state_summary = 'Reporting handoff state'
+ WHERE record_id = $1
+`, artifacts["handoff"], actor)
+	exec(`
+UPDATE artifacts
+   SET timestamp_utc = created_at, status_review_id = 'REVIEW-REPORTING', review_owner_user_id = $2,
+       current_state_summary = 'Reporting review state'
+ WHERE record_id = $1
+`, artifacts["status_review"], actor)
+	exec(`
+UPDATE artifacts
+   SET timestamp_utc = created_at, lesson_id = 'LESSON-REPORTING', summary = 'Reporting lesson summary',
+       owner_user_id = $2, closure_state = 'open'
+ WHERE record_id = $1
+`, artifacts["lesson"], actor)
+	exec(`
+INSERT INTO artifact_findings (record_id, incident_id, kind, statement, state, confidence_score, owner_user_id)
+VALUES ($1, $2, 'finding', 'Evidence supports reporting escalation.', 'open', 85, $3)
+`, artifacts["finding"], incident, actor)
+	exec(`
+INSERT INTO artifact_investigative_queries (
+    record_id, incident_id, query_id, platform, purpose, query_text, created_by_user_id
 )
-SELECT record_id::text FROM inserted
-`, incidentID, actorID, seed.artifactType, seed.title, seed.body)
-		seedReportingArtifactProjection(t, db, ids[seed.key])
-	}
-	ids["investigative_query"] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'artifact', $2, $2)
-    RETURNING record_id
-), artifact AS (
-    INSERT INTO artifacts (record_id, incident_id, artifact_type, title, body, created_by_user_id)
-    SELECT record_id, $1, 'investigative_query', 'Excluded reporting query', 'Query working material', $2
-      FROM rec
-    RETURNING record_id
-), query AS (
-    INSERT INTO artifact_investigative_queries (
-        record_id, incident_id, query_id, platform, purpose, query_text, created_by_user_id
-    )
-    SELECT record_id, $1, 'reporting-query-excluded', 'edr', 'coverage', 'excluded synthetic query', $2
-      FROM artifact
-    RETURNING record_id
+VALUES ($1, $2, 'reporting-query-excluded', 'edr', 'coverage', 'excluded synthetic query', $3)
+`, artifacts["investigative_query"], incident, actor)
+	exec(`
+INSERT INTO artifact_forensic_keywords (
+    record_id, incident_id, keyword_id, pattern, reason, match_mode, case_sensitive
 )
-SELECT record_id::text FROM query
-`, incidentID, actorID)
-	seedReportingArtifactProjection(t, db, ids["investigative_query"])
-	ids["forensic_keyword"] = querySeedID(t, db, `
-WITH rec AS (
-    INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-    VALUES ($1, 'artifact', $2, $2)
-    RETURNING record_id
-), artifact AS (
-    INSERT INTO artifacts (record_id, incident_id, artifact_type, title, body, created_by_user_id)
-    SELECT record_id, $1, 'forensic_keyword', 'Excluded reporting keyword', 'Keyword working material', $2
-      FROM rec
-    RETURNING record_id
-), keyword AS (
-    INSERT INTO artifact_forensic_keywords (
-        record_id, incident_id, keyword_id, pattern, reason, match_mode, case_sensitive
-    )
-    SELECT record_id, $1, 'reporting-keyword-excluded', 'excluded-pattern', 'coverage', 'literal', false
-      FROM artifact
-    RETURNING record_id
-)
-SELECT record_id::text FROM keyword
-`, incidentID, actorID)
-	seedReportingArtifactProjection(t, db, ids["forensic_keyword"])
-	if _, err := db.Exec(`
-INSERT INTO record_links (incident_id, src_record_id, dst_record_id, link_type, provenance, owner_user_id, created_by_user_id)
-VALUES ($1, $2, $3, 'supported_by', 'manual', $4, $4)
-`, incidentID, ids["task"], ids["evidence"], actorID); err != nil {
-		t.Fatalf("seed reporting support link: %v", err)
-	}
-	if _, err := db.Exec(`
-INSERT INTO record_links (incident_id, src_record_id, dst_record_id, link_type, provenance, owner_user_id, created_by_user_id)
-VALUES ($1, $2, $3, 'supported_by', 'manual', $4, $4)
-`, incidentID, ids["finding"], ids["evidence"], actorID); err != nil {
-		t.Fatalf("seed reporting finding support link: %v", err)
-	}
-	if _, err := db.Exec(`
-INSERT INTO record_tags (incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id)
-VALUES ($1, $2, 'reporting-tag', 'reporting-tag', $3)
-`, incidentID, ids["host"], actorID); err != nil {
-		t.Fatalf("seed reporting tag: %v", err)
-	}
+VALUES ($1, $2, 'reporting-keyword-excluded', 'excluded-pattern', 'coverage', 'literal', false)
+`, artifacts["forensic_keyword"], incident)
+	projectiontest.RefreshRows(t, db, "cartulary.view.hosts.v1", host)
+	projectiontest.RefreshRows(t, db, "cartulary.view.identities.v1", identity)
+	projectiontest.RefreshRows(t, db, "cartulary.view.task_requests.v1", task)
+	projectiontest.RefreshRows(t, db, "cartulary.view.decisions.v1", decision)
+	// Every artifact view refreshes the one table that holds all artifact types.
+	projectiontest.RefreshRows(t, db, "cartulary.view.notes.v1", slices.Collect(maps.Values(artifacts))...)
+	linktest.InsertLink(t, db, linktest.Link{
+		IncidentID: uuid.MustParse(incidentID), SourceID: uuid.MustParse(ids["task"]),
+		TargetID: uuid.MustParse(ids["evidence"]), LinkType: "supported_by",
+		CreatedBy: uuid.MustParse(actorID),
+	})
+	linktest.InsertLink(t, db, linktest.Link{
+		IncidentID: uuid.MustParse(incidentID), SourceID: uuid.MustParse(ids["finding"]),
+		TargetID: uuid.MustParse(ids["evidence"]), LinkType: "supported_by",
+		CreatedBy: uuid.MustParse(actorID),
+	})
+	linktest.InsertTag(t, db, linktest.Tag{
+		IncidentID: uuid.MustParse(incidentID), RecordID: uuid.MustParse(ids["host"]), Name: "reporting-tag",
+		CreatedBy: uuid.MustParse(actorID),
+	})
 	if _, err := db.Exec(`
 INSERT INTO entity_mentions (
     source_record_id, entity_type, source_field_key, origin_kind, origin_locator,
@@ -1482,151 +1378,6 @@ func assertUnresolvedReportingMentionDenied(t *testing.T, harness *appsupport.Se
 	release := requireRelease(t, harness, actor, releaseID)
 	if release["output_sha256"] != nil || release["redaction_manifest_sha256"] != nil {
 		t.Fatal("unresolved disclosure published successful output identities")
-	}
-}
-
-func querySeedID(t testing.TB, db *sql.DB, query string, args ...any) string {
-	t.Helper()
-	var id string
-	if err := db.QueryRow(query, args...).Scan(&id); err != nil {
-		t.Fatalf("seed query failed: %v", err)
-	}
-	return id
-}
-
-func seedReportingArtifactProjection(t testing.TB, db *sql.DB, recordID string) {
-	t.Helper()
-	if _, err := db.Exec(`
-INSERT INTO artifact_grid_projection (
-    record_id,
-    incident_id,
-    row_version,
-    artifact_type,
-    title,
-    body,
-    timestamp_utc,
-    updated_at,
-    created_at,
-    created_by_user_id,
-    comm_id,
-    comm_type,
-    audience,
-    channel_or_meeting,
-    summary,
-    next_report_at,
-    privilege_tag,
-    handoff_id,
-    outgoing_owner_user_id,
-    incoming_owner_user_id,
-    current_state_summary,
-    next_checks,
-    acknowledged_at,
-    status_review_id,
-    review_owner_user_id,
-    active_risks_summary,
-    lesson_id,
-    owner_user_id,
-    closure_state,
-    finding_statement,
-    finding_kind,
-    finding_state,
-    finding_owner_user_id,
-    finding_confidence_score,
-    finding_closed_at,
-    finding_updated_at,
-    finding_confidence_band,
-    investigative_query_query_id,
-    investigative_query_platform,
-    investigative_query_purpose,
-    investigative_query_query_text,
-    investigative_query_created_by_user_id,
-    investigative_query_created_at,
-    investigative_query_created_day,
-    forensic_keyword_keyword_id,
-    forensic_keyword_pattern,
-    forensic_keyword_reason,
-    forensic_keyword_match_mode,
-    forensic_keyword_case_sensitive,
-    forensic_keyword_created_at,
-    forensic_keyword_created_day,
-    timestamp_day,
-    next_report_day,
-    ack_state,
-    linked_record_count
-)
-SELECT
-    a.record_id,
-    a.incident_id,
-    r.row_version,
-    a.artifact_type,
-    a.title,
-    a.body,
-    a.timestamp_utc,
-    a.updated_at,
-    a.created_at,
-    a.created_by_user_id,
-    a.comm_id,
-    a.comm_type,
-    a.audience,
-    a.channel_or_meeting,
-    a.summary,
-    a.next_report_at,
-    a.privilege_tag,
-    a.handoff_id,
-    a.outgoing_owner_user_id,
-    a.incoming_owner_user_id,
-    a.current_state_summary,
-    a.next_checks,
-    a.acknowledged_at,
-    a.status_review_id,
-    a.review_owner_user_id,
-    a.active_risks_summary,
-    a.lesson_id,
-    a.owner_user_id,
-    a.closure_state,
-    f.statement,
-    f.kind,
-    f.state,
-    f.owner_user_id,
-    f.confidence_score,
-    f.closed_at,
-    GREATEST(a.updated_at, f.updated_at),
-    cartulary_confidence_band(f.confidence_score),
-    q.query_id,
-    q.platform,
-    q.purpose,
-    q.query_text,
-    q.created_by_user_id,
-    q.created_at,
-    q.created_at::date,
-    k.keyword_id,
-    k.pattern,
-    k.reason,
-    k.match_mode,
-    k.case_sensitive,
-    k.created_at,
-    k.created_at::date,
-    a.timestamp_utc::date,
-    a.next_report_at::date,
-    CASE WHEN a.acknowledged_at IS NULL THEN 'pending' ELSE 'acknowledged' END,
-    0
-  FROM artifacts a
-  JOIN records r
-    ON r.incident_id = a.incident_id
-   AND r.record_id = a.record_id
-   AND r.deleted_at IS NULL
-  LEFT JOIN artifact_findings f
-    ON f.incident_id = a.incident_id
-   AND f.record_id = a.record_id
-  LEFT JOIN artifact_investigative_queries q
-    ON q.incident_id = a.incident_id
-   AND q.record_id = a.record_id
-  LEFT JOIN artifact_forensic_keywords k
-    ON k.incident_id = a.incident_id
-   AND k.record_id = a.record_id
- WHERE a.record_id::text = $1
-`, recordID); err != nil {
-		t.Fatalf("seed reporting artifact projection: %v", err)
 	}
 }
 

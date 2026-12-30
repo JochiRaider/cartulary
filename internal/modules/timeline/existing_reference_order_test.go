@@ -12,6 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -362,18 +363,14 @@ func exerciseTimelineExistingReferenceOrder(t *testing.T) {
 				if _, err := tx.Exec(ctx, `SELECT record_id FROM timeline_events WHERE record_id=$1 FOR UPDATE NOWAIT`, source); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := tx.Exec(ctx, `UPDATE records SET row_version=2 WHERE record_id=$1`, source); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.SetRowVersion(t, tx, source, 2)
 				if _, err := tx.Exec(ctx, `UPDATE timeline_events SET row_version=2 WHERE record_id=$1`, source); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := tx.Exec(ctx, `UPDATE entity_mentions SET row_version=2,resolved_record_id=$2 WHERE entity_mention_id=$1`, mention, tiny); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := tx.Exec(ctx, `UPDATE record_links SET dst_record_id=$2 WHERE record_link_id=$1`, link, tiny); err != nil {
-					t.Fatal(err)
-				}
+				linktest.SetLinkTarget(t, tx, link, tiny)
 			}
 			afterRelease := func(ctx context.Context) {
 				for {

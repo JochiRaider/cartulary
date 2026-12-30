@@ -9,6 +9,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -74,10 +75,7 @@ func assertFrozenReportingRestores(t *testing.T, runtime *appsupport.Runtime, h 
 	// Capture the two deferred jobs once. A target whose clock has crossed the
 	// retry time can resume them at startup; earlier targets admit each fault first.
 	retryAt := time.Now().UTC().Add(2 * time.Hour).Truncate(time.Microsecond)
-	updated, err := h.Pool.Exec(t.Context(), `UPDATE jobs SET handler_next_attempt_at=$2 WHERE job_id=ANY($1::uuid[])`, ids, retryAt)
-	if err != nil || updated.RowsAffected() != int64(len(ids)) {
-		t.Fatalf("defer captured attempts: changed=%d err=%v", updated.RowsAffected(), err)
-	}
+	jobtest.DeferJobs(t, h.Pool, retryAt, ids...)
 	capture := runtime.CaptureCurrent(t, h)
 	t.Run("eligible jobs resume on startup", func(t *testing.T) {
 		assertFrozenReportingResumption(t, capture, actor, frozen, receipts, retryAt, ids...)
@@ -185,9 +183,7 @@ func assertFrozenReportingRestoreFailures(t *testing.T, runtime *appsupport.Runt
 			}
 			if late {
 				id := ids[0]
-				if _, err := target.Pool.Exec(t.Context(), `UPDATE jobs SET handler_next_attempt_at=NULL WHERE job_id=$1`, id); err != nil {
-					t.Fatal(err)
-				}
+				jobtest.ReleaseDeferredJobs(t, target.Pool, id)
 				notifyReleasedJobs(runner, id)
 				select {
 				case <-gate.started:
@@ -237,9 +233,7 @@ func assertFrozenReportingRestoreFailures(t *testing.T, runtime *appsupport.Runt
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := tx.Exec(ctx, `UPDATE jobs SET handler_next_attempt_at=NULL WHERE job_id=ANY($1::uuid[])`, ids); err != nil {
-				t.Fatal(err)
-			}
+			jobtest.ReleaseDeferredJobs(t, tx, ids...)
 			if err := tx.Commit(ctx); err != nil {
 				t.Fatal(err)
 			}
@@ -395,9 +389,7 @@ func assertFrozenReportingInputCorruption(t *testing.T, deferred *appsupport.Cur
 			if err != nil || tag.RowsAffected() != int64(expectedChanges) {
 				t.Fatalf("corruption fixture did not reach stored logical bytes: changed=%d err=%v", tag.RowsAffected(), err)
 			}
-			if _, err := tx.Exec(ctx, `UPDATE jobs SET handler_next_attempt_at=NULL WHERE job_id=ANY($1::uuid[])`, ids); err != nil {
-				t.Fatal(err)
-			}
+			jobtest.ReleaseDeferredJobs(t, tx, ids...)
 			if err := tx.Commit(ctx); err != nil {
 				t.Fatal(err)
 			}

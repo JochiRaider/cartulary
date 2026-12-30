@@ -19,6 +19,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -50,9 +52,7 @@ func TestIncidentBundleTasksDecisionsRoundTrip(t *testing.T) {
 			kind string
 		}{{taskID, "task_request"}, {decisionID, "decision"}} {
 			seedTaskDecisionEnvelope(t, harness, fixture.id, fixture.kind, now)
-			if _, err := harness.db.Exec(ctx, `UPDATE records SET deleted_at = $2, deleted_by_user_id = $3 WHERE record_id = $1`, fixture.id, now, harness.actor.ID); err != nil {
-				t.Fatalf("mark source envelope deleted: %v", err)
-			}
+			envelopetest.SoftDeleteRecord(t, harness.db, envelopetest.Tombstone{RecordID: fixture.id, DeletedBy: harness.actor.ID, At: now})
 		}
 		task := validPortableTask(harness, taskID, now)
 		decision := validPortableDecision(harness, decisionID, now)
@@ -260,14 +260,10 @@ func TestIncidentBundleTasksDecisionsRejectsDependentFieldsIllegal(t *testing.T)
 			if matches {
 				linkedID = decisionID
 			}
-			if _, err := harness.db.Exec(context.Background(), `
-INSERT INTO record_links (
-    incident_id, src_record_id, dst_record_id, link_type, field_key,
-    provenance, confidence, owner_user_id, created_by_user_id, decided_at, created_at
-) VALUES ($1, $2, $3, 'references_record', 'task.decision_record_id', 'manual', NULL, $4, $4, $5, $5)
-`, harness.incidentID, taskID, linkedID, harness.actor.ID, now); err != nil {
-				t.Fatalf("seed authoritative Decision field link: %v", err)
-			}
+			linktest.InsertLink(t, harness.db, linktest.Link{
+				IncidentID: harness.incidentID, SourceID: taskID, TargetID: linkedID, LinkType: "references_record",
+				FieldKey: "task.decision_record_id", CreatedBy: harness.actor.ID, CreatedAt: now,
+			})
 			row := validPortableTask(harness, taskID, now)
 			row["decision_record_id"] = decisionID.String()
 			err := applyAndValidateTaskDecisionBundle(t, harness, taskDecisionBundle(
@@ -475,14 +471,10 @@ func seedTaskDecisionFieldMismatch(t testing.TB, harness tasksDecisionsPortabili
 	otherID := uuid.MustParse("00000000-0000-4000-8000-000000000004")
 	seedTaskDecisionEnvelope(t, harness, decisionID, "decision", now)
 	seedTaskDecisionEnvelope(t, harness, otherID, "decision", now)
-	if _, err := harness.db.Exec(context.Background(), `
-INSERT INTO record_links (
-    incident_id, src_record_id, dst_record_id, link_type, field_key,
-    provenance, confidence, owner_user_id, created_by_user_id, decided_at, created_at
-) VALUES ($1, $2, $3, 'references_record', 'task.decision_record_id', 'manual', NULL, $4, $4, $5, $5)
-`, harness.incidentID, taskID, otherID, harness.actor.ID, now); err != nil {
-		t.Fatalf("seed mismatched authoritative Decision field link: %v", err)
-	}
+	linktest.InsertLink(t, harness.db, linktest.Link{
+		IncidentID: harness.incidentID, SourceID: taskID, TargetID: otherID, LinkType: "references_record",
+		FieldKey: "task.decision_record_id", CreatedBy: harness.actor.ID, CreatedAt: now,
+	})
 	return decisionID, []map[string]any{validPortableDecision(harness, decisionID, now), validPortableDecision(harness, otherID, now)}
 }
 
@@ -493,14 +485,10 @@ func seedTaskDecisionEnvelope(t testing.TB, harness tasksDecisionsPortabilityHar
 
 func seedEnvelopeForIncident(t testing.TB, harness tasksDecisionsPortabilityHarness, incidentID uuid.UUID, recordID uuid.UUID, recordType string, now time.Time) {
 	t.Helper()
-	if _, err := harness.db.Exec(context.Background(), `
-INSERT INTO records (
-    record_id, incident_id, record_type,
-    created_by_user_id, created_at, updated_by_user_id, updated_at, row_version
-) VALUES ($1, $2, $3, $4, $5, $4, $5, 1)
-`, recordID, incidentID, recordType, harness.actor.ID, now); err != nil {
-		t.Fatalf("seed %s envelope: %v", recordType, err)
-	}
+	envelopetest.InsertEnvelope(t, harness.db, envelopetest.Envelope{
+		RecordID: recordID, IncidentID: incidentID, RecordType: recordType, CreatedBy: harness.actor.ID,
+		CreatedAt: now,
+	})
 }
 
 func taskDecisionPortableTime() time.Time {

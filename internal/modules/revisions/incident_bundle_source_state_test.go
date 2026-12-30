@@ -14,6 +14,7 @@ import (
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
@@ -23,13 +24,10 @@ func TestRevisionsIncidentBundleExactSourceState(t *testing.T) {
 	t.Run("actually_empty_incident_history", exerciseEmptyIncidentHistory)
 	t.Run("apply_opens_no_bundle_member_after_preparation", exerciseRevisionsApplyOpensNoBundleMember)
 	h := newRevisionsPortabilityHarness(t, "exact-source-state")
-	ctx := t.Context()
 	const version int64 = 1
-	for _, table := range []string{"records", "hosts"} {
-		if _, err := h.db.Exec(ctx, "UPDATE "+table+" SET row_version=$2 WHERE record_id=$1", h.recordID, version); err != nil {
-			t.Fatal(err)
-		}
-		h.snapshot[map[string]string{"records": "record", "hosts": "source"}[table]].(map[string]any)["row_version"] = json.Number("1")
+	envelopetest.SetRowVersion(t, h.db, h.recordID, version)
+	for _, part := range []string{"record", "source"} {
+		h.snapshot[part].(map[string]any)["row_version"] = json.Number("1")
 	}
 	otherActor := authstoretest.SeedActor(t, h.db, authstoretest.ActorAttributes{Email: "revisions-state-" + uuid.NewString() + "@example.test", DisplayName: "Other actor"})
 	foreign := storesupport.CreateIncidentInStore(t, h.db, h.actor, "txn-revisions-state-"+uuid.NewString(), "IR-RS-"+uuid.NewString()[:8], "Other incident")
@@ -180,12 +178,10 @@ func TestRevisionsIncidentBundleExactSourceState(t *testing.T) {
 		t.Run("drift_"+field.table+"_"+field.column, func(t *testing.T) {
 			withApplied(t, base(field.table == "change_sets"), func(tx pgx.Tx, prepared sourceport.Prepared, caseInput sourceport.ImportContext) {
 				if field.column == "record_id" || field.table == "change_set_mutations" && field.column == "target_id" {
-					if _, err := tx.Exec(t.Context(), `
-INSERT INTO records (record_id,incident_id,record_type,created_by_user_id,created_at,updated_by_user_id,updated_at,row_version)
-VALUES ($1,$2,'host',$3,$4,$3,$4,1)
-`, otherRecord, h.incidentID, h.actor.ID, h.createdAt); err != nil {
-						t.Fatal(err)
-					}
+					envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+						RecordID: otherRecord, IncidentID: h.incidentID, RecordType: "host", CreatedBy: h.actor.ID,
+						CreatedAt: h.createdAt,
+					})
 					if _, err := tx.Exec(t.Context(), `
 INSERT INTO hosts (record_id,incident_id,display_name,host_state,row_version,created_at,updated_at,created_by_user_id,updated_by_user_id)
 VALUES ($1,$2,'Other host','canonical',1,$3,$3,$4,$4)

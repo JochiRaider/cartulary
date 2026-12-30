@@ -81,9 +81,7 @@ func exerciseTimelineAutoTargetAdmission(t *testing.T) {
 					if _, err := holder.Exec(ctx, `SELECT record_id FROM records WHERE record_id=ANY($1::uuid[]) ORDER BY record_id FOR NO KEY UPDATE`, []uuid.UUID{target, survivor}); err != nil {
 						t.Fatal(err)
 					}
-					if _, err := holder.Exec(ctx, `UPDATE records SET row_version=2 WHERE record_id=$1`, target); err != nil {
-						t.Fatal(err)
-					}
+					envelopetest.SetRowVersion(t, holder, target, 2)
 					if _, err := holder.Exec(ctx, "UPDATE "+table+" SET row_version=2 WHERE record_id=$1", target); err != nil {
 						t.Fatal(err)
 					}
@@ -243,9 +241,8 @@ func exerciseTimelineAutoTargetAdmission(t *testing.T) {
 						t.Fatal(err)
 					}
 					defer repair.Rollback(context.Background())
-					if _, err := repair.Exec(ctx, `UPDATE records SET row_version=1,deleted_at=NULL,deleted_by_user_id=NULL WHERE record_id=$1`, target); err != nil {
-						t.Fatal(err)
-					}
+					envelopetest.RestoreRecord(t, repair, target)
+					envelopetest.SetRowVersion(t, repair, target, 1)
 					if _, err := repair.Exec(ctx, "UPDATE "+table+" SET row_version=1,"+stateField+"='canonical',merged_into_record_id=NULL WHERE record_id=$1", target); err != nil {
 						t.Fatal(err)
 					}

@@ -14,6 +14,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	platformws "github.com/JochiRaider/cartulary/internal/modules/collaboration/protocol"
 	evidenceprojection "github.com/JochiRaider/cartulary/internal/modules/evidence/projectionports"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/rowtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
@@ -78,23 +80,15 @@ func TestAttachPublishesWorkbookWebSocketRefresh_Integration(t *testing.T) {
 		"evidence.title": "WebSocket evidence",
 	})
 	evidenceRecordID := storesupport.MustUUID(t, evidenceData["row"].(map[string]any)["record_id"].(string))
-	if _, err := harness.DB.ExecContext(context.Background(), `
-INSERT INTO record_links (
-    incident_id, src_record_id, dst_record_id, link_type, field_key,
-    provenance, owner_user_id, created_by_user_id, decided_at, created_at
-) VALUES ($1, $2, $3, 'attached_evidence', 'timeline.attached_evidence_ids', 'manual', $4, $4, now(), now())
-`, incidentID, timelineRecordID, evidenceRecordID, adminID); err != nil {
-		t.Fatalf("insert attached evidence link: %v", err)
-	}
+	linktest.InsertLink(t, harness.DB, linktest.Link{
+		IncidentID: incidentID, SourceID: timelineRecordID, TargetID: evidenceRecordID,
+		LinkType: "attached_evidence", FieldKey: "timeline.attached_evidence_ids", CreatedBy: adminID,
+	})
 	for _, sourceRecordID := range []uuid.UUID{hostRecordID, identityRecordID} {
-		if _, err := harness.DB.ExecContext(context.Background(), `
-INSERT INTO record_links (
-    incident_id, src_record_id, dst_record_id, link_type,
-    provenance, owner_user_id, created_by_user_id, decided_at, created_at
-) VALUES ($1, $2, $3, 'attached_evidence', 'manual', $4, $4, now(), now())
-`, incidentID, sourceRecordID, evidenceRecordID, adminID); err != nil {
-			t.Fatalf("insert entity attached evidence link for %s: %v", sourceRecordID, err)
-		}
+		linktest.InsertLink(t, harness.DB, linktest.Link{
+			IncidentID: incidentID, SourceID: sourceRecordID, TargetID: evidenceRecordID,
+			LinkType: "attached_evidence", CreatedBy: adminID,
+		})
 	}
 
 	for tableName, values := range map[string]map[uuid.UUID]int{
@@ -243,12 +237,8 @@ INSERT INTO record_links (
 	} {
 		requireProjectionEvidenceCount(t, harness, tableName, recordID, 77)
 	}
-	if _, err := harness.DB.ExecContext(context.Background(), `UPDATE host_grid_projection SET evidence_count = 0 WHERE record_id = $1`, hostRecordID); err != nil {
-		t.Fatalf("corrupt host evidence count: %v", err)
-	}
-	if _, err := harness.DB.ExecContext(context.Background(), `UPDATE identity_grid_projection SET evidence_count = 0 WHERE record_id = $1`, identityRecordID); err != nil {
-		t.Fatalf("corrupt identity evidence count: %v", err)
-	}
+	rowtest.SetHostEvidenceCount(t, harness.DB, hostRecordID, 0)
+	rowtest.SetIdentityEvidenceCount(t, harness.DB, identityRecordID, 0)
 	projectionRebuild := harness.Projections
 	if err := projectionRebuild.RebuildIncident(context.Background(), incidentID); err != nil {
 		t.Fatalf("rebuild host evidence projection: %v", err)

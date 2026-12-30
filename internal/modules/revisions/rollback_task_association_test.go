@@ -11,6 +11,8 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -60,21 +62,19 @@ func exerciseTaskInverseAssociation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			exec := func(query string, args ...any) {
-				t.Helper()
-				if _, err := h.DB.Exec(ctx, query, args...); err != nil {
-					t.Fatal(err)
-				}
-			}
 			switch scenario {
 			case "hidden endpoint":
-				exec(`UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, decisions[1], now, actor.ID)
+				envelopetest.SoftDeleteRecord(t, h.DB, envelopetest.Tombstone{RecordID: decisions[1], DeletedBy: actor.ID, At: now})
 			case "wrong type":
-				exec(`UPDATE record_links SET link_type='supported_by' WHERE src_record_id=$1 AND field_key='task.decision_record_id' AND deleted_at IS NULL`, task.RecordID)
+				linktest.SetLinkType(t, h.DB, linktest.ActiveLinkID(t, h.DB, task.RecordID, "references_record", "task.decision_record_id"), "supported_by")
 			case "multiple":
-				exec(`INSERT INTO record_links(incident_id,src_record_id,dst_record_id,link_type,field_key,provenance,owner_user_id,created_by_user_id,decided_at,created_at) VALUES($1,$2,$3,'references_record','task.decision_record_id','manual',$4,$4,$5,$5)`, incident.ID, task.RecordID, decisions[1], actor.ID, now)
+				linktest.InsertLink(t, h.DB, linktest.Link{
+					IncidentID: incident.ID, SourceID: task.RecordID, TargetID: decisions[1],
+					LinkType: "references_record", FieldKey: "task.decision_record_id", CreatedBy: actor.ID,
+					CreatedAt: now,
+				})
 			case "no bindings":
-				exec(`UPDATE record_links SET deleted_at=$2,deleted_by_user_id=$3 WHERE src_record_id=$1 AND field_key='task.decision_record_id' AND deleted_at IS NULL`, task.RecordID, now, actor.ID)
+				linktest.DeleteLink(t, h.DB, linktest.ActiveLinkID(t, h.DB, task.RecordID, "references_record", "task.decision_record_id"), actor.ID, now)
 			}
 			projections, err := projectionassembly.Build(h.DB)
 			if err != nil {

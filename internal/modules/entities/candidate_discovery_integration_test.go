@@ -21,6 +21,7 @@ import (
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/candidates"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -191,16 +192,12 @@ func TestEntityCandidateDiscovery_Integration(t *testing.T) {
 
 	// Beyond thirty source batches, sparse reads must not repeatedly order
 	// the incident. Include duplicate display keys and a match at the tail.
-	exec(`WITH seed AS (
- INSERT INTO records (incident_id,record_type,created_by_user_id,updated_by_user_id)
- SELECT $1,'host',$2,$2 FROM generate_series(1,3000) RETURNING record_id)
- INSERT INTO hosts (record_id,incident_id,display_name,host_state,created_by_user_id,updated_by_user_id)
- SELECT record_id,$1,'Repeated name','stub',$2,$2 FROM seed`, incidentID, actor)
-	exec(`WITH seed AS (
- INSERT INTO records (incident_id,record_type,created_by_user_id,updated_by_user_id)
- SELECT $1,'identity',$2,$2 FROM generate_series(1,3000) RETURNING record_id)
- INSERT INTO identities (record_id,incident_id,display_name,identity_state,created_by_user_id,updated_by_user_id)
- SELECT record_id,$1,'Repeated name','stub',$2,$2 FROM seed`, incidentID, actor)
+	exec(`INSERT INTO hosts (record_id,incident_id,display_name,host_state,created_at,updated_at,created_by_user_id,updated_by_user_id)
+ SELECT record_id,incident_id,'Repeated name','stub',created_at,updated_at,created_by_user_id,updated_by_user_id
+   FROM records WHERE record_id=ANY($1::uuid[])`, envelopetest.InsertEnvelopes(t, h.DB, incidentID, actor, "host", 3000))
+	exec(`INSERT INTO identities (record_id,incident_id,display_name,identity_state,created_at,updated_at,created_by_user_id,updated_by_user_id)
+ SELECT record_id,incident_id,'Repeated name','stub',created_at,updated_at,created_by_user_id,updated_by_user_id
+   FROM records WHERE record_id=ANY($1::uuid[])`, envelopetest.InsertEnvelopes(t, h.DB, incidentID, actor, "identity", 3000))
 	for _, kind := range []string{"host", "identity"} {
 		last := uuid.New()
 		if kind == "host" {

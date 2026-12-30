@@ -114,9 +114,7 @@ func exerciseContextualNoteSourceLock(t *testing.T) {
 		t.Fatalf("contextual Note accepted a source deleted during admission: result=%#v error=%v", attempted.result, attempted.err)
 	}
 	// Undo only the barrier's synthetic tombstone before checking all durable effects.
-	if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=NULL,deleted_by_user_id=NULL WHERE record_id=$1`, source); err != nil {
-		t.Fatal(err)
-	}
+	envelopetest.RestoreRecord(t, h.DB, source)
 	if !reflect.DeepEqual(before, state()) {
 		t.Fatal("rejected contextual Note changed durable state or consumed a receipt")
 	}

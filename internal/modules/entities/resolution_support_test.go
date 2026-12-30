@@ -12,6 +12,7 @@ import (
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
+	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/eventtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -97,12 +98,10 @@ func seedTimelineRecord(t testing.TB, db *sql.DB, incidentID uuid.UUID, actorUse
 	t.Helper()
 	envelopetest.SeedRecordEnvelope(t, db, incidentID, actorUserID, recordID, "timeline_event")
 
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO timeline_events (record_id, incident_id, activity_synopsis_text, capture_state, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'merge-source-row', 'reviewed', $3, $3)
-`, recordID, incidentID, actorUserID); err != nil {
-		t.Fatalf("seed timeline record: %v", err)
-	}
+	eventtest.InsertEvent(t, db, eventtest.Event{
+		RecordID: recordID, IncidentID: incidentID, Synopsis: "merge-source-row", CaptureState: "reviewed",
+		CreatedBy: actorUserID,
+	})
 }
 
 func seedResolvedMention(t testing.TB, db *sql.DB, actorUserID uuid.UUID, mentionID uuid.UUID, sourceRecordID uuid.UUID, resolvedRecordID uuid.UUID, sourceFieldKey string, rawText string) {
@@ -136,69 +135,19 @@ VALUES ($1, $2, 'host', $3, 'manual_entry', 'merge-test', $4, $4, 'resolved', 1,
 func seedRecordLink(t testing.TB, db *sql.DB, incidentID uuid.UUID, actorUserID uuid.UUID, recordLinkID uuid.UUID, srcRecordID uuid.UUID, dstRecordID uuid.UUID, linkType string, provenance string, confidence *int) {
 	t.Helper()
 
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO record_links (
-    record_link_id,
-    incident_id,
-    src_record_id,
-    dst_record_id,
-    link_type,
-    provenance,
-    confidence,
-    owner_user_id,
-    created_by_user_id,
-    decided_at,
-    created_at
-)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, now(), now())
-`, recordLinkID, incidentID, srcRecordID, dstRecordID, linkType, provenance, confidence, actorUserID); err != nil {
-		t.Fatalf("seed record link: %v", err)
-	}
+	linktest.InsertLink(t, db, linktest.Link{
+		RecordLinkID: recordLinkID, IncidentID: incidentID, SourceID: srcRecordID, TargetID: dstRecordID,
+		LinkType: linkType, Provenance: provenance, Confidence: confidence, CreatedBy: actorUserID,
+	})
 }
 
 func seedRecordTag(t testing.TB, db *sql.DB, incidentID uuid.UUID, actorUserID uuid.UUID, recordTagID uuid.UUID, recordID uuid.UUID, tagName string) {
 	t.Helper()
 
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO record_tags (record_tag_id, incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id)
-VALUES ($1, $2, $3, $4, $5, $6)
-`, recordTagID, incidentID, recordID, tagName, tagName, actorUserID); err != nil {
-		t.Fatalf("seed record tag: %v", err)
-	}
-}
-
-func seedAssessment(t testing.TB, db *sql.DB, incidentID uuid.UUID, actorUserID uuid.UUID, assessmentID uuid.UUID, subjectID uuid.UUID, subjectType string, state string) {
-	t.Helper()
-	envelopetest.SeedRecordEnvelope(t, db, incidentID, actorUserID, assessmentID, "assessment")
-
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO assessments (record_id, incident_id, subject_record_id, subject_type, assessment_state, rationale, assessor_user_id)
-VALUES ($1, $2, $3, $4, $5, 'Seeded test assessment rationale.', $6)
-`, assessmentID, incidentID, subjectID, subjectType, state, actorUserID); err != nil {
-		t.Fatalf("seed assessment: %v", err)
-	}
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO assessment_grid_projection (
-    record_id,
-    incident_id,
-    row_version,
-    subject_ref,
-    subject_type,
-    assessment_state,
-    confidence_band,
-    rationale,
-    assessor,
-    assessed_at,
-    supporting_link_count
-)
-SELECT a.record_id, a.incident_id, r.row_version, a.subject_record_id, a.subject_type, a.assessment_state, 'unset', a.rationale, a.assessor_user_id, a.assessed_at, 0
-  FROM assessments a
-  JOIN records r ON r.record_id = a.record_id
- WHERE a.record_id = $1
-ON CONFLICT (record_id) DO NOTHING
-`, assessmentID); err != nil {
-		t.Fatalf("seed assessment projection: %v", err)
-	}
+	linktest.InsertTag(t, db, linktest.Tag{
+		RecordTagID: recordTagID, IncidentID: incidentID, RecordID: recordID, Name: tagName,
+		CreatedBy: actorUserID,
+	})
 }
 
 func lookupHostState(t testing.TB, db *sql.DB, recordID uuid.UUID) (string, *uuid.UUID, int64, string) {

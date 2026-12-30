@@ -10,22 +10,22 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
+	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/eventtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
 func exerciseCompleteMentionHistory(t *testing.T) {
 	h := newRevisionsPortabilityHarness(t, "mention-history")
 	sourceID, mentionID := uuid.New(), uuid.New()
-	if _, err := h.db.Exec(t.Context(), `INSERT INTO records
-(record_id,incident_id,record_type,created_by_user_id,created_at,updated_by_user_id,updated_at,row_version)
-VALUES($1,$2,'timeline_event',$3,$4,$3,$4,1)`, sourceID, h.incidentID, h.actor.ID, h.createdAt); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.db.Exec(t.Context(), `INSERT INTO timeline_events
-(record_id,incident_id,activity_synopsis_text,capture_state,created_by_user_id,updated_by_user_id,recorded_at,edited_at)
-VALUES($1,$2,'Mention source','rough',$3,$3,$4,$4)`, sourceID, h.incidentID, h.actor.ID, h.createdAt); err != nil {
-		t.Fatal(err)
-	}
+	envelopetest.InsertEnvelope(t, h.db, envelopetest.Envelope{
+		RecordID: sourceID, IncidentID: h.incidentID, RecordType: "timeline_event", CreatedBy: h.actor.ID,
+		CreatedAt: h.createdAt,
+	})
+	eventtest.InsertEvent(t, h.db, eventtest.Event{
+		RecordID: sourceID, IncidentID: h.incidentID, Synopsis: "Mention source", CreatedBy: h.actor.ID,
+		RecordedAt: h.createdAt,
+	})
 	if _, err := h.db.Exec(t.Context(), `INSERT INTO entity_mentions
 (entity_mention_id,source_record_id,entity_type,source_field_key,origin_kind,origin_locator,raw_text,normalized_text,resolution_status,row_version,ordinal,created_by_user_id,created_at,resolved_record_id,resolved_by_user_id,resolved_at,resolution_method)
 VALUES($1,$2,'host','timeline.host_refs','manual_entry','portable-mention','Portable host','portable host','resolved',2,7,$3,$4,$5,$3,$4,'explicit_resolve_route')`, mentionID, sourceID, h.actor.ID, h.createdAt, h.recordID); err != nil {

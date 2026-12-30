@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
@@ -44,9 +45,11 @@ func TestTimelinePortableEventTransaction_Integration(t *testing.T) {
 	}
 	seed := func(t testing.TB, tx pgx.Tx, row map[string]any, scope uuid.UUID, kind string) {
 		t.Helper()
-		if _, err := tx.Exec(ctx, `INSERT INTO records(record_id,incident_id,record_type,row_version,created_at,updated_at,created_by_user_id,updated_by_user_id) VALUES($1,$2,$3,7,'2026-01-01T01:02:03.123456Z','2026-01-02T01:02:03.654321Z',$4,$5)`, row["record_id"], scope, kind, actor, other); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+			RecordID: uuid.MustParse(row["record_id"].(string)), IncidentID: scope, RecordType: kind, CreatedBy: actor, UpdatedBy: other,
+			CreatedAt: time.Date(2026, 1, 1, 1, 2, 3, 123456000, time.UTC), UpdatedAt: time.Date(2026, 1, 2, 1, 2, 3, 654321000, time.UTC),
+			RowVersion: 7,
+		})
 	}
 	port := timeline.NewIncidentBundleSourcePort()
 	prepare := func(t testing.TB, rows ...map[string]any) (sourceport.Prepared, sourceport.ImportContext) {

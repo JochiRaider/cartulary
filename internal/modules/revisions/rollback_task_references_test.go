@@ -12,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
@@ -63,8 +64,10 @@ func exerciseTaskInverseReference(t *testing.T, referenceType string) {
 				if targetState == "wrong type" {
 					targetType = "host"
 				}
-				seed(`INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id,created_at,updated_at)
-VALUES($1,$2,$3,$4,$4,$5,$5)`, reference, targetIncident, targetType, actor.ID, now)
+				envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+					RecordID: reference, IncidentID: targetIncident, RecordType: targetType, CreatedBy: actor.ID,
+					CreatedAt: now,
+				})
 				if targetState != "missing source" && targetState != "wrong type" {
 					if referenceType == "decision" {
 						seed(`INSERT INTO decisions(record_id,incident_id,summary,status,owner_user_id,decision_type,decided_at,rationale,created_at,updated_at)
@@ -73,8 +76,9 @@ VALUES($1,$2,'Decision','approved',$3,'containment',$4,'Rationale',$4,$4)`, refe
 						seed(`INSERT INTO parties(record_id,incident_id,display_name,party_kind) VALUES($1,$2,'Requester','organization')`, reference, targetIncident)
 					}
 				}
-				seed(`INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id,created_at,updated_at)
-VALUES($1,$2,'task_request',$3,$3,$4,$4)`, id, incident.ID, actor.ID, now)
+				envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+					RecordID: id, IncidentID: incident.ID, RecordType: "task_request", CreatedBy: actor.ID, CreatedAt: now,
+				})
 				var partyValue, decisionValue any
 				if referenceType == "party" {
 					partyValue = retainedReference
@@ -104,7 +108,7 @@ VALUES($1,$2,'Restored title',$7,$3,'normal','collection',$4,$5,'Original reques
 				if err != nil {
 					t.Fatal(err)
 				}
-				seed(`UPDATE records SET row_version=2 WHERE record_id=$1`, id)
+				envelopetest.SetRowVersion(t, tx, id, 2)
 				seed(`UPDATE task_requests SET title='Current title',status='open',decision_record_id=NULL,requester_party_id=NULL WHERE record_id=$1`, id)
 				after, err := appender.CaptureRecordSnapshotTx(ctx, tx, id)
 				if err != nil {
@@ -117,7 +121,7 @@ VALUES($1,$2,'Restored title',$7,$3,'normal','collection',$4,$5,'Original reques
 					t.Fatal(err)
 				}
 				if targetState == "deleted" || targetState == "null" {
-					seed(`UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, reference, now, actor.ID)
+					envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: reference, DeletedBy: actor.ID, At: now})
 				}
 				if err := projections.RevisionRows().RefreshRowsTx(ctx, tx, "cartulary.view.task_requests.v1", []uuid.UUID{id}); err != nil {
 					t.Fatal(err)

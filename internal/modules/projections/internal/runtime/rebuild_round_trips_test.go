@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	projectiontestsupport "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
@@ -107,16 +108,12 @@ INSERT INTO entity_mentions (
     raw_text, normalized_text, resolution_status, ordinal, created_by_user_id
 ) VALUES ($1, 'host', 'timeline.host_refs', 'manual_entry', 'fixture', $2, $2, 'unresolved', 1, $3)
 `, timelineID, fmt.Sprintf("host-%d", index), actorID)
-		exec(`
-INSERT INTO record_links (
-    incident_id, src_record_id, dst_record_id, link_type, provenance,
-    owner_user_id, created_by_user_id, decided_at
-) VALUES ($1, $2, $3, 'attached_evidence', 'manual', $4, $4, now())
-`, incidentID, timelineID, evidenceID, actorID)
-		exec(`
-INSERT INTO record_tags (incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id)
-VALUES ($1, $2, 'Priority', 'priority', $3)
-`, incidentID, timelineID, actorID)
+		linktest.InsertLink(t, db, linktest.Link{
+			IncidentID: incidentID, SourceID: timelineID, TargetID: evidenceID, LinkType: "attached_evidence", CreatedBy: actorID,
+		})
+		linktest.InsertTag(t, db, linktest.Tag{
+			IncidentID: incidentID, RecordID: timelineID, Name: "Priority", NormalizedName: "priority", CreatedBy: actorID,
+		})
 		envelopetest.SeedRecordEnvelope(t, db, incidentID, actorID, partyID, "party")
 		exec(`INSERT INTO parties (record_id, incident_id, display_name, party_kind) VALUES ($1, $2, $3, 'team')`,
 			partyID, incidentID, fmt.Sprintf("Party %d", index))

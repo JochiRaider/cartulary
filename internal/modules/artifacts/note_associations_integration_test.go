@@ -25,6 +25,7 @@ import (
 	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/links/vocabulary"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
@@ -252,9 +253,7 @@ func TestNoteAssociationResource(t *testing.T) {
 	foreignIncident := storesupport.CreateIncidentInStore(t, h.DB, actor, "association-foreign", "IR-NOTE-FOREIGN", "Foreign")
 	foreign := seedLinkedNoteSource(t, h, foreignIncident.ID, actor.ID, "host", now)
 	deleted := seedLinkedNoteSource(t, h, incident.ID, actor.ID, "host", now)
-	if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, deleted, now, actor.ID); err != nil {
-		t.Fatal(err)
-	}
+	envelopetest.SoftDeleteRecord(t, h.DB, envelopetest.Tombstone{RecordID: deleted, DeletedBy: actor.ID, At: now})
 	for _, invalid := range []struct {
 		kind artifacts.NoteAssociationKind
 		id   uuid.UUID
@@ -337,9 +336,7 @@ func TestNoteAssociationResource(t *testing.T) {
 		if state() != before {
 			t.Fatal("add of an existing association changed its link or wrote history")
 		}
-		if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, imported, now, actor.ID); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.SoftDeleteRecord(t, h.DB, envelopetest.Tombstone{RecordID: imported, DeletedBy: actor.ID, At: now})
 		var invalid *artifacts.ValidationError
 		if _, err := apply("keep-deleted", 1, imported); !errors.As(err, &invalid) || invalid.Field != "actions" || invalid.ReasonCode != mutationreason.InvalidValue {
 			t.Fatalf("add naming a deleted counterpart = %v, want an actions validation error", err)
@@ -436,9 +433,7 @@ func TestNoteAssociationResource(t *testing.T) {
 			}
 			fixture.linkID = linked.RecordLinkID
 			if fixture.deleted {
-				if _, err := tx.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, fixture.recordID, now, actor.ID); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: fixture.recordID, DeletedBy: actor.ID, At: now})
 			}
 			if err := tx.Commit(ctx); err != nil {
 				t.Fatal(err)
@@ -462,9 +457,7 @@ func TestNoteAssociationResource(t *testing.T) {
 			t.Fatalf("related Note subtype page: %#v, %v", page, err)
 		}
 		for _, index := range []int{3, 5} {
-			if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, fixtures[index].recordID, now, actor.ID); err != nil {
-				t.Fatal(err)
-			}
+			envelopetest.SoftDeleteRecord(t, h.DB, envelopetest.Tombstone{RecordID: fixtures[index].recordID, DeletedBy: actor.ID, At: now})
 		}
 		read.Kind = artifacts.NoteAssociationSource
 		page, err = o.List(ctx, read)

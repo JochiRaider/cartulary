@@ -590,15 +590,10 @@ VALUES ($1, $2, $2, 'Entity portable incident', 'active', $3, $3)
 
 func seedEntityPortableEnvelope(t testing.TB, ctx context.Context, db *pgtest.RollbackDB, incidentID, recordID uuid.UUID, recordType string, actorID uuid.UUID, timestamp time.Time) {
 	t.Helper()
-	if _, err := db.Exec(ctx, `
-INSERT INTO records (
-    record_id, incident_id, record_type, row_version, created_at, updated_at,
-    created_by_user_id, updated_by_user_id
-)
-VALUES ($1, $2, $3, 1, $4, $4, $5, $5)
-`, recordID, incidentID, recordType, timestamp, actorID); err != nil {
-		t.Fatalf("seed entity portable envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{
+		RecordID: recordID, IncidentID: incidentID, RecordType: recordType, CreatedBy: actorID,
+		CreatedAt: timestamp,
+	})
 }
 
 func entityPortableTestContext(t testing.TB, incidentID, actorID uuid.UUID, operationID string) sourceport.ImportContext {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
@@ -97,11 +98,10 @@ func TestRevisionsIncidentBundleExactAttribution(t *testing.T) {
 			// An empty history bundle is legal only for an incident without
 			// records; remove them inside this rolled-back transaction.
 			for _, recordID := range []uuid.UUID{h.recordID, secondRecord} {
-				for _, statement := range []string{`DELETE FROM hosts WHERE record_id=$1`, `DELETE FROM records WHERE record_id=$1`} {
-					if _, err := tx.Exec(t.Context(), statement, recordID); err != nil {
-						t.Fatalf("remove record for empty history bundle: %v", err)
-					}
+				if _, err := tx.Exec(t.Context(), `DELETE FROM hosts WHERE record_id=$1`, recordID); err != nil {
+					t.Fatalf("remove host for empty history bundle: %v", err)
 				}
+				envelopetest.EraseEnvelope(t, tx, recordID)
 			}
 		}
 		check(tx, prepared, caseInput)
@@ -187,14 +187,10 @@ func TestRevisionsIncidentBundleExactAttribution(t *testing.T) {
 func seedAttributionHostRecord(t *testing.T, h revisionsPortabilityHarness, hostname string) (uuid.UUID, map[string]any) {
 	t.Helper()
 	recordID := uuid.New()
-	if _, err := h.db.Exec(context.Background(), `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id, created_at,
-    updated_by_user_id, updated_at, row_version
-) VALUES ($1, $2, 'host', $3, $4, $3, $4, 1)
-`, recordID, h.incidentID, h.actor.ID, h.createdAt); err != nil {
-		t.Fatalf("seed attribution record envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, h.db, envelopetest.Envelope{
+		RecordID: recordID, IncidentID: h.incidentID, RecordType: "host", CreatedBy: h.actor.ID,
+		CreatedAt: h.createdAt,
+	})
 	if _, err := h.db.Exec(context.Background(), `
 INSERT INTO hosts (
     record_id, incident_id, display_name, hostname, host_state,

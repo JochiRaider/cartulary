@@ -59,9 +59,7 @@ func exerciseAssessmentSubjectAdmission(t *testing.T, h *appsupport.ServerHarnes
 				}
 				invalidate := func(tx pgx.Tx) {
 					t.Helper()
-					if _, err := tx.Exec(ctx, `UPDATE records SET row_version=2 WHERE record_id=$1`, subject); err != nil {
-						t.Fatal(err)
-					}
+					envelopetest.SetRowVersion(t, tx, subject, 2)
 					if _, err := tx.Exec(ctx, "UPDATE "+table+" SET row_version=2 WHERE record_id=$1", subject); err != nil {
 						t.Fatal(err)
 					}
@@ -174,9 +172,8 @@ func exerciseAssessmentSubjectAdmission(t *testing.T, h *appsupport.ServerHarnes
 					t.Fatal(err)
 				}
 				defer repair.Rollback(context.Background())
-				if _, err := repair.Exec(ctx, `UPDATE records SET row_version=1,deleted_at=NULL,deleted_by_user_id=NULL WHERE record_id=$1`, subject); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.RestoreRecord(t, repair, subject)
+				envelopetest.SetRowVersion(t, repair, subject, 1)
 				if _, err := repair.Exec(ctx, "UPDATE "+table+" SET row_version=1,"+stateField+"='canonical',merged_into_record_id=NULL WHERE record_id=$1", subject); err != nil {
 					t.Fatal(err)
 				}

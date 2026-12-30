@@ -142,14 +142,10 @@ func TestPartyProjectionSourceEnumerationIsDeterministicCompleteAndActiveOnly(t 
 	}
 	updatedAt := time.Date(2026, 8, 24, 1, 0, 0, 0, time.FixedZone("fixture", 2*60*60))
 	for _, recordID := range recordIDs {
-		if _, err := harness.DB.Exec(ctx, `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id, updated_by_user_id,
-    row_version, created_at, updated_at
-) VALUES ($1, $2, 'party', $3, $3, 7, $4, $4)
-`, recordID, incident.ID, actor.ID, updatedAt); err != nil {
-			t.Fatalf("seed Party projection envelope %s: %v", recordID, err)
-		}
+		envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{
+			RecordID: recordID, IncidentID: incident.ID, RecordType: "party", CreatedBy: actor.ID,
+			CreatedAt: updatedAt, RowVersion: 7,
+		})
 		if _, err := harness.DB.Exec(ctx, `
 INSERT INTO parties (
     record_id, incident_id, display_name, party_kind, organization_name,
@@ -175,12 +171,9 @@ UPDATE parties
 	deletedRecordID := recordIDs[2]
 	envelopetest.SoftDeleteRecord(t, harness.DB, envelopetest.Tombstone{RecordID: deletedRecordID, DeletedBy: actor.ID, AtLastUpdate: true})
 	foreignRecordID := uuid.MustParse("20000000-0000-4000-8000-000000000000")
-	if _, err := harness.DB.Exec(ctx, `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'party', $3, $3)
-`, foreignRecordID, foreignIncident.ID, actor.ID); err != nil {
-		t.Fatalf("seed foreign Party projection envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{
+		RecordID: foreignRecordID, IncidentID: foreignIncident.ID, RecordType: "party", CreatedBy: actor.ID,
+	})
 	if _, err := harness.DB.Exec(ctx, `
 INSERT INTO parties (record_id, incident_id, display_name, party_kind)
 VALUES ($1, $2, 'Foreign Party', 'team')

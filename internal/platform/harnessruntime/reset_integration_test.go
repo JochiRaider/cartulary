@@ -14,11 +14,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/receipttest"
+	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/platform/bootstrap"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -188,7 +192,7 @@ WHERE n.nspname IN ('public','pg_toast') AND c.relkind IN ('r','i','t','S')`).Sc
 	if _, err := db.ExecContext(ctx, `SELECT setval('record_revisions_revision_id_seq', 12345, true)`); err != nil {
 		t.Fatal(err)
 	}
-	seedTestRuntimeResetRows(t, db)
+	incidentID, userID := seedTestRuntimeResetRows(t, db)
 	// Recovery's target-local control tables survive a reset: a candidate
 	// register row recorded before the reset is still there after it.
 	if _, err := db.ExecContext(ctx, `INSERT INTO recovery_backup_candidates(backup_set_id, operation_id, allocated_at) VALUES (gen_random_uuid(), gen_random_uuid(), now())`); err != nil {
@@ -198,13 +202,8 @@ WHERE n.nspname IN ('public','pg_toast') AND c.relkind IN ('r','i','t','S')`).Sc
 	// Seed a real host envelope/source so the typed FK is satisfied, then inject
 	// a stale derived claim using the fixture's migration handle. Recovery has
 	// read/rebuild authority over claims, not arbitrary INSERT authority.
-	if _, err := db.ExecContext(ctx, `WITH envelope AS (
- INSERT INTO records(incident_id,record_type,created_by_user_id,updated_by_user_id)
- SELECT incident_id,'host',created_by_user_id,updated_by_user_id FROM records LIMIT 1
- RETURNING *
-)
-INSERT INTO hosts(record_id,incident_id,display_name,host_state,row_version,created_at,updated_at,created_by_user_id,updated_by_user_id)
-SELECT record_id,incident_id,'Reset host','stub',row_version,created_at,updated_at,created_by_user_id,updated_by_user_id FROM envelope;
+	entitytest.SeedHostRecord(t, db, incidentID, userID, uuid.New(), "Reset host", "", "", "")
+	if _, err := db.ExecContext(ctx, `
 INSERT INTO entity_active_identifier_claims (incident_id,entity_type,identifier_type,normalized_value,record_id)
 SELECT incident_id,'host','hostname','stale-reset-claim',record_id FROM records WHERE record_type='host';
 INSERT INTO party_active_key_claims (incident_id,key_kind,normalized_value,party_record_id)
@@ -550,38 +549,30 @@ func requireNoPermissiveTestRuntimeCORS(t testing.TB, resp *http.Response) {
 	}
 }
 
-func seedTestRuntimeResetRows(t testing.TB, db *sql.DB) {
+func seedTestRuntimeResetRows(t testing.TB, db *sql.DB) (incidentID, userID uuid.UUID) {
 	t.Helper()
-	var userID string
-	if err := db.QueryRowContext(context.Background(), `SELECT id::text FROM users WHERE is_deployment_admin = true LIMIT 1`).Scan(&userID); err != nil {
+	if err := db.QueryRowContext(context.Background(), `SELECT id FROM users WHERE is_deployment_admin = true LIMIT 1`).Scan(&userID); err != nil {
 		t.Fatalf("lookup bootstrap user: %v", err)
 	}
-	var incidentID string
 	if err := db.QueryRowContext(context.Background(), `
 		INSERT INTO incidents (incident_key, incident_key_canonical, title, status, created_by_user_id, updated_by_user_id)
 		VALUES ('RESET-1', 'reset-1', 'Reset proof incident', 'active', $1, $1)
-		RETURNING id::text
+		RETURNING id
 	`, userID).Scan(&incidentID); err != nil {
 		t.Fatalf("seed incident: %v", err)
 	}
-	if _, err := db.ExecContext(context.Background(), `
-		INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-		VALUES ($1, 'timeline_event', $2, $2)
-	`, incidentID, userID); err != nil {
-		t.Fatalf("seed record: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{IncidentID: incidentID, RecordType: "timeline_event", CreatedBy: userID})
 	if _, err := db.ExecContext(context.Background(), `
 		INSERT INTO user_sessions (user_id, token_fingerprint, authenticated_at, last_qualifying_activity_at, idle_expires_at, absolute_expires_at, session_expires_at)
 		VALUES ($1, decode('001122', 'hex'), now(), now(), now() + interval '1 hour', now() + interval '1 hour', now() + interval '1 hour')
 	`, userID); err != nil {
 		t.Fatalf("seed user session: %v", err)
 	}
-	if _, err := db.ExecContext(context.Background(), `
-		INSERT INTO route_idempotency (route_key, scope_key, client_txn_id, actor_user_id, request_hash, status_code, response_json)
-		VALUES ('test.reset', 'scope', 'txn-reset', $1, decode('334455', 'hex'), 200, '{}'::jsonb)
-	`, userID); err != nil {
-		t.Fatalf("seed route idempotency: %v", err)
-	}
+	receipttest.InsertReceipt(t, db, receipttest.Receipt{
+		RouteKey: "test.reset", ScopeKey: "scope", ClientTxnID: "txn-reset", ActorID: userID,
+		RequestHash: []byte{0x33, 0x44, 0x55}, StatusCode: http.StatusOK, Response: []byte("{}"),
+	})
+	return incidentID, userID
 }
 
 func requireSQLCount(t testing.TB, db *sql.DB, query string) int {

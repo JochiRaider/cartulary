@@ -1,17 +1,13 @@
 package testsupport
 
 import (
-	"context"
-	"database/sql"
-	"fmt"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
-	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
+	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/eventtest"
 )
 
 const (
@@ -47,28 +43,10 @@ func SeedTimelineRecordWithSourceText(
 ) {
 	t.Helper()
 	envelopetest.SeedRecordEnvelope(t, db, incidentID, actorUserID, recordID, "timeline_event")
-	if err := execDB(db, sqlshape.Command(`
-INSERT INTO timeline_events (
-    record_id, incident_id, activity_synopsis_text, raw_activity_text, capture_state,
-    created_by_user_id, updated_by_user_id, reviewed_by_user_id, reviewed_at
-)
-VALUES ($1, $2, $3, $3, 'reviewed', $4, $4, $4, CURRENT_TIMESTAMP)
-`), recordID, incidentID, sourceText, actorUserID); err != nil {
-		t.Fatalf("seed timeline record: %v", err)
-	}
-}
-
-func execDB(db any, query sqlshape.Statement, args ...any) error {
-	switch typed := db.(type) {
-	case dbport.DB:
-		_, err := typed.Exec(context.Background(), sqlshape.CommandText(query), args...)
-		return err
-	case *sql.DB:
-		_, err := typed.ExecContext(context.Background(), sqlshape.CommandText(query), args...)
-		return err
-	default:
-		return fmt.Errorf("unsupported Timeline test database %T", db)
-	}
+	eventtest.InsertEvent(t, db, eventtest.Event{
+		RecordID: recordID, IncidentID: incidentID, Synopsis: sourceText, RawActivity: sourceText,
+		CaptureState: "reviewed", CreatedBy: actorUserID,
+	})
 }
 
 func CollectionActions(actions ...map[string]any) map[string]any {

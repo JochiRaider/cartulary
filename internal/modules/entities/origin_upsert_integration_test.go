@@ -12,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/rowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/asserttest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	viewtest "github.com/JochiRaider/cartulary/internal/platform/viewschema/testsupport"
@@ -532,12 +533,8 @@ SELECT COUNT(*)
 
 		hostProjectionBefore := lookupHostProjectionSnapshot(t, harness.DB, hostRecordID)
 		identityProjectionBefore := lookupIdentityProjectionSnapshot(t, harness.DB, identityRecordID)
-		if _, err := harness.DB.ExecContext(context.Background(), `DELETE FROM host_grid_projection WHERE incident_id = $1`, incidentID); err != nil {
-			t.Fatalf("clear host projection rows: %v", err)
-		}
-		if _, err := harness.DB.ExecContext(context.Background(), `DELETE FROM identity_grid_projection WHERE incident_id = $1`, incidentID); err != nil {
-			t.Fatalf("clear identity projection rows: %v", err)
-		}
+		rowtest.DeleteHostRows(t, harness.DB, incidentID)
+		rowtest.DeleteIdentityRows(t, harness.DB, incidentID)
 		projectionRebuild := harness.Projections
 		if err := projectionRebuild.RebuildIncident(context.Background(), incidentID); err != nil {
 			t.Fatalf("rebuild host projections: %v", err)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -44,9 +45,8 @@ func seedRecord(t testing.TB, db *sql.DB, server *appserver.Server, login authco
 	return incidentID, recordID
 }
 
-// advanceRecordFixture keeps the retained Host/Identity envelope mirror exact
-// while synthetic revision fixtures advance an envelope outside the production
-// writer. Migration 36 intentionally rejects a committed half-update.
+// advanceRecordFixture raises an envelope's version without a production
+// writer and leaves its clock.
 func advanceRecordFixture(t testing.TB, db *sql.DB, recordID uuid.UUID, rowVersion int64) {
 	t.Helper()
 	advanceRecordFixtureWithAudit(t, db, recordID, rowVersion, nil, nil)
@@ -61,40 +61,14 @@ func advanceRecordFixtureWithAudit(
 	updatedBy *uuid.UUID,
 ) {
 	t.Helper()
-	ctx := context.Background()
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatalf("begin record fixture advance: %v", err)
+	advance := envelopetest.Advance{RecordID: recordID, RowVersion: rowVersion, KeepClock: updatedAt == nil}
+	if updatedAt != nil {
+		advance.At = *updatedAt
 	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `
-UPDATE records
-   SET row_version = GREATEST(row_version, $2),
-       created_at = LEAST(created_at, COALESCE($3, created_at)),
-       updated_at = COALESCE($3, updated_at),
-       updated_by_user_id = COALESCE($4, updated_by_user_id)
- WHERE record_id = $1
-`, recordID, rowVersion, updatedAt, updatedBy); err != nil {
-		t.Fatalf("advance record fixture envelope: %v", err)
+	if updatedBy != nil {
+		advance.UpdatedBy = *updatedBy
 	}
-	for _, table := range []string{"hosts", "identities"} {
-		if _, err := tx.ExecContext(ctx, `
-UPDATE `+table+` AS source
-   SET row_version = envelope.row_version,
-       created_at = envelope.created_at,
-       updated_at = envelope.updated_at,
-       created_by_user_id = envelope.created_by_user_id,
-       updated_by_user_id = envelope.updated_by_user_id
-  FROM records AS envelope
- WHERE source.record_id = envelope.record_id
-   AND envelope.record_id = $1
-`, recordID); err != nil {
-			t.Fatalf("advance record fixture %s mirror: %v", table, err)
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatalf("commit record fixture advance: %v", err)
-	}
+	envelopetest.AdvanceRecord(t, db, advance)
 }
 
 func seedHistoryChangeSet(t testing.TB, db *sql.DB, seed historySeed) {

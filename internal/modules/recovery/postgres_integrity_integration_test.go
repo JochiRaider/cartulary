@@ -11,9 +11,12 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/networkflow"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
@@ -52,19 +55,15 @@ func TestRestoreRejectsBypassedReferentialIntegrity_Integration(t *testing.T) {
 VALUES ($1,'jobs@example.test','Jobs','unused')`, actor); err != nil {
 					return err
 				}
-				for _, job := range []struct {
-					id       uuid.UUID
-					status   string
-					failures int
-				}{{running, "running", failures}, {canceling, "cancel_requested", 0}} {
-					if _, err := tx.Exec(t.Context(), `INSERT INTO jobs(job_id,scope_kind,status,cancelable,submitted_by_user_id,submitted_at,updated_at,
- progress_completed,started_at,auth_policy,handler_name,job_kind,progress_unit_id,handler_attempt_id,handler_lease_expires_at,
- handler_last_attempted_at,handler_failure_count)
-VALUES ($1,'deployment',$2,false,$3,now(),now(),0,now(),'submitter_or_deployment_admin','test.restored','test.restored_attempt',
- 'cartulary.test.items.v1',gen_random_uuid(),now() - interval '1 minute',now(),$4)`, job.id, job.status, actor, job.failures); err != nil {
-						return err
-					}
+				for _, id := range []uuid.UUID{running, canceling} {
+					jobtest.InsertQueuedJob(t, tx, jobtest.Job{
+						JobID: id, SubmittedBy: actor, HandlerName: "test.restored", JobKind: "test.restored_attempt",
+						ProgressUnitID: "cartulary.test.items.v1",
+					})
+					jobtest.StartJob(t, tx, id, jobtest.Attempt{StartedAt: time.Now(), LeaseExpiresAt: time.Now().Add(-time.Minute)})
 				}
+				jobtest.SetFailureCount(t, tx, running, failures)
+				jobtest.RequestCancel(t, tx, canceling)
 				return nil
 			})
 			if spent {
@@ -118,13 +117,13 @@ VALUES ($1,'tag@example.test','Tag','unused')`, actor); err != nil {
 VALUES ($1,'TAG','tag','Tag restore','active',$2,$2)`, incident, actor); err != nil {
 						return err
 					}
-					if _, err := tx.Exec(t.Context(), `INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id)
-VALUES ($1,$2,'timeline_event',$3,$3)`, record, incident, actor); err != nil {
-						return err
+					envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: record, IncidentID: incident, RecordType: "timeline_event", CreatedBy: actor})
+					tag := linktest.Tag{RecordID: record, IncidentID: incident, Name: tc.label, NormalizedName: "café", CreatedBy: actor}
+					if tc.deleted {
+						tag.DeletedAt, tag.DeletedBy = time.Now(), actor
 					}
-					_, err := tx.Exec(t.Context(), `INSERT INTO record_tags(record_id,incident_id,created_by_user_id,tag_name,normalized_tag_name,deleted_at,deleted_by_user_id)
-VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uuid END)`, record, incident, actor, tc.label, tc.deleted)
-					return err
+					linktest.InsertTag(t, tx, tag)
+					return nil
 				})
 				if tc.valid && err != nil {
 					t.Fatal(err)
@@ -271,12 +270,19 @@ VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uu
 	target, pool = newTarget(t, "support-reference")
 	err = target.WithAtomicRestore(t.Context(), nil, func(m recovery.RestoreMutation) error {
 		tx := recovery.RestoreMutationTransactionForTest(m)
-		_, err := tx.Exec(t.Context(), `
+		if _, err := tx.Exec(t.Context(), `
 INSERT INTO public.users(id,email,display_name,password_hash) VALUES('18600000-0000-4000-8000-000000000002','restore@example.test','Restore','unused');
 INSERT INTO public.incidents(id,incident_key,incident_key_canonical,title,status,created_by_user_id,updated_by_user_id)
 VALUES('18600000-0000-4000-8000-000000000001','RESTORE','restore','Restore','active','18600000-0000-4000-8000-000000000002','18600000-0000-4000-8000-000000000002');
-INSERT INTO public.records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id)
-VALUES('18600000-0000-4000-8000-000000000003','18600000-0000-4000-8000-000000000001','indicator','18600000-0000-4000-8000-000000000002','18600000-0000-4000-8000-000000000002');
+`); err != nil {
+			return err
+		}
+		envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+			RecordID:   uuid.MustParse("18600000-0000-4000-8000-000000000003"),
+			IncidentID: uuid.MustParse("18600000-0000-4000-8000-000000000001"),
+			RecordType: "indicator", CreatedBy: uuid.MustParse("18600000-0000-4000-8000-000000000002"),
+		})
+		_, err := tx.Exec(t.Context(), `
 INSERT INTO public.indicators(record_id,incident_id,indicator_type,value_kind,display_value,normalized_value,dedupe_key)
 VALUES('18600000-0000-4000-8000-000000000003','18600000-0000-4000-8000-000000000001','domain_name','atomic','restore.example','restore.example','domain_name:restore.example');
 SELECT public.rebuild_indicator_active_identities();

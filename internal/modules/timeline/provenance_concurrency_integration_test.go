@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/testdeadline"
@@ -44,7 +45,7 @@ func TestTimelineProvenanceCapacityConcurrency_Integration(t *testing.T) {
 			}
 			exec(`INSERT INTO users(id,email,display_name,password_hash,mfa_required,is_active,is_deployment_admin) VALUES($1,$2,'Provenance concurrency','test-only',false,true,true)`, actor, actor.String()+"@example.test")
 			exec(`INSERT INTO incidents(id,incident_key,incident_key_canonical,title,status,created_by_user_id,updated_by_user_id) VALUES($1,$2,$2,'Provenance concurrency','active',$3,$3)`, incident, incident.String(), actor)
-			exec(`INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES($1,$2,'timeline_event',$3,$3)`, record, incident, actor)
+			envelopetest.InsertEnvelope(t, observer, envelopetest.Envelope{RecordID: record, IncidentID: incident, RecordType: "timeline_event", CreatedBy: actor})
 			exec(`INSERT INTO timeline_events(record_id,incident_id,capture_state,created_by_user_id,updated_by_user_id) VALUES($1,$2,'rough',$3,$3)`, record, incident, actor)
 			hash := sha256.Sum256([]byte(`{"source_kind":"capture"}`))
 			exec(`INSERT INTO timeline_source_provenance(record_id,source_identity_hash,source_row_ordinal,source_column_ordinal,source_kind,source_metadata,source_header_json,raw_value,created_at) SELECT $1,$2,n,1,'capture','{"source_kind":"capture"}','null','raw','2026-01-02T03:04:05.123456Z'::timestamptz FROM generate_series(1,4095) n`, record, hash[:])

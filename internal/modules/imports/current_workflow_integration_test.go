@@ -14,12 +14,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/dbassert"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -231,9 +233,9 @@ func runCurrentWorkflows(t *testing.T, scenarios []string) {
 				case "interrupted":
 					// A process that died left this attempt. Its lease ran out a
 					// minute before the clock of the server that will find it.
-					currentExec(t, db, `UPDATE jobs SET status='running',started_at=$2::timestamptz-interval '1 hour',handler_attempt_id=gen_random_uuid(),handler_lease_expires_at=$2::timestamptz-interval '1 minute' WHERE job_id=$1`, ids.job, clock.Now())
+					jobtest.StartJob(t, db, uuid.MustParse(ids.job), jobtest.Attempt{StartedAt: clock.Now().Add(-time.Hour), LeaseExpiresAt: clock.Now().Add(-time.Minute)})
 				case "cancel_requested":
-					currentExec(t, db, `UPDATE jobs SET status='cancel_requested',cancelable=false WHERE job_id=$1`, ids.job)
+					jobtest.RequestCancel(t, db, uuid.MustParse(ids.job))
 				case "source_changed":
 					currentExec(t, db, `UPDATE import_sessions SET source_content_sha256=repeat('a',64) WHERE import_session_id=$1`, ids.session)
 				case "mapping_changed":

@@ -14,8 +14,11 @@ import (
 	"testing"
 	"time"
 
+	assessmenttest "github.com/JochiRaider/cartulary/internal/modules/assessments/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/blobref"
 	indicatortest "github.com/JochiRaider/cartulary/internal/modules/indicators/testsupport"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -44,53 +47,25 @@ type seededIncidentBundlePortableState struct {
 
 func seedIncidentBundlePortableState(t testing.TB, harness *appsupport.ServerHarness, incidentID string, timelineRecordID string, actorUserID string) seededIncidentBundlePortableState {
 	t.Helper()
-	ctx := context.Background()
 	incidentUUID := uuid.MustParse(incidentID)
 	timelineUUID := uuid.MustParse(timelineRecordID)
 	actorUUID := uuid.MustParse(actorUserID)
-	if _, err := harness.DB.Exec(`
-INSERT INTO record_tags (incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id)
-VALUES ($1, $2, 'ExtensionProfile Portability', 'extensionprofile portability', $3)
-`, incidentID, timelineRecordID, actorUserID); err != nil {
-		t.Fatalf("seed record tag: %v", err)
-	}
+	linktest.InsertTag(t, harness.DB, linktest.Tag{
+		IncidentID: uuid.MustParse(incidentID), RecordID: uuid.MustParse(timelineRecordID),
+		Name: "ExtensionProfile Portability", NormalizedName: "extensionprofile portability",
+		CreatedBy: uuid.MustParse(actorUserID),
+	})
 
 	historyHostID := uuid.New()
 	insertHostRecord(t, harness.DB, incidentUUID, historyHostID, actorUUID, "portable host before", "portable-host")
-	envelopeTx, err := harness.DB.BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatalf("begin portable host envelope normalization: %v", err)
-	}
-	defer func() { _ = envelopeTx.Rollback() }()
-	if _, err := envelopeTx.Exec(`
-UPDATE records
-   SET created_at = '2026-05-25T16:59:00Z',
-       updated_at = '2026-05-25T16:59:00Z'
- WHERE record_id = $1
-`, historyHostID); err != nil {
-		t.Fatalf("normalize portable host envelope time: %v", err)
-	}
-	if _, err := envelopeTx.Exec(`
-UPDATE hosts
-   SET created_at = '2026-05-25T16:59:00Z',
-       updated_at = '2026-05-25T16:59:00Z'
- WHERE record_id = $1
-`, historyHostID); err != nil {
-		t.Fatalf("normalize portable host source time: %v", err)
-	}
-	if err := envelopeTx.Commit(); err != nil {
-		t.Fatalf("commit portable host envelope normalization: %v", err)
-	}
+	envelopetest.SetClock(t, harness.DB, historyHostID, time.Date(2026, 5, 25, 16, 59, 0, 0, time.UTC))
 
 	seedPortableCreationHistory(t, harness, historyHostID)
 
 	identityID := uuid.New()
-	if _, err := harness.DB.Exec(`
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'identity', $3, $3)
-`, identityID, incidentUUID, actorUUID); err != nil {
-		t.Fatalf("seed identity envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{
+		RecordID: identityID, IncidentID: incidentUUID, RecordType: "identity", CreatedBy: actorUUID,
+	})
 	if _, err := harness.DB.Exec(`
 INSERT INTO identities (
     record_id, incident_id, display_name, upn, email, sam_account_name,
@@ -109,33 +84,21 @@ SELECT
 		t.Fatalf("seed identity row: %v", err)
 	}
 	assessmentID := uuid.New()
-	if _, err := harness.DB.Exec(`
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'assessment', $3, $3)
-`, assessmentID, incidentUUID, actorUUID); err != nil {
-		t.Fatalf("seed assessment envelope: %v", err)
-	}
-	if _, err := harness.DB.Exec(`
-INSERT INTO assessments (
-    record_id, incident_id, subject_record_id, subject_type,
-    assessment_state, confidence_score, assessor_user_id, rationale
-)
-VALUES ($1, $2, $3, 'host', 'suspected', 70, $4, 'Portable assessment')
-`, assessmentID, incidentUUID, historyHostID, actorUUID); err != nil {
-		t.Fatalf("seed assessment row: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{
+		RecordID: assessmentID, IncidentID: incidentUUID, RecordType: "assessment", CreatedBy: actorUUID,
+	})
+	confidence := 70
+	assessmenttest.InsertAssessment(t, harness.DB, assessmenttest.Assessment{
+		RecordID: assessmentID, IncidentID: incidentUUID, SubjectID: historyHostID, SubjectType: "host",
+		State: "suspected", Confidence: &confidence, Rationale: "Portable assessment", AssessedBy: actorUUID,
+	})
 
 	indicatorID := uuid.New()
 	indicatorTimestamp := time.Now().UTC().Truncate(time.Microsecond)
-	if _, err := harness.DB.Exec(`
-INSERT INTO records (
-    record_id, incident_id, record_type, created_at, created_by_user_id,
-    updated_at, updated_by_user_id
-)
-VALUES ($1, $2, 'indicator', $3, $4, $3, $4)
-`, indicatorID, incidentUUID, indicatorTimestamp, actorUUID); err != nil {
-		t.Fatalf("seed indicator envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{
+		RecordID: indicatorID, IncidentID: incidentUUID, RecordType: "indicator", CreatedBy: actorUUID,
+		CreatedAt: indicatorTimestamp,
+	})
 	indicatortest.SeedSubtype(t, harness.DB, incidentUUID, indicatorID, "domain_name", "atomic", "portable.example.test")
 	if _, err := harness.DB.Exec(`
 INSERT INTO indicator_observations (
@@ -167,15 +130,10 @@ VALUES ($1, 'host', 'timeline.activity_synopsis_text', 'manual_entry', 'extensio
 `, timelineUUID, actorUUID, historyHostID); err != nil {
 		t.Fatalf("seed entity mention: %v", err)
 	}
-	if _, err := harness.DB.Exec(`
-INSERT INTO record_links (
-    incident_id, src_record_id, dst_record_id, link_type, field_key, provenance,
-    owner_user_id, created_by_user_id, decided_at
-)
-VALUES ($1, $2, $3, 'observed_on_host', 'timeline.host_refs', 'manual', $4, $4, now())
-`, incidentUUID, timelineUUID, historyHostID, actorUUID); err != nil {
-		t.Fatalf("seed record link: %v", err)
-	}
+	linktest.InsertLink(t, harness.DB, linktest.Link{
+		IncidentID: incidentUUID, SourceID: timelineUUID, TargetID: historyHostID,
+		LinkType: "observed_on_host", FieldKey: "timeline.host_refs", CreatedBy: actorUUID,
+	})
 	if _, err := harness.DB.Exec(`
 INSERT INTO timeline_time_conversion_profiles (
     incident_id, enabled, local_offset_minutes, local_label, updated_by_user_id
@@ -185,12 +143,9 @@ VALUES ($1, true, -300, 'America/New_York', $2)
 		t.Fatalf("seed timeline time conversion profile: %v", err)
 	}
 	partyRecordID := uuid.New()
-	if _, err := harness.DB.Exec(`
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'party', $3, $3)
-`, partyRecordID, incidentUUID, actorUUID); err != nil {
-		t.Fatalf("seed party envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{
+		RecordID: partyRecordID, IncidentID: incidentUUID, RecordType: "party", CreatedBy: actorUUID,
+	})
 	if _, err := harness.DB.Exec(`
 INSERT INTO parties (
     record_id, incident_id, display_name, party_kind, organization_name,
@@ -201,12 +156,9 @@ VALUES ($1, $2, 'Portable Party', 'person', 'Cartulary IR', 'Incident lead', 'po
 		t.Fatalf("seed party row: %v", err)
 	}
 	taskRequestID := uuid.New()
-	if _, err := harness.DB.Exec(`
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'task_request', $3, $3)
-`, taskRequestID, incidentUUID, actorUUID); err != nil {
-		t.Fatalf("seed task-request envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{
+		RecordID: taskRequestID, IncidentID: incidentUUID, RecordType: "task_request", CreatedBy: actorUUID,
+	})
 	if _, err := harness.DB.Exec(`
 INSERT INTO task_requests (
     record_id, incident_id, title, status, owner_user_id, priority,
@@ -220,12 +172,9 @@ VALUES (
 		t.Fatalf("seed task-request row: %v", err)
 	}
 	decisionID := uuid.New()
-	if _, err := harness.DB.Exec(`
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'decision', $3, $3)
-`, decisionID, incidentUUID, actorUUID); err != nil {
-		t.Fatalf("seed decision envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{
+		RecordID: decisionID, IncidentID: incidentUUID, RecordType: "decision", CreatedBy: actorUUID,
+	})
 	if _, err := harness.DB.Exec(`
 INSERT INTO decisions (
     record_id, incident_id, summary, status, owner_user_id,
@@ -386,14 +335,9 @@ RETURNING object_blob_id
 		t.Fatalf("seed object blob row: %v", err)
 	}
 
-	var evidenceRecordID string
-	if err := harness.DB.QueryRow(`
-INSERT INTO records (incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, 'evidence', $2, $2)
-RETURNING record_id
-`, incidentID, actorUserID).Scan(&evidenceRecordID); err != nil {
-		t.Fatalf("seed evidence record envelope: %v", err)
-	}
+	evidenceRecordID := envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{
+		IncidentID: uuid.MustParse(incidentID), RecordType: "evidence", CreatedBy: uuid.MustParse(actorUserID),
+	}).String()
 	if _, err := harness.DB.Exec(`
 INSERT INTO evidence (
     record_id,
@@ -431,12 +375,7 @@ VALUES ($1, $2, 'made_available', $3, 'source deployment', 'seeded portable cust
 
 func seedPortableArtifactRecord(t testing.TB, db *sql.DB, incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, artifactType string, title string) {
 	t.Helper()
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'artifact', $3, $3)
-`, recordID, incidentID, actorID); err != nil {
-		t.Fatalf("seed artifact envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{RecordID: recordID, IncidentID: incidentID, RecordType: "artifact", CreatedBy: actorID})
 	if _, err := db.ExecContext(context.Background(), `
 INSERT INTO artifacts (
     record_id, incident_id, artifact_type, title, body, timestamp_utc, created_by_user_id
@@ -449,12 +388,7 @@ VALUES ($1, $2, $3, $4, 'portable artifact body', $5, $6)
 
 func insertHostRecord(t testing.TB, db *sql.DB, incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, displayName string, hostname string) {
 	t.Helper()
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'host', $3, $3)
-`, recordID, incidentID, actorID); err != nil {
-		t.Fatalf("seed host record envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{RecordID: recordID, IncidentID: incidentID, RecordType: "host", CreatedBy: actorID})
 	if _, err := db.ExecContext(context.Background(), `
 INSERT INTO hosts (
     record_id, incident_id, display_name, hostname, host_state,
@@ -530,16 +464,7 @@ SELECT jsonb_build_object('snapshot_schema_id','cartulary.revisions.snapshot.hos
 		}
 	}
 	requireSeededSnapshot(beforeValue)
-	if _, err := envelopeTx.ExecContext(ctx, `
-UPDATE records
-   SET row_version = 2,
-       updated_at = $4,
-       updated_by_user_id = $3
- WHERE record_id = $1
-   AND incident_id = $2
-`, recordID, incidentID, actorID, createdAt); err != nil {
-		t.Fatalf("advance portable rollback host envelope: %v", err)
-	}
+	envelopetest.AdvanceRecord(t, envelopeTx, envelopetest.Advance{RecordID: recordID, RowVersion: 2, At: createdAt, UpdatedBy: actorID})
 	if _, err := envelopeTx.ExecContext(ctx, `
 UPDATE hosts
    SET display_name = $3,
@@ -589,12 +514,10 @@ func seedPortableRecordTagCreateHistory(t testing.TB, db *sql.DB, incidentID uui
 		"created_at": createdAt.UTC().Format(time.RFC3339Nano), "updated_at": createdAt.UTC().Format(time.RFC3339Nano),
 		"deleted_at": nil, "deleted_by_user_id": nil,
 	}
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO record_tags (record_tag_id, incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id, created_at, updated_at)
-VALUES ($1, $2, $3, 'ExtensionProfile History', 'extensionprofile history', $4, $5, $5)
-`, recordTagID, incidentID, recordID, actorID, createdAt); err != nil {
-		t.Fatalf("seed portable history record tag: %v", err)
-	}
+	linktest.InsertTag(t, db, linktest.Tag{
+		RecordTagID: recordTagID, IncidentID: incidentID, RecordID: recordID, Name: "ExtensionProfile History",
+		NormalizedName: "extensionprofile history", CreatedBy: actorID, CreatedAt: createdAt,
+	})
 	if _, err := db.ExecContext(context.Background(), `
 INSERT INTO change_sets (change_set_id, incident_id, actor_user_id, source, reason, client_txn_id, request_id, created_at)
 VALUES ($1, $2, $3, 'records.tags.create', 'portable tag seed', 'txn-portable-tag-create', 'req-portable-tag-create', $4)

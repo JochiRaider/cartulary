@@ -18,6 +18,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
@@ -522,9 +523,10 @@ func TestArtifactIncidentBundleTransaction_Integration(t *testing.T) {
 	seed := func(t testing.TB, tx pgx.Tx, rows artifactPortableRows) {
 		t.Helper()
 		for _, row := range rows[artifactParentPath] {
-			if _, err := tx.Exec(ctx, `INSERT INTO records (record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES ($1,$2,'artifact',$3,$3)`, row["record_id"], incident, actor); err != nil {
-				t.Fatal(err)
-			}
+			envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+				RecordID: uuid.MustParse(row["record_id"].(string)), IncidentID: incident, RecordType: "artifact",
+				CreatedBy: actor,
+			})
 		}
 	}
 	prepare := func(t testing.TB, rows artifactPortableRows) (sourceport.Prepared, sourceport.ImportContext, *artifactPortAttributions) {
@@ -562,8 +564,8 @@ func TestArtifactIncidentBundleTransaction_Integration(t *testing.T) {
 			}
 			seed(t, tx, rows)
 			if variant == "nullable and deleted envelopes" {
-				if _, err := tx.Exec(ctx, `UPDATE records SET deleted_at=updated_at,deleted_by_user_id=$2 WHERE incident_id=$1`, incident, actor); err != nil {
-					t.Fatal(err)
+				for _, row := range rows[artifactParentPath] {
+					envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: uuid.MustParse(row["record_id"].(string)), DeletedBy: actor, AtLastUpdate: true})
 				}
 			}
 			prepared, input, attributions := prepare(t, rows)
@@ -624,18 +626,14 @@ func TestArtifactIncidentBundleTransaction_Integration(t *testing.T) {
 				tx := begin(t)
 				rows := artifactPortableFixture(incident)
 				seed(t, tx, rows)
-				id := rows[path][len(rows[path])-1]["record_id"]
-				query := `DELETE FROM records WHERE record_id=$1`
-				args := []any{id}
-				if defect == "foreign" {
-					query = `UPDATE records SET incident_id=$2 WHERE record_id=$1`
-					args = append(args, foreign)
-				}
-				if defect == "wrong type" {
-					query = `UPDATE records SET record_type='host' WHERE record_id=$1`
-				}
-				if _, err := tx.Exec(ctx, query, args...); err != nil {
-					t.Fatal(err)
+				id := uuid.MustParse(rows[path][len(rows[path])-1]["record_id"].(string))
+				switch defect {
+				case "missing":
+					envelopetest.EraseEnvelope(t, tx, id)
+				case "foreign":
+					envelopetest.CorruptIncident(t, tx, id, foreign)
+				case "wrong type":
+					envelopetest.CorruptRecordType(t, tx, id, "host")
 				}
 				prepared, input, _ := prepare(t, rows)
 				requireArtifactPortFailure(t, port.ApplyImportTx(ctx, tx, prepared, input), "envelope_type_scope")
@@ -680,9 +678,7 @@ func TestArtifactIncidentBundleTransaction_Integration(t *testing.T) {
 				want = "handoff_risk_target"
 			case "foreign risk parent":
 				id := uuid.New()
-				if _, err := tx.Exec(ctx, `INSERT INTO records (record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES ($1,$2,'artifact',$3,$3)`, id, foreign, actor); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: id, IncidentID: foreign, RecordType: "artifact", CreatedBy: actor})
 				if _, err := tx.Exec(ctx, `INSERT INTO artifacts (record_id,incident_id,artifact_type) VALUES ($1,$2,'handoff')`, id, foreign); err != nil {
 					t.Fatal(err)
 				}
@@ -892,7 +888,7 @@ func requireArtifactPortableStateMutations(t *testing.T, tx pgx.Tx, port sourcep
 		{"missing keyword", `DELETE FROM artifact_forensic_keywords`, "subtype_exact"},
 		{"missing risk", `DELETE FROM handoff_risk_refs`, "source_state_exact"},
 		{"risk wrong target", `UPDATE handoff_risk_refs SET handoff_record_id='10000000-0000-4000-8000-000000000001'`, "handoff_risk_target"},
-		{"envelope before state", `UPDATE records SET record_type='host' WHERE record_id='10000000-0000-4000-8000-000000000001'`, "envelope_type_scope"},
+		{"envelope before state", "", "envelope_type_scope"},
 	} {
 		t.Run(change.name, func(t *testing.T) {
 			nested, err := tx.Begin(t.Context())
@@ -900,12 +896,16 @@ func requireArtifactPortableStateMutations(t *testing.T, tx pgx.Tx, port sourcep
 				t.Fatal(err)
 			}
 			defer func() { _ = nested.Rollback(t.Context()) }()
-			query := change.sql + ` WHERE incident_id=$1`
-			if strings.Contains(change.sql, " WHERE ") {
-				query = change.sql + ` AND incident_id=$1`
-			}
-			if _, err := nested.Exec(t.Context(), query, input.IncidentID); err != nil {
-				t.Fatal(err)
+			if change.sql == "" {
+				envelopetest.CorruptRecordType(t, nested, artifactPortRecordID(1), "host")
+			} else {
+				query := change.sql + ` WHERE incident_id=$1`
+				if strings.Contains(change.sql, " WHERE ") {
+					query = change.sql + ` AND incident_id=$1`
+				}
+				if _, err := nested.Exec(t.Context(), query, input.IncidentID); err != nil {
+					t.Fatal(err)
+				}
 			}
 			requireArtifactPortFailure(t, port.ValidateImportTx(t.Context(), nested, prepared, input), change.want)
 		})

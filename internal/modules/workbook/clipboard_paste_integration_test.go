@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/receipttest"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
@@ -102,9 +103,10 @@ func TestWorkbookClipboardFidelityAndLegacyReceipt_Integration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := harness.DB.ExecContext(t.Context(), `INSERT INTO route_idempotency(route_key,scope_key,client_txn_id,actor_user_id,request_hash,status_code,response_json) VALUES($1,$2,$3,$4,$5,200,$6)`, surface.route, incidentID.String()+":"+surface.view, legacyTxn, actor, hash[:], receipt); err != nil {
-				t.Fatal(err)
-			}
+			receipttest.InsertReceipt(t, harness.DB, receipttest.Receipt{
+				RouteKey: surface.route, ScopeKey: incidentID.String() + ":" + surface.view, ClientTxnID: legacyTxn, ActorID: actor,
+				RequestHash: hash[:], StatusCode: http.StatusOK, Response: receipt,
+			})
 			replayed := requireClipboardPaste(t, harness, login, incidentID, surface.view, body, http.StatusOK)
 			if !reflect.DeepEqual(accepted, replayed) {
 				t.Fatalf("legacy replay changed receipt: %#v", replayed)

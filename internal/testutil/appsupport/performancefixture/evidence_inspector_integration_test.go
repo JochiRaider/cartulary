@@ -13,6 +13,7 @@ import (
 	projectionsfixture "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/performancefixture"
 	timelinefixture "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/performancefixture"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
+	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/streamtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	fixture "github.com/JochiRaider/cartulary/internal/testutil/performancefixture"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
@@ -164,18 +165,14 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 		t.Fatal("cancelled publication finalization accepted")
 	}
 	// Unready work must reject immediately rather than advance time or retry.
-	if _, err := harness.DB.Exec(ctx, `UPDATE collaboration_event_intents SET next_attempt_at=now()+interval '1 hour' WHERE dispatch_state='pending'`); err != nil {
-		t.Fatal(err)
-	}
+	streamtest.DeferPendingIntents(t, harness.DB, time.Hour)
 	if _, err := publications.Apply(ctx, state); err == nil {
 		t.Fatal("stalled publication sequencing accepted")
 	}
 	if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM collaboration_replay_events`); got != 0 {
 		t.Fatal("stalled finalization sequenced construction history")
 	}
-	if _, err := harness.DB.Exec(ctx, `UPDATE collaboration_event_intents SET next_attempt_at=now() WHERE dispatch_state='pending'`); err != nil {
-		t.Fatal(err)
-	}
+	streamtest.ReleasePendingIntents(t, harness.DB)
 	publicationReceipt, err := publications.Apply(ctx, state)
 	if err != nil {
 		t.Fatal(err)
@@ -197,9 +194,7 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 			t.Fatal("restored live-tail boundary differs from construction history")
 		}
 	}
-	if _, err := harness.DB.Exec(ctx, `UPDATE collaboration_incident_stream_cursors SET quarantined_at=now(),quarantine_reason='invalid_event_payload' WHERE incident_id=$1`, incident.ID); err != nil {
-		t.Fatal(err)
-	}
+	streamtest.QuarantineStream(t, harness.DB, incident.ID)
 	if _, err := publications.Apply(ctx, state); err == nil {
 		t.Fatal("quarantined construction stream accepted")
 	}
@@ -207,9 +202,7 @@ func TestEvidenceInspectorFixturePreservesOwnerAttachments_Integration(t *testin
 	if err != nil || quarantined.Conditions["construction_publications_sequenced"] {
 		t.Fatal("quarantined stream passed independent validation", err)
 	}
-	if _, err := harness.DB.Exec(ctx, `UPDATE collaboration_incident_stream_cursors SET quarantined_at=NULL,quarantine_reason=NULL WHERE incident_id=$1`, incident.ID); err != nil {
-		t.Fatal(err)
-	}
+	streamtest.ReleaseQuarantinedStream(t, harness.DB, incident.ID)
 	t.Logf("Construction publications retained and sequenced before sealing: %d", pending)
 	validation, err := validator.Validate(ctx, state)
 	if err != nil {

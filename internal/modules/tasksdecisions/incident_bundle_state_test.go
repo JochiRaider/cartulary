@@ -15,6 +15,7 @@ import (
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
@@ -208,9 +209,7 @@ func TestIncidentBundleTasksDecisionsExactSourceState(t *testing.T) {
 	t.Run("envelope binding precedes source drift", func(t *testing.T) {
 		tx := begin(t)
 		prepared := apply(t, tx, []map[string]any{task}, []map[string]any{decision})
-		if _, err := tx.Exec(ctx, `UPDATE records SET record_type='decision' WHERE record_id=$1`, taskID); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.CorruptRecordType(t, tx, taskID, "decision")
 		if _, err := tx.Exec(ctx, `UPDATE task_requests SET title='Changed' WHERE record_id=$1`, taskID); err != nil {
 			t.Fatal(err)
 		}

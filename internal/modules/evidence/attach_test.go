@@ -19,6 +19,7 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/blobfixture"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
@@ -296,12 +297,9 @@ func seedEvidenceAttachmentRecord(t testing.TB, db dbport.DB, incidentID uuid.UU
 	if err := db.QueryRow(context.Background(), `SELECT now()`).Scan(&now); err != nil {
 		t.Fatalf("read evidence seed clock: %v", err)
 	}
-	if _, err := db.Exec(context.Background(), `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, created_at, updated_by_user_id, updated_at, row_version)
-VALUES ($1, $2, 'evidence', $3, $4, $3, $4, 1)
-`, recordID, incidentID, actorID, now); err != nil {
-		t.Fatalf("insert evidence record envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{
+		RecordID: recordID, IncidentID: incidentID, RecordType: "evidence", CreatedBy: actorID, CreatedAt: now,
+	})
 	if _, err := db.Exec(context.Background(), `
 INSERT INTO evidence (record_id, incident_id, title, lifecycle_state, upload_state, requested_at, created_at, updated_at)
 VALUES ($1, $2, 'Evidence evidence', $3, 'pending', $4, $4, $4)

@@ -15,6 +15,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents"
 	incidentstoretest "github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/rowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	timelineadmission "github.com/JochiRaider/cartulary/internal/modules/timeline/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/asserttest"
@@ -607,12 +609,10 @@ func TestSupersedeReplayAndRollbackCoupling_Unit(t *testing.T) {
 		}
 		activeTarget := createTimelineSummaryRow(t, store, actor, incidentID, "txn-timeline_mutation-u-3-10-active-target", "target with active incoming replacement", BaseTime().Add(6*time.Minute))
 		activeIncomingReplacement := createTimelineSummaryRow(t, store, actor, incidentID, "txn-timeline_mutation-u-3-10-active-incoming-replacement", "active incoming replacement", BaseTime().Add(7*time.Minute))
-		if _, err := harness.DB.Exec(context.Background(), `
-INSERT INTO record_links (incident_id, src_record_id, dst_record_id, link_type, provenance, owner_user_id, created_by_user_id)
-VALUES ($1, $2, $3, 'supersedes', 'manual', $4, $4)
-`, incidentID, activeIncomingReplacement.RecordID, activeTarget.RecordID, actor.ID); err != nil {
-			t.Fatalf("seed active incoming supersedes link: %v", err)
-		}
+		linktest.InsertLink(t, harness.DB, linktest.Link{
+			IncidentID: incidentID, SourceID: activeIncomingReplacement.RecordID, TargetID: activeTarget.RecordID,
+			LinkType: "supersedes", CreatedBy: actor.ID,
+		})
 
 		self := timeline.SupersedeRequest{
 			BaseRowVersion:      row.RowVersion,
@@ -885,15 +885,7 @@ func createReviewedTimelineRow(t testing.TB, store *eventTimelineCommands, actor
 
 func setTimelineProjectionEvidenceCount(t testing.TB, db dbport.DB, recordID uuid.UUID, count int) {
 	t.Helper()
-
-	if _, err := db.Exec(context.Background(), `
-UPDATE timeline_grid_projection
-   SET evidence_count = $1,
-       has_evidence = $2
- WHERE record_id = $3
-`, count, count > 0, recordID); err != nil {
-		t.Fatalf("set timeline projection evidence_count: %v", err)
-	}
+	rowtest.SetTimelineEvidenceCount(t, db, recordID, count, count > 0)
 }
 
 func requireTimelineRecordOrder(t testing.TB, rows []map[string]any, wantRecordIDs ...uuid.UUID) {

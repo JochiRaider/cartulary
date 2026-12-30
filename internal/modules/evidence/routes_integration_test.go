@@ -17,6 +17,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/blobref"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/harnesscontrol"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -280,12 +281,7 @@ SELECT storage_key
 
 func seedEvidenceRecord(t *testing.T, harness *appsupport.ServerHarness, incidentID uuid.UUID, actorID uuid.UUID, recordID uuid.UUID) {
 	t.Helper()
-	if _, err := harness.DB.ExecContext(context.Background(), `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id, row_version)
-VALUES ($1, $2, 'evidence', $3, $3, 1)
-`, recordID, incidentID, actorID); err != nil {
-		t.Fatalf("seed evidence record envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{RecordID: recordID, IncidentID: incidentID, RecordType: "evidence", CreatedBy: actorID})
 	if _, err := harness.DB.ExecContext(context.Background(), `
 INSERT INTO evidence (record_id, incident_id, title, lifecycle_state, upload_state, requested_at)
 VALUES ($1, $2, 'Evidence payload', 'received', 'pending', now())

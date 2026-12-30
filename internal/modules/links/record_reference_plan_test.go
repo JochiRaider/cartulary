@@ -13,6 +13,7 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/links/internal/rowstore"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
@@ -31,26 +32,7 @@ func TestRecordReferenceWindowPlanIsSubjectDriven(t *testing.T) {
 	const citing, background, outgoing = 2000, 4000, 100
 	seedRecords := func(count int, recordType string) []uuid.UUID {
 		t.Helper()
-		rows, err := harness.DB.Query(ctx, `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-SELECT gen_random_uuid(), $1, $2, $3, $3 FROM generate_series(1, $4)
-RETURNING record_id`, incident.ID, recordType, actor.ID, count)
-		if err != nil {
-			t.Fatalf("seed %s records: %v", recordType, err)
-		}
-		defer rows.Close()
-		ids := make([]uuid.UUID, 0, count)
-		for rows.Next() {
-			var id uuid.UUID
-			if err := rows.Scan(&id); err != nil {
-				t.Fatal(err)
-			}
-			ids = append(ids, id)
-		}
-		if err := rows.Err(); err != nil {
-			t.Fatal(err)
-		}
-		return ids
+		return envelopetest.InsertEnvelopes(t, harness.DB, incident.ID, actor.ID, recordType, count)
 	}
 	subject := seedRecords(1, "decision")[0]
 	citingIDs := seedRecords(citing, "task_request")

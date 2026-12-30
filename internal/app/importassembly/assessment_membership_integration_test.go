@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/assessments"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -231,13 +232,9 @@ func TestAssessmentAssessorMembershipContract_Integration(t *testing.T) {
 
 func seedAssessmentMembershipHost(t testing.TB, harness tasksDecisionsImportHarness, hostID uuid.UUID) {
 	t.Helper()
-	if _, err := harness.db.Exec(context.Background(), `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id, updated_by_user_id
-) VALUES ($1, $2, 'host', $3, $3)
-`, hostID, harness.incidentID, harness.actor.ID); err != nil {
-		t.Fatalf("seed membership host envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, harness.db, envelopetest.Envelope{
+		RecordID: hostID, IncidentID: harness.incidentID, RecordType: "host", CreatedBy: harness.actor.ID,
+	})
 	if _, err := harness.db.Exec(context.Background(), `
 INSERT INTO hosts (
     record_id, incident_id, display_name, hostname, host_state,

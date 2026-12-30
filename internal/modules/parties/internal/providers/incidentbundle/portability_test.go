@@ -14,6 +14,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
@@ -231,13 +232,7 @@ func TestPartyIncidentBundleExactStateClaimsAndFailureAtomicity_Integration(t *t
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	for _, recordID := range recordIDs {
-		if _, err := tx.Exec(ctx, `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id, updated_by_user_id
-) VALUES ($1, $2, 'party', $3, $3)
-`, recordID, incidentID, actorID); err != nil {
-			t.Fatalf("seed Party envelope: %v", err)
-		}
+		envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: recordID, IncidentID: incidentID, RecordType: "party", CreatedBy: actorID})
 	}
 	if err := port.ApplyImportTx(ctx, tx, prepared, importContext); err != nil {
 		t.Fatalf("apply Party rows: %v", err)
@@ -283,13 +278,9 @@ INSERT INTO records (
 	if _, err := tx.Exec(ctx, `SELECT parties_refresh_active_key_claims_v1($1)`, recordIDs[0]); err != nil {
 		t.Fatalf("restore Party claim sentinel: %v", err)
 	}
-	if _, err := tx.Exec(ctx, `UPDATE records SET record_type = 'host' WHERE record_id = $1`, recordIDs[0]); err != nil {
-		t.Fatalf("set Party envelope sentinel: %v", err)
-	}
+	envelopetest.CorruptRecordType(t, tx, recordIDs[0], "host")
 	requirePartyPortableFailure(t, port.ValidateImportTx(ctx, tx, prepared, importContext), "parties.envelope_type_scope")
-	if _, err := tx.Exec(ctx, `UPDATE records SET record_type = 'party' WHERE record_id = $1`, recordIDs[0]); err != nil {
-		t.Fatalf("restore Party envelope sentinel: %v", err)
-	}
+	envelopetest.CorruptRecordType(t, tx, recordIDs[0], "party")
 	if _, err := tx.Exec(ctx, `UPDATE parties SET display_name = ' Noncanonical ' WHERE record_id = $1`, recordIDs[0]); err != nil {
 		t.Fatalf("set Party normalization sentinel: %v", err)
 	}
@@ -339,13 +330,7 @@ func TestPartyIncidentBundleClaimCollisionRollsBack_Integration(t *testing.T) {
 		t.Fatalf("begin collision transaction: %v", err)
 	}
 	for _, recordID := range recordIDs {
-		if _, err := tx.Exec(ctx, `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id, updated_by_user_id
-) VALUES ($1, $2, 'party', $3, $3)
-`, recordID, incidentID, actorID); err != nil {
-			t.Fatalf("seed collision envelope: %v", err)
-		}
+		envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: recordID, IncidentID: incidentID, RecordType: "party", CreatedBy: actorID})
 	}
 	requirePartyPortableFailure(t, port.ApplyImportTx(ctx, tx, prepared, importContext), "parties.identity_lifecycle")
 	if err := tx.Rollback(ctx); err != nil {

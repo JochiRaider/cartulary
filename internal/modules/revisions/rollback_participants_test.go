@@ -17,6 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -201,9 +202,7 @@ func TestRollbackParticipantsAndRevisionAppend_Integration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := tx.Exec(ctx, "UPDATE records SET row_version=2,updated_at=$2 WHERE record_id=$1", id, now); err != nil {
-				t.Fatal(err)
-			}
+			envelopetest.AdvanceRecord(t, tx, envelopetest.Advance{RecordID: id, RowVersion: 2, At: now})
 			if _, err := tx.Exec(ctx, "UPDATE hosts SET row_version=2,display_name='after',updated_at=$2 WHERE record_id=$1", id, now); err != nil {
 				t.Fatal(err)
 			}

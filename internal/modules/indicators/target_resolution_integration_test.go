@@ -12,6 +12,7 @@ import (
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -181,17 +182,7 @@ func createTargetRoleIndicator(t testing.TB, application *indicators.Application
 
 func deleteTargetRoleEnvelope(t testing.TB, db dbport.DB, recordID uuid.UUID, actorID uuid.UUID, deletedAt time.Time) {
 	t.Helper()
-	if _, err := db.Exec(context.Background(), `
-UPDATE records
-   SET deleted_at = $2,
-       deleted_by_user_id = $3,
-       updated_at = $2,
-       updated_by_user_id = $3,
-       row_version = row_version + 1
- WHERE record_id = $1
-`, recordID, deletedAt, actorID); err != nil {
-		t.Fatalf("delete target-role envelope %s: %v", recordID, err)
-	}
+	envelopetest.DeleteAsNextVersion(t, db, recordID, actorID, deletedAt)
 }
 
 type indicatorMutationFootprint struct {

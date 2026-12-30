@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/platform/bootstrap"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
@@ -106,10 +107,8 @@ func TestResetCheckpointWorkPreservesRelationStorage(t *testing.T) {
 		start := time.Now()
 		for range treatment.resets {
 			if treatment.populated {
-				seedTestRuntimeResetRows(t, db)
-				if _, err := db.ExecContext(ctx, `INSERT INTO records (incident_id,record_type,created_by_user_id,updated_by_user_id) SELECT i.id,'timeline_event',u.id,u.id FROM incidents i CROSS JOIN users u CROSS JOIN generate_series(1,255) WHERE u.is_deployment_admin`); err != nil {
-					t.Fatal(err)
-				}
+				incidentID, userID := seedTestRuntimeResetRows(t, db)
+				envelopetest.InsertEnvelopes(t, db, incidentID, userID, "timeline_event", 255)
 			}
 			reset(plan)
 		}

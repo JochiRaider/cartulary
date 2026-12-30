@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -59,13 +61,16 @@ func requireDecisionRestoreSupersession(t *testing.T, h *appsupport.ServerHarnes
 				mustExec(t, h.DB, `UPDATE decisions SET status='approved' WHERE record_id=$1`, target)
 			case "replacement would activate multiple outgoing relations":
 				otherTarget := create("Another retained target", "executed")
-				mustExec(t, h.DB, `INSERT INTO record_links(incident_id,src_record_id,dst_record_id,link_type,provenance,owner_user_id,created_by_user_id,decided_at) VALUES($1,$2,$3,'supersedes','manual',$4,$4,now())`, incident, source, otherTarget, actor)
+				linktest.InsertLink(t, h.DB, linktest.Link{
+					IncidentID: incident, SourceID: source, TargetID: otherTarget, LinkType: "supersedes",
+					CreatedBy: actor,
+				})
 			case "tombstoned relation stays inactive", "target without retained relation":
-				mustExec(t, h.DB, `UPDATE record_links SET deleted_at=now(),deleted_by_user_id=$2 WHERE src_record_id=$1 AND link_type='supersedes'`, source, actor)
+				linktest.DeleteLink(t, h.DB, linktest.ActiveLinkID(t, h.DB, source, "supersedes", ""), actor, time.Time{})
 			case "missing typed peer":
 				mustExec(t, h.DB, `DELETE FROM decisions WHERE record_id=$1`, target)
 			case "wrong peer envelope type":
-				mustExec(t, h.DB, `UPDATE records SET record_type='party' WHERE record_id=$1`, target)
+				envelopetest.CorruptRecordType(t, h.DB, target, "party")
 			}
 			selected := source
 			if tc.restoreTarget {

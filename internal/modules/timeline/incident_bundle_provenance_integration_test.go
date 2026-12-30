@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
@@ -38,9 +39,10 @@ func TestTimelinePortableProvenanceTransaction_Integration(t *testing.T) {
 	seed := func(t testing.TB, tx pgx.Tx, index int) {
 		t.Helper()
 		row := timelineEventRow(incident, index)
-		if _, err := tx.Exec(ctx, `INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES($1,$2,'timeline_event',$3,$3)`, row["record_id"], incident, actor); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+			RecordID: uuid.MustParse(row["record_id"].(string)), IncidentID: incident,
+			RecordType: "timeline_event", CreatedBy: actor,
+		})
 	}
 	port := timeline.NewIncidentBundleSourcePort()
 	prepare := func(t testing.TB, rows ...map[string]any) (sourceport.Prepared, sourceport.ImportContext) {

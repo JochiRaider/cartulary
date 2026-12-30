@@ -8,6 +8,8 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/tasksdecisionassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -35,7 +37,6 @@ func requirePortableTaskDecisionBindings(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ctx := context.Background()
 			h := newTasksDecisionsPortabilityHarness(t, "binding")
 			now := taskDecisionPortableTime()
 			taskID := uuid.MustParse("00000000-0000-4000-8000-000000000001")
@@ -53,21 +54,21 @@ func requirePortableTaskDecisionBindings(t *testing.T) {
 				if tc.hidden != "" || i == 1 {
 					target = otherID
 				}
-				if _, err := h.db.Exec(ctx, `INSERT INTO record_links
-(incident_id,src_record_id,dst_record_id,link_type,field_key,provenance,owner_user_id,created_by_user_id,decided_at,created_at,deleted_at)
-VALUES ($1,$2,$3,$4,'task.decision_record_id','manual',$5,$5,$6,$6,CASE WHEN $7 THEN $6::timestamptz ELSE NULL END)`,
-					h.incidentID, taskID, target, tc.kind, h.actor.ID, now, tc.tombstoned); err != nil {
-					t.Fatal(err)
+				link := linktest.Link{
+					IncidentID: h.incidentID, SourceID: taskID, TargetID: target, LinkType: tc.kind,
+					FieldKey: "task.decision_record_id", CreatedBy: h.actor.ID, CreatedAt: now,
 				}
+				if tc.tombstoned {
+					link.DeletedAt = now
+				}
+				linktest.InsertLink(t, h.db, link)
 			}
 			if tc.hidden != "" {
 				id := otherID
 				if tc.hidden == "source" {
 					id = taskID
 				}
-				if _, err := h.db.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, id, now, h.actor.ID); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.SoftDeleteRecord(t, h.db, envelopetest.Tombstone{RecordID: id, DeletedBy: h.actor.ID, At: now})
 			}
 			before := portableTaskAssociationState(t, h)
 			err := applyAndValidateTaskDecisionBundle(t, h, taskDecisionBundle([]map[string]any{row}, []map[string]any{

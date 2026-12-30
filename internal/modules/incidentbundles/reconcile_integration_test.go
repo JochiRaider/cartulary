@@ -18,6 +18,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 )
@@ -234,9 +235,7 @@ func testInputReconciliation(t *testing.T, runtime *appsupport.Runtime) {
 		input := f.stage(t, "expired")
 		expired := incidentbundles.AdmitImportForTest(t, f.pool, f.transactions, f.actor, "txn-reconcile-expired", input)
 		f.fail(t, f.claim(t, expired))
-		if _, err := f.pool.Exec(ctx, `UPDATE jobs SET retained_until = now() - interval '1 second' WHERE job_id = $1`, expired.JobID); err != nil {
-			t.Fatal("expire job", err)
-		}
+		jobtest.ExpireJobs(t, f.pool, uuid.MustParse(expired.JobID))
 		if err := f.reconcile.Serving(ctx); err != nil {
 			t.Fatal("serving sweep", err)
 		}
@@ -322,9 +321,7 @@ func testArchiveReconciliation(t *testing.T, runtime *appsupport.Runtime) {
 	visible := incidentbundles.AdmitExportForTest(t, f.pool, f.transactions, f.actor, f.incidentID, "txn-reconcile-visible-export")
 	f.fail(t, f.claim(t, describedJob))
 	expiredJobs := []uuid.UUID{uuid.MustParse(describedJob.JobID), uuid.MustParse(attempt.JobID)}
-	if _, err := f.pool.Exec(ctx, `UPDATE jobs SET retained_until = now() - interval '1 second' WHERE job_id = ANY($1::uuid[])`, expiredJobs); err != nil {
-		t.Fatal("expire jobs", err)
-	}
+	jobtest.ExpireJobs(t, f.pool, expiredJobs...)
 	if err := f.reconcile.Serving(ctx); err != nil {
 		t.Fatal("serving sweep after expiry", err)
 	}

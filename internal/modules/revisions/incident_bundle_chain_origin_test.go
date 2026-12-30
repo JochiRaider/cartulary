@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 )
 
 func exerciseCompleteRowHistory(t *testing.T) {
@@ -17,11 +19,7 @@ func exerciseCompleteRowHistory(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := newRevisionsPortabilityHarness(t, "chain-origin")
-			for _, table := range []string{"records", "hosts"} {
-				if _, err := h.db.Exec(t.Context(), "UPDATE "+table+" SET row_version=3 WHERE record_id=$1", h.recordID); err != nil {
-					t.Fatal(err)
-				}
-			}
+			envelopetest.SetRowVersion(t, h.db, h.recordID, 3)
 			base := h.validBundle(t)
 			firstHistory := decodePortableRows(t, base[revisionsTestHistoryPath])[0]
 			firstMutation := decodePortableRows(t, base[revisionsTestMutationsPath])[0]

@@ -156,7 +156,8 @@ func TestEvidencePartyReferenceConcurrency_Integration(t *testing.T) {
 				}
 				// Remove only the barrier's synthetic tombstone before comparing all
 				// retained source/envelope/history/receipt/publication state.
-				mustExec(`UPDATE records SET deleted_at=NULL,deleted_by_user_id=NULL,row_version=1 WHERE record_id=$1`, party)
+				envelopetest.RestoreRecord(t, harness.DB, party)
+				envelopetest.SetRowVersion(t, harness.DB, party, 1)
 				if snapshotEvidenceContractState(t, harness, incidentID) != before || projectionState() != beforeProjection {
 					t.Fatal("rejected reference write left durable state")
 				}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/tasksdecisionassembly"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	envelopetest "github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
@@ -56,9 +57,10 @@ func exerciseDecisionInverseFacts(t *testing.T) {
 				if tc.relation == "reference" {
 					kind = "references_record"
 				}
-				if _, err := h.DB.Exec(ctx, `INSERT INTO record_links(incident_id,src_record_id,dst_record_id,link_type,provenance,owner_user_id,created_by_user_id,decided_at,created_at) VALUES($1,$2,$3,$4,'manual',$5,$5,$6,$6)`, incident.ID, source, target, kind, actor.ID, now); err != nil {
-					t.Fatal(err)
-				}
+				linktest.InsertLink(t, h.DB, linktest.Link{
+					IncidentID: incident.ID, SourceID: source, TargetID: target, LinkType: kind, CreatedBy: actor.ID,
+					CreatedAt: now,
+				})
 			}
 			if tc.hidden {
 				envelopetest.SoftDeleteRecord(t, h.DB, envelopetest.Tombstone{RecordID: peer, DeletedBy: actor.ID, AtLastUpdate: true})

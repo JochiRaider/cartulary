@@ -20,7 +20,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/streamtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
@@ -203,23 +205,10 @@ INSERT INTO incidents (
 			seededAt,
 		),
 	)
-	if _, err := db.ExecContext(ctx, `
-INSERT INTO collaboration_event_intents (
-    intent_key, incident_id, event_family, canonical_payload, source_identity,
-    mutation_ordinal, attempt_count, next_attempt_at, last_error_code,
-    created_at, updated_at
-) VALUES ($1, $2, $3, $4::jsonb, $5, 0, 12, $6, 'invalid_event_payload', $6, $6)
-`, "job_progress:operator-collaboration-requeue", incidentID, "job_progress", intentPayload, "job:operator-collaboration-requeue", seededAt); err != nil {
-		t.Fatalf("insert collaboration operator intent: %v", err)
-	}
-	if _, err := db.ExecContext(ctx, `
-INSERT INTO collaboration_incident_stream_cursors (
-    incident_id, high_water_stream_seq, failure_count, quarantined_at,
-    quarantine_reason, updated_at
-) VALUES ($1, 0, 12, $2, 'invalid_event_payload', $2)
-`, incidentID, seededAt); err != nil {
-		t.Fatalf("insert collaboration operator cursor: %v", err)
-	}
+	streamtest.InsertQuarantinedIntent(t, db, streamtest.ExhaustedIntent{
+		IntentKey: "job_progress:operator-collaboration-requeue", IncidentID: incidentID, EventFamily: "job_progress",
+		Payload: intentPayload, SourceIdentity: "job:operator-collaboration-requeue", Attempts: 12, At: seededAt,
+	})
 
 	operatorBin := injectedOperatorBinary(t)
 	stdout, stderr, exitCode := runOperatorBinary(
@@ -2420,12 +2409,9 @@ VALUES ($1, $2, $2, $3, 'active', $4, $4, $5, $5)
 `, incidentID, "operator-"+blobID.String(), "Operator object fixture", actorID, now); err != nil {
 		t.Fatalf("insert operator object incident: %v", err)
 	}
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, created_at, updated_by_user_id, updated_at, row_version)
-VALUES ($1, $2, 'evidence', $3, $4, $3, $4, 1)
-`, recordID, incidentID, actorID, now); err != nil {
-		t.Fatalf("insert operator object record: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{
+		RecordID: recordID, IncidentID: incidentID, RecordType: "evidence", CreatedBy: actorID, CreatedAt: now,
+	})
 	contentType := "application/octet-stream"
 	blobfixture.Seed(t, mustOpenOperatorPool(t, dsn), blobfixture.Spec{
 		ObjectBlobID: blobID, IncidentID: incidentID, CreatedByUserID: actorID,

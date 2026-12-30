@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/graphprojection"
 	"github.com/JochiRaider/cartulary/internal/modules/graphprojection/postgresresult"
 	. "github.com/JochiRaider/cartulary/internal/modules/networkflow"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/graphfixture"
 	"github.com/JochiRaider/cartulary/internal/testutil/networkflowsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
@@ -292,19 +293,11 @@ func insertGraphCleanupDeclaration(t testing.TB, ctx context.Context, pool *pgxp
 
 func seedGraphCleanupJob(t testing.TB, ctx context.Context, pool *pgxpool.Pool, jobID, incidentID, actorID uuid.UUID, now time.Time) {
 	t.Helper()
-	if _, err := pool.Exec(ctx, `
-INSERT INTO jobs (
-    job_id, scope_kind, incident_id, status, cancelable, submitted_by_user_id,
-    submitted_at, updated_at, progress_completed, auth_policy, handler_name,
-    job_kind, progress_unit_id
-) VALUES (
-    $1, 'incident', $2, 'queued', true, $3, $4, $4, 0,
-    'incident_membership', $5, $6,
-    'network_flow_activity.graph_view_materialize.projection_result.v1'
-)
-`, jobID, incidentID, actorID, now, GraphViewWorkerKind, GraphViewMaterializationJobKind); err != nil {
-		t.Fatal(err)
-	}
+	jobtest.InsertQueuedJob(t, pool, jobtest.Job{
+		JobID: jobID, IncidentID: incidentID, SubmittedBy: actorID, SubmittedAt: now,
+		HandlerName: GraphViewWorkerKind, JobKind: GraphViewMaterializationJobKind,
+		ProgressUnitID: "network_flow_activity.graph_view_materialize.projection_result.v1",
+	})
 }
 
 func requireSelectedGraphCleanupResult(t testing.TB, ctx context.Context, store *Store, incidentID uuid.UUID, graphViewID, resultID string) {

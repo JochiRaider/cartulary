@@ -64,7 +64,7 @@ does not restate them.
 | [`internal/providers/rollback`](internal/providers/rollback) | The row rollback provider of Revisions: restores a retained value. |
 | [`internal/providers/projection`](internal/providers/projection) | The source reader of the Assessments view. |
 | [`internal/providers/incidentbundle`](internal/providers/incidentbundle) | The Incident Bundle source port and the subtype-presence source. |
-| [`testsupport`](testsupport) | `SeedAssessment` and `LookupAssessmentSubject`, for tests of any owner. |
+| [`testsupport`](testsupport) | `SeedAssessment`, `InsertAssessment` for a record that has its envelope, `DeleteAssessmentSource` and `LookupAssessmentSubject`, for tests of any owner. |
 
 ## The stored value
 

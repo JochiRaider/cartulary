@@ -10,6 +10,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/blobref"
 	evidenceprojection "github.com/JochiRaider/cartulary/internal/modules/evidence/projectionports"
 
+	"github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/rowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport/incidentwstest"
@@ -107,8 +109,15 @@ func recordTypeForTest(t testing.TB, harness *appsupport.ServerHarness, recordID
 
 func setProjectionEvidenceCount(t testing.TB, harness *appsupport.ServerHarness, tableName string, recordID uuid.UUID, evidenceCount int) {
 	t.Helper()
-	if _, err := harness.DB.ExecContext(context.Background(), "UPDATE "+tableName+" SET evidence_count = $1 WHERE record_id = $2", evidenceCount, recordID); err != nil {
-		t.Fatalf("set %s Evidence count for %s: %v", tableName, recordID, err)
+	switch tableName {
+	case "timeline_grid_projection":
+		rowtest.SetTimelineEvidenceCount(t, harness.DB, recordID, evidenceCount, false)
+	case "host_grid_projection":
+		rowtest.SetHostEvidenceCount(t, harness.DB, recordID, evidenceCount)
+	case "identity_grid_projection":
+		rowtest.SetIdentityEvidenceCount(t, harness.DB, recordID, evidenceCount)
+	default:
+		t.Fatalf("no Evidence count in %s", tableName)
 	}
 }
 
@@ -409,16 +418,14 @@ INSERT INTO object_blobs (
 
 func updateRecordDeletedState(t testing.TB, harness *appsupport.ServerHarness, recordID uuid.UUID, deleted bool) {
 	t.Helper()
-	// deleted_at and updated_at share the database clock (Core 01 REQ-01-651).
-	if _, err := harness.DB.ExecContext(context.Background(), `
-UPDATE records
-   SET deleted_at = CASE WHEN $2::boolean THEN now() ELSE NULL END,
-       deleted_by_user_id = CASE WHEN $2::boolean THEN created_by_user_id ELSE NULL END,
-       row_version = row_version + 1,
-       updated_at = now()
- WHERE record_id = $1
-`, recordID, deleted); err != nil {
-		t.Fatalf("update record deleted state: %v", err)
+	var actorID uuid.UUID
+	if err := harness.DB.QueryRowContext(context.Background(), `SELECT created_by_user_id FROM records WHERE record_id = $1`, recordID).Scan(&actorID); err != nil {
+		t.Fatalf("read record creator: %v", err)
+	}
+	if deleted {
+		envelopetest.DeleteAsNextVersion(t, harness.DB, recordID, actorID, time.Time{})
+	} else {
+		envelopetest.RestoreAsNextVersion(t, harness.DB, recordID, actorID)
 	}
 }
 

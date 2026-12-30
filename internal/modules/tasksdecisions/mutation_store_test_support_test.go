@@ -14,9 +14,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	"github.com/JochiRaider/cartulary/internal/modules/workbook"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
@@ -338,18 +338,11 @@ SELECT COUNT(*)
 	return count
 }
 
-func insertSupersedesLink(t testing.TB, db interface {
-	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-}, incidentID uuid.UUID, sourceID uuid.UUID, targetID uuid.UUID, actorID uuid.UUID, now time.Time) {
+func insertSupersedesLink(t testing.TB, db any, incidentID uuid.UUID, sourceID uuid.UUID, targetID uuid.UUID, actorID uuid.UUID, now time.Time) {
 	t.Helper()
-	if _, err := db.Exec(context.Background(), `
-INSERT INTO record_links (
-    incident_id, src_record_id, dst_record_id, link_type, field_key,
-    provenance, confidence, owner_user_id, created_by_user_id, decided_at, created_at
-) VALUES ($1, $2, $3, 'supersedes', NULL, 'manual', NULL, $4, $4, $5, $5)
-`, incidentID, sourceID, targetID, actorID, now); err != nil {
-		t.Fatalf("insert supersedes link %s -> %s: %v", sourceID, targetID, err)
-	}
+	linktest.InsertLink(t, db, linktest.Link{
+		IncidentID: incidentID, SourceID: sourceID, TargetID: targetID, LinkType: "supersedes", CreatedBy: actorID, CreatedAt: now,
+	})
 }
 
 func queryOne(t testing.TB, store *workbook.WorkbookContributionCatalog, incidentID uuid.UUID, viewSchemaID string, fieldKey string, value any, recordID uuid.UUID) map[string]any {

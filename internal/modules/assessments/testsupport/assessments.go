@@ -36,21 +36,10 @@ func SeedAssessment(
 	envelopetest.SeedRecordEnvelope(t, db, incidentID, actorUserID, assessmentID, "assessment")
 	assessedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
-	if _, err := execDB(db, sqlshape.Command(`
-INSERT INTO assessments (
-    record_id,
-    incident_id,
-    subject_record_id,
-    subject_type,
-    assessment_state,
-    rationale,
-    assessor_user_id,
-    assessed_at
-)
-VALUES ($1, $2, $3, $4, $5, 'Seeded test assessment rationale.', $6, $7)
-`), assessmentID, incidentID, subjectID, subjectType, state, actorUserID, assessedAt); err != nil {
-		t.Fatalf("seed assessment: %v", err)
-	}
+	InsertAssessment(t, db, Assessment{
+		RecordID: assessmentID, IncidentID: incidentID, SubjectID: subjectID, SubjectType: subjectType,
+		State: state, AssessedBy: actorUserID, AssessedAt: assessedAt,
+	})
 	ctx := context.Background()
 	input := assessmentprojection.ProjectionInput{
 		RecordID:            assessmentID,
@@ -60,7 +49,7 @@ VALUES ($1, $2, $3, $4, $5, 'Seeded test assessment rationale.', $6, $7)
 		SubjectType:         subjectType,
 		AssessmentState:     state,
 		ConfidenceBand:      "unset",
-		Rationale:           "Seeded test assessment rationale.",
+		Rationale:           seededRationale,
 		Assessor:            actorUserID,
 		AssessedAt:          assessedAt,
 		SupportingLinkCount: 0,
@@ -118,16 +107,5 @@ func queryRowDB(db any, query sqlshape.Fragment, args ...any) rowScanner {
 		return typed.QueryRowContext(context.Background(), sqlshape.Text(query), args...)
 	default:
 		panic(fmt.Sprintf("unsupported Assessments test database %T", db))
-	}
-}
-
-func execDB(db any, query sqlshape.Statement, args ...any) (any, error) {
-	switch typed := db.(type) {
-	case dbport.DB:
-		return typed.Exec(context.Background(), sqlshape.CommandText(query), args...)
-	case *sql.DB:
-		return typed.ExecContext(context.Background(), sqlshape.CommandText(query), args...)
-	default:
-		return nil, fmt.Errorf("unsupported Assessments test database %T", db)
 	}
 }

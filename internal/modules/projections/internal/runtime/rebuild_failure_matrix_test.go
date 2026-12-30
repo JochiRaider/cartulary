@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/projections/providercontract"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery/restorecontract"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
@@ -112,14 +113,7 @@ INSERT INTO incidents (
 `, incidentID, fmt.Sprintf("IR-PROJECTION-FAILURE-%d", failAt), actorID); err != nil {
 				t.Fatalf("seed restore failure incident: %v", err)
 			}
-			if _, err := db.Exec(t.Context(), `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id, updated_by_user_id,
-    created_at, updated_at, row_version
-) VALUES ($1, $2, 'host', $3, $3, now(), now(), 1)
-`, recordID, incidentID, actorID); err != nil {
-				t.Fatalf("seed restore failure record: %v", err)
-			}
+			envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{RecordID: recordID, IncidentID: incidentID, RecordType: "host", CreatedBy: actorID})
 			if _, err := db.Exec(t.Context(), `
 INSERT INTO hosts (
     record_id, incident_id, display_name, hostname, host_state,

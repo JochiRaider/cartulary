@@ -22,16 +22,17 @@ const revisionsSupportImportPath = testutilImportPathPrefix + "/revisionsupport"
 func TestRuntimeGoFilesDoNotImportInternalTestutil(t *testing.T) {
 	t.Run("scanner fixtures", func(t *testing.T) {
 		fixture := fstest.MapFS{
-			"cmd/a/main.go":                         {Data: []byte("package main\nimport alias `" + testutilImportPathPrefix + "/child`")},
-			"internal/modules/x/deep/runtime.go":    {Data: []byte("//go:build never_enabled\n\npackage x\nimport (\n_ \"" + testutilImportPathPrefix + "\"\n)")},
-			"internal/modules/x/comment.go":         {Data: []byte("package x\n// import `" + testutilImportPathPrefix + "`\nimport `" + testutilImportPathPrefix + "suffix`")},
-			"internal/modules/x/testsupport/bad.go": {Data: []byte("invalid")},
-			"internal/gen/bad.go":                   {Data: []byte("invalid")},
-			"internal/testutil/bad.go":              {Data: []byte("invalid")},
-			"internal/testharness/bad.go":           {Data: []byte("invalid")},
-			"internal/platform/contracttest/bad.go": {Data: []byte("invalid")},
-			"internal/modules/x/ignored_test.go":    {Data: []byte("invalid")},
-			"outside/poison.go":                     {Data: []byte("invalid")},
+			"cmd/a/main.go":                          {Data: []byte("package main\nimport alias `" + testutilImportPathPrefix + "/child`")},
+			"internal/modules/x/deep/runtime.go":     {Data: []byte("//go:build never_enabled\n\npackage x\nimport (\n_ \"" + testutilImportPathPrefix + "\"\n)")},
+			"internal/modules/x/comment.go":          {Data: []byte("package x\n// import `" + testutilImportPathPrefix + "`\nimport `" + testutilImportPathPrefix + "suffix`")},
+			"internal/modules/x/testsupport/bad.go":  {Data: []byte("invalid")},
+			"internal/gen/bad.go":                    {Data: []byte("invalid")},
+			"internal/platform/x/testsupport/bad.go": {Data: []byte("invalid")},
+			"internal/testutil/bad.go":               {Data: []byte("invalid")},
+			"internal/testharness/bad.go":            {Data: []byte("invalid")},
+			"internal/platform/contracttest/bad.go":  {Data: []byte("invalid")},
+			"internal/modules/x/ignored_test.go":     {Data: []byte("invalid")},
+			"outside/poison.go":                      {Data: []byte("invalid")},
 		}
 		files, err := runtimeImports(fixture)
 		if err != nil {
@@ -96,7 +97,8 @@ func runtimeImports(source fs.FS) ([]sourcecheck.FileImports, error) {
 	files, err := sourcecheck.ReadImportsUnder(source, []string{"cmd", "internal"}, func(path string) bool {
 		return path == "internal/gen" || path == "internal/testutil" || path == "internal/testharness" ||
 			path == "internal/platform/contracttest" ||
-			(strings.HasPrefix(path, "internal/modules/") && strings.HasSuffix(path, "/testsupport"))
+			((strings.HasPrefix(path, "internal/modules/") || strings.HasPrefix(path, "internal/platform/")) &&
+				strings.HasSuffix(path, "/testsupport"))
 	})
 	if err == nil && len(files) == 0 {
 		return nil, fmt.Errorf("runtime import scope contains no production Go files")

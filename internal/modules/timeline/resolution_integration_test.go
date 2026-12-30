@@ -181,9 +181,7 @@ func TestAutoResolutionEligibility_Integration(t *testing.T) {
 					t.Fatalf("deleted target rejection changed durable effects: %+v -> %+v", before, got)
 				}
 			}
-			if _, err := harness.DB.ExecContext(context.Background(), `UPDATE records SET deleted_at = NULL, deleted_by_user_id = NULL WHERE record_id = $1`, targetID); err != nil {
-				t.Fatal(err)
-			}
+			envelopetest.RestoreRecord(t, harness.DB, targetID)
 			resolved := httptestx.RequireSuccessData(t, patch("txn-deleted-alias-resolve", resolve), http.StatusOK)
 			resolvedItem := requireSingleCollectionItem(t, resolved["row"].(map[string]any), fieldKey)
 			if resolvedItem["resolved_record_id"] != targetID.String() || resolvedItem["raw_text"] != "Exact Target Alias" {

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
@@ -322,14 +323,7 @@ func newRevisionAllocatorHarness(t testing.TB, suffix string) revisionAllocatorH
 		"Revisions allocator "+suffix,
 	)
 	recordID := uuid.New()
-	if _, err := db.Exec(context.Background(), `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id,
-    updated_by_user_id, row_version
-) VALUES ($1, $2, 'host', $3, $3, 1)
-`, recordID, incident.ID, actor.ID); err != nil {
-		t.Fatalf("seed allocator record: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{RecordID: recordID, IncidentID: incident.ID, RecordType: "host", CreatedBy: actor.ID})
 	return revisionAllocatorHarness{
 		db: db, actor: actor, incidentID: incident.ID, recordID: recordID,
 	}

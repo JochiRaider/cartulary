@@ -18,6 +18,7 @@ import (
 
 	contractentities "github.com/JochiRaider/cartulary/internal/gen/contractentities"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
@@ -675,44 +676,10 @@ func createEntityClaimTestRow(t testing.TB, url string, login authcookietest.Aut
 
 func transitionEntityClaimLifecycle(t testing.TB, db *sql.DB, recordID uuid.UUID, actorID uuid.UUID, deleted bool) {
 	t.Helper()
-	ctx := context.Background()
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatalf("begin entity claim lifecycle transition: %v", err)
-	}
-	defer func() { _ = tx.Rollback() }()
 	if deleted {
-		if _, err := tx.ExecContext(ctx, `
-UPDATE records
-   SET deleted_at = now(), deleted_by_user_id = $2,
-       updated_at = now(), updated_by_user_id = $2,
-       row_version = row_version + 1
- WHERE record_id = $1
-`, recordID, actorID); err != nil {
-			t.Fatalf("delete entity Records envelope: %v", err)
-		}
-	} else if _, err := tx.ExecContext(ctx, `
-UPDATE records
-   SET deleted_at = NULL, deleted_by_user_id = NULL,
-       updated_at = now(), updated_by_user_id = $2,
-       row_version = row_version + 1
- WHERE record_id = $1
-`, recordID, actorID); err != nil {
-		t.Fatalf("restore entity Records envelope: %v", err)
-	}
-	if _, err := tx.ExecContext(ctx, `
-UPDATE hosts h
-   SET row_version = r.row_version,
-       updated_at = r.updated_at,
-       updated_by_user_id = r.updated_by_user_id
-  FROM records r
- WHERE h.record_id = $1
-   AND r.record_id = h.record_id
-`, recordID); err != nil {
-		t.Fatalf("synchronize host lifecycle mirror: %v", err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatalf("commit entity claim lifecycle transition: %v", err)
+		envelopetest.DeleteAsNextVersion(t, db, recordID, actorID, time.Time{})
+	} else {
+		envelopetest.RestoreAsNextVersion(t, db, recordID, actorID)
 	}
 }
 
@@ -724,14 +691,7 @@ func setEntityClaimMergeState(t testing.TB, db *sql.DB, recordID uuid.UUID, targ
 		t.Fatalf("begin entity claim merge transition: %v", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `
-UPDATE records
-   SET updated_at = now(), updated_by_user_id = $2,
-       row_version = row_version + 1
- WHERE record_id = $1
-`, recordID, actorID); err != nil {
-		t.Fatalf("advance merge source envelope: %v", err)
-	}
+	envelopetest.AdvanceRecord(t, tx, envelopetest.Advance{RecordID: recordID, UpdatedBy: actorID})
 	state := "stub"
 	var mergedInto any
 	if merged {
@@ -739,15 +699,10 @@ UPDATE records
 		mergedInto = targetID
 	}
 	if _, err := tx.ExecContext(ctx, `
-UPDATE hosts h
+UPDATE hosts
    SET host_state = $2,
-       merged_into_record_id = $3,
-       row_version = r.row_version,
-       updated_at = r.updated_at,
-       updated_by_user_id = r.updated_by_user_id
-  FROM records r
- WHERE h.record_id = $1
-   AND r.record_id = h.record_id
+       merged_into_record_id = $3
+ WHERE record_id = $1
 `, recordID, state, mergedInto); err != nil {
 		t.Fatalf("update host merge state: %v", err)
 	}

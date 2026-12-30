@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/receipttest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	. "github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/extensionstore"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/google/uuid"
@@ -127,28 +129,38 @@ DELETE FROM graph_projection_results;`); err != nil {
 	})
 	// Failed fixtures are installed explicitly by the test and restored after
 	// checking. The admission algorithm itself never receives a write capability.
+	receipt := receipttest.Key{ClientTxnID: createBody["client_txn_id"].(string)}
+	fixtureJobID := uuid.MustParse(jobID)
+	owned := func(statement string, args ...any) func(testing.TB) {
+		return func(t testing.TB) {
+			t.Helper()
+			execCutoverFixture(t, harness.Pool, statement, args)
+		}
+	}
+	var proofDigest string
+	if err := harness.Pool.QueryRow(context.Background(), `SELECT terminal_result_sha256 FROM extension_job_commit_proofs WHERE job_id=$1`, fixtureJobID).Scan(&proofDigest); err != nil {
+		t.Fatal(err)
+	}
 	for _, fixture := range []struct {
-		name, change, restore string
-		args                  []any
+		name            string
+		change, restore func(testing.TB)
 	}{
-		{"old receipt", `UPDATE route_idempotency SET response_json=jsonb_set(response_json,'{schema_id}','"cartulary.network_flow.graph_view_accepted.v3"') WHERE client_txn_id=$1`, `UPDATE route_idempotency SET response_json=$2 WHERE client_txn_id=$1`, []any{createBody["client_txn_id"], mustJSON(t, created)}},
-		{"overlong display name", `UPDATE network_flow_graph_views SET display_name=$2 WHERE graph_view_id=$1`, `UPDATE network_flow_graph_views SET display_name='Shared flow graph' WHERE graph_view_id=$1`, []any{graphViewID, strings.Repeat("é", 33)}},
-		{"selected binding identity mismatch", `UPDATE network_flow_graph_views SET selected_canonical_output_sha256=repeat('a',64) WHERE graph_view_id=$1`, `UPDATE network_flow_graph_views SET selected_canonical_output_sha256=(SELECT canonical_output_sha256 FROM graph_projection_results WHERE projection_result_id=selected_projection_result_id) WHERE graph_view_id=$1`, []any{graphViewID}},
-		{"invalid failure", `UPDATE network_flow_graph_views SET last_failure_code='network_flow_unsupported_failure',last_failed_at=updated_at WHERE graph_view_id=$1`, `UPDATE network_flow_graph_views SET last_failure_code=NULL,last_failed_at=NULL WHERE graph_view_id=$1`, []any{graphViewID}},
-		{"unknown payload member", `UPDATE jobs SET handler_payload_json=handler_payload_json || '{"unknown":true}'::jsonb WHERE job_id=$1`, `UPDATE jobs SET handler_payload_json=handler_payload_json - 'unknown' WHERE job_id=$1`, []any{uuid.MustParse(jobID)}},
-		{"contradictory worker", `UPDATE jobs SET handler_name='network_flow_activity.unknown_worker' WHERE job_id=$1`, `UPDATE jobs SET handler_name='network_flow_activity.graph_view_worker_v1' WHERE job_id=$1`, []any{uuid.MustParse(jobID)}},
-		{"invalid proof", `UPDATE extension_job_commit_proofs SET terminal_result_sha256=repeat('a',64) WHERE job_id=$1`, `UPDATE extension_job_commit_proofs SET terminal_result_sha256=$2 WHERE job_id=$1`, nil},
+		{"old receipt", func(t testing.TB) {
+			receipttest.SetResponseMember(t, harness.Pool, receipt, "schema_id", "cartulary.network_flow.graph_view_accepted.v3")
+		}, func(t testing.TB) { receipttest.SetResponse(t, harness.Pool, receipt, mustJSON(t, created)) }},
+		{"overlong display name", owned(`UPDATE network_flow_graph_views SET display_name=$2 WHERE graph_view_id=$1`, graphViewID, strings.Repeat("é", 33)), owned(`UPDATE network_flow_graph_views SET display_name='Shared flow graph' WHERE graph_view_id=$1`, graphViewID)},
+		{"selected binding identity mismatch", owned(`UPDATE network_flow_graph_views SET selected_canonical_output_sha256=repeat('a',64) WHERE graph_view_id=$1`, graphViewID), owned(`UPDATE network_flow_graph_views SET selected_canonical_output_sha256=(SELECT canonical_output_sha256 FROM graph_projection_results WHERE projection_result_id=selected_projection_result_id) WHERE graph_view_id=$1`, graphViewID)},
+		{"invalid failure", owned(`UPDATE network_flow_graph_views SET last_failure_code='network_flow_unsupported_failure',last_failed_at=updated_at WHERE graph_view_id=$1`, graphViewID), owned(`UPDATE network_flow_graph_views SET last_failure_code=NULL,last_failed_at=NULL WHERE graph_view_id=$1`, graphViewID)},
+		{"unknown payload member", func(t testing.TB) { jobtest.SetPayloadMember(t, harness.Pool, fixtureJobID, "unknown", true) },
+			func(t testing.TB) { jobtest.RemovePayloadMember(t, harness.Pool, fixtureJobID, "unknown") }},
+		{"contradictory worker", func(t testing.TB) {
+			jobtest.SetHandlerName(t, harness.Pool, fixtureJobID, "network_flow_activity.unknown_worker")
+		}, func(t testing.TB) { jobtest.SetHandlerName(t, harness.Pool, fixtureJobID, GraphViewWorkerKind) }},
+		{"invalid proof", owned(`UPDATE extension_job_commit_proofs SET terminal_result_sha256=repeat('a',64) WHERE job_id=$1`, fixtureJobID), owned(`UPDATE extension_job_commit_proofs SET terminal_result_sha256=$2 WHERE job_id=$1`, fixtureJobID, proofDigest)},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
-			if fixture.name == "invalid proof" {
-				var digest string
-				if err := harness.Pool.QueryRow(context.Background(), `SELECT terminal_result_sha256 FROM extension_job_commit_proofs WHERE job_id=$1`, uuid.MustParse(jobID)).Scan(&digest); err != nil {
-					t.Fatal(err)
-				}
-				fixture.args = []any{uuid.MustParse(jobID), digest}
-			}
-			execCutoverFixture(t, harness.Pool, fixture.change, fixture.args)
-			defer execCutoverFixture(t, harness.Pool, fixture.restore, fixture.args)
+			fixture.change(t)
+			defer fixture.restore(t)
 			check(true)
 		})
 	}
@@ -169,13 +181,9 @@ DELETE FROM graph_projection_results;`); err != nil {
 	check(false)
 	// This is the exact owner-defined compacted tombstone shape, including erased
 	// handler payload and idempotency metadata. Proofs and route receipts remain.
-	if _, err := harness.Pool.Exec(context.Background(), `UPDATE jobs SET expired_at=retained_until,handler_payload_json=NULL,handler_attempt_id=NULL,handler_lease_expires_at=NULL,handler_failure_count=0,handler_next_attempt_at=NULL,handler_last_attempted_at=NULL,handler_last_error=NULL,result_summary_json=NULL,error_summary_json=NULL,message=NULL,extension_idempotency_identity=NULL,extension_idempotency_route_key=NULL,extension_idempotency_scope_key=NULL,extension_normalized_request_sha256=NULL WHERE job_id=$1`, uuid.MustParse(jobID)); err != nil {
-		t.Fatal(err)
-	}
+	jobtest.CompactJob(t, harness.Pool, fixtureJobID)
 	check(false)
-	if _, err := harness.Pool.Exec(context.Background(), `UPDATE route_idempotency SET response_json=jsonb_set(response_json,'{schema_id}','"cartulary.network_flow.graph_view_accepted.v3"') WHERE client_txn_id=$1`, createBody["client_txn_id"]); err != nil {
-		t.Fatal(err)
-	}
+	receipttest.SetResponseMember(t, harness.Pool, receipt, "schema_id", "cartulary.network_flow.graph_view_accepted.v3")
 	check(true)
 }
 

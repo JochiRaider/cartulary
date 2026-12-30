@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	envelopetest "github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -40,7 +41,10 @@ func requireDecisionDeleteTaskReferences(t *testing.T, h *appsupport.ServerHarne
 			}
 			mustExec(t, h.DB, `INSERT INTO task_requests(record_id,incident_id,title,status,owner_user_id,priority,task_kind,decision_record_id,completed_at) VALUES($1,$2,'Referencing Task',$3,$4,'normal','collection',$5,CASE WHEN $3='done' THEN now() ELSE NULL END)`, task, incident, status, actor, reference)
 			if variant == "materialized binding" {
-				mustExec(t, h.DB, `INSERT INTO record_links(incident_id,src_record_id,dst_record_id,link_type,field_key,provenance,owner_user_id,created_by_user_id,decided_at) VALUES($1,$2,$3,'references_record','task.decision_record_id','manual',$4,$4,now())`, incident, task, decision, actor)
+				linktest.InsertLink(t, h.DB, linktest.Link{
+					IncidentID: incident, SourceID: task, TargetID: decision, LinkType: "references_record",
+					FieldKey: "task.decision_record_id", CreatedBy: actor,
+				})
 			}
 			if variant == "deleted Task" {
 				httptestx.RequireSuccessEnvelope(t, deleteRecord(t, h, login, task, map[string]any{"base_row_version": 1, "client_txn_id": uuid.NewString()}), http.StatusOK)

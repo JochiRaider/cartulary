@@ -2412,7 +2412,9 @@
       "test_read_allowed_paths": [
         "internal/modules/timeline/testsupport/asserttest/*.go"
       ],
-      "test_write_allowed_paths": [],
+      "test_write_allowed_paths": [
+        "internal/modules/projections/testsupport/rowtest/*.go"
+      ],
       "lock_allowed_paths": [
         "internal/modules/projections/internal/storage/*.go",
         "internal/platform/maintenancequery/*.go"
@@ -2443,7 +2445,9 @@
         "internal/platform/maintenancequery/*.go"
       ],
       "test_read_allowed_paths": [],
-      "test_write_allowed_paths": [],
+      "test_write_allowed_paths": [
+        "internal/modules/projections/testsupport/rowtest/*.go"
+      ],
       "lock_allowed_paths": [
         "internal/modules/projections/internal/storage/*.go",
         "internal/platform/maintenancequery/*.go"
@@ -2474,7 +2478,9 @@
         "internal/platform/maintenancequery/*.go"
       ],
       "test_read_allowed_paths": [],
-      "test_write_allowed_paths": [],
+      "test_write_allowed_paths": [
+        "internal/modules/projections/testsupport/rowtest/*.go"
+      ],
       "lock_allowed_paths": [
         "internal/modules/projections/internal/storage/*.go",
         "internal/platform/maintenancequery/*.go"
@@ -2505,7 +2511,9 @@
         "internal/platform/maintenancequery/*.go"
       ],
       "test_read_allowed_paths": [],
-      "test_write_allowed_paths": [],
+      "test_write_allowed_paths": [
+        "internal/modules/projections/testsupport/rowtest/*.go"
+      ],
       "lock_allowed_paths": [
         "internal/modules/projections/internal/storage/*.go",
         "internal/platform/maintenancequery/*.go"
@@ -2569,7 +2577,9 @@
         "internal/platform/maintenancequery/*.go"
       ],
       "test_read_allowed_paths": [],
-      "test_write_allowed_paths": [],
+      "test_write_allowed_paths": [
+        "internal/modules/projections/testsupport/rowtest/*.go"
+      ],
       "lock_allowed_paths": [
         "internal/modules/projections/internal/storage/*.go",
         "internal/platform/maintenancequery/*.go"
@@ -2600,7 +2610,9 @@
         "internal/platform/maintenancequery/*.go"
       ],
       "test_read_allowed_paths": [],
-      "test_write_allowed_paths": [],
+      "test_write_allowed_paths": [
+        "internal/modules/projections/testsupport/rowtest/*.go"
+      ],
       "lock_allowed_paths": [
         "internal/modules/projections/internal/storage/*.go",
         "internal/platform/maintenancequery/*.go"
@@ -2631,7 +2643,9 @@
         "internal/platform/maintenancequery/*.go"
       ],
       "test_read_allowed_paths": [],
-      "test_write_allowed_paths": [],
+      "test_write_allowed_paths": [
+        "internal/modules/projections/testsupport/rowtest/*.go"
+      ],
       "lock_allowed_paths": [
         "internal/modules/projections/internal/storage/*.go",
         "internal/platform/maintenancequery/*.go"
@@ -2662,7 +2676,9 @@
         "internal/platform/maintenancequery/*.go"
       ],
       "test_read_allowed_paths": [],
-      "test_write_allowed_paths": [],
+      "test_write_allowed_paths": [
+        "internal/modules/projections/testsupport/rowtest/*.go"
+      ],
       "lock_allowed_paths": [
         "internal/modules/projections/internal/storage/*.go",
         "internal/platform/maintenancequery/*.go"
@@ -2760,6 +2776,13 @@
       "write_allowed_paths": [
         "internal/modules/records/*.go",
         "internal/platform/maintenancequery/*.go"
+      ],
+      "test_read_allowed_paths": [
+        "internal/modules/entities/testsupport/*.go",
+        "internal/modules/records/testsupport/envelopetest/*.go"
+      ],
+      "test_write_allowed_paths": [
+        "internal/modules/records/testsupport/envelopetest/*.go"
       ],
       "lock_allowed_paths": [
         "internal/modules/evidence/*.go",
@@ -2988,6 +3011,10 @@
         "internal/modules/timeline/deleterestore/*.go",
         "internal/platform/maintenancequery/*.go"
       ],
+      "test_read_allowed_paths": [],
+      "test_write_allowed_paths": [
+        "internal/modules/timeline/testsupport/eventtest/*.go"
+      ],
       "lock_allowed_paths": [
         "internal/modules/timeline/sourcelocking/*.go",
         "internal/platform/maintenancequery/*.go"
@@ -3019,6 +3046,12 @@
         "internal/modules/assessments/internal/providers/rollback/*.go",
         "internal/platform/maintenancequery/*.go"
       ],
+      "test_read_allowed_paths": [
+        "internal/modules/assessments/testsupport/*.go"
+      ],
+      "test_write_allowed_paths": [
+        "internal/modules/assessments/testsupport/*.go"
+      ],
       "lock_allowed_paths": [
         "internal/modules/assessments/*.go",
         "internal/platform/maintenancequery/*.go"
@@ -3039,6 +3072,13 @@
         "internal/modules/links/internal/rowstore/*.go",
         "internal/modules/links/internal/sourcestate/*.go"
       ],
+      "test_read_allowed_paths": [
+        "internal/modules/links/testsupport/*.go",
+        "internal/modules/links/testsupport/performancefixture/*.go"
+      ],
+      "test_write_allowed_paths": [
+        "internal/modules/links/testsupport/*.go"
+      ],
       "lock_allowed_paths": [
         "internal/modules/links/internal/rowstore/*.go"
       ]
@@ -3056,6 +3096,13 @@
       "write_allowed_paths": [
         "internal/modules/links/internal/rowstore/*.go",
         "internal/modules/links/internal/sourcestate/*.go"
+      ],
+      "test_read_allowed_paths": [
+        "internal/modules/links/testsupport/performancefixture/*.go"
+      ],
+      "test_write_allowed_paths": [
+        "internal/modules/links/testsupport/*.go",
+        "internal/modules/links/testsupport/portability/*.go"
       ],
       "lock_allowed_paths": [
         "internal/modules/links/internal/rowstore/*.go"

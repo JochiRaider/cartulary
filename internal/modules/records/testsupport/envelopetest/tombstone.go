@@ -1,7 +1,6 @@
 package envelopetest
 
 import (
-	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -11,8 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
+	"github.com/JochiRaider/cartulary/internal/testutil/fixturesql"
 )
 
 // Tombstone describes a SQL soft delete for fixtures that bypass the
@@ -31,8 +30,8 @@ type Tombstone struct {
 	RowVersion int64
 }
 
-// The deletion instant is read once and locked with the row; every later
-// write keeps created_at <= deleted_at <= updated_at, even between statements.
+// The deletion instant is read once. Every later write only raises updated_at,
+// so created_at <= deleted_at <= updated_at holds between the statements too.
 var readTombstoneInstantStatement = sqlshape.Command(`
 SELECT CASE WHEN $2::boolean THEN updated_at
             ELSE COALESCE($3::timestamptz, clock_timestamp())
@@ -40,16 +39,18 @@ SELECT CASE WHEN $2::boolean THEN updated_at
        created_at
   FROM records
  WHERE record_id = $1
-   FOR UPDATE
 `)
 
 // Envelope clock and version columns are written only when they change, so a
 // tombstone at the last update leaves every mirror-checked column untouched.
-var advanceTombstoneUpdatedAtStatement = sqlshape.Command(`
+// One statement writes both: the deferred 00011 trigger compares the source row
+// with the envelope as each update left it, not only as the last one did.
+var advanceTombstoneStatement = sqlshape.Command(`
 UPDATE records
-   SET updated_at = $2
+   SET updated_at = GREATEST(updated_at, $2::timestamptz),
+       row_version = GREATEST(row_version, $3::bigint)
  WHERE record_id = $1
-   AND updated_at < $2
+   AND (updated_at < $2::timestamptz OR row_version < $3::bigint)
 `)
 
 var setTombstoneStatement = sqlshape.Command(`
@@ -59,33 +60,40 @@ UPDATE records
  WHERE record_id = $1
 `)
 
-var raiseTombstoneVersionStatement = sqlshape.Command(`
-UPDATE records
-   SET row_version = $2::bigint
- WHERE record_id = $1
-   AND row_version < $2::bigint
-`)
-
 // The Host and Identity source rows mirror their Records envelope; the 00011
 // triggers reject any committed difference.
 var envelopeMirrorStatements = []sqlshape.Statement{
 	sqlshape.Command(`
 UPDATE hosts AS source
    SET row_version = envelope.row_version,
-       updated_at = envelope.updated_at
+       created_at = envelope.created_at,
+       updated_at = envelope.updated_at,
+       created_by_user_id = envelope.created_by_user_id,
+       updated_by_user_id = envelope.updated_by_user_id
   FROM records AS envelope
  WHERE source.record_id = envelope.record_id
    AND envelope.record_id = $1
-   AND (source.row_version, source.updated_at) IS DISTINCT FROM (envelope.row_version, envelope.updated_at)
+   AND (source.row_version, source.created_at, source.updated_at,
+        source.created_by_user_id, source.updated_by_user_id)
+       IS DISTINCT FROM
+       (envelope.row_version, envelope.created_at, envelope.updated_at,
+        envelope.created_by_user_id, envelope.updated_by_user_id)
 `),
 	sqlshape.Command(`
 UPDATE identities AS source
    SET row_version = envelope.row_version,
-       updated_at = envelope.updated_at
+       created_at = envelope.created_at,
+       updated_at = envelope.updated_at,
+       created_by_user_id = envelope.created_by_user_id,
+       updated_by_user_id = envelope.updated_by_user_id
   FROM records AS envelope
  WHERE source.record_id = envelope.record_id
    AND envelope.record_id = $1
-   AND (source.row_version, source.updated_at) IS DISTINCT FROM (envelope.row_version, envelope.updated_at)
+   AND (source.row_version, source.created_at, source.updated_at,
+        source.created_by_user_id, source.updated_by_user_id)
+       IS DISTINCT FROM
+       (envelope.row_version, envelope.created_at, envelope.updated_at,
+        envelope.created_by_user_id, envelope.updated_by_user_id)
 `),
 }
 
@@ -106,9 +114,9 @@ func SoftDeleteRecord(t testing.TB, db any, tombstone Tombstone) {
 	if !tombstone.At.IsZero() {
 		requested = tombstone.At
 	}
-	err := inTransaction(db, func(run statementRunner) error {
+	err := fixturesql.InTransaction(db, func(tx any) error {
 		var at, createdAt time.Time
-		if err := run.queryRow(readTombstoneInstantStatement, []any{tombstone.RecordID, tombstone.AtLastUpdate, requested}, &at, &createdAt); err != nil {
+		if err := fixturesql.QueryRow(tx, readTombstoneInstantStatement, []any{tombstone.RecordID, tombstone.AtLastUpdate, requested}, &at, &createdAt); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, sql.ErrNoRows) {
 				return fmt.Errorf("record %s is missing", tombstone.RecordID)
 			}
@@ -117,87 +125,70 @@ func SoftDeleteRecord(t testing.TB, db any, tombstone Tombstone) {
 		if at.Before(createdAt) {
 			return fmt.Errorf("record %s was created after the deletion instant", tombstone.RecordID)
 		}
-		if _, err := run.exec(advanceTombstoneUpdatedAtStatement, tombstone.RecordID, at); err != nil {
+		if _, err := fixturesql.Exec(tx, advanceTombstoneStatement, tombstone.RecordID, at, tombstone.RowVersion); err != nil {
 			return err
 		}
-		if _, err := run.exec(setTombstoneStatement, tombstone.RecordID, at, tombstone.DeletedBy); err != nil {
+		if _, err := fixturesql.Exec(tx, setTombstoneStatement, tombstone.RecordID, at, tombstone.DeletedBy); err != nil {
 			return err
 		}
-		if _, err := run.exec(raiseTombstoneVersionStatement, tombstone.RecordID, tombstone.RowVersion); err != nil {
-			return err
-		}
-		for _, mirror := range envelopeMirrorStatements {
-			if _, err := run.exec(mirror, tombstone.RecordID); err != nil {
-				return err
-			}
-		}
-		return nil
+		return mirrorEnvelope(tx, tombstone.RecordID)
 	})
 	if err != nil {
 		t.Fatalf("soft-delete record fixture: %v", err)
 	}
 }
 
-type statementRunner struct {
-	exec     func(sqlshape.Statement, ...any) (int64, error)
-	queryRow func(sqlshape.Statement, []any, ...any) error
+// RestoreRecord clears a tombstone and nothing else: the clocks and the version
+// stay as the delete left them, unlike a production restore.
+func RestoreRecord(t testing.TB, db any, recordID uuid.UUID) {
+	t.Helper()
+	fixturesql.Change(t, db, "restore record fixture", sqlshape.Command(`
+UPDATE records
+   SET deleted_at = NULL,
+       deleted_by_user_id = NULL
+ WHERE record_id = $1
+`), recordID)
 }
 
-func inTransaction(db any, body func(statementRunner) error) error {
-	ctx := context.Background()
-	switch typed := db.(type) {
-	case pgx.Tx:
-		return body(pgxStatementRunner(ctx, typed))
-	case dbport.DB:
-		tx, err := typed.BeginTx(ctx, pgx.TxOptions{})
-		if err != nil {
-			return err
-		}
-		defer func() { _ = tx.Rollback(ctx) }()
-		if err := body(pgxStatementRunner(ctx, tx)); err != nil {
-			return err
-		}
-		return tx.Commit(ctx)
-	case *sql.Tx:
-		return body(sqlStatementRunner(ctx, typed))
-	case *sql.DB:
-		tx, err := typed.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = tx.Rollback() }()
-		if err := body(sqlStatementRunner(ctx, tx)); err != nil {
-			return err
-		}
-		return tx.Commit()
-	default:
-		return fmt.Errorf("unsupported Records test database %T", db)
+// DeleteAsNextVersion tombstones an envelope and moves it to its next version,
+// both by one actor, as the delete command leaves it. A zero instant is the
+// database clock.
+func DeleteAsNextVersion(t testing.TB, db any, recordID, actorUserID uuid.UUID, at time.Time) {
+	t.Helper()
+	changeAndMirror(t, db, "delete record fixture as next version", recordID, sqlshape.Command(`
+WITH instant AS (
+    SELECT COALESCE($3::timestamptz, clock_timestamp()) AS at
+)
+UPDATE records
+   SET row_version = row_version + 1,
+       created_at = LEAST(created_at, instant.at),
+       updated_at = instant.at,
+       updated_by_user_id = $2,
+       deleted_at = instant.at,
+       deleted_by_user_id = $2
+  FROM instant
+ WHERE record_id = $1
+`), recordID, actorUserID, orDefault(at))
+}
+
+// RestoreAsNextVersion clears a tombstone and moves the envelope to its next
+// version, by one actor, as the restore command leaves it.
+func RestoreAsNextVersion(t testing.TB, db any, recordID, actorUserID uuid.UUID) {
+	t.Helper()
+	if err := fixturesql.InTransaction(db, func(tx any) error {
+		RestoreRecord(t, tx, recordID)
+		AdvanceRecord(t, tx, Advance{RecordID: recordID, UpdatedBy: actorUserID})
+		return nil
+	}); err != nil {
+		t.Fatalf("restore record fixture as next version: %v", err)
 	}
 }
 
-func pgxStatementRunner(ctx context.Context, tx pgx.Tx) statementRunner {
-	return statementRunner{
-		exec: func(statement sqlshape.Statement, args ...any) (int64, error) {
-			tag, err := tx.Exec(ctx, sqlshape.CommandText(statement), args...)
-			return tag.RowsAffected(), err
-		},
-		queryRow: func(statement sqlshape.Statement, args []any, dest ...any) error {
-			return tx.QueryRow(ctx, sqlshape.CommandText(statement), args...).Scan(dest...)
-		},
+func mirrorEnvelope(tx any, recordID uuid.UUID) error {
+	for _, mirror := range envelopeMirrorStatements {
+		if _, err := fixturesql.Exec(tx, mirror, recordID); err != nil {
+			return err
+		}
 	}
-}
-
-func sqlStatementRunner(ctx context.Context, tx *sql.Tx) statementRunner {
-	return statementRunner{
-		exec: func(statement sqlshape.Statement, args ...any) (int64, error) {
-			result, err := tx.ExecContext(ctx, sqlshape.CommandText(statement), args...)
-			if err != nil {
-				return 0, err
-			}
-			return result.RowsAffected()
-		},
-		queryRow: func(statement sqlshape.Statement, args []any, dest ...any) error {
-			return tx.QueryRowContext(ctx, sqlshape.CommandText(statement), args...).Scan(dest...)
-		},
-	}
+	return nil
 }

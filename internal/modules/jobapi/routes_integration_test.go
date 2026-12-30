@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -203,20 +205,7 @@ func TestExpiredJobReadAndCancelAreMasked_Integration(t *testing.T) {
 		httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
 	)
 	httptestx.RequireSuccessEnvelope(t, cancel, http.StatusOK)
-	if _, err := harness.DB.Exec(`
-UPDATE jobs
-   SET status = 'canceled',
-       finished_at = now() - interval '7 days',
-       updated_at = now() - interval '7 days',
-       retained_until = now() - interval '1 second',
-       result_summary_json = '{"code":"job_canceled","message":"Job canceled."}',
-       handler_attempt_id = NULL,
-       handler_lease_expires_at = NULL,
-       handler_next_attempt_at = NULL
- WHERE job_id = $1
-`, uuid.MustParse(job.JobID)); err != nil {
-		t.Fatal(err)
-	}
+	jobtest.ExpireAsCanceled(t, harness.DB, uuid.MustParse(job.JobID), 7*24*time.Hour)
 
 	read := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, harness.Server.HTTP.URL+"/api/v1/jobs/"+job.JobID, nil, httptestx.WithCookies(adminLogin.Session))
 	httptestx.RequireErrorEnvelope(t, read, http.StatusNotFound, "job_not_found")

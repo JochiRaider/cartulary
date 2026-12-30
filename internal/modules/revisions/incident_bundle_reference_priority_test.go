@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 )
 
 func exerciseRevisionsSourceReferencePriority(t *testing.T) {
@@ -33,13 +35,10 @@ func exerciseRevisionsSourceReferencePriority(t *testing.T) {
 						h := newRevisionsPortabilityHarness(t, "source-reference-priority")
 						ctx := t.Context()
 						otherID := uuid.New()
-						if _, err := h.db.Exec(ctx, `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, created_at,
- updated_by_user_id, updated_at, row_version)
-VALUES ($1, $2, 'host', $3, $4, $3, $4, 1)
-`, otherID, h.incidentID, h.actor.ID, h.createdAt); err != nil {
-							t.Fatal(err)
-						}
+						envelopetest.InsertEnvelope(t, h.db, envelopetest.Envelope{
+							RecordID: otherID, IncidentID: h.incidentID, RecordType: "host", CreatedBy: h.actor.ID,
+							CreatedAt: h.createdAt,
+						})
 						if _, err := h.db.Exec(ctx, `
 INSERT INTO hosts (record_id, incident_id, display_name, hostname, host_state, row_version,
  created_at, updated_at, created_by_user_id, updated_by_user_id)
@@ -80,11 +79,7 @@ VALUES ($1, $2, 'Portable host', 'second-host', 'canonical', 1, $3, $3, $4, $4)
 						case "terminal":
 							history[0]["after_json"].(map[string]any)["source"].(map[string]any)["display_name"] = "Not current"
 						case "chain":
-							for _, query := range []string{`UPDATE records SET row_version=2 WHERE record_id=$1`, `UPDATE hosts SET row_version=2 WHERE record_id=$1`} {
-								if _, err := h.db.Exec(ctx, query, h.recordID); err != nil {
-									t.Fatal(err)
-								}
-							}
+							envelopetest.SetRowVersion(t, h.db, h.recordID, 2)
 							current := clonePortableRow(t, h.snapshot)
 							current["record"].(map[string]any)["row_version"] = 2
 							current["source"].(map[string]any)["row_version"] = 2

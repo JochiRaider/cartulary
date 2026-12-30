@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/receipttest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -248,17 +249,9 @@ UPDATE incidents
 		const transactionID = "verify-corrupt-receipt"
 		admitted := verifyUploadedBlob(t, harness, issuingLogin, candidate.blobID.String(), transactionID, "succeeded")
 		corrupted := []byte("corrupted request hash")
-		if result, err := harness.DB.ExecContext(context.Background(), `
-UPDATE route_idempotency
-   SET request_hash = $1
- WHERE route_key = 'evidence.blobs.verify'
-   AND scope_key = $2
-   AND client_txn_id = $3
-`, corrupted, candidate.blobID.String(), transactionID); err != nil {
-			t.Fatalf("corrupt verification receipt: %v", err)
-		} else if rows, err := result.RowsAffected(); err != nil || rows != 1 {
-			t.Fatalf("corrupt verification receipt affected %d rows: %v", rows, err)
-		}
+		receipttest.SetRequestHash(t, harness.DB, receipttest.Key{
+			ClientTxnID: transactionID, RouteKey: "evidence.blobs.verify", ScopeKey: candidate.blobID.String(),
+		}, corrupted)
 		receipts := func() (int, string) {
 			t.Helper()
 			var count int

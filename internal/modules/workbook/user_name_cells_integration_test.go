@@ -9,7 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/rowtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
@@ -162,7 +165,7 @@ func TestUserNameCells_Integration(t *testing.T) {
 			})
 			if owner == "" {
 				// No route stores a task without an owner, but the column allows it.
-				execSeed(t, h, `UPDATE task_request_grid_projection SET owner_user_id = NULL WHERE record_id = $1`, task["record_id"])
+				rowtest.ClearTaskOwner(t, h.DB, uuid.MustParse(task["record_id"].(string)))
 			}
 		}
 		ownersOf := func(rows []any) ([]string, []string) {

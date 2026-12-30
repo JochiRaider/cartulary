@@ -17,11 +17,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/chunkio"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -293,7 +296,7 @@ func recordSupersededRelease(t *testing.T, db *sql.DB, jobID, releaseID string) 
 		}
 		return value
 	}
-	exec(`UPDATE jobs SET job_kind=$2 WHERE job_id=$1 AND job_kind=$3`, jobID, reporting.SupersededReleaseJobKindForTest, reporting.ReleaseCreateJobKind)
+	jobtest.ReplaceJobKind(t, tx, uuid.MustParse(jobID), reporting.ReleaseCreateJobKind, reporting.SupersededReleaseJobKindForTest)
 
 	var recipe, seal []byte
 	if err := tx.QueryRowContext(ctx, `SELECT request_json,render_preparation_json FROM reporting_job_payloads WHERE job_id=$1`, jobID).Scan(&recipe, &seal); err != nil {

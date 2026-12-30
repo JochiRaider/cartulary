@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/google/uuid"
@@ -75,7 +76,7 @@ func TestReportingPayloadReadsRequireLiveExecution_Integration(t *testing.T) {
 			expected := jobs.ErrExecutionLost
 			switch state {
 			case "expired":
-				_, err = pool.Exec(ctx, `UPDATE jobs SET handler_lease_expires_at=clock_timestamp()-interval '1 second' WHERE job_id=$1`, execution.JobID())
+				jobtest.EndLease(t, pool, execution.JobID())
 			case "replaced":
 				if err = manager.ReleaseExecution(ctx, execution); err == nil {
 					var replacement jobs.Execution
@@ -141,11 +142,7 @@ func TestReportingPayloadReadsRequireLiveExecution_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer tx.Rollback(ctx)
-		var pastStart, beforeNow bool
-		err = tx.QueryRow(ctx, `UPDATE jobs SET handler_lease_expires_at=transaction_timestamp()+(clock_timestamp()-transaction_timestamp())/2 WHERE job_id=$1 RETURNING handler_lease_expires_at>transaction_timestamp(),handler_lease_expires_at<clock_timestamp()`, execution.JobID()).Scan(&pastStart, &beforeNow)
-		if err != nil || !pastStart || !beforeNow {
-			t.Fatal("expiry fixture", pastStart, beforeNow, err)
-		}
+		jobtest.EndLeaseSinceTransactionStart(t, tx, execution.JobID())
 		if err = transactions.ValidateExecutionTx(ctx, tx, execution); !errors.Is(err, jobs.ErrExecutionLost) {
 			t.Fatal("expired lease admitted using transaction start time", err)
 		}

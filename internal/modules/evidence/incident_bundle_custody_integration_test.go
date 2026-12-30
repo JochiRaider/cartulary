@@ -47,9 +47,10 @@ func TestEvidencePortableCustodyTransaction_Integration(t *testing.T) {
 	record["owner_user_id"] = nil
 	seed := func(t testing.TB, tx pgx.Tx, deleted bool) {
 		t.Helper()
-		if _, err := tx.Exec(ctx, `INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES($1,$2,'evidence',$3,$3)`, record["record_id"], incident, actor); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+			RecordID: uuid.MustParse(record["record_id"].(string)), IncidentID: incident, RecordType: "evidence",
+			CreatedBy: actor,
+		})
 		if deleted {
 			envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: uuid.MustParse(record["record_id"].(string)), DeletedBy: actor, AtLastUpdate: true})
 		}
@@ -297,9 +298,7 @@ func TestEvidencePortableCustodyTransaction_Integration(t *testing.T) {
 					targetIncident = otherIncident
 					kind = "evidence"
 				}
-				if _, err := tx.Exec(ctx, `INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES($1,$2,$3,$4,$4)`, target, targetIncident, kind, actor); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: target, IncidentID: targetIncident, RecordType: kind, CreatedBy: actor})
 				if _, err := tx.Exec(ctx, `INSERT INTO evidence(record_id,incident_id) VALUES($1,$2)`, target, targetIncident); err != nil {
 					t.Fatal(err)
 				}
@@ -327,9 +326,10 @@ func TestEvidencePortableCustodyTransaction_Integration(t *testing.T) {
 		seed(t, tx, false)
 		second := evidencePortableRow(incident, 2)
 		second["owner_user_id"] = nil
-		if _, err := tx.Exec(ctx, `INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES($1,$2,'evidence',$3,$3)`, second["record_id"], incident, actor); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+			RecordID: uuid.MustParse(second["record_id"].(string)), IncidentID: incident, RecordType: "evidence",
+			CreatedBy: actor,
+		})
 		source := portableCustodyTestRow(incident, 1)
 		b := portableCustodyTestBundle(t, source)
 		b[evidencePortablePath] = evidencePortableBundle(t, record, second)[evidencePortablePath]
@@ -359,9 +359,7 @@ func TestEvidencePortableCustodyTransaction_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 		target := uuid.New()
-		if _, err := tx.Exec(ctx, `INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES($1,$2,'evidence',$3,$3)`, target, otherIncident, actor); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: target, IncidentID: otherIncident, RecordType: "evidence", CreatedBy: actor})
 		if _, err := tx.Exec(ctx, `INSERT INTO evidence(record_id,incident_id) VALUES($1,$2)`, target, otherIncident); err != nil {
 			t.Fatal(err)
 		}
@@ -394,9 +392,7 @@ func TestEvidencePortableCustodyTransaction_Integration(t *testing.T) {
 		seed(t, tx, false)
 		source := portableCustodyTestRow(incident, 1)
 		foreign := uuid.New()
-		if _, err := tx.Exec(ctx, `INSERT INTO records(record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES($1,$2,'evidence',$3,$3)`, foreign, otherIncident, actor); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: foreign, IncidentID: otherIncident, RecordType: "evidence", CreatedBy: actor})
 		if _, err := tx.Exec(ctx, `INSERT INTO evidence(record_id,incident_id) VALUES($1,$2)`, foreign, otherIncident); err != nil {
 			t.Fatal(err)
 		}

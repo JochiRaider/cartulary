@@ -15,6 +15,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -65,9 +66,7 @@ func exerciseMergeClaimPreparationDrift(t *testing.T) {
 				if _, err := holder.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, key); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := holder.Exec(ctx, `UPDATE records SET row_version=2 WHERE record_id=$1`, changed); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.SetRowVersion(t, holder, changed, 2)
 				newValue := "new-" + changed.String()
 				query := `UPDATE hosts SET hostname=$2,row_version=2 WHERE record_id=$1`
 				if kind == "identity" {

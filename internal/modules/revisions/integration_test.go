@@ -15,8 +15,10 @@ import (
 
 	assessmenttest "github.com/JochiRaider/cartulary/internal/modules/assessments/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/receipttest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	projectiontest "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/asserttest"
@@ -147,7 +149,7 @@ func TestDeleteRestoreRollbackAtomicConsequences_Integration(t *testing.T) {
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentID, recordID := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-P7-I701")
 
-	seedHostProjection(t, harness.DB, incidentID, recordID)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", recordID)
 
 	indicatorID := seedIndicatorRecord(t, harness.DB, incidentID, actorID)
 	// Pin the clock before connecting so the socket's last-inbound time is
@@ -286,12 +288,12 @@ func TestDeleteRestoreRollbackAtomicConsequences_Integration(t *testing.T) {
 
 	rowRestoreID := uuid.New()
 	entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, rowRestoreID, "Integration row restore seed", "integration-row-restore", "", "")
-	seedHostProjection(t, harness.DB, incidentID, rowRestoreID)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", rowRestoreID)
 	rowRestoreTargetChangeSetID := mustUUID(t, "77777777-0000-4000-8000-000000000705")
 	seedRollbackHostPatch(t, harness.DB, incidentID, rowRestoreID, actorID, rowRestoreTargetChangeSetID, clockBase.Add(27*time.Second), "integration row before", "integration row snapshot")
 	advanceRecordFixtureWithAudit(t, harness.DB, rowRestoreID, 3, nil, &actorID)
 	mustExec(t, harness.DB, `UPDATE hosts SET display_name = 'integration row current', row_version = 3, updated_by_user_id = $2 WHERE record_id = $1`, rowRestoreID, actorID)
-	seedHostProjection(t, harness.DB, incidentID, rowRestoreID)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", rowRestoreID)
 	rowRestoreLinkID := seedRecordLinkForRowRestore(t, harness.DB, incidentID, rowRestoreID, actorID)
 	rowRestoreTagID := seedRecordTag(t, harness.DB, incidentID, rowRestoreID, actorID)
 	beforeRowRestoreLinks := countRows(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE record_link_id = $1 AND deleted_at IS NULL`, rowRestoreLinkID)
@@ -548,11 +550,11 @@ func TestMergeChangeSetRollback_Integration(t *testing.T) {
 	linktest.SeedRecordTag(t, harness.DB, incidentID, actorID, loserTag, loser, "duplicate-merge-tag")
 	linktest.SeedRecordTag(t, harness.DB, incidentID, actorID, uniqueLoserTag, loser, "unique-merge-tag")
 	mergeFixtureCreatedAt := mergeAt.Add(-time.Minute)
-	if _, err := harness.DB.Exec(`UPDATE record_links SET decided_at = $1::timestamptz + interval '1 minute', created_at = $1 WHERE record_link_id IN ($2, $3)`, mergeFixtureCreatedAt, linkID, outgoingLinkID); err != nil {
-		t.Fatalf("normalize merge link fixture timestamps: %v", err)
+	for _, id := range []uuid.UUID{linkID, outgoingLinkID} {
+		linktest.SetLinkClock(t, harness.DB, id, mergeFixtureCreatedAt, mergeFixtureCreatedAt.Add(time.Minute))
 	}
-	if _, err := harness.DB.Exec(`UPDATE record_tags SET created_at = $1, updated_at = $1 WHERE record_tag_id IN ($2, $3, $4)`, mergeFixtureCreatedAt, survivorTag, loserTag, uniqueLoserTag); err != nil {
-		t.Fatalf("normalize merge tag fixture timestamps: %v", err)
+	for _, id := range []uuid.UUID{survivorTag, loserTag, uniqueLoserTag} {
+		linktest.SetTagClock(t, harness.DB, id, mergeFixtureCreatedAt)
 	}
 	originalLinks := stringScalar(t, harness.DB, `SELECT jsonb_agg(to_jsonb(l) ORDER BY record_link_id)::text FROM record_links l WHERE record_link_id IN ($1,$2)`, linkID, outgoingLinkID)
 	var uniqueTagCreatedAt, uniqueTagUpdatedAt time.Time
@@ -561,8 +563,8 @@ func TestMergeChangeSetRollback_Integration(t *testing.T) {
 	}
 	assessmenttest.SeedAssessment(t, harness.DB, incidentID, actorID, assessment, loser, "host", "suspected")
 	originalAssessment := stringScalar(t, harness.DB, `SELECT (to_jsonb(a) - 'updated_at')::text FROM assessments a WHERE record_id = $1`, assessment)
-	seedHostProjection(t, harness.DB, incidentID, survivor)
-	seedHostProjection(t, harness.DB, incidentID, loser)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", survivor)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", loser)
 	appserver.SetClockFixed(t, harness.Server, mergeAt)
 
 	mergeResponse := mergeRecords(t, harness, login, survivor, map[string]any{
@@ -770,9 +772,9 @@ SELECT COUNT(*)
 		t.Fatalf("merge rollback replay was not idempotent: first=%#v replay=%#v", rollbackData, replayData)
 	}
 	survivorVersion := stringScalar(t, harness.DB, `SELECT row_version::text FROM records WHERE record_id = $1`, survivor)
-	if _, err := harness.DB.ExecContext(context.Background(), `UPDATE route_idempotency SET response_json = jsonb_set(response_json, '{rollback_change_set_id}', '"not-a-uuid"') WHERE route_key = 'records.rollback' AND client_txn_id = 'txn-history_revision-i-7-05-rollback-merge'`); err != nil {
-		t.Fatal(err)
-	}
+	receipttest.SetResponseMember(t, harness.DB, receipttest.Key{
+		ClientTxnID: "txn-history_revision-i-7-05-rollback-merge", RouteKey: "records.rollback",
+	}, "rollback_change_set_id", "not-a-uuid")
 	httptestx.RequireErrorEnvelope(t, rollbackRecord(t, harness, login, survivor, rollbackBody), http.StatusInternalServerError, "internal_error")
 	if countRows(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE source = 'rollback' AND client_txn_id = 'txn-history_revision-i-7-05-rollback-merge'`) != 1 || stringScalar(t, harness.DB, `SELECT row_version::text FROM records WHERE record_id = $1`, survivor) != survivorVersion {
 		t.Fatal("a corrupt rollback receipt changed the record or its history")
@@ -782,8 +784,8 @@ SELECT COUNT(*)
 	staleLoser := uuid.New()
 	entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, staleSurvivor, "Stale Survivor", "stale-survivor", "", "")
 	entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, staleLoser, "Stale Loser", "stale-loser", "stale.example.test", "")
-	seedHostProjection(t, harness.DB, incidentID, staleSurvivor)
-	seedHostProjection(t, harness.DB, incidentID, staleLoser)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", staleSurvivor)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", staleLoser)
 	staleMerge := httptestx.RequireSuccessEnvelope(t, mergeRecords(t, harness, login, staleSurvivor, map[string]any{
 		"loser_record_id":           staleLoser.String(),
 		"survivor_base_row_version": 1,
@@ -806,7 +808,7 @@ func TestStaleRestoreRollbackFailsClosed_Integration(t *testing.T) {
 	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-i-7-03-stale-restore", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentID, recordID := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-P7-I703")
-	seedHostProjection(t, harness.DB, incidentID, recordID)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", recordID)
 
 	deletePayload := httptestx.RequireSuccessEnvelope(t, deleteRecord(t, harness, login, recordID, map[string]any{"base_row_version": 1, "client_txn_id": "txn-i-7-03-delete"}), http.StatusOK)["data"].(map[string]any)
 	if deletePayload["row_version"] != float64(2) {
@@ -844,12 +846,12 @@ func TestStaleRestoreRollbackFailsClosed_Integration(t *testing.T) {
 
 	rowRestoreRecordID := uuid.New()
 	entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, rowRestoreRecordID, "Stale Row Restore Host", "stale-row-restore", "", "")
-	seedHostProjection(t, harness.DB, incidentID, rowRestoreRecordID)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", rowRestoreRecordID)
 	rowRestoreTargetChangeSet := mustUUID(t, "77777777-0000-4000-8000-000000000708")
 	seedRollbackHostPatch(t, harness.DB, incidentID, rowRestoreRecordID, actorID, rowRestoreTargetChangeSet, time.Date(2026, 5, 10, 15, 2, 30, 0, time.UTC), "stale row before", "stale row snapshot")
 	advanceRecordFixtureWithAudit(t, harness.DB, rowRestoreRecordID, 3, nil, &actorID)
 	mustExec(t, harness.DB, `UPDATE hosts SET display_name = 'stale row current', row_version = 3, updated_by_user_id = $2 WHERE record_id = $1`, rowRestoreRecordID, actorID)
-	seedHostProjection(t, harness.DB, incidentID, rowRestoreRecordID)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", rowRestoreRecordID)
 	beforeRowRestore := StateCounts(t, harness.DB, rowRestoreRecordID)
 	staleRowRestore := rollbackRecord(t, harness, login, rowRestoreRecordID, map[string]any{
 		"base_row_version": 2,
@@ -887,7 +889,7 @@ func TestStaleRestoreRollbackFailsClosed_Integration(t *testing.T) {
 
 	unsupportedRecordID := uuid.New()
 	entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, unsupportedRecordID, "Unsupported after", "unsupported-after", "", "")
-	seedHostProjection(t, harness.DB, incidentID, unsupportedRecordID)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", unsupportedRecordID)
 	unsupportedChangeSetID := mustUUID(t, "77777777-0000-4000-8000-000000000705")
 	seedRollbackHostAndTagChangeSet(t, harness.DB, incidentID, actorID, unsupportedChangeSetID, unsupportedRecordID)
 	beforeUnsupported := StateCounts(t, harness.DB, unsupportedRecordID)

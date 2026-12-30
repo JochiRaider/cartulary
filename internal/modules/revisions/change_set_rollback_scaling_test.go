@@ -14,6 +14,8 @@ import (
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	projectiontest "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -155,7 +157,7 @@ func seedHostPatchChangeSet(t *testing.T, harness *appsupport.ServerHarness, inc
 		recordID := uuid.New()
 		name := fmt.Sprintf("scaling-%d-%d", size, index)
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, recordID, name, name, "", "")
-		seedHostProjection(t, harness.DB, incidentID, recordID)
+		projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", recordID)
 		seedRollbackHostPatchEntry(t, harness.DB, incidentID, actorID, changeSetID, recordID, index+1, createdAt, name, name+" after")
 		records[index] = recordID
 	}
@@ -170,18 +172,18 @@ func seedLinkCreateChangeSet(t *testing.T, harness *appsupport.ServerHarness, in
 	source := uuid.New()
 	sourceName := fmt.Sprintf("scaling-links-%d-source", size)
 	entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, source, sourceName, sourceName, "", "")
-	seedHostProjection(t, harness.DB, incidentID, source)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", source)
 	linkedAt := createdAt.Add(-time.Minute)
 	for index := range size {
 		destination := uuid.New()
 		name := fmt.Sprintf("scaling-links-%d-%d", size, index)
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, destination, name, name, "", "")
-		seedHostProjection(t, harness.DB, incidentID, destination)
+		projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", destination)
 		linkID := uuid.New()
-		mustExec(t, harness.DB, `
-INSERT INTO record_links (record_link_id, incident_id, src_record_id, dst_record_id, link_type, provenance, owner_user_id, created_by_user_id, decided_at, created_at)
-VALUES ($1, $2, $3, $4, 'references_record', 'manual', $5, $5, $6, $6)
-`, linkID, incidentID, source, destination, actorID, linkedAt)
+		linktest.InsertLink(t, harness.DB, linktest.Link{
+			RecordLinkID: linkID, IncidentID: incidentID, SourceID: source, TargetID: destination,
+			LinkType: "references_record", CreatedBy: actorID, CreatedAt: linkedAt,
+		})
 		after := linkValueWithTimestamps(linkID, incidentID, source, destination, "references_record", nil, "manual", actorID, linkedAt, nil)
 		insertMutation(t, harness.DB, changeSetID, index+1, "record_link", linkID.String(), "create", nil, after)
 	}
@@ -201,7 +203,7 @@ func seedHostPatchThenLinkChangeSet(t *testing.T, harness *appsupport.ServerHarn
 	destination := uuid.New()
 	destinationName := fmt.Sprintf("scaling-paste-%d-destination", size)
 	entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, destination, destinationName, destinationName, "", "")
-	seedHostProjection(t, harness.DB, incidentID, destination)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", destination)
 	linkedAt := createdAt.Add(-time.Minute)
 	records := make([]uuid.UUID, (size+1)/2)
 	sequenceNo := 0
@@ -209,14 +211,14 @@ func seedHostPatchThenLinkChangeSet(t *testing.T, harness *appsupport.ServerHarn
 		recordID := uuid.New()
 		name := fmt.Sprintf("scaling-paste-%d-%d", size, index)
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, recordID, name, name, "", "")
-		seedHostProjection(t, harness.DB, incidentID, recordID)
+		projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", recordID)
 		sequenceNo++
 		seedRollbackHostPatchEntry(t, harness.DB, incidentID, actorID, changeSetID, recordID, sequenceNo, createdAt, name, name+" after")
 		linkID := uuid.New()
-		mustExec(t, harness.DB, `
-INSERT INTO record_links (record_link_id, incident_id, src_record_id, dst_record_id, link_type, provenance, owner_user_id, created_by_user_id, decided_at, created_at)
-VALUES ($1, $2, $3, $4, 'references_record', 'manual', $5, $5, $6, $6)
-`, linkID, incidentID, recordID, destination, actorID, linkedAt)
+		linktest.InsertLink(t, harness.DB, linktest.Link{
+			RecordLinkID: linkID, IncidentID: incidentID, SourceID: recordID, TargetID: destination,
+			LinkType: "references_record", CreatedBy: actorID, CreatedAt: linkedAt,
+		})
 		after := linkValueWithTimestamps(linkID, incidentID, recordID, destination, "references_record", nil, "manual", actorID, linkedAt, nil)
 		sequenceNo++
 		insertMutation(t, harness.DB, changeSetID, sequenceNo, "record_link", linkID.String(), "create", nil, after)

@@ -11,6 +11,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
@@ -47,11 +48,7 @@ func RequireLinksPortableRoundTrip(t testing.TB, db dbport.DB, incidentID, actor
 		t.Fatal(err)
 	}
 	defer tx.Rollback(ctx)
-	for _, table := range []string{"record_links", "record_tags"} {
-		if _, err := tx.Exec(ctx, "DELETE FROM "+table+" WHERE incident_id=$1", incidentID); err != nil {
-			t.Fatal(err)
-		}
-	}
+	linktest.EraseIncidentAssociations(t, tx, incidentID)
 	if err := port.ApplyImportTx(ctx, tx, prepared, imported); err != nil {
 		t.Fatal(err)
 	}

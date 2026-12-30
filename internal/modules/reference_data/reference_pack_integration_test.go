@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/receipttest"
 	evidenceflow "github.com/JochiRaider/cartulary/internal/modules/evidence/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
@@ -113,15 +115,13 @@ func TestImportListReadReplayAndJobSummary_Integration(t *testing.T) {
 	// A receipt committed by an earlier build holds only the frozen hash. Seed
 	// one for a transaction this build never admitted; the same bytes must
 	// replay its Job instead of admitting another.
-	seeded, err := harness.DB.Exec(`INSERT INTO route_idempotency (route_key, scope_key, client_txn_id, actor_user_id, request_hash, status_code, response_json)
-SELECT route_key, scope_key, 'txn-reference-pack-seeded', actor_user_id, decode($1, 'hex'), status_code, response_json
-  FROM route_idempotency WHERE route_key='reference_packs.import' AND scope_key='deployment' AND client_txn_id='txn-reference-pack-import'`, reference_data.FrozenIdentityHash(importIdentity))
+	frozenHash, err := hex.DecodeString(reference_data.FrozenIdentityHash(importIdentity))
 	if err != nil {
-		t.Fatalf("seed retained import receipt: %v", err)
+		t.Fatal(err)
 	}
-	if rows, err := seeded.RowsAffected(); err != nil || rows != 1 {
-		t.Fatalf("seed retained import receipt: rows=%d err=%v", rows, err)
-	}
+	receipttest.CopyReceipt(t, harness.DB, receipttest.Key{
+		ClientTxnID: "txn-reference-pack-import", RouteKey: "reference_packs.import", ScopeKey: "deployment",
+	}, "txn-reference-pack-seeded", frozenHash)
 	seededReplay := postReferencePackUpload(t, harness.Server.HTTP.URL, adminLogin, `{"client_txn_id":"txn-reference-pack-seeded"}`, bundle, "seeded.zip", reference_data.MediaTypeZip)
 	if got := httptestx.RequireSuccessEnvelope(t, seededReplay, http.StatusAccepted)["data"].(map[string]any)["job_id"]; got != jobID {
 		t.Fatalf("retained receipt replay returned job %#v, want %q", got, jobID)

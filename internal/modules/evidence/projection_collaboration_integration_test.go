@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/rowtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
@@ -241,14 +242,7 @@ SELECT e.lifecycle_state, e.upload_state, b.upload_state
 	requireTimelineEvidenceProjection(t, harness, login, incidentID, timelineRecordID, 1, true)
 
 	sourceBefore := ProcessCounts(t, harness, incidentID, timelineRecordID)
-	if _, err := harness.DB.ExecContext(context.Background(), `
-UPDATE timeline_grid_projection
-   SET evidence_count = 0,
-       has_evidence = false
- WHERE record_id = $1
-`, timelineRecordID); err != nil {
-		t.Fatalf("corrupt timeline projection: %v", err)
-	}
+	rowtest.SetTimelineEvidenceCount(t, harness.DB, timelineRecordID, 0, false)
 	requireTimelineProjectionStorage(t, harness, timelineRecordID, 0, false)
 	requireTimelineEvidenceProjection(t, harness, login, incidentID, timelineRecordID, 0, false)
 

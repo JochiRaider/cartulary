@@ -23,6 +23,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
 	"github.com/JochiRaider/cartulary/internal/modules/projections/providercontract"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/rowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
@@ -398,9 +399,9 @@ SELECT count(*)
 	requireQueriedRow(t, mustProjectionRows(t, workbookStore, incident.ID, artifacts.NotesViewSchemaID), note.RecordID)
 
 	sourceBefore := snapshotHotProjectionSourceState(t, harness, incident.ID)
-	execProjectionSQL(t, harness, `DELETE FROM party_grid_projection WHERE record_id = $1`, partyID)
-	execProjectionSQL(t, harness, `DELETE FROM evidence_grid_projection WHERE record_id = $1`, evidenceID)
-	execProjectionSQL(t, harness, `DELETE FROM artifact_grid_projection WHERE record_id = $1`, note.RecordID)
+	rowtest.DeletePartyRow(t, harness.DB, partyID)
+	rowtest.DeleteEvidenceRow(t, harness.DB, evidenceID)
+	rowtest.DeleteArtifactRow(t, harness.DB, note.RecordID)
 	if hasQueriedRow(mustProjectionRows(t, workbookStore, incident.ID, parties.ViewSchemaID), partyID) {
 		t.Fatalf("party query ignored projection table deletion")
 	}
@@ -781,13 +782,6 @@ func snapshotHotProjectionSourceState(t testing.TB, harness *storesupport.StoreH
 		Parties:         storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM parties WHERE incident_id = $1`, incidentID),
 		ChangeSets:      storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID),
 		RecordRevisions: storesupport.QueryCount(t, harness.DB, `SELECT count(*) FROM record_revisions rr JOIN records r ON r.record_id = rr.record_id WHERE r.incident_id = $1`, incidentID),
-	}
-}
-
-func execProjectionSQL(t testing.TB, harness *storesupport.StoreHarness, query string, args ...any) {
-	t.Helper()
-	if _, err := harness.DB.Exec(context.Background(), query, args...); err != nil {
-		t.Fatalf("exec projection sql: %v", err)
 	}
 }
 

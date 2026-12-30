@@ -14,6 +14,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	projectiontest "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -81,7 +83,7 @@ func TestRollbackTransactionalFailureInjection_Integration(t *testing.T) {
 			}
 			unrelatedID := uuid.New()
 			entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, unrelatedID, "Unrelated", "unrelated", "", "")
-			seedHostProjection(t, harness.DB, incidentID, unrelatedID)
+			projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", unrelatedID)
 			mustExec(t, harness.DB, fmt.Sprintf(`
 CREATE FUNCTION reject_unrelated_projection() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -234,7 +236,7 @@ VALUES ($1, 'change_sets', $2, 'actor_user_id', 'unavailable-source-actor', $3)
 		changeSetID := uuid.New()
 		src, _, linkID := seedRollbackRecordLinkCreate(t, harness.DB, incidentID, actorID, changeSetID)
 		seedRollbackHostPatchEntry(t, harness.DB, incidentID, actorID, changeSetID, src, 2, time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC), "claim race before", "claim race after")
-		mustExec(t, harness.DB, `UPDATE record_links SET deleted_at = $2, deleted_by_user_id = $3 WHERE record_link_id = $1`, linkID, time.Date(2026, 5, 10, 12, 5, 0, 0, time.UTC), actorID)
+		linktest.DeleteLink(t, harness.DB, linkID, actorID, time.Date(2026, 5, 10, 12, 5, 0, 0, time.UTC))
 
 		composition := revisionsupport.MustComposition(t)
 		projections, err := projectionassembly.Build(harness.Pool)
@@ -242,7 +244,7 @@ VALUES ($1, 'change_sets', $2, 'actor_user_id', 'unavailable-source-actor', $3)
 			t.Fatal(err)
 		}
 		runner := &rollbackLockBoundaryRunner{DB: harness.Pool, beforeFirstLock: func() {
-			mustExec(t, harness.DB, `UPDATE record_links SET deleted_at = NULL, deleted_by_user_id = NULL WHERE record_link_id = $1`, linkID)
+			linktest.RestoreLink(t, harness.DB, linkID)
 		}}
 		service, err := composition.Runtime.NewCommandService(harness.Pool, runner, rollbackNoImportedAttribution{}, projections.RevisionRows(), projections.RevisionLiveRecords(), time.Now, composition.RecordChanges)
 		if err != nil {

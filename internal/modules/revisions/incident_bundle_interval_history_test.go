@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	indicatortest "github.com/JochiRaider/cartulary/internal/modules/indicators/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
@@ -83,10 +84,10 @@ func exerciseCompleteIntervalHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = tx.Rollback(context.Background()) }()
-			if _, err := tx.Exec(t.Context(), `INSERT INTO records(record_id,incident_id,record_type,row_version,created_by_user_id,updated_by_user_id,created_at,updated_at)
-VALUES($1,$2,'indicator',1,$3,$3,$4,$4)`, indicatorID, h.incidentID, h.actor.ID, h.createdAt); err != nil {
-				t.Fatal(err)
-			}
+			envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+				RecordID: indicatorID, IncidentID: h.incidentID, RecordType: "indicator", CreatedBy: h.actor.ID,
+				CreatedAt: h.createdAt,
+			})
 			if _, err := tx.Exec(t.Context(), `INSERT INTO indicators(record_id,incident_id,indicator_type,value_kind,display_value,normalized_value,dedupe_key)
  VALUES($1,$2,'domain_name','atomic','interval.example.test','interval.example.test',$3)`, indicatorID, h.incidentID, indicatortest.CanonicalDedupeKey(t, "domain_name", "atomic", "interval.example.test")); err != nil {
 				t.Fatal(err)

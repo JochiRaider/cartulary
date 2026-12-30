@@ -119,11 +119,9 @@ func (test deletedCounterpartLink) exercise(t *testing.T, h *appsupport.ServerHa
 		return counterpartLink{src: event, dst: entity, field: test.field, active: active}
 	}
 	seed := func(link counterpartLink) {
-		id := uuid.New()
-		linktest.SeedRecordLink(t, h.DB, incident, actor, id, link.src, link.dst, linkType, "manual", nil)
-		if _, err := h.DB.Exec(`UPDATE record_links SET field_key=NULLIF($2,'') WHERE record_link_id=$1`, id, link.field); err != nil {
-			t.Fatal(err)
-		}
+		linktest.InsertLink(t, h.DB, linktest.Link{
+			IncidentID: incident, SourceID: link.src, TargetID: link.dst, LinkType: linkType, FieldKey: link.field, CreatedBy: actor,
+		})
 	}
 	timelinetest.SeedTimelineRecord(t, h.DB, incident, actor, hidden)
 	timelinetest.SeedTimelineRecord(t, h.DB, incident, actor, live)

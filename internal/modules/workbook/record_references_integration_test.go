@@ -17,6 +17,8 @@ import (
 	"github.com/google/uuid"
 
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -38,14 +40,14 @@ type recordReferenceFixture struct {
 
 func (f recordReferenceFixture) link(src, dst uuid.UUID, linkType string, fieldKey *string, minute int) uuid.UUID {
 	f.t.Helper()
-	var id uuid.UUID
-	if err := f.harness.DB.QueryRowContext(context.Background(), `
-INSERT INTO record_links (incident_id, src_record_id, dst_record_id, link_type, field_key, provenance, owner_user_id, created_by_user_id, decided_at, created_at)
-VALUES ($1, $2, $3, $4, $5, 'manual', $6, $6, $7, $7)
-RETURNING record_link_id`, f.incident, src, dst, linkType, fieldKey, f.actor, f.base.Add(time.Duration(minute)*time.Minute)).Scan(&id); err != nil {
-		f.t.Fatalf("seed %s link: %v", linkType, err)
+	link := linktest.Link{
+		IncidentID: f.incident, SourceID: src, TargetID: dst, LinkType: linkType,
+		CreatedBy: f.actor, CreatedAt: f.base.Add(time.Duration(minute) * time.Minute),
 	}
-	return id
+	if fieldKey != nil {
+		link.FieldKey = *fieldKey
+	}
+	return linktest.InsertLink(f.t, f.harness.DB, link)
 }
 
 func (f recordReferenceFixture) exec(sql string, args ...any) {
@@ -142,7 +144,7 @@ func TestRecordReferencesMembershipOrderAndPaging(t *testing.T) {
 	f.link(subject, indicator, "references_indicator", nil, 10)
 	f.link(subject, later, "merged_into", nil, 11)
 	tombstoned := f.link(derived, subject, "references_record", nil, 12)
-	f.exec(`UPDATE record_links SET deleted_at = now(), deleted_by_user_id = $2 WHERE record_link_id = $1`, tombstoned, actorID)
+	linktest.DeleteLink(t, h.DB, tombstoned, actorID, time.Time{})
 	newest := []referenceItem{members[6], members[5], members[4], members[3], members[2], members[1], members[0]}
 
 	get := func(login authcookietest.AuthCookies, recordID uuid.UUID, query string) map[string]any {
@@ -324,7 +326,7 @@ func TestRecordReferencesMembershipOrderAndPaging(t *testing.T) {
 			for minute := fromMinute; minute > fromMinute-count; minute-- {
 				gone := seedTaskRecord(t, h, incidentID, actorID, "Deleted citing task")
 				f.link(gone, gapped, "references_record", nil, minute)
-				f.exec(`UPDATE records SET deleted_at = now(), deleted_by_user_id = $2 WHERE record_id = $1`, gone, actorID)
+				envelopetest.SoftDeleteRecord(t, f.harness.DB, envelopetest.Tombstone{RecordID: gone, DeletedBy: actorID})
 			}
 		}
 		first := referenceItem{f.link(newest, gapped, "references_record", nil, 50), "incoming", "references_record", nil, newest, taskView, "Newest listed task"}
@@ -423,7 +425,7 @@ func TestRecordReferencesConcealmentAndMergedCounterparts(t *testing.T) {
 	cited := f.link(subject, loser, "references_record", nil, 1)
 	gone := seedTaskRecord(t, h, incidentID, actorID, "Deleted task")
 	f.link(gone, subject, "references_record", nil, 2)
-	f.exec(`UPDATE records SET deleted_at = now(), deleted_by_user_id = $2 WHERE record_id = $1`, gone, actorID)
+	envelopetest.SoftDeleteRecord(t, f.harness.DB, envelopetest.Tombstone{RecordID: gone, DeletedBy: actorID})
 
 	merge := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, h.Server.HTTP.URL+"/api/v1/records/"+survivor.String()+"/merge", map[string]any{
 		"loser_record_id": loser.String(), "survivor_base_row_version": survivorVersion, "loser_base_row_version": loserVersion,
@@ -443,7 +445,7 @@ func TestRecordReferencesConcealmentAndMergedCounterparts(t *testing.T) {
 	// A fresh link addition to the merged-away Host fails exactly as one to a
 	// soft-deleted Host does (REQ-02-273), and neither writes anything.
 	deletedHost, _ := createHost("Deleted host")
-	f.exec(`UPDATE records SET deleted_at = now(), deleted_by_user_id = $2 WHERE record_id = $1`, deletedHost, actorID)
+	envelopetest.SoftDeleteRecord(t, f.harness.DB, envelopetest.Tombstone{RecordID: deletedHost, DeletedBy: actorID})
 	linkedNote := func(source uuid.UUID, txn string) *http.Response {
 		return httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, h.Server.HTTP.URL+"/api/v1/records/"+source.String()+"/linked-notes",
 			map[string]any{"client_txn_id": txn, "note.title": "Fresh link " + txn, "note.body": "Fresh link body"},
@@ -469,7 +471,7 @@ func TestRecordReferencesConcealmentAndMergedCounterparts(t *testing.T) {
 	}
 
 	deleted := seedDecisionRecord(t, h, incidentID, actorID, "Deleted subject")
-	f.exec(`UPDATE records SET deleted_at = now(), deleted_by_user_id = $2 WHERE record_id = $1`, deleted, actorID)
+	envelopetest.SoftDeleteRecord(t, f.harness.DB, envelopetest.Tombstone{RecordID: deleted, DeletedBy: actorID})
 	other := appsupport.CreateIncident(t, h.Server, login, map[string]any{"client_txn_id": "txn-reference-other", "incident_key": "IR-RECORD-REFERENCE-OTHER", "title": "Other incident"})
 	otherIncident := storesupport.MustUUID(t, other["incident_id"].(string))
 	foreign := seedDecisionRecord(t, h, otherIncident, actorID, "Foreign subject")

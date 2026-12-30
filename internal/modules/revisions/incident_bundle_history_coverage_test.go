@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
@@ -25,11 +26,10 @@ func exerciseEmptyIncidentHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
-	for _, table := range []string{"hosts", "records"} {
-		if tag, err := tx.Exec(t.Context(), "DELETE FROM "+table+" WHERE record_id=$1", h.recordID); err != nil || tag.RowsAffected() != 1 {
-			t.Fatalf("remove %s: %v affected=%d", table, err, tag.RowsAffected())
-		}
+	if tag, err := tx.Exec(t.Context(), `DELETE FROM hosts WHERE record_id=$1`, h.recordID); err != nil || tag.RowsAffected() != 1 {
+		t.Fatalf("remove host: %v affected=%d", err, tag.RowsAffected())
 	}
+	envelopetest.EraseEnvelope(t, tx, h.recordID)
 	if err := h.port.ApplyImportTx(t.Context(), tx, prepared, input); err != nil {
 		t.Fatal(err)
 	}
@@ -95,9 +95,7 @@ func exerciseIncidentHistoryCoverage(t *testing.T) {
 			}
 			defer func() { _ = tx.Rollback(context.Background()) }()
 			if test == "deleted_record_missing" {
-				if _, err := tx.Exec(t.Context(), `UPDATE records SET deleted_at=updated_at,deleted_by_user_id=$2 WHERE record_id=$1`, h.recordID, h.actor.ID); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: h.recordID, DeletedBy: h.actor.ID, AtLastUpdate: true})
 			}
 			if err := h.port.ApplyImportTx(t.Context(), tx, prepared, input); err != nil {
 				t.Fatal(err)

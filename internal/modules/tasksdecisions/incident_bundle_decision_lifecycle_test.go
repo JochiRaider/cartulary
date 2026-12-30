@@ -7,6 +7,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 )
 
 func requirePortableDecisionEndpointLifecycle(t *testing.T) {
@@ -52,19 +55,16 @@ func requirePortableDecisionEndpointLifecycle(t *testing.T) {
 				deleted bool
 			}{{target, tc.targetDeleted}, {replacement, tc.replacementDeleted}} {
 				if endpoint.deleted {
-					if _, err := h.db.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, endpoint.id, now, h.actor.ID); err != nil {
-						t.Fatal(err)
-					}
+					envelopetest.SoftDeleteRecord(t, h.db, envelopetest.Tombstone{RecordID: endpoint.id, DeletedBy: h.actor.ID, At: now})
 				}
 			}
 			linkCount := 0
 			if !tc.noLink {
 				linkCount = 1
-				if _, err := h.db.Exec(ctx, `INSERT INTO record_links
-(incident_id,src_record_id,dst_record_id,link_type,field_key,provenance,confidence,owner_user_id,created_by_user_id,decided_at,created_at)
-VALUES($1,$2,$3,'supersedes',NULL,'manual',NULL,$4,$4,$5,$5)`, h.incidentID, replacement, target, h.actor.ID, now); err != nil {
-					t.Fatal(err)
-				}
+				linktest.InsertLink(t, h.db, linktest.Link{
+					IncidentID: h.incidentID, SourceID: replacement, TargetID: target, LinkType: "supersedes",
+					CreatedBy: h.actor.ID, CreatedAt: now,
+				})
 			}
 			row := validPortableDecision(h, target, now)
 			row["status"] = tc.status

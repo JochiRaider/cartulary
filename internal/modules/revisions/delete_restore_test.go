@@ -20,8 +20,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/revisionassembly"
 	assessmenttest "github.com/JochiRaider/cartulary/internal/modules/assessments/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/receipttest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	indicatortest "github.com/JochiRaider/cartulary/internal/modules/indicators/testsupport"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	projectiontest "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
 	envelopetest "github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
@@ -292,9 +294,7 @@ func TestDeleteRestoreConcreteSourceAdapterMatrix_Integration(t *testing.T) {
 			if err != nil {
 				t.Fatalf("begin tombstone savepoint: %v", err)
 			}
-			if _, err := tombstoned.Exec(ctx, `UPDATE records SET deleted_at = $2, deleted_by_user_id = $3 WHERE record_id = $1`, recordID, now, actorID); err != nil {
-				t.Fatalf("tombstone artifact: %v", err)
-			}
+			envelopetest.SoftDeleteRecord(t, tombstoned, envelopetest.Tombstone{RecordID: recordID, DeletedBy: actorID, At: now})
 			tombstonedViews, err := contribution.DeleteRestoreSource.ViewSchemaIDsTx(ctx, tombstoned, []uuid.UUID{recordID})
 			tombstonedView := tombstonedViews[recordID]
 			if err != nil || tombstonedView != wantView {
@@ -331,9 +331,7 @@ func TestDeleteRestoreConcreteSourceAdapterMatrix_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatalf("begin unserved savepoint: %v", err)
 		}
-		if _, err := unserved.Exec(ctx, `UPDATE records SET deleted_at = $2, deleted_by_user_id = $3 WHERE record_id = $1`, recordID, now, actorID); err != nil {
-			t.Fatalf("tombstone %s: %v", recordType, err)
-		}
+		envelopetest.SoftDeleteRecord(t, unserved, envelopetest.Tombstone{RecordID: recordID, DeletedBy: actorID, At: now})
 		if rows, err := liveRecords.LoadRowsTx(ctx, unserved, viewSchemaID, []uuid.UUID{recordID}); err != nil || len(rows) != 0 {
 			t.Fatalf("tombstoned %s live rows = %#v, %v; want none", recordType, rows, err)
 		}
@@ -344,9 +342,7 @@ func TestDeleteRestoreConcreteSourceAdapterMatrix_Integration(t *testing.T) {
 			// The source adapter mirrors independently advanced envelope facts,
 			// not the delete/restore command's deliberately different actor/clock.
 			mirrorClock := now.Add(time.Hour).UTC().Truncate(time.Microsecond)
-			if _, err := tx.Exec(ctx, `UPDATE records SET row_version=7,updated_at=$2,updated_by_user_id=$3 WHERE record_id=$1`, recordID, mirrorClock, actorID); err != nil {
-				t.Fatal(err)
-			}
+			envelopetest.AdvanceRecord(t, tx, envelopetest.Advance{RecordID: recordID, RowVersion: 7, At: mirrorClock, UpdatedBy: actorID})
 			var before string
 			if err := tx.QueryRow(ctx, `SELECT to_jsonb(r)::text FROM records r WHERE record_id=$1`, recordID).Scan(&before); err != nil {
 				t.Fatal(err)
@@ -613,7 +609,7 @@ func TestSoftDeleteRoutePreconditions_Unit(t *testing.T) {
 	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-03-delete", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentID, recordID := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-P7-U703")
-	seedHostProjection(t, harness.DB, incidentID, recordID)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", recordID)
 
 	var clockBase time.Time
 	if err := harness.DB.QueryRow(`SELECT clock_timestamp() + interval '5 minutes'`).Scan(&clockBase); err != nil {
@@ -678,9 +674,9 @@ func TestSoftDeleteRoutePreconditions_Unit(t *testing.T) {
 	}
 	// Revisions writes its own receipts, so one that does not decode is a
 	// server failure, and the replay commits nothing.
-	if _, err := harness.DB.ExecContext(context.Background(), `UPDATE route_idempotency SET response_json = jsonb_set(response_json, '{change_set_id}', '"not-a-uuid"') WHERE route_key = 'records.delete' AND client_txn_id = 'txn-u-7-03-delete'`); err != nil {
-		t.Fatal(err)
-	}
+	receipttest.SetResponseMember(t, harness.DB, receipttest.Key{
+		ClientTxnID: "txn-u-7-03-delete", RouteKey: "records.delete",
+	}, "change_set_id", "not-a-uuid")
 	corrupt := deleteRecord(t, harness, login, recordID, map[string]any{"base_row_version": 1, "client_txn_id": "txn-u-7-03-delete"})
 	httptestx.RequireErrorEnvelope(t, corrupt, http.StatusInternalServerError, "internal_error")
 	if countRecordMutations(t, harness.DB, recordID, "soft_delete") != 1 || countRows(t, harness.DB, `SELECT COUNT(*) FROM records WHERE record_id = $1 AND row_version = 2`, recordID) != 1 {
@@ -714,7 +710,7 @@ func TestSourceOwnerTransitionValidation_Integration(t *testing.T) {
 	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "source-owner-transition-validation", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident, host := seedRecord(t, harness.DB, harness.Server, login, actor, "IR-OWNER-TRANSITION")
-	seedHostProjection(t, harness.DB, incident, host)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", host)
 	requirePartyDeleteReferencesAfterLockWait(t, harness, login, incident, actor)
 	for _, variant := range []string{"collector", "source", "both_same", "both_distinct", "neither"} {
 		t.Run("Evidence restore Party references/"+variant, func(t *testing.T) {
@@ -855,7 +851,7 @@ func TestRestoreTombstonePreconditions_Unit(t *testing.T) {
 	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "history_revision-u-7-04-restore", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incidentID, recordID := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-P7-U704")
-	seedHostProjection(t, harness.DB, incidentID, recordID)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", recordID)
 
 	var clockBase time.Time
 	if err := harness.DB.QueryRow(`SELECT clock_timestamp() + interval '5 minutes'`).Scan(&clockBase); err != nil {
@@ -997,25 +993,6 @@ func requireSingleRecordChangeIntent(
 	collaborationsupport.RequireSingleRecordChangedIntent(t, db, changeSetID, recordID.String(), changeKind)
 }
 
-func seedHostProjection(t testing.TB, db *sql.DB, incidentID uuid.UUID, recordID uuid.UUID) {
-	t.Helper()
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO host_grid_projection (record_id, incident_id, row_version, display_name, hostname, host_state, edited_at)
-SELECT h.record_id, h.incident_id, r.row_version, h.display_name, h.hostname, h.host_state, r.updated_at
-  FROM hosts h
-  JOIN records r ON r.record_id = h.record_id
- WHERE h.incident_id = $1 AND h.record_id = $2
-ON CONFLICT (record_id) DO UPDATE
-SET row_version = EXCLUDED.row_version,
-    display_name = EXCLUDED.display_name,
-    hostname = EXCLUDED.hostname,
-    host_state = EXCLUDED.host_state,
-    edited_at = EXCLUDED.edited_at
-`, incidentID, recordID); err != nil {
-		t.Fatalf("seed host projection: %v", err)
-	}
-}
-
 func seedDeleteRestoreAdapterRecords(
 	t testing.TB,
 	db *sql.DB,
@@ -1112,12 +1089,10 @@ func seedIndicatorRecord(t testing.TB, db *sql.DB, incidentID uuid.UUID, actorUs
 func seedRecordTag(t testing.TB, db *sql.DB, incidentID uuid.UUID, recordID uuid.UUID, actorUserID uuid.UUID) uuid.UUID {
 	t.Helper()
 	tagID := uuid.New()
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO record_tags (record_tag_id, incident_id, record_id, tag_name, normalized_tag_name, created_by_user_id)
-VALUES ($1, $2, $3, 'History tag', 'history tag', $4)
-`, tagID, incidentID, recordID, actorUserID); err != nil {
-		t.Fatalf("seed record tag: %v", err)
-	}
+	linktest.InsertTag(t, db, linktest.Tag{
+		RecordTagID: tagID, IncidentID: incidentID, RecordID: recordID, Name: "History tag",
+		NormalizedName: "history tag", CreatedBy: actorUserID,
+	})
 	return tagID
 }
 

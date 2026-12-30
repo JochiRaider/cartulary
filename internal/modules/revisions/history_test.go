@@ -49,14 +49,7 @@ func TestRecordHistoryEnvelope_Unit(t *testing.T) {
 	tombstone := base.Add(3 * time.Minute)
 	// The tombstone becomes the last update so the envelope stays legal (Core 01 REQ-01-651).
 	advanceRecordFixtureWithAudit(t, harness.DB, recordID, 5, &tombstone, nil)
-	if _, err := harness.DB.ExecContext(context.Background(), `
-UPDATE records
-	SET deleted_at = $1,
-       deleted_by_user_id = $2
- WHERE record_id = $3
-`, tombstone, actorID, recordID); err != nil {
-		t.Fatalf("mark record deleted: %v", err)
-	}
+	envelopetest.SoftDeleteRecord(t, harness.DB, envelopetest.Tombstone{RecordID: recordID, DeletedBy: actorID, At: tombstone})
 
 	body := getHistory(t, harness.Server.HTTP.URL, login, recordID, "")
 	data := body["data"].(map[string]any)
@@ -201,23 +194,9 @@ func TestRetainedHistoryInvariants_Unit(t *testing.T) {
 	})
 	deleteCycleAt := base.Add(2 * time.Minute)
 	advanceRecordFixtureWithAudit(t, harness.DB, recordID, 4, &deleteCycleAt, nil)
-	if _, err := harness.DB.ExecContext(context.Background(), `
-UPDATE records
-   SET deleted_at = $1,
-	   deleted_by_user_id = $2
- WHERE record_id = $3
-`, deleteCycleAt, actorID, recordID); err != nil {
-		t.Fatalf("seed delete cycle tombstone: %v", err)
-	}
+	envelopetest.SoftDeleteRecord(t, harness.DB, envelopetest.Tombstone{RecordID: recordID, DeletedBy: actorID, At: deleteCycleAt})
 	advanceRecordFixture(t, harness.DB, recordID, 5)
-	if _, err := harness.DB.ExecContext(context.Background(), `
-UPDATE records
-   SET deleted_at = NULL,
-	   deleted_by_user_id = NULL
- WHERE record_id = $1
-`, recordID); err != nil {
-		t.Fatalf("seed restore cycle: %v", err)
-	}
+	envelopetest.RestoreRecord(t, harness.DB, recordID)
 	if _, err := harness.DB.ExecContext(context.Background(), `
 	UPDATE incidents
 	   SET status = 'closed',

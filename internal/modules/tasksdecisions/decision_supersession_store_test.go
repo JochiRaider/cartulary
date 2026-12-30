@@ -13,6 +13,7 @@ import (
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	"github.com/JochiRaider/cartulary/internal/modules/workbook"
@@ -209,14 +210,10 @@ func TestDecisionLifecycleSupersessionAndConsistency_Unit(t *testing.T) {
 
 	badSource := mustCreateDecision(t, owner, actor, incident.ID, "txn-workbook_interaction-task-decision-decision-bad-source", "proposed", "Inconsistent source")
 	badTarget := mustCreateDecision(t, owner, actor, incident.ID, "txn-workbook_interaction-task-decision-decision-bad-target", "proposed", "Inconsistent target")
-	if _, err := harness.DB.Exec(ctx, `
-INSERT INTO record_links (
-    incident_id, src_record_id, dst_record_id, link_type, field_key,
-    provenance, confidence, owner_user_id, created_by_user_id, decided_at, created_at
-) VALUES ($1, $2, $3, 'supersedes', NULL, 'manual', NULL, $4, $4, $5, $5)
-`, incident.ID, badSource, badTarget, actor.ID, testTime(4*time.Hour)); err != nil {
-		t.Fatalf("seed inconsistent supersedes link: %v", err)
-	}
+	linktest.InsertLink(t, harness.DB, linktest.Link{
+		IncidentID: incident.ID, SourceID: badSource, TargetID: badTarget, LinkType: "supersedes",
+		CreatedBy: actor.ID, CreatedAt: testTime(4 * time.Hour),
+	})
 	_, err = patchRecord(owner, actor, badSource, tasksdecisions.DecisionsSurface(), 1, "txn-workbook_interaction-task-decision-decision-inconsistent-fail",
 		valueChange("decision.status", tasksdecisions.FieldValue{Text: stringPtr("approved")}))
 	requireLifecycleGuards(t, err, "inconsistent_machine_state", "outgoing_supersedes_requires_approved_or_executed")

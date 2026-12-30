@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators/internal/identity"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
@@ -313,15 +314,10 @@ func seedPortableRecordEnvelope(
 	timestamp time.Time,
 ) {
 	t.Helper()
-	if _, err := tx.Exec(context.Background(), `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_at, created_by_user_id,
-    updated_at, updated_by_user_id, row_version
-)
-VALUES ($1, $2, $3, $4, $5, $4, $5, 1)
-`, recordID, incidentID, recordType, timestamp, actorID); err != nil {
-		t.Fatalf("seed portable record envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+		RecordID: recordID, IncidentID: incidentID, RecordType: recordType, CreatedBy: actorID,
+		CreatedAt: timestamp,
+	})
 }
 
 func seedPortableIndicatorEnvelopeAndRow(

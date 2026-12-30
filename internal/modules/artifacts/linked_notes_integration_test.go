@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
@@ -123,9 +124,7 @@ SELECT count(*)
 			}
 
 			// A deleted source must not hide an already committed atomic receipt.
-			if _, err := harness.DB.Exec(ctx, `UPDATE records SET deleted_at=$2, deleted_by_user_id=$3 WHERE record_id=$1`, sourceRecordID, now, actor.ID); err != nil {
-				t.Fatal(err)
-			}
+			envelopetest.SoftDeleteRecord(t, harness.DB, envelopetest.Tombstone{RecordID: sourceRecordID, DeletedBy: actor.ID, At: now})
 			afterDelete, err := facade.CreateContextualNote(ctx, command)
 			if err != nil || afterDelete.Outcome != artifacts.MutationOutcomeReplayed || afterDelete.RecordID != result.RecordID {
 				t.Fatalf("replay after source deletion: %#v, %v", afterDelete, err)

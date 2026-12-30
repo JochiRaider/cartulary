@@ -20,6 +20,7 @@ import (
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
@@ -310,9 +311,7 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 	}
 	seed := func(id, scope uuid.UUID, kind string) {
 		t.Helper()
-		if _, err := db.Exec(ctx, `INSERT INTO records (record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES ($1,$2,$3,$4,$4)`, id, scope, kind, actor); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{RecordID: id, IncidentID: scope, RecordType: kind, CreatedBy: actor})
 	}
 	// The port reads record scopes through the application's own adapter.
 	scopeReads := &countingRecordScopes{reader: assessmentassembly.NewRecordScopeReader()}
@@ -339,8 +338,8 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 				}
 				if deleted {
 					row["deleted_at"], row["deleted_by_user_id"] = "2026-01-02T00:00:00Z", assessmentHistoricalDeleter.String()
-					if _, err := db.Exec(ctx, `UPDATE records SET deleted_at=updated_at,deleted_by_user_id=$2 WHERE record_id IN ($1,$3)`, record, actor, subject); err != nil {
-						t.Fatal(err)
+					for _, id := range []uuid.UUID{record, subject} {
+						envelopetest.SoftDeleteRecord(t, db, envelopetest.Tombstone{RecordID: id, DeletedBy: actor, AtLastUpdate: true})
 					}
 				}
 				input := assessmentImportContext(t, incident, actor)
@@ -437,35 +436,25 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 			tx := begin(t)
 			// These fixtures are inside the nested transaction so identities can be reused.
 			for _, id := range []uuid.UUID{first, second} {
-				if _, err := tx.Exec(ctx, `INSERT INTO records (record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES ($1,$2,'assessment',$3,$3)`, id, incident, actor); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: id, IncidentID: incident, RecordType: "assessment", CreatedBy: actor})
 			}
 			subject := uuid.New()
-			if _, err := tx.Exec(ctx, `INSERT INTO records (record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES ($1,$2,'host',$3,$3)`, subject, incident, actor); err != nil {
-				t.Fatal(err)
-			}
+			envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: subject, IncidentID: incident, RecordType: "host", CreatedBy: actor})
 			a, b := assessmentPortableRow(incident, first, subject), assessmentPortableRow(incident, second, subject)
 			switch defect {
 			case "missing envelope":
 				b["record_id"] = "30000000-0000-4000-8000-000000000003"
 			case "wrong envelope type":
-				if _, err := tx.Exec(ctx, `UPDATE records SET record_type='host' WHERE record_id=$1`, second); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.CorruptRecordType(t, tx, second, "host")
 			case "foreign envelope":
-				if _, err := tx.Exec(ctx, `UPDATE records SET incident_id=$2 WHERE record_id=$1`, second, foreign); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.CorruptIncident(t, tx, second, foreign)
 			case "missing subject":
 				b["subject_record_id"] = uuid.NewString()
 			case "wrong subject type":
 				b["subject_type"] = "identity"
 			case "foreign subject":
 				id := uuid.New()
-				if _, err := tx.Exec(ctx, `INSERT INTO records (record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES ($1,$2,'host',$3,$3)`, id, foreign, actor); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: id, IncidentID: foreign, RecordType: "host", CreatedBy: actor})
 				b["subject_record_id"] = id.String()
 			}
 			input := assessmentImportContext(t, incident, actor)
@@ -508,9 +497,7 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 				a["subject_type"], b["subject_type"] = kind, kind
 				if deleted {
 					b["deleted_at"], b["deleted_by_user_id"] = "2026-01-02T00:00:00Z", assessmentHistoricalDeleter.String()
-					if _, err := db.Exec(ctx, `UPDATE records SET deleted_at=updated_at,deleted_by_user_id=$2 WHERE record_id=$1`, second, actor); err != nil {
-						t.Fatal(err)
-					}
+					envelopetest.SoftDeleteRecord(t, db, envelopetest.Tombstone{RecordID: second, DeletedBy: actor, AtLastUpdate: true})
 				}
 				input := assessmentImportContext(t, incident, actor)
 				prepared, err := port.PrepareImport(ctx, assessmentBundle(t, a, b), input)
@@ -535,9 +522,7 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 			if _, err := db.Exec(ctx, assessmentStubStateStatement(kind), stub); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.Exec(ctx, `UPDATE records SET deleted_at=updated_at,deleted_by_user_id=$2 WHERE record_id=$1`, removed, actor); err != nil {
-				t.Fatal(err)
-			}
+			envelopetest.SoftDeleteRecord(t, db, envelopetest.Tombstone{RecordID: removed, DeletedBy: actor, AtLastUpdate: true})
 			records := []uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
 			slices.SortFunc(records, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
 			members := make([]map[string]any, 0, len(records))
@@ -589,9 +574,7 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 				last["subject_record_id"] = uuid.NewString()
 			}},
 			{name: "last envelope foreign", fails: true, defect: func(tx pgx.Tx, last map[string]any) {
-				if _, err := tx.Exec(ctx, `UPDATE records SET incident_id=$2 WHERE record_id=$1`, last["record_id"], foreign); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.CorruptIncident(t, tx, uuid.MustParse(last["record_id"].(string)), foreign)
 			}},
 			{name: "last subject merged", fails: true, defect: func(_ pgx.Tx, last map[string]any) {
 				survivor, loser := uuid.New(), uuid.New()
@@ -606,15 +589,11 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				tx := begin(t)
 				subject := uuid.New()
-				if _, err := tx.Exec(ctx, `INSERT INTO records (record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES ($1,$2,'host',$3,$3)`, subject, incident, actor); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: subject, IncidentID: incident, RecordType: "host", CreatedBy: actor})
 				members := make([]map[string]any, 0, rows)
 				for index := range rows {
 					record := uuid.MustParse(fmt.Sprintf("40000000-0000-4000-8000-%012x", index+1))
-					if _, err := tx.Exec(ctx, `INSERT INTO records (record_id,incident_id,record_type,created_by_user_id,updated_by_user_id) VALUES ($1,$2,'assessment',$3,$3)`, record, incident, actor); err != nil {
-						t.Fatal(err)
-					}
+					envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{RecordID: record, IncidentID: incident, RecordType: "assessment", CreatedBy: actor})
 					members = append(members, assessmentPortableRow(incident, record, subject))
 				}
 				test.defect(tx, members[rows-1])

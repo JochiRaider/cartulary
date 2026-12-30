@@ -13,6 +13,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/parties"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -235,13 +236,7 @@ INSERT INTO incidents (
 func seedPartyClaimRow(t testing.TB, db *sql.DB, incidentID, actorID uuid.UUID, displayName, email, externalRef string) uuid.UUID {
 	t.Helper()
 	recordID := uuid.New()
-	if _, err := db.ExecContext(context.Background(), `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id, updated_by_user_id
-) VALUES ($1, $2, 'party', $3, $3)
-`, recordID, incidentID, actorID); err != nil {
-		t.Fatalf("seed Party claim envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{RecordID: recordID, IncidentID: incidentID, RecordType: "party", CreatedBy: actorID})
 	if _, err := db.ExecContext(context.Background(), `
 INSERT INTO parties (
     record_id, incident_id, display_name, party_kind, primary_email, external_ref

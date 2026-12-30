@@ -17,6 +17,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
+	"github.com/JochiRaider/cartulary/internal/platform/jobs/testsupport/jobtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
@@ -204,12 +207,8 @@ func requireRetainedSnapshotReadiness(t *testing.T, harness *appsupport.ServerHa
 		}
 		restoreAdmission()
 	}
-	// Model the Jobs owner's compacted successful tombstone. Its public response
-	// and idempotency fields are erased; Reporting's required private history is
-	// retained. No expiry runner or clock policy is being tested by this fixture.
-	if _, err := harness.DB.Exec(`UPDATE jobs SET retained_until=finished_at,expired_at=now(),handler_payload_json=NULL,handler_attempt_id=NULL,handler_lease_expires_at=NULL,handler_failure_count=0,handler_next_attempt_at=NULL,handler_last_attempted_at=NULL,handler_last_error=NULL,result_summary_json=NULL,error_summary_json=NULL,message=NULL,extension_idempotency_identity=NULL,extension_idempotency_route_key=NULL,extension_idempotency_scope_key=NULL,extension_normalized_request_sha256=NULL WHERE job_id=$1`, jobID); err != nil {
-		t.Fatal(err)
-	}
+	// Reporting's private history outlives the job's public response.
+	jobtest.CompactJob(t, harness.DB, uuid.MustParse(jobID))
 	if err := reporting.ValidateRetainedSnapshotModels(ctx, harness.Jobs, harness.Pool, references); err != nil {
 		t.Fatal("compacted public Job response invalidated retained snapshot", err)
 	}

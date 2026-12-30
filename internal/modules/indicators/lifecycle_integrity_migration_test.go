@@ -3,6 +3,9 @@ package indicators_test
 import (
 	"context"
 	"database/sql"
+	"github.com/google/uuid"
+
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"testing"
 )
@@ -50,15 +53,13 @@ INSERT INTO incidents (
 `, lifecycleMigrationIncidentID, lifecycleMigrationActorID); err != nil {
 		t.Fatalf("seed lifecycle migration incident: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, `
-INSERT INTO records (
-    record_id, incident_id, record_type, created_by_user_id,
-    updated_by_user_id, row_version
-) VALUES
-    ($1, $2, 'indicator', $3, $3, 1),
-    ($4, $2, 'timeline_event', $3, $3, 1)
-`, lifecycleMigrationIndicatorID, lifecycleMigrationIncidentID, lifecycleMigrationActorID, lifecycleMigrationSupportID); err != nil {
-		t.Fatalf("seed lifecycle migration records: %v", err)
+	for recordID, recordType := range map[string]string{
+		lifecycleMigrationIndicatorID: "indicator", lifecycleMigrationSupportID: "timeline_event",
+	} {
+		envelopetest.InsertEnvelope(t, db, envelopetest.Envelope{
+			RecordID: uuid.MustParse(recordID), IncidentID: uuid.MustParse(lifecycleMigrationIncidentID),
+			RecordType: recordType, CreatedBy: uuid.MustParse(lifecycleMigrationActorID),
+		})
 	}
 	if _, err := db.ExecContext(ctx, `
 INSERT INTO indicators (

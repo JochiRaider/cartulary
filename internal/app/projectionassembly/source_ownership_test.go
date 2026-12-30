@@ -89,9 +89,17 @@ func TestProjectionTableOwnershipSetsAreExactlyEqual(t *testing.T) {
 		}
 	}
 
+	const staleRows = "internal/modules/projections/testsupport/rowtest/*.go"
 	wantFixturePermissions := map[string][]string{
-		"assessment_grid_projection": {"internal/modules/projections/testsupport/*.go"},
-		"timeline_grid_projection":   {"internal/modules/timeline/testsupport/asserttest/*.go"},
+		"artifact_grid_projection":     {staleRows},
+		"assessment_grid_projection":   {"internal/modules/projections/testsupport/*.go"},
+		"evidence_grid_projection":     {staleRows},
+		"host_grid_projection":         {staleRows},
+		"identity_grid_projection":     {staleRows},
+		"indicator_grid_projection":    {staleRows},
+		"party_grid_projection":        {staleRows},
+		"task_request_grid_projection": {staleRows},
+		"timeline_grid_projection":     {staleRows, "internal/modules/timeline/testsupport/asserttest/*.go"},
 	}
 	for table, paths := range fixturePermissions {
 		sort.Strings(paths)

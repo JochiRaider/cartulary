@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
@@ -163,7 +164,7 @@ func TestExplicitMergeRoute_Integration(t *testing.T) {
 		seedRecordLink(t, harness.DB, incidentID, adminUserID, linktest.DuplicateLinkID, timelinetest.RecordID, entitytest.DuplicateHostRecordID, "observed_on_host", "import", nil)
 		seedRecordTag(t, harness.DB, incidentID, adminUserID, linktest.TagIDSurvivor, entitytest.CanonicalHostRecordID, "critical-host")
 		seedRecordTag(t, harness.DB, incidentID, adminUserID, linktest.TagIDLoser, entitytest.DuplicateHostRecordID, "critical-host")
-		seedAssessment(t, harness.DB, incidentID, adminUserID, assessmenttest.HostAssessmentID, entitytest.DuplicateHostRecordID, "host", "confirmed")
+		assessmenttest.SeedAssessment(t, harness.DB, incidentID, adminUserID, assessmenttest.HostAssessmentID, entitytest.DuplicateHostRecordID, "host", "confirmed")
 
 		mergeCall := func() *http.Response {
 			return httptestx.DoJSON(t, http.DefaultClient,
@@ -411,20 +412,8 @@ SELECT COUNT(*)
 		incidentID := mustUUID(t, incident["incident_id"].(string))
 		seedHostRecord(t, harness.DB, incidentID, adminUserID, entitytest.CanonicalHostRecordID, "Survivor Host", "SURVIVOR", "", "")
 		seedHostRecord(t, harness.DB, incidentID, adminUserID, entitytest.DuplicateHostRecordID, "Loser Host", "LOSER", "", "")
-		if _, err := harness.DB.ExecContext(context.Background(), `
-WITH updated_records AS (
-    UPDATE records
-       SET row_version = CASE record_id WHEN $1 THEN 2 ELSE 3 END
-     WHERE record_id IN ($1, $2)
- RETURNING record_id, row_version
-)
-UPDATE hosts h
-   SET row_version = u.row_version
-  FROM updated_records u
- WHERE h.record_id = u.record_id
-`, entitytest.CanonicalHostRecordID, entitytest.DuplicateHostRecordID); err != nil {
-			t.Fatalf("advance merge fixture versions: %v", err)
-		}
+		envelopetest.SetRowVersion(t, harness.DB, entitytest.CanonicalHostRecordID, 2)
+		envelopetest.SetRowVersion(t, harness.DB, entitytest.DuplicateHostRecordID, 3)
 
 		response := httptestx.DoJSON(t, http.DefaultClient,
 			http.MethodPost,

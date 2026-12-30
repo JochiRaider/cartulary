@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/gen/stringcontracts"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 
 	"github.com/google/uuid"
@@ -308,12 +309,9 @@ func seedTimelineEvidence(t testing.TB, harness *storesupport.StoreHarness, inci
 	now := time.Now().UTC()
 	recordID := uuid.New()
 	blobID := uuid.New()
-	if _, err := harness.DB.Exec(context.Background(), `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, created_at, updated_by_user_id, updated_at, row_version)
-VALUES ($1, $2, 'evidence', $3, $4, $3, $4, 1)
-`, recordID, incidentID, actorID, now); err != nil {
-		t.Fatalf("insert evidence envelope: %v", err)
-	}
+	envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{
+		RecordID: recordID, IncidentID: incidentID, RecordType: "evidence", CreatedBy: actorID, CreatedAt: now,
+	})
 	// REQ-02-189a: the shared Evidence fixture writes only coherent Blob tuples.
 	blobfixture.Seed(t, harness.DB, blobfixture.Spec{
 		ObjectBlobID: blobID, IncidentID: incidentID, CreatedByUserID: actorID, State: uploadState,

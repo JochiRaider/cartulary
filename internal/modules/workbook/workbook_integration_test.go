@@ -10,8 +10,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
+	assessmenttest "github.com/JochiRaider/cartulary/internal/modules/assessments/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
+	projectiontest "github.com/JochiRaider/cartulary/internal/modules/projections/testsupport"
 	envelopetest "github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
@@ -574,49 +576,7 @@ func TestCoordinationProjectionQueries_Integration(t *testing.T) {
 INSERT INTO evidence (record_id, incident_id, title, lifecycle_state, upload_state, requested_at)
 VALUES ($1, $2, 'Endpoint triage image', 'received', 'complete', '2026-04-24T10:00:00Z')
 `, recordID, incidentID)
-				execSeed(t, harness, `
-INSERT INTO evidence_grid_projection (
-    record_id,
-    incident_id,
-    row_version,
-    title,
-    lifecycle_state,
-    requested_at,
-    received_at,
-    storage_ref,
-    blob_hash,
-    collector_party_text,
-    collector_party_id,
-    source_party_text,
-    source_party_id,
-    upload_state,
-    linked_record_count,
-    edited_at
-)
-SELECT
-    e.record_id,
-    e.incident_id,
-    r.row_version,
-    e.title,
-    e.lifecycle_state,
-    e.requested_at,
-    e.received_at,
-    e.storage_ref,
-    e.blob_hash,
-    e.collector_party_text,
-    e.collector_party_id,
-    e.source_party_text,
-    e.source_party_id,
-    e.upload_state,
-    0,
-    e.updated_at
-  FROM evidence e
-  JOIN records r
-    ON r.incident_id = e.incident_id
-   AND r.record_id = e.record_id
-   AND r.deleted_at IS NULL
- WHERE e.record_id = $1
-`, recordID)
+				projectiontest.RefreshRows(t, harness.DB, "cartulary.view.evidence.v1", recordID)
 			},
 			filter:    eqFilter("evidence.lifecycle_state", "received"),
 			wantField: "evidence.title",
@@ -630,43 +590,7 @@ SELECT
 INSERT INTO artifacts (record_id, incident_id, artifact_type, title, body, created_by_user_id)
 VALUES ($1, $2, 'note', 'Analyst note', 'needle appears here', $3)
 `, recordID, incidentID, adminUserID)
-				execSeed(t, harness, `
-INSERT INTO artifact_grid_projection (
-    record_id,
-    incident_id,
-    row_version,
-    artifact_type,
-    title,
-    body,
-    updated_at,
-    created_at,
-    created_by_user_id,
-    timestamp_day,
-    next_report_day,
-    ack_state,
-    linked_record_count
-)
-SELECT
-    a.record_id,
-    a.incident_id,
-    r.row_version,
-    a.artifact_type,
-    a.title,
-    a.body,
-    a.updated_at,
-    a.created_at,
-    a.created_by_user_id,
-    a.timestamp_utc::date,
-    a.next_report_at::date,
-    CASE WHEN a.acknowledged_at IS NULL THEN 'pending' ELSE 'acknowledged' END,
-    0
-  FROM artifacts a
-  JOIN records r
-    ON r.incident_id = a.incident_id
-   AND r.record_id = a.record_id
-   AND r.deleted_at IS NULL
- WHERE a.record_id = $1
-`, recordID)
+				projectiontest.RefreshRows(t, harness.DB, "cartulary.view.notes.v1", recordID)
 			},
 			filter:    map[string]any{"field_key": "note.full_text", "op": "full_text", "arg": map[string]any{"query": "needle"}},
 			wantField: "note.title",
@@ -688,30 +612,12 @@ SELECT r.record_id, r.incident_id, 'Assessment subject', 'canonical', r.row_vers
   FROM records r
  WHERE r.record_id = $1
 `, subjectID)
-				execSeed(t, harness, `
-INSERT INTO assessments (record_id, incident_id, subject_record_id, subject_type, assessment_state, confidence_score, rationale, assessor_user_id)
-VALUES ($1, $2, $3, 'host', 'confirmed', 80, 'Seeded test assessment rationale.', $4)
-`, recordID, incidentID, subjectID, adminUserID)
-				execSeed(t, harness, `
-INSERT INTO assessment_grid_projection (
-    record_id,
-    incident_id,
-    row_version,
-    subject_ref,
-    subject_type,
-    assessment_state,
-    confidence_score,
-    confidence_band,
-    rationale,
-    assessor,
-    assessed_at,
-    supporting_link_count
-)
-SELECT a.record_id, a.incident_id, r.row_version, a.subject_record_id, a.subject_type, a.assessment_state, a.confidence_score, 'high', a.rationale, a.assessor_user_id, a.assessed_at, 0
-  FROM assessments a
-  JOIN records r ON r.record_id = a.record_id
- WHERE a.record_id = $1
-`, recordID)
+				confidence := 80
+				assessmenttest.InsertAssessment(t, harness.DB, assessmenttest.Assessment{
+					RecordID: recordID, IncidentID: incidentID, SubjectID: subjectID, SubjectType: "host",
+					State: "confirmed", Confidence: &confidence, Rationale: "Seeded test assessment rationale.", AssessedBy: adminUserID,
+				})
+				projectiontest.RefreshRows(t, harness.DB, "cartulary.view.assessments.v1", recordID)
 			},
 			filter:    eqFilter("assessment.assessment_state", "confirmed"),
 			wantField: "assessment.confidence_band",
@@ -725,7 +631,7 @@ SELECT a.record_id, a.incident_id, r.row_version, a.subject_record_id, a.subject
 INSERT INTO task_requests (record_id, incident_id, title, status, priority, updated_at)
 VALUES ($1, $2, 'Collect firewall logs', 'open', 'high', '2026-04-24T11:00:00Z')
 `, recordID, incidentID)
-				seedTaskRequestProjection(t, harness, recordID)
+				projectiontest.RefreshRows(t, harness.DB, "cartulary.view.task_requests.v1", recordID)
 			},
 			filter:    eqFilter("task.status", "open"),
 			wantField: "task.title",
@@ -739,7 +645,7 @@ VALUES ($1, $2, 'Collect firewall logs', 'open', 'high', '2026-04-24T11:00:00Z')
 INSERT INTO decisions (record_id, incident_id, summary, status, decision_type, decided_at)
 VALUES ($1, $2, 'Contain workstation', 'approved', 'containment', '2026-04-24T12:00:00Z')
 `, recordID, incidentID)
-				seedDecisionProjection(t, harness, recordID)
+				projectiontest.RefreshRows(t, harness.DB, "cartulary.view.decisions.v1", recordID)
 			},
 			filter:    eqFilter("decision.status", "approved"),
 			wantField: "decision.summary",
@@ -886,10 +792,7 @@ VALUES ($1, $2, 'Contain workstation', 'approved', 'containment', '2026-04-24T12
 
 func seedRecordEnvelope(t testing.TB, harness *appsupport.ServerHarness, incidentID uuid.UUID, actorID uuid.UUID, recordID uuid.UUID, recordType string) {
 	t.Helper()
-	execSeed(t, harness, `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, $3, $4, $4)
-`, recordID, incidentID, recordType, actorID)
+	envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{RecordID: recordID, IncidentID: incidentID, RecordType: recordType, CreatedBy: actorID})
 }
 
 func execSeed(t testing.TB, harness *appsupport.ServerHarness, sql string, args ...any) {
@@ -897,162 +800,6 @@ func execSeed(t testing.TB, harness *appsupport.ServerHarness, sql string, args 
 	if _, err := harness.DB.ExecContext(context.Background(), sql, args...); err != nil {
 		t.Fatalf("seed query failed: %v", err)
 	}
-}
-
-func seedTaskRequestProjection(t testing.TB, harness *appsupport.ServerHarness, recordID uuid.UUID) {
-	t.Helper()
-	execSeed(t, harness, `
-INSERT INTO task_request_grid_projection (
-    record_id,
-    incident_id,
-    row_version,
-    title,
-    status,
-    owner_user_id,
-    priority,
-    task_kind,
-    workstream,
-    due_at,
-    requester_party_text,
-    requester_party_id,
-    blocked_reason,
-    completed_at,
-    external_ticket_ref,
-    closure_summary,
-    decision_record_id,
-    linked_record_count,
-    updated_at,
-    no_owner
-)
-SELECT
-    t.record_id,
-    t.incident_id,
-    r.row_version,
-    t.title,
-    t.status,
-    t.owner_user_id,
-    t.priority,
-    t.task_kind,
-    t.workstream,
-    t.due_at,
-    t.requester_party_text,
-    t.requester_party_id,
-    t.blocked_reason,
-    t.completed_at,
-    t.external_ticket_ref,
-    t.closure_summary,
-    t.decision_record_id,
-    0,
-    t.updated_at,
-    t.owner_user_id IS NULL
-  FROM task_requests t
-  JOIN records r
-    ON r.incident_id = t.incident_id
-   AND r.record_id = t.record_id
-   AND r.deleted_at IS NULL
- WHERE t.record_id = $1
-ON CONFLICT (record_id) DO UPDATE
-SET row_version = EXCLUDED.row_version,
-    title = EXCLUDED.title,
-    status = EXCLUDED.status,
-    owner_user_id = EXCLUDED.owner_user_id,
-    priority = EXCLUDED.priority,
-    task_kind = EXCLUDED.task_kind,
-    workstream = EXCLUDED.workstream,
-    due_at = EXCLUDED.due_at,
-    requester_party_text = EXCLUDED.requester_party_text,
-    requester_party_id = EXCLUDED.requester_party_id,
-    blocked_reason = EXCLUDED.blocked_reason,
-    completed_at = EXCLUDED.completed_at,
-    external_ticket_ref = EXCLUDED.external_ticket_ref,
-    closure_summary = EXCLUDED.closure_summary,
-    decision_record_id = EXCLUDED.decision_record_id,
-    linked_record_count = EXCLUDED.linked_record_count,
-    updated_at = EXCLUDED.updated_at,
-    no_owner = EXCLUDED.no_owner
-`, recordID)
-}
-
-func seedDecisionProjection(t testing.TB, harness *appsupport.ServerHarness, recordID uuid.UUID) {
-	t.Helper()
-	execSeed(t, harness, `
-INSERT INTO decision_grid_projection (
-    record_id,
-    incident_id,
-    row_version,
-    summary,
-    status,
-    owner_user_id,
-    decision_type,
-    decided_at,
-    rationale,
-    affected_record_count,
-    supersedes_record_id,
-    updated_at,
-    is_superseded
-)
-SELECT
-    d.record_id,
-    d.incident_id,
-    r.row_version,
-    d.summary,
-    d.status,
-    d.owner_user_id,
-    d.decision_type,
-    d.decided_at,
-    d.rationale,
-    0,
-    supersedes.supersedes_record_id,
-    d.updated_at,
-    COALESCE(incoming.is_superseded, false)
-  FROM decisions d
-  JOIN records r
-    ON r.incident_id = d.incident_id
-   AND r.record_id = d.record_id
-   AND r.deleted_at IS NULL
-  LEFT JOIN LATERAL (
-        SELECT rl.dst_record_id AS supersedes_record_id
-          FROM record_links rl
-          JOIN records dst
-            ON dst.incident_id = rl.incident_id
-           AND dst.record_id = rl.dst_record_id
-           AND dst.record_type = 'decision'
-           AND dst.deleted_at IS NULL
-         WHERE rl.incident_id = d.incident_id
-           AND rl.src_record_id = d.record_id
-           AND rl.link_type = 'supersedes'
-           AND rl.deleted_at IS NULL
-         ORDER BY rl.created_at DESC, rl.record_link_id DESC
-         LIMIT 1
-  ) supersedes ON true
-  LEFT JOIN LATERAL (
-        SELECT true AS is_superseded
-          FROM record_links rl
-          JOIN records src
-            ON src.incident_id = rl.incident_id
-           AND src.record_id = rl.src_record_id
-           AND src.record_type = 'decision'
-           AND src.deleted_at IS NULL
-         WHERE rl.incident_id = d.incident_id
-           AND rl.dst_record_id = d.record_id
-           AND rl.link_type = 'supersedes'
-           AND rl.deleted_at IS NULL
-         LIMIT 1
-  ) incoming ON true
- WHERE d.record_id = $1
-ON CONFLICT (record_id) DO UPDATE
-SET row_version = EXCLUDED.row_version,
-    summary = EXCLUDED.summary,
-    status = EXCLUDED.status,
-    owner_user_id = EXCLUDED.owner_user_id,
-    decision_type = EXCLUDED.decision_type,
-    decided_at = EXCLUDED.decided_at,
-    rationale = EXCLUDED.rationale,
-    affected_record_count = EXCLUDED.affected_record_count,
-    supersedes_record_id = EXCLUDED.supersedes_record_id,
-    updated_at = EXCLUDED.updated_at,
-    is_superseded = EXCLUDED.is_superseded
-`, recordID)
 }
 
 func eqFilter(fieldKey string, value any) map[string]any {
@@ -1065,10 +812,7 @@ func prefixFilter(fieldKey string, value string) map[string]any {
 
 func seedHostForPaging(t testing.TB, harness *appsupport.ServerHarness, incidentID uuid.UUID, actorID uuid.UUID, recordID uuid.UUID, displayName string) {
 	t.Helper()
-	execSeed(t, harness, `
-INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id)
-VALUES ($1, $2, 'host', $3, $3)
-`, recordID, incidentID, actorID)
+	envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{RecordID: recordID, IncidentID: incidentID, RecordType: "host", CreatedBy: actorID})
 	execSeed(t, harness, `
 INSERT INTO hosts (
     record_id, incident_id, display_name, hostname, host_state, row_version,
@@ -1079,10 +823,7 @@ SELECT r.record_id, r.incident_id, $2, lower($2), 'canonical', r.row_version,
   FROM records r
  WHERE r.record_id = $1
 `, recordID, displayName)
-	execSeed(t, harness, `
-INSERT INTO host_grid_projection (record_id, incident_id, row_version, display_name, hostname, host_state, edited_at)
-VALUES ($1, $2, 1, $3, lower($3), 'canonical', now())
-`, recordID, incidentID, displayName)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", recordID)
 }
 
 func updateHostDisplayNameForPaging(t testing.TB, harness *appsupport.ServerHarness, recordID uuid.UUID, displayName string, rowVersion int64) {
@@ -1095,14 +836,7 @@ func updateHostDisplayNameForPaging(t testing.TB, harness *appsupport.ServerHarn
 	defer func() {
 		_ = tx.Rollback()
 	}()
-	if _, err := tx.ExecContext(ctx, `
-UPDATE records
-   SET row_version = $2,
-       updated_at = now()
- WHERE record_id = $1
-`, recordID, rowVersion); err != nil {
-		t.Fatalf("advance host paging envelope: %v", err)
-	}
+	envelopetest.AdvanceRecord(t, tx, envelopetest.Advance{RecordID: recordID, RowVersion: rowVersion})
 	if _, err := tx.ExecContext(ctx, `
 UPDATE hosts h
    SET display_name = $2,
@@ -1118,13 +852,7 @@ UPDATE hosts h
 	if err := tx.Commit(); err != nil {
 		t.Fatalf("commit host paging update: %v", err)
 	}
-	execSeed(t, harness, `
-UPDATE host_grid_projection
-   SET display_name = $2,
-       row_version = $3,
-       edited_at = now()
- WHERE record_id = $1
-`, recordID, displayName, rowVersion)
+	projectiontest.RefreshRows(t, harness.DB, "cartulary.view.hosts.v1", recordID)
 }
 
 func queryWorkbook(t testing.TB, harness *appsupport.ServerHarness, login authcookietest.AuthCookies, queryURL string, body map[string]any) map[string]any {

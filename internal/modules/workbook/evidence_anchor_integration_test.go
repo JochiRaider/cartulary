@@ -20,6 +20,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
+	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/eventtest"
 	"github.com/JochiRaider/cartulary/internal/modules/workbook"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
@@ -210,9 +211,7 @@ func TestEvidenceAnchoredCreateRejectsUnavailableAnchors(t *testing.T) {
 
 	t.Run("superseded timeline refuses the addition", func(t *testing.T) {
 		superseded := f.create(t, timeline.TimelineViewSchemaID, "anchor-superseded-timeline", map[string]any{"timeline.activity_synopsis_text": "Superseded row"})
-		if _, err := f.harness.DB.Exec(ctx, `UPDATE timeline_events SET capture_state = 'superseded', superseded_by_user_id = $2, superseded_at = now() WHERE record_id = $1`, superseded, f.actor.ID); err != nil {
-			t.Fatal(err)
-		}
+		eventtest.SupersedeEvent(t, f.harness.DB, superseded, f.actor.ID)
 		before := f.durable(t)
 		version := f.rowVersion(t, superseded)
 		outcome, err := f.createEvidence(ctx, t, "rejected-superseded", map[string]any{evidence.AnchorInputKey: superseded.String()}, Time(time.Minute))

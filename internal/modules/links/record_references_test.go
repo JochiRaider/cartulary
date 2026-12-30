@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
@@ -59,9 +60,7 @@ func TestRecordReferenceReadStopsAtCancellation(t *testing.T) {
 	seedRecord := func(recordType string) uuid.UUID {
 		t.Helper()
 		id := uuid.New()
-		if _, err := harness.DB.Exec(ctx, `INSERT INTO records (record_id, incident_id, record_type, created_by_user_id, updated_by_user_id) VALUES ($1, $2, $3, $4, $4)`, id, incident.ID, recordType, actor.ID); err != nil {
-			t.Fatalf("seed %s record: %v", recordType, err)
-		}
+		envelopetest.InsertEnvelope(t, harness.DB, envelopetest.Envelope{RecordID: id, IncidentID: incident.ID, RecordType: recordType, CreatedBy: actor.ID})
 		return id
 	}
 	subject := seedRecord("decision")

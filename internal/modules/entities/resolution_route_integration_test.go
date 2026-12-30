@@ -11,6 +11,7 @@ import (
 	authflowtest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/rowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
@@ -71,9 +72,7 @@ func TestResolveRoute_Integration(t *testing.T) {
 			}
 			// The identical request is valid after restoration; rejection must not
 			// consume its transaction identity or fail for an unrelated fixture defect.
-			if _, err := harness.DB.ExecContext(context.Background(), `UPDATE records SET deleted_at = NULL, deleted_by_user_id = NULL WHERE record_id = $1`, targetID); err != nil {
-				t.Fatal(err)
-			}
+			envelopetest.RestoreRecord(t, harness.DB, targetID)
 			httptestx.RequireSuccessData(t, do(), http.StatusOK)
 			resolved := entitytest.LookupMention(t, harness.DB, mentionID)
 			entitytest.RequireMentionStatus(t, resolved, entitytest.MentionStatusResolved)
@@ -146,9 +145,7 @@ func TestResolveRoute_Integration(t *testing.T) {
 
 		// Once restored, the same request reaches the lifecycle step; the
 		// rejection consumed no transaction identity.
-		if _, err := harness.DB.ExecContext(context.Background(), `UPDATE records SET deleted_at = NULL, deleted_by_user_id = NULL WHERE record_id = $1`, timelinetest.RecordID); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.RestoreRecord(t, harness.DB, timelinetest.RecordID)
 		httptestx.RequireErrorEnvelope(t, do(stale), http.StatusConflict, "incident_closed")
 	})
 
@@ -260,9 +257,7 @@ func TestResolveRoute_Integration(t *testing.T) {
 		if got := hostCells["host.linked_event_count"].(map[string]any)["value"]; got != float64(1) {
 			t.Fatalf("expected resolved host to expose one linked event, got %#v row=%#v", got, hostRow)
 		}
-		if _, err := harness.DB.ExecContext(context.Background(), `UPDATE host_grid_projection SET linked_event_count = 0 WHERE record_id = $1`, entitytest.CanonicalHostRecordID); err != nil {
-			t.Fatalf("corrupt resolved host linked-event count: %v", err)
-		}
+		rowtest.SetHostLinkedEventCount(t, harness.DB, entitytest.CanonicalHostRecordID, 0)
 		if err := harness.Projections.RebuildIncident(context.Background(), incidentID); err != nil {
 			t.Fatalf("rebuild resolved host projection: %v", err)
 		}

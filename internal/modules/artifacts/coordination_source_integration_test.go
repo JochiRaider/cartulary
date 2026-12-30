@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/gen/contractartifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
@@ -124,9 +125,7 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 		foreign := storesupport.CreateIncidentInStore(t, h.DB, actor, "coordination-foreign", "IR-CCA-FOREIGN", "Foreign")
 		foreignSource := seedLinkedNoteSource(t, h, foreign.ID, actor.ID, "timeline_event", now)
 		deleted := seedLinkedNoteSource(t, h, incident.ID, actor.ID, "timeline_event", now)
-		if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, deleted, now, actor.ID); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.SoftDeleteRecord(t, h.DB, envelopetest.Tombstone{RecordID: deleted, DeletedBy: actor.ID, At: now})
 		type attempt struct {
 			source uuid.UUID
 			target string
@@ -236,9 +235,7 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.DB.Exec(ctx, `UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, timelineSource, now, actor.ID); err != nil {
-			t.Fatal(err)
-		}
+		envelopetest.SoftDeleteRecord(t, h.DB, envelopetest.Tombstone{RecordID: timelineSource, DeletedBy: actor.ID, At: now})
 		if _, err := h.DB.Exec(ctx, `UPDATE incidents SET status='closed',closed_at=now() WHERE id=$1`, incident.ID); err != nil {
 			t.Fatal(err)
 		}

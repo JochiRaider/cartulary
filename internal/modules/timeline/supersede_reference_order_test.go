@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/asserttest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
@@ -123,9 +124,7 @@ func exerciseTimelineSupersedeReferenceOrder(t *testing.T) {
 			reject := mode == "replacement superseded during wait"
 			if reject {
 				// This is a coherent source fixture change, not a production history write.
-				if _, err := holder.Exec(ctx, `UPDATE records SET row_version=2 WHERE record_id=$1`, replacement); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.SetRowVersion(t, holder, replacement, 2)
 				if _, err := holder.Exec(ctx, `UPDATE timeline_events SET row_version=2,capture_state='superseded',superseded_at=now(),superseded_by_user_id=$2 WHERE record_id=$1`, replacement, actor); err != nil {
 					t.Fatal(err)
 				}

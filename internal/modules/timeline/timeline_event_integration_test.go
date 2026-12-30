@@ -21,6 +21,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/timelineassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	incidentscenariotest "github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/rowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	timelineadmission "github.com/JochiRaider/cartulary/internal/modules/timeline/admission"
@@ -1057,9 +1059,7 @@ func TestProjectionQueryUsesDeterministicRebuild_Integration(t *testing.T) {
 		t.Fatalf("expected null summary row to sort last, got %#v", sortedRows)
 	}
 
-	if _, err := db.ExecContext(context.Background(), `DELETE FROM timeline_grid_projection WHERE incident_id::text = $1`, incidentID); err != nil {
-		t.Fatalf("clear projection rows: %v", err)
-	}
+	rowtest.DeleteTimelineRows(t, db, uuid.MustParse(incidentID))
 	emptyEnvelope := queryTimelineEnvelope(t, server, incidentID, adminLogin)
 	contractassert.RequireDefaultQueryMeta(t, emptyEnvelope, timeline.TimelineViewSchemaID)
 	emptyRows := emptyEnvelope["data"].(map[string]any)["rows"].([]any)
@@ -1205,12 +1205,11 @@ func TestAuthorizationLifecycleAndSupersedeTransitions_Integration(t *testing.T)
 			"timeline.activity_synopsis_text": "Existing incoming replacement",
 		})
 		activeIncomingReplacementID := activeIncomingReplacement["row"].(map[string]any)["record_id"].(string)
-		if _, err := db.ExecContext(context.Background(), `
-INSERT INTO record_links (incident_id, src_record_id, dst_record_id, link_type, provenance, owner_user_id, created_by_user_id)
-VALUES ($1, $2, $3, 'supersedes', 'manual', $4, $4)
-`, incidentID, activeIncomingReplacementID, activeIncomingTargetID, adminID.String()); err != nil {
-			t.Fatalf("seed active incoming supersedes link: %v", err)
-		}
+		linktest.InsertLink(t, db, linktest.Link{
+			IncidentID: uuid.MustParse(incidentID), SourceID: uuid.MustParse(activeIncomingReplacementID),
+			TargetID: uuid.MustParse(activeIncomingTargetID), LinkType: "supersedes",
+			CreatedBy: uuid.MustParse(adminID.String()),
+		})
 
 		reviewerAuth := flowtest.LoginLocalUser(t, http.DefaultClient, server.HTTP.URL, "reviewer-target@example.test", "ReviewerTargetPass1!", nil)
 		reviewerLogin := reviewerAuth

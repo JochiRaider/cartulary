@@ -8,6 +8,7 @@ import (
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
@@ -49,9 +50,7 @@ func exerciseAppenderRevisionVersions(t *testing.T) {
 					t.Fatal(err)
 				}
 				now := time.Now().UTC().Truncate(time.Microsecond)
-				if _, err := tx.Exec(t.Context(), "UPDATE records SET row_version=2,updated_at=$2 WHERE record_id=$1", record, now); err != nil {
-					t.Fatal(err)
-				}
+				envelopetest.AdvanceRecord(t, tx, envelopetest.Advance{RecordID: record, RowVersion: 2, At: now})
 				if _, err := tx.Exec(t.Context(), "UPDATE hosts SET row_version=2,updated_at=$2,display_name='Version two' WHERE record_id=$1", record, now); err != nil {
 					t.Fatal(err)
 				}

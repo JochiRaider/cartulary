@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
@@ -35,11 +36,7 @@ func exerciseRevisionSnapshotVersionAgreement(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			h := newRevisionsPortabilityHarness(t, "snapshot-version")
-			for _, table := range []string{"records", "hosts"} {
-				if _, err := h.db.Exec(t.Context(), "UPDATE "+table+" SET row_version=$2 WHERE record_id=$1", h.recordID, test.version); err != nil {
-					t.Fatal(err)
-				}
-			}
+			envelopetest.SetRowVersion(t, h.db, h.recordID, test.version)
 			setVersion := func(snapshot map[string]any, version int64) {
 				for _, key := range []string{"record", "source"} {
 					snapshot[key].(map[string]any)["row_version"] = json.Number(strconv.FormatInt(version, 10))

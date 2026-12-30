@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json"
+	"github.com/google/uuid"
+
+	linktest "github.com/JochiRaider/cartulary/internal/modules/links/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/exportprovider"
 	"slices"
 	"strings"
@@ -60,11 +63,13 @@ func requireCoreRecordSummaries(t testing.TB, db *sql.DB, model map[string]any, 
 func seedReportingAssignment(t testing.TB, db *sql.DB, incident, actor string, ids map[string]string) string {
 	t.Helper()
 	const assignment = "00000000-0000-0000-0000-000000004007"
-	if _, err := db.Exec(`INSERT INTO record_links(record_link_id,incident_id,src_record_id,dst_record_id,link_type,field_key,provenance,owner_user_id,created_by_user_id,created_at,decided_at) VALUES($1,$2,$3,$4,'references_record','host.subject_party_ids','manual',$5,$5,'2026-05-01T01:02:03.123456Z','2026-05-01T01:02:03.123456Z')`, assignment, incident, ids["host"], ids["party"], actor); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(`INSERT INTO record_links(record_link_id,incident_id,src_record_id,dst_record_id,link_type,field_key,provenance,owner_user_id,created_by_user_id,created_at,decided_at) VALUES('00000000-0000-0000-0000-000000004008',$1,$2,$3,'references_record','identity.subject_party_ids','manual',$4,$4,'2026-05-01T01:02:03.123456Z','2026-05-01T01:02:03.123456Z')`, incident, ids["identity"], ids["party"], actor); err != nil {
-		t.Fatal(err)
+	for _, link := range []linktest.Link{
+		{RecordLinkID: uuid.MustParse(assignment), SourceID: uuid.MustParse(ids["host"]), FieldKey: "host.subject_party_ids"},
+		{RecordLinkID: uuid.MustParse("00000000-0000-0000-0000-000000004008"), SourceID: uuid.MustParse(ids["identity"]), FieldKey: "identity.subject_party_ids"},
+	} {
+		link.IncidentID, link.TargetID, link.LinkType = uuid.MustParse(incident), uuid.MustParse(ids["party"]), "references_record"
+		link.CreatedBy, link.CreatedAt = uuid.MustParse(actor), time.Date(2026, 5, 1, 1, 2, 3, 123456000, time.UTC)
+		linktest.InsertLink(t, db, link)
 	}
 	return assignment
 }
@@ -98,9 +103,14 @@ func requireFrozenDisclosureFacts(t testing.TB, db *sql.DB, model map[string]any
 	capturedFields := readCapturedFields()
 	// A source change after snapshot admission must not alter the retained
 	// disclosure input used by release creation, replay or recovery.
-	if _, err := db.Exec(`UPDATE record_links SET provenance='import', field_key='host.observer_party_ids', deleted_at='2026-06-01T00:00:00Z', deleted_by_user_id=created_by_user_id WHERE record_link_id=$1`, assignment); err != nil {
+	assignmentID := uuid.MustParse(assignment)
+	var createdBy uuid.UUID
+	if err := db.QueryRow(`SELECT created_by_user_id FROM record_links WHERE record_link_id=$1`, assignmentID).Scan(&createdBy); err != nil {
 		t.Fatal(err)
 	}
+	linktest.SetLinkProvenance(t, db, assignmentID, "import")
+	linktest.SetLinkFieldKey(t, db, assignmentID, "host.observer_party_ids")
+	linktest.DeleteLink(t, db, assignmentID, createdBy, time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC))
 	var retained []byte
 	if err := db.QueryRow(`SELECT p.request_json->'source_capture'->'source_facts' FROM reporting_snapshots s JOIN reporting_job_payloads p ON p.job_id=s.create_job_id WHERE s.snapshot_id=$1`, snapshot).Scan(&retained); err != nil {
 		t.Fatal(err)

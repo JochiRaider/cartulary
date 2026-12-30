@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/projections/testsupport/rowtest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -128,13 +129,12 @@ func TestRecordRefLabelsServeLinkedRecordSummary_Integration(t *testing.T) {
 	comm := patchCollection(create("comm_log", map[string]any{"comm_log.comm_type": "briefing", "comm_log.audience": "Operations", "comm_log.channel_or_meeting": "Bridge", "comm_log.summary": "Nameless audience"}), "cartulary.view.comm_log.v1", "comm_log.audience_party_ids")
 	assigned := patchCollection(create("hosts", map[string]any{"host.hostname": "nameless-owner.example.test", "host.display_name": "Nameless owner host"}), "cartulary.view.hosts.v1", "host.responsible_party_ids")
 	referrerOfNameless := create("task_requests", map[string]any{"task.task_kind": "question", "task.title": "Nameless referrer", "task.linked_record_ids": recordRefActions(id(nameless))})
-	for _, name := range []any{nil, ""} {
+	empty := ""
+	for _, name := range []*string{nil, &empty} {
 		if _, err := harness.DB.ExecContext(t.Context(), "UPDATE parties SET display_name = $1 WHERE record_id = $2", name, id(nameless)); err != nil {
 			t.Fatalf("clear Party source name: %v", err)
 		}
-		if _, err := harness.DB.ExecContext(t.Context(), "UPDATE party_grid_projection SET display_name = $1 WHERE record_id = $2", name, id(nameless)); err != nil {
-			t.Fatalf("clear Party projection name: %v", err)
-		}
+		rowtest.SetPartyDisplayName(t, harness.DB, uuid.MustParse(id(nameless)), name)
 		requirePartyRefLabel(t, queryWorkbookRow(t, harness, login, uuid.MustParse(incidentID), "cartulary.view.comm_log.v1", uuid.MustParse(id(comm))), "comm_log.audience_party_ids", id(nameless), "Untitled party")
 		requirePartyRefLabel(t, queryWorkbookRow(t, harness, login, uuid.MustParse(incidentID), "cartulary.view.hosts.v1", uuid.MustParse(id(assigned))), "host.responsible_party_ids", id(nameless), "Untitled party")
 		requireRecordRefLabels(t, queryWorkbookRow(t, harness, login, uuid.MustParse(incidentID), "cartulary.view.task_requests.v1", uuid.MustParse(id(referrerOfNameless))), "task.linked_record_ids", map[string]string{id(nameless): "Untitled party"})
