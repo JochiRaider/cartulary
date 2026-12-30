@@ -3,7 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 2.13.0
+document_version: 2.14.0
 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
@@ -79,6 +79,12 @@ Version 2.13.0 ends the forms that the builder's text field read from
 typing (REQ-RC-109): a character typed or pasted into a text block is stored
 as that character, and the builder's commands give text its forms. It changes
 no member, route or error code.
+Version 2.14.0 adds the table to a text block's content (Tables 7-F1, 7-F1i and
+7-F1j, REQ-RC-100b), beside the paragraph, the code block, the list and the
+strip. Contract major `3` had still not been released, so the new kind of node
+joins the deck document `cartulary.report_composition.v3`. Every document that
+was valid stays valid. It changes no route or error code. Cells copied from the
+workbook or from a spreadsheet paste as a table (REQ-RC-109).
 
 **REQ-RC-001**
 This NLSpec owns:
@@ -454,7 +460,7 @@ The deck document and each of its objects MUST contain exactly the members of
 Tables 7-A to 7-H. Unknown members are invalid. All members are required. A
 member is `null` only where its table says it is nullable. A text node and an
 inline item are read by `kind`: the object MUST contain exactly the members of
-the table of its `kind` (Tables 7-F1a to 7-F1h), and any other `kind` is
+the table of its `kind` (Tables 7-F1a to 7-F1i), and any other `kind` is
 invalid.
 
 **Table 7-A. Deck Document**
@@ -505,7 +511,7 @@ invalid.
 
 | Member | Type | Nullable | Rule |
 | --- | --- | ---: | --- |
-| `content` | array of text nodes | No | 0 or more nodes, drawn top to bottom. A node is a paragraph, a code block, a list or a strip, by its `kind` (Tables 7-F1a, 7-F1b, 7-F1c and 7-F1e). Table 13-A bounds the content, and a failure of either bound names `content`. |
+| `content` | array of text nodes | No | 0 or more nodes, drawn top to bottom. A node is a paragraph, a code block, a list, a strip or a table, by its `kind` (Tables 7-F1a, 7-F1b, 7-F1c, 7-F1e and 7-F1i). Table 13-A bounds the content, and a failure of either bound names `content`. |
 | `size` | string | No | `small`, `normal` or `large`. |
 
 **Table 7-F1a. Paragraph**
@@ -566,6 +572,21 @@ invalid.
 | `kind` | string | No | `badge` or `swatch`. |
 | `text` | `inline_text` | No | 1 to 200 scalar values. |
 | `color` | `color` | No | Its color. |
+
+**Table 7-F1i. Table**
+
+| Member | Type | Nullable | Rule |
+| --- | --- | ---: | --- |
+| `kind` | string | No | Exact `table`. |
+| `header` | boolean | No | True when the first row holds the headings of the columns. |
+| `widths` | array of `finite_integer` | No | 1 to 12 entries, each from 1 to 100: one for each column, left to right (REQ-RC-100b). |
+| `rows` | array of rows | No | 1 to 40 rows, top to bottom. A row is an array of cells (Table 7-F1j), left to right, as many as `widths` has entries. |
+
+**Table 7-F1j. Table Cell**
+
+| Member | Type | Nullable | Rule |
+| --- | --- | ---: | --- |
+| `lines` | array of lines | No | 0 or more lines, each as in a paragraph (Table 7-F1a). An empty cell has none. |
 
 **Table 7-F2. Diagram Block Body**
 
@@ -639,10 +660,11 @@ A text block's `content` is drawn top to bottom. A paragraph draws its lines
 with a line break between them. A code block draws its `text` in the mono
 face, with its line ends and spaces kept. A list draws each item after a
 bullet, or in a numbered list after the item's `marker`. A strip draws its
-segments as equal parts of one row, such as a row of dates. A run draws its
-`text` plain, bold, italic or as inline code, by its `kind`. Every `text` and
-`marker` holds characters only: no character in one is read as a mark, as a
-format or as the end of its member.
+segments as equal parts of one row, such as a row of dates. A table draws its
+cells in rows and columns (REQ-RC-100b). A run draws its `text` plain, bold,
+italic or as inline code, by its `kind`. Every `text` and `marker` holds
+characters only: no character in one is read as a mark, as a format or as the
+end of its member.
 
 **REQ-RC-100a**
 A code block whose `language` is not `null` draws its `text` with each token in
@@ -657,6 +679,19 @@ come from the slide kit's own fixed sets, and none from the text. The work to
 color a block MUST grow no faster than in proportion to the number of its
 scalar values, so that no text Table 13-A admits holds up the builder or an
 export.
+
+**REQ-RC-100b**
+A table takes the whole width of its text block. A column takes the part of that
+width that its entry in `widths` is of the sum of all entries, and nothing that
+a cell holds changes it. A row is as high as its highest cell needs. A cell
+draws its `lines` from its top left, with a line break between them, and a line
+longer than the cell is wide goes on below in the same cell. An empty cell keeps
+its place. Nothing that a cell holds is drawn outside it: a badge wider than its
+cell is cut at the cell's edge. When `header` is true, the cells of the first
+row are the headings of their columns, and the slide kit draws them apart from
+the other cells by more than a color. The slide kit MUST expose the table, its
+rows, its heading cells and its other cells to assistive technology as what they
+are.
 
 **REQ-RC-101**
 Text MUST NOT be interpreted as HTML, Vue, Slidev or Mermaid syntax, and web
@@ -673,7 +708,7 @@ draws a color sample followed by its `text`, for a key.
 **REQ-RC-109**
 The builder MUST NOT read a character that the analyst types or pastes into a
 text block, other than a line end, or a run of such characters, as a form of
-Tables 7-F1 to 7-F1h. What it stores of them it stores as those characters,
+Tables 7-F1 to 7-F1j. What it stores of them it stores as those characters,
 in the member they were typed or pasted into: `**`, a backtick, `- ` at the
 start of a line and `:badge[x]{.red}` stay the characters typed. A line end
 is stored as LF in a code block; anywhere else it is not stored as a
@@ -681,18 +716,18 @@ character and ends the line, the paragraph, the list item or the strip
 segment it stands in. Text copied from a text block of the builder is pasted
 into a text block with its forms, as far as the place it is pasted into takes
 them; text copied from anywhere else is pasted as its characters, without the
-formatting it had there.
+formatting it had there, except the copied cells named below.
 
 Forms come from the builder's commands. The builder MUST offer the analyst a
 command for each: a paragraph, a code block and its `language`, a bulleted
-list, a numbered list, a strip, the `kind` of a run, a badge, a swatch, and
-the `color` of a badge, a swatch and a strip segment. A command that gives
+list, a numbered list, a strip, a table, the `kind` of a run, a badge, a swatch,
+and the `color` of a badge, a swatch and a strip segment. A command that gives
 text a form, changes its form or takes it away MUST keep every character of
 the `text` members it works on, other than a line end, in order, and MUST NOT
-join the text of two lines, list items or strip segments. Apart from a list's
-numbers, below, editing a text block MUST leave every character and every
-form that the analyst did not change as it was, and a text block that is
-opened for editing and left without a change MUST NOT change the deck.
+join the text of two lines, list items, strip segments or table cells. Apart
+from a list's numbers, below, editing a text block MUST leave every character
+and every form that the analyst did not change as it was, and a text block that
+is opened for editing and left without a change MUST NOT change the deck.
 
 The builder numbers a numbered list. When the analyst makes one, or adds,
 removes or moves an item of one, the builder gives each of its items, in order,
@@ -705,6 +740,35 @@ whole number of at most 14 digits; it then numbers the list's items from that
 number. The builder MUST NOT renumber a list in a case this paragraph does not
 name, so a list that continues another, such as the key of an event map
 (REQ-RC-143), keeps its numbers while its text is edited.
+
+The builder MUST also offer commands that work on a table by its cells. They add
+a row above or below a cell, add a column left or right of it, remove the rows
+or the columns of the selected cells with all they hold, set `header`, and set
+the part of the table's width that a column takes. Adding or removing rows or
+columns MUST leave `header`, every other cell and every other column's entry in
+`widths` as they were. Removing every row or every column removes the table. The
+command that makes a table makes one row of each line it works on, with the line
+in the row's first cell, and gives the table at least two rows, at least two
+columns and a `header` of false. The command that takes a table away makes one
+paragraph of each cell that has lines, row by row. Two or more cells copied from
+a table of the builder and pasted into a paragraph make a table. Copied cells
+pasted into a cell replace what that cell and the cells to its right and below
+it hold, and the table gains the rows and columns it lacks for them.
+
+Cells copied outside the builder, from the workbook, from a spreadsheet or from
+a table in a document or on a web page, are read as cells when the copy carries
+markup that holds one table of at least two cells and no other text, and the
+copy is pasted into a paragraph or into a cell. They are then pasted as cells
+copied from a table of the builder are, and a table they make has a `header` of
+false. The builder takes from the markup the place of each cell and its
+characters, and nothing else: a line end inside a cell ends the line, and a cell
+that spans several places holds its characters in the first of them and leaves
+the others empty. Cells that would take the text block past a limit of Table
+13-A are refused whole, the limit is named, and nothing changes. A copy pasted
+without its markup is pasted as its characters. The apostrophe that the
+workbook's copy adds before some values (Core 03 §11.1) is not one of a value's
+characters and MUST NOT be pasted from a copy that carries the workbook's
+markup, whether one cell is copied or several.
 
 The server and the slide kit read no form out of a stored character.
 
@@ -729,7 +793,7 @@ slide's step count is its highest step plus one.
 The builder MAY copy text from the incident into a deck. A copy is ordinary deck
 text: it MUST NOT change when the record changes. The builder MUST store the
 record's characters as characters: none is read as a form of Tables 7-F1 to
-7-F1h.
+7-F1j.
 
 **REQ-RC-106**
 A `sources` entry records where copied content came from: the record, the
@@ -1221,7 +1285,8 @@ carry `field` and `limit`; the canonical document bound carries `limit` only.
 | Blocks on a slide | 30 |
 | Steps on a slide | 20 (steps 0 to 20) |
 | Slide title; speaker notes | 200; 10,000 scalar values |
-| Text block | 5,000 scalar values over every `text` and `marker`; 2,000 parts, counting each node, line, list item, strip segment and inline item |
+| Text block | 5,000 scalar values over every `text` and `marker`; 2,000 parts, counting each node, line, list item, strip segment, table row, table cell and inline item |
+| Rows of a table in text; columns of one | 40; 12 |
 | Mermaid text in a diagram | 64 KiB of UTF-8 |
 | Positions in a diagram; dimmed boxes in a diagram; marks on a block; covers on an image; sources on a block | 500; 500; 50; 50; 200 |
 | Whole document, canonical | 4 MiB |
@@ -1344,10 +1409,13 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-FIX-126` | A flowchart whose boxes name icons of the deck icon list, laid out by ELK and with hand placement; a box that names an icon outside the list; a sequence participant with an `icon`. | The first two draw their glyphs with no request, export, and are byte-identical in two drawings. The others save and are not drawn, and the builder and a failed export name `icon`. |
 | `RC-FIX-127` | A quadrant chart, a Sankey diagram and a fishbone diagram, each at its Table 9-A bound and one past it. | At its bound each saves, draws and exports, two drawings are byte-identical, and the Sankey's drawing holds no gradient. One past it each saves and is not drawn, and the builder and a failed export name its construct. |
 | `RC-FIX-128` | A slide whose text and diagram labels hold symbols, an emoji written with a variation selector, and a character no deck font holds. | It saves with its selectors, draws without them and exports; the PDF page matches the builder's drawing within 1 px. |
-| `RC-FIX-129` | A record whose text holds `*`, backticks, `- ` at a line start and `:badge[x]{.red}`, copied into a text block; and documents whose text content breaks each rule of Tables 7-F1 to 7-F1h and each text bound of Table 13-A. | The copy is stored and drawn as its characters; each such document is refused, naming the member. |
+| `RC-FIX-129` | A record whose text holds `*`, backticks, `- ` at a line start and `:badge[x]{.red}`, copied into a text block; and documents whose text content breaks each rule of Tables 7-F1 to 7-F1j and each text bound of Table 13-A. | The copy is stored and drawn as its characters; each such document is refused, naming the member. |
 | `RC-FIX-130` | A code block in each language of Table 4-C's `code_language` and one with `null`; code blocks at the text bound, in each language, whose `text` is one character or one pair repeated, as one line and as many; and documents whose code block lacks `language` or holds another value. | Each block saves, draws and exports. A block with a language shows its kinds of token in colors, with each character where the `null` block draws it, and its PDF page matches the builder's drawing within 1 px. Coloring one of those texts repeated sixteen times takes less than sixty-four times as long as coloring it once. Each such document is refused with `composition_schema_invalid`. |
 | `RC-FIX-131` | A text block into which the analyst types and pastes `**a**`, a backtick, `- ` at a line start and `:badge[x]{.red}`; pastes bold text copied outside the builder and bold text copied from a text block; uses each command of REQ-RC-109 on selected text and takes each form away again; adds, removes and moves an item of a numbered list whose first `marker` is `31.`, then edits the text of one item; and opens a text block for editing and leaves it unchanged. | The typed and pasted characters are stored and drawn as those characters. The outside text is stored plain and the builder's copy bold. Each command stores the form it names with every character of the selected text in order, and taking the form away leaves those characters. After each change of its items the list is numbered from 31 in order, and the edit of one item's text changes no `marker`. The unchanged block changes nothing in the deck. |
 | `RC-FIX-132` | A numbered list whose start the analyst sets to 7, and to which the analyst then adds an item. | Its items are numbered from 7 in order, before and after the item is added. |
+| `RC-FIX-133` | A table of 40 rows and 12 columns with a short text in each cell; and, in a text block of each `size`, a table whose `widths` are 1, 30 and 100, whose `header` is true, and whose cells hold nothing, two lines, each `kind` of run, a badge, a swatch and 64 letters without a space. | Each saves, draws and exports, and its PDF page matches the builder's drawing within 1 px. Each column has its part of the table's width, and nothing of a cell is drawn outside it. |
+| `RC-FIX-134` | A text block in which the analyst makes a table of three lines, adds a row and a column, removes a row and a column, sets `header` and the width of a column, copies a range of two rows and two columns into the last cell, and takes the table away. | The table starts with a row for each line and two columns. Adding and removing change no other cell, no other entry in `widths` and not `header`. The copied cells stand in the last cell and in the rows and columns the table gained for them. Taking the table away leaves a paragraph for each cell that had lines, row by row, with its characters and forms. |
+| `RC-FIX-135` | Cells copied outside the builder: three rows of four, one cell with a line end and one that spans two columns; one cell alone; 41 rows; two cells of the workbook and one cell of it, each with a value that starts with `-`; and a table whose markup holds a script, an image address with an error handler and a style that names an address. Each pasted into a paragraph; the first also into a table's last cell, into a code block, and without its markup. | The first makes a table of three rows and four columns, without headings, whose cells hold their characters and no form; in the last cell the table grows for it; in the code block and without its markup it is stored as its characters. The single cell is pasted as characters. The 41 rows are refused with the limit named and change nothing. The workbook's values are pasted without an added apostrophe, the two as a table and the one as characters. The last pastes its cells' characters; no script runs and no request is made. |
 
 **Table 16-B. Acceptance Criteria**
 

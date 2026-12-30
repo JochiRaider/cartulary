@@ -53,9 +53,11 @@ that ships, and the `elkjs` text ships with a legal reading still owed
 the Go license texts ship as files in the image (Q-7); `gcc-16-base` is
 pinned (Q-8); the system package pin moved (Q-9).
 
-AL-9, the table in slide text, is drafted in section 7.19 since
-2026-12-29 and not adopted. Q-17, whether `prosemirror-tables` is
-authorized, is open. WS-13 waits on both.
+AL-9, the table in slide text, was adopted on 2026-12-29 in all three
+parts, as Report Composition 2.14.0, Design 0.29.0 and two passages of
+Core 04, with one Appendix J record (section 7.19). Q-17, whether
+`prosemirror-tables` is authorized, was answered the same day: yes
+(D-101). WS-13 waits on nothing but the word to start.
 
 Q-16, whether the editor library of WS-10 is authorized, was answered
 on 2026-12-29: yes, seven packages of ProseMirror (D-92). Q-15, which tokenizer colors a code
@@ -2546,6 +2548,18 @@ gap.
   shrank to 10 px, 17 at normal and 13 at large; without a title 36, 18
   and 14. Laid out as a grid, the browser's table elements kept the roles
   table, row, column heading and cell, in the drawing and in the editor.
+- **F-129. The workbook's copy adds an apostrophe before some values, and
+  a slide keeps it.** Class: read in Core 03 §11.1, Core 04 REQ-04-053 and
+  `packages/grid-adapter/src/clipboardCodec.ts`, and the copy run in Node
+  in scratch space, 2026-12-29. A value that starts with `=`, `+`, `-`,
+  `@`, a tab or a carriage return is copied with `'` before it, so that a
+  spreadsheet does not run it. The copy's markup carries a mark by which
+  the workbook's own paste takes it off again; the plain text has none.
+  The slide text editor reads the plain text, so a command such as
+  `-enc ...` copied from one cell arrives in a slide with an apostrophe the
+  record does not hold. By reading, this was so before WS-10 as well. The
+  same section has the workbook read one table of a copy's markup
+  inertly, and refuse merged cells.
 
 ## 5. Gap register
 
@@ -4312,6 +4326,8 @@ D-13 settle the version and the marks.**
   is not sized.
   Recommended: authorize it. It ran in the trial of F-126 with the
   versions the web client has. WS-13 waits on the answer.
+  **Answered 2026-12-29: authorized.** "Authorize it (Recommended)",
+  with the package and its exact version shown. What follows is D-101.
 
 ### 6.1 Settled by recommendation
 
@@ -5086,6 +5102,13 @@ changes it.
   Section 8.3 had expected a refused document and a new answer to Q-2;
   neither follows from the unit as drafted. A build from before WS-13
   refuses a deck that holds a table.
+- **D-101.** The maintainer's answers on tables, 2026-12-29.
+  `prosemirror-tables` is authorized at 1.8.5 for the web client, inside
+  the editor's own chunk, and WS-13 adds it. AL-9 is adopted in all three
+  parts with its two corrections. In a table Tab and Shift+Tab move
+  between cells and Alt+F10 goes to the text tools; the form in which only
+  the arrow keys move is not taken. The builder takes merged cells of a
+  copied range apart, where the workbook's paste refuses them.
 
 ## 7. Specification units
 
@@ -5108,7 +5131,7 @@ and applied the same day (section 7.10).
 | AL-6 | Composition NLSpec §§1, 4, 7, 8 and 16; Design §13.2 (part AL-6b) | A code block's language, the closed list, the rule that token colors carry no meaning, and the bound on the work of coloring. | AL-5 | G-9 | Adopted 2026-12-29 in parts AL-6a and AL-6b, two sentences corrected (D-82): Report Composition 2.12.0 and Design 0.25.1. Committed on `main` as `e6ffef900`. AL-6c is not adopted (D-81); section 7.17 |
 | AL-7 | Composition NLSpec §§1, 8 and 16; Core 04 REQ-04-046d; Design §13.2 (parts AL-7b and AL-7c) | A typed character stays a character and the builder's commands give text its forms; the text tools in the ribbon and in-place editing that shows the text as it prints; the number a list starts from. | AL-5 | G-10 | Adopted 2026-12-29 in parts AL-7a, AL-7b and AL-7c, as Report Composition 2.13.0 and Design 0.26.0 (D-89, D-90). Committed on `main` the same day; section 7.18 |
 | AL-8 | Composition NLSpec | REQ-RC-110 gains three types (the plan's fishbone is Mermaid's `ishikawa`); Table 9-A gains their bounds; REQ-RC-112 gains the Sankey's link color; Table 16-A gains a scenario. Offered beside AL-2. A minor version. | None | G-12 | Adopted 2026-12-26 as Composition 2.9.0; section 7.5 |
-| AL-9 | Composition NLSpec, Design §13.2 | The text tree gains a table, with its bounds in Table 13-A; the ribbon gains the table actions and the keys that move between cells. | AL-7 adopted | G-13 | Drafted 2026-12-29 in parts AL-9a, AL-9b and AL-9c, not adopted (D-99, D-100); section 7.19. AL-9a and AL-9c also change one criterion and one clause of Core 04 |
+| AL-9 | Composition NLSpec, Design §13.2 | The text tree gains a table, with its bounds in Table 13-A; the ribbon gains the table actions and the keys that move between cells. | AL-7 adopted | G-13 | Drafted 2026-12-29 in parts AL-9a, AL-9b and AL-9c, adopted the same day in all three, as Report Composition 2.14.0 and Design 0.29.0 (D-99 to D-101); section 7.19. AL-9a and AL-9c also change one criterion of Core 04 and add a sentence to it. Committed on `main` the same day |
 | AL-10 | Design §13.2 | The changed-record paragraph gains a comparison in the block's controls, and the conflict sentence a list of what differs, both with marked words. A Design minor. | None | G-14 | Adopted 2026-12-26 as Design 0.19.0; section 7.6 |
 | AL-11 | Testing Harness NLSpec | TH-HARNESS-REQ-884's sentence on the image's inputs gains the license texts of the Go binaries, with a paragraph on how the producer stages them; TH-HARNESS-AC-226 gains their cases. | None | G-4 | Adopted 2026-12-27; section 7.10 |
 | AL-12 | Composition NLSpec | A new REQ-RC-108: a character with the Unicode property `Variation_Selector` is stored and not drawn, in slide text and in the text handed to Mermaid; Table 16-A gains a scenario. A minor version. | None | G-3 | Adopted as drafted and applied 2026-12-27; section 7.12 |
@@ -7948,9 +7971,15 @@ Proposed:
 ### 7.19 AL-9, a table in slide text (G-13)
 
 Drafted on 2026-12-29, at the maintainer's word ("Do step 6, then
-stop"), after WS-10 reached `main`. Nothing here is adopted. `After`
-quotes the unchanged text a new passage follows, `Now` the text a
-passage replaces, and `Proposed` the unit's own words.
+stop"), after WS-10 reached `main`. Adopted the same day in all three
+parts, on the answer "All three, corrected (Recommended)", with Tab and
+Shift+Tab between cells (D-101). It is applied as Report Composition
+2.14.0, Design 0.29.0 and two passages of Core 04, with an Appendix J
+record, and was committed on `main` the same day, in one commit with this
+section. The draft below stays as the record of what was offered, with
+the corrections made before the question. `After` quotes the unchanged text a new passage
+follows, `Now` the text a passage replaces, and `Proposed` the unit's
+own words.
 
 Why adopted text changes. Composition Table 7-F1 closes the kinds of
 text node: a paragraph, a code block, a list or a strip. A table is
@@ -8108,8 +8137,8 @@ Proposed:
 > rows or the columns of the selected cells with all they hold, set `header`,
 > and set the part of the table's width that a column takes. Adding or removing
 > rows or columns MUST leave `header`, every other cell and every other
-> column's entry in `widths` as they were. Removing the last row or the last
-> column removes the table. The command that makes a table makes one row of
+> column's entry in `widths` as they were. Removing every row or every column
+> removes the table. The command that makes a table makes one row of
 > each line it works on, with the line in the row's first cell, and gives the
 > table at least two rows, at least two columns and a `header` of false. The
 > command that takes a table away makes one paragraph of each cell that has
@@ -8207,7 +8236,8 @@ J record.
 In Composition §1, one sentence at the end of AL-9a's new passage.
 Proposed:
 
-> Cells copied from a spreadsheet paste as a table (REQ-RC-109).
+> Cells copied from the workbook or from a spreadsheet paste as a table
+> (REQ-RC-109).
 
 In §8, REQ-RC-109, first paragraph. Now:
 
@@ -8222,21 +8252,24 @@ Proposed:
 In §8, REQ-RC-109, a new paragraph after AL-9a's paragraph on tables.
 Proposed:
 
-> Cells copied outside the builder, from a spreadsheet or from a table in a
-> document or on a web page, are read as cells when the copy carries markup that
-> holds one table of at least two cells and no other text, and the copy is
-> pasted into a paragraph or into a cell. They are then pasted as cells copied
-> from a table of the builder are, and a table they make has a `header` of
-> false. The builder takes from the markup the place of each cell and its
-> characters, and nothing else: a line end inside a cell ends the line, and a
-> cell that spans several places holds its characters in the first of them and
-> leaves the others empty. Cells that would take the text block past a limit of
-> Table 13-A are refused whole, the limit is named, and nothing changes. A copy
-> pasted without its markup is pasted as its characters.
+> Cells copied outside the builder, from the workbook, from a spreadsheet or
+> from a table in a document or on a web page, are read as cells when the copy
+> carries markup that holds one table of at least two cells and no other text,
+> and the copy is pasted into a paragraph or into a cell. They are then pasted
+> as cells copied from a table of the builder are, and a table they make has a
+> `header` of false. The builder takes from the markup the place of each cell
+> and its characters, and nothing else: a line end inside a cell ends the line,
+> and a cell that spans several places holds its characters in the first of them
+> and leaves the others empty. Cells that would take the text block past a limit
+> of Table 13-A are refused whole, the limit is named, and nothing changes. A
+> copy pasted without its markup is pasted as its characters. The apostrophe
+> that the workbook's copy adds before some values (Core 03 §11.1) is not one of
+> a value's characters and MUST NOT be pasted from a copy that carries the
+> workbook's markup, whether one cell is copied or several.
 
 In §16, Table 16-A, one new row after AL-9a's `RC-FIX-134`. Proposed:
 
-> | `RC-FIX-135` | Cells copied outside the builder: three rows of four, one cell with a line end and one that spans two columns; one cell alone; 41 rows; and a table whose markup holds a script, an image address with an error handler and a style that names an address. Each pasted into a paragraph; the first also into a table's last cell, into a code block, and without its markup. | The first makes a table of three rows and four columns, without headings, whose cells hold their characters and no form; in the last cell the table grows for it; in the code block and without its markup it is stored as its characters. The single cell is pasted as characters. The 41 rows are refused with the limit named and change nothing. The last pastes its cells' characters; no script runs and no request is made. |
+> | `RC-FIX-135` | Cells copied outside the builder: three rows of four, one cell with a line end and one that spans two columns; one cell alone; 41 rows; two cells of the workbook and one cell of it, each with a value that starts with `-`; and a table whose markup holds a script, an image address with an error handler and a style that names an address. Each pasted into a paragraph; the first also into a table's last cell, into a code block, and without its markup. | The first makes a table of three rows and four columns, without headings, whose cells hold their characters and no form; in the last cell the table grows for it; in the code block and without its markup it is stored as its characters. The single cell is pasted as characters. The 41 rows are refused with the limit named and change nothing. The workbook's values are pasted without an added apostrophe, the two as a table and the one as characters. The last pastes its cells' characters; no script runs and no request is made. |
 
 In Core 04, REQ-04-046d. Now:
 
@@ -8303,7 +8336,9 @@ Proposed:
    (Ctrl/Cmd+Shift+V) gives the characters, so there is always a way
    to have them. No real spreadsheet was at hand: the trial used a
    table copied from a web page and a hand-written copy in the form a
-   spreadsheet is described to write (K-76).
+   spreadsheet is described to write (K-76). It takes merged cells
+   apart, where the workbook's own paste refuses them (Core 03 §11.1):
+   the workbook writes records, and a slide holds text (F-129).
 9. Without AL-9c a pasted spreadsheet range stays lines of text with
    tabs between the cells, and G-13's criterion on pasting is not met.
 10. The library is not authorized by this unit. WS-13 as planned uses
@@ -8364,6 +8399,24 @@ Proposed:
   a cell of a web page's table, so its rows cannot be told from the
   plain text alone, and a spreadsheet's markup may break a cell's text
   over source lines (F-127).
+- The workbook's paste already has an inert reader for one table of a
+  copy, `packages/grid-adapter/src/clipboardCodec.ts`. WS-13 reads it
+  before it writes one (F-129).
+
+#### Corrected on 2026-12-29, before the adoption question
+
+The recheck read the adopted passages with the unit's words in place and
+found two faults and one rule the draft had missed.
+
+- AL-9a said "Removing the last row or the last column removes the
+  table", which can be read as the bottom row. It now says every row or
+  every column.
+- AL-9c did not know the workbook's own copies (F-129). Its version
+  sentence, its paragraph and `RC-FIX-135` now name them, and a value's
+  added apostrophe is not pasted.
+- Core 04 REQ-04-053 bounds each clipboard representation a page reads
+  to 8 MiB, checked before the markup is parsed. It binds AL-9c as it
+  stands, so the unit repeats nothing.
 
 #### Checks made, each run before its line was written
 
@@ -8412,7 +8465,7 @@ Proposed:
 | Workstream | Gap | Depends on | Status |
 | --- | --- | --- | --- |
 | WS-0 Baseline and pins | All | None | DONE 2026-12-26 at `c113eaef6`; two rows left to WS-10 and WS-V (section 3.3, item 1) |
-| WS-S Specification units | G-3, G-5 to G-10, G-12 to G-14 | The decision each unit waits on | DOING: AL-2, AL-3, AL-4, AL-8 and AL-10 adopted and applied 2026-12-26 (section 7.1), AL-4a after them (section 7.9), and AL-11 on 2026-12-27 (section 7.10); AL-1, AL-5, AL-6 and AL-12 to AL-15 were adopted later, each in the parts its section names (sections 7.11 to 7.17); AL-7 was adopted and committed 2026-12-29 (section 7.18); AL-9 is drafted and not adopted (section 7.19) |
+| WS-S Specification units | G-3, G-5 to G-10, G-12 to G-14 | The decision each unit waits on | DOING: AL-2, AL-3, AL-4, AL-8 and AL-10 adopted and applied 2026-12-26 (section 7.1), AL-4a after them (section 7.9), and AL-11 on 2026-12-27 (section 7.10); AL-1, AL-5, AL-6 and AL-12 to AL-15 were adopted later, each in the parts its section names (sections 7.11 to 7.17); AL-7 was adopted and committed 2026-12-29 (section 7.18); AL-9 was adopted and committed the same day (section 7.19). No unit is left to draft |
 | WS-1 Diagram colors | G-1 | WS-0 | DONE 2026-12-26, commit `0fba5600a` on `rb-authoring-ws1-diagram-colors`, on `main` since the merge `0ce536b91`; its goldens were refreshed by WS-2 (K-18) |
 | WS-2 Ribbon icons | G-2 | WS-0 | DONE 2026-12-26, commit `eb6a79c08` on `rb-authoring-ws2-ribbon-icons` above WS-1's commit, on `main` since the merge `0ce536b91`; nine goldens refreshed |
 | WS-3 Symbols font | G-3 | WS-0, Q-3, Q-10, Q-11 and AL-1b, all met on 2026-12-27; AL-1a and AL-12, adopted 2026-12-27 | DONE 2026-12-27, on `main` since the fast-forward of that day: commit `6f2cee4e3` on `rb-authoring-ws3-symbols-font`, above `a95e59b84` (G-3, section 12) |
@@ -8425,7 +8478,7 @@ Proposed:
 | WS-10 Visual text editing | G-10 | WS-2, WS-4, WS-8; AL-7, adopted 2026-12-29 (section 7.18); Q-16, answered the same day (D-92) | DONE 2026-12-29 at `47a87c077` and `10a3f2e65`, on `main` since the merge of the same day (section 12) |
 | WS-11 Renderer PDF library | G-11 | WS-0, Q-6 | NOT PLANNED: Q-6 answered 2026-12-27, the renderer stays on `pdf-lib` 1.17.1 |
 | WS-12 Further diagram types | G-12 | WS-1, WS-5, AL-8 | DONE 2026-12-27, commit `ecfbc60d2` on `rb-authoring-ws12-diagram-types` above WS-5's commit, on `main` since the merge `0ce536b91` |
-| WS-13 Tables in slide text | G-13 | WS-8, WS-10; AL-9, drafted and not adopted; the tables package, not authorized (Q-17) | TODO (section 8.3, steps 7 and 8) |
+| WS-13 Tables in slide text | G-13 | WS-8, WS-10; AL-9, adopted 2026-12-29 (section 7.19); the tables package, authorized the same day (Q-17) | TODO (section 8.3, step 8) |
 | WS-14 Marked changes | G-14 | WS-0, WS-4, AL-10 | DONE 2026-12-27, on `main` since the merge `0ce536b91`: commit `bce2e1ee6` on `rb-authoring-ws14-marked-changes`, above `cd4625356` |
 | WS-15 Frame fonts by message | G-3 (Q-12) | WS-3 and AL-13, both met on 2026-12-27 | DONE 2026-12-27, on `main` since the merge `5efa0f2a4` of 2026-12-28: commit `f2e547249` on `rb-authoring-ws15-frame-fonts`, above `7ba097344` (G-3, section 12) |
 | WS-16 Static file validators | G-3 (Q-13) | AL-14, adopted 2026-12-28 in both parts (Core 01 REQ-01-722, Core 04 AC-703) | DONE 2026-12-28, on `main` since the merge `6a1bcda09`: commit `4cd3a1874` on `rb-authoring-ws16-static-file-answers`, above `6fbf2418a` (G-3, F-79 to F-83, D-63, D-64, section 12) |
@@ -8525,18 +8578,18 @@ disagree, the entry is right and this section is corrected.
 
 - Done and on `main`: WS-0 to WS-10, WS-12 and WS-14 to WS-20. WS-11 is
   not planned (Q-6).
-- Left: the adoption of one unit of WS-S (AL-9, drafted), WS-13 and
-  WS-V.
+- Left: WS-13 and WS-V.
 - When this section was written `main` stood at `3c93b9580`. Each of
   the 26 branches named `rb-authoring-*` is an ancestor of it, so no
   work has to be taken from a branch. `origin/main`, as last fetched,
   stood at `3b75c0d26`, 18 commits behind. This plan's thread pushed
   nothing.
-- Adopted text on `main`, with AL-7: Report Composition 2.13.0 and
-  Design 0.26.0. Core 04 carries no version.
+- Adopted text on `main`, with AL-9: Report Composition 2.14.0 and
+  Design 0.29.0. Core 04 carries no version.
 - Libraries the plan added: CodeMirror 6 for the diagram text field
   (WS-7), `diff` 9.0.0 (WS-14) and six packages of ProseMirror for slide
-  text (WS-10, D-92, D-96). Not authorized: `prosemirror-tables`.
+  text (WS-10, D-92, D-96). Authorized for WS-13 and not added yet:
+  `prosemirror-tables` 1.8.5 (D-101).
   Decided against: Shiki (Q-15) and `@cantoo/pdf-lib` (Q-6).
 - The thread that wrote this worked in the worktree
   `.claude/worktrees/rb-authoring-ws0`. A thread that takes over makes
@@ -8558,12 +8611,12 @@ disagree, the entry is right and this section is corrected.
 | 3 | Done 2026-12-29: Q-16, ProseMirror is authorized as a dependency of the web client (D-92). | Nothing | Given on 2026-12-29 |
 | 4 | Done 2026-12-29: WS-S: AL-7 is adopted in all three parts, and its text is committed on `main` with this tracker (section 7.18). | Nothing | Given on 2026-12-29 |
 | 5 | Done 2026-12-29: WS-10, visual text editing (G-10), is built and merged into `main`. | Nothing | Given on 2026-12-29 |
-| 6 | Done 2026-12-29: WS-S: AL-9, the table (G-13), is drafted in section 7.19 and not adopted. | Nothing | Given on 2026-12-29 |
-| 7 | Authorize `prosemirror-tables` (Q-17), and adopt AL-9 in the parts the maintainer names. | Step 6 | Both answers |
+| 6 | Done 2026-12-29: WS-S: AL-9, the table (G-13), is drafted in section 7.19. | Nothing | Given on 2026-12-29 |
+| 7 | Done 2026-12-29: `prosemirror-tables` is authorized (Q-17) and AL-9 is adopted in all three parts. Its text is committed on `main` with this tracker (section 7.19). | Nothing | Given on 2026-12-29 |
 | 8 | WS-13, tables in slide text (G-13). | Steps 5 and 7 | To start, to commit and to merge |
 | 9 | WS-V, closing validation. | Step 8, or the maintainer's word that the plan ends sooner | To run `make check`; whether `make release-check` runs |
 
-Steps 7 and 8 are the last in the order the maintainer
+Step 8 is the last in the order the maintainer
 chose (Q-4, D-79), and the plan can end before them.
 
 #### Step 1, this tracker
@@ -8685,13 +8738,15 @@ this step was to settle, and where it is settled:
 
 `prosemirror-tables` 1.8.5, MIT, added 27,449 bytes raw and 8,310
 gzipped to the editor in WS-0 (item 14). Its authorization is a new
-question, Q-17; the registry's version is read again when it is asked.
+question, Q-17, which was answered on 2026-12-29: authorized at 1.8.5,
+the registry's newest version that day (D-101).
 G-13 holds WS-13's remediation, areas and "Passes when". It follows
 WS-10 in every order, since the editor edits the table. F-126 and F-127
 hold what the build needs to know about the package and the clipboard.
-Before AL-9 is applied, its quotes are checked again against `main` and
-the main checkout's copies, and someone copies a range out of a real
-spreadsheet if AL-9c is adopted (K-76).
+F-129 names the workbook's inert reader, which WS-13 reads before it
+writes one, and the apostrophe it takes off a copied value. Before its
+merge someone copies a range out of a real spreadsheet (K-76), and tries
+Alt+F10 on a desktop (K-77).
 
 #### Step 9, WS-V
 
@@ -8791,9 +8846,8 @@ told of the move.
 
 #### Numbers
 
-Last used: F-128, D-100, K-76, Q-17, AL-15 for a unit and WS-20.
-`RC-FIX-132` is the last scenario number in the specification, taken by
-AL-7; the draft of AL-9 holds `RC-FIX-133` to `RC-FIX-135`.
+Last used: F-129, D-101, K-77, Q-17, AL-15 for a unit and WS-20.
+`RC-FIX-135` is the last scenario number, taken by AL-9.
 
 ## 9. Execution rules
 
@@ -8851,7 +8905,7 @@ AL-7; the draft of AL-9 holds `RC-FIX-133` to `RC-FIX-135`.
 | K-10. A Mermaid upgrade renames a chart chunk. | The frame build fails. | The build already fails closed on a missing chunk name, and since WS-5 on a missing grammar name. |
 | K-11. The fork reads or writes a PDF differently. | The server's reader refuses an export, a pinned digest moves, or an added option weakens a check. | Closed 2026-12-27: Q-6 declined the move. WS-0 item 11 found one byte of difference, the server's reader admitting the fork's output, and no pinned digest. G-11's criteria hold the options and the server's admission. |
 | K-12. The Sankey draws only with gradients. | It needs an SVG allowance or is left out. | WS-0 item 12 found three link colors that draw without one; the profile sets one. |
-| K-13. The table is adopted after the tree. | The document contract changes twice. | Happened. AL-5 was adopted on 2026-12-28 without AL-9, and the maintainer chose the order code, editor, tables (Q-4, D-79). The deck document changed with the tree (AL-5) and with a code block's language (AL-6), and changes again with the table. Those two were cutovers without a conversion, because no deck exists outside tests (Q-2). The table as drafted is none: it refuses no stored deck (D-100). Open until AL-9 is adopted. |
+| K-13. The table is adopted after the tree. | The document contract changes twice. | Happened. AL-5 was adopted on 2026-12-28 without AL-9, and the maintainer chose the order code, editor, tables (Q-4, D-79). The deck document changed with the tree (AL-5) and with a code block's language (AL-6), and changes again with the table. Those two were cutovers without a conversion, because no deck exists outside tests (Q-2). The table as drafted is none: it refuses no stored deck (D-100). AL-9 was adopted on 2026-12-29. Closed. |
 | K-14. A notice tool does not fit the build. | The plugin fails under Rolldown, a tool needs the network, or the plugin's eight dependencies are more than the build should take for one file. | WS-0 item 13: `go-licenses` meets D-14's rule once pinned. The plugin cannot for the diagram frame (F-17), so a script serves the browser half. |
 | K-15. The builder's chunk triples. | The three libraries are 258 KB gzipped beside a 121 KB chunk, so the builder opens more slowly for every deck. | Settled for WS-7 (D-31): the diagram text field and its library are a chunk of their own that loads beside the builder's, and the builder's own load grew by 1,958 bytes gzipped (G-7's sizes). Still recommended for the other two: the visual editor loads when a text block is first edited and the highlighter when a deck first draws a code block with a language. WS-9 needed no library (D-81). WS-10 loads its editor beside the builder instead (D-97), and section 12 has the sizes. |
 | K-16. The release license report names no npm package (F-16). | G-4 has nothing to compare the browser half with, and a release reviewer reads an inventory without any npm package. | WS-4 compares with the lockfile and each package's own license field. The producer's repair is harness work outside this plan and waits on the maintainer. |
@@ -8914,7 +8968,8 @@ AL-7; the draft of AL-9 holds `RC-FIX-133` to `RC-FIX-135`.
 | K-73. AL-7b's sentence on 1 CSS px is adopted before an editor has been drawn. | A Design requirement that WS-10 cannot meet for one form, and a second unit to change it. | Closed 2026-12-29: a prototype in scratch space drew the cases, and the sentence was redrafted for the one kind that fails (F-116, D-90). |
 | K-74. The typed forms end for everyone when WS-10 is built. | An analyst who types `- ` or `**` gets those characters. The builder's tests that type a form, and the analyst guide's section on typed forms, describe a product that is gone. | WS-10 changes the tests and the guide in its own commit, and the guide says how each form is made. From the adoption of AL-7a until WS-10, `main`'s product keeps the text field and is behind Composition by that unit. WS-10 is built with both. Closed 2026-12-29, when WS-10 merged (section 12). |
 | K-75. The editor was tried in one browser and without a real input method. | An analyst who writes with an input method or a dead key gets characters in the wrong place beside a badge, or loses some, and no row shows it. The prototype sent composed text through Chromium's debugging interface (F-118). | WS-10 keeps the ten places of F-118 as cases of a browser row, and someone types into them once with a real input method before it is merged. WS-10's browser row holds the ten places and more, driven through the debugging interface (F-120). Making a page for the try found three more places and repaired them (F-124). The maintainer typed with an input method into the repaired editor on that page on 2026-12-29 and said it worked; which method, which browser and which of the page's places were not said. Closed 2026-12-29 for the merge of WS-10. Another browser than Chromium has not been tried by this plan's thread. |
-| K-76. No real spreadsheet's copy was read for AL-9c (F-127). | A range from Excel, Google Sheets or LibreOffice arrives in a form the rule does not take, and pastes as lines of text, or its text gains spaces from the markup's source lines. | Before AL-9c is applied or at the latest in WS-13, someone copies a range out of each spreadsheet the analysts use, and the copies' markup and plain text become cases of the builder's test. Open. |
+| K-76. No real spreadsheet's copy was read for AL-9c (F-127). | A range from Excel, Google Sheets or LibreOffice arrives in a form the rule does not take, and pastes as lines of text, or its text gains spaces from the markup's source lines. | AL-9c was adopted without one. In WS-13, before its merge, someone copies a range out of each spreadsheet the analysts use, and the copies' markup and plain text become cases of the builder's test. Open. |
+| K-77. Alt+F10 was not tried on a desktop. | A window manager or another program takes the key, and an analyst in a table has no key to the text tools but Escape or the way out through the first cell. | WS-13 tries it on the analysts' desktops with its real-input try, and the ribbon's tools stay in reach of the pointer. Open. |
 
 ## 11. Considered and not planned
 
@@ -11543,3 +11598,47 @@ lockfile holds 1.18.0.
   WS-13 takes its baseline from them.
   Next: step 7 of section 8.3, the answers on AL-9 and Q-17.
   Checked with `make lint-markdown`.
+- **2026-12-29, Q-17 answered and AL-9 adopted (step 7).** At the
+  maintainer's word ("Do step 7, then stop: Authorize prosemirror-tables
+  (Q-17) and adopt AL-9 in the parts you name"), asked together after the
+  recheck. The answers: "Authorize it (Recommended)", "All three,
+  corrected (Recommended)" and "Tab between cells (Recommended)" (D-101).
+  The recheck read the adopted passages with the unit's words in place. It
+  corrected one sentence of AL-9a that could be read two ways, and it found
+  that AL-9c did not know the workbook's own copies: they carry an
+  apostrophe before a value that starts with a formula character, and a
+  slide keeps it today, from one copied cell too (F-129). Section 7.19
+  names both corrections, and the question showed them.
+  Applied in the main checkout, on `main` at `59725ca7f`, uncommitted:
+  Report Composition 2.14.0, Design 0.29.0, one clause and one sentence of
+  Core 04, and the Appendix J record with its ledger row and two entries on
+  the rows of AL-5 and AL-7. A script took the words from section 7.19 and
+  a word-by-word comparison shows no other change.
+  Another session had written its unit SC-1 into three of the same files
+  and into Core 01 minutes before. AL-9 was built over those copies, so
+  both stand there uncommitted. SC-1 orders the steps of the Core's string
+  contracts and does not reach deck text.
+  `make lint-markdown` there: 1649 requirements, 717 criteria and 11718
+  pairs before and after the unit, no finding, no file written.
+  Not done: nothing is built, `prosemirror-tables` is not in the lockfile,
+  and the product does not meet the adopted text until WS-13.
+  Not verified: a copy from a real spreadsheet (K-76) and Alt+F10 on a
+  desktop (K-77).
+  New here: F-129, D-101, K-77. K-13 is closed.
+  Next: the commit of AL-9's text on `main`, this unit's lines only, with
+  this tracker; then WS-13.
+  Checked with `make lint-markdown`.
+- **2026-12-29, AL-9 committed on `main`.** At the maintainer's word ("Do
+  step 7, then stop: Commit the adopted AL-9 text on main (this unit's
+  lines only) with the tracker"). Five files in one commit on `357127ae1`,
+  another session's commit that touches none of them: Report Composition,
+  Design, Core 04, Appendix J and this tracker.
+  The four specification files were built again from the committed text
+  and the same words. What stays pending in Core 04 and Appendix J in the
+  main checkout is SC-1's lines, the same as before AL-9 was applied
+  there. No working file of that session was written.
+  The committed tree was linted in the worktree with `make lint-markdown`:
+  1649 requirements, 716 criteria and 11716 pairs, no finding. The counts
+  in the Appendix J record are one criterion and two pairs higher, because
+  they were read beside SC-1's text, as the record says.
+  Next: step 8, WS-13, at the maintainer's word.

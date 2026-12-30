@@ -1483,9 +1483,11 @@ title, slide titles, text blocks, speaker notes, and the words of images,
 badges and marks, HTML, Vue expressions and Slidev components MUST be shown as
 the characters typed and never interpreted. Report Composition NLSpec 2.0.0 §8
 defines the content a text block stores, whose text members hold characters
-only, and has the builder store what is typed or pasted into one as
-characters and read no form from them; a web address in deck text is shown as
-text, not as a link.
+only, and has the builder store what is typed or pasted into one as characters
+and read no form from them. From the markup of cells copied outside the builder
+it takes each cell's place and characters and nothing else, and it MUST read
+that markup without running a script, making a request or putting an element of
+it on a page. A web address in deck text is shown as text, not as a link.
 
 In a diagram label, HTML tags and Vue expressions MUST be drawn as the
 characters typed and never interpreted, as in text blocks; Mermaid's `<br>`
@@ -3659,9 +3661,9 @@ guarantees.
   - Claim: `snapshot_reporting`
 - **AC-680**: With `snapshot_reporting` claimed, a deck whose title, slide
   titles, text blocks, speaker notes, image `alt`, `caption` and `badge`, the
-  text of badges, swatches and strip segments, and the labels of marks on
-  diagrams and images each hold `<script>`, `<img src=x onerror=...>`, a
-  `javascript:` address, a Vue `{{ }}` expression and a Slidev component tag
+  text of badges, swatches, strip segments and table cells, and the labels of
+  marks on diagrams and images each hold `<script>`, `<img src=x onerror=...>`,
+  a `javascript:` address, a Vue `{{ }}` expression and a Slidev component tag
   shows each as the characters typed in the builder's live view, in
   presentation, and in an exported PDF; no script runs, no expression is
   evaluated, no component mounts, no request is made to an address taken from
