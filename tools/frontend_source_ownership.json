@@ -256,6 +256,7 @@
         "apps/web/src/networkFlow/graphDrawing/graphDrawingMarks.node.test.ts",
         "apps/web/src/networkFlow/graphDrawing/graphDrawingModel.node.test.ts",
         "apps/web/src/networkFlow/graphDrawing/graphDrawingModel.ts",
+        "apps/web/src/networkFlow/graphDrawing/graphDrawingPointer.ts",
         "apps/web/src/networkFlow/graphDrawing/graphDrawingScale.ts",
         "apps/web/src/networkFlow/graphDrawing/graphDrawingSession.ts",
         "apps/web/src/networkFlow/graphDrawing/graphDrawingStyles.ts",

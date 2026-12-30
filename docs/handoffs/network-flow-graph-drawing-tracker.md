@@ -99,7 +99,8 @@ Design units that WS-8 to WS-10 build are adopted.
 Adopted on 2026-12-29: units GD-6, GD-7 and GD-8, as Design 0.28.0 with
 `D-AC-118` to `D-AC-120`, on the maintainer's "Adopt GD-6, GD-7 and GD-8
 into Design" (sections 7.6 to 7.8). GD-6 was corrected first, by their
-answer. Nothing of the three is built.
+answer. GD-6 is built by WS-8 and landed (section 8.13). GD-7 and GD-8
+are not built.
 
 Open:
 
@@ -111,8 +112,10 @@ Open:
 - One case in which WS-2's build and Design differ, found at the recheck
   for GD-4: a label that is always drawn may cover the selected vertex's
   ring (section 8.6, "Readings of Design that are this plan's own").
-- The builds of GD-6, GD-7 and GD-8: WS-8, WS-9 and WS-10. Until they
-  land, the product does not meet these three units of Design.
+- The builds of GD-7 and GD-8: WS-9 and WS-10. Until they land, the
+  product does not meet these two units of Design.
+- G-21, which WS-8 found: a line's arrowhead answers up to 3 CSS px
+  further out than Design's 4.
 - G-20, which WS-13 found: the limit a refused graph names can differ
   from the one the Network Flow NLSpec orders first.
 - WS-4's six readings of the adopted text (section 8.7), any of which
@@ -655,7 +658,7 @@ took in on 2026-12-29 (Q-16, form A).**
 
 **G-14. Which mark answers a press (found by WS-2 and WS-5, sections 8.6
 and 8.8). Q-15 is answered (form D). Design states it since GD-6
-(section 7.6). Not built.**
+(section 7.6). DONE by WS-8 (section 8.13).**
 
 - Remediation: by Q-15's answer. The vertex whose drawn shape holds the
   point answers, the topmost first; then the vertex whose drawn edge is
@@ -809,7 +812,8 @@ Needs no decision. Not built.**
 - Area: `GraphDrawingSurface.tsx` and `graphDrawingEmphasis.ts`,
   measured by `module.networkflow.measurement.graph_drawing_caps`.
 - Rationale: at the caps, in software, a selection takes 1.2 s for its
-  five pictures.
+  five pictures. WS-7's build drew five or six, and WS-8's draws three or
+  four in 1.0 to 1.1 s (section 8.13).
 - Long-term benefit: a selection answers sooner at every size.
 - Compatibility and migration: none.
 - Risk if left: the cost stands; how large it is in an accelerated
@@ -843,6 +847,26 @@ maintainer's word. Not built.**
   its vertices in every order of its rows, and one past both digit
   limits for the byte sum of its first such edge; and a mutation that
   judges edges first fails.
+
+**G-21. A line's arrowhead answers too far out (found by WS-8, section
+8.13). Not built.**
+
+- Remediation: hold the line the library finds to its drawn shape, the
+  arrowhead's triangle included, before it answers; or have the library
+  corrected upstream and take the release.
+- Area: under `apps/web/src/networkFlow/graphDrawing/`.
+- Rationale: Design §13.1 ends a mark's hit area 4 CSS px beyond its
+  drawn edge. The library widens the picked area about an arrowhead as a
+  rectangle and not along the triangle. On a line 6 CSS px wide the head
+  answered at 10, 13 and 16 px from the axis where its edge plus 4 px
+  lies at about 7.5, 10 and 13. The body of the line is right.
+- Long-term benefit: empty ground beside an arrowhead selects nothing.
+- Compatibility and migration: none.
+- Risk if left: small. It reaches 3 px, only beside a head, and never
+  over a vertex, which answers first.
+- Passes when: a press 5 CSS px or more outside a thick line's arrowhead
+  selects nothing, on both sides and at three places along the head, and
+  the library's answer taken unheld fails it.
 
 ## 6. Decisions for the maintainer
 
@@ -2146,7 +2170,7 @@ three units what section 7.5 describes for GD-5.
 | WS-6 Example row references | G-11 | None | DONE: built and landed 2026-12-28 as `d2a394a3c` (section 8.5) |
 | WS-7 Room for the Graph view | G-12 | Q-10, Q-13 and the adoption of a Design unit | DONE: built and landed 2026-12-29 as `90e312b81` (section 8.9), under GD-5, adopted 2026-12-28 (section 7.5) |
 | WS-V Closing validation | All | Every workstream above | DONE 2026-12-29 on `90e312b81` (section 8.10) |
-| WS-8 Which mark answers a press | G-14 | None; GD-6 is adopted and Q-15 is answered (form D) | TODO (section 8.11) |
+| WS-8 Which mark answers a press | G-14 | None; GD-6 is adopted and Q-15 is answered (form D) | DONE: built and landed 2026-12-29 (section 8.13) |
 | WS-9 A label at the edge and at the ring | G-15 | None; GD-7 is adopted and Q-12 is answered (form A); after WS-8 | TODO (section 8.11) |
 | WS-10 Selection in the saved result viewer | G-16 | None; GD-8 is adopted and Q-14 is answered (form A) | TODO (section 8.11) |
 | WS-11 Rows that come and go above a saved result | G-17 | Q-18; after WS-10 | TODO (section 8.11) |
@@ -4773,7 +4797,8 @@ raised, and the proofs no run reached.
   `apps/web/e2e/support/extensions/network_flow_activity/drawing.ts`;
   section 8.6 says how, and which five faults that reading had.
 - The rows of owner `module.networkflow` that prove the drawing are the
-  `browser_stateful` rows `graph_drawing_faint_lines`,
+  `browser_stateful` rows `graph_drawing_answer` (since WS-8),
+  `graph_drawing_faint_lines`,
   `graph_drawing_layout_worker`, `graph_drawing_marks`,
   `graph_drawing_no_context`, `graph_drawing_positions`,
   `graph_drawing_saved`, `graph_drawing_selection`,
@@ -4835,7 +4860,8 @@ workstreams. One that is overturned becomes one.
 **The workstreams.** Each exit is the "Passes when" of its gap in
 section 5, the new rows proven by mutation, and this tracker updated.
 
-- **WS-8. Which mark answers a press (G-14).** GD-6 is adopted. The
+- **WS-8. Which mark answers a press (G-14).** Built, section 8.13; what
+  follows is what it started from. GD-6 is adopted. The
   library's picking image cannot give the order GD-6 states, since a
   vertex's margin is painted over the vertex before it (Q-15), so the
   surface decides from the vertices' positions and drawn sizes. It is
@@ -4928,9 +4954,10 @@ served page, then WS-15, and WS-V2 last.
   reading pixels and the picking image, and five faults in that reading
   cost more time than the product changes they tested (section 8.6).
   Prove a drawing row with ten repeats before trusting it.
-- The picking image has cells of 2 CSS px, so a row holds a vertex's
-  hit area to about 1 CSS px and a line's to about 1.5, and no finer
-  (section 8.5).
+- Until WS-8 the picking image had cells of 2 CSS px, so a row held a
+  vertex's hit area to about 1 CSS px and a line's to about 1.5 (section
+  8.5). Since WS-8 a cell is a pixel, and one press 1 px inside or
+  outside the edge settles it (section 8.13).
 - A golden is refreshed only under the maintenance guide, and a visual
   difference alone does not authorize it.
 - The dead-code pass runs only in `make ci`. Run
@@ -5078,6 +5105,140 @@ selection row, which WS-8 is to split or give room.
 Not run: the other owners' browser rows that `ci` alone holds, which the
 change reaches only through the rebuilt server, and the visual rows,
 since no client file changed.
+
+### 8.13 WS-8 results
+
+Started 2026-12-29 after the host's restart, on the maintainer's "ok,
+restart" to the question "Start WS-8 once the host is back?". **Status:
+DONE on 2026-12-29.** Built in the worktree `nf-graph-ws1` on the main
+line's `43e8ca6f9`, replayed onto `59725ca7f`, and landed in the commit
+that adds this section, on the maintainer's word "Do step 1, then stop:
+Land WS-8 on main".
+
+**What changed.** The client only, under
+`apps/web/src/networkFlow/graphDrawing/`.
+
+- The drawing finds the vertex under a point itself, from the vertices'
+  places and drawn sizes: the circle that holds the point, the higher
+  layer first; else the nearest drawn edge within 4 CSS px; else none.
+  The rule is one function, `graphDrawingVertexAt` in the new
+  `graphDrawingPointer.ts`. The pointer and a press both go through it,
+  so the mark drawn as pointed at is the mark a press acts on.
+- The library is asked for lines only, and a line answers only where no
+  vertex does. Its picking image has the picture's own resolution, where
+  a cell was 2 CSS px, and gives a vertex no margin.
+- The library's own hover state is no longer read. It comes a frame or
+  two late and follows the painting order. The styles read a state of
+  the drawing's, `pointed`.
+- The mark under a still pointer is found again after every picture, so
+  zooming, fitting or a new bucket moves the emphasis with the marks.
+- A canvas whose box begins between two pixels of the screen is drawn on
+  the nearest whole one. Read on five offsets, the picture lay up to
+  0.45 CSS px from its box. The vertex rule corrects for it. The library
+  does not, so a line may answer up to half a pixel off.
+
+**A reading of Design that is this plan's own.** "The uppermost" of
+circles that overlap is the one in the higher layer: selected or pointed
+at, then at rest or joined, then muted. Within a layer circles are opaque
+and of one color, so the picture does not show which is above, and the
+later in the result's order is taken.
+
+**Tests.**
+
+| Test | What it holds |
+| --- | --- |
+| `graph_drawing_answer`, new browser row of `module.networkflow` | In a drawing zoomed out until its marks crowd, for each of four cases the vertex drawn as pointed at and the one the press selects are the one the rule gives: a circle inside a neighbor's hit area, both ways round for at least four pairs; the nearest edge of two; a vertex over a line; the selected vertex over another. Then a leaf that fitting brings under a still pointer is raised |
+| `graph_drawing_marks` of `web.networkflow`, one title more | The rule by itself: both painting orders, nearest edge and not nearest center, the reach in each direction, layers, the canvas offset, and that a muted vertex answers at its muted size |
+| `graph_drawing_selection`, changed | A vertex's and a line's reach, by single presses 1 to 1.7 px inside and outside the edge, where it scanned an area of cells |
+| `graph_drawing_saved`, repaired at the landing | As before. The view now moves away from the side the selected vertex is on, where it always moved down and right |
+| `graph_drawing_faint_lines`, changed | The vertex whose circle holds the pointer is the one raised and labelled, where any neighbor within reach passed |
+
+Mutations, on a scratch page that serves the real component without a
+server, with the new row's own code, three layouts each: the code
+before this change, the library's hover state, the nearest center, a
+line before a vertex, a reach of 2 px, no layers, a muted vertex at its
+full size, and no second look under a still pointer. Each fails, and the
+code as built passes the same three. No
+layers and the full size pass in some layouts; the unit test fails the
+first in every run. That the canvas offset is applied is held by no row,
+since the rows keep 1 px clear of every edge.
+
+Three mutations of the reach, on the selection row in the product: the
+line's halved, the line's half as wide again, and the vertex's at 6 px.
+Each fails at the press it should.
+
+**The rows' time.** The selection row took 36 to 46 s alone and now takes
+17 to 20. The faint-lines row went past its 60 s in two of a first ten
+repeats: six readings of a picture of 1,002 vertices took 3.3 s each. The
+reader now skips bare surface, and can be asked for the vertices about
+one point. Old and new reader gave the same answer in twelve comparisons
+over two drawings. The row takes 22 to 34 s, on a limit of 60.
+
+**Repeats.** The first ten gave 7 clean. Two were the faint-lines row's
+time. One was the new row's last check, which compares one color exactly:
+the leaf it asked for lay under the shadow the open contributor drawer
+casts on the drawing, raised as it should be and 10 steps darker. It now
+asks for the leaf farthest from the drawer. The second ten, run
+`ws8-stress2`: ten of ten for each of the three rows, with other
+sessions' runs on the host for part of the time.
+
+**The cost at the caps.** `graph_drawing_caps`, old and new code run in
+turn, two of each and one more of the new, region 648 px tall:
+
+| | Old | New |
+| --- | --- | --- |
+| Press to the finished drawing | 6.3 and 6.5 s | 6.7, 6.3 and 6.2 s |
+| One drag step | 319 and 364 ms | 398, 355 and 354 ms |
+| One wheel step | 1,249 and 1,265 ms | 1,154, 1,372 and 1,283 ms |
+| The page's own work in a drag frame, 95th percentile | 0.9 ms | 1.4 to 1.6 ms |
+| Pictures a selection draws | 6 | 3 or 4 |
+| Press to the selection drawn | 2,018 and 1,444 ms | 965, 1,141 and 1,147 ms |
+
+The search itself, on the scratch page over 5,000 vertices, took 0.2 ms
+at the median and 1.1 ms at the 95th percentile. The picking image at
+full resolution costs nothing that shows here. The first run of the new
+code was the slowest in parts this change does not touch, the layout
+worker among them.
+
+**Checks**, all on this tree: `make generate`; `make lint` for `types`,
+`frontend` and `frontend-boundary`; `make source-check CHECK=generated`;
+`make frontend-fallow-static`; `make test-slice OWNER=web.networkflow`;
+and by name the eleven browser rows that draw, the two Network Analysis
+visual rows, whose goldens are unchanged, and the measurement row. All
+pass.
+
+**Before landing.** The first replay, onto `2031fde1d`, found two faults
+that the checks above do not reach:
+
+- `graphDrawingPointer.ts` was missing from
+  `tools/frontend_source_ownership.json`. The policy test that says so is
+  a row of `web.application`, in the affected set of `check` alone.
+- `graph_drawing_saved` failed once. It zoomed in, moved the view down
+  and right, and asked for the statement that the selection is out of
+  view. In that run's layout the vertex lay in the lower right and was
+  still in view, as the last picture of the trace shows, so the product
+  was right. Any run could have met it since WS-4. Repaired, it passes
+  five of five (`ws8-land2-stress`).
+
+The main line then moved to `59725ca7f`. Its status strip change edits one
+line of `NetworkAnalysisWorkspace.tsx`, so everything ran again there
+(runs `ws8-land3-*`): `make generate`; `make lint` for `types`,
+`frontend` and `frontend-boundary`; `make source-check CHECK=generated`;
+`make frontend-fallow-static`; the eleven browser rows that draw; the two
+visual rows with their goldens unchanged. All pass. Of the affected set of
+`check`, 57 of 58 units passed. In the other, the server's bootstrap row
+`required_bootstrap_failures_on_the_real_process` waited out its 15 s for
+a process to exit, beside five other runs of this session and at 96 to 99
+percent processor pressure. Alone, on the same commit, it passes.
+
+Not run: `make check` as a whole, the rows that `ci` alone holds for other
+owners, and the measurement row on the new tip, since the main line's
+move does not touch the drawing.
+
+**Found and not built.** The arrowhead's hit area, G-21. And a part of
+G-19 is done by the way: a selection draws 3 or 4 pictures where it drew
+6. The likely cause, not tested, is that the library's late hover
+answers no longer ask for a picture.
 
 ## 9. Risks
 
@@ -5539,3 +5700,16 @@ since no client file changed.
   Committed the same day on the maintainer's word ("Do step 1, then
   stop: Commit the adopted Design text, its record and the tracker on
   main"), in the commit that adds this entry.
+- **2026-12-29. WS-8 built (section 8.13).** Started on the maintainer's
+  "ok, restart" to "Start WS-8 once the host is back?". The drawing finds
+  the vertex under the pointer itself, by GD-6's rule, and the library is
+  asked for lines only. New: the browser row `graph_drawing_answer`, and
+  G-21 in section 5. The selection and faint-lines rows have their room
+  on the time limit. Built in the worktree `nf-graph-ws1` on `43e8ca6f9`.
+  Check: section 8.13, and `make lint-markdown` passed in the worktree.
+- **2026-12-29. WS-8 landed (section 8.13).** On the maintainer's "Do step
+  1, then stop: Land WS-8 on main: one commit, replayed onto main's tip,
+  rechecked, fast-forwarded". Replayed twice, since the main line moved
+  during the first round of checks. That round found an unlisted source
+  file and a row that depended on the layout; both are repaired in the
+  same commit. Next: WS-9, which waits for its own word.

@@ -14,10 +14,11 @@ import {
   type DrawnMarks,
   type DrawnPoint,
   type DrawnVertex,
+  drawingMiddle,
   drawnMarks,
+  drawnRaisedAt,
   graphDrawingRegion,
   pointAtDrawing,
-  pointerSpot,
   pressDrawing,
   pressDrawingAt,
   restPointer,
@@ -257,25 +258,58 @@ async function endpointPositions(
   return positions;
 }
 
-/** The side of a cell of the library's picking image, in CSS px. */
-const pickingCell = 2;
+/** How far beyond its drawn edge a mark answers the pointer (Design §13.1). */
+const hitReach = 4;
+/** The whole pixels about a point that lie from `least` to `most` of it. */
+function pixelsAround(
+  { x, y }: DrawnPoint,
+  least: number,
+  most: number,
+): DrawnPoint[] {
+  const found: DrawnPoint[] = [];
+  for (let px = Math.floor(x - most); px <= x + most; px += 1)
+    for (let py = Math.floor(y - most); py <= y + most; py += 1) {
+      const far = Math.hypot(px - x, py - y);
+      if (far >= least && far <= most) found.push({ x: px, y: py });
+    }
+  return found;
+}
+/** How far a point lies from the segment between two others. */
+function fromSegment(point: DrawnPoint, a: DrawnPoint, b: DrawnPoint): number {
+  const along = Math.min(
+    1,
+    Math.max(
+      0,
+      ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) /
+        ((b.x - a.x) ** 2 + (b.y - a.y) ** 2),
+    ),
+  );
+  return Math.hypot(
+    point.x - a.x - along * (b.x - a.x),
+    point.y - a.y - along * (b.y - a.y),
+  );
+}
+/** Some of a list, taken evenly from all of it. */
+const evenly = <Item>(items: readonly Item[], count: number): Item[] =>
+  items.filter(
+    (_, index) =>
+      Math.floor((index * count) / items.length) !==
+      Math.floor(((index - 1) * count) / items.length),
+  );
 /**
- * The half-width of a band through a disc's centre, from the area of the
- * band that lies inside the disc.
+ * Presses the drawing and returns what the panel then names. Two frames: the
+ * panel has named the selection, and the library takes the next press as a
+ * press of its own.
  */
-function bandHalfWidth(area: number, radius: number): number {
-  let low = 0;
-  let high = radius;
-  for (let step = 0; step < 40; step += 1) {
-    const half = (low + high) / 2;
-    const inside =
-      2 *
-      (half * Math.sqrt(radius ** 2 - half ** 2) +
-        radius ** 2 * Math.asin(half / radius));
-    if (inside < area) low = half;
-    else high = half;
-  }
-  return (low + high) / 2;
+async function pressAndName(page: Page, point: DrawnPoint): Promise<string> {
+  await pressDrawingAt(page, point);
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  return await description(page);
 }
 const midpoint = (a: DrawnPoint, b: DrawnPoint) => ({
   x: (a.x + b.x) / 2,
@@ -480,74 +514,66 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
     page.getByRole("complementary", { name: "Graph contributors" }),
   ).toBeVisible();
 
-  // A mark's hit area reaches 4 CSS px beyond its drawn edge. The library
-  // answers a press from a picking image whose cells are 2 CSS px square, so
-  // no one press finds that edge to the pixel. Presses one cell apart ask
-  // every cell once, wherever the cells lie, and the share that answers for
-  // a mark gives its hit area.
+  // A mark's hit area reaches 4 CSS px beyond its drawn edge and no further.
+  // Each press is made with the first vertex selected and every other mark
+  // at rest, 1 to 1.7 px inside that reach or outside it: a mark's place is
+  // read to a quarter of a pixel, and the library, which finds the line, may
+  // take the pointer to be half of one from where the canvas is drawn.
   const end = at(positions, "10.0.0.4");
   const inner = at(positions, "10.0.0.3");
   const rest = at(positions, "10.0.0.1");
-  const pressAt = async (point: DrawnPoint) => {
-    await pressDrawingAt(page, point);
-    // Two frames: the panel has named the selection, and the library takes
-    // the next press as a press of its own.
-    await page.evaluate(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(done)),
-        ),
-    );
-    return await description(page);
-  };
-  /** The share of the cells within a radius of a point that answer for a mark. */
-  const answering = async (
-    centre: DrawnPoint,
-    radius: number,
+  const first = "vertex 10.0.0.1.";
+  expect(await pressAndName(page, rest)).toContain(first);
+  const answers = async (
+    points: readonly DrawnPoint[],
     mark: string,
+    answering: boolean,
   ) => {
-    let asked = 0;
-    let answered = 0;
-    for (let dx = -radius; dx <= radius; dx += pickingCell)
-      for (let dy = -radius; dy <= radius; dy += pickingCell) {
-        if (Math.hypot(dx, dy) > radius) continue;
-        asked += 1;
-        const named = await pressAt({ x: centre.x + dx, y: centre.y + dy });
-        if (named.includes(mark)) answered += 1;
-        // Each press is made with the first vertex selected and every other
-        // mark at rest.
-        if (!named.includes("vertex 10.0.0.1."))
-          expect(await pressAt(rest)).toContain("vertex 10.0.0.1.");
-      }
-    return answered / asked;
+    const asked = evenly(points, 8);
+    expect(asked.length).toBeGreaterThanOrEqual(6);
+    for (const point of asked) {
+      const named = await pressAndName(page, point);
+      const where = `${mark} at ${point.x}, ${point.y} from ${JSON.stringify({ inner, end })}`;
+      expect(named, where).toContain(answering ? mark : first);
+      if (answering)
+        expect(await pressAndName(page, rest), where).toContain(first);
+    }
   };
-  expect(await pressAt(rest)).toContain("vertex 10.0.0.1.");
-  // With the first vertex selected, the last is left out of the selection
-  // and is 6 px across, so its hit area is a disc of radius 3 + 4.
-  const around = 11;
-  const vertexArea =
-    (await answering(end, around, "vertex 10.0.0.4.")) * Math.PI * around ** 2;
-  const vertexReach = Math.sqrt(vertexArea / Math.PI) - 3;
-  // The line to it is left out too and is 1 px wide, so its hit area is a
-  // band of half-width 0.5 + 4.
-  expect(Math.hypot(end.x - inner.x, end.y - inner.y)).toBeGreaterThan(
-    4 * around,
+  // The last vertex is left out of the selection and is 6 px across. The
+  // line to it is left out too and is 1 px wide.
+  const line = (point: DrawnPoint) => fromSegment(point, inner, end);
+  const vertexEdge = 3 + hitReach;
+  await answers(
+    pixelsAround(end, vertexEdge - 1.7, vertexEdge - 1),
+    "vertex 10.0.0.4.",
+    true,
   );
-  const lineArea =
-    (await answering(
-      midpoint(inner, end),
-      around,
-      "edge 10.0.0.3 → 10.0.0.4",
-    )) *
-    Math.PI *
-    around ** 2;
-  const lineReach = bandHalfWidth(lineArea, around) - 0.5;
-  expect(vertexReach).toBeGreaterThan(3.4);
-  expect(vertexReach).toBeLessThan(5);
-  // A line that runs along the cells answers in whole rows of them, so its
-  // band is a cell wider or narrower by where the line falls.
-  expect(lineReach).toBeGreaterThan(3);
-  expect(lineReach).toBeLessThan(5.6);
+  // Outside the vertex's reach, on the side the line and its arrowhead do not
+  // come from.
+  const away = Math.hypot(end.x - inner.x, end.y - inner.y);
+  await answers(
+    pixelsAround(end, vertexEdge + 1, vertexEdge + 1.7).filter(
+      (point) => Math.hypot(point.x - inner.x, point.y - inner.y) > away,
+    ),
+    "vertex 10.0.0.4.",
+    false,
+  );
+  const lineEdge = 0.5 + hitReach;
+  const besideLine = pixelsAround(midpoint(inner, end), 0, 12);
+  await answers(
+    besideLine.filter(
+      (point) => line(point) >= lineEdge - 1.7 && line(point) <= lineEdge - 1,
+    ),
+    "edge 10.0.0.3 → 10.0.0.4",
+    true,
+  );
+  await answers(
+    besideLine.filter(
+      (point) => line(point) >= lineEdge + 1 && line(point) <= lineEdge + 1.7,
+    ),
+    "edge 10.0.0.3 → 10.0.0.4",
+    false,
+  );
   await pressVertex(page, at(positions, "10.0.0.1"));
   // Closing the drawer returns focus to the drawing's region.
   await page.getByTestId(networkAnalysisTestId("contributor-close")).click();
@@ -744,6 +770,214 @@ test("Network Analysis sizes a drawing's marks by their counts, points its lines
   }
 });
 
+test("Network Analysis answers the pointer and a press in a crowded drawing with the vertex that is seen, then with the nearest one, and with a line only where no vertex answers", async ({
+  page,
+}) => {
+  const { graph } = await openGraph(page, "GNDRAWHIT", star);
+  const region = graphDrawingRegion(page);
+  await expect(region).toBeVisible();
+  const sizes = sizesOf(graph);
+  const hub = "10.0.0.1";
+  const endpoints = [hub, ...starRows.map((_, at) => `10.0.0.${at + 2}`)];
+  const largestFirst = (marks: DrawnMarks) =>
+    [...marks.vertices].sort((a, b) => b.diameter - a.diameter);
+  // Every line runs to the hub, so with the hub selected every mark is joined
+  // to the selection and keeps its size, and a vertex is known by its size.
+  const [largest] = largestFirst(await settledMarks(page, 7));
+  if (!largest) throw new Error("No vertex is drawn");
+  await pressDrawing(page, largest);
+  await expect(
+    page.getByTestId(networkAnalysisTestId("contributor-drawer")),
+  ).toBeVisible();
+  await expect
+    .poll(async () => description(page))
+    .toContain(`Selected: vertex ${hub}. `);
+  const fitted = largestFirst(await settledMarks(page, 7));
+  const middle = await drawingMiddle(page);
+
+  let selected = hub;
+  let zoom = 1;
+  /** A vertex as Design §13.1 draws it under the selection and the zoom. */
+  const circles = () =>
+    endpoints.map((endpoint, index) => {
+      const mark = fitted[index];
+      if (!mark) throw new Error(`No vertex is drawn for ${endpoint}`);
+      const whole =
+        selected === hub || endpoint === selected || endpoint === hub;
+      return {
+        endpoint,
+        x: middle.x + (mark.x - middle.x) / zoom,
+        y: middle.y + (mark.y - middle.y) / zoom,
+        radius: (whole ? sizes.diameter(endpoint) : 6) / 2,
+      };
+    });
+  type Circle = ReturnType<typeof circles>[number];
+  /**
+   * What one point asks. Every distance that decides the answer clears its
+   * bound by more than the pixel a circle's place is known to.
+   */
+  type Question = {
+    readonly point: DrawnPoint;
+    readonly answer: string;
+    readonly kind: "seen" | "nearest" | "over a line" | "uppermost";
+    /** The vertex whose hit area also holds the point, or the line's leaf. */
+    readonly other: string;
+  };
+  const clear = 1.1;
+  const within = hitReach - clear;
+  const questions = (): Question[] => {
+    const drawn = circles();
+    const center = drawn[0];
+    if (!center) throw new Error("No hub is drawn");
+    const extent = drawn.flatMap(({ x, y, radius }) => [
+      { x: x - radius - hitReach, y: y - radius - hitReach },
+      { x: x + radius + hitReach, y: y + radius + hitReach },
+    ]);
+    const least = (axis: "x" | "y") =>
+      Math.floor(Math.min(...extent.map((point) => point[axis])));
+    const most = (axis: "x" | "y") =>
+      Math.ceil(Math.max(...extent.map((point) => point[axis])));
+    const asked: Question[] = [];
+    for (let x = least("x"); x <= most("x"); x += 1)
+      for (let y = least("y"); y <= most("y"); y += 1) {
+        const point = { x, y };
+        const beyond = drawn
+          .map((circle: Circle) => ({
+            endpoint: circle.endpoint,
+            by: Math.hypot(circle.x - x, circle.y - y) - circle.radius,
+          }))
+          .sort((a, b) => a.by - b.by);
+        const [first, second, third] = beyond;
+        if (!first || !second || !third) continue;
+        const ask = (kind: Question["kind"], answer: string, other: string) =>
+          asked.push({ point, kind, answer, other });
+        if (
+          first.by < -clear &&
+          second.by > clear &&
+          second.by < within &&
+          first.endpoint !== selected
+        )
+          ask("seen", first.endpoint, second.endpoint);
+        // The selected vertex lies over every other while none is pointed at.
+        if (
+          first.by < -clear &&
+          second.by < -clear &&
+          third.by > clear &&
+          [first.endpoint, second.endpoint].includes(selected)
+        )
+          ask(
+            "uppermost",
+            selected,
+            first.endpoint === selected ? second.endpoint : first.endpoint,
+          );
+        if (
+          first.by > clear &&
+          second.by < within &&
+          second.by - first.by > clear &&
+          first.endpoint !== selected
+        )
+          ask("nearest", first.endpoint, second.endpoint);
+        const lined = drawn.find(
+          (leaf) =>
+            leaf !== center &&
+            fromSegment(point, leaf, center) < sizes.width(leaf.endpoint, hub),
+        );
+        if (
+          first.by > clear &&
+          first.by < within &&
+          second.by > hitReach + clear &&
+          lined &&
+          first.endpoint !== selected
+        )
+          ask("over a line", first.endpoint, lined.endpoint);
+      }
+    return asked;
+  };
+
+  const settled = new Set<string>();
+  const counts = { seen: 0, nearest: 0, "over a line": 0, uppermost: 0 };
+  const wanted = { seen: 10, nearest: 5, "over a line": 4, uppermost: 2 };
+  const pair = (question: Question) =>
+    `${question.kind}: ${question.answer} beside ${question.other}`;
+  await region.focus();
+  for (let step = 1; step <= 9; step += 1) {
+    const before = await region.screenshot({ animations: "disabled" });
+    await page.keyboard.press("-");
+    zoom *= 1.5;
+    // The drawing has changed and come to rest at the zoom.
+    let shown = before;
+    await expect
+      .poll(async () => {
+        const previous = shown;
+        shown = await region.screenshot({ animations: "disabled" });
+        return !shown.equals(before) && shown.equals(previous);
+      })
+      .toBe(true);
+    // Where the hub is still clear of the others, it is where it belongs.
+    const [belongs] = circles();
+    const read = (await drawnMarks(page, [], 20)).vertices[0];
+    if (belongs && read)
+      expect(near(read, belongs, 1), JSON.stringify({ read, belongs })).toBe(
+        true,
+      );
+    for (let asked = 0; asked < 6; asked += 1) {
+      const open = questions().filter(
+        (question) =>
+          !settled.has(pair(question)) &&
+          counts[question.kind] < wanted[question.kind],
+      );
+      // The other way round of a pair already asked comes first: whichever of
+      // two vertices is painted later, one of the two orders has it as the
+      // neighbor.
+      const next =
+        open.find(({ kind, answer, other }) =>
+          settled.has(`${kind}: ${other} beside ${answer}`),
+        ) ?? open[Math.floor(open.length / 2)];
+      if (!next) break;
+      const said = `${pair(next)} at zoom ${step} with ${selected} selected, ${JSON.stringify(next.point)} in ${JSON.stringify(circles())}`;
+      // The marks move under a still pointer when the view zooms, and the
+      // vertex it then lies on is drawn over the others.
+      await restPointer(page);
+      await pointAtDrawing(page, next.point);
+      const center = circles().find(({ endpoint }) => endpoint === next.answer);
+      if (!center) throw new Error("No circle for the answer");
+      // The mark drawn as pointed at is the mark the press acts on.
+      await expect
+        .poll(async () => (await drawnRaisedAt(page, [center]))[0], {
+          message: said,
+        })
+        .toBe(true);
+      expect(await pressAndName(page, next.point), said).toContain(
+        `Selected: vertex ${next.answer}. `,
+      );
+      selected = next.answer;
+      settled.add(pair(next));
+      counts[next.kind] += 1;
+    }
+  }
+  const bothWays = [...settled].filter((asked) => {
+    const [, answer, other] = /^seen: (\S+) beside (\S+)$/u.exec(asked) ?? [];
+    return answer && settled.has(`seen: ${other} beside ${answer}`);
+  });
+  const tally = JSON.stringify({ counts, settled: [...settled] });
+  expect(bothWays.length, tally).toBeGreaterThanOrEqual(4);
+  expect(counts.nearest, tally).toBeGreaterThanOrEqual(3);
+  expect(counts["over a line"], tally).toBeGreaterThanOrEqual(2);
+  expect(counts.uppermost, tally).toBeGreaterThanOrEqual(1);
+
+  // The marks move under a still pointer too. Zoomed out, no mark lies where
+  // a leaf of the fitted drawing does; fitting brings the leaf there. The
+  // leftmost leaf is clear of the drawer's shadow.
+  const [leaf] = fitted
+    .filter((_, index) => ![hub, selected].includes(endpoints[index] ?? ""))
+    .sort((a, b) => a.x - b.x);
+  if (!leaf) throw new Error("No leaf is drawn");
+  await pointAtDrawing(page, leaf);
+  expect(await drawnRaisedAt(page, [leaf])).toEqual([false]);
+  await page.keyboard.press("0");
+  await expect.poll(async () => drawnRaisedAt(page, [leaf])).toEqual([true]);
+});
+
 /**
  * Two endpoints that each take one flow row from 500 others of their own,
  * and fifty rows from the first to the second: 1,001 lines, one more than a
@@ -808,42 +1042,35 @@ test("Network Analysis draws the lines of a drawing of more than 1,000 lines fai
   // A label hides no vertex as busy as its own. The leftmost vertex has
   // others of its own count to its right, where its label would lie, so no
   // text shows there at rest. The pointer on it is within reach of its
-  // closest neighbours too, and the library answers with one of them: that
-  // one is drawn raised, at its own size, with its label.
+  // closest neighbors too, and the vertex whose circle holds it answers: it
+  // is drawn raised, at its own size, with its label.
   const smallest = 3;
   const leastDiameter = 3 + 19 * Math.sqrt(1 / 550);
-  // How far from the pointer the center of the vertex that answers can be
-  // read: its drawn edge, its hit area beyond it, a cell of the picking
-  // image, and a pixel. The browser draws a canvas that lies at a fraction
-  // of a pixel on whole pixels, up to half of one from where the library
-  // takes the pointer to be, and a center is read to a quarter of one.
-  const reach = leastDiameter / 2 + 4 + pickingCell + 1;
   const [outer] = (await drawnMarks(page, [], smallest)).vertices.filter(
     (vertex) => vertex.paint === "resting",
   );
   if (!outer) throw new Error("No vertex is drawn");
   expect(Math.abs(outer.diameter - leastDiameter)).toBeLessThan(0.6);
-  const spot = pointerSpot(outer);
-  const beside = async () =>
-    (await drawnMarks(page, [], smallest)).vertices.filter((vertex) =>
-      near(vertex, spot, reach),
-    );
-  expect((await beside()).some((vertex) => vertex.labelled)).toBe(false);
+  // A center is read to a quarter of a pixel, and a neighbor's is no nearer
+  // than the two circles' width.
+  const pointedAt = async () =>
+    (
+      await drawnMarks(page, [], smallest, { ...outer, reach: 4 })
+    ).vertices.find((vertex) => near(vertex, outer, 1));
+  expect((await pointedAt())?.labelled).toBe(false);
   await pointAtDrawing(page, outer);
-  const underPointer = async () =>
-    (await beside()).find((vertex) => vertex.paint === "raised");
-  await expect.poll(async () => (await underPointer())?.labelled).toBe(true);
+  await expect.poll(async () => (await pointedAt())?.paint).toBe("raised");
+  await expect.poll(async () => (await pointedAt())?.labelled).toBe(true);
   expect(
-    Math.abs(((await underPointer())?.diameter ?? 0) - leastDiameter),
+    Math.abs(((await pointedAt())?.diameter ?? 0) - leastDiameter),
   ).toBeLessThan(0.6);
   await restPointer(page);
   await expect
-    .poll(async () =>
-      (await beside()).some(
-        (vertex) => vertex.paint === "raised" || vertex.labelled,
-      ),
-    )
-    .toBe(false);
+    .poll(async () => {
+      const vertex = await pointedAt();
+      return vertex?.paint === "resting" && !vertex.labelled;
+    })
+    .toBe(true);
 
   // Pointed at, the line is drawn raised at its whole strength and its own
   // width.
@@ -1264,15 +1491,17 @@ test("Network Analysis draws a saved graph's result, selects from its drawing an
 
   // A selection moved out of view is stated in the viewer's drawer. A
   // drawing shown again fits its marks, so its selection is in view again.
-  await pressVertex(page, at(positions, "10.0.0.1"));
+  // The view moves away from the side the vertex is on: a fixed direction
+  // leaves it in view in some layouts.
+  const chosenVertex = at(positions, "10.0.0.1");
+  const away =
+    chosenVertex.x < besideDrawer.width / 2 ? "ArrowRight" : "ArrowLeft";
+  await pressVertex(page, chosenVertex);
   const outside = drawer.getByText("Selected object is outside the view.");
   await expect(outside).toHaveCount(0);
   await region.focus();
   for (let press = 0; press < 3; press += 1) await page.keyboard.press("+");
-  for (let press = 0; press < 12; press += 1)
-    await page.keyboard.press("ArrowDown");
-  for (let press = 0; press < 12; press += 1)
-    await page.keyboard.press("ArrowRight");
+  for (let press = 0; press < 12; press += 1) await page.keyboard.press(away);
   await expect(outside).toBeVisible();
   await expect(
     drawer.getByRole("button", { name: "Center selected object" }),

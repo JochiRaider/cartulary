@@ -82,12 +82,18 @@ export async function drawnMarks(
    * label's strokes.
    */
   least = 5.2,
+  /**
+   * Reads only the vertices whose center lies within `reach` CSS px of a
+   * point. Finding a vertex takes most of the time a drawing of a thousand
+   * needs.
+   */
+  about: (DrawnPoint & { readonly reach: number }) | null = null,
 ): Promise<DrawnMarks> {
   const region = graphDrawingRegion(page);
   const image = await region.screenshot({ animations: "disabled" });
   const frame = await captureFrame(page);
   return await page.evaluate(
-    async ({ encoded, colors, cssWidth, segments, least }) => {
+    async ({ encoded, colors, cssWidth, segments, least, about }) => {
       const picture = new Image();
       picture.src = `data:image/png;base64,${encoded}`;
       await picture.decode();
@@ -144,6 +150,14 @@ export async function drawnMarks(
        * of the four at any strength worth counting does.
        */
       const share = (x: number, y: number, to: readonly number[]) => {
+        // Most of a drawing is bare surface, which holds no paint.
+        const at = 4 * (Math.floor(y) * width + Math.floor(x));
+        if (
+          data[at] === surface[0] &&
+          data[at + 1] === surface[1] &&
+          data[at + 2] === surface[2]
+        )
+          return 0;
         const { far, along, off } = against(x, y, to);
         if (off > 1.5 + 0.02 * far) return 0;
         return Math.min(1, Math.max(0, along));
@@ -507,6 +521,12 @@ export async function drawnMarks(
         for (let at = 0; at < width * height; at += 1)
           if (whole(at, to)) mask[at] = 1;
         for (const start of widest(mask)) {
+          if (
+            about !== null &&
+            Math.hypot(start.x / scale - about.x, start.y / scale - about.y) >
+              about.reach
+          )
+            continue;
           const disc = discAbout(start, paint);
           const diameter = (2 * disc.radius) / scale;
           if (!disc.round || diameter < least) continue;
@@ -653,6 +673,7 @@ export async function drawnMarks(
       encoded: image.toString("base64"),
       segments: [...segments],
       least,
+      about,
       colors: {
         vertex: cartularyDesignTokenVars["--ct-colors-ink-muted"],
         line: cartularyDesignTokenVars["--ct-colors-ink-subtle"],
@@ -663,6 +684,71 @@ export async function drawnMarks(
       cssWidth: frame.width,
     },
   );
+}
+
+/**
+ * Whether the drawing is painted in the color of a raised mark at each point
+ * read in a capture. A raised vertex lies over every label and every mark at
+ * rest, so its center is one such point however crowded the drawing is. The
+ * contributor drawer casts a shadow on the drawing beside it, so ask no point
+ * within 60 CSS px of an open drawer.
+ */
+export async function drawnRaisedAt(
+  page: Page,
+  points: readonly DrawnPoint[],
+): Promise<readonly boolean[]> {
+  const image = await graphDrawingRegion(page).screenshot({
+    animations: "disabled",
+  });
+  const frame = await captureFrame(page);
+  return await page.evaluate(
+    async ({ encoded, raised, cssWidth, points }) => {
+      const picture = new Image();
+      picture.src = `data:image/png;base64,${encoded}`;
+      await picture.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = picture.naturalWidth;
+      canvas.height = picture.naturalHeight;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("No 2D context to read the capture");
+      context.drawImage(picture, 0, 0);
+      const scale = picture.naturalWidth / cssWidth;
+      const color = [1, 3, 5].map((at) =>
+        Number.parseInt(raised.slice(at, at + 2), 16),
+      );
+      return points.map(({ x, y }) => {
+        const { data } = context.getImageData(
+          Math.floor(x * scale),
+          Math.floor(y * scale),
+          1,
+          1,
+        );
+        return color.every(
+          (channel, index) => Math.abs((data[index] ?? 0) - channel) <= 4,
+        );
+      });
+    },
+    {
+      encoded: image.toString("base64"),
+      raised: cartularyDesignTokenVars["--ct-colors-ink"],
+      cssWidth: frame.width,
+      points: [...points],
+    },
+  );
+}
+
+/**
+ * The point of a capture that zooming with the keys keeps in place: the
+ * middle of the region.
+ */
+export async function drawingMiddle(page: Page): Promise<DrawnPoint> {
+  const box = await graphDrawingRegion(page).boundingBox();
+  if (!box) throw new Error("The drawing's region has no box");
+  const frame = await captureFrame(page);
+  return {
+    x: box.x + box.width / 2 - frame.x,
+    y: box.y + box.height / 2 - frame.y,
+  };
 }
 
 /**

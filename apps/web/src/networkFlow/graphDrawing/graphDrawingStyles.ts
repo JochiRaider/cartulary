@@ -28,11 +28,14 @@ export type GraphDrawingLabelState = "none" | "placed" | "pointed";
 export const graphDrawingVertexState = {
   selected: false as boolean,
   joined: false as boolean,
+  /** Whether it is the mark under the pointer. */
+  pointed: false as boolean,
   label: "none" as GraphDrawingLabelState,
 };
 export const graphDrawingLineState = {
   selected: false as boolean,
   joined: false as boolean,
+  pointed: false as boolean,
 };
 /** Whether the drawing shows a selection, which mutes the marks not joined to it. */
 export const graphDrawingViewState = { selection: false as boolean };
@@ -60,6 +63,43 @@ export const graphDrawingLayers = [
 
 const selectedLineExtra = 2;
 const ringWidth = 2;
+
+/** What the drawing's selection and the pointer make of one mark. */
+type MarkState = Pick<
+  typeof graphDrawingLineState,
+  "selected" | "joined" | "pointed"
+>;
+/**
+ * Neither selected nor joined to the selection the drawing shows. The library's
+ * own hover state is not read anywhere: it does not follow Design's rule for
+ * which mark is under the pointer.
+ */
+const muted = (state: MarkState, selection: boolean) =>
+  selection && !state.selected && !state.joined;
+const raised = (state: MarkState) => state.selected || state.pointed;
+
+/**
+ * The diameter a vertex is drawn at, in CSS px, and the layer it lies in. The
+ * picture and the search for the vertex under the pointer both read it here.
+ * The mark under the pointer changes color and layer only, so that it does
+ * not move from under the pointer.
+ */
+export function graphDrawingVertexShown(
+  scale: GraphDrawingScale,
+  diameter: number,
+  state: MarkState,
+  selection: boolean,
+) {
+  const out = muted(state, selection);
+  return {
+    diameter: out ? scale.vertexLeast : diameter,
+    layer: raised(state)
+      ? ("topNodes" as const)
+      : out
+        ? ("mutedNodes" as const)
+        : ("nodes" as const),
+  };
+}
 
 /**
  * The library's sizes are not drawn sizes. It draws a line at half its size
@@ -98,25 +138,20 @@ export function graphDrawingStyles(
   const sizes = graphDrawingSizes(pixelRatio);
   const ink = token["--ct-colors-ink"];
   const surface = token["--ct-colors-surface-1"];
-  /** Neither selected nor joined to the selection the drawing shows. */
-  const muted = (
-    state: { readonly selected: boolean; readonly joined: boolean },
-    view: ViewState,
-  ) => view.selection && !state.selected && !state.joined;
-  const raised = (state: VertexState | LineState) =>
-    state.selected || state.isHovered;
   return {
     stage: { background: surface },
     nodes: {
       x: { attribute: "x" },
       y: { attribute: "y" },
-      // The mark under the pointer changes color only, so that it does not
-      // move from under the pointer.
       size: (
         mark: GraphDrawingVertexMark,
         state: VertexState,
         view: ViewState,
-      ) => sizes.vertex(muted(state, view) ? scale.vertexLeast : mark.diameter),
+      ) =>
+        sizes.vertex(
+          graphDrawingVertexShown(scale, mark.diameter, state, view.selection)
+            .diameter,
+        ),
       color: (
         _: GraphDrawingVertexMark,
         state: VertexState,
@@ -125,20 +160,17 @@ export function graphDrawingStyles(
         raised(state)
           ? ink
           : token[
-              muted(state, view)
+              muted(state, view.selection)
                 ? "--ct-colors-ink-tertiary"
                 : "--ct-colors-ink-muted"
             ],
       depth: (
-        _: GraphDrawingVertexMark,
+        mark: GraphDrawingVertexMark,
         state: VertexState,
         view: ViewState,
       ) =>
-        raised(state)
-          ? ("topNodes" as const)
-          : muted(state, view)
-            ? ("mutedNodes" as const)
-            : ("nodes" as const),
+        graphDrawingVertexShown(scale, mark.diameter, state, view.selection)
+          .layer,
       label: { attribute: "label" },
       labelVisibility: (_: GraphDrawingVertexMark, state: VertexState) =>
         state.label === "none" ? ("hidden" as const) : ("visible" as const),
@@ -167,7 +199,7 @@ export function graphDrawingStyles(
     edges: {
       size: (mark: GraphDrawingLineMark, state: LineState, view: ViewState) =>
         sizes.line(
-          muted(state, view)
+          muted(state, view.selection)
             ? scale.lineLeast
             : mark.width + (state.selected ? selectedLineExtra : 0),
         ),
@@ -175,7 +207,7 @@ export function graphDrawingStyles(
         raised(state)
           ? ink
           : token[
-              muted(state, view)
+              muted(state, view.selection)
                 ? "--ct-colors-ink-tertiary"
                 : "--ct-colors-ink-subtle"
             ],
@@ -193,7 +225,7 @@ export function graphDrawingStyles(
       depth: (_: GraphDrawingLineMark, state: LineState, view: ViewState) =>
         raised(state)
           ? ("topEdges" as const)
-          : muted(state, view)
+          : muted(state, view.selection)
             ? ("mutedEdges" as const)
             : ("edges" as const),
     },

@@ -22,6 +22,11 @@ import {
 } from "./graphDrawingLabels";
 import { graphDrawingModel } from "./graphDrawingModel";
 import {
+  type GraphDrawingCircle,
+  graphDrawingCanvasOffset,
+  graphDrawingVertexAt,
+} from "./graphDrawingPointer";
+import {
   graphDrawingDiameter,
   graphDrawingScale,
   graphDrawingWidth,
@@ -30,6 +35,7 @@ import {
   graphDrawingLayers,
   graphDrawingLineState,
   graphDrawingStyles,
+  graphDrawingVertexShown,
   graphDrawingVertexState,
   graphDrawingViewState,
 } from "./graphDrawingStyles";
@@ -237,6 +243,81 @@ describe("Graph drawing marks", () => {
     });
   });
 
+  it("gives the pointer to the vertex whose circle holds it, the uppermost first, then to the one whose drawn edge is nearest within its hit area", () => {
+    const circle = (
+      key: string,
+      x: number,
+      radius: number,
+      layer = 1,
+    ): GraphDrawingCircle => ({ key, x, y: 0, radius, layer });
+    const under = (circles: readonly GraphDrawingCircle[], x: number, y = 0) =>
+      graphDrawingVertexAt(circles, { x, y });
+    // `small` stands 3 px clear of `large`, so the margin of each covers a
+    // part of the other's circle. The circle that holds the pointer answers,
+    // in whichever order the two are painted.
+    const large = circle("large", 0, 10);
+    const small = circle("small", 16, 3);
+    for (const both of [
+      [large, small],
+      [small, large],
+    ]) {
+      expect(under(both, 9.9)).toBe("large");
+      expect(under(both, 13.1)).toBe("small");
+      // Between them the nearer edge answers, not the nearer center: at 11.4
+      // the center of `small` is the nearer.
+      expect(under(both, 11.4)).toBe("large");
+      expect(under(both, 11.6)).toBe("small");
+      // A hit area ends 4 px beyond the drawn edge, in every direction.
+      expect(under(both, -14)).toBe("large");
+      expect(under(both, -14.01)).toBeNull();
+      expect(under(both, 0, 14)).toBe("large");
+      expect(under(both, 0, 14.01)).toBeNull();
+      expect(under(both, 23)).toBe("small");
+      expect(under(both, 23.01)).toBeNull();
+    }
+
+    // Of circles that overlap, the uppermost: the higher layer, whatever the
+    // order, and within a layer the one painted later.
+    const near = circle("near", 6, 5);
+    expect(under([large, near], 4)).toBe("near");
+    expect(under([near, large], 4)).toBe("large");
+    const top = circle("top", 6, 5, 2);
+    expect(under([large, top], 4)).toBe("top");
+    expect(under([top, large], 4)).toBe("top");
+    // A higher layer does not answer from its margin where a circle does.
+    expect(under([large, top], 0.5)).toBe("large");
+    expect(under([], 0)).toBeNull();
+
+    // A canvas whose box begins between two pixels of the screen is drawn on
+    // the nearest, and the pointer is read from there.
+    expect(graphDrawingCanvasOffset(200, 1)).toBe(0);
+    expect(graphDrawingCanvasOffset(200.4375, 1)).toBe(0.4375);
+    expect(graphDrawingCanvasOffset(200.75, 1)).toBe(-0.25);
+    expect(graphDrawingCanvasOffset(200.75, 2)).toBe(-0.25);
+    expect(graphDrawingCanvasOffset(200.5, 2)).toBe(0);
+
+    // The circle is the one drawn: a vertex a selection mutes is drawn at the
+    // least diameter, beneath the others, and answers at that size.
+    const scale = graphDrawingScale(index(3, 7));
+    const state = { selected: false, joined: false, pointed: false };
+    expect(graphDrawingVertexShown(scale, 20, state, false)).toEqual({
+      diameter: 20,
+      layer: "nodes",
+    });
+    expect(graphDrawingVertexShown(scale, 20, state, true)).toEqual({
+      diameter: 6,
+      layer: "mutedNodes",
+    });
+    expect(
+      graphDrawingVertexShown(scale, 20, { ...state, joined: true }, true),
+    ).toEqual({ diameter: 20, layer: "nodes" });
+    for (const raised of ["selected", "pointed"] as const)
+      expect(
+        graphDrawingVertexShown(scale, 20, { ...state, [raised]: true }, true)
+          .layer,
+      ).toBe("topNodes");
+  });
+
   it("offers labels in descending flow count and draws each only where it covers no label already drawn and no vertex of at least its own flow count", () => {
     const whole = index(4, 4);
     const counts = [3, 9, 3, 1];
@@ -412,13 +493,13 @@ describe("Graph drawing marks", () => {
       for (const scale of [few, many])
         for (const selected of flags)
           for (const joined of flags)
-            for (const isHovered of flags)
+            for (const pointed of flags)
               for (const selection of flags) {
                 for (const label of ["none", "placed", "pointed"] as const)
                   check(
                     vertex(
                       scale,
-                      { selected, joined, isHovered, label },
+                      { selected, joined, pointed, label },
                       selection,
                     ),
                   );
@@ -426,7 +507,7 @@ describe("Graph drawing marks", () => {
                   check(
                     line(
                       scale,
-                      { selected, joined, isHovered },
+                      { selected, joined, pointed },
                       selection,
                       directed,
                     ),
@@ -503,22 +584,33 @@ describe("Graph drawing marks", () => {
       });
       // The mark under the pointer changes color and is raised; its size is
       // the one it had, muted or not.
-      expect(vertex(few, { isHovered: true }, false)).toMatchObject({
+      expect(vertex(few, { pointed: true }, false)).toMatchObject({
         size: 10.5,
         color: ink,
         depth: "topNodes",
         backdropVisibility: "hidden",
       });
-      expect(vertex(few, { isHovered: true }, true)).toMatchObject({
+      expect(vertex(few, { pointed: true }, true)).toMatchObject({
         size: 3.5,
         color: ink,
         depth: "topNodes",
       });
-      expect(line(few, { isHovered: true }, true)).toMatchObject({
+      expect(line(few, { pointed: true }, true)).toMatchObject({
         size: 2,
         color: ink,
         depth: "topEdges",
       });
+
+      // The library's own hover state changes nothing: it does not follow the
+      // rule for which mark is under the pointer.
+      for (const selection of flags) {
+        expect(vertex(few, { isHovered: true }, selection)).toEqual(
+          vertex(few, {}, selection),
+        );
+        expect(line(many, { isHovered: true }, selection)).toEqual(
+          line(many, {}, selection),
+        );
+      }
 
       // A label is shown where it was placed, above the others where it is
       // pointed at, and in every case beneath the selected vertex's ring.
@@ -546,7 +638,7 @@ describe("Graph drawing marks", () => {
       expect(line(many, {}, false).opacity).toBe(0.25);
       expect(line(many, {}, true).opacity).toBe(0.25);
       expect(line(many, { selected: true }, true).opacity).toBe(1);
-      expect(line(many, { isHovered: true }, false).opacity).toBe(1);
+      expect(line(many, { pointed: true }, false).opacity).toBe(1);
       expect(line(many, { joined: true }, true).opacity).toBe(1);
       for (const selection of flags)
         for (const joined of flags)

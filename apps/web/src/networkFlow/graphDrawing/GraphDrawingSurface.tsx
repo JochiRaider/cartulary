@@ -43,6 +43,11 @@ import {
 import { arrangeGraphDrawing } from "./graphDrawingLayout";
 import { type GraphDrawingModel, graphDrawingCount } from "./graphDrawingModel";
 import {
+  graphDrawingCanvasOffset,
+  graphDrawingHitReach,
+  graphDrawingVertexAt,
+} from "./graphDrawingPointer";
+import {
   type GraphDrawingScale,
   graphDrawingDiameter,
   graphDrawingScale,
@@ -58,6 +63,7 @@ import {
   graphDrawingLineState,
   graphDrawingSizes,
   graphDrawingStyles,
+  graphDrawingVertexShown,
   graphDrawingVertexState,
   graphDrawingViewState,
 } from "./graphDrawingStyles";
@@ -142,8 +148,6 @@ export default function GraphDrawingSurface(props: GraphDrawingSurfaceProps) {
 
 const token = cartularyDesignTokenVars;
 const milliseconds = (value: string) => Number.parseFloat(value);
-/** A mark's hit area reaches 4 CSS px beyond its drawn edge. */
-const pickingPadding = 2 * 4;
 const zoomStep = 1.5;
 const moveShare = 1 / 8;
 
@@ -193,8 +197,14 @@ function createDrawing(
       minEdgeThickness: graphDrawingSizes(window.devicePixelRatio).line(
         scale.lineLeast,
       ),
-      nodePickingPadding: pickingPadding,
-      edgePickingPadding: pickingPadding,
+      // The library is asked for the line under the pointer only. Its picking
+      // image paints a vertex's margin over the vertex drawn before it, so
+      // the drawing finds the vertex itself (`vertexUnder`), and no margin
+      // hides a line here. The image has the picture's own resolution, and
+      // its padding is twice the reach wanted.
+      pickingDownSizingRatio: 1,
+      nodePickingPadding: 0,
+      edgePickingPadding: 2 * graphDrawingHitReach,
     },
   });
 }
@@ -345,6 +355,7 @@ function GraphDrawingCanvas({
   const container = useRef<HTMLDivElement | null>(null);
   const drawing = useRef<{
     readonly sigma: DrawingSigma;
+    readonly scale: GraphDrawingScale;
     readonly measure: (text: string) => number;
     model: GraphDrawingModel;
     vertex: string | null;
@@ -353,7 +364,11 @@ function GraphDrawingCanvas({
     inView: boolean | null;
     /** What the selection picks out of the marks shown, or null for nothing. */
     emphasis: GraphDrawingEmphasis | null;
-    /** The marks the pointer last came onto and has not left. */
+    /** Where the pointer is on the canvas, in client CSS px; null while off it. */
+    pointer: Point | null;
+    /** The line the library last found the pointer on. */
+    lineUnder: string | null;
+    /** The mark drawn as under the pointer: a vertex, a line or neither. */
     pointedVertex: string | null;
     pointedLine: string | null;
     /** The vertices in the order their labels are offered room. */
@@ -462,6 +477,92 @@ function GraphDrawingCanvas({
     }
     reportInView();
   }).current;
+  /**
+   * The vertex that answers at a point of the canvas, as it is now drawn. The
+   * point is measured from the canvas's box, as the library measures one.
+   */
+  const vertexUnder = useRef((point: Point): string | null => {
+    const held = drawing.current;
+    const element = container.current;
+    if (held === null || element === null) return null;
+    const { sigma, emphasis } = held;
+    // Distances are measured in CSS px from the graph's own origin: the view
+    // is moved and zoomed and never turned, so one factor serves both axes.
+    const unit = sigma.getGraphToViewportRatio();
+    const box = element.getBoundingClientRect();
+    const at = sigma.viewportToGraph({
+      x: point.x + graphDrawingCanvasOffset(box.left, window.devicePixelRatio),
+      y: point.y + graphDrawingCanvasOffset(box.top, window.devicePixelRatio),
+    });
+    const circles = sigma.getGraph().mapNodes((key, mark) => {
+      const shown = graphDrawingVertexShown(
+        held.scale,
+        mark.diameter,
+        {
+          selected: emphasis?.vertex === key,
+          joined: emphasis?.joinedVertices.has(key) ?? false,
+          pointed: held.pointedVertex === key,
+        },
+        emphasis !== null,
+      );
+      return {
+        key,
+        x: mark.x * unit,
+        y: mark.y * unit,
+        radius: shown.diameter / 2,
+        layer: graphDrawingLayers.indexOf(shown.layer),
+      };
+    });
+    return graphDrawingVertexAt(circles, { x: at.x * unit, y: at.y * unit });
+  }).current;
+  /** Draws a mark as the one under the pointer, in place of the one before. */
+  const showPointed = useRef((vertex: string | null, line: string | null) => {
+    const held = drawing.current;
+    if (held === null) return;
+    const { sigma, pointedVertex, pointedLine } = held;
+    if (vertex === pointedVertex && line === pointedLine) return;
+    if (vertex !== pointedVertex) {
+      if (pointedVertex !== null)
+        sigma.setNodeState(pointedVertex, { pointed: false });
+      if (vertex !== null) sigma.setNodeState(vertex, { pointed: true });
+    }
+    if (line !== pointedLine) {
+      if (pointedLine !== null)
+        sigma.setEdgeState(pointedLine, { pointed: false });
+      if (line !== null) sigma.setEdgeState(line, { pointed: true });
+    }
+    held.pointedVertex = vertex;
+    held.pointedLine = line;
+    held.labelView = null;
+  }).current;
+  /**
+   * Finds the mark under the pointer again, by the rule a press follows. The
+   * pointer moves over the marks, and the marks move under a still pointer.
+   */
+  const followPointer = useRef(() => {
+    const held = drawing.current;
+    const element = container.current;
+    if (held === null || element === null) return;
+    const { sigma, pointer, lineUnder } = held;
+    if (pointer === null) {
+      showPointed(null, null);
+      return;
+    }
+    const box = element.getBoundingClientRect();
+    const vertex = vertexUnder({
+      x: pointer.x - box.left,
+      y: pointer.y - box.top,
+    });
+    // The line the library found may have been replaced since.
+    const line =
+      vertex === null &&
+      lineUnder !== null &&
+      sigma.getGraph().hasEdge(lineUnder) &&
+      sigma.getEdgeState(lineUnder).isHovered
+        ? lineUnder
+        : null;
+    showPointed(vertex, line);
+  }).current;
   /** Takes every label off, before the marks they belong to are replaced. */
   const clearLabels = useRef(() => {
     const held = drawing.current;
@@ -507,21 +608,7 @@ function GraphDrawingCanvas({
       line !== null && graph.hasEdge(line)
         ? [graph.source(line), graph.target(line)]
         : [];
-    // The library says which mark is under the pointer; a mark the pointer
-    // came onto may have been replaced since.
-    const pointedVertex =
-      held.pointedVertex !== null &&
-      graph.hasNode(held.pointedVertex) &&
-      sigma.getNodeState(held.pointedVertex).isHovered
-        ? held.pointedVertex
-        : null;
-    const pointedLine =
-      held.pointedLine !== null &&
-      graph.hasEdge(held.pointedLine) &&
-      sigma.getEdgeState(held.pointedLine).isHovered
-        ? held.pointedLine
-        : null;
-    const pointed = sites([pointedVertex, ...ends(pointedLine)]);
+    const pointed = sites([held.pointedVertex, ...ends(held.pointedLine)]);
     const selected = sites([
       emphasis?.vertex ?? null,
       ...ends(emphasis?.line ?? null),
@@ -608,39 +695,59 @@ function GraphDrawingCanvas({
     showMarks(sigma, marks, positions);
     const held = {
       sigma,
+      scale,
       measure: labelMeasure(),
       model: current.current.model,
       vertex: null,
       line: null,
       inView: null,
       emphasis: null,
-      pointedVertex: null as string | null,
-      pointedLine: null as string | null,
+      pointer: null as Point | null,
+      lineUnder: null as string | null,
+      pointedVertex: null,
+      pointedLine: null,
       labelOrder: graphDrawingLabelOrder(current.current.model),
       labels: noLabels,
       labelView: null,
     };
     drawing.current = held;
-    sigma.on("clickNode", ({ node }) => current.current.onPressVertex(node));
-    sigma.on("clickEdge", ({ edge }) => current.current.onPressLine(edge));
-    // The library paints the mark under the pointer; its label follows.
-    sigma.on("enterNode", ({ node }) => {
-      held.pointedVertex = node;
-      staleLabels();
-    });
-    sigma.on("leaveNode", ({ node }) => {
-      if (held.pointedVertex === node) held.pointedVertex = null;
-      staleLabels();
-    });
+    // The library tells a press from a drag, and which line it was on. The
+    // vertex is the drawing's to find, wherever the library places the press.
+    const press = (point: Point, line: string | null) => {
+      const vertex = vertexUnder(point);
+      if (vertex !== null) current.current.onPressVertex(vertex);
+      else if (line !== null) current.current.onPressLine(line);
+    };
+    sigma.on("clickNode", ({ event }) => press(event, null));
+    sigma.on("clickEdge", ({ event, edge }) => press(event, edge));
+    sigma.on("clickStage", ({ event }) => press(event, null));
     sigma.on("enterEdge", ({ edge }) => {
-      held.pointedLine = edge;
-      staleLabels();
+      held.lineUnder = edge;
+      followPointer();
     });
     sigma.on("leaveEdge", ({ edge }) => {
-      if (held.pointedLine === edge) held.pointedLine = null;
-      staleLabels();
+      if (held.lineUnder === edge) held.lineUnder = null;
+      followPointer();
     });
-    sigma.on("afterRender", chooseLabels);
+    const pointing = new AbortController();
+    const pointer = (at: Point | null) => {
+      held.pointer = at;
+      followPointer();
+    };
+    for (const type of ["pointermove", "pointerdown"] as const)
+      element.addEventListener(
+        type,
+        ({ clientX, clientY }) => pointer({ x: clientX, y: clientY }),
+        { signal: pointing.signal },
+      );
+    for (const type of ["pointerleave", "pointercancel"] as const)
+      element.addEventListener(type, () => pointer(null), {
+        signal: pointing.signal,
+      });
+    sigma.on("afterRender", () => {
+      followPointer();
+      chooseLabels();
+    });
     sigma.on("webglContextLost", () => current.current.onStopped());
     sigma.on("webglContextRestored", () => current.current.onRestored());
     sigma.getCamera().on("updated", reportInView);
@@ -671,6 +778,7 @@ function GraphDrawingCanvas({
     return () => {
       centerPort.current = null;
       fitPort.current = null;
+      pointing.abort();
       resized.disconnect();
       drawing.current = null;
       sigma.kill();
@@ -683,8 +791,9 @@ function GraphDrawingCanvas({
     moveView,
     reportInView,
     showSelection,
+    vertexUnder,
+    followPointer,
     chooseLabels,
-    staleLabels,
   ]);
 
   // Another object set of the same result, such as another bucket, replaces
@@ -699,6 +808,7 @@ function GraphDrawingCanvas({
         return;
       }
       clearSelection();
+      showPointed(null, null);
       clearLabels();
       showMarks(held.sigma, marks, positions);
       held.model = model;
@@ -714,6 +824,7 @@ function GraphDrawingCanvas({
     selectedLine,
     showSelection,
     clearSelection,
+    showPointed,
     clearLabels,
     staleLabels,
   ]);
