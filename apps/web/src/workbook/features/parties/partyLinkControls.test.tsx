@@ -766,8 +766,10 @@ it("Party socket invalidation retains loaded candidates as stale until an author
   const panel = render(controls(0));
   await waitFor(() =>
     expect(
-      screen.getByRole("group", { name: "Existing party" }),
-    ).toHaveProperty("disabled", false),
+      screen
+        .getByRole("group", { name: "Existing party" })
+        .getAttribute("aria-disabled"),
+    ).toBeNull(),
   );
   fireEvent.click(screen.getByRole("radio", { name: "first (first)" }));
   expect(
@@ -777,8 +779,10 @@ it("Party socket invalidation retains loaded candidates as stale until an author
   await waitFor(() => expect(currentReader.page).toHaveBeenCalledTimes(2));
   await waitFor(() =>
     expect(
-      screen.getByRole("group", { name: "Existing party" }),
-    ).toHaveProperty("disabled", false),
+      screen
+        .getByRole("group", { name: "Existing party" })
+        .getAttribute("aria-disabled"),
+    ).toBeNull(),
   );
   expect(screen.queryByRole("radio", { checked: true })).toBeNull();
   expect(

@@ -336,12 +336,10 @@ describe("Assessment workbook surface", () => {
     expect(assessmentControlValue("subject")).toBe("");
     await waitFor(() =>
       expect(
-        (
-          screen.getByTestId(
-            assessmentCreateControlTestId("subject"),
-          ) as HTMLFieldSetElement
-        ).disabled,
-      ).toBe(false),
+        screen
+          .getByTestId(assessmentCreateControlTestId("subject"))
+          .getAttribute("aria-disabled"),
+      ).toBeNull(),
     );
     fireEvent.click(
       screen.getByRole("radio", {
@@ -419,7 +417,10 @@ describe("Assessment workbook surface", () => {
     const assessmentGrid = screen.getByTestId(
       gridShellTestId(assessmentsViewSchemaId),
     );
-    expect(assessmentGrid.textContent).toContain("confirmed");
+    // The grid reads the new row after the create is reported.
+    await waitFor(() =>
+      expect(assessmentGrid.textContent).toContain("confirmed"),
+    );
     expect(assessmentGrid.textContent).toContain("high");
     expect(assessmentGrid.textContent).toContain("1");
   });
@@ -1356,11 +1357,9 @@ async function openSupportPicker() {
   fireEvent.click(screen.getByRole("button", { name: "Choose support" }));
   await waitFor(() =>
     expect(
-      (
-        screen.getByTestId(
-          assessmentCreateControlTestId("support-refs"),
-        ) as HTMLFieldSetElement
-      ).disabled,
-    ).toBe(false),
+      screen
+        .getByTestId(assessmentCreateControlTestId("support-refs"))
+        .getAttribute("aria-disabled"),
+    ).toBeNull(),
   );
 }
