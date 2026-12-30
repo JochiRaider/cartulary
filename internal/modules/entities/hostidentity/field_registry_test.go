@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -12,13 +13,57 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
+	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
+
+// The registry names what is wrong with a change that admission should have
+// refused. It never answers that nothing changed.
+func exerciseUnadmittedEntityPatchChanges(t *testing.T) {
+	for _, view := range []struct {
+		id, prefix string
+		apply      func(PatchChange) error
+	}{
+		{entitycontract.HostsViewSchemaID, "host.", func(change PatchChange) error {
+			_, _, err := entityFields.applyHostPatch(t.Context(), nil, nil, uuid.Nil, uuid.Nil, uuid.Nil, time.Time{}, &HostRecord{}, change)
+			return err
+		}},
+		{entitycontract.IdentitiesViewSchemaID, "identity.", func(change PatchChange) error {
+			_, _, err := entityFields.applyIdentityPatch(t.Context(), nil, nil, uuid.Nil, uuid.Nil, uuid.Nil, time.Time{}, &IdentityRecord{}, change)
+			return err
+		}},
+	} {
+		for _, tc := range []struct {
+			name, field string
+			value       *string
+			reason      mutationreason.Reason
+		}{
+			{"undeclared field", "not_a_field", testStringPointer("value"), mutationreason.UnsupportedFieldKey},
+			{"field that is not patchable", "edited_at", testStringPointer("value"), mutationreason.UnsupportedFieldKey},
+			{"collection field without actions", "aliases", testStringPointer("value"), mutationreason.InvalidValue},
+			{"required text cleared", "display_name", nil, mutationreason.InvalidValue},
+		} {
+			t.Run(view.prefix+tc.name, func(t *testing.T) {
+				fieldKey := view.prefix + tc.field
+				err := view.apply(PatchChange{FieldKey: fieldKey, Value: tc.value})
+				var failure *mutationadmission.Failure
+				if !errors.As(err, &failure) {
+					t.Fatalf("%s in %s: error = %v, want an admission failure", tc.name, view.id, err)
+				}
+				if field, _ := failure.Field(); field != fieldKey || failure.ReasonCode() != tc.reason {
+					t.Fatalf("%s in %s: field %q reason %q, want %q %q", tc.name, view.id, field, failure.ReasonCode(), fieldKey, tc.reason)
+				}
+			})
+		}
+	}
+}
 
 func TestEntityFieldRegistryMatchesOwnerProjection_Unit(t *testing.T) {
 	t.Run("canonical scalar conflict fields", exerciseEntityConflictSnapshotFields)
 	t.Run("canonical collection identity order", exerciseEntityCollectionIdentityOrder)
+	t.Run("unadmitted patch changes", exerciseUnadmittedEntityPatchChanges)
 	hostAliasID := uuid.MustParse("21000000-0000-4000-8000-000000000001")
 	hostIdentifierID := uuid.MustParse("21000000-0000-4000-8000-000000000002")
 	identityAliasID := uuid.MustParse("22000000-0000-4000-8000-000000000001")

@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
@@ -247,7 +248,7 @@ func (registry entityFieldRegistry) applyHostPatch(
 ) (bool, []collectionMutation, error) {
 	descriptor, ok := registry.lookup(entitycontract.HostsViewSchemaID, change.FieldKey)
 	if !ok {
-		return false, nil, ErrNoEffectivePatchChange
+		return false, nil, invalidMutationPayload(change.FieldKey, mutationreason.UnsupportedFieldKey)
 	}
 	switch descriptor.patch {
 	case entityFieldPatchDirect:
@@ -258,12 +259,12 @@ func (registry entityFieldRegistry) applyHostPatch(
 		return changed, nil, err
 	case entityFieldPatchCollection:
 		if change.CollectionActions == nil || change.Value != nil {
-			return false, nil, ErrNoEffectivePatchChange
+			return false, nil, invalidMutationPayload(change.FieldKey, mutationreason.InvalidValue)
 		}
 		mutations, err := descriptor.patchCollection(ctx, tx, partyLinks, incidentID, recordID, change.CollectionActions, actorID, now)
 		return len(mutations) > 0, mutations, err
 	default:
-		return false, nil, ErrNoEffectivePatchChange
+		return false, nil, invalidMutationPayload(change.FieldKey, mutationreason.UnsupportedFieldKey)
 	}
 }
 
@@ -280,7 +281,7 @@ func (registry entityFieldRegistry) applyIdentityPatch(
 ) (bool, []collectionMutation, error) {
 	descriptor, ok := registry.lookup(entitycontract.IdentitiesViewSchemaID, change.FieldKey)
 	if !ok {
-		return false, nil, ErrNoEffectivePatchChange
+		return false, nil, invalidMutationPayload(change.FieldKey, mutationreason.UnsupportedFieldKey)
 	}
 	switch descriptor.patch {
 	case entityFieldPatchDirect:
@@ -291,12 +292,12 @@ func (registry entityFieldRegistry) applyIdentityPatch(
 		return changed, nil, err
 	case entityFieldPatchCollection:
 		if change.CollectionActions == nil || change.Value != nil {
-			return false, nil, ErrNoEffectivePatchChange
+			return false, nil, invalidMutationPayload(change.FieldKey, mutationreason.InvalidValue)
 		}
 		mutations, err := descriptor.patchCollection(ctx, tx, partyLinks, incidentID, recordID, change.CollectionActions, actorID, now)
 		return len(mutations) > 0, mutations, err
 	default:
-		return false, nil, ErrNoEffectivePatchChange
+		return false, nil, invalidMutationPayload(change.FieldKey, mutationreason.UnsupportedFieldKey)
 	}
 }
 
@@ -320,7 +321,7 @@ func entityFieldDescriptors() []entityFieldDescriptor {
 		}
 	}
 	return []entityFieldDescriptor{
-		hostField("host.display_name", entityFieldPatchDirect, func(record HostRecord) any { return record.DisplayName }, patchRequiredHostString(func(record *HostRecord) *string { return &record.DisplayName })),
+		hostField("host.display_name", entityFieldPatchDirect, func(record HostRecord) any { return record.DisplayName }, patchRequiredHostString("host.display_name", func(record *HostRecord) *string { return &record.DisplayName })),
 		hostField("host.hostname", entityFieldPatchDirect, func(record HostRecord) any { return derefString(record.Hostname) }, patchOptionalHostString(func(record *HostRecord) **string { return &record.Hostname })),
 		hostField("host.aad_device_id", entityFieldPatchNone, func(record HostRecord) any { return derefString(record.AADDeviceID) }, nil),
 		hostField("host.fqdn", entityFieldPatchNone, func(record HostRecord) any { return derefString(record.FQDN) }, nil),
@@ -349,7 +350,7 @@ func entityFieldDescriptors() []entityFieldDescriptor {
 			return partyAssignmentCollectionValue(record.PartyAssignments["host.observer_party_ids"])
 		}, partyAssignmentPatch("host.observer_party_ids")),
 
-		identityField("identity.display_name", entityFieldPatchDirect, func(record IdentityRecord) any { return record.DisplayName }, patchRequiredIdentityString(func(record *IdentityRecord) *string { return &record.DisplayName })),
+		identityField("identity.display_name", entityFieldPatchDirect, func(record IdentityRecord) any { return record.DisplayName }, patchRequiredIdentityString("identity.display_name", func(record *IdentityRecord) *string { return &record.DisplayName })),
 		identityField("identity.aad_object_id", entityFieldPatchNone, func(record IdentityRecord) any { return derefString(record.AADObjectID) }, nil),
 		identityField("identity.sid", entityFieldPatchNone, func(record IdentityRecord) any { return derefString(record.SID) }, nil),
 		identityField("identity.upn", entityFieldPatchDirect, func(record IdentityRecord) any { return derefString(record.UPN) }, patchOptionalIdentityString(func(record *IdentityRecord) **string { return &record.UPN })),
@@ -396,10 +397,10 @@ func identityCollectionField(fieldKey string, materialize identityFieldMateriali
 	return entityFieldDescriptor{viewSchemaID: entitycontract.IdentitiesViewSchemaID, fieldKey: fieldKey, patch: entityFieldPatchCollection, materializeIdentity: materialize, patchCollection: apply}
 }
 
-func patchRequiredHostString(target func(*HostRecord) *string) hostFieldPatchApplier {
+func patchRequiredHostString(fieldKey string, target func(*HostRecord) *string) hostFieldPatchApplier {
 	return func(record *HostRecord, value *string) (bool, error) {
 		if value == nil {
-			return false, ErrNoEffectivePatchChange
+			return false, invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 		}
 		current := target(record)
 		if *current == *value {
@@ -421,10 +422,10 @@ func patchOptionalHostString(target func(*HostRecord) **string) hostFieldPatchAp
 	}
 }
 
-func patchRequiredIdentityString(target func(*IdentityRecord) *string) identityFieldPatchApplier {
+func patchRequiredIdentityString(fieldKey string, target func(*IdentityRecord) *string) identityFieldPatchApplier {
 	return func(record *IdentityRecord, value *string) (bool, error) {
 		if value == nil {
-			return false, ErrNoEffectivePatchChange
+			return false, invalidMutationPayload(fieldKey, mutationreason.InvalidValue)
 		}
 		current := target(record)
 		if *current == *value {

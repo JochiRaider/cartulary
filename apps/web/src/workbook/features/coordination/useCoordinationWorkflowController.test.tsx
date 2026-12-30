@@ -120,10 +120,24 @@ it("counts Task admission once and settles save status before detached refresh r
     runtime.invalidate({ kind: "runtime_disposed" });
   }
 });
-it("initializes Task lifecycle from its saved state", () => {
-  const { result } = setup();
+it("initializes Task lifecycle from its saved state", async () => {
+  const { result, mutation } = setup();
   expect(result.current.value("task.status")).toBe("open");
   expect(result.current.value("task.owner_user_id")).toBe("member-1");
+  // The server refuses a patch that changes nothing, so none is sent.
+  expect(result.current.unchanged).toBe(true);
+  await act(async () => result.current.submit());
+  act(() => result.current.update("task.owner_user_id", "member-2"));
+  expect(result.current.unchanged).toBe(false);
+  act(() => result.current.update("task.owner_user_id", " member-1 "));
+  expect(result.current.unchanged).toBe(true);
+  await act(async () => result.current.submit());
+  expect(mutation.submitPatchMutation).not.toHaveBeenCalled();
+  // A drafted reason is not sent for a status that takes none.
+  act(() => result.current.update("task.blocked_reason", "Waiting"));
+  expect(result.current.unchanged).toBe(true);
+  act(() => result.current.update("task.status", "blocked"));
+  expect(result.current.unchanged).toBe(false);
 });
 it("preserves Task lifecycle coordination independently of Decision supersession", async () => {
   const { result, mutation } = setup();
@@ -247,18 +261,27 @@ it("admits one selected Task editor with role gates and no confirmation", async 
   expect(
     screen.getAllByRole("button", { name: "Apply task status" }),
   ).toHaveLength(1);
+  const applyDisabled = () =>
+    screen
+      .getByRole("button", { name: "Apply task status" })
+      .matches(":disabled");
+  const unchangedText = "Nothing to apply: the draft matches the saved Task.";
+  expect(applyDisabled()).toBe(true);
+  expect(
+    screen
+      .getByRole("button", { name: "Apply task status" })
+      .getAttribute("aria-describedby"),
+  ).toBe(screen.getByText(unchangedText).id);
   fireEvent.change(screen.getByLabelText("Task lifecycle status"), {
     target: { value: "done" },
   });
+  expect(applyDisabled()).toBe(false);
+  expect(screen.queryByText(unchangedText)).toBeNull();
   await act(async () =>
     fireEvent.click(screen.getByRole("button", { name: "Apply task status" })),
   );
   expect(mutation.submitPatchMutation).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("dialog")).toBeNull();
-  const applyDisabled = () =>
-    screen
-      .getByRole("button", { name: "Apply task status" })
-      .matches(":disabled");
   // Each gate is the only change from an enabled editor with the same draft.
   const requireEnabledControl = () => {
     rerender(<CoordinationWorkflowBindings {...props} />);

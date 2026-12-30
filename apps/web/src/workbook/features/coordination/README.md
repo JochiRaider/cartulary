@@ -64,7 +64,7 @@ participants; Task lifecycle uses explicit record-patch ownership in the
 
 | File | Responsibility |
 | --- | --- |
-| [taskLifecycleModel.ts](taskLifecycleModel.ts) | Task lifecycle status, guarded fields, patch changes, and transition preparation. |
+| [taskLifecycleModel.ts](taskLifecycleModel.ts) | Task lifecycle status, guarded fields, patch changes, whether a draft repeats the saved Task, and transition preparation. |
 | [TaskPatchRecovery.tsx](TaskPatchRecovery.tsx) | Recovery presentation for retained Task lifecycle patches. |
 
 ## Ordinary creation seam

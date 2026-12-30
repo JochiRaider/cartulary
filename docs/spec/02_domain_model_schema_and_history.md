@@ -1398,7 +1398,7 @@ The legal persisted status transitions are:
 - `canceled` -> `open`, `in_progress`, or `blocked`.
 
 **REQ-02-102**
-A write that leaves `status` unchanged MUST be treated as a legal idempotent in-state write if the resulting record still satisfies all guards in this subsection.
+A write that leaves `status` unchanged is not a transition. It MUST be treated as legal under this machine if the resulting record still satisfies all guards in this subsection. Core 01 REQ-01-058 decides, as for any record patch, whether the write changes anything, and refuses one that does not.
 Profiles: base
 Verified by: AC-085, AC-137..AC-140, AC-145
 
@@ -1551,7 +1551,7 @@ The legal direct status transitions are:
 - `approved` -> `executed`.
 
 **REQ-02-116**
-A direct write that leaves `status` unchanged MUST be treated as a legal idempotent in-state write if the resulting record still satisfies this subsection, except that a direct write whose requested or resulting `status` is `superseded` MUST still be rejected because `superseded` is reachable only through the explicit supersession flow.
+A direct write that leaves `status` unchanged is not a transition. It MUST be treated as legal under this machine if the resulting record still satisfies this subsection, except that a direct write whose requested or resulting `status` is `superseded` MUST still be rejected because `superseded` is reachable only through the explicit supersession flow. Core 01 REQ-01-058 decides, as for any record patch, whether the write changes anything, and refuses one that does not.
 Profiles: base
 Verified by: AC-086, AC-141..AC-145
 
@@ -2486,7 +2486,7 @@ The legal persisted lifecycle transitions are:
 - `quarantined` -> `received` or `available`,
 - `released` -> `available` or `quarantined`.
 
-A write that leaves `lifecycle_state` unchanged is a legal idempotent in-state write only if the resulting evidence record still satisfies all guards and bridge rules in this section.
+A write that leaves `lifecycle_state` unchanged is not a transition. It is legal under this machine only if the resulting evidence record still satisfies all guards and bridge rules in this section. Core 01 REQ-01-058 decides, as for any record patch, whether the write changes anything, and refuses one that does not.
 
 Direct transition into `released` is legal only from `available`. Direct transition from `quarantined` to `released`, or from `released` to `requested`, `pending_receipt`, or `received`, is illegal.
 

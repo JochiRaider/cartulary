@@ -6932,6 +6932,67 @@ changes. The documentation lint counts 1649 requirements, 715 criteria and
 with no finding, and it wrote ten lines of Appendix F: the rows of REQ-01-725
 and AC-707, the row of AC-231 and the seven claim rows.
 
+The maintainer's 2026-12-29 instruction "Do step 21, then stop: WS-21: a patch
+that changes nothing is refused, once you adopt unit WB-4" asked for the
+adoption question of unit WB-4 of the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md), §18.6, and an
+answer of the same day adopts its five parts: "Reworded (Recommended)". The
+unit was drafted on the maintainer's earlier answer "Refuse, for all
+(Recommended)" to the question what the Core says of a record patch that
+changes nothing. The question showed the words of WB-4a and WB-4b whole and
+described the other three. A second answer, "Unavailable (Recommended)",
+settles the web client's "Apply task status" button and changes no adopted
+text.
+
+WB-4a adds a paragraph to Core 01 REQ-01-058. A structurally valid record patch
+that no other rule refuses and that produces no effective source or collection
+mutation fails with `400`, `invalid_mutation_payload`, `error.details.field =
+changes` and reason `no_effective_change`, and leaves no effect. The rule holds
+for every record type that accepts a record patch, for an applied
+conflict-resolution patch, and for a patch that writes only a status or
+lifecycle field. Ordered collection actions that create or delete a membership
+stay effective when the final membership equals the initial one. WB-4e adds the
+criterion AC-708 to Core 04 after AC-299, and the trailer of REQ-01-058 names
+it.
+
+WB-4b, WB-4c and WB-4d replace three sentences of Core 02 that called a write
+of an unchanged state "a legal idempotent in-state write": REQ-02-102 for a
+Task's `status`, REQ-02-116 for a Decision's, and the sentence on an evidence
+item's `lifecycle_state` that follows REQ-02-189. Each now says that such a
+write is not a transition, that the machine treats it as legal under the guards
+it named before, and that REQ-01-058 decides whether it changes anything and
+refuses one that does not. The exception for `superseded` in REQ-02-116 stays.
+Two modules had read the replaced words in two ways: a Task patch that changed
+nothing advanced the row version, and a Decision patch was refused.
+
+The recheck that preceded the question changed the draft in three ways. "No
+other rule refuses" gives guards, conflicts and references the first word, so
+an inconsistent Task keeps the `409` of REQ-02-109a. Conflict resolution and
+cancelling collection actions are named in the general rule, as Core 03
+REQ-03-238 names them for the Timeline. The draft's "MUST be admitted as a
+legal in-state write" is gone, because the Tasks code had taken that kind of
+wording as leave to write a version. One fact told to the maintainer earlier
+was too narrow: the Tasks exception covers an unchanged write of status, owner,
+blocked reason or completion time.
+
+Read whole beside the parts: REQ-01-058, REQ-02-102, REQ-02-103, REQ-02-109a,
+REQ-02-116, REQ-02-189, REQ-03-075, REQ-03-076 and REQ-03-238; AC-137 to
+AC-140, AC-145 and AC-299. REQ-01-488 already requires that no-op detection
+compare values after contract normalization. REQ-03-238 stays as the Timeline's
+own statement, with capture state beside the other things that do not change.
+The sentence on an unchanged `upload_state` stays: a blob slot is not a record.
+The row of `no_effective_change` in Core 01 §3.3.6.2 already has the words of
+WB-4a and stays. Incident metadata, memberships and Saved Views keep their own
+answers.
+
+When this record is written the Tasks code still accepts such a patch, and five
+owners refuse it as the new text requires, by reading. The build follows in the
+same effort. No declared response, schema or contract changes, and no migration
+is needed. AC-708 is new; no other requirement or acceptance-criterion
+identifier changes, and one trailer gains an entry. No earlier ledger row
+adopted a sentence that WB-4 replaces: the three stood in the repository's
+first commit.
+
 The maintainer's 2026-12-29 instruction "Do step 1, then stop: Adopt GD-6, GD-7
 and GD-8 into Design", and the answer of the same day "The corrected one
 (Recommended)" to the question which wording of GD-6 to adopt "together with
@@ -7237,6 +7298,7 @@ records are in §J.1 or in the document the row names.
 | Cross-owner residual gaps WB-3 | 2026-12-29 | Maintainer instruction "Start ws20 here by rechecking wb3" and answers "Reworded (Recommended)" and "Yes, version 11.5.0 (Recommended)" | Core 01 REQ-01-724 (new, WB-3a): a JSON request body requires one `Content-Type` header that names `application/json`, with no parameter or `charset=utf-8`; any other request fails with `415` `unsupported_media_type` and empty details before the byte bound and every malformed-body class. Core 01 §3.3.6.1 (WB-3b): the row of `unsupported_media_type`. Core 01 §3.3.6.2 (WB-3c): the reason `invalid_content_type` leaves the `invalid_mutation_payload` table, which holds 64 codes. Core 04 AC-706 (new, WB-3d). OpenTelemetry Instrumentation NLSpec OTEL-REQ-142 (WB-3e): the code in the `request_invalid` row. Core 01 REQ-01-486 (WB-3f): the code in the list of shared platform codes. Network Flow 11.5.0 (WB-3g to WB-3k): NF-REQ-020, Table 21-C precedence 4, the status paragraph and NF-REQ-181; the Core 00 §4.2 profile table and Extensions EXT-REQ-170 name 11.5.0, and Extensions stays at 0.14.15. Appendix F navigation. No other requirement or acceptance-criterion identifier, contract major, state or schema identifier changes; the code, the typed registries and the declared responses follow with the build. The record is the 2026-12-29 paragraphs of §J.1 that name WB-3. | None |
 | Report builder authoring libraries AL-7 | 2026-12-29 | Maintainer instruction "Start the next phase of the plan on a work tree" and the answer "All three parts (Recommended)" | Report Composition 2.13.0: front matter, §1, REQ-RC-109 (replaced whole), the last sentence of REQ-RC-105 and Table 16-A (`RC-FIX-131`, `RC-FIX-132`). Core 04 REQ-04-046d, one clause. Design 0.26.0: front matter and version paragraph; §13.2, one new paragraph on in-place text editing. A character typed or pasted into a text block is stored as that character, the builder's commands give text its forms, a block in edit stays drawn as the slide kit draws it, and the builder numbers a list from its start, which the analyst can set. No member, route, error code, schema identifier, criterion identifier, trailer or Appendix F row changes. The record is the "adopt unit AL-7" paragraphs of §J.1. | None |
 | Other surfaces, six units | 2026-12-29 | Maintainer answer "Adopt all six", with form A in OS-20 and OS-24, and the answers "The corrected one (Recommended)", "Both corrections (Recommended)" and "The corrected one (Recommended)" to the three questions of the recheck | Core 01 the new REQ-01-725, one clause each in REQ-01-034 and REQ-01-288, two in REQ-01-310 and one in REQ-01-615a; Core 03 REQ-03-218 and §2.3A, one sentence each; Core 04 REQ-04-127a, two sentences, and the new AC-707; Appendix F, the rows that follow; Design 0.27.0 front matter and version paragraph, §5.3, §7.5, §8.2, §8.6, §10.1, §10.5, §10.8, §12.1, §12.2, §12.5, §18.4 and §18.5; Testing Harness TH-HARNESS-REQ-255, two passages, the command input table, one row, TH-HARNESS-REQ-415 and TH-HARNESS-AC-105. Units OS-17 (its held row), OS-20, OS-22, OS-23, OS-24 and OS-28: the in-cell conflict mark is a chip variant; `Alt+Enter` inserts the line break of a multiline editor and `Shift+Enter` commits and moves up in the grid; the status strip carries `Review recovery` and no work-area notice repeats it; `browser-e2e-visual-update` takes the golden paths to replace by name; a field whose value is a user carries that user's current display name, and its sort follows the name; a reviewed page bypasses service workers. Criteria `D-AC-100`, `D-AC-102` and `D-AC-104` are adopted, the last two in corrected words. Form B of OS-20 and of OS-24 is not adopted. No token, fixture, typed contract, existing identifier or trailer changes. The record is the 2026-12-29 "Adopt all six" paragraphs of §J.1. | None |
+| Cross-owner residual gaps WB-4 | 2026-12-29 | Maintainer instruction "Do step 21, then stop: WS-21: a patch that changes nothing is refused, once you adopt unit WB-4" and answer "Reworded (Recommended)" | Core 01 REQ-01-058 (WB-4a): a record patch or applied conflict-resolution patch that no other rule refuses and that changes nothing fails with `400` `invalid_mutation_payload`, field `changes`, reason `no_effective_change`, for every record type that accepts a record patch; its trailer gains AC-708. Core 02 REQ-02-102 (WB-4b), REQ-02-116 (WB-4c) and the sentence on `lifecycle_state` after REQ-02-189 (WB-4d): a write of an unchanged state is not a transition, is legal under the guards, and is refused by REQ-01-058 when it changes nothing. Core 04 AC-708 (new, WB-4e). Appendix F navigation. No other identifier, trailer, contract, state or schema changes; the code follows with the build. The record is the 2026-12-29 paragraphs of §J.1 that name WB-4. | None |
 | Network Flow graph drawing GD-6, GD-7 and GD-8 | 2026-12-29 | Maintainer instruction "Do step 1, then stop: Adopt GD-6, GD-7 and GD-8 into Design", and the answer "The corrected one (Recommended)" to the question which wording of GD-6 to adopt together with GD-7 and GD-8 as drafted, after the answers "The mark you see (Recommended)", "Left of its vertex (Recommended)" and "Yes, same rules (Recommended)" to decisions Q-15, Q-12 and Q-14 of the tracker | Design 0.28.0 front matter and version paragraph; §13.1, three sentences after the sentence on a mark's hit area (GD-6), two in the paragraph on a vertex's label (GD-7) and one paragraph after the paragraph on unsaved exploration (GD-8); §18.3, the new rows `D-AC-118`, `D-AC-119` and `D-AC-120`. Where hit areas overlap, the vertex whose circle holds the pointer answers a press, then the vertex with the nearest edge, and a line only where no vertex does. A label that the region would cut on the right lies to the left of its vertex where it fits there. The saved result viewer holds a selection to the policies of unsaved exploration. No adopted sentence, token, component variant, fixture, contrast pair, Core requirement, trailer or typed contract changes, and the Network Flow NLSpec does not change. The record is the 2026-12-29 paragraphs of §J.1 that name GD-6, GD-7 and GD-8. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)

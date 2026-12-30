@@ -6,6 +6,7 @@ import {
   type TaskLifecycleDraftStore,
   taskDraftStaleFields,
   taskLifecycleChanges,
+  taskLifecycleUnchanged,
   taskPatchErrors,
   taskValue,
   taskViewId,
@@ -46,6 +47,7 @@ export function useCoordinationWorkflowController({
   };
   const draft = drafts.read(row);
   const changes = taskLifecycleChanges(draft, row);
+  const unchanged = taskLifecycleUnchanged(row, changes);
   const visibleFailure =
     feedback?.recordId === row.record_id &&
     feedback.captured === current.current.captured &&
@@ -65,6 +67,7 @@ export function useCoordinationWorkflowController({
     if (
       disabled ||
       submitting.current ||
+      unchanged ||
       errors.length > 0 ||
       staleFields.length > 0
     )
@@ -94,6 +97,7 @@ export function useCoordinationWorkflowController({
   return {
     value,
     changes,
+    unchanged,
     errors,
     actionFailure: fieldFailures.length ? null : visibleFailure,
     staleFields,

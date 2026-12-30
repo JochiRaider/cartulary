@@ -88,6 +88,11 @@ function TaskLifecycleEditor(
   const status = editor.value("task.status");
   const from = taskValue(props.row, "task.status");
   const errors = editor.errors;
+  const nothingToApply =
+    editor.unchanged &&
+    !props.disabled &&
+    errors.length === 0 &&
+    editor.staleFields.length === 0;
   const ownerReference = getReferenceFieldContract(
     props.contract.viewSchemaId,
     "task.owner_user_id",
@@ -240,13 +245,22 @@ function TaskLifecycleEditor(
           </Button>
         </div>
       ))}
+      {nothingToApply ? (
+        <p id="task-lifecycle-unchanged" style={textStyle}>
+          Nothing to apply: the draft matches the saved Task.
+        </p>
+      ) : null}
       <Button
+        aria-describedby={
+          nothingToApply ? "task-lifecycle-unchanged" : undefined
+        }
         data-testid={workbookInspectorFeatureActionTestId(
           props.contract.viewSchemaId,
           "task.status.transition",
         )}
         disabled={
           props.disabled ||
+          editor.unchanged ||
           editor.errors.length > 0 ||
           editor.staleFields.length > 0
         }

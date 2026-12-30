@@ -2,11 +2,13 @@ package tasksdecisions_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
@@ -397,6 +399,15 @@ func TestTaskLifecycleStatusMatrixAndExactReplay_Unit(t *testing.T) {
 				result, err := patchRecord(owner, actor, task.RecordID, tasksdecisions.TaskRequestsViewSchemaID, 1, "patch-"+key, changes...)
 				if (from == "done" && to == "canceled") || (from == "canceled" && to == "done") {
 					requireLifecycleGuards(t, err, "transition_not_allowed")
+					requireTaskSnapshot(t, taskSnapshot(t, harness.DB, task.RecordID), before, key)
+					return
+				}
+				if from == to {
+					// Every change repeats the stored value.
+					var validation *tasksdecisions.ValidationError
+					if !errors.As(err, &validation) || validation.Field != "changes" || validation.ReasonCode != mutationreason.NoEffectiveChange {
+						t.Fatalf("unchanged Task lifecycle write error = %v, want no_effective_change", err)
+					}
 					requireTaskSnapshot(t, taskSnapshot(t, harness.DB, task.RecordID), before, key)
 					return
 				}

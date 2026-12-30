@@ -187,6 +187,18 @@ export function taskLifecycleChanges(
     return [change ?? { field_key: fieldKey, value }];
   });
 }
+/** Whether every change repeats the saved row; the server refuses such a patch. */
+export function taskLifecycleUnchanged(
+  row: WorkbookQueryRow,
+  changes: readonly RecordPatchChange[],
+): boolean {
+  return changes.every(
+    (change) =>
+      "value" in change &&
+      (change.value === null ? "" : String(change.value)) ===
+        taskValue(row, change.field_key),
+  );
+}
 
 /** Memory-only drafts; presentation retargeting never changes record identity. */
 export class TaskLifecycleDraftStore {

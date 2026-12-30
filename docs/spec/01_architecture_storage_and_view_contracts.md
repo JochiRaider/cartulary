@@ -2393,11 +2393,13 @@ Existing-row edits MUST use `PATCH /api/v1/records/{record_id}`. The request MUS
 
 `changes[]: []` is malformed request shape. It MUST NOT be treated as a no-op.
 
+A structurally valid patch that no other rule refuses and that produces no effective source or collection mutation after contract normalization (REQ-01-488) MUST fail with `400`, `error.code = invalid_mutation_payload`, `error.details.field = changes` and `error.details.reason_code = no_effective_change`. The failure changes no source, `row_version`, projection, history, successful idempotency result or Collaboration publication. The rule holds for every record type that accepts a record patch, for an applied conflict-resolution patch, and for a patch that writes only a status or lifecycle field. Ordered collection actions that create or delete a membership are effective mutations even when the final membership equals the initial one.
+
 When present, `changes[]` MUST contain at most `32` entries. The count is the raw parsed array length before duplicate-`field_key` rejection, value normalization, or idempotency comparison.
 
 Patch-route idempotency MUST be keyed by `(actor_user_id, record_id, client_txn_id)`. `view_schema_id` MUST participate in normalized replay comparison for this route, but it MUST NOT widen the idempotency-key scope beyond `(actor_user_id, record_id, client_txn_id)`.
 Profiles: base
-Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-299, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483
+Verified by: AC-125..AC-126, AC-181..AC-183, AC-188..AC-190, AC-200..AC-218, AC-221..AC-225, AC-299, AC-388..AC-391, AC-412, AC-445, AC-450, AC-479, AC-483, AC-708
 
 **REQ-01-059**
 Each `changes[]` entry MUST contain `field_key` and exactly one of `value` or `action_payload`.
