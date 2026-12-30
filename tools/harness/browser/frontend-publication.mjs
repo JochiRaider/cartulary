@@ -6,6 +6,7 @@ import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { ownedProcess, stopOwnedProcess } from "../runtime/owned-process.mjs";
 import { borrowRuntime } from "../runtime/session-client.mjs";
 import { runContextEnvironment } from "../contract/run-context.mjs";
+import { selectedUnitRoot } from "../fixtures/fixture-artifacts.mts";
 
 const repository = path.resolve(import.meta.dirname, "../../..");
 const retainedInputs = new Set(["CARTULARY_HOST_ADMISSION_LEASE", "CARTULARY_UNIT_CPU_TOKENS", "CARTULARY_HARNESS_CACHE_MODE"]);
@@ -20,11 +21,13 @@ export function frontendPublicationEnvironment(environment) {
 // The existing native runtime retains exact process authority if its test dies.
 export function startFrontendPublication(measurement, { environment = process.env } = {}) {
   if (typeof measurement !== "boolean") throw new Error("frontend publication requires an artifact selection");
-  if (!environment.CARTULARY_TEST_RUN_ID || !environment.CARTULARY_TEST_RESULTS_DIR) throw new Error("frontend publication requires its owning run");
+  // The result root of a nested run belongs to the unit that starts it
+  // (TH-HARNESS-REQ-874).
+  const unitRoot = selectedUnitRoot(repository, environment);
   const parentRoot = path.resolve(repository, environment.CARTULARY_TEST_RESULTS_DIR, environment.CARTULARY_TEST_RUN_ID);
   const runtime = borrowRuntime({ repoRoot: repository, runRoot: parentRoot, environment });
   const runID = `frontend-publication-${randomUUID()}`;
-  const results = path.join(parentRoot, "frontend-publications");
+  const results = path.join(unitRoot, "frontend-publications");
   const child = spawn("make", ["build", measurement ? "COMPONENT=web-measurement" : "COMPONENT=web"], {
     cwd: repository, detached: true, stdio: ["ignore", "pipe", "pipe"],
     env: { ...frontendPublicationEnvironment(environment), ...runContextEnvironment({ runID, resultsDir: results }), CARTULARY_OUTPUT_MODE: "ci",

@@ -78,15 +78,27 @@ function publicationFixture(t, body) {
     const fakeBin = path.join(context.scratch, "bin");
     mkdirSync(fakeBin);
     writeFileSync(path.join(fakeBin, "make"), `#!${process.execPath}\n${body}\n`, { mode: 0o700 });
-    return { ...context, first, environment: { ...process.env, ...first.environment, PATH: `${fakeBin}:${process.env.PATH}`,
-            CARTULARY_HARNESS_RESOURCE_DEPENDENCIES: "[]" } };
+    const unitRoot = path.join(first.runRoot, "unit-artifacts/browser-group");
+    return { ...context, first, unitRoot, environment: { ...process.env, ...first.environment, PATH: `${fakeBin}:${process.env.PATH}`,
+            CARTULARY_STEP_ARTIFACT_DIR: unitRoot, CARTULARY_HARNESS_RESOURCE_DEPENDENCIES: "[]" } };
 }
 test("frontend publication observes successful child completion", async (t) => {
-    const { first, environment, start } = publicationFixture(t, "process.exitCode = 0;");
+    const { environment, start } = publicationFixture(t, "process.exitCode = 0;");
     const published = start(false, environment);
-    const publishedRoot = await published.finished;
-    assert.ok(publishedRoot.startsWith(path.join(first.runRoot, "frontend-publications")));
+    await published.finished;
     await published.stop();
+});
+test("frontend publication keeps its nested run inside the executing unit's directory", async (t) => {
+    const { scratch, first, unitRoot, environment, start } = publicationFixture(t,
+        'require("node:fs").writeFileSync(process.env.PUBLICATION_WITNESS, JSON.stringify([process.env.CARTULARY_TEST_RESULTS_DIR, process.env.CARTULARY_TEST_RUN_ID, process.env.CARTULARY_STEP_ARTIFACT_DIR ?? null]));');
+    const witness = path.join(scratch, "nested-run.json");
+    const publishedRoot = await start(false, { ...environment, PUBLICATION_WITNESS: witness }).finished;
+    const [results, runID, inheritedUnit] = JSON.parse(readFileSync(witness, "utf8"));
+    assert.equal(results, path.join(unitRoot, "frontend-publications"), "the run root's top level is closed (TH-HARNESS-REQ-874)");
+    assert.equal(publishedRoot, path.join(results, runID));
+    assert.equal(inheritedUnit, null, "the nested run names its own units");
+    for (const foreign of ["", path.join(first.runRoot, "frontend-publications"), path.join(scratch, "other-run/unit-artifacts/browser-group")])
+        assert.throws(() => start(false, { ...environment, CARTULARY_STEP_ARTIFACT_DIR: foreign }), /executing unit's artifact directory/u);
 });
 test("frontend publication cancellation settles one owned child exactly once", async (t) => {
     const { environment, start } = publicationFixture(t, "setTimeout(() => process.exit(0), 1000);");

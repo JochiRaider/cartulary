@@ -511,7 +511,8 @@
         "postgres"
       ],
       "browser_state_scope": "isolated",
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "reuse_exception": "process_inspection"
     },
     {
       "row_id": "harness.browser.boundary_support.harnessstate_suite_a4c7c5d935",

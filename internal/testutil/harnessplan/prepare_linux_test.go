@@ -915,6 +915,32 @@ func TestPlanPreparation(t *testing.T) {
 		if !slices.Equal(gotRows, wantRows) {
 			t.Errorf("rows keyed on the whole repository:\n got %v\nwant %v", gotRows, wantRows)
 		}
+		// A row whose test starts a graph in the shared repository is an
+		// explicit-only row of one of these presets (TH-HARNESS-REQ-053),
+		// which hold no other. The nested graph reads the checkout and
+		// inspects processes its unit did not start, so a reusable row that
+		// does not declare so fails whenever its preset runs, and no gate
+		// runs one.
+		nested := 0
+		for _, preset := range []string{"runtime_boundary", "artifact_consumers", "execution", "regression", "full"} {
+			rows, _, err := in.flatten("harness.contract_"+preset, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range rows {
+				row := in.row(id)
+				if row.AggregatePlacement != "explicit_only" || rowCachePolicy(row) == "none" {
+					continue
+				}
+				nested++
+				if row.ReuseException != reasonProcessInspection {
+					t.Errorf("nested probe %s of %s states reuse exception %q, want %s", id, preset, row.ReuseException, reasonProcessInspection)
+				}
+			}
+		}
+		if nested == 0 {
+			t.Error("no nested probe was checked")
+		}
 		wantOperations := []string{
 			"operation:harness.environment_registry_check",
 			"operation:harness.generated_artifact_policy_check",
