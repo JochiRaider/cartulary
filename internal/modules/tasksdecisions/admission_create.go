@@ -8,11 +8,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
-func AdmitCreateJSON(viewSchemaID string, raw map[string]json.RawMessage) (CreateRequest, *AdmissionFailure) {
-	schema, ok := viewschema.Lookup(viewSchemaID)
-	if !ok || !schema.CreateCapable || !isMutationView(viewSchemaID) {
-		return CreateRequest{}, invalidAdmission("view_schema_id", mutationreason.UnknownViewSchema)
-	}
+func AdmitCreateJSON(surface Surface, raw map[string]json.RawMessage) (CreateRequest, *AdmissionFailure) {
+	schema := viewschema.MustLookup(surface.ViewSchemaID())
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	for fieldKey, field := range schema.Fields() {
 		if field.Writable || field.CreateWritable {
@@ -25,9 +22,9 @@ func AdmitCreateJSON(viewSchemaID string, raw map[string]json.RawMessage) (Creat
 		}
 	}
 	request := CreateRequest{
-		ViewSchemaID: viewSchemaID,
-		Values:       map[string]FieldValue{},
-		Collections:  map[string]CollectionActionPayload{},
+		Surface:     surface,
+		Values:      map[string]FieldValue{},
+		Collections: map[string]CollectionActionPayload{},
 	}
 	if value, present := raw["client_txn_id"]; !present {
 		return CreateRequest{}, invalidAdmission("client_txn_id", mutationreason.MissingRequiredField)

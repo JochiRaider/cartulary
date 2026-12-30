@@ -19,7 +19,7 @@ func (s *service) handleBulkMutations(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	viewSchemaID, apiErr := admittedPathString(r, "view_schema_id")
+	schema, apiErr := admittedPathViewSchema(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -31,7 +31,7 @@ func (s *service) handleBulkMutations(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	provider, registered := s.contributions.BulkFor(viewSchemaID)
+	provider, registered := s.contributions.BulkFor(schema.ViewSchemaID)
 	if !registered {
 		writeAPIError(w, r, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.UnsupportedViewSchema))
 		return
@@ -47,7 +47,7 @@ func (s *service) handleBulkMutations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	outcome, err := operation.Execute(r.Context(), BulkCommand{
-		Actor: principal.User, IncidentID: incidentID, ViewSchemaID: viewSchemaID,
+		Actor: principal.User, IncidentID: incidentID, ViewSchemaID: schema.ViewSchemaID,
 		RequestID: httpapi.RequestIDFromContext(r.Context()), Now: s.now(),
 	})
 	result, outcomeErr := resolveMutationOutcome(outcome, err)
@@ -65,7 +65,7 @@ func (s *service) handleClipboardPaste(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	viewSchemaID, apiErr := admittedPathString(r, "view_schema_id")
+	schema, apiErr := admittedPathViewSchema(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -77,7 +77,7 @@ func (s *service) handleClipboardPaste(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	provider, registered := s.contributions.ClipboardFor(viewSchemaID)
+	provider, registered := s.contributions.ClipboardFor(schema.ViewSchemaID)
 	if !registered {
 		writeAPIError(w, r, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.UnsupportedViewSchema))
 		return
@@ -93,7 +93,7 @@ func (s *service) handleClipboardPaste(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	outcome, err := operation.Execute(r.Context(), ClipboardCommand{
-		Actor: principal.User, IncidentID: incidentID, ViewSchemaID: viewSchemaID,
+		Actor: principal.User, IncidentID: incidentID, ViewSchemaID: schema.ViewSchemaID,
 		RequestID: httpapi.RequestIDFromContext(r.Context()), Now: s.now(),
 	})
 	result, outcomeErr := resolveMutationOutcome(outcome, err)

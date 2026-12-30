@@ -26,7 +26,7 @@ func (s *service) handleQuery(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	viewSchemaID, apiErr := admittedPathString(r, "view_schema_id")
+	schema, apiErr := admittedPathViewSchema(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -36,12 +36,12 @@ func (s *service) handleQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query, apiErr := decodeViewQueryRequest(r, viewSchemaID)
+	query, apiErr := decodeViewQueryRequest(r, schema)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	ctx, finishTelemetry := s.startWorkbookQuery(r.Context(), viewSchemaID)
+	ctx, finishTelemetry := s.startWorkbookQuery(r.Context(), schema.ViewSchemaID)
 	r = r.WithContext(ctx)
 	telemetryResult := "failed"
 	telemetryErrorCode := ""
@@ -49,7 +49,7 @@ func (s *service) handleQuery(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		finishTelemetry(telemetryResult, telemetryErrorCode, telemetryRowCount)
 	}()
-	scope, scopeErr := workbookQueryScope(incidentID, viewSchemaID, query.Meta)
+	scope, scopeErr := workbookQueryScope(incidentID, schema, query.Meta)
 	if scopeErr != nil {
 		apiErr := internalAPIError(scopeErr)
 		telemetryResult, telemetryErrorCode = workbookAPIErrorTelemetry(apiErr)
@@ -73,16 +73,16 @@ func (s *service) handleQuery(w http.ResponseWriter, r *http.Request) {
 	if cursor != nil {
 		window.Position = cursor.Position
 	}
-	queryProvider, ok := s.contributions.QueryFor(viewSchemaID)
+	queryProvider, ok := s.contributions.QueryFor(schema.ViewSchemaID)
 	if !ok {
-		apiErr := internalAPIError(fmt.Errorf("workbook query surface %q is not registered", viewSchemaID))
+		apiErr := internalAPIError(fmt.Errorf("workbook query surface %q is not registered", schema.ViewSchemaID))
 		telemetryResult, telemetryErrorCode = workbookAPIErrorTelemetry(apiErr)
 		writeAPIError(w, r, apiErr)
 		return
 	}
 	page, err := queryProvider.QueryRowsPage(r.Context(), QueryCommand{
 		IncidentID:   incidentID,
-		ViewSchemaID: viewSchemaID,
+		ViewSchemaID: schema.ViewSchemaID,
 		Query:        query.Meta,
 		Window:       window,
 	})
@@ -132,7 +132,7 @@ func (s *service) handleQuery(w http.ResponseWriter, r *http.Request) {
 	telemetryRowCount = len(rows)
 	_ = httpapi.WriteSuccessWithMeta(w, r, http.StatusOK, map[string]any{
 		"incident_id":    incidentID.String(),
-		"view_schema_id": viewSchemaID,
+		"view_schema_id": schema.ViewSchemaID,
 		"rows":           rows,
 	}, httpapi.EnvelopeMeta{
 		RequestID: httpapi.RequestIDFromContext(r.Context()),
@@ -145,40 +145,37 @@ func (s *service) handleQuery(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// decodeViewQueryRequest resolves the view schema, then admits the body through
-// platform admission, which reads an empty body as {} (Core 01 REQ-01-715), so
-// an unknown view schema keeps its precedence over a malformed body.
-func decodeViewQueryRequest(r *http.Request, viewSchemaID string) (viewquery.Query, *httpapi.APIError) {
-	if err := viewquery.RequireSchema(viewSchemaID); err != nil {
-		return viewquery.Query{}, invalidViewQueryValidation(err)
-	}
+// decodeViewQueryRequest admits the body through platform admission, which
+// reads an empty body as {} (Core 01 REQ-01-715), and normalizes it against the
+// view schema that the path named.
+func decodeViewQueryRequest(r *http.Request, schema viewschema.Schema) (viewquery.Query, *httpapi.APIError) {
 	members, apiErr := httpapi.AdmitJSONBody(r)
 	if apiErr != nil {
 		return viewquery.Query{}, apiErr
 	}
-	query, err := viewquery.Decode(members, viewSchemaID)
+	query, err := viewquery.Decode(members, schema)
 	if err != nil {
 		return viewquery.Query{}, invalidViewQueryValidation(err)
 	}
 	return query, nil
 }
 
-func workbookQueryScope(incidentID uuid.UUID, viewSchemaID string, queryMeta viewschema.QueryMeta) (map[string]string, error) {
-	queryMeta.Filters = querypage.ComparisonFilters(viewSchemaID, queryMeta.Filters)
+func workbookQueryScope(incidentID uuid.UUID, schema viewschema.Schema, queryMeta viewschema.QueryMeta) (map[string]string, error) {
+	queryMeta.Filters = querypage.ComparisonFilters(schema.ViewSchemaID, queryMeta.Filters)
 	payload, err := json.Marshal(queryMeta)
 	if err != nil {
 		return nil, err
 	}
 	scope := map[string]string{
 		"incident_id":     incidentID.String(),
-		"view_schema_id":  viewSchemaID,
+		"view_schema_id":  schema.ViewSchemaID,
 		"query_contract":  string(payload),
 		"text_comparison": fieldnorm.TextComparison,
 	}
 	// A cursor carries display values. Reclassification or reordering of
 	// a closed vocabulary must never reinterpret those values as new ranks.
 	for _, term := range queryMeta.Sort {
-		field, ok := viewschema.LookupField(viewSchemaID, term.FieldKey)
+		field, ok := schema.Field(term.FieldKey)
 		if !ok || field.ReadKind != "enum" {
 			continue
 		}

@@ -160,7 +160,7 @@ func (f *MutationFacade) SupersedeDecision(ctx context.Context, command Supersed
 	if err != nil {
 		return SupersedeMutationResult{}, err
 	}
-	if err := tasksource.TouchSupersedingDecisionTx(ctx, tx, sourceRecordID, now); err != nil {
+	if err := tasksource.TouchDecisionTx(ctx, tx, sourceRecordID, now); err != nil {
 		return SupersedeMutationResult{}, err
 	}
 	if err := tasksource.MarkSupersededDecisionTx(ctx, tx, command.TargetRecordID, now); err != nil {

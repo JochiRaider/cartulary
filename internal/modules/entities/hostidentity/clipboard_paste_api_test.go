@@ -23,7 +23,7 @@ func TestClipboardPasteRequestDecodePlanAndHash(t *testing.T) {
 		"targets":[{"kind":"create"},{"kind":"create"}]
 	}`)
 
-	request, apiErr := DecodeClipboardPasteRequest(testReaderMembers(body), entitycontract.HostsViewSchemaID)
+	request, apiErr := DecodeClipboardPasteRequest(HostSurface(), testReaderMembers(body))
 	if apiErr != nil {
 		t.Fatalf("decode clipboard paste request: %#v", apiErr)
 	}
@@ -55,7 +55,7 @@ func TestClipboardPasteRequestDecodePlanAndHash(t *testing.T) {
 		t.Fatal("default interpretation must preserve stored hashes")
 	}
 
-	identityRequest, failure := DecodeClipboardPasteRequest(testMembers(`{
+	identityRequest, failure := DecodeClipboardPasteRequest(IdentitySurface(), testMembers(`{
 		"view_schema_id":"cartulary.view.identities.v1",
 		"client_txn_id":"txn-identity-paste",
 		"clipboard_text":"Analyst One\tanalyst@example.test",
@@ -63,7 +63,7 @@ func TestClipboardPasteRequestDecodePlanAndHash(t *testing.T) {
 		"start_field_key":"identity.display_name",
 		"columns":["identity.display_name","identity.email"],
 		"targets":[{"kind":"create"}]
-	}`), entitycontract.IdentitiesViewSchemaID)
+	}`))
 	if failure != nil {
 		t.Fatalf("decode Identity clipboard paste: %#v", failure)
 	}
@@ -277,7 +277,7 @@ func TestClipboardPasteRequestDecodeRejectsWorkbookInvalidPayloads(t *testing.T)
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			_, failure := DecodeClipboardPasteRequest(testMembers(tc.body), entitycontract.HostsViewSchemaID)
+			_, failure := DecodeClipboardPasteRequest(HostSurface(), testMembers(tc.body))
 			if failure == nil {
 				t.Fatalf("expected admission failure")
 			}

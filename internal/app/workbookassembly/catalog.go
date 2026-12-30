@@ -388,7 +388,7 @@ func buildContributionCatalog(input contributionAssemblyInput) (*workbook.Workbo
 		},
 		{
 			RecordType:    "artifact",
-			ViewSchemaIDs: append([]string(nil), artifactViewSchemaIDs...),
+			ViewSchemaIDs: append([]string(nil), artifactProviders.viewSchemaIDs...),
 			Provider:      artifactProviders.patch,
 		},
 		{
@@ -430,7 +430,7 @@ func buildContributionCatalog(input contributionAssemblyInput) (*workbook.Workbo
 		},
 		{
 			RecordType:    "artifact",
-			ViewSchemaIDs: append([]string(nil), artifactViewSchemaIDs...),
+			ViewSchemaIDs: append([]string(nil), artifactProviders.viewSchemaIDs...),
 			Provider:      artifactProviders.conflict,
 		},
 		{
@@ -458,11 +458,11 @@ func buildContributionCatalog(input contributionAssemblyInput) (*workbook.Workbo
 	if err != nil {
 		return nil, fmt.Errorf("compose workbook Timeline clipboard provider: %w", err)
 	}
-	hostClipboardProvider, err := newEntityClipboardProvider(entitycontract.HostsViewSchemaID, entityStore.ApplyClipboardPasteRequest)
+	hostClipboardProvider, err := newEntityClipboardProvider(hostidentity.HostSurface(), entityStore.ApplyClipboardPasteRequest)
 	if err != nil {
 		return nil, fmt.Errorf("compose workbook Hosts clipboard provider: %w", err)
 	}
-	identityClipboardProvider, err := newEntityClipboardProvider(entitycontract.IdentitiesViewSchemaID, entityStore.ApplyClipboardPasteRequest)
+	identityClipboardProvider, err := newEntityClipboardProvider(hostidentity.IdentitySurface(), entityStore.ApplyClipboardPasteRequest)
 	if err != nil {
 		return nil, fmt.Errorf("compose workbook Identities clipboard provider: %w", err)
 	}

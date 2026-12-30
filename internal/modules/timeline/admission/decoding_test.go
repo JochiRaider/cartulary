@@ -70,7 +70,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 				t.Errorf("tag patch normalization: %#v", action)
 			}
 		}
-		bulk, err := DecodeBulkMutationRequest(testMembers(`{"view_schema_id":"cartulary.view.timeline.v2","client_txn_id":"format-tag-bulk","kind":"multi_row_tag_assignment_v1","tag_name":`+raw+`,"targets":[{"record_id":"33333333-3333-4333-8333-333333333333","base_row_version":5}]}`), timeline.TimelineViewSchemaID)
+		bulk, err := DecodeBulkMutationRequest(testMembers(`{"view_schema_id":"cartulary.view.timeline.v2","client_txn_id":"format-tag-bulk","kind":"multi_row_tag_assignment_v1","tag_name":` + raw + `,"targets":[{"record_id":"33333333-3333-4333-8333-333333333333","base_row_version":5}]}`))
 		if err != nil || bulk.TagName != "Café\u200d  TAG" || bulk.NormalizedTag != "café\u200d  tag" {
 			t.Errorf("tag bulk normalization: %#v error=%v", bulk, err)
 		}

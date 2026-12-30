@@ -25,7 +25,7 @@ func TestTimelineGroupingAndWorkbookPresentationOnly_Unit(t *testing.T) {
 		t.Fatalf("timeline grouping whitelist changed:\ngot  %#v\nwant %#v", schema.GroupingFields(), wantWhitelist)
 	}
 	for _, key := range wantWhitelist {
-		query, err := viewquery.Decode(queryMembers(t, `{"group_by":`+quoteJSON(key)+`}`), "cartulary.view.timeline.v2")
+		query, err := viewquery.Decode(queryMembers(t, `{"group_by":`+quoteJSON(key)+`}`), schema)
 		if err != nil {
 			t.Fatalf("expected grouping key %s to be allowed: %+v", key, err)
 		}
@@ -44,7 +44,7 @@ func TestTimelineGroupingAndWorkbookPresentationOnly_Unit(t *testing.T) {
 		"event type":        "timeline.event_type",
 	} {
 		t.Run("rejects "+name, func(t *testing.T) {
-			query, err := viewquery.Decode(queryMembers(t, `{"group_by":`+quoteJSON(key)+`}`), "cartulary.view.timeline.v2")
+			query, err := viewquery.Decode(queryMembers(t, `{"group_by":`+quoteJSON(key)+`}`), schema)
 			if err == nil {
 				t.Fatalf("expected invalid grouping key, got %#v", query)
 			}

@@ -53,7 +53,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 					payload := `{"kind":"collection_actions_v1","actions":[{` + members + `}]}`
 					create := fmt.Sprintf(`{"client_txn_id":"confidence-create",%s,%q:%s}`, tc.values, tc.field, payload)
 					patch := fmt.Sprintf(`{"view_schema_id":%q,"client_txn_id":"confidence-patch","base_row_version":1,"changes":[{"field_key":%q,"action_payload":%s}]}`, tc.view, tc.field, payload)
-					_, createErr := AdmitCreate(tc.view, testMembers(create))
+					_, createErr := AdmitCreate(surfaceFor(tc.view), testMembers(create))
 					_, patchErr := AdmitPatch(testMembers(patch))
 					for route, err := range map[string]*AdmissionError{"create": createErr, "patch": patchErr} {
 						if !forbidden {
@@ -92,7 +92,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				_, createErr := AdmitCreate(NotesViewSchemaID, testMembers(data))
+				_, createErr := AdmitCreate(surfaceFor(NotesViewSchemaID), testMembers(data))
 				_, contextualErr := AdmitContextualNote(testMembers(data))
 				for route, admissionErr := range map[string]*AdmissionError{"create": createErr, "contextual": contextualErr} {
 					if admissionErr == nil || admissionErr.field != tc.field || admissionErr.ReasonCode() != tc.reason {
@@ -105,7 +105,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 	t.Run("coordination source input preserves omission hashes and distinguishes clear and identities", func(t *testing.T) {
 		source := uuid.MustParse("11111111-2222-4333-8444-555555555555")
 		base := `{"client_txn_id":"txn","lesson.summary":"Lesson"`
-		omitted, err := AdmitCreate(LessonViewSchemaID, testMembers(base+`}`))
+		omitted, err := AdmitCreate(surfaceFor(LessonViewSchemaID), testMembers(base+`}`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -115,7 +115,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 		}
 		hashes := map[string]bool{hex.EncodeToString(omitted.requestHash()): true}
 		for _, input := range []string{`null`, `"` + source.String() + `"`, `"11111111-2222-4333-8444-555555555556"`} {
-			got, err := AdmitCreate(LessonViewSchemaID, testMembers(base+`,"coordination.source_record_id":`+input+`}`))
+			got, err := AdmitCreate(surfaceFor(LessonViewSchemaID), testMembers(base+`,"coordination.source_record_id":`+input+`}`))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -136,11 +136,11 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 			}
 		}
 		for _, input := range []string{`""`, `123`, `[]`, `{}`, `" ` + source.String() + `"`, `"urn:uuid:` + source.String() + `"`} {
-			if _, err := AdmitCreate(LessonViewSchemaID, testMembers(base+`,"coordination.source_record_id":`+input+`}`)); err == nil || err.field != coordinationSourceInput {
+			if _, err := AdmitCreate(surfaceFor(LessonViewSchemaID), testMembers(base+`,"coordination.source_record_id":`+input+`}`)); err == nil || err.field != coordinationSourceInput {
 				t.Fatalf("invalid source accepted: %s, %v", input, err)
 			}
 		}
-		if _, err := AdmitCreate(NotesViewSchemaID, testMembers(`{"client_txn_id":"txn","note.title":"Note","coordination.source_record_id":null}`)); err == nil {
+		if _, err := AdmitCreate(surfaceFor(NotesViewSchemaID), testMembers(`{"client_txn_id":"txn","note.title":"Note","coordination.source_record_id":null}`)); err == nil {
 			t.Fatal("source input widened Notes admission")
 		}
 	})
@@ -164,7 +164,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 		}
 	})
 	t.Run("create admission is fixed to Artifact views and normalizes owner fields", func(t *testing.T) {
-		admission, admissionErr := AdmitCreate(NotesViewSchemaID, testMembers(`{
+		admission, admissionErr := AdmitCreate(surfaceFor(NotesViewSchemaID), testMembers(`{
 			"client_txn_id":"txn-artifact-admission-create",
 			"note.title":"  Owner title  ",
 			"note.body":"Owner body"
@@ -180,9 +180,6 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 		request.Values["note.title"] = fieldValue{}
 		if got := *admission.requestValue().Values["note.title"].Text; got != "Owner title" {
 			t.Fatalf("mutation escaped admission defensive copy: %q", got)
-		}
-		if _, admissionErr := AdmitCreate("cartulary.view.task_requests.v1", testMembers(`{"client_txn_id":"txn"}`)); admissionErr == nil {
-			t.Fatal("non-Artifact view reached Artifact create admission")
 		}
 		if (CreateAdmission{}).valid() {
 			t.Fatal("zero create admission is valid")
@@ -434,7 +431,7 @@ func requireArtifactBoundTextAdmission(t *testing.T) {
 					fields := maps.Clone(bases[binding.view])
 					fields["client_txn_id"] = "text-create"
 					fields[binding.field] = raw
-					a, err := AdmitCreate(binding.view, testReaderMembers(encode(fields)))
+					a, err := AdmitCreate(surfaceFor(binding.view), testReaderMembers(encode(fields)))
 					if err != nil {
 						return nil, nil, err
 					}
@@ -535,7 +532,7 @@ func requireArtifactRiskTextAdmission(t *testing.T) {
 				payload := map[string]any{"kind": "collection_actions_v1", "actions": []any{map[string]any{"op": "add_risk_ref", "risk_ref_text": raw}}}
 				switch route {
 				case "create":
-					a, err := AdmitCreate(HandoffViewSchemaID, testReaderMembers(encode(map[string]any{"client_txn_id": "risk-create", "handoff.incoming_owner_user_id": actor, "handoff.current_state_summary": "Summary", field: payload})))
+					a, err := AdmitCreate(surfaceFor(HandoffViewSchemaID), testReaderMembers(encode(map[string]any{"client_txn_id": "risk-create", "handoff.incoming_owner_user_id": actor, "handoff.current_state_summary": "Summary", field: payload})))
 					if err != nil {
 						return collectionAction{}, nil, err
 					}

@@ -224,6 +224,7 @@ func TestOpenAPIViewSchemaPublicProjectionContract_Unit(t *testing.T) {
 	}
 	verifyOpenAPIViewSchemaInlineCreateProjection(t, document)
 	verifyOpenAPIViewSchemaPathParameter(t, document)
+	verifyOpenAPIViewSchemaBodyMember(t, document)
 }
 
 // verifyOpenAPIViewSchemaPathParameter covers Core 01 REQ-01-707 for the
@@ -232,10 +233,7 @@ func TestOpenAPIViewSchemaPublicProjectionContract_Unit(t *testing.T) {
 // schemas in registry order, and view_schema_not_found as its not-found code.
 func verifyOpenAPIViewSchemaPathParameter(t *testing.T, document map[string]any) {
 	t.Helper()
-	registered := make([]string, 0)
-	for _, resource := range ListPublicResources() {
-		registered = append(registered, resource.ViewSchemaID)
-	}
+	registered := registeredViewSchemaIDs()
 	components := requireObject(t, document["components"], "components")
 	componentParameters := requireObject(t, components["parameters"], "components.parameters")
 	carried := 0
@@ -278,6 +276,32 @@ func verifyOpenAPIViewSchemaPathParameter(t *testing.T, document map[string]any)
 	if carried == 0 {
 		t.Fatal("no operation carries a view_schema_id path parameter")
 	}
+}
+
+// verifyOpenAPIViewSchemaBodyMember holds the closed list of the
+// view_schema_id member that every view mutation response carries equal to the
+// registry, as the path parameter's list is. The member's list has an order of
+// its own, so the two are compared as sets without a duplicate.
+func verifyOpenAPIViewSchemaBodyMember(t *testing.T, document map[string]any) {
+	t.Helper()
+	components := requireObject(t, document["components"], "components")
+	schemas := requireObject(t, components["schemas"], "components.schemas")
+	fields := requireObject(t, schemas["ViewMutationDataFields"], "ViewMutationDataFields")
+	properties := requireObject(t, fields["properties"], "ViewMutationDataFields.properties")
+	member := requireObject(t, properties["view_schema_id"], "ViewMutationDataFields.view_schema_id")
+	listed := slices.Clone(requireArray(t, member["enum"], "ViewMutationDataFields.view_schema_id enum"))
+	slices.Sort(listed)
+	if registered := registeredViewSchemaIDs(); !slices.Equal(listed, registered) {
+		t.Fatalf("ViewMutationDataFields.view_schema_id lists %v, registry holds %v", listed, registered)
+	}
+}
+
+func registeredViewSchemaIDs() []string {
+	registered := make([]string, 0)
+	for _, resource := range ListPublicResources() {
+		registered = append(registered, resource.ViewSchemaID)
+	}
+	return registered
 }
 
 func verifyOpenAPIViewSchemaInlineCreateProjection(t *testing.T, document map[string]any) {

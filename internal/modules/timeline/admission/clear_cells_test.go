@@ -23,7 +23,7 @@ func TestClearCellsAdmissionAndIdentity_Unit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request, failure := DecodeBulkMutationRequest(testMembers(string(encoded)), timeline.TimelineViewSchemaID)
+		request, failure := DecodeBulkMutationRequest(testMembers(string(encoded)))
 		return request, failure == nil
 	}
 	request, ok := decode(base)
@@ -54,7 +54,7 @@ func TestClearCellsAdmissionAndIdentity_Unit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, failure := DecodeBulkMutationRequest(testMembers(string(encoded)), timeline.TimelineViewSchemaID)
+		_, failure := DecodeBulkMutationRequest(testMembers(string(encoded)))
 		if failure == nil || failure.Code != "invalid_mutation_payload" || len(failure.Details) != 2 || failure.Details["field"] != field || failure.Details["reason_code"] != reason {
 			t.Fatalf("rejection = %#v, want %s/%s", failure, field, reason)
 		}

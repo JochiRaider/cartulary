@@ -45,14 +45,14 @@ type ClipboardPasteRowResult struct {
 	Row              map[string]any
 }
 
-func (s *Store) ApplyClipboardPastePlan(ctx context.Context, actor authn.UserRecord, incidentID uuid.UUID, viewSchemaID string, plan tabularingest.TabularRowPlanV1, requestHash []byte, requestID string, now time.Time) (ClipboardPasteResult, error) {
+func (s *Store) ApplyClipboardPastePlan(ctx context.Context, actor authn.UserRecord, incidentID uuid.UUID, surface Surface, plan tabularingest.TabularRowPlanV1, requestHash []byte, requestID string, now time.Time) (ClipboardPasteResult, error) {
 	if err := plan.Validate(); err != nil {
 		return ClipboardPasteResult{}, fmt.Errorf("validate entity clipboard paste plan: %w", err)
 	}
-	if plan.ViewSchemaID != viewSchemaID {
+	if plan.ViewSchemaID != surface.ViewSchemaID() {
 		return ClipboardPasteResult{}, tabularingest.ErrInvalidClipboard
 	}
-	return s.applyClipboardPaste(ctx, actor, incidentID, viewSchemaID, plan.ClientTxnID, func() (tabularingest.TabularRowPlanV1, error) { return plan, nil }, requestHash, requestID, now)
+	return s.applyClipboardPaste(ctx, actor, incidentID, plan.ViewSchemaID, plan.ClientTxnID, func() (tabularingest.TabularRowPlanV1, error) { return plan, nil }, requestHash, requestID, now)
 }
 
 func (s *Store) ApplyClipboardPasteRequest(ctx context.Context, actor authn.UserRecord, incidentID uuid.UUID, request ClipboardPasteRequest, requestID string, now time.Time) (ClipboardPasteResult, error) {

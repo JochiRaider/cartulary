@@ -91,11 +91,14 @@ func TestBatchesRefuseTheChangeSetCeiling_Unit(t *testing.T) {
 	refusePaste := func(context.Context, authn.UserRecord, uuid.UUID, hostidentity.ClipboardPasteRequest, string, time.Time) (hostidentity.ClipboardPasteResult, error) {
 		return hostidentity.ClipboardPasteResult{}, fmt.Errorf("commit entity clipboard paste transaction: %w", revisions.ErrReversibleChangeSetLimitExceeded)
 	}
-	for _, entity := range []struct{ view, field string }{
-		{entitycontract.HostsViewSchemaID, "host.aliases"},
-		{entitycontract.IdentitiesViewSchemaID, "identity.aliases"},
+	for _, entity := range []struct {
+		surface     hostidentity.Surface
+		view, field string
+	}{
+		{hostidentity.HostSurface(), entitycontract.HostsViewSchemaID, "host.aliases"},
+		{hostidentity.IdentitySurface(), entitycontract.IdentitiesViewSchemaID, "identity.aliases"},
 	} {
-		paste, err := newEntityClipboardProvider(entity.view, refusePaste)
+		paste, err := newEntityClipboardProvider(entity.surface, refusePaste)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -68,7 +68,7 @@ func TestSharedPasteAndBulkPlanningGroupsOneVisibleAction_Unit(t *testing.T) {
 			{"record_id":"11111111-1111-4111-8111-111111111111","base_row_version":3},
 			{"record_id":"22222222-2222-4222-8222-222222222222","base_row_version":4}
 		]
-	}`), timeline.TimelineViewSchemaID)
+	}`))
 	if apiErr != nil {
 		t.Fatalf("decode fill-down bulk request: %#v", apiErr)
 	}
@@ -94,7 +94,7 @@ func TestSharedPasteAndBulkPlanningGroupsOneVisibleAction_Unit(t *testing.T) {
 			{"record_id":"33333333-3333-4333-8333-333333333333","base_row_version":5},
 			{"record_id":"44444444-4444-4444-8444-444444444444","base_row_version":6}
 		]
-	}`), timeline.TimelineViewSchemaID)
+	}`))
 	if apiErr != nil {
 		t.Fatalf("decode multi-row tag assignment request: %#v", apiErr)
 	}
@@ -281,6 +281,6 @@ func decodeBulkPayload(t *testing.T, payload map[string]any) (BulkMutationReques
 	if err != nil {
 		t.Fatalf("encode bulk payload: %v", err)
 	}
-	request, apiErr := DecodeBulkMutationRequest(testMembers(string(encoded)), timeline.TimelineViewSchemaID)
+	request, apiErr := DecodeBulkMutationRequest(testMembers(string(encoded)))
 	return request, apiErr
 }

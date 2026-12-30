@@ -15,13 +15,12 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
-	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy"
-	tasksource "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/source"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
 )
 
 func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (MutationResult, error) {
-	request := command.Request
+	request, surface := command.Request, command.Request.Surface
+	viewSchemaID := surface.ViewSchemaID()
 	idempotencyKey := IdempotencyKey{
 		RouteKey:    command.RouteKey,
 		ActorUserID: command.ActorUserID,
@@ -36,10 +35,10 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 			return MutationResult{}, ErrStoredMutationKindMismatch
 		}
 		stored, ok := existing.Result.RowMutationResult()
-		if !ok || stored.ViewSchemaID != request.ViewSchemaID || stored.RecordID != command.RecordID {
+		if !ok || stored.ViewSchemaID != viewSchemaID || stored.RecordID != command.RecordID {
 			return MutationResult{}, ErrStoredMutationKindMismatch
 		}
-		return MutationResult{Row: stored.Row, Replayed: true, RecordID: command.RecordID, ChangeSetID: stored.ChangeSetID, ViewSchemaID: request.ViewSchemaID, ClientTxnID: request.ClientTxnID}, nil
+		return MutationResult{Row: stored.Row, Replayed: true, RecordID: command.RecordID, ChangeSetID: stored.ChangeSetID, ViewSchemaID: viewSchemaID, ClientTxnID: request.ClientTxnID}, nil
 	} else if !errors.Is(err, ErrIdempotencyNotFound) {
 		return MutationResult{}, fmt.Errorf("query task/decision patch idempotency: %w", err)
 	}
@@ -54,7 +53,7 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 	if err != nil {
 		return MutationResult{}, err
 	}
-	if !recordTypeMatchesView(f.catalog, meta.RecordType, request.ViewSchemaID) {
+	if meta.RecordType != surface.recordType() {
 		return MutationResult{}, pgx.ErrNoRows
 	}
 	if err := f.incidentAccess.RequireOpenTx(ctx, tx, meta.IncidentID); err != nil {
@@ -69,11 +68,11 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 		if err != nil {
 			return MutationResult{}, adaptRevisionWindowError(command.RecordID, request.BaseRowVersion, meta.RowVersion, err)
 		}
-		fieldDescriptors, err := f.conflictFields.ResolveViewSchema(request.ViewSchemaID)
+		fieldDescriptors, err := f.conflictFields.ResolveViewSchema(viewSchemaID)
 		if err != nil {
 			return MutationResult{}, adaptRevisionWindowError(command.RecordID, request.BaseRowVersion, meta.RowVersion, err)
 		}
-		projector, ok := taskDecisionConflictSnapshotProjector(f.catalog, request.ViewSchemaID)
+		projector, ok := taskDecisionConflictSnapshotProjector(f.catalog, viewSchemaID)
 		if !ok {
 			return MutationResult{}, adaptRevisionWindowError(command.RecordID, request.BaseRowVersion, meta.RowVersion, conflicttokens.ErrInvalidSnapshotProjector)
 		}
@@ -82,14 +81,14 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 			return MutationResult{}, adaptRevisionWindowError(command.RecordID, request.BaseRowVersion, meta.RowVersion, err)
 		}
 		if change, changed, ok := overlappingPatchChange(request.Changes, window.ChangedFields); ok {
-			current, err := f.loadProjectionRowTx(ctx, tx, request.ViewSchemaID, command.RecordID)
+			current, err := surface.loadRowTx(ctx, tx, f.projectionRows, command.RecordID)
 			if err != nil {
 				return MutationResult{}, err
 			}
 			conflictPayload, err := buildSameFieldConflict(sameFieldConflictParams{
 				RouteKey:          command.ConflictRouteKey,
 				RecordID:          command.RecordID,
-				ViewSchemaID:      request.ViewSchemaID,
+				ViewSchemaID:      viewSchemaID,
 				BaseRowVersion:    request.BaseRowVersion,
 				CurrentRowVersion: meta.RowVersion,
 				RequestHash:       command.RequestHash,
@@ -110,7 +109,7 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 		}
 		effectiveBeforeVersion = meta.RowVersion
 	}
-	beforeRow, err := f.loadProjectionRowTx(ctx, tx, request.ViewSchemaID, command.RecordID)
+	beforeRow, err := surface.loadRowTx(ctx, tx, f.projectionRows, command.RecordID)
 	if err != nil {
 		return MutationResult{}, err
 	}
@@ -133,13 +132,13 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 	if err != nil {
 		return MutationResult{}, err
 	}
-	if err := f.touchSourceRowTx(ctx, tx, request.ViewSchemaID, command.RecordID, command.Now.UTC()); err != nil {
+	if err := surface.touchSourceTx(ctx, tx, command.RecordID, command.Now.UTC()); err != nil {
 		return MutationResult{}, err
 	}
-	if err := f.refreshRowTx(ctx, tx, request.ViewSchemaID, command.RecordID); err != nil {
+	if err := surface.refreshRowTx(ctx, tx, f.projectionRows, command.RecordID); err != nil {
 		return MutationResult{}, err
 	}
-	afterRow, err := f.loadProjectionRowTx(ctx, tx, request.ViewSchemaID, command.RecordID)
+	afterRow, err := surface.loadRowTx(ctx, tx, f.projectionRows, command.RecordID)
 	if err != nil {
 		return MutationResult{}, err
 	}
@@ -180,7 +179,7 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 		return MutationResult{}, err
 	}
 	changedFields := changedFieldKeys(beforeRow, afterRow)
-	fields, err := f.conflictFields.ResolveViewSchema(request.ViewSchemaID)
+	fields, err := f.conflictFields.ResolveViewSchema(viewSchemaID)
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("resolve task/decision conflict fields: %w", err)
 	}
@@ -194,11 +193,11 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 	}); err != nil {
 		return MutationResult{}, err
 	}
-	if err := f.appendTaskDecisionRecordChangedTx(ctx, tx, meta.IncidentID, command.ActorUserID, request.ClientTxnID, changeSetID, command.RecordID, rowVersion, 0, command.Now, request.ViewSchemaID, afterRow, changedFields); err != nil {
+	if err := f.appendTaskDecisionRecordChangedTx(ctx, tx, meta.IncidentID, command.ActorUserID, request.ClientTxnID, changeSetID, command.RecordID, rowVersion, 0, command.Now, viewSchemaID, afterRow, changedFields); err != nil {
 		return MutationResult{}, err
 	}
 	storedResult := NewStoredPatchResult(StoredRowMutationResult{
-		ViewSchemaID: request.ViewSchemaID,
+		ViewSchemaID: viewSchemaID,
 		RecordID:     command.RecordID,
 		ChangeSetID:  changeSetID,
 		Row:          afterRow,
@@ -216,7 +215,7 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 		ChangeSetID:      changeSetID,
 		ClientTxnID:      request.ClientTxnID,
 		RowVersion:       rowVersion,
-		ViewSchemaID:     request.ViewSchemaID,
+		ViewSchemaID:     viewSchemaID,
 		ChangedFieldKeys: changedFields,
 	}, nil
 }
@@ -247,7 +246,7 @@ func preparePatchReferencesTx(
 			}
 		}
 		if change.Collection != nil {
-			collection, err := prepareCollectionTx(ctx, tx, linkStore, request.ViewSchemaID, incidentID, recordID, change.FieldKey, *change.Collection)
+			collection, err := prepareCollectionTx(ctx, tx, linkStore, request.Surface.ViewSchemaID(), incidentID, recordID, change.FieldKey, *change.Collection)
 			if err != nil {
 				return nil, err
 			}
@@ -260,31 +259,21 @@ func preparePatchReferencesTx(
 func (f *MutationFacade) applyPatchTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, request PatchRequest, collections map[string]*links.PreparedReferenceCollection, now time.Time) (bool, []links.Mutation, error) {
 	changed := false
 	collectionMutations := make([]links.Mutation, 0)
-	var beforeTask policy.TaskLifecycleState
-	var beforeDecisionStatus string
-	var err error
-	// REQ-02-109a: every Task mutation is checked against the persisted
-	// lifecycle state, not only those that touch lifecycle fields.
-	if request.ViewSchemaID == TaskRequestsViewSchemaID {
-		beforeTask, err = tasksource.LoadTaskLifecycleStateTx(ctx, tx, recordID)
-		if err != nil {
-			return false, nil, err
-		}
+	surface := request.Surface
+	finish, err := surface.beginPatchTx(ctx, tx, f.linkFacts, recordID, request.Changes)
+	if err != nil {
+		return false, nil, err
 	}
-	if request.ViewSchemaID == DecisionsViewSchemaID {
-		if err := validateDecisionMachineConsistentTx(ctx, tx, f.linkFacts, recordID, requestedDecisionStatus(request.Changes)); err != nil {
-			return false, nil, err
-		}
-		if touchesField(request.Changes, "decision.status") {
-			beforeDecisionStatus, err = tasksource.LoadDecisionStatusTx(ctx, tx, recordID)
-			if err != nil {
-				return false, nil, err
-			}
-		}
+	write := sourceWrite{
+		catalog: f.catalog, linkStore: f.linkStore,
+		incidentID: incidentID, recordID: recordID, actorID: actorID, now: now,
 	}
 	for _, change := range request.Changes {
 		if change.Value != nil {
-			applied, mutations, err := f.applyDirectChangeTx(ctx, tx, incidentID, recordID, actorID, request.ViewSchemaID, change, now)
+			if err := validateDirectPatchChange(f.catalog, surface.ViewSchemaID(), change.FieldKey, *change.Value); err != nil {
+				return false, nil, err
+			}
+			applied, mutations, err := surface.applyDirectChangeTx(ctx, tx, write, change.FieldKey, *change.Value)
 			if err != nil {
 				return false, nil, err
 			}
@@ -301,51 +290,11 @@ func (f *MutationFacade) applyPatchTx(ctx context.Context, tx pgx.Tx, incidentID
 			collectionMutations = append(collectionMutations, mutations...)
 		}
 	}
-	if request.ViewSchemaID == TaskRequestsViewSchemaID && touchesAnyField(request.Changes, "task.status", "task.blocked_reason", "task.completed_at", "task.owner_user_id") {
-		applied, err := tasksource.NormalizeTaskLifecycleTx(ctx, tx, recordID, beforeTask, touchesField(request.Changes, "task.completed_at"), now)
-		if err != nil {
-			return false, nil, err
-		}
-		changed = changed || applied
-	} else if request.ViewSchemaID == TaskRequestsViewSchemaID {
-		// A patch outside the lifecycle fields leaves the guards as persisted, so
-		// an inconsistent Task stays rejected until a corrective change.
-		afterTask, err := tasksource.LoadTaskLifecycleStateTx(ctx, tx, recordID)
-		if err != nil {
-			return false, nil, err
-		}
-		if err := policy.TaskResultError(beforeTask.Status, len(policy.TaskLifecycleViolations(beforeTask)) > 0, afterTask); err != nil {
-			return false, nil, err
-		}
-	}
-	if request.ViewSchemaID == DecisionsViewSchemaID && touchesField(request.Changes, "decision.status") {
-		afterDecisionStatus, err := tasksource.LoadDecisionStatusTx(ctx, tx, recordID)
-		if err != nil {
-			return false, nil, err
-		}
-		if err := policy.ValidateDecisionStatusTransition(beforeDecisionStatus, afterDecisionStatus); err != nil {
-			return false, nil, err
-		}
-		if err := validateDecisionMachineConsistentTx(ctx, tx, f.linkFacts, recordID, afterDecisionStatus); err != nil {
-			return false, nil, err
-		}
-	}
-	return changed, collectionMutations, nil
-}
-
-func (f *MutationFacade) applyDirectChangeTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, recordID uuid.UUID, actorID uuid.UUID, viewSchemaID string, change PatchChange, now time.Time) (bool, []links.Mutation, error) {
-	if err := validateDirectPatchChange(f.catalog, viewSchemaID, change.FieldKey, *change.Value); err != nil {
+	completed, err := finish(now)
+	if err != nil {
 		return false, nil, err
 	}
-	switch viewSchemaID {
-	case TaskRequestsViewSchemaID:
-		return applyTaskDirectChangeTx(ctx, tx, f.catalog, f.linkStore, incidentID, recordID, actorID, change.FieldKey, *change.Value, now)
-	case DecisionsViewSchemaID:
-		changed, err := tasksource.ApplyDecisionDirectChangeTx(ctx, tx, f.catalog, recordID, change.FieldKey, *change.Value, now)
-		return changed, nil, err
-	default:
-		return false, nil, &ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
-	}
+	return changed || completed, collectionMutations, nil
 }
 
 func validateDirectPatchChange(catalog *sourcecatalog.Catalog, viewSchemaID string, fieldKey string, value FieldValue) error {

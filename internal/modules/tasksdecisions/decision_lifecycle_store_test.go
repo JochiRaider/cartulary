@@ -33,7 +33,7 @@ func TestDecisionTerminalTransitionMatrix_Unit(t *testing.T) {
 			if from == to {
 				changes = append(changes, valueChange("decision.rationale", tasksdecisions.FieldValue{Text: stringPtr("Idempotent in-state terminal write remains ordinary scalar work.")}))
 			}
-			_, err := patchRecord(owner, actor, decisionID, tasksdecisions.DecisionsViewSchemaID, before.RowVersion, "txn-workbook_interaction-task-decision-decision-terminal-"+name, changes...)
+			_, err := patchRecord(owner, actor, decisionID, tasksdecisions.DecisionsSurface(), before.RowVersion, "txn-workbook_interaction-task-decision-decision-terminal-"+name, changes...)
 			if from == to && from != "superseded" {
 				if err != nil {
 					t.Fatalf("%s should allow in-state terminal write, got %v", name, err)

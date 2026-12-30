@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
 )
 
 func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
@@ -29,7 +31,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 					payload := `{"kind":"collection_actions_v1","actions":[{"op":"add_record_ref","linked_record_id":"10000000-0000-4000-8000-000000000001"` + extra + `}]}`
 					create := fmt.Sprintf(`{"client_txn_id":"confidence-create",%s,%q:%s}`, tc.values, tc.field, payload)
 					patch := fmt.Sprintf(`{"view_schema_id":%q,"client_txn_id":"confidence-patch","base_row_version":1,"changes":[{"field_key":%q,"action_payload":%s}]}`, tc.view, tc.field, payload)
-					_, createErr := AdmitCreateJSON(tc.view, testMembers(create))
+					_, createErr := AdmitCreateJSON(testSurface(t, tc.view), testMembers(create))
 					_, patchErr := AdmitPatchJSON(testMembers(patch))
 					for route, failure := range map[string]*AdmissionFailure{"create": createErr, "patch": patchErr} {
 						if !forbidden {
@@ -45,7 +47,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 		}
 	})
 	t.Run("create admission owns fixed surfaces normalization and hash", func(t *testing.T) {
-		request, admissionFailure := AdmitCreateJSON(TaskRequestsViewSchemaID, testMembers(`{
+		request, admissionFailure := AdmitCreateJSON(TaskRequestsSurface(), testMembers(`{
 			"client_txn_id":"txn-task-admission",
 			"task.title":"  Collect   endpoint logs  ",
 			"task.task_kind":"collection"
@@ -57,7 +59,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 			t.Fatalf("normalized title = %q", got)
 		}
 		reordered := CreateRequest{
-			ViewSchemaID: TaskRequestsViewSchemaID, ClientTxnID: "ignored-by-hash",
+			Surface: TaskRequestsSurface(), ClientTxnID: "ignored-by-hash",
 			Values: map[string]FieldValue{
 				"task.task_kind": request.Values["task.task_kind"],
 				"task.title":     request.Values["task.title"],
@@ -76,9 +78,34 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 		if slices.Equal(CreateRequestHash(request), CreateRequestHash(changed)) {
 			t.Fatal("meaningfully different normalized create values hash equally")
 		}
-		if _, admissionFailure := AdmitCreateJSON("cartulary.view.notes.v1", testMembers(`{}`)); admissionFailure == nil {
-			t.Fatal("Task/Decision admission accepted a foreign view")
+	})
+
+	t.Run("the surfaces are the source catalog's and no other view resolves", func(t *testing.T) {
+		catalog, err := sourcecatalog.Load()
+		if err != nil {
+			t.Fatalf("load source catalog: %v", err)
 		}
+		entries := catalog.Surfaces()
+		if len(entries) != 2 {
+			t.Fatalf("source catalog surfaces = %#v, want two", entries)
+		}
+		for _, entry := range entries {
+			if surface := testSurface(t, entry.ViewSchemaID); surface.recordType() != entry.RecordType {
+				t.Fatalf("%s writes record type %q, want %q", entry.ViewSchemaID, surface.recordType(), entry.RecordType)
+			}
+		}
+
+		const foreignView = "cartulary.view.notes.v1"
+		_, patchFailure := AdmitPatchJSON(testMembers(`{
+			"view_schema_id":"` + foreignView + `","base_row_version":1,"client_txn_id":"txn-foreign",
+			"changes":[{"field_key":"note.title","value":"Note"}]
+		}`))
+		requireAdmissionFailure(t, patchFailure, "view_schema_id", "invalid_view_schema_id", "", 0, 0, false)
+		_, tokenFailure := AdmitConflictToken("opaque-token", ConflictClaims{
+			RecordID: uuid.MustParse("20000000-0000-4000-8000-000000000002"), ViewSchemaID: foreignView,
+			FieldKey: "note.title", CurrentRowVersion: 3,
+		})
+		requireAdmissionFailure(t, tokenFailure, "conflict_token", "invalid_value", "", 0, 0, false)
 	})
 
 	t.Run("patch and conflict admission own record-reference collections", func(t *testing.T) {
@@ -193,8 +220,8 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 	})
 
 	t.Run("admission failures expose closed semantic detail variants", func(t *testing.T) {
-		_, plain := AdmitCreateJSON("cartulary.view.notes.v1", testMembers(`{}`))
-		requireAdmissionFailure(t, plain, "view_schema_id", "unknown_view_schema", "", 0, 0, false)
+		_, plain := AdmitCreateJSON(TaskRequestsSurface(), testMembers(`{"probe":1}`))
+		requireAdmissionFailure(t, plain, "probe", "unknown_field", "", 0, 0, false)
 		if got := plain.Error(); got != "tasksdecisions: invalid mutation admission" {
 			t.Fatalf("safe admission error = %q", got)
 		}
@@ -238,6 +265,16 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 	})
 }
 
+// testSurface resolves a fixture's view as a request body's view resolves.
+func testSurface(t testing.TB, viewSchemaID string) Surface {
+	t.Helper()
+	surface, ok := surfaceForView(viewSchemaID)
+	if !ok {
+		t.Fatalf("%s is not a Tasks/Decisions surface", viewSchemaID)
+	}
+	return surface
+}
+
 func requireTaskDecisionBoundTextAdmission(t *testing.T) {
 	t.Helper()
 	// Field bindings and limits are independent expectations, not registry output.
@@ -272,7 +309,7 @@ func requireTaskDecisionBoundTextAdmission(t *testing.T) {
 						values = map[string]any{"client_txn_id": "bound-text", "decision.summary": "Decision", "decision.decision_type": "scope", "decision.rationale": "Rationale"}
 					}
 					values[binding.field] = raw
-					request, failure := AdmitCreateJSON(binding.view, testReaderMembers(encode(values)))
+					request, failure := AdmitCreateJSON(testSurface(t, binding.view), testReaderMembers(encode(values)))
 					if failure != nil {
 						return nil, nil, failure
 					}

@@ -18,12 +18,17 @@ func AdmitPatchJSON(raw map[string]json.RawMessage) (PatchRequest, *AdmissionFai
 			return PatchRequest{}, invalidAdmission(key, mutationreason.UnknownField)
 		}
 	}
-	var request PatchRequest
+	var viewSchemaID string
 	if value, present := raw["view_schema_id"]; !present {
 		return PatchRequest{}, invalidAdmission("view_schema_id", mutationreason.MissingRequiredField)
-	} else if json.Unmarshal(value, &request.ViewSchemaID) != nil || !isMutationView(request.ViewSchemaID) {
+	} else if json.Unmarshal(value, &viewSchemaID) != nil {
 		return PatchRequest{}, invalidAdmission("view_schema_id", mutationreason.InvalidViewSchemaId)
 	}
+	surface, ok := surfaceForView(viewSchemaID)
+	if !ok {
+		return PatchRequest{}, invalidAdmission("view_schema_id", mutationreason.InvalidViewSchemaId)
+	}
+	request := PatchRequest{Surface: surface}
 	if value, present := raw["base_row_version"]; !present {
 		return PatchRequest{}, invalidAdmission("base_row_version", mutationreason.MissingRequiredField)
 	} else if json.Unmarshal(value, &request.BaseRowVersion) != nil || request.BaseRowVersion < 1 {
@@ -50,7 +55,7 @@ func AdmitPatchJSON(raw map[string]json.RawMessage) (PatchRequest, *AdmissionFai
 	}
 	seen := make(map[string]struct{}, len(rawChanges))
 	for _, rawChange := range rawChanges {
-		change, apiErr := decodeMutationPatchChange(request.ViewSchemaID, rawChange)
+		change, apiErr := decodeMutationPatchChange(surface, rawChange)
 		if apiErr != nil {
 			return PatchRequest{}, apiErr
 		}
@@ -66,7 +71,7 @@ func AdmitPatchJSON(raw map[string]json.RawMessage) (PatchRequest, *AdmissionFai
 	return request, nil
 }
 
-func decodeMutationPatchChange(viewSchemaID string, raw json.RawMessage) (PatchChange, *AdmissionFailure) {
+func decodeMutationPatchChange(surface Surface, raw json.RawMessage) (PatchChange, *AdmissionFailure) {
 	var object map[string]json.RawMessage
 	if json.Unmarshal(raw, &object) != nil {
 		return PatchChange{}, invalidAdmission("changes", mutationreason.InvalidChange)
@@ -83,7 +88,7 @@ func decodeMutationPatchChange(viewSchemaID string, raw json.RawMessage) (PatchC
 	} else if json.Unmarshal(value, &fieldKey) != nil {
 		return PatchChange{}, invalidAdmission("field_key", mutationreason.InvalidValue)
 	}
-	field, ok := viewschema.LookupField(viewSchemaID, fieldKey)
+	field, ok := viewschema.LookupField(surface.ViewSchemaID(), fieldKey)
 	if !ok || !field.Writable {
 		return PatchChange{}, invalidAdmission(fieldKey, mutationreason.UnsupportedFieldKey)
 	}

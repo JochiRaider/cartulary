@@ -1028,7 +1028,6 @@
       "allowed_paths": [
         "internal/app/workbookassembly/catalog.go",
         "internal/app/workbookassembly/entity_adapters.go",
-        "internal/modules/entities/hostidentity/clipboard_paste_api.go",
         "internal/modules/entities/hostidentity/clipboard_paste_store.go",
         "internal/modules/entities/hostidentity/create_mutation.go",
         "internal/modules/entities/hostidentity/field_registry.go",
@@ -1039,10 +1038,10 @@
         "internal/modules/entities/hostidentity/publication.go",
         "internal/modules/entities/hostidentity/rollbackprovider/host.go",
         "internal/modules/entities/hostidentity/scalar_conflict.go",
+        "internal/modules/entities/hostidentity/surfaces.go",
         "internal/modules/entities/incident_bundle_portable_model.go",
         "internal/modules/entities/mentions/mention_lifecycle.go",
-        "internal/modules/entities/merge/collaboration_intents.go",
-        "internal/modules/entities/testsupport/performancefixture/production.go"
+        "internal/modules/entities/merge/collaboration_intents.go"
       ],
       "production_only": true
     },

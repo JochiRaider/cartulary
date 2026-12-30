@@ -15,7 +15,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
 	"github.com/JochiRaider/cartulary/internal/platform/collectionvalue"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
-	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 const (
@@ -145,12 +144,8 @@ func parseEntityAliasItemRef(itemRef string) (uuid.UUID, error) {
 	return aliasID, nil
 }
 
-func DecodeCreateRequest(viewSchemaID string, raw map[string]json.RawMessage) (CreateRequest, *mutationadmission.Failure) {
-	schema, ok := viewschema.Lookup(viewSchemaID)
-	if !ok {
-		return CreateRequest{}, invalidMutationPayload("view_schema_id", mutationreason.UnknownViewSchema)
-	}
-
+func DecodeCreateRequest(surface Surface, raw map[string]json.RawMessage) (CreateRequest, *mutationadmission.Failure) {
+	schema, viewSchemaID := surface.schema, surface.ViewSchemaID()
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	for _, descriptor := range entityFields.descriptors(viewSchemaID) {
 		if descriptor.participatesInCreate() {
@@ -241,7 +236,7 @@ func createMinimumSatisfied(fieldSets [][]string, values map[string]string) bool
 	return false
 }
 
-func CreateRequestHash(viewSchemaID string, request CreateRequest) []byte {
+func CreateRequestHash(surface Surface, request CreateRequest) []byte {
 	keys := make([]string, 0, len(request.Values))
 	for key := range request.Values {
 		keys = append(keys, key)
@@ -249,7 +244,7 @@ func CreateRequestHash(viewSchemaID string, request CreateRequest) []byte {
 	slices.Sort(keys)
 
 	payload := map[string]any{
-		"view_schema_id": viewSchemaID,
+		"view_schema_id": surface.ViewSchemaID(),
 		"client_txn_id":  request.ClientTxnID,
 	}
 	for _, key := range keys {

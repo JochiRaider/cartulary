@@ -14,14 +14,14 @@ const (
 )
 
 type CreateRequest struct {
-	ViewSchemaID string
-	ClientTxnID  string
-	Values       map[string]FieldValue
-	Collections  map[string]CollectionActionPayload
+	Surface     Surface
+	ClientTxnID string
+	Values      map[string]FieldValue
+	Collections map[string]CollectionActionPayload
 }
 
 type PatchRequest struct {
-	ViewSchemaID   string
+	Surface        Surface
 	BaseRowVersion int64
 	ClientTxnID    string
 	Changes        []PatchChange

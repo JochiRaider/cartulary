@@ -181,7 +181,7 @@ type BulkMutationRequest struct {
 	Targets       []timeline.OwnerBatchTargetV1
 }
 
-func DecodeBulkMutationRequest(raw map[string]json.RawMessage, pathViewSchemaID string) (BulkMutationRequest, *httpapi.APIError) {
+func DecodeBulkMutationRequest(raw map[string]json.RawMessage) (BulkMutationRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"view_schema_id": {},
 		"client_txn_id":  {},
@@ -200,11 +200,8 @@ func DecodeBulkMutationRequest(raw map[string]json.RawMessage, pathViewSchemaID 
 	var request BulkMutationRequest
 	if value, ok := raw["view_schema_id"]; !ok {
 		return BulkMutationRequest{}, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.MissingRequiredField)
-	} else if err := json.Unmarshal(value, &request.ViewSchemaID); err != nil || request.ViewSchemaID != pathViewSchemaID {
+	} else if err := json.Unmarshal(value, &request.ViewSchemaID); err != nil || request.ViewSchemaID != timeline.TimelineViewSchemaID {
 		return BulkMutationRequest{}, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.InvalidViewSchemaId)
-	}
-	if request.ViewSchemaID != timeline.TimelineViewSchemaID {
-		return BulkMutationRequest{}, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.UnsupportedViewSchema)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
 		return BulkMutationRequest{}, httpapi.InvalidMutationPayload("client_txn_id", mutationreason.MissingRequiredField)

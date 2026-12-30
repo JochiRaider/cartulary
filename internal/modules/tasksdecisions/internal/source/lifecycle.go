@@ -10,25 +10,20 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy"
-	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
 )
 
-func TouchSourceRowTx(ctx context.Context, tx pgx.Tx, catalog *sourcecatalog.Catalog, viewSchemaID string, recordID uuid.UUID, now time.Time) error {
-	surface, ok := catalog.SurfaceByViewID(viewSchemaID)
-	if !ok {
-		return &policy.ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
+// TouchTaskRequestTx records a mutation time on the source row of a Task.
+func TouchTaskRequestTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, now time.Time) error {
+	if _, err := tx.Exec(ctx, `UPDATE task_requests SET updated_at = $2 WHERE record_id = $1`, recordID, now); err != nil {
+		return fmt.Errorf("touch task request: %w", err)
 	}
-	var query string
-	switch surface.SourceTable {
-	case "task_requests":
-		query = "UPDATE task_requests SET updated_at = $2 WHERE record_id = $1"
-	case "decisions":
-		query = "UPDATE decisions SET updated_at = $2 WHERE record_id = $1"
-	default:
-		return &policy.ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
-	}
-	if _, err := tx.Exec(ctx, query, recordID, now); err != nil {
-		return fmt.Errorf("touch Tasks/Decisions source row: %w", err)
+	return nil
+}
+
+// TouchDecisionTx records a mutation time on the source row of a Decision.
+func TouchDecisionTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, now time.Time) error {
+	if _, err := tx.Exec(ctx, `UPDATE decisions SET updated_at = $2 WHERE record_id = $1`, recordID, now); err != nil {
+		return fmt.Errorf("touch decision: %w", err)
 	}
 	return nil
 }
@@ -90,17 +85,6 @@ func LoadDecisionStatusTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (s
 	var status string
 	err := tx.QueryRow(ctx, `SELECT status FROM decisions WHERE record_id = $1`, recordID).Scan(&status)
 	return status, err
-}
-
-func TouchSupersedingDecisionTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, now time.Time) error {
-	if _, err := tx.Exec(ctx, `
-UPDATE decisions
-   SET updated_at = $2
- WHERE record_id = $1
-`, recordID, now); err != nil {
-		return fmt.Errorf("update superseding decision: %w", err)
-	}
-	return nil
 }
 
 func MarkSupersededDecisionTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, now time.Time) error {

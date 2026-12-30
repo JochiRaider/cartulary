@@ -9,6 +9,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	"github.com/JochiRaider/cartulary/internal/platform/viewquery"
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 func TestTimestampInstantPatchDecoder_Unit(t *testing.T) {
@@ -66,14 +67,14 @@ func TestTimestampInstantPatchDecoder_Unit(t *testing.T) {
 		expectDecodePatchRejected(t, tasksdecisions.TaskRequestsViewSchemaID, "task.due_at", value)
 	}
 
-	query, err := viewquery.Decode(queryMembers(t, `{"filters":[{"field_key":"task.due_at","op":"eq","arg":{"value":"2026-04-24T08:00:00-04:00"}}]}`), tasksdecisions.TaskRequestsViewSchemaID)
+	query, err := viewquery.Decode(queryMembers(t, `{"filters":[{"field_key":"task.due_at","op":"eq","arg":{"value":"2026-04-24T08:00:00-04:00"}}]}`), viewschema.MustLookup(tasksdecisions.TaskRequestsViewSchemaID))
 	if err != nil {
 		t.Fatalf("decode timestamp query operand: %#v", err)
 	}
 	if got := query.Meta.Filters[0].Arg["value"]; got != "2026-04-24T12:00:00Z" {
 		t.Fatalf("unexpected query timestamp normalization: %#v", got)
 	}
-	if _, err := viewquery.Decode(queryMembers(t, `{"filters":[{"field_key":"task.due_at","op":"eq","arg":{"value":" 2026-04-24T12:00:00Z"}}]}`), tasksdecisions.TaskRequestsViewSchemaID); err == nil {
+	if _, err := viewquery.Decode(queryMembers(t, `{"filters":[{"field_key":"task.due_at","op":"eq","arg":{"value":" 2026-04-24T12:00:00Z"}}]}`), viewschema.MustLookup(tasksdecisions.TaskRequestsViewSchemaID)); err == nil {
 		t.Fatalf("expected padded query timestamp to fail closed")
 	}
 }

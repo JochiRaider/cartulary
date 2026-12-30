@@ -37,8 +37,8 @@ func TestDecisionLifecycleSupersessionAndConsistency_Unit(t *testing.T) {
 
 	beforeRecords := countRecords(t, harness.DB, incident.ID)
 	minimumRequest := tasksdecisions.CreateRequest{
-		ViewSchemaID: tasksdecisions.DecisionsViewSchemaID,
-		ClientTxnID:  "txn-workbook_interaction-task-decision-decision-minimum-fail",
+		Surface:     tasksdecisions.DecisionsSurface(),
+		ClientTxnID: "txn-workbook_interaction-task-decision-decision-minimum-fail",
 		Values: map[string]tasksdecisions.FieldValue{
 			"decision.decision_type": {Text: stringPtr("scope")},
 		},
@@ -49,8 +49,8 @@ func TestDecisionLifecycleSupersessionAndConsistency_Unit(t *testing.T) {
 		t.Fatalf("rejected minimum decision create wrote records: got %d want %d", got, beforeRecords)
 	}
 	supersededRequest := tasksdecisions.CreateRequest{
-		ViewSchemaID: tasksdecisions.DecisionsViewSchemaID,
-		ClientTxnID:  "txn-workbook_interaction-task-decision-decision-create-superseded",
+		Surface:     tasksdecisions.DecisionsSurface(),
+		ClientTxnID: "txn-workbook_interaction-task-decision-decision-create-superseded",
 		Values: map[string]tasksdecisions.FieldValue{
 			"decision.summary":       {Text: stringPtr("Bad superseded create")},
 			"decision.decision_type": {Text: stringPtr("scope")},
@@ -72,17 +72,19 @@ func TestDecisionLifecycleSupersessionAndConsistency_Unit(t *testing.T) {
 	requireCollectionItemCount(t, relationshipRow, "decision.support_refs", 1)
 	requireCollectionItemCount(t, relationshipRow, "decision.affected_record_ids", 1)
 	requireCellNumericValue(t, relationshipRow, "decision.affected_record_count", 1)
+	requireCellTime(t, relationshipRow, "decision.updated_at", testTime(0))
 	requireManualReferenceLink(t, harness.DB, relationshipDecision.RecordID, support, "decision.support_refs", "supported_by")
 	requireManualReferenceLink(t, harness.DB, relationshipDecision.RecordID, affectedOne, "decision.affected_record_ids", "references_record")
 
-	relationshipDecision = mustPatch(t, owner, actor, relationshipDecision.RecordID, tasksdecisions.DecisionsViewSchemaID, 1, "txn-workbook_interaction-task-decision-decision-affected-add",
+	relationshipDecision = mustPatch(t, owner, actor, relationshipDecision.RecordID, tasksdecisions.DecisionsSurface(), 1, "txn-workbook_interaction-task-decision-decision-affected-add",
 		collectionChange("decision.affected_record_ids", collectionActions(addOptionalSurfaceRecordRef(affectedTwo))))
 	relationshipRow = relationshipDecision.Row
 	requireCollectionItemCount(t, relationshipRow, "decision.affected_record_ids", 2)
 	requireCellNumericValue(t, relationshipRow, "decision.affected_record_count", 2)
+	requireCellTime(t, relationshipRow, "decision.updated_at", testTime(30*time.Minute))
 	requireManualReferenceLink(t, harness.DB, relationshipDecision.RecordID, affectedTwo, "decision.affected_record_ids", "references_record")
 
-	relationshipDecision = mustPatch(t, owner, actor, relationshipDecision.RecordID, tasksdecisions.DecisionsViewSchemaID, 2, "txn-workbook_interaction-task-decision-decision-affected-remove",
+	relationshipDecision = mustPatch(t, owner, actor, relationshipDecision.RecordID, tasksdecisions.DecisionsSurface(), 2, "txn-workbook_interaction-task-decision-decision-affected-remove",
 		collectionChange("decision.affected_record_ids", collectionActions(removeRecordRef(affectedOne))))
 	relationshipRow = relationshipDecision.Row
 	requireCollectionItemCount(t, relationshipRow, "decision.affected_record_ids", 1)
@@ -94,18 +96,18 @@ func TestDecisionLifecycleSupersessionAndConsistency_Unit(t *testing.T) {
 	target := mustCreateDecision(t, owner, actor, incident.ID, "txn-workbook_interaction-task-decision-decision-target", "proposed", "Target decision")
 	source := mustCreateDecision(t, owner, actor, incident.ID, "txn-workbook_interaction-task-decision-decision-source", "approved", "Superseding decision")
 	executed := mustCreateDecision(t, owner, actor, incident.ID, "txn-workbook_interaction-task-decision-decision-executed", "approved", "Executed decision")
-	executedRow := mustPatch(t, owner, actor, executed, tasksdecisions.DecisionsViewSchemaID, 1, "txn-workbook_interaction-task-decision-decision-approved-executed",
+	executedRow := mustPatch(t, owner, actor, executed, tasksdecisions.DecisionsSurface(), 1, "txn-workbook_interaction-task-decision-decision-approved-executed",
 		valueChange("decision.status", tasksdecisions.FieldValue{Text: stringPtr("executed")}))
 	requireCellValue(t, executedRow.Row, "decision.status", "executed")
 
-	_, err = patchRecord(owner, actor, target, tasksdecisions.DecisionsViewSchemaID, 1, "txn-workbook_interaction-task-decision-decision-direct-superseded",
+	_, err = patchRecord(owner, actor, target, tasksdecisions.DecisionsSurface(), 1, "txn-workbook_interaction-task-decision-decision-direct-superseded",
 		valueChange("decision.status", tasksdecisions.FieldValue{Text: stringPtr("superseded")}))
 	requireLifecycleGuards(t, err, "transition_not_allowed")
 	rejected := mustCreateDecision(t, owner, actor, incident.ID, "txn-workbook_interaction-task-decision-decision-rejected", "rejected", "Rejected decision")
-	_, err = patchRecord(owner, actor, rejected, tasksdecisions.DecisionsViewSchemaID, 1, "txn-workbook_interaction-task-decision-decision-rejected-proposed",
+	_, err = patchRecord(owner, actor, rejected, tasksdecisions.DecisionsSurface(), 1, "txn-workbook_interaction-task-decision-decision-rejected-proposed",
 		valueChange("decision.status", tasksdecisions.FieldValue{Text: stringPtr("proposed")}))
 	requireLifecycleGuards(t, err, "transition_not_allowed")
-	_, err = patchRecord(owner, actor, executed, tasksdecisions.DecisionsViewSchemaID, 2, "txn-workbook_interaction-task-decision-decision-executed-approved",
+	_, err = patchRecord(owner, actor, executed, tasksdecisions.DecisionsSurface(), 2, "txn-workbook_interaction-task-decision-decision-executed-approved",
 		valueChange("decision.status", tasksdecisions.FieldValue{Text: stringPtr("approved")}))
 	requireLifecycleGuards(t, err, "transition_not_allowed")
 
@@ -215,18 +217,18 @@ INSERT INTO record_links (
 `, incident.ID, badSource, badTarget, actor.ID, testTime(4*time.Hour)); err != nil {
 		t.Fatalf("seed inconsistent supersedes link: %v", err)
 	}
-	_, err = patchRecord(owner, actor, badSource, tasksdecisions.DecisionsViewSchemaID, 1, "txn-workbook_interaction-task-decision-decision-inconsistent-fail",
+	_, err = patchRecord(owner, actor, badSource, tasksdecisions.DecisionsSurface(), 1, "txn-workbook_interaction-task-decision-decision-inconsistent-fail",
 		valueChange("decision.status", tasksdecisions.FieldValue{Text: stringPtr("approved")}))
 	requireLifecycleGuards(t, err, "inconsistent_machine_state", "outgoing_supersedes_requires_approved_or_executed")
 	beforeInconsistentVersion := recordVersion(t, harness.DB, badSource)
-	_, err = patchRecord(owner, actor, badSource, tasksdecisions.DecisionsViewSchemaID, 1, "txn-workbook_interaction-task-decision-decision-inconsistent-rationale-fail",
+	_, err = patchRecord(owner, actor, badSource, tasksdecisions.DecisionsSurface(), 1, "txn-workbook_interaction-task-decision-decision-inconsistent-rationale-fail",
 		valueChange("decision.rationale", tasksdecisions.FieldValue{Text: stringPtr("Ordinary scalar edits must fail closed.")}))
 	requireLifecycleGuards(t, err, "inconsistent_machine_state", "outgoing_supersedes_requires_approved_or_executed")
 	if got := recordVersion(t, harness.DB, badSource); got != beforeInconsistentVersion {
 		t.Fatalf("inconsistent decision scalar patch changed row version: got %d want %d", got, beforeInconsistentVersion)
 	}
 	beforeSupportLinks := countReferenceLinks(t, harness.DB, badSource, "decision.support_refs")
-	_, err = patchRecord(owner, actor, badSource, tasksdecisions.DecisionsViewSchemaID, 1, "txn-workbook_interaction-task-decision-decision-inconsistent-support-fail",
+	_, err = patchRecord(owner, actor, badSource, tasksdecisions.DecisionsSurface(), 1, "txn-workbook_interaction-task-decision-decision-inconsistent-support-fail",
 		collectionChange("decision.support_refs", collectionActions(addOptionalSurfaceRecordRef(support))))
 	requireLifecycleGuards(t, err, "inconsistent_machine_state", "outgoing_supersedes_requires_approved_or_executed")
 	if got := countReferenceLinks(t, harness.DB, badSource, "decision.support_refs"); got != beforeSupportLinks {
@@ -236,7 +238,7 @@ INSERT INTO record_links (
 		t.Fatalf("inconsistent decision support patch changed row version: got %d want %d", got, beforeInconsistentVersion)
 	}
 	beforeAffectedLinks := countReferenceLinks(t, harness.DB, badSource, "decision.affected_record_ids")
-	_, err = patchRecord(owner, actor, badSource, tasksdecisions.DecisionsViewSchemaID, 1, "txn-workbook_interaction-task-decision-decision-inconsistent-affected-fail",
+	_, err = patchRecord(owner, actor, badSource, tasksdecisions.DecisionsSurface(), 1, "txn-workbook_interaction-task-decision-decision-inconsistent-affected-fail",
 		collectionChange("decision.affected_record_ids", collectionActions(addOptionalSurfaceRecordRef(affectedTwo))))
 	requireLifecycleGuards(t, err, "inconsistent_machine_state", "outgoing_supersedes_requires_approved_or_executed")
 	if got := countReferenceLinks(t, harness.DB, badSource, "decision.affected_record_ids"); got != beforeAffectedLinks {

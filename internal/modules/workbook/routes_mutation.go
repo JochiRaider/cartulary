@@ -19,7 +19,7 @@ func (s *service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	viewSchemaID, apiErr := admittedPathString(r, "view_schema_id")
+	schema, apiErr := admittedPathViewSchema(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -28,7 +28,7 @@ func (s *service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	provider, registered := s.contributions.CreateFor(viewSchemaID)
+	provider, registered := s.contributions.CreateFor(schema.ViewSchemaID)
 	if !registered {
 		writeAPIError(w, r, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.UnsupportedViewSchema))
 		return
@@ -43,11 +43,11 @@ func (s *service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	ctx, finishTelemetry := s.startWorkbookMutation(r.Context(), viewSchemaID, "create")
+	ctx, finishTelemetry := s.startWorkbookMutation(r.Context(), schema.ViewSchemaID, "create")
 	outcome, err := operation.Execute(ctx, CreateCommand{
 		Actor:        principal.User,
 		IncidentID:   incidentID,
-		ViewSchemaID: viewSchemaID,
+		ViewSchemaID: schema.ViewSchemaID,
 		RequestID:    httpapi.RequestIDFromContext(ctx),
 		Now:          s.now(),
 	})

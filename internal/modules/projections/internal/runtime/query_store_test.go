@@ -187,7 +187,7 @@ func TestProjectionStoreQueryRowsAndLoadRowTxParity(t *testing.T) {
 		if tc.key == "note.tags" {
 			arg = fmt.Sprintf(`{"values":[%q]}`, tc.value)
 		}
-		query, invalid := viewquery.Decode(map[string]json.RawMessage{"filters": json.RawMessage(fmt.Sprintf(`[{"field_key":%q,"op":%q,"arg":%s}]`, tc.key, tc.op, arg))}, tc.schema)
+		query, invalid := viewquery.Decode(map[string]json.RawMessage{"filters": json.RawMessage(fmt.Sprintf(`[{"field_key":%q,"op":%q,"arg":%s}]`, tc.key, tc.op, arg))}, viewschema.MustLookup(tc.schema))
 		if invalid != nil {
 			t.Fatalf("%+v: %+v", tc, invalid)
 		}

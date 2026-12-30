@@ -10,13 +10,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/platform/viewquery"
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 	"github.com/google/uuid"
 )
 
 // decodeLocatorRequest decodes a locator body that platform admission admitted
 // (REQ-01-715). A locator takes no URL query, so any query member fails as an
 // unknown locator member.
-func decodeLocatorRequest(raw map[string]json.RawMessage, target *url.URL, schema string) (uuid.UUID, viewquery.Query, *httpapi.APIError) {
+func decodeLocatorRequest(raw map[string]json.RawMessage, target *url.URL, schema viewschema.Schema) (uuid.UUID, viewquery.Query, *httpapi.APIError) {
 	if target.RawQuery != "" || target.ForceQuery {
 		return uuid.Nil, viewquery.Query{}, invalidViewQuery("", "unknown_locator_member")
 	}
@@ -66,16 +67,16 @@ func (s *service) handleLocate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	schema, apiErr := admittedPathString(r, "view_schema_id")
+	schema, apiErr := admittedPathViewSchema(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
 	// REQ-01-707: path admission answered view_schema_not_found for a view
 	// outside the registry, so a missing provider is a composition defect.
-	provider, ok := s.contributions.QueryFor(schema)
+	provider, ok := s.contributions.QueryFor(schema.ViewSchemaID)
 	if !ok {
-		writeAPIError(w, r, internalAPIError(fmt.Errorf("workbook query surface %q is not registered", schema)))
+		writeAPIError(w, r, internalAPIError(fmt.Errorf("workbook query surface %q is not registered", schema.ViewSchemaID)))
 		return
 	}
 	raw, apiErr := httpapi.AdmitJSONBody(r)
@@ -88,7 +89,7 @@ func (s *service) handleLocate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	ctx, finish := s.startWorkbookQuery(r.Context(), schema)
+	ctx, finish := s.startWorkbookQuery(r.Context(), schema.ViewSchemaID)
 	r = r.WithContext(ctx)
 	result, code, count := "failed", "", -1
 	defer func() { finish(result, code, count) }()
@@ -97,7 +98,7 @@ func (s *service) handleLocate(w http.ResponseWriter, r *http.Request) {
 		result, code = workbookAPIErrorTelemetry(apiErr)
 		writeAPIError(w, r, apiErr)
 	}
-	location, err := provider.LocateRows(ctx, LocateCommand{IncidentID: incidentID, ViewSchemaID: schema, RecordID: id, Query: query.Meta})
+	location, err := provider.LocateRows(ctx, LocateCommand{IncidentID: incidentID, ViewSchemaID: schema.ViewSchemaID, RecordID: id, Query: query.Meta})
 	if err != nil {
 		fail(err)
 		return
@@ -148,7 +149,7 @@ func (s *service) handleLocate(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		data["target_record_id"], data["incident_id"], data["view_schema_id"] = id.String(), incidentID.String(), schema
+		data["target_record_id"], data["incident_id"], data["view_schema_id"] = id.String(), incidentID.String(), schema.ViewSchemaID
 		data["rows"], data["window_start_cursor"] = rows, startToken
 		meta.Query = query.Meta
 		meta.Paging = &httpapi.PagingMeta{Limit: pagination.DefaultLimit, HasMore: nextToken != nil, NextCursor: nextToken}

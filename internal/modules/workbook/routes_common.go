@@ -3,11 +3,13 @@ package workbook
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
+	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 	"github.com/google/uuid"
 )
 
@@ -63,9 +65,25 @@ func admittedPathUUID(r *http.Request, name string) (uuid.UUID, *httpapi.APIErro
 	return value, nil
 }
 
+// admittedPathViewSchema resolves the view_schema_id path parameter, once for
+// the request. Central admission holds the parameter to the registry and has
+// answered view_schema_not_found for any other value (REQ-01-707 step 3), so a
+// value the registry lacks here is a binding error.
+func admittedPathViewSchema(r *http.Request) (viewschema.Schema, *httpapi.APIError) {
+	viewSchemaID, apiErr := admittedPathString(r, "view_schema_id")
+	if apiErr != nil {
+		return viewschema.Schema{}, apiErr
+	}
+	schema, ok := viewschema.Lookup(viewSchemaID)
+	if !ok {
+		return viewschema.Schema{}, internalAPIError(fmt.Errorf("workbook route admitted unregistered view_schema_id %q", viewSchemaID))
+	}
+	return schema, nil
+}
+
 // admittedPathString returns a pattern path parameter central admission
-// admitted. Its syntax is checked; whether a view schema or conflict token
-// is known stays route handling (REQ-01-707).
+// admitted. Its syntax is checked; whether a conflict token names a live
+// conflict stays route handling (REQ-01-707).
 func admittedPathString(r *http.Request, name string) (string, *httpapi.APIError) {
 	value, ok := httpapi.PathString(r, name)
 	if !ok {

@@ -15,11 +15,7 @@ import (
 // owner's command vocabulary. Indicator field policy must remain here rather
 // than in Workbook's generic transport boundary.
 func DecodeCreateRequest(raw map[string]json.RawMessage) (indicators.CreateCommand, *indicators.IndicatorCreateValidationError) {
-	schema, ok := viewschema.Lookup(indicators.ViewSchemaID)
-	if !ok {
-		return indicators.CreateCommand{}, invalidMutationPayload("view_schema_id", mutationreason.UnknownViewSchema)
-	}
-
+	schema := viewschema.MustLookup(indicators.ViewSchemaID)
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	for fieldKey, field := range schema.Fields() {
 		if field.Writable || field.CreateWritable {

@@ -18,11 +18,11 @@ func TestTaskDecisionAdmissionFailureMapping_Unit(t *testing.T) {
 		{
 			name: "plain",
 			admit: func() *tasksdecisions.AdmissionFailure {
-				_, failure := tasksdecisions.AdmitCreateJSON("cartulary.view.notes.v1", testMembers(`{}`))
+				_, failure := tasksdecisions.AdmitCreateJSON(tasksdecisions.TaskRequestsSurface(), testMembers(`{"probe":1}`))
 				return failure
 			},
-			wantField:  "view_schema_id",
-			wantReason: "unknown_view_schema",
+			wantField:  "probe",
+			wantReason: "unknown_field",
 		},
 		{
 			name: "collection context without counts",

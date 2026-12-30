@@ -62,7 +62,8 @@ func (f *MutationFacade) loadConflictTarget(
 	if err != nil {
 		return conflictresolution.Target{}, err
 	}
-	if !recordTypeMatchesView(f.catalog, meta.RecordType, command.Claims.ViewSchemaID) {
+	surface, ok := surfaceForView(command.Claims.ViewSchemaID)
+	if !ok || meta.RecordType != surface.recordType() {
 		return conflictresolution.Target{}, pgx.ErrNoRows
 	}
 	if _, err := f.conflictFields.ResolveWritableField(command.Claims.ViewSchemaID, command.Claims.FieldKey); err != nil {
@@ -71,12 +72,7 @@ func (f *MutationFacade) loadConflictTarget(
 	if err := f.incidentAccess.RequireOpenTx(ctx, tx, meta.IncidentID); err != nil {
 		return conflictresolution.Target{}, err
 	}
-	row, err := f.loadProjectionRowTx(
-		ctx,
-		tx,
-		command.Claims.ViewSchemaID,
-		command.RecordID,
-	)
+	row, err := surface.loadRowTx(ctx, tx, f.projectionRows, command.RecordID)
 	if err != nil {
 		return conflictresolution.Target{}, err
 	}

@@ -454,5 +454,5 @@ func decodeBody(reader io.Reader, viewSchemaID string) (Query, *ValidationError)
 	if err != nil {
 		panic("fixture body: " + err.Error())
 	}
-	return Decode(raw, viewSchemaID)
+	return Decode(raw, viewschema.MustLookup(viewSchemaID))
 }

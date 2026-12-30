@@ -35,42 +35,42 @@ func newTaskDecisionProviderSet(owner *tasksdecisions.MutationFacade) (taskDecis
 		conflicts: make(map[string]workbook.ConflictProvider, 2),
 	}
 	for _, binding := range []struct {
-		viewSchemaID string
-		recordType   string
+		surface    tasksdecisions.Surface
+		recordType string
 	}{
-		{tasksdecisions.TaskRequestsViewSchemaID, "task_request"},
-		{tasksdecisions.DecisionsViewSchemaID, "decision"},
+		{tasksdecisions.TaskRequestsSurface(), "task_request"},
+		{tasksdecisions.DecisionsSurface(), "decision"},
 	} {
-		create, err := newTaskDecisionCreateProvider(binding.viewSchemaID, owner)
+		create, err := newTaskDecisionCreateProvider(binding.surface, owner)
 		if err != nil {
 			return taskDecisionProviderSet{}, err
 		}
-		patch, err := newTaskDecisionPatchProvider(binding.recordType, binding.viewSchemaID, owner)
+		patch, err := newTaskDecisionPatchProvider(binding.recordType, binding.surface, owner)
 		if err != nil {
 			return taskDecisionProviderSet{}, err
 		}
-		conflict, err := newTaskDecisionConflictProvider(binding.recordType, binding.viewSchemaID, owner)
+		conflict, err := newTaskDecisionConflictProvider(binding.recordType, binding.surface, owner)
 		if err != nil {
 			return taskDecisionProviderSet{}, err
 		}
-		result.creates[binding.viewSchemaID] = create
+		result.creates[binding.surface.ViewSchemaID()] = create
 		result.patches[binding.recordType] = patch
 		result.conflicts[binding.recordType] = conflict
 	}
 	return result, nil
 }
 
-func newTaskDecisionCreateProvider(viewSchemaID string, owner *tasksdecisions.MutationFacade) (workbook.CreateProvider, error) {
+func newTaskDecisionCreateProvider(surface tasksdecisions.Surface, owner *tasksdecisions.MutationFacade) (workbook.CreateProvider, error) {
 	return workbook.NewCreateProvider(
 		func(members map[string]json.RawMessage) (tasksdecisions.CreateRequest, bool, *workbook.MutationFailure, error) {
-			request, admissionFailure := tasksdecisions.AdmitCreateJSON(viewSchemaID, members)
+			request, admissionFailure := tasksdecisions.AdmitCreateJSON(surface, members)
 			if admissionFailure != nil {
 				return tasksdecisions.CreateRequest{}, false, taskDecisionAdmissionFailure(admissionFailure), nil
 			}
 			return request, true, nil, nil
 		},
 		func(ctx context.Context, command workbook.CreateCommand, request tasksdecisions.CreateRequest) (workbook.MutationOutcome, error) {
-			if command.ViewSchemaID != viewSchemaID || request.ViewSchemaID != viewSchemaID {
+			if command.ViewSchemaID != surface.ViewSchemaID() {
 				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId)), nil
 			}
 			result, err := owner.Create(ctx, tasksdecisions.CreateCommand{
@@ -89,7 +89,7 @@ func newTaskDecisionCreateProvider(viewSchemaID string, owner *tasksdecisions.Mu
 	)
 }
 
-func newTaskDecisionPatchProvider(recordType, viewSchemaID string, owner *tasksdecisions.MutationFacade) (workbook.PatchProvider, error) {
+func newTaskDecisionPatchProvider(recordType string, surface tasksdecisions.Surface, owner *tasksdecisions.MutationFacade) (workbook.PatchProvider, error) {
 	return workbook.NewPatchProvider(
 		func(members map[string]json.RawMessage) (tasksdecisions.PatchRequest, bool, *workbook.MutationFailure, error) {
 			request, admissionFailure := tasksdecisions.AdmitPatchJSON(members)
@@ -98,9 +98,9 @@ func newTaskDecisionPatchProvider(recordType, viewSchemaID string, owner *tasksd
 			}
 			return request, true, nil, nil
 		},
-		func(request tasksdecisions.PatchRequest) string { return request.ViewSchemaID },
+		func(request tasksdecisions.PatchRequest) string { return request.Surface.ViewSchemaID() },
 		func(ctx context.Context, command workbook.PatchCommand, request tasksdecisions.PatchRequest) (workbook.MutationOutcome, error) {
-			if command.AuthoritativeRecordType != recordType || request.ViewSchemaID != viewSchemaID {
+			if command.AuthoritativeRecordType != recordType || request.Surface != surface {
 				return workbook.RejectedMutation(workbook.TargetNotFoundFailure()), nil
 			}
 			result, err := owner.Patch(ctx, tasksdecisions.PatchCommand{
@@ -132,10 +132,10 @@ type taskDecisionConflictToken struct {
 	claims   tasksdecisions.ConflictClaims
 }
 
-func newTaskDecisionConflictProvider(recordType, viewSchemaID string, owner *tasksdecisions.MutationFacade) (workbook.ConflictProvider, error) {
+func newTaskDecisionConflictProvider(recordType string, surface tasksdecisions.Surface, owner *tasksdecisions.MutationFacade) (workbook.ConflictProvider, error) {
 	return workbook.NewConflictProvider(
 		func(token string, claims workbook.ConflictClaims) (taskDecisionConflictToken, *workbook.MutationFailure) {
-			if claims.RouteKey != workbookConflictResolveOperation || claims.ViewSchemaID != viewSchemaID {
+			if claims.RouteKey != workbookConflictResolveOperation || claims.ViewSchemaID != surface.ViewSchemaID() {
 				return taskDecisionConflictToken{}, workbook.InvalidPayloadFailure("conflict_token", mutationreason.InvalidValue)
 			}
 			ownerClaims := tasksdecisions.ConflictClaims{
@@ -157,7 +157,7 @@ func newTaskDecisionConflictProvider(recordType, viewSchemaID string, owner *tas
 		},
 		func(ctx context.Context, command workbook.ConflictCommand, admitted taskDecisionConflictValue) (workbook.MutationOutcome, error) {
 			if command.AuthoritativeRecordType != recordType || command.RecordID != command.Claims.RecordID ||
-				command.Claims.RouteKey != workbookConflictResolveOperation || command.Claims.ViewSchemaID != viewSchemaID {
+				command.Claims.RouteKey != workbookConflictResolveOperation || command.Claims.ViewSchemaID != surface.ViewSchemaID() {
 				return workbook.RejectedMutation(workbook.TargetNotFoundFailure()), nil
 			}
 			requestHash := tasksdecisions.ConflictResolveRequestHash(admitted.claims, admitted.request)

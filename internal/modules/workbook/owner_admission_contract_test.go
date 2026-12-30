@@ -268,16 +268,16 @@ func TestOwnerMutationAdmissionCollectionRemovalRequiresItemRef(t *testing.T) {
 func TestTaskDecisionRelationshipConfidenceRejected(t *testing.T) {
 	recordID := "11111111-2222-3333-4444-555555555555"
 	tests := []struct {
-		name         string
-		viewSchemaID string
-		fieldKey     string
-		createBody   string
-		patchBody    string
+		name       string
+		surface    tasksdecisions.Surface
+		fieldKey   string
+		createBody string
+		patchBody  string
 	}{
 		{
-			name:         "task linked records",
-			viewSchemaID: tasksdecisions.TaskRequestsViewSchemaID,
-			fieldKey:     "task.linked_record_ids",
+			name:     "task linked records",
+			surface:  tasksdecisions.TaskRequestsSurface(),
+			fieldKey: "task.linked_record_ids",
 			createBody: `{
 				"client_txn_id":"txn-task-confidence-create",
 				"task.title":"Collect logs",
@@ -292,9 +292,9 @@ func TestTaskDecisionRelationshipConfidenceRejected(t *testing.T) {
 			}`,
 		},
 		{
-			name:         "decision support refs",
-			viewSchemaID: tasksdecisions.DecisionsViewSchemaID,
-			fieldKey:     "decision.support_refs",
+			name:     "decision support refs",
+			surface:  tasksdecisions.DecisionsSurface(),
+			fieldKey: "decision.support_refs",
 			createBody: `{
 				"client_txn_id":"txn-decision-support-confidence-create",
 				"decision.summary":"Contain endpoint",
@@ -310,9 +310,9 @@ func TestTaskDecisionRelationshipConfidenceRejected(t *testing.T) {
 			}`,
 		},
 		{
-			name:         "decision affected records",
-			viewSchemaID: tasksdecisions.DecisionsViewSchemaID,
-			fieldKey:     "decision.affected_record_ids",
+			name:     "decision affected records",
+			surface:  tasksdecisions.DecisionsSurface(),
+			fieldKey: "decision.affected_record_ids",
 			createBody: `{
 				"client_txn_id":"txn-decision-affected-confidence-create",
 				"decision.summary":"Contain endpoint",
@@ -330,7 +330,7 @@ func TestTaskDecisionRelationshipConfidenceRejected(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name+" create", func(t *testing.T) {
-			if _, admissionFailure := tasksdecisions.AdmitCreateJSON(tc.viewSchemaID, testMembers(tc.createBody)); admissionFailure == nil {
+			if _, admissionFailure := tasksdecisions.AdmitCreateJSON(tc.surface, testMembers(tc.createBody)); admissionFailure == nil {
 				t.Fatalf("expected create confidence on %s to fail", tc.fieldKey)
 			} else if admissionFailure.ReasonCode() != mutationreason.InvalidValue {
 				t.Fatalf("unexpected create error for %s: %#v", tc.fieldKey, admissionFailure)

@@ -4,9 +4,27 @@ import (
 	"encoding/json"
 	"io"
 	"strings"
+	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
 	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
+
+// testSurface returns the Artifact surface of a fixture's view.
+func testSurface(t testing.TB, viewSchemaID string) artifacts.Surface {
+	t.Helper()
+	surfaces, err := artifacts.Surfaces()
+	if err != nil {
+		t.Fatalf("load Artifact surfaces: %v", err)
+	}
+	for _, surface := range surfaces {
+		if surface.ViewSchemaID() == viewSchemaID {
+			return surface
+		}
+	}
+	t.Fatalf("%s is not an Artifact surface", viewSchemaID)
+	return artifacts.Surface{}
+}
 
 // testMembers returns a fixture body's members as platform admission (Core 01
 // REQ-01-715) hands them to the owner. Framing failures are platform

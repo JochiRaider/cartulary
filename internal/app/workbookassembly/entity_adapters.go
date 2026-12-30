@@ -41,14 +41,14 @@ func newEntityProviderSet(owner *hostidentity.Store) (entityProviderSet, error) 
 		return entityProviderSet{}, fmt.Errorf("compose Entity Workbook adapters: owner is required")
 	}
 	hostCreate, err := newEntityCreateProvider(
-		entitycontract.HostsViewSchemaID,
+		hostidentity.HostSurface(),
 		owner.CreateHostRow,
 	)
 	if err != nil {
 		return entityProviderSet{}, err
 	}
 	identityCreate, err := newEntityCreateProvider(
-		entitycontract.IdentitiesViewSchemaID,
+		hostidentity.IdentitySurface(),
 		owner.CreateIdentityRow,
 	)
 	if err != nil {
@@ -87,20 +87,20 @@ type entityCreateFunc func(
 	time.Time,
 ) (hostidentity.MutationResult, error)
 
-func newEntityCreateProvider(viewSchemaID string, create entityCreateFunc) (workbook.CreateProvider, error) {
-	if !isEntityViewSchema(viewSchemaID) || create == nil {
+func newEntityCreateProvider(surface hostidentity.Surface, create entityCreateFunc) (workbook.CreateProvider, error) {
+	if create == nil {
 		return nil, fmt.Errorf("compose Entity create adapter: complete binding is required")
 	}
 	return workbook.NewCreateProvider(
 		func(members map[string]json.RawMessage) (hostidentity.CreateRequest, bool, *workbook.MutationFailure, error) {
-			request, failure := hostidentity.DecodeCreateRequest(viewSchemaID, members)
+			request, failure := hostidentity.DecodeCreateRequest(surface, members)
 			if failure != nil {
 				return hostidentity.CreateRequest{}, false, entityAdmissionFailure(failure), nil
 			}
 			return request, true, nil, nil
 		},
 		func(ctx context.Context, command workbook.CreateCommand, request hostidentity.CreateRequest) (workbook.MutationOutcome, error) {
-			if command.ViewSchemaID != viewSchemaID {
+			if command.ViewSchemaID != surface.ViewSchemaID() {
 				return workbook.RejectedMutation(
 					workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId),
 				), nil
@@ -110,7 +110,7 @@ func newEntityCreateProvider(viewSchemaID string, create entityCreateFunc) (work
 				command.Actor,
 				command.IncidentID,
 				request,
-				hostidentity.CreateRequestHash(viewSchemaID, request),
+				hostidentity.CreateRequestHash(surface, request),
 				command.RequestID,
 				command.Now,
 			)
@@ -122,7 +122,7 @@ func newEntityCreateProvider(viewSchemaID string, create entityCreateFunc) (work
 			}
 			return workbook.SuccessfulRowMutation(entityCreateResult(
 				result,
-				viewSchemaID,
+				surface.ViewSchemaID(),
 				command.IncidentID,
 				request.ClientTxnID,
 			)), nil
@@ -262,20 +262,20 @@ type entityClipboardPasteFunc func(
 	time.Time,
 ) (hostidentity.ClipboardPasteResult, error)
 
-func newEntityClipboardProvider(viewSchemaID string, paste entityClipboardPasteFunc) (workbook.ClipboardProvider, error) {
-	if !isEntityViewSchema(viewSchemaID) || paste == nil {
+func newEntityClipboardProvider(surface hostidentity.Surface, paste entityClipboardPasteFunc) (workbook.ClipboardProvider, error) {
+	if paste == nil {
 		return nil, fmt.Errorf("compose Entity clipboard adapter: complete binding is required")
 	}
 	return workbook.NewClipboardProvider(
 		func(members map[string]json.RawMessage) (entityClipboardValue, bool, *workbook.MutationFailure, error) {
-			request, failure := hostidentity.DecodeClipboardPasteRequest(members, viewSchemaID)
+			request, failure := hostidentity.DecodeClipboardPasteRequest(surface, members)
 			if failure != nil {
 				return entityClipboardValue{}, false, entityAdmissionFailure(failure), nil
 			}
 			return entityClipboardValue{request: request}, true, nil, nil
 		},
 		func(ctx context.Context, command workbook.ClipboardCommand, admitted entityClipboardValue) (workbook.MutationOutcome, error) {
-			if command.ViewSchemaID != viewSchemaID || admitted.request.ViewSchemaID != viewSchemaID {
+			if command.ViewSchemaID != surface.ViewSchemaID() {
 				return workbook.RejectedMutation(
 					workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId),
 				), nil
@@ -438,9 +438,4 @@ func entityConflictClaims(claims workbook.ConflictClaims) conflicttokens.Conflic
 func validEntityBinding(recordType string, viewSchemaID string) bool {
 	return (recordType == "host" && viewSchemaID == entitycontract.HostsViewSchemaID) ||
 		(recordType == "identity" && viewSchemaID == entitycontract.IdentitiesViewSchemaID)
-}
-
-func isEntityViewSchema(viewSchemaID string) bool {
-	return viewSchemaID == entitycontract.HostsViewSchemaID ||
-		viewSchemaID == entitycontract.IdentitiesViewSchemaID
 }

@@ -6,16 +6,12 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
-	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
-// AdmitCreate admits one of the fixed Artifact create surfaces. All
+// AdmitCreate admits a create on one of the fixed Artifact surfaces. All
 // view-specific normalization and minimum-create rules remain owner-local.
-func AdmitCreate(viewSchemaID string, raw map[string]json.RawMessage) (CreateAdmission, *AdmissionError) {
-	schema, ok := viewschema.Lookup(viewSchemaID)
-	if !ok || !schema.CreateCapable || !isArtifactBackedView(viewSchemaID) {
-		return CreateAdmission{}, newAdmissionError("view_schema_id", mutationreason.UnknownViewSchema)
-	}
+func AdmitCreate(surface Surface, raw map[string]json.RawMessage) (CreateAdmission, *AdmissionError) {
+	schema, viewSchemaID := surface.schema, surface.ViewSchemaID()
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	if isCoordinationView(viewSchemaID) {
 		allowed[coordinationSourceInput] = struct{}{}
@@ -84,7 +80,7 @@ func AdmitCreate(viewSchemaID string, raw map[string]json.RawMessage) (CreateAdm
 }
 
 func AdmitContextualNote(raw map[string]json.RawMessage) (ContextualNoteAdmission, *AdmissionError) {
-	admission, admissionErr := AdmitCreate(NotesViewSchemaID, raw)
+	admission, admissionErr := AdmitCreate(surfaceFor(NotesViewSchemaID), raw)
 	if admissionErr != nil {
 		return ContextualNoteAdmission{}, admissionErr
 	}

@@ -34,12 +34,12 @@ func TestTaskInconsistentStateFailsClosedUntilCorrected_Unit(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := taskSnapshot(t, harness.DB, task.RecordID)
-			_, err := patchRecord(owner, actor, task.RecordID, tasksdecisions.TaskRequestsViewSchemaID, before.RowVersion, "uncorrected-"+name,
+			_, err := patchRecord(owner, actor, task.RecordID, tasksdecisions.TaskRequestsSurface(), before.RowVersion, "uncorrected-"+name,
 				valueChange("task.title", tasksdecisions.FieldValue{Text: stringPtr("Still inconsistent")}))
 			requireLifecycleGuards(t, err, "inconsistent_machine_state", "blocked_requires_reason")
 			requireLifecycleStatuses(t, err, "blocked", "blocked")
 			requireTaskSnapshot(t, taskSnapshot(t, harness.DB, task.RecordID), before, name)
-			corrected, err := patchRecord(owner, actor, task.RecordID, tasksdecisions.TaskRequestsViewSchemaID, before.RowVersion, "corrective-"+name,
+			corrected, err := patchRecord(owner, actor, task.RecordID, tasksdecisions.TaskRequestsSurface(), before.RowVersion, "corrective-"+name,
 				valueChange("task.blocked_reason", tasksdecisions.FieldValue{Text: stringPtr("Waiting on vendor")}))
 			if err != nil {
 				t.Fatalf("corrective patch rejected: %v", err)
@@ -61,7 +61,7 @@ func TestTaskInconsistentStateFailsClosedUntilCorrected_Unit(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := taskSnapshot(t, harness.DB, task.RecordID)
-		_, err := patchRecord(owner, actor, task.RecordID, tasksdecisions.TaskRequestsViewSchemaID, before.RowVersion, "blank-patch",
+		_, err := patchRecord(owner, actor, task.RecordID, tasksdecisions.TaskRequestsSurface(), before.RowVersion, "blank-patch",
 			valueChange("task.title", tasksdecisions.FieldValue{Text: stringPtr("Changed")}))
 		var lifecycle *tasksdecisions.LifecycleValidationError
 		if err == nil || errors.As(err, &lifecycle) {

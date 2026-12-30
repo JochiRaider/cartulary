@@ -10,21 +10,19 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
-	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy"
-	tasksource "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/source"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
 )
 
 func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (MutationResult, error) {
-	request := command.Request
+	request, surface := command.Request, command.Request.Surface
+	viewSchemaID := surface.ViewSchemaID()
 	idempotencyKey := IdempotencyKey{
 		RouteKey:    command.RouteKey,
 		ActorUserID: command.ActorUserID,
-		ScopeKey:    command.IncidentID.String() + ":" + request.ViewSchemaID,
+		ScopeKey:    command.IncidentID.String() + ":" + viewSchemaID,
 		ClientTxnID: request.ClientTxnID,
 	}
 	if existing, err := f.idempotency.Get(ctx, idempotencyKey, command.RequestHash); err == nil {
@@ -35,14 +33,14 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 			return MutationResult{}, ErrStoredMutationKindMismatch
 		}
 		stored, ok := existing.Result.RowMutationResult()
-		if !ok || stored.ViewSchemaID != request.ViewSchemaID {
+		if !ok || stored.ViewSchemaID != viewSchemaID {
 			return MutationResult{}, ErrStoredMutationKindMismatch
 		}
-		return MutationResult{Row: stored.Row, Replayed: true, IncidentID: command.IncidentID, RecordID: stored.RecordID, ChangeSetID: stored.ChangeSetID, ViewSchemaID: request.ViewSchemaID, ClientTxnID: request.ClientTxnID}, nil
+		return MutationResult{Row: stored.Row, Replayed: true, IncidentID: command.IncidentID, RecordID: stored.RecordID, ChangeSetID: stored.ChangeSetID, ViewSchemaID: viewSchemaID, ClientTxnID: request.ClientTxnID}, nil
 	} else if !errors.Is(err, ErrIdempotencyNotFound) {
 		return MutationResult{}, fmt.Errorf("query task/decision create idempotency: %w", err)
 	}
-	if err := validateCreateRequest(request); err != nil {
+	if err := surface.validateCreate(request.Values); err != nil {
 		return MutationResult{}, err
 	}
 
@@ -60,13 +58,9 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 		return MutationResult{}, err
 	}
 	now := command.Now.UTC()
-	surface, ok := f.catalog.SurfaceByViewID(request.ViewSchemaID)
-	if !ok {
-		return MutationResult{}, &ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
-	}
 	recordID, err := f.recordStore.InsertTx(ctx, tx, records.InsertParams{
 		IncidentID:      command.IncidentID,
-		RecordType:      surface.RecordType,
+		RecordType:      surface.recordType(),
 		CreatedByUserID: command.ActorUserID,
 		CreatedAt:       now,
 		UpdatedByUserID: command.ActorUserID,
@@ -76,24 +70,12 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 	if err != nil {
 		return MutationResult{}, err
 	}
-	directLinkMutations := make([]links.Mutation, 0)
-	switch request.ViewSchemaID {
-	case TaskRequestsViewSchemaID:
-		if err := tasksource.InsertTaskRequestTx(ctx, tx, recordID, command.IncidentID, command.ActorUserID, policy.TaskCreateParams{Values: request.Values}, now); err != nil {
-			return MutationResult{}, err
-		}
-		if value, ok := request.Values[taskDecisionRecordFieldKey]; ok && value.UUID != nil {
-			directLinkMutations, err = syncTaskDecisionReferenceTx(ctx, tx, f.catalog, f.linkStore, command.IncidentID, recordID, command.ActorUserID, value.UUID, now)
-			if err != nil {
-				return MutationResult{}, err
-			}
-		}
-	case DecisionsViewSchemaID:
-		if err := tasksource.InsertDecisionTx(ctx, tx, recordID, command.IncidentID, command.ActorUserID, policy.DecisionCreateParams{Values: request.Values}, now); err != nil {
-			return MutationResult{}, err
-		}
-	default:
-		return MutationResult{}, &ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
+	directLinkMutations, err := surface.insertSourceTx(ctx, tx, sourceWrite{
+		catalog: f.catalog, linkStore: f.linkStore,
+		incidentID: command.IncidentID, recordID: recordID, actorID: command.ActorUserID, now: now,
+	}, request.Values)
+	if err != nil {
+		return MutationResult{}, err
 	}
 	collectionMutations, err := applyPreparedCollectionsTx(ctx, collections, recordID, command.ActorUserID, now)
 	if err != nil {
@@ -104,10 +86,10 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 	if err != nil {
 		return MutationResult{}, err
 	}
-	if err := f.refreshRowTx(ctx, tx, request.ViewSchemaID, recordID); err != nil {
+	if err := surface.refreshRowTx(ctx, tx, f.projectionRows, recordID); err != nil {
 		return MutationResult{}, err
 	}
-	row, err := f.loadProjectionRowTx(ctx, tx, request.ViewSchemaID, recordID)
+	row, err := surface.loadRowTx(ctx, tx, f.projectionRows, recordID)
 	if err != nil {
 		return MutationResult{}, err
 	}
@@ -138,7 +120,7 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 		return MutationResult{}, err
 	}
 	changedFields := changedFieldKeys(nil, row)
-	fields, err := f.conflictFields.ResolveViewSchema(request.ViewSchemaID)
+	fields, err := f.conflictFields.ResolveViewSchema(viewSchemaID)
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("resolve task/decision conflict fields: %w", err)
 	}
@@ -151,11 +133,11 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 	}); err != nil {
 		return MutationResult{}, err
 	}
-	if err := f.appendTaskDecisionRecordChangedTx(ctx, tx, command.IncidentID, command.ActorUserID, request.ClientTxnID, changeSetID, recordID, 1, 0, command.Now, request.ViewSchemaID, row, changedFields); err != nil {
+	if err := f.appendTaskDecisionRecordChangedTx(ctx, tx, command.IncidentID, command.ActorUserID, request.ClientTxnID, changeSetID, recordID, 1, 0, command.Now, viewSchemaID, row, changedFields); err != nil {
 		return MutationResult{}, err
 	}
 	storedResult := NewStoredCreateResult(StoredRowMutationResult{
-		ViewSchemaID: request.ViewSchemaID,
+		ViewSchemaID: viewSchemaID,
 		RecordID:     recordID,
 		ChangeSetID:  changeSetID,
 		Row:          row,
@@ -174,20 +156,9 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 		ChangeSetID:      changeSetID,
 		ClientTxnID:      request.ClientTxnID,
 		RowVersion:       1,
-		ViewSchemaID:     request.ViewSchemaID,
+		ViewSchemaID:     viewSchemaID,
 		ChangedFieldKeys: changedFields,
 	}, nil
-}
-
-func validateCreateRequest(request CreateRequest) error {
-	switch request.ViewSchemaID {
-	case TaskRequestsViewSchemaID:
-		return policy.ValidateTaskCreateParams(policy.TaskCreateParams{Values: request.Values})
-	case DecisionsViewSchemaID:
-		return policy.ValidateDecisionCreateParams(policy.DecisionCreateParams{Values: request.Values})
-	default:
-		return &ValidationError{Field: "view_schema_id", ReasonCode: mutationreason.UnknownViewSchema}
-	}
 }
 
 // prepareCreateReferencesTx checks a create's member and direct references and
@@ -224,7 +195,7 @@ func prepareCreateReferencesTx(
 			}
 		}
 		if payload, ok := request.Collections[fieldKey]; ok {
-			collection, err := prepareCollectionTx(ctx, tx, linkStore, request.ViewSchemaID, incidentID, uuid.Nil, fieldKey, payload)
+			collection, err := prepareCollectionTx(ctx, tx, linkStore, request.Surface.ViewSchemaID(), incidentID, uuid.Nil, fieldKey, payload)
 			if err != nil {
 				return nil, err
 			}

@@ -17,34 +17,30 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 )
 
-var artifactViewSchemaIDs = []string{
-	artifacts.CommLogViewSchemaID,
-	artifacts.FindingsViewSchemaID,
-	artifacts.ForensicKeywordsViewSchemaID,
-	artifacts.HandoffViewSchemaID,
-	artifacts.InvestigativeQueriesViewSchemaID,
-	artifacts.LessonViewSchemaID,
-	artifacts.NotesViewSchemaID,
-	artifacts.StatusReviewViewSchemaID,
-}
-
 type artifactProviderSet struct {
-	creates  map[string]workbook.CreateProvider
-	patch    workbook.PatchProvider
-	conflict workbook.ConflictProvider
+	viewSchemaIDs []string
+	creates       map[string]workbook.CreateProvider
+	patch         workbook.PatchProvider
+	conflict      workbook.ConflictProvider
 }
 
 func newArtifactProviderSet(owner *artifacts.MutationFacade) (artifactProviderSet, error) {
 	if owner == nil {
 		return artifactProviderSet{}, fmt.Errorf("compose Artifact Workbook adapters: owner is required")
 	}
-	creates := make(map[string]workbook.CreateProvider, len(artifactViewSchemaIDs))
-	for _, viewSchemaID := range artifactViewSchemaIDs {
-		provider, err := newArtifactCreateProvider(viewSchemaID, owner)
+	surfaces, err := artifacts.Surfaces()
+	if err != nil {
+		return artifactProviderSet{}, fmt.Errorf("compose Artifact Workbook adapters: %w", err)
+	}
+	viewSchemaIDs := make([]string, 0, len(surfaces))
+	creates := make(map[string]workbook.CreateProvider, len(surfaces))
+	for _, surface := range surfaces {
+		provider, err := newArtifactCreateProvider(surface, owner)
 		if err != nil {
 			return artifactProviderSet{}, err
 		}
-		creates[viewSchemaID] = provider
+		viewSchemaIDs = append(viewSchemaIDs, surface.ViewSchemaID())
+		creates[surface.ViewSchemaID()] = provider
 	}
 	patch, err := newArtifactPatchProvider(owner)
 	if err != nil {
@@ -54,23 +50,23 @@ func newArtifactProviderSet(owner *artifacts.MutationFacade) (artifactProviderSe
 	if err != nil {
 		return artifactProviderSet{}, err
 	}
-	return artifactProviderSet{creates: creates, patch: patch, conflict: conflict}, nil
+	return artifactProviderSet{viewSchemaIDs: viewSchemaIDs, creates: creates, patch: patch, conflict: conflict}, nil
 }
 
-func newArtifactCreateProvider(viewSchemaID string, owner *artifacts.MutationFacade) (workbook.CreateProvider, error) {
+func newArtifactCreateProvider(surface artifacts.Surface, owner *artifacts.MutationFacade) (workbook.CreateProvider, error) {
 	if owner == nil {
 		return nil, fmt.Errorf("compose Artifact create adapter: owner is required")
 	}
 	return workbook.NewCreateProvider(
 		func(members map[string]json.RawMessage) (artifacts.CreateAdmission, bool, *workbook.MutationFailure, error) {
-			admission, admissionErr := artifacts.AdmitCreate(viewSchemaID, members)
+			admission, admissionErr := artifacts.AdmitCreate(surface, members)
 			if admissionErr != nil {
 				return artifacts.CreateAdmission{}, false, artifactAdmissionFailure(admissionErr), nil
 			}
 			return admission, true, nil, nil
 		},
 		func(ctx context.Context, command workbook.CreateCommand, admission artifacts.CreateAdmission) (workbook.MutationOutcome, error) {
-			if command.ViewSchemaID != viewSchemaID || admission.ViewSchemaID() != viewSchemaID {
+			if command.ViewSchemaID != surface.ViewSchemaID() {
 				return workbook.RejectedMutation(
 					workbook.InvalidPayloadFailure("view_schema_id", mutationreason.InvalidViewSchemaId),
 				), nil
@@ -135,7 +131,7 @@ func newArtifactConflictProvider(owner *artifacts.MutationFacade) (workbook.Conf
 	}
 	return workbook.NewConflictProvider(
 		func(token string, claims workbook.ConflictClaims) (artifacts.ConflictTokenAdmission, *workbook.MutationFailure) {
-			if claims.RouteKey != workbookConflictResolveOperation || !artifactViewSchemaID(claims.ViewSchemaID) {
+			if claims.RouteKey != workbookConflictResolveOperation {
 				return artifacts.ConflictTokenAdmission{}, workbook.InvalidPayloadFailure("conflict_token", mutationreason.InvalidValue)
 			}
 			ownerContext := artifacts.ConflictAdmissionContext{
@@ -160,7 +156,7 @@ func newArtifactConflictProvider(owner *artifacts.MutationFacade) (workbook.Conf
 		},
 		func(ctx context.Context, command workbook.ConflictCommand, admitted artifactConflictValue) (workbook.MutationOutcome, error) {
 			if command.AuthoritativeRecordType != "artifact" || command.RecordID != command.Claims.RecordID ||
-				command.Claims.RouteKey != workbookConflictResolveOperation || !artifactViewSchemaID(command.Claims.ViewSchemaID) {
+				command.Claims.RouteKey != workbookConflictResolveOperation {
 				return workbook.RejectedMutation(workbook.TargetNotFoundFailure()), nil
 			}
 			result, err := owner.ResolveConflict(ctx, artifacts.ConflictCommand{
@@ -194,15 +190,6 @@ func artifactAdmissionFailure(admissionErr *artifacts.AdmissionError) *workbook.
 		return workbook.InvalidPayloadCollectionFailure(field, reason, collectionField)
 	}
 	return workbook.InvalidPayloadFailure(field, reason)
-}
-
-func artifactViewSchemaID(viewSchemaID string) bool {
-	for _, candidate := range artifactViewSchemaIDs {
-		if viewSchemaID == candidate {
-			return true
-		}
-	}
-	return false
 }
 
 func artifactMutationFailure(err error, clientTxnID string) (*workbook.MutationFailure, bool) {

@@ -9,6 +9,16 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
+// testSurface returns the Host or Identity surface of a fixture's view.
+func testSurface(viewSchemaID string) Surface {
+	for _, surface := range []Surface{HostSurface(), IdentitySurface()} {
+		if surface.ViewSchemaID() == viewSchemaID {
+			return surface
+		}
+	}
+	panic("fixture view is neither Hosts nor Identities: " + viewSchemaID)
+}
+
 // testMembers returns a fixture body's members as platform admission (Core 01
 // REQ-01-715) hands them to the owner. Framing failures are platform
 // admission's to test, so a fixture that is not one object panics.

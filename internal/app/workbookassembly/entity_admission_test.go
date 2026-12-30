@@ -18,7 +18,7 @@ func TestEntityAdmissionFailuresHaveOneWorkbookTranslation(t *testing.T) {
 	t.Parallel()
 
 	create, err := newEntityCreateProvider(
-		entitycontract.HostsViewSchemaID,
+		hostidentity.HostSurface(),
 		func(
 			context.Context,
 			authn.UserRecord,
@@ -51,7 +51,7 @@ func TestEntityAdmissionFailuresHaveOneWorkbookTranslation(t *testing.T) {
 	}
 	assertEntityAdmissionFailure(t, patchFailure)
 
-	clipboard, err := newEntityClipboardProvider(entitycontract.HostsViewSchemaID, owner.ApplyClipboardPasteRequest)
+	clipboard, err := newEntityClipboardProvider(hostidentity.HostSurface(), owner.ApplyClipboardPasteRequest)
 	if err != nil {
 		t.Fatalf("compose clipboard provider: %v", err)
 	}

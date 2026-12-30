@@ -170,10 +170,10 @@ func mustCreateDecisionWithCollections(t testing.TB, owner *tasksdecisions.Mutat
 		values["decision.status"] = tasksdecisions.FieldValue{Text: &status}
 	}
 	request := tasksdecisions.CreateRequest{
-		ViewSchemaID: tasksdecisions.DecisionsViewSchemaID,
-		ClientTxnID:  clientTxnID,
-		Values:       values,
-		Collections:  collections,
+		Surface:     tasksdecisions.DecisionsSurface(),
+		ClientTxnID: clientTxnID,
+		Values:      values,
+		Collections: collections,
 	}
 	result, err := createTaskDecision(owner, actor, incidentID, request, "req-"+clientTxnID, testTime(0))
 	if err != nil {
@@ -185,10 +185,10 @@ func mustCreateDecisionWithCollections(t testing.TB, owner *tasksdecisions.Mutat
 func mustCreateTask(t testing.TB, owner *tasksdecisions.MutationFacade, actor authn.UserRecord, incidentID uuid.UUID, clientTxnID string, values map[string]tasksdecisions.FieldValue, collections map[string]tasksdecisions.CollectionActionPayload) tasksdecisions.MutationResult {
 	t.Helper()
 	request := tasksdecisions.CreateRequest{
-		ViewSchemaID: tasksdecisions.TaskRequestsViewSchemaID,
-		ClientTxnID:  clientTxnID,
-		Values:       values,
-		Collections:  collections,
+		Surface:     tasksdecisions.TaskRequestsSurface(),
+		ClientTxnID: clientTxnID,
+		Values:      values,
+		Collections: collections,
 	}
 	result, err := createTaskDecision(owner, actor, incidentID, request, "req-"+clientTxnID, testTime(0))
 	if err != nil {
@@ -197,9 +197,9 @@ func mustCreateTask(t testing.TB, owner *tasksdecisions.MutationFacade, actor au
 	return result
 }
 
-func patchRecord(owner *tasksdecisions.MutationFacade, actor authn.UserRecord, recordID uuid.UUID, viewSchemaID string, baseRowVersion int64, clientTxnID string, changes ...tasksdecisions.PatchChange) (tasksdecisions.MutationResult, error) {
+func patchRecord(owner *tasksdecisions.MutationFacade, actor authn.UserRecord, recordID uuid.UUID, surface tasksdecisions.Surface, baseRowVersion int64, clientTxnID string, changes ...tasksdecisions.PatchChange) (tasksdecisions.MutationResult, error) {
 	request := tasksdecisions.PatchRequest{
-		ViewSchemaID:   viewSchemaID,
+		Surface:        surface,
 		BaseRowVersion: baseRowVersion,
 		ClientTxnID:    clientTxnID,
 		Changes:        changes,
@@ -212,9 +212,9 @@ func patchRecord(owner *tasksdecisions.MutationFacade, actor authn.UserRecord, r
 	})
 }
 
-func mustPatch(t testing.TB, owner *tasksdecisions.MutationFacade, actor authn.UserRecord, recordID uuid.UUID, viewSchemaID string, baseRowVersion int64, clientTxnID string, changes ...tasksdecisions.PatchChange) tasksdecisions.MutationResult {
+func mustPatch(t testing.TB, owner *tasksdecisions.MutationFacade, actor authn.UserRecord, recordID uuid.UUID, surface tasksdecisions.Surface, baseRowVersion int64, clientTxnID string, changes ...tasksdecisions.PatchChange) tasksdecisions.MutationResult {
 	t.Helper()
-	result, err := patchRecord(owner, actor, recordID, viewSchemaID, baseRowVersion, clientTxnID, changes...)
+	result, err := patchRecord(owner, actor, recordID, surface, baseRowVersion, clientTxnID, changes...)
 	if err != nil {
 		t.Fatalf("patch %s: %v", clientTxnID, err)
 	}
@@ -440,6 +440,16 @@ func requireCellValue(t testing.TB, row map[string]any, fieldKey string, want an
 	}
 }
 
+// requireCellTime compares a served timestamp as an instant.
+func requireCellTime(t testing.TB, row map[string]any, fieldKey string, want time.Time) {
+	t.Helper()
+	value, _ := row["cells"].(map[string]any)[fieldKey].(map[string]any)["value"].(string)
+	got, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil || !got.Equal(want) {
+		t.Fatalf("unexpected %s value: got %q want %s", fieldKey, value, want.Format(time.RFC3339Nano))
+	}
+}
+
 func requireCellNonEmpty(t testing.TB, row map[string]any, fieldKey string) {
 	t.Helper()
 	got := row["cells"].(map[string]any)[fieldKey].(map[string]any)["value"]
@@ -514,7 +524,7 @@ func requireTaskDecisionAdmittedTextPersistence(t *testing.T, db dbport.DB, owne
 		"task.title": " Cafe\u0301 title\u200d ", "task.workstream": " Cafe\u0301 stream\u200d ", "task.requester_party_text": " Cafe\u0301 party\u200d ",
 		"task.blocked_reason": " Blocked\r\n\treason\u200d ", "task.external_ticket_ref": " Cafe\u0301 locator\u200d ", "task.closure_summary": " Closure\r\n\tsummary\u200d ",
 	}
-	request, failure := tasksdecisions.AdmitCreateJSON(tasksdecisions.TaskRequestsViewSchemaID, testReaderMembers(encode(taskInput)))
+	request, failure := tasksdecisions.AdmitCreateJSON(tasksdecisions.TaskRequestsSurface(), testReaderMembers(encode(taskInput)))
 	if failure != nil {
 		t.Fatal(failure)
 	}
@@ -546,7 +556,7 @@ func requireTaskDecisionAdmittedTextPersistence(t *testing.T, db dbport.DB, owne
 	}
 	rejected := admitPatch("task-text-blocker-reject", []map[string]any{{"field_key": "task.blocked_reason", "value": nil}})
 	before := taskSnapshot(t, db, task.RecordID)
-	_, err = patchRecord(owner, actor, task.RecordID, rejected.ViewSchemaID, rejected.BaseRowVersion, rejected.ClientTxnID, rejected.Changes...)
+	_, err = patchRecord(owner, actor, task.RecordID, rejected.Surface, rejected.BaseRowVersion, rejected.ClientTxnID, rejected.Changes...)
 	requireLifecycleGuards(t, err, "guards_not_satisfied", "blocked_requires_reason")
 	requireTaskSnapshot(t, taskSnapshot(t, db, task.RecordID), before, "clearing required blocker")
 	if actual := readTask(); !reflect.DeepEqual(actual, expected) {
@@ -557,7 +567,7 @@ func requireTaskDecisionAdmittedTextPersistence(t *testing.T, db dbport.DB, owne
 		changes = append(changes, map[string]any{"field_key": field, "value": " \u2003 "})
 	}
 	clear := admitPatch("task-text-clear", changes)
-	result, err := patchRecord(owner, actor, task.RecordID, clear.ViewSchemaID, clear.BaseRowVersion, clear.ClientTxnID, clear.Changes...)
+	result, err := patchRecord(owner, actor, task.RecordID, clear.Surface, clear.BaseRowVersion, clear.ClientTxnID, clear.Changes...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -577,13 +587,13 @@ func requireTaskDecisionAdmittedTextPersistence(t *testing.T, db dbport.DB, owne
 		change["value"] = nil
 	}
 	replayRequest := admitPatch("task-text-clear", changes)
-	replay, err := patchRecord(owner, actor, task.RecordID, replayRequest.ViewSchemaID, replayRequest.BaseRowVersion, replayRequest.ClientTxnID, replayRequest.Changes...)
+	replay, err := patchRecord(owner, actor, task.RecordID, replayRequest.Surface, replayRequest.BaseRowVersion, replayRequest.ClientTxnID, replayRequest.Changes...)
 	if err != nil || !replay.Replayed || replay.ChangeSetID != result.ChangeSetID {
 		t.Fatalf("null/empty replay=%#v err=%v", replay, err)
 	}
 	requireTaskSnapshot(t, taskSnapshot(t, db, task.RecordID), after, "normalized clear replay")
 	decisionInput := map[string]any{"client_txn_id": "decision-text-create", "decision.decision_type": "scope", "decision.summary": " Cafe\u0301 decision\u200d ", "decision.rationale": " Rationale\r\n\ttext\u200d "}
-	decisionRequest, failure := tasksdecisions.AdmitCreateJSON(tasksdecisions.DecisionsViewSchemaID, testReaderMembers(encode(decisionInput)))
+	decisionRequest, failure := tasksdecisions.AdmitCreateJSON(tasksdecisions.DecisionsSurface(), testReaderMembers(encode(decisionInput)))
 	if failure != nil {
 		t.Fatal(failure)
 	}

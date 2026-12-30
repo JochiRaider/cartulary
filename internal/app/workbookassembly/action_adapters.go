@@ -64,7 +64,7 @@ func newTimelineClipboardProvider(owner TimelineOperations) (workbook.ClipboardP
 func newTimelineBulkProvider(owner TimelineOperations) (workbook.BulkProvider, error) {
 	return workbook.NewBulkProvider(
 		func(members map[string]json.RawMessage) (timelineadmission.BulkMutationRequest, bool, *workbook.MutationFailure, error) {
-			request, apiErr := timelineadmission.DecodeBulkMutationRequest(members, timeline.TimelineViewSchemaID)
+			request, apiErr := timelineadmission.DecodeBulkMutationRequest(members)
 			if apiErr != nil {
 				failure, err := workbook.DecodeMutationFailure(apiErr)
 				return timelineadmission.BulkMutationRequest{}, false, failure, err

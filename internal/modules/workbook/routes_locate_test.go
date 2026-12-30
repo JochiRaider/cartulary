@@ -27,7 +27,7 @@ func TestLocatorValidationPrecedence_Unit(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			r := httptest.NewRequest("POST", "/locate"+tc.suffix, nil)
-			_, query, err := decodeLocatorRequest(testMembers(tc.body), r.URL, "cartulary.view.timeline.v2")
+			_, query, err := decodeLocatorRequest(testMembers(tc.body), r.URL, viewschema.MustLookup("cartulary.view.timeline.v2"))
 			if tc.reason == "" {
 				if err != nil || len(query.Meta.Sort) == 0 {
 					t.Fatalf("default admission: %#v %#v", query, err)
@@ -45,12 +45,12 @@ func TestLocatorValidationPrecedence_Unit(t *testing.T) {
 }
 
 func TestWorkbookRejectsPreFoldCursor(t *testing.T) {
-	scope, err := workbookQueryScope(uuid.New(), "cartulary.view.notes.v1", viewschema.QueryMeta{})
+	scope, err := workbookQueryScope(uuid.New(), viewschema.MustLookup("cartulary.view.notes.v1"), viewschema.QueryMeta{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	meta := viewschema.QueryMeta{Sort: []viewschema.SortEntry{{FieldKey: "indicator.indicator_type", Direction: "asc"}}}
-	indicator, err := workbookQueryScope(uuid.New(), "cartulary.view.indicators.v1", meta)
+	indicator, err := workbookQueryScope(uuid.New(), viewschema.MustLookup("cartulary.view.indicators.v1"), meta)
 	if err != nil || indicator["order:indicator.indicator_type"] == "" {
 		t.Fatalf("cursor missing enum order: %v %v", indicator, err)
 	}

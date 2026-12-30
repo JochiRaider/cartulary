@@ -208,7 +208,7 @@ func mustArtifactCreateAdmission(
 	if err != nil {
 		t.Fatalf("encode Artifact create admission: %v", err)
 	}
-	admission, admissionErr := artifacts.AdmitCreate(viewSchemaID, testMembers(string(encoded)))
+	admission, admissionErr := artifacts.AdmitCreate(testSurface(t, viewSchemaID), testMembers(string(encoded)))
 	if admissionErr != nil {
 		t.Fatalf("admit Artifact create: %v (%s)", admissionErr, admissionErr.ReasonCode())
 	}

@@ -22,7 +22,7 @@ import (
 )
 
 func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
-	left, apiErr := DecodeCreateRequest(entitycontract.HostsViewSchemaID, testMembers(`{
+	left, apiErr := DecodeCreateRequest(HostSurface(), testMembers(`{
 		"client_txn_id":"txn-host",
 		"host.display_name":" Gateway ",
 		"host.hostname":"gateway"
@@ -30,7 +30,7 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 	if apiErr != nil {
 		t.Fatalf("decode Host create: %#v", apiErr)
 	}
-	right, apiErr := DecodeCreateRequest(entitycontract.HostsViewSchemaID, testMembers(`{
+	right, apiErr := DecodeCreateRequest(HostSurface(), testMembers(`{
 		"host.hostname":"gateway",
 		"host.display_name":"Gateway",
 		"client_txn_id":"txn-host"
@@ -38,8 +38,8 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 	if apiErr != nil {
 		t.Fatalf("decode reordered Host create: %#v", apiErr)
 	}
-	leftHash := CreateRequestHash(entitycontract.HostsViewSchemaID, left)
-	if !bytes.Equal(leftHash, CreateRequestHash(entitycontract.HostsViewSchemaID, right)) {
+	leftHash := CreateRequestHash(HostSurface(), left)
+	if !bytes.Equal(leftHash, CreateRequestHash(HostSurface(), right)) {
 		t.Fatal("member order changed Entity create replay hash")
 	}
 	want, err := hex.DecodeString("a2152bd8e7195652b82d4667706f01db5dd24c81be4f82963d4ff06621aea9ce")
@@ -51,7 +51,7 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 	}
 
 	t.Run("create-only identifiers remain admitted on Host and Identity create", func(t *testing.T) {
-		host, apiErr := DecodeCreateRequest(entitycontract.HostsViewSchemaID, testMembers(`{
+		host, apiErr := DecodeCreateRequest(HostSurface(), testMembers(`{
 			"client_txn_id":"txn-host-create-only",
 			"host.aad_device_id":"AAD-DEVICE-CREATE",
 			"host.fqdn":"host.example.test"
@@ -59,7 +59,7 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 		if apiErr != nil || host.Values["host.aad_device_id"] != "AAD-DEVICE-CREATE" || host.Values["host.fqdn"] != "host.example.test" {
 			t.Fatalf("Host create-only admission mismatch: request=%#v error=%#v", host, apiErr)
 		}
-		identity, apiErr := DecodeCreateRequest(entitycontract.IdentitiesViewSchemaID, testMembers(`{
+		identity, apiErr := DecodeCreateRequest(IdentitySurface(), testMembers(`{
 			"client_txn_id":"txn-identity-create-only",
 			"identity.aad_object_id":"AAD-OBJECT-CREATE",
 			"identity.sid":"S-1-5-21-100"
@@ -95,24 +95,24 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 				}
 				return data
 			}
-			named, failure := DecodeCreateRequest(tc.viewSchemaID, testMembers(body(tc.display, "Named")))
+			named, failure := DecodeCreateRequest(testSurface(tc.viewSchemaID), testMembers(body(tc.display, "Named")))
 			if failure != nil {
 				t.Fatalf("decode %s create: %#v", tc.viewSchemaID, failure)
 			}
-			omittedHash := CreateRequestHash(tc.viewSchemaID, named)
+			omittedHash := CreateRequestHash(testSurface(tc.viewSchemaID), named)
 			for _, fieldKey := range tc.clearable {
 				for _, value := range []any{nil, "", " \u2003\u00a0"} {
-					request, failure := DecodeCreateRequest(tc.viewSchemaID, testMembers(body(fieldKey, value)))
+					request, failure := DecodeCreateRequest(testSurface(tc.viewSchemaID), testMembers(body(fieldKey, value)))
 					if _, present := request.Values[fieldKey]; failure != nil || present {
 						t.Fatalf("%s=%#v must leave the field unset on create: request=%#v failure=%#v", fieldKey, value, request, failure)
 					}
-					if !bytes.Equal(CreateRequestHash(tc.viewSchemaID, request), omittedHash) {
+					if !bytes.Equal(CreateRequestHash(testSurface(tc.viewSchemaID), request), omittedHash) {
 						t.Fatalf("%s=%#v must hash like an omitted field", fieldKey, value)
 					}
 				}
 			}
 			for _, rejected := range tc.rejectedValues() {
-				_, failure := DecodeCreateRequest(tc.viewSchemaID, testMembers(body(rejected.fieldKey, rejected.value)))
+				_, failure := DecodeCreateRequest(testSurface(tc.viewSchemaID), testMembers(body(rejected.fieldKey, rejected.value)))
 				if failure == nil {
 					t.Fatalf("%s=%q must stay invalid on create", rejected.fieldKey, truncatedForLog(rejected.value))
 				}

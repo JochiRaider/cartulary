@@ -13,17 +13,19 @@ import (
 // ConflictTokenAdmission is a conflict token whose claims this owner admitted before the
 // request body was read, as REQ-03-075 orders.
 type ConflictTokenAdmission struct {
-	token  string
-	claims ConflictClaims
+	token   string
+	claims  ConflictClaims
+	surface Surface
 }
 
 // AdmitConflictToken admits a conflict token's claims. The resolution body is decoded
 // only under the admission it returns.
 func AdmitConflictToken(token string, claims ConflictClaims) (ConflictTokenAdmission, *AdmissionFailure) {
-	if claims.RecordID == uuid.Nil || !isMutationView(claims.ViewSchemaID) || claims.CurrentRowVersion < 1 {
+	surface, ok := surfaceForView(claims.ViewSchemaID)
+	if claims.RecordID == uuid.Nil || !ok || claims.CurrentRowVersion < 1 {
 		return ConflictTokenAdmission{}, invalidAdmission("conflict_token", mutationreason.InvalidValue)
 	}
-	return ConflictTokenAdmission{token: token, claims: claims}, nil
+	return ConflictTokenAdmission{token: token, claims: claims, surface: surface}, nil
 }
 
 func AdmitConflictResolveJSON(raw map[string]json.RawMessage, admitted ConflictTokenAdmission) (ConflictResolveRequest, *AdmissionFailure) {
@@ -87,7 +89,7 @@ func AdmitConflictResolveJSON(raw map[string]json.RawMessage, admitted ConflictT
 		change.Value, change.CanonicalValue = &value, canonical
 	}
 	request.Patch = &PatchRequest{
-		ViewSchemaID: claims.ViewSchemaID, BaseRowVersion: claims.CurrentRowVersion,
+		Surface: admitted.surface, BaseRowVersion: claims.CurrentRowVersion,
 		ClientTxnID: request.ClientTxnID, Changes: []PatchChange{change},
 	}
 	request.CanonicalValue = change.CanonicalValue

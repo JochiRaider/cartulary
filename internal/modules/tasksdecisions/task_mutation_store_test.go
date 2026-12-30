@@ -31,8 +31,8 @@ func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 
 	beforeRecords := countRecords(t, harness.DB, incident.ID)
 	minimumRequest := tasksdecisions.CreateRequest{
-		ViewSchemaID: tasksdecisions.TaskRequestsViewSchemaID,
-		ClientTxnID:  "txn-workbook_interaction-task-decision-task-minimum-fail",
+		Surface:     tasksdecisions.TaskRequestsSurface(),
+		ClientTxnID: "txn-workbook_interaction-task-decision-task-minimum-fail",
 		Values: map[string]tasksdecisions.FieldValue{
 			"task.task_kind": {Text: stringPtr("collection")},
 		},
@@ -65,6 +65,16 @@ func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 	requireManualReferenceLink(t, harness.DB, taskID, decision, "task.decision_record_id", "references_record")
 	requireManualReferenceLink(t, harness.DB, taskID, support, "task.linked_record_ids", "references_record")
 
+	linkedTask := mustCreateTask(t, owner, actor, incident.ID, "txn-workbook_interaction-task-decision-task-linked", map[string]tasksdecisions.FieldValue{
+		"task.title":     {Text: stringPtr("Collection-only patch")},
+		"task.task_kind": {Text: stringPtr("follow_up")},
+		"task.status":    {Text: stringPtr("in_progress")},
+	}, nil)
+	requireCellTime(t, linkedTask.Row, "task.updated_at", testTime(0))
+	linkedTask = mustPatch(t, owner, actor, linkedTask.RecordID, tasksdecisions.TaskRequestsSurface(), 1, "txn-workbook_interaction-task-decision-task-linked-add",
+		collectionChange("task.linked_record_ids", collectionActions(addOptionalSurfaceRecordRef(support))))
+	requireCellTime(t, linkedTask.Row, "task.updated_at", testTime(30*time.Minute))
+
 	queryProvider1, ok := store.QueryFor(tasksdecisions.TaskRequestsViewSchemaID)
 	if !ok {
 		t.Fatalf("query provider missing for %s", tasksdecisions.TaskRequestsViewSchemaID)
@@ -96,7 +106,7 @@ func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 	requireCellValue(t, queueTask.Row, "task.priority", "normal")
 	requireCellValue(t, queueTask.Row, "task.due_at", nil)
 	queueDueAt := testTime(48 * time.Hour)
-	queueTask = mustPatch(t, owner, actor, queueTaskID, tasksdecisions.TaskRequestsViewSchemaID, 1, "txn-workbook_interaction-task-decision-task-queue-edit",
+	queueTask = mustPatch(t, owner, actor, queueTaskID, tasksdecisions.TaskRequestsSurface(), 1, "txn-workbook_interaction-task-decision-task-queue-edit",
 		valueChange("task.priority", tasksdecisions.FieldValue{Text: stringPtr("high")}),
 		valueChange("task.due_at", tasksdecisions.FieldValue{Timestamp: &queueDueAt}))
 	requireCellValue(t, queueTask.Row, "task.priority", "high")
@@ -145,7 +155,7 @@ func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 	if len(sortedRows) == 0 || sortedRows[0]["record_id"] != urgentTask.RecordID.String() {
 		t.Fatalf("priority sort did not put urgent task first: %#v", sortedRows)
 	}
-	queueTask = mustPatch(t, owner, actor, queueTaskID, tasksdecisions.TaskRequestsViewSchemaID, 2, "txn-workbook_interaction-task-decision-task-queue-clear-due",
+	queueTask = mustPatch(t, owner, actor, queueTaskID, tasksdecisions.TaskRequestsSurface(), 2, "txn-workbook_interaction-task-decision-task-queue-clear-due",
 		valueChange("task.due_at", tasksdecisions.FieldValue{}))
 	requireCellValue(t, queueTask.Row, "task.due_at", nil)
 	queryProvider4, ok := store.QueryFor(tasksdecisions.TaskRequestsViewSchemaID)
@@ -170,37 +180,37 @@ func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 		t.Fatalf("cleared due date still matched due range: %#v", clearedDueRows)
 	}
 	beforeInvalidPriorityVersion := recordVersion(t, harness.DB, queueTaskID)
-	_, err = patchRecord(owner, actor, queueTaskID, tasksdecisions.TaskRequestsViewSchemaID, 3, "txn-workbook_interaction-task-decision-task-invalid-priority",
+	_, err = patchRecord(owner, actor, queueTaskID, tasksdecisions.TaskRequestsSurface(), 3, "txn-workbook_interaction-task-decision-task-invalid-priority",
 		valueChange("task.priority", tasksdecisions.FieldValue{Text: stringPtr("critical")}))
 	requireMutationValidation(t, err, "task.priority", "invalid_value")
 	if got := recordVersion(t, harness.DB, queueTaskID); got != beforeInvalidPriorityVersion {
 		t.Fatalf("invalid priority changed row version: got %d want %d", got, beforeInvalidPriorityVersion)
 	}
 
-	task = mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsViewSchemaID, 1, "txn-workbook_interaction-task-decision-task-in-progress",
+	task = mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsSurface(), 1, "txn-workbook_interaction-task-decision-task-in-progress",
 		valueChange("task.status", tasksdecisions.FieldValue{Text: stringPtr("in_progress")}))
-	task = mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsViewSchemaID, 2, "txn-workbook_interaction-task-decision-task-blocked",
+	task = mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsSurface(), 2, "txn-workbook_interaction-task-decision-task-blocked",
 		valueChange("task.status", tasksdecisions.FieldValue{Text: stringPtr("blocked")}),
 		valueChange("task.blocked_reason", tasksdecisions.FieldValue{Text: stringPtr("Waiting for host owner")}))
 	requireCellValue(t, task.Row, "task.status", "blocked")
 	requireCellValue(t, task.Row, "task.blocked_reason", "Waiting for host owner")
-	task = mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsViewSchemaID, 3, "txn-workbook_interaction-task-decision-task-unblocked",
+	task = mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsSurface(), 3, "txn-workbook_interaction-task-decision-task-unblocked",
 		valueChange("task.status", tasksdecisions.FieldValue{Text: stringPtr("in_progress")}))
 	requireCellValue(t, task.Row, "task.blocked_reason", nil)
-	task = mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsViewSchemaID, 4, "txn-workbook_interaction-task-decision-task-done",
+	task = mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsSurface(), 4, "txn-workbook_interaction-task-decision-task-done",
 		valueChange("task.status", tasksdecisions.FieldValue{Text: stringPtr("done")}))
 	requireCellNonEmpty(t, task.Row, "task.completed_at")
-	task = mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsViewSchemaID, 5, "txn-workbook_interaction-task-decision-task-reopen",
+	task = mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsSurface(), 5, "txn-workbook_interaction-task-decision-task-reopen",
 		valueChange("task.status", tasksdecisions.FieldValue{Text: stringPtr("open")}))
 	requireCellValue(t, task.Row, "task.completed_at", nil)
 
-	cleared := mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsViewSchemaID, 6, "txn-workbook_interaction-task-decision-task-clear-decision",
+	cleared := mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsSurface(), 6, "txn-workbook_interaction-task-decision-task-clear-decision",
 		valueChange("task.decision_record_id", tasksdecisions.FieldValue{}))
 	requireCellValue(t, cleared.Row, "task.decision_record_id", nil)
 	if got := countTaskDecisionLinks(t, harness.DB, taskID); got != 0 {
 		t.Fatalf("task decision direct link after clear: got %d want 0", got)
 	}
-	reset := mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsViewSchemaID, 7, "txn-workbook_interaction-task-decision-task-reset-decision",
+	reset := mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsSurface(), 7, "txn-workbook_interaction-task-decision-task-reset-decision",
 		valueChange("task.decision_record_id", tasksdecisions.FieldValue{UUID: &decision}))
 	requireCellValue(t, reset.Row, "task.decision_record_id", decision.String())
 	if got := countTaskDecisionLinks(t, harness.DB, taskID); got != 1 {
@@ -219,7 +229,7 @@ func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 		{name: "deleted", id: deletedDecision},
 		{name: "wrong-type", id: support},
 	} {
-		_, err = patchRecord(owner, actor, taskID, tasksdecisions.TaskRequestsViewSchemaID, 8, "txn-workbook_interaction-task-decision-task-invalid-decision-"+invalid.name,
+		_, err = patchRecord(owner, actor, taskID, tasksdecisions.TaskRequestsSurface(), 8, "txn-workbook_interaction-task-decision-task-invalid-decision-"+invalid.name,
 			valueChange("task.decision_record_id", tasksdecisions.FieldValue{UUID: &invalid.id}))
 		requireMutationValidation(t, err, "task.decision_record_id", "invalid_value")
 		if got := countTaskDecisionLinks(t, harness.DB, taskID); got != 1 {
@@ -227,10 +237,10 @@ func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 		}
 	}
 
-	done := mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsViewSchemaID, 8, "txn-workbook_interaction-task-decision-task-done-again",
+	done := mustPatch(t, owner, actor, taskID, tasksdecisions.TaskRequestsSurface(), 8, "txn-workbook_interaction-task-decision-task-done-again",
 		valueChange("task.status", tasksdecisions.FieldValue{Text: stringPtr("done")}))
 	requireCellValue(t, done.Row, "task.status", "done")
-	_, err = patchRecord(owner, actor, taskID, tasksdecisions.TaskRequestsViewSchemaID, 9, "txn-workbook_interaction-task-decision-task-done-canceled",
+	_, err = patchRecord(owner, actor, taskID, tasksdecisions.TaskRequestsSurface(), 9, "txn-workbook_interaction-task-decision-task-done-canceled",
 		valueChange("task.status", tasksdecisions.FieldValue{Text: stringPtr("canceled")}))
 	requireLifecycleGuards(t, err, "transition_not_allowed")
 
@@ -239,7 +249,7 @@ func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 		"task.task_kind": {Text: stringPtr("request")},
 		"task.status":    {Text: stringPtr("canceled")},
 	}, nil)
-	_, err = patchRecord(owner, actor, canceled.RecordID, tasksdecisions.TaskRequestsViewSchemaID, 1, "txn-workbook_interaction-task-decision-task-canceled-done",
+	_, err = patchRecord(owner, actor, canceled.RecordID, tasksdecisions.TaskRequestsSurface(), 1, "txn-workbook_interaction-task-decision-task-canceled-done",
 		valueChange("task.status", tasksdecisions.FieldValue{Text: stringPtr("done")}))
 	requireLifecycleGuards(t, err, "transition_not_allowed")
 
@@ -247,7 +257,7 @@ func TestTaskRequestLifecycleDecisionLinksAndProjection_Unit(t *testing.T) {
 		"task.title":     {Text: stringPtr("Owner guard")},
 		"task.task_kind": {Text: stringPtr("request")},
 	}, nil)
-	_, err = patchRecord(owner, actor, ownerless.RecordID, tasksdecisions.TaskRequestsViewSchemaID, 1, "txn-workbook_interaction-task-decision-task-ownerless-open",
+	_, err = patchRecord(owner, actor, ownerless.RecordID, tasksdecisions.TaskRequestsSurface(), 1, "txn-workbook_interaction-task-decision-task-ownerless-open",
 		valueChange("task.owner_user_id", tasksdecisions.FieldValue{}))
 	requireLifecycleGuards(t, err, "guards_not_satisfied", "active_requires_owner")
 	t.Run("admitted source text and clear replay", func(t *testing.T) {
@@ -304,9 +314,9 @@ func TestTaskLifecycleGuardFailures_Unit(t *testing.T) {
 	} {
 		beforeRecords := countRecords(t, harness.DB, incident.ID)
 		request := tasksdecisions.CreateRequest{
-			ViewSchemaID: tasksdecisions.TaskRequestsViewSchemaID,
-			ClientTxnID:  "txn-workbook_interaction-task-decision-task-guard-" + tc.name,
-			Values:       tc.values,
+			Surface:     tasksdecisions.TaskRequestsSurface(),
+			ClientTxnID: "txn-workbook_interaction-task-decision-task-guard-" + tc.name,
+			Values:      tc.values,
 		}
 		_, err := createTaskDecision(owner, actor, incident.ID, request, "req-workbook_interaction-task-decision-task-guard-"+tc.name, testTime(0))
 		requireLifecycleGuards(t, err, "guards_not_satisfied", tc.guard)
@@ -351,7 +361,7 @@ func TestTaskLifecycleGuardFailures_Unit(t *testing.T) {
 			"task.task_kind": {Text: stringPtr("request")},
 		}, nil)
 		before := taskSnapshot(t, harness.DB, task.RecordID)
-		_, err := patchRecord(owner, actor, task.RecordID, tasksdecisions.TaskRequestsViewSchemaID, before.RowVersion, "txn-workbook_interaction-task-decision-task-guard-"+tc.name, tc.changes...)
+		_, err := patchRecord(owner, actor, task.RecordID, tasksdecisions.TaskRequestsSurface(), before.RowVersion, "txn-workbook_interaction-task-decision-task-guard-"+tc.name, tc.changes...)
 		requireLifecycleGuards(t, err, "guards_not_satisfied", tc.guard)
 		requireTaskSnapshot(t, taskSnapshot(t, harness.DB, task.RecordID), before, tc.name)
 		if got := countReferenceLinks(t, harness.DB, task.RecordID, "task.linked_record_ids"); got != 0 {
@@ -396,7 +406,7 @@ func TestTaskLifecycleStatusMatrixAndExactReplay_Unit(t *testing.T) {
 				if (from == "done" || from == "canceled") && to != "done" && to != "canceled" {
 					changes = append(changes, valueChange("task.owner_user_id", tasksdecisions.FieldValue{UUID: &actor.ID}))
 				}
-				result, err := patchRecord(owner, actor, task.RecordID, tasksdecisions.TaskRequestsViewSchemaID, 1, "patch-"+key, changes...)
+				result, err := patchRecord(owner, actor, task.RecordID, tasksdecisions.TaskRequestsSurface(), 1, "patch-"+key, changes...)
 				if (from == "done" && to == "canceled") || (from == "canceled" && to == "done") {
 					requireLifecycleGuards(t, err, "transition_not_allowed")
 					requireTaskSnapshot(t, taskSnapshot(t, harness.DB, task.RecordID), before, key)
@@ -427,7 +437,7 @@ func TestTaskLifecycleStatusMatrixAndExactReplay_Unit(t *testing.T) {
 				if to != "done" && to != "canceled" && !after.OwnerUserID.Valid {
 					t.Fatal("atomic reopening lost owner")
 				}
-				replay := mustPatch(t, owner, actor, task.RecordID, tasksdecisions.TaskRequestsViewSchemaID, 1, "patch-"+key, changes...)
+				replay := mustPatch(t, owner, actor, task.RecordID, tasksdecisions.TaskRequestsSurface(), 1, "patch-"+key, changes...)
 				if !replay.Replayed || replay.ChangeSetID != result.ChangeSetID {
 					t.Fatal("replay changed receipt")
 				}

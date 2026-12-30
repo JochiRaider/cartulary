@@ -64,35 +64,11 @@ type PersistedQuery struct {
 	GroupBy *string                `json:"group_by,omitempty"`
 }
 
-// RequireSchema reports a view schema the query contract cannot address. A
-// route checks it before admitting the body, so an unknown view schema keeps
-// its precedence over a malformed body.
-func RequireSchema(viewSchemaID string) *ValidationError {
-	if _, ok := viewschema.Lookup(viewSchemaID); !ok {
-		return unknownViewSchema()
-	}
-	if _, ok := lookupSpec(viewSchemaID); !ok {
-		return unknownViewSchema()
-	}
-	return nil
-}
-
-func unknownViewSchema() *ValidationError {
-	return &ValidationError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
-}
-
 // Decode normalizes the members of a view-query body that platform admission
 // has admitted as one JSON object, an empty body being {} (Core 01
-// REQ-01-715).
-func Decode(raw map[string]json.RawMessage, viewSchemaID string) (Query, *ValidationError) {
-	schema, ok := viewschema.Lookup(viewSchemaID)
-	if !ok {
-		return Query{}, unknownViewSchema()
-	}
-	spec, ok := lookupSpec(viewSchemaID)
-	if !ok {
-		return Query{}, unknownViewSchema()
-	}
+// REQ-01-715), against the view schema that path admission resolved.
+func Decode(raw map[string]json.RawMessage, schema viewschema.Schema) (Query, *ValidationError) {
+	spec := filterSpec(schema)
 	if err := validateTopLevelMembers(raw); err != nil {
 		return Query{}, err
 	}
@@ -124,6 +100,9 @@ func Decode(raw map[string]json.RawMessage, viewSchemaID string) (Query, *Valida
 	}, nil
 }
 
+// NormalizePersisted normalizes the query of a saved view. The identifier comes
+// from a request body, a stored row or an imported bundle, so it is resolved
+// here and refused with a reason of its own.
 func NormalizePersisted(raw json.RawMessage, viewSchemaID string) (json.RawMessage, *ValidationError) {
 	schema, ok := viewschema.Lookup(viewSchemaID)
 	if !ok {
@@ -132,13 +111,7 @@ func NormalizePersisted(raw json.RawMessage, viewSchemaID string) (json.RawMessa
 			ReasonCode: "unknown_view_schema",
 		}
 	}
-	spec, ok := lookupSpec(viewSchemaID)
-	if !ok {
-		return nil, &ValidationError{
-			Field:      "view_schema_id",
-			ReasonCode: "unknown_view_schema",
-		}
-	}
+	spec := filterSpec(schema)
 	if len(bytes.TrimSpace(raw)) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return nil, &ValidationError{Field: "query_json", ReasonCode: "field_not_nullable"}
 	}
@@ -967,10 +940,11 @@ func allowedOps(values ...string) map[string]struct{} {
 	return allowed
 }
 
-func lookupSpec(viewSchemaID string) (map[string]FieldSpec, bool) {
+// filterSpec returns the filter operands of a registered schema. The specs are
+// built for every registered schema.
+func filterSpec(schema viewschema.Schema) map[string]FieldSpec {
 	querySpecsOnce.Do(loadQuerySpecs)
-	spec, ok := querySpecs[viewSchemaID]
-	return spec, ok
+	return querySpecs[schema.ViewSchemaID]
 }
 
 var (

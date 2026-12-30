@@ -37,7 +37,7 @@ func requireNoteTagLabelAdmission(t *testing.T) {
 					var failure *AdmissionError
 					switch route {
 					case "create":
-						admitted, err := AdmitCreate(NotesViewSchemaID, testMembers(createBody))
+						admitted, err := AdmitCreate(surfaceFor(NotesViewSchemaID), testMembers(createBody))
 						failure = err
 						actions = admitted.requestValue().Collections["note.tags"].Actions
 					case "contextual":

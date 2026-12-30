@@ -31,9 +31,9 @@ func exerciseTaskInverseAssociation(t *testing.T) {
 			owner := workbooksupport.NewTaskDecisionOwner(h.DB, conflicttest.NewCodec("task-association"))
 			now := time.Now().UTC().Truncate(time.Microsecond)
 			text := func(value string) tasksdecisions.FieldValue { return tasksdecisions.FieldValue{Text: &value} }
-			create := func(view, txn string, values map[string]tasksdecisions.FieldValue) tasksdecisions.MutationResult {
+			create := func(surface tasksdecisions.Surface, txn string, values map[string]tasksdecisions.FieldValue) tasksdecisions.MutationResult {
 				t.Helper()
-				request := tasksdecisions.CreateRequest{ViewSchemaID: view, ClientTxnID: txn, Values: values}
+				request := tasksdecisions.CreateRequest{Surface: surface, ClientTxnID: txn, Values: values}
 				result, err := owner.Create(ctx, tasksdecisions.CreateCommand{ActorUserID: actor.ID, IncidentID: incident.ID, Request: request, RequestHash: tasksdecisions.CreateRequestHash(request), RequestID: txn, RouteKey: "workbook.rows.create", Now: now})
 				if err != nil {
 					t.Fatal(err)
@@ -42,20 +42,20 @@ func exerciseTaskInverseAssociation(t *testing.T) {
 			}
 			decisions := []uuid.UUID{}
 			for _, name := range []string{"Decision A", "Decision B"} {
-				result := create(tasksdecisions.DecisionsViewSchemaID, name, map[string]tasksdecisions.FieldValue{"decision.summary": text(name), "decision.decision_type": text("containment"), "decision.rationale": text("Rationale")})
+				result := create(tasksdecisions.DecisionsSurface(), name, map[string]tasksdecisions.FieldValue{"decision.summary": text(name), "decision.decision_type": text("containment"), "decision.rationale": text("Rationale")})
 				decisions = append(decisions, result.RecordID)
 			}
 			values := map[string]tasksdecisions.FieldValue{"task.title": text("Original title"), "task.task_kind": text("collection")}
 			if scenario != "clear" {
 				values["task.decision_record_id"] = tasksdecisions.FieldValue{UUID: &decisions[0]}
 			}
-			task := create(tasksdecisions.TaskRequestsViewSchemaID, "task-create", values)
+			task := create(tasksdecisions.TaskRequestsSurface(), "task-create", values)
 			change := tasksdecisions.PatchChange{FieldKey: "task.title", Value: new(tasksdecisions.FieldValue)}
 			*change.Value = text("Changed title")
 			if scenario == "mismatch" || scenario == "clear" || scenario == "hidden endpoint" || scenario == "whole set" {
 				change = tasksdecisions.PatchChange{FieldKey: "task.decision_record_id", Value: &tasksdecisions.FieldValue{UUID: &decisions[1]}}
 			}
-			patch := tasksdecisions.PatchRequest{ViewSchemaID: tasksdecisions.TaskRequestsViewSchemaID, BaseRowVersion: 1, ClientTxnID: "task-patch", Changes: []tasksdecisions.PatchChange{change}}
+			patch := tasksdecisions.PatchRequest{Surface: tasksdecisions.TaskRequestsSurface(), BaseRowVersion: 1, ClientTxnID: "task-patch", Changes: []tasksdecisions.PatchChange{change}}
 			patched, err := owner.Patch(ctx, tasksdecisions.PatchCommand{ActorUserID: actor.ID, RecordID: task.RecordID, Request: patch, RequestHash: tasksdecisions.PatchRequestHash(patch), RequestID: "task-patch", RouteKey: "workbook.records.patch", ConflictRouteKey: "workbook.records.conflicts.resolve", Now: now.Add(time.Minute)})
 			if err != nil {
 				t.Fatal(err)

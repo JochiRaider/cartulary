@@ -28,6 +28,9 @@ type CreateInputDescriptor = gensource.CreateInput
 type schemaDocument = gensource.Document
 type registryIndex = gensource.RegistryIndex
 
+// Schema is one registered view schema. Lookup and MustLookup are the only
+// sources of a populated value, so code that holds one has no identifier left
+// to check.
 type Schema struct {
 	ViewSchemaID           string
 	CreateCapable          bool
@@ -86,6 +89,12 @@ type ViewSchemaResource struct {
 	Fields                    []ViewFieldEntry           `json:"fields"`
 }
 
+// Field returns the field that the schema declares under fieldKey.
+func (s Schema) Field(fieldKey string) (Field, bool) {
+	field, ok := s.fields[fieldKey]
+	return field, ok
+}
+
 func (s Schema) Fields() map[string]Field {
 	cloned := make(map[string]Field, len(s.fields))
 	for key, field := range s.fields {
@@ -137,13 +146,24 @@ func Lookup(viewSchemaID string) (Schema, bool) {
 	return schema, ok
 }
 
+// MustLookup resolves an identifier that a module declares as a constant for a
+// view of its own. A constant outside the registry is a build defect and
+// panics, as a defect in the registry itself does. An identifier that a request
+// or a stored value supplies goes through Lookup.
+func MustLookup(viewSchemaID string) Schema {
+	schema, ok := Lookup(viewSchemaID)
+	if !ok {
+		panic(fmt.Sprintf("viewschema: %q is not a registered view schema", viewSchemaID))
+	}
+	return schema
+}
+
 func LookupField(viewSchemaID string, fieldKey string) (Field, bool) {
 	schema, ok := Lookup(viewSchemaID)
 	if !ok {
 		return Field{}, false
 	}
-	field, ok := schema.fields[fieldKey]
-	return field, ok
+	return schema.Field(fieldKey)
 }
 
 func ListPublicResources() []ViewSchemaResource {

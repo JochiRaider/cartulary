@@ -5,10 +5,8 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
-	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
 	"github.com/JochiRaider/cartulary/internal/modules/tabularingest"
-	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 type ClipboardPasteRequest struct {
@@ -22,7 +20,9 @@ type ClipboardPasteRequest struct {
 	CreateOnlyRows int
 }
 
-func DecodeClipboardPasteRequest(raw map[string]json.RawMessage, pathViewSchemaID string) (ClipboardPasteRequest, *mutationadmission.Failure) {
+// DecodeClipboardPasteRequest admits a paste body for the surface that the path
+// named. The body repeats the view identifier, and a different one is refused.
+func DecodeClipboardPasteRequest(surface Surface, raw map[string]json.RawMessage) (ClipboardPasteRequest, *mutationadmission.Failure) {
 	allowed := map[string]struct{}{
 		"view_schema_id":  {},
 		"client_txn_id":   {},
@@ -42,14 +42,8 @@ func DecodeClipboardPasteRequest(raw map[string]json.RawMessage, pathViewSchemaI
 	var request ClipboardPasteRequest
 	if value, ok := raw["view_schema_id"]; !ok {
 		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", mutationreason.MissingRequiredField)
-	} else if err := json.Unmarshal(value, &request.ViewSchemaID); err != nil || request.ViewSchemaID != pathViewSchemaID {
+	} else if err := json.Unmarshal(value, &request.ViewSchemaID); err != nil || request.ViewSchemaID != surface.ViewSchemaID() {
 		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", mutationreason.InvalidViewSchemaId)
-	}
-	if _, ok := viewschema.Lookup(request.ViewSchemaID); !ok {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", mutationreason.UnknownViewSchema)
-	}
-	if request.ViewSchemaID != entitycontract.HostsViewSchemaID && request.ViewSchemaID != entitycontract.IdentitiesViewSchemaID {
-		return ClipboardPasteRequest{}, invalidClipboardPastePayload("view_schema_id", mutationreason.UnsupportedViewSchema)
 	}
 	if value, ok := raw["client_txn_id"]; !ok {
 		return ClipboardPasteRequest{}, invalidClipboardPastePayload("client_txn_id", mutationreason.MissingRequiredField)
@@ -86,7 +80,7 @@ func DecodeClipboardPasteRequest(raw map[string]json.RawMessage, pathViewSchemaI
 	} else if err := json.Unmarshal(value, &request.StartFieldKey); err != nil || request.StartFieldKey == "" {
 		return ClipboardPasteRequest{}, invalidClipboardPastePayload("start_field_key", mutationreason.InvalidValue)
 	}
-	if field, ok := viewschema.LookupField(request.ViewSchemaID, request.StartFieldKey); !ok || !field.Writable {
+	if field, ok := surface.schema.Field(request.StartFieldKey); !ok || !field.Writable {
 		return ClipboardPasteRequest{}, invalidClipboardPastePayload("start_field_key", mutationreason.UnsupportedFieldKey)
 	}
 	if value, ok := raw["columns"]; !ok {
@@ -95,7 +89,7 @@ func DecodeClipboardPasteRequest(raw map[string]json.RawMessage, pathViewSchemaI
 		return ClipboardPasteRequest{}, invalidClipboardPastePayload("columns", mutationreason.InvalidValue)
 	}
 	for _, fieldKey := range request.Columns {
-		if _, ok := viewschema.LookupField(request.ViewSchemaID, fieldKey); !ok {
+		if _, ok := surface.schema.Field(fieldKey); !ok {
 			return ClipboardPasteRequest{}, invalidClipboardPastePayload("columns", mutationreason.UnsupportedFieldKey)
 		}
 	}

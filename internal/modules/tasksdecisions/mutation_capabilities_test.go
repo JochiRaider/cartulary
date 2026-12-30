@@ -27,8 +27,8 @@ func TestStoredMutationOperationMismatchRejectedBeforeSourceMutation_Unit(t *tes
 		ActorUserID: uuid.New(),
 		IncidentID:  uuid.New(),
 		Request: CreateRequest{
-			ViewSchemaID: TaskRequestsViewSchemaID,
-			ClientTxnID:  "txn-operation-mismatch",
+			Surface:     TaskRequestsSurface(),
+			ClientTxnID: "txn-operation-mismatch",
 		},
 		RequestHash: []byte("same-request"),
 		RouteKey:    "workbook.rows.create",

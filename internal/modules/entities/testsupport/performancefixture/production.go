@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 )
@@ -34,7 +33,7 @@ func (a *ProductionApplication) CreateFixtureHosts(ctx context.Context, incident
 	for index, host := range hosts {
 		rows[index] = []string{host.DisplayName, host.Hostname, host.Hostname}
 	}
-	return a.apply(ctx, incidentID, entitycontract.HostsViewSchemaID, "host.display_name", []string{"host.display_name", "host.hostname", "host.aliases"}, rows)
+	return a.apply(ctx, incidentID, hostidentity.HostSurface(), "host.display_name", []string{"host.display_name", "host.hostname", "host.aliases"}, rows)
 }
 
 func (a *ProductionApplication) CreateFixtureIdentities(ctx context.Context, incidentID string, identities []Identity) error {
@@ -42,24 +41,24 @@ func (a *ProductionApplication) CreateFixtureIdentities(ctx context.Context, inc
 	for index, identity := range identities {
 		rows[index] = []string{identity.DisplayName, identity.UPN, identity.UPN}
 	}
-	return a.apply(ctx, incidentID, entitycontract.IdentitiesViewSchemaID, "identity.display_name", []string{"identity.display_name", "identity.upn", "identity.aliases"}, rows)
+	return a.apply(ctx, incidentID, hostidentity.IdentitySurface(), "identity.display_name", []string{"identity.display_name", "identity.upn", "identity.aliases"}, rows)
 }
 
-func (a *ProductionApplication) apply(ctx context.Context, incidentID string, viewSchemaID string, startField string, columns []string, rows [][]string) error {
+func (a *ProductionApplication) apply(ctx context.Context, incidentID string, surface hostidentity.Surface, startField string, columns []string, rows [][]string) error {
 	incidentUUID, err := uuid.Parse(incidentID)
 	if err != nil {
 		return err
 	}
-	clientTxnID := fmt.Sprintf("performance-fixture-%s-%s", strings.TrimPrefix(viewSchemaID, "cartulary.view."), rows[0][1])
+	clientTxnID := fmt.Sprintf("performance-fixture-%s-%s", strings.TrimPrefix(surface.ViewSchemaID(), "cartulary.view."), rows[0][1])
 	request := hostidentity.ClipboardPasteRequest{
-		ViewSchemaID: viewSchemaID, ClientTxnID: clientTxnID, ClipboardText: encodeTSV(rows),
+		ViewSchemaID: surface.ViewSchemaID(), ClientTxnID: clientTxnID, ClipboardText: encodeTSV(rows),
 		Format: "tsv", StartFieldKey: startField, Columns: columns, CreateOnlyRows: len(rows),
 	}
 	plan, err := hostidentity.BuildClipboardPastePlan(request)
 	if err != nil {
 		return err
 	}
-	result, err := a.store.ApplyClipboardPastePlan(ctx, a.actor, incidentUUID, viewSchemaID, plan, request.RequestHash(), "req-"+clientTxnID, a.now().UTC())
+	result, err := a.store.ApplyClipboardPastePlan(ctx, a.actor, incidentUUID, surface, plan, request.RequestHash(), "req-"+clientTxnID, a.now().UTC())
 	if err != nil {
 		return err
 	}

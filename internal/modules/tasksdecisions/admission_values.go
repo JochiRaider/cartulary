@@ -10,7 +10,6 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/gen/mutationreason"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
-	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/textpolicy"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
@@ -152,15 +151,6 @@ func decodeMutationCollectionPayload(fieldKey string, raw json.RawMessage) (Coll
 		payload.Actions = append(payload.Actions, action)
 	}
 	return payload, nil
-}
-
-func isMutationView(viewSchemaID string) bool {
-	catalog, err := sourcecatalog.Load()
-	if err != nil {
-		return false
-	}
-	_, ok := catalog.SurfaceByViewID(viewSchemaID)
-	return ok
 }
 
 func mutationObjectHasOnlyFields(object map[string]json.RawMessage, fields ...string) bool {

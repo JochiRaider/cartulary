@@ -14,10 +14,7 @@ import (
 // AdmitCreateJSON admits the fixed Evidence create surface, including the
 // optional initial-blob input. Evidence policy remains owner-side.
 func AdmitCreateJSON(raw map[string]json.RawMessage) (CreateAdmission, *AdmissionFailure) {
-	schema, ok := viewschema.Lookup(ViewSchemaID)
-	if !ok || !schema.CreateCapable {
-		return CreateAdmission{}, newAdmissionFailure("view_schema_id", mutationreason.UnknownViewSchema)
-	}
+	schema := viewschema.MustLookup(ViewSchemaID)
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	for fieldKey, field := range schema.Fields() {
 		if field.Writable || field.CreateWritable {

@@ -9,7 +9,7 @@ import (
 
 func CreateRequestHash(request CreateRequest) []byte {
 	return hashMutationPayload(map[string]any{
-		"view_schema_id": request.ViewSchemaID,
+		"view_schema_id": request.Surface.ViewSchemaID(),
 		"values":         canonicalMutationValues(request.Values),
 		"collection_ops": canonicalMutationCollections(request.Collections),
 		"create_inputs":  map[string]any{},
@@ -22,7 +22,7 @@ func PatchRequestHash(request PatchRequest) []byte {
 		changes = append(changes, map[string]any{"field_key": change.FieldKey, "value": change.CanonicalValue})
 	}
 	return hashMutationPayload(map[string]any{
-		"view_schema_id": request.ViewSchemaID, "base_row_version": request.BaseRowVersion, "changes": changes,
+		"view_schema_id": request.Surface.ViewSchemaID(), "base_row_version": request.BaseRowVersion, "changes": changes,
 	})
 }
 

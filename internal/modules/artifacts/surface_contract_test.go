@@ -76,6 +76,15 @@ func TestArtifactSurfaceContractMatrix(t *testing.T) {
 			t.Fatalf("reverse surface lookup for %q = %#v, %v", surface.ArtifactType, reverse, ok)
 		}
 	}
+	created, err := Surfaces()
+	if err != nil {
+		t.Fatalf("Surfaces() error = %v", err)
+	}
+	if !slices.EqualFunc(created, surfaces, func(surface Surface, entry sourcecatalog.Surface) bool {
+		return surface.ViewSchemaID() == entry.ViewSchemaID
+	}) {
+		t.Fatalf("create surfaces = %#v, want one for each of %#v", created, surfaces)
+	}
 	if _, ok := catalog.SurfaceByArtifactType("future_unregistered_artifact"); ok {
 		t.Fatal("unregistered artifact type was admitted")
 	}

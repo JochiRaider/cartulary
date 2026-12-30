@@ -43,7 +43,7 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		admission, admissionErr := artifacts.AdmitCreate(view, testMembers(string(raw)))
+		admission, admissionErr := artifacts.AdmitCreate(testSurface(t, view), testMembers(string(raw)))
 		if admissionErr != nil {
 			t.Fatal(admissionErr)
 		}
@@ -176,7 +176,7 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			admission, admissionErr := artifacts.AdmitCreate(artifacts.LessonViewSchemaID, testMembers(string(raw)))
+			admission, admissionErr := artifacts.AdmitCreate(testSurface(t, artifacts.LessonViewSchemaID), testMembers(string(raw)))
 			if admissionErr != nil {
 				t.Fatal(admissionErr)
 			}

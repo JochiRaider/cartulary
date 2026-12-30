@@ -17,11 +17,7 @@ import (
 )
 
 func DecodeTimelineCreateRequest(raw map[string]json.RawMessage) (timeline.CreateRequest, *httpapi.APIError) {
-	schema, found := viewschema.Lookup(timeline.TimelineViewSchemaID)
-	if !found {
-		return timeline.CreateRequest{}, httpapi.InvalidMutationPayload("view_schema_id", mutationreason.UnknownViewSchema)
-	}
-
+	schema := viewschema.MustLookup(timeline.TimelineViewSchemaID)
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	for fieldKey, field := range schema.Fields() {
 		if field.Writable || field.CreateWritable {
