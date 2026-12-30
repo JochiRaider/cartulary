@@ -3,16 +3,19 @@ import {
   checkDeckDocument,
   type DeckDocument,
   deckSchemaID,
+  type InlineItem,
   type JSONValue,
   readDeckDocument,
   type Slide,
+  type TextContent,
+  type TextNode,
 } from "@cartulary/slide-kit";
 import { expect } from "vitest";
 import type { ObservationClock } from "../../services/asyncObservation";
 import type { DeckResource } from "../../services/reportCompositionClient";
 import type { RecoveryStorage } from "../recoveryStorage";
 import type { EditResult, IdSource } from "./deckEdits";
-import { readTyped, writeTyped } from "./slideText";
+import { contentCharacters, plainContent } from "./slideText";
 
 /** Predictable IDs: s_t1, b_t2, … */
 export function counterIds(): IdSource {
@@ -23,22 +26,40 @@ export function counterIds(): IdSource {
   };
 }
 
-/** A text block whose content is what `typed` means in the canvas text box. */
-export const text = (blockId: string, typed = ""): Block => ({
+/** Characters in one form, for the content of a text block. */
+export const styled = (
+  kind: "plain" | "bold" | "italic" | "code",
+  words: string,
+): InlineItem => ({ kind, text: words });
+
+/** A paragraph of one line. */
+export const paragraph = (...items: InlineItem[]): TextNode => ({
+  kind: "paragraph",
+  lines: [items],
+});
+
+/** A text block that holds `content`, or characters without forms. */
+export const text = (
+  blockId: string,
+  content: string | TextContent = "",
+): Block => ({
   block_id: blockId,
   kind: "text",
   height: null,
   step: 0,
   dimmed: false,
   sources: [],
-  text: { content: readTyped(typed), size: "normal" },
+  text: {
+    content: typeof content === "string" ? plainContent(content) : content,
+    size: "normal",
+  },
   diagram: null,
   image: null,
 });
 
-/** A text block's content as the canvas text box writes it. */
-export const typedOf = (block: Block | undefined) =>
-  block?.text ? writeTyped(block.text.content) : undefined;
+/** A text block's characters as they are read on the slide. */
+export const wordsOf = (block: Block | undefined) =>
+  block?.text ? contentCharacters(block.text.content) : undefined;
 
 export const image = (blockId: string, evidenceRecordId: string): Block => ({
   block_id: blockId,

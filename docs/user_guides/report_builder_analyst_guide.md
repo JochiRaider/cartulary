@@ -109,42 +109,68 @@ the selected one. When you are editing a flowchart as a drawing, the boxes
 you have not selected are faded too, so the copy points the audience at part
 of the drawing. The original slide stays as it was.
 
+### Text on a slide
+
+Click a text block, or press Enter on it, and edit the text where it stands
+on the slide. Opening a block moves nothing. While you edit, the ribbon shows
+the text tools, with the block's **Step** and **Dim** beside them. Escape,
+**Done** or a click elsewhere ends the edit and keeps the text. After Escape
+the block is still selected, and the ribbon shows the rest of its tools.
+
+**What you type is what the slide shows.** `**`, a backtick or `- ` stays the
+characters you typed. A tool in the ribbon gives text its form, and pressing
+it again takes the form away:
+
+| Tool | What it does |
+| --- | --- |
+| **Bold**, **Italic**, **Code** | Forms the selected characters, or what you type next. Ctrl+B and Ctrl+I (Cmd on a Mac) do the first two. |
+| **Bulleted list**, **Numbered list** | Makes the selected lines items of a list. |
+| **Code block** | Draws the selected lines as code (see [Code in a text block](#code-in-a-text-block)). |
+| **Strip** | Makes each selected line a segment of one coloured band. |
+| **Badge** | Puts the selected characters on a coloured label, such as a number that points at a place in a diagram. |
+| **Swatch** | Puts a small sample of a colour before the selected characters, as in a key. |
+
+- **Color** shows while the caret is in a badge, a swatch or a strip segment,
+  and sets its colour.
+- **Enter** starts a new paragraph, or the next item or segment. Shift+Enter
+  starts a new line of the same paragraph. In a code block Enter is a line of
+  the code, and Ctrl+Enter goes on below the block.
+- **Numbers** follow the list. When you add, remove or move an item, the list
+  is numbered again from its first number. **Start at** shows while the caret
+  is in a numbered list: type a number and press Enter, for example to go on
+  from the slide before.
+- **Pasted text** arrives as plain characters, whatever it looked like in the
+  program it came from. Text you copy inside the builder keeps its forms.
+- **Undo** (Ctrl+Z) and **Redo** act on the text while you edit it, one step
+  for each use of a tool. After the edit they act on the deck.
+- **From the keyboard,** Shift+Tab goes from the text to the tools, and Escape
+  goes back. Tab leaves the text for the next thing on the slide.
+- **Text longer than the slide** scrolls with the caret while you edit. The
+  slide then shows what fits.
+
 ### Code in a text block
 
-A text block shows a query, a command or a log excerpt as code when you put
-it between two lines of three backticks. Write a language name directly
-after the opening backticks, and the block is drawn with its comments,
-strings, numbers, keywords, names and commands each in a colour of its own:
+**Code block** draws a query, a command or a log excerpt in the code font on
+a background of its own. **Language** shows while the caret is in a code
+block. Choose one, and the block's comments, strings, numbers, keywords,
+names and commands are each drawn in a colour of their own.
 
-````text
-```kql
-// Sign-ins from a new country
-SigninLogs
-| where TimeGenerated > ago(7d) and ResultType == 0
-```
-````
-
-| Name | For |
+| Language | For |
 | --- | --- |
-| `powershell` | PowerShell |
-| `shell` | Bash and other Unix shells |
-| `kql` | Kusto queries |
-| `spl` | Splunk searches |
-| `log` | Log lines: times, levels, addresses and `key=value` pairs |
-| `json` | JSON |
-| `sql` | SQL |
+| **No language** | Any text, in one colour |
+| **PowerShell** | PowerShell |
+| **Shell** | Bash and other Unix shells |
+| **KQL** | Kusto queries |
+| **SPL** | Splunk searches |
+| **Log** | Log lines: times, levels, addresses and `key=value` pairs |
+| **JSON** | JSON |
+| **SQL** | SQL |
 
-- **The name is exact.** It is one of the seven names above, in lower case,
-  with nothing else on the line. With no name the block is drawn in one
-  colour. With anything else after the backticks the lines are not a code
-  block: the slide shows them as typed, backticks included, so a name the
-  builder does not know is seen at once.
 - **A colour says what kind of word it is, and nothing more.** The builder
   does not check the code. Nothing is marked as wrong, and a part it cannot
   place is drawn in the plain text colour.
 - **Colouring changes no character.** Every character stays where it is in
-  the block without a language, so adding or removing a name never moves a
-  line.
+  the block without a language, so choosing a language never moves a line.
 - **Print and screen agree.** The builder, **Present** and an exported PDF
   draw the same colours, and each is dark enough to read on the code
   background.
@@ -467,10 +493,9 @@ becomes its time in bold
 followed by its synopsis, a note its title in bold over its body, and any
 other record its name or statement. The text is ordinary deck text that you
 can edit; the builder notes which record and field each copied part came from
-and never marks the slide. Record text is copied as its characters: `*`,
-backticks or `:badge[` in it are drawn as they stand in the record. When you
-then edit that block, the text field reads all of its text again, so those
-characters become formatting, as they do when you type them.
+and never marks the slide. Record text is copied as its characters: a `*` or a
+backtick in it is drawn as it stands in the record, and stays so when you edit
+the block.
 
 ### When a copied record changes
 
@@ -722,8 +747,8 @@ is unconfirmed, recover that same request.
   access, document, diagrams, images, exports, builder, limits and fixed rules),
   2.7.0 for the bar and line chart and the pie chart, 2.8.0 for the deck
   icon list, 2.9.0 for the quadrant chart, the Sankey and the fishbone,
-  2.10.0 for the invisible marks an emoji picker adds, and 2.12.0 for the
-  language of a code block.
+  2.10.0 for the invisible marks an emoji picker adds, 2.12.0 for the
+  language of a code block, and 2.13.0 for editing slide text in place.
 - Core 04 REQ-04-046d to REQ-04-046h (deck security rules).
 - Core 01 REQ-01-478b and REQ-01-479, and Reporting REQ-RPT-107b (generated
   report list and files).

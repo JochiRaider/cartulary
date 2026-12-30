@@ -26,8 +26,11 @@ build copies the manifest's files into its font set.
 A text block stores its [content](src/document.ts) as paragraphs, code
 blocks, lists and strips, whose runs, badges and swatches hold characters
 only. The kit [draws](src/text.ts) that content and reads no mark out of a
-character, so text copied from a record cannot become formatting. What an
-analyst types is read into content by the builder, not here.
+character, so text copied from a record cannot become formatting. A line
+without characters, such as an empty list item, has the room of a line. The
+builder's text editor draws with the same elements, class names and style
+sheet, so a change to how text is drawn here is a change there too:
+`apps/web/src/reportBuilder/editor/slideText` holds that side.
 
 A code block that names a language is drawn with each token in the ink of
 its kind. [The code readers](src/code-readers.ts) hold one table for each

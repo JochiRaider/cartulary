@@ -262,6 +262,43 @@ describe("live slide view", () => {
     });
   });
 
+  it("hides the drawing of the text block an editor covers, which keeps its room, and shows it again without one", async () => {
+    const { view, root, fontsReady } = open();
+    const words = (id: string): Block => ({
+      block_id: id,
+      kind: "text",
+      height: null,
+      step: 0,
+      dimmed: false,
+      sources: [],
+      text: {
+        content: [
+          { kind: "paragraph", lines: [[{ kind: "plain", text: id }]] },
+        ],
+        size: "normal",
+      },
+      diagram: null,
+      image: null,
+    });
+    const shown = slide(words("one"), words("two"));
+    const drawnBlocks = () =>
+      [...root.querySelectorAll<HTMLElement>(".block")].map((element) => [
+        element.textContent,
+        element.style.visibility,
+      ]);
+    view.show(shown, 1, "two");
+    await fontsReady();
+    expect(drawnBlocks()).toEqual([
+      ["one", ""],
+      ["two", "hidden"],
+    ]);
+    view.show(shown, 1);
+    expect(drawnBlocks()).toEqual([
+      ["one", ""],
+      ["two", ""],
+    ]);
+  });
+
   it("draws a changed diagram once its text has stopped changing for the pause", async () => {
     vi.useFakeTimers();
     const { view, draws, last, fontsReady } = open();

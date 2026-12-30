@@ -2028,8 +2028,21 @@ describe("slide kit drawing in Chromium", () => {
         if (!drawnCase) return;
         const { language, text } = drawnCase;
         const where = `${language} ${JSON.stringify(text.slice(0, 24))}`;
+        // A text that ends its last line holds the empty line after it with
+        // one line break element, in either form.
+        const breaks = (children: typeof plain.children) =>
+          children.filter(
+            (child) => typeof child !== "string" && child.name === "br",
+          ).length;
+        const ended = text.endsWith("\n") ? 1 : 0;
+        for (const { children } of [plain, colored]) {
+          expect(breaks(children), where).toBe(ended);
+          expect(breaks(children.slice(-1)), where).toBe(ended);
+        }
+        const drawnPieces = (children: typeof plain.children) =>
+          children.slice(0, children.length - ended);
         // In one color the block is its text, on the code fill.
-        expect(plain.children, where).toEqual([drawnText(text)]);
+        expect(drawnPieces(plain.children), where).toEqual([drawnText(text)]);
         expect(plain.fill, where).toBe(rgb(codeFill));
         expect(plain.ink, where).toBe(rgb(slideText));
         // Colored, it draws the same characters, each where it was, in a
@@ -2042,27 +2055,29 @@ describe("slide kit drawing in Chromium", () => {
         // Every element that coloring adds is the kit's: a span of one of
         // its six classes around text, in that kind's ink and the block's
         // own face, with no fill of its own.
-        const pieces: CodePiece[] = colored.children.map((child) => {
-          if (typeof child === "string") return child;
-          const kind = kindOf.get(child.classes);
-          expect(child.name, where).toBe("span");
-          expect(child.attributes, where).toEqual(["class"]);
-          expect(child.elements, where).toBe(0);
-          expect(kind, `${where}: class ${child.classes}`).toBeDefined();
-          if (!kind) return child.text;
-          expect(child.ink, where).toBe(rgb(codeInk[kind]));
-          expect(child.font, where).toBe(colored.font);
-          expect(child.fill, where).toBe("rgba(0, 0, 0, 0)");
-          shown.add(kind);
-          return [kind, child.text];
-        });
+        const pieces: CodePiece[] = drawnPieces(colored.children).map(
+          (child) => {
+            if (typeof child === "string") return child;
+            const kind = kindOf.get(child.classes);
+            expect(child.name, where).toBe("span");
+            expect(child.attributes, where).toEqual(["class"]);
+            expect(child.elements, where).toBe(0);
+            expect(kind, `${where}: class ${child.classes}`).toBeDefined();
+            if (!kind) return child.text;
+            expect(child.ink, where).toBe(rgb(codeInk[kind]));
+            expect(child.font, where).toBe(colored.font);
+            expect(child.fill, where).toBe("rgba(0, 0, 0, 0)");
+            shown.add(kind);
+            return [kind, child.text];
+          },
+        );
         expect(colored.font, where).toBe(plain.font);
         expect(
           colored.elements.filter(
             (name) => !["style", "div", "pre", "span"].includes(name),
           ),
           where,
-        ).toEqual([]);
+        ).toEqual(ended ? ["br"] : []);
         const sample = index < codeLanguages.length;
         if (sample)
           expect(pieces, where).toEqual(joinedPieces(codeSamples[language]));
@@ -2147,6 +2162,165 @@ describe("slide kit drawing in Chromium", () => {
       await context.close();
     }
   }, 240_000);
+
+  it("gives a line without drawn characters the room of a line, so nothing after it is drawn over it", async () => {
+    const { page, context, outside, errors } = await openKit();
+    const selector = "\ufe0f";
+    // Each content with a line that draws no character, and the same content
+    // with a character in that line, which must leave what follows in place.
+    const cases: { name: string; held: TextNode[]; filled: TextNode[] }[] = [
+      {
+        name: "an item with nothing in it",
+        held: [bullets("one", "", "three")],
+        filled: [bullets("one", "x", "three")],
+      },
+      {
+        name: "a numbered item with nothing in it",
+        held: [numbered(1, "one", "", "three")],
+        filled: [numbered(1, "one", "x", "three")],
+      },
+      {
+        name: "an item that holds only a badge in the margin",
+        held: [bullets([badge("1", "red")], "two")],
+        filled: [bullets([badge("1", "red"), plain("x")], "two")],
+      },
+      {
+        name: "an item that holds only a selector",
+        held: [bullets([plain(selector)], "two")],
+        filled: [bullets([plain("x")], "two")],
+      },
+      {
+        name: "a paragraph that holds only a selector",
+        held: [paragraph([bold(selector)])],
+        filled: [paragraph([bold("x")])],
+      },
+      {
+        name: "a paragraph whose last line holds only a selector",
+        held: [paragraph("one", [plain(selector)])],
+        filled: [paragraph("one", "x")],
+      },
+      {
+        name: "a paragraph whose first line holds only a selector",
+        held: [paragraph([plain(selector)], "two")],
+        filled: [paragraph("x", "two")],
+      },
+      {
+        name: "a code block with no text",
+        held: [codeBlock("")],
+        filled: [codeBlock("x")],
+      },
+      {
+        name: "a code block that ends in a line end",
+        held: [codeBlock("one\n")],
+        filled: [codeBlock("one\nx")],
+      },
+      {
+        name: "a colored code block that ends in a line end",
+        held: [codeBlock("ls -l\n", "shell")],
+        filled: [codeBlock("ls -l\nx", "shell")],
+      },
+      {
+        name: "a strip whose segment holds only a selector",
+        held: [strip([selector, "grey"])],
+        filled: [strip(["x", "grey"])],
+      },
+      // What the builder's editor shows while the caret stands in it and no
+      // stored text holds.
+      {
+        name: "a paragraph with no line",
+        held: [paragraph()],
+        filled: [paragraph("x")],
+      },
+      {
+        name: "a paragraph whose last line is empty",
+        held: [paragraph("one", "")],
+        filled: [paragraph("one", "x")],
+      },
+      {
+        name: "a paragraph whose first line is empty",
+        held: [paragraph("", "two")],
+        filled: [paragraph("x", "two")],
+      },
+      {
+        name: "a strip segment with no text",
+        held: [strip(["", "grey"])],
+        filled: [strip(["x", "grey"])],
+      },
+    ];
+    const last = paragraph("what follows");
+    try {
+      const drawn = await page.evaluate(
+        async ({ contents }) => {
+          const { drawSlide } = (globalThis as unknown as KitGlobal).kit.slide;
+          await document.fonts.ready;
+          return contents.map((content) => {
+            const host = document.createElement("div");
+            document.body.appendChild(host);
+            const root = host.attachShadow({ mode: "open" });
+            const block = {
+              block_id: "b_lines",
+              kind: "text",
+              step: 0,
+              dimmed: false,
+              height: null,
+              sources: [],
+              text: { content, size: "normal" },
+              diagram: null,
+              image: null,
+            };
+            drawSlide(
+              root,
+              {
+                slide_id: "s_lines",
+                title: "Lines",
+                notes: "",
+                rows: [
+                  { height: null, columns: [{ width: 12, blocks: [block] }] },
+                ],
+              } as unknown as Slide,
+              0,
+              { diagrams: new Map(), images: new Map() },
+            );
+            const text = root.querySelector(".text");
+            if (!text) throw new Error("no text block was drawn");
+            // Where each node of the content starts, each item of a list
+            // too, and where the block ends.
+            const places = [
+              ...text.children,
+              ...text.querySelectorAll(".item"),
+            ].map((node) => node.getBoundingClientRect().top);
+            const drawing = {
+              places,
+              end: text.getBoundingClientRect().bottom,
+              text: text.textContent,
+            };
+            host.remove();
+            return drawing;
+          });
+        },
+        {
+          contents: cases.flatMap(({ held, filled }) => [
+            [...held, last],
+            [...filled, last],
+          ]),
+        },
+      );
+      expect(drawn).toHaveLength(2 * cases.length);
+      cases.forEach(({ name }, index) => {
+        const held = drawn[2 * index];
+        const filled = drawn[2 * index + 1];
+        if (!held || !filled) return;
+        expect(held.places, name).toEqual(filled.places);
+        expect(held.end, name).toBe(filled.end);
+        // The line's room is no character.
+        expect(held.text, name).toBe(filled.text?.replace("x", ""));
+      });
+      expect(outside).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 60_000);
 
   it("fits small text to the slide body across reveals without resizing short columns", async () => {
     const { page, context, outside } = await openKit();

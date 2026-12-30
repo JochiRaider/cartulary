@@ -58,6 +58,7 @@ function geometryOf(slide: Slide, titled = true): SlideGeometry {
     body,
     rows,
     pictures: new Map(),
+    texts: new Map(),
   };
 }
 

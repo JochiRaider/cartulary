@@ -6,14 +6,16 @@
 
 import type {
   Block,
+  Color,
   Column,
   DeckDocument,
+  InlineItem,
   Row,
   Slide,
+  TextNode,
 } from "@cartulary/slide-kit";
 import { deckSchemaID } from "@cartulary/slide-kit";
 import { blankSlide, type IdSource, withFreshIDs } from "./deckEdits";
-import { readTyped } from "./slideText";
 
 export const starterNames = [
   "full_map",
@@ -43,13 +45,33 @@ const common = (height: number | null) => ({
   dimmed: false,
   sources: [],
 });
-// A starter's text is written as it would be typed in a text block's box.
-const text = (typed: string, size: "small" | "normal" = "normal"): Block => ({
+const text = (
+  content: readonly TextNode[],
+  size: "small" | "normal" = "normal",
+): Block => ({
   ...common(null),
   kind: "text",
-  text: { content: readTyped(typed), size },
+  text: { content: [...content], size },
   diagram: null,
   image: null,
+});
+const plain = (words: string): InlineItem => ({ kind: "plain", text: words });
+const label = (
+  kind: "badge" | "swatch",
+  words: string,
+  color: Color,
+): InlineItem => ({ kind, text: words, color });
+const line = (...items: InlineItem[]): TextNode => ({
+  kind: "paragraph",
+  lines: [items],
+});
+const list = (ordered: boolean, ...items: InlineItem[][]): TextNode => ({
+  kind: "list",
+  ordered,
+  items: items.map((content, index) => ({
+    marker: ordered ? `${index + 1}.` : "",
+    content,
+  })),
 });
 const diagram = (mermaid: string): Block => ({
   ...common(1),
@@ -140,14 +162,29 @@ const fullMap = () =>
         8,
         diagram(mapDiagram),
         text(
-          ":swatch[Compromised]{.red} :swatch[Attempt failed]{.dashed} :swatch[Response]{.blue}",
+          [
+            line(
+              label("swatch", "Compromised", "red"),
+              plain(" "),
+              label("swatch", "Attempt failed", "dashed"),
+              plain(" "),
+              label("swatch", "Response", "blue"),
+            ),
+          ],
           "small",
         ),
       ),
       column(
         4,
         text(
-          "- :badge[1]{.red} First access\n- :badge[2]{.red} Next step\n- :badge[3]{.red} What it reached",
+          [
+            list(
+              false,
+              [label("badge", "1", "red"), plain("First access")],
+              [label("badge", "2", "red"), plain("Next step")],
+              [label("badge", "3", "red"), plain("What it reached")],
+            ),
+          ],
           "small",
         ),
       ),
@@ -161,41 +198,39 @@ const keyStep = () =>
       null,
       column(
         12,
-        text(
-          ":seg[Day 1]{.grey} :seg[Day 2: the key step]{.red} :seg[Day 3]{.grey}",
-        ),
+        text([
+          {
+            kind: "strip",
+            segments: [
+              { text: "Day 1", color: "grey" },
+              { text: "Day 2: the key step", color: "red" },
+              { text: "Day 3", color: "grey" },
+            ],
+          },
+        ]),
       ),
     ),
   );
+const whatWeSaw = () => text([line(label("badge", "What we saw", "blue"))]);
+const whatHappened = () =>
+  text([line(label("badge", "What was really happening", "red"))]);
 const beforeAfter = () =>
   slide(
     "What we saw, and what was really happening",
     row(
       1,
-      column(6, text(":badge[What we saw]{.blue}"), diagram(seenSequence)),
-      column(
-        6,
-        text(":badge[What was really happening]{.red}"),
-        diagram(happeningSequence),
-      ),
+      column(6, whatWeSaw(), diagram(seenSequence)),
+      column(6, whatHappened(), diagram(happeningSequence)),
     ),
   );
 const beforeAfterDeck = () => [
   slide(
     "What we saw",
-    row(
-      1,
-      column(7, diagram(seenSequence)),
-      column(5, text(":badge[What we saw]{.blue}")),
-    ),
+    row(1, column(7, diagram(seenSequence)), column(5, whatWeSaw())),
   ),
   slide(
     "What was really happening",
-    row(
-      1,
-      column(7, diagram(happeningSequence)),
-      column(5, text(":badge[What was really happening]{.red}")),
-    ),
+    row(1, column(7, diagram(happeningSequence)), column(5, whatHappened())),
   ),
 ];
 const overlap = () =>
@@ -206,7 +241,13 @@ const sequence = () =>
     row(
       1,
       column(9, diagram(sequenceDiagram)),
-      column(3, text("- First point\n- Second point", "small")),
+      column(
+        3,
+        text(
+          [list(false, [plain("First point")], [plain("Second point")])],
+          "small",
+        ),
+      ),
     ),
   );
 const textOnly = () =>
@@ -214,8 +255,20 @@ const textOnly = () =>
     "What we changed",
     row(
       null,
-      column(6, text("Done\n- One change\n- Another change")),
-      column(6, text("Still open\n1. One question\n2. Another question")),
+      column(
+        6,
+        text([
+          line(plain("Done")),
+          list(false, [plain("One change")], [plain("Another change")]),
+        ]),
+      ),
+      column(
+        6,
+        text([
+          line(plain("Still open")),
+          list(true, [plain("One question")], [plain("Another question")]),
+        ]),
+      ),
     ),
   );
 

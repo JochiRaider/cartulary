@@ -179,7 +179,7 @@ const nonTextInputs = new Set([
   "reset",
   "submit",
 ]);
-function isTextField(target: EventTarget | null) {
+function isTextField(target: EventTarget | null | undefined) {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   if (target instanceof HTMLTextAreaElement) return true;
@@ -1180,7 +1180,8 @@ export function OpenDeck({ compositionId, decks, onClose }: OpenDeckProps) {
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.defaultPrevented || !writable || presenting !== null) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-    if (isTextField(event.target)) return;
+    // The text editor is in a shadow root, which hides the inner target.
+    if (isTextField(event.nativeEvent.composedPath()[0])) return;
     const key = event.key.toLowerCase();
     if (key === "z") {
       event.preventDefault();
@@ -1448,75 +1449,77 @@ export function OpenDeck({ compositionId, decks, onClose }: OpenDeckProps) {
               />
             ) : null}
           </div>
-          <FieldGroup
-            aria-label="Slide tools"
-            className="rb-ribbon"
-            data-testid={reportBuilderTestId("ribbon")}
-          >
-            {writable ? (
-              <FieldGroup aria-label="Slides" className="rb-ribbon-group">
-                <Button
-                  tone="quiet"
-                  data-testid={reportBuilderTestId("slide-add")}
-                  {...focusTarget(focusKey.slideAdd)}
-                  onClick={actions.add}
-                >
-                  <Icon id="add_slide" />
-                  New slide
-                </Button>
-                <MenuButton
-                  items={slideStarters.map((name) => ({
-                    key: name,
-                    label: starterLabels[name],
-                    onSelect: () => actions.addStarter(name),
-                  }))}
-                  icon="starter_slide"
-                  label="Starter slide"
-                  menuLabel="Starter slides"
-                  testId={reportBuilderTestId("slide-add-starter")}
-                />
-                <MenuButton
-                  enabled={selected?.kind === "slide"}
-                  icon="slide"
-                  items={
-                    selected?.kind === "slide"
-                      ? slideMenuItems(
-                          actions,
-                          selected.slideId,
-                          selected.index,
-                          slideCount,
-                        )
-                      : []
-                  }
-                  label="Slide"
-                  menuLabel="Selected slide"
-                  testId={reportBuilderTestId("slide-menu")}
-                />
-              </FieldGroup>
-            ) : null}
-            {writable ? (
-              <FieldGroup aria-label="Incident" className="rb-ribbon-group">
-                <Button
-                  tone="quiet"
-                  data-testid={reportBuilderTestId("incident-open")}
-                  onClick={() =>
-                    openDrawer({ kind: "incident", initialKind: "event" })
-                  }
-                >
-                  <Icon id="incident_records" />
-                  Incident
-                </Button>
-              </FieldGroup>
-            ) : null}
-            <div className="rb-ribbon-tools" ref={setToolSlot} />
-            <p
-              className={`rb-ribbon-message${refusal === null ? "" : " rb-caution"}`}
-              data-testid={reportBuilderTestId("refusal")}
-              role="status"
+          <div className="rb-ribbon-room">
+            <FieldGroup
+              aria-label="Slide tools"
+              className="rb-ribbon"
+              data-testid={reportBuilderTestId("ribbon")}
             >
-              {refusal ?? ""}
-            </p>
-          </FieldGroup>
+              {writable ? (
+                <FieldGroup aria-label="Slides" className="rb-ribbon-group">
+                  <Button
+                    tone="quiet"
+                    data-testid={reportBuilderTestId("slide-add")}
+                    {...focusTarget(focusKey.slideAdd)}
+                    onClick={actions.add}
+                  >
+                    <Icon id="add_slide" />
+                    New slide
+                  </Button>
+                  <MenuButton
+                    items={slideStarters.map((name) => ({
+                      key: name,
+                      label: starterLabels[name],
+                      onSelect: () => actions.addStarter(name),
+                    }))}
+                    icon="starter_slide"
+                    label="Starter slide"
+                    menuLabel="Starter slides"
+                    testId={reportBuilderTestId("slide-add-starter")}
+                  />
+                  <MenuButton
+                    enabled={selected?.kind === "slide"}
+                    icon="slide"
+                    items={
+                      selected?.kind === "slide"
+                        ? slideMenuItems(
+                            actions,
+                            selected.slideId,
+                            selected.index,
+                            slideCount,
+                          )
+                        : []
+                    }
+                    label="Slide"
+                    menuLabel="Selected slide"
+                    testId={reportBuilderTestId("slide-menu")}
+                  />
+                </FieldGroup>
+              ) : null}
+              {writable ? (
+                <FieldGroup aria-label="Incident" className="rb-ribbon-group">
+                  <Button
+                    tone="quiet"
+                    data-testid={reportBuilderTestId("incident-open")}
+                    onClick={() =>
+                      openDrawer({ kind: "incident", initialKind: "event" })
+                    }
+                  >
+                    <Icon id="incident_records" />
+                    Incident
+                  </Button>
+                </FieldGroup>
+              ) : null}
+              <div className="rb-ribbon-tools" ref={setToolSlot} />
+              <p
+                className={`rb-ribbon-message${refusal === null ? "" : " rb-caution"}`}
+                data-testid={reportBuilderTestId("refusal")}
+                role="status"
+              >
+                {refusal ?? ""}
+              </p>
+            </FieldGroup>
+          </div>
           <div className="rb-deck-body">
             <SlideList
               actions={actions}

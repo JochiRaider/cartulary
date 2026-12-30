@@ -1,8 +1,4 @@
-import {
-  cartularyReportBuilderTypingContract as contract,
-  reportBuilderBlockTestId,
-  reportBuilderTestId,
-} from "@cartulary/ui-contracts";
+import { cartularyReportBuilderTypingContract as contract } from "@cartulary/ui-contracts";
 import { readCurrentSession } from "../support/auth/sessions";
 import {
   prepareReportDeckSnapshot,
@@ -12,6 +8,7 @@ import {
 import {
   openDeck,
   openReportBuilder,
+  openText,
   selectSlide,
   slideOnCanvas,
 } from "../support/reportBuilder/builder";
@@ -66,13 +63,7 @@ test("measures typing acknowledgment in slide 30 of a 60-slide deck within AC-69
       "drawn",
     );
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await page
-      .getByTestId(reportBuilderBlockTestId(typedSlide.textBlockId, "select"))
-      .click();
-    const editor = page.getByTestId(reportBuilderTestId("canvas-text-editor"));
-    await expect(editor).toBeFocused();
-    await expect(editor).toHaveValue(snapshot.initialText);
-    await editor.press("Control+End");
+    await openText(page, typedSlide.textBlockId);
     let text = snapshot.initialText;
     for (
       let index = 0;

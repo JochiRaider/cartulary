@@ -21,12 +21,15 @@ import {
   downloadExport,
   expectSaveState,
   exportPdf,
+  leaveText,
   openBlockControls,
   openDeck,
   openReportBuilder,
+  openText,
   selectSlide,
   slideOnCanvas,
   textEditor,
+  textTool,
 } from "./support/reportBuilder/builder";
 import {
   checkEventMap,
@@ -1115,9 +1118,9 @@ test("Symbols, arrows, emoji and a character no deck font holds draw from the de
 // code block in each language a block may name, and one that names none,
 // saves, draws its tokens in the slide kit's inks in the builder and in
 // Present, and prints: the PDF holds the inks, and each page matches what
-// Present drew within 1 px. The text box shows a block's language after its
-// opening backticks, and a language typed there is saved with the block.
-test("A code block in each language draws its tokens in the slide kit's inks in the builder and in Present, the PDF prints the inks and each page matches its slide within 1 px, and a language typed after the backticks is saved", async ({
+// Present drew within 1 px. The Language menu shows the language of the block
+// that holds the caret, and a language chosen there is saved with it.
+test("A code block in each language draws its tokens in the slide kit's inks in the builder and in Present, the PDF prints the inks and each page matches its slide within 1 px, and a language chosen in the Language menu colors the block as it is typed and is saved", async ({
   testActorPage: page,
   corpus,
 }, testInfo) => {
@@ -1190,48 +1193,54 @@ test("A code block in each language draws its tokens in the slide kit's inks in 
   expect(fills, "the code fill").toContain(codeFill);
   await checkPdfAlignment(testInfo, "code", "slides", pdf, frames);
 
-  // The text box writes a block's language after the opening backticks, and
-  // nothing after them for a block that names none.
+  // The menu checks the language of the block that holds the caret, or No
+  // language for a block that names none.
   await selectSlide(page, "s_records");
-  const editor = textEditor(page);
-  const typedForm = async (blockId: string) => {
-    await page.getByTestId(reportBuilderBlockTestId(blockId, "select")).click();
-    await expect(editor).toBeFocused();
-    return editor;
+  const menu = textTool(page, "text-language");
+  const language = async () => {
+    await menu.click();
+    const checked = page.getByRole("menuitemradio", { checked: true });
+    await expect(checked).toHaveCount(1);
+    return checked;
   };
-  const sql = itemAt(samplesOf("s_records"), 2, "Sample");
-  await expect(await typedForm("b_sql")).toHaveValue(
-    `SQL\n\`\`\`sql\n${sql.text}\n\`\`\``,
-  );
-  await editor.press("Escape");
-  await expect(editor).toHaveCount(0);
-  const plain = itemAt(samplesOf("s_records"), 3, "Sample");
-  await expect(await typedForm("b_plain")).toHaveValue(
-    `No language\n\`\`\`\n${plain.text}\n\`\`\``,
-  );
-  // A language typed there colors the block and is saved with it.
+  await openText(page, "b_sql");
+  await expect(await language()).toHaveText("SQL");
+  await page.keyboard.press("Escape");
+  await expect(textEditor(page)).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await leaveText(page);
+  await openText(page, "b_plain");
+  await expect(await language()).toHaveText("No language");
+  // A language chosen there colors the text in the editor as it is typed,
+  // with the inks the slide then draws, and is saved with the block.
+  await page.getByRole("menuitemradio", { name: "JSON", exact: true }).click();
+  await expect(textEditor(page)).toBeFocused();
   const typed = '{"seen": 3}';
-  await editor.fill(`Typed\n\`\`\`json\n${typed}\n\`\`\``);
-  await editor.press("Escape");
-  await expect(editor).toHaveCount(0);
+  const old = itemAt(samplesOf("s_records"), 3, "Sample").text;
+  for (let left = [...old].length; left > 0; left -= 1)
+    await page.keyboard.press("Backspace");
+  await page.keyboard.type(typed);
+  const colored = drawing({
+    text: typed,
+    tokens: [
+      ["variable", '"seen"'],
+      ["constant", "3"],
+    ],
+  });
+  await expect
+    .poll(async () => (await drawnCode(textEditor(page))).at(-1))
+    .toEqual(colored);
+  await leaveText(page);
   await expect
     .poll(async () => (await drawnCode(canvas)).at(-1))
-    .toEqual(
-      drawing({
-        text: typed,
-        tokens: [
-          ["variable", '"seen"'],
-          ["constant", "3"],
-        ],
-      }),
-    );
+    .toEqual(colored);
   await expectSaveState(page, "saved", 30_000);
   const saved = (await readDeck(page, incidentId, deck)).document;
   const block = slideBlocks(itemAt(saved.slides, 1, "Slide")).find(
     (each) => each.block_id === "b_plain",
   );
   expect(block?.text?.content).toEqual([
-    { kind: "paragraph", lines: [[{ kind: "plain", text: "Typed" }]] },
+    { kind: "paragraph", lines: [[{ kind: "plain", text: "No language" }]] },
     { kind: "code", text: typed, language: "json" },
   ]);
 });

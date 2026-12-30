@@ -73,6 +73,23 @@ function drawInline(
   }
 }
 
+// Whether a line has something in it that is drawn. A badge and a swatch
+// have a shape of their own; a run has only its drawn characters.
+const holdsPlace = (items: readonly InlineItem[]) =>
+  items.some(
+    (item) =>
+      item.kind === "badge" ||
+      item.kind === "swatch" ||
+      drawnText(item.text) !== "",
+  );
+
+// A line with nothing drawn in it still takes a line's room, so what follows
+// is never drawn over it: an empty list item, one that holds only a badge in
+// the margin, or a last line that a browser would leave out.
+function keepLine(document: Document, parent: Node) {
+  parent.appendChild(element(document, "br"));
+}
+
 // A code block's text: one text node, or with a language a text node for
 // each stretch of the text, the tokens inside an element named for their
 // kind (REQ-RC-100a). Both draw the same characters in the same order, so a
@@ -83,10 +100,19 @@ function drawCode(
   language: CodeLanguage | null,
 ): HTMLElement {
   const pre = element(document, "pre");
-  if (language === null) {
-    pre.textContent = text;
-    return pre;
-  }
+  if (language === null) pre.textContent = text;
+  else drawTokens(document, pre, text, language);
+  // A browser leaves out the line after a last line end.
+  if (text === "" || text.endsWith("\n")) keepLine(document, pre);
+  return pre;
+}
+
+function drawTokens(
+  document: Document,
+  pre: HTMLElement,
+  text: string,
+  language: CodeLanguage,
+) {
   let drawn = 0;
   const plain = (end: number) => {
     if (end > drawn)
@@ -101,7 +127,6 @@ function drawCode(
     drawn = end;
   });
   plain(text.length);
-  return pre;
 }
 
 export function drawText(
@@ -116,6 +141,7 @@ export function drawText(
         if (index > 0) paragraph.appendChild(element(document, "br"));
         drawInline(document, paragraph, line);
       });
+      if (!holdsPlace(node.lines.at(-1) ?? [])) keepLine(document, paragraph);
       container.appendChild(paragraph);
     } else if (node.kind === "code") {
       container.appendChild(
@@ -141,7 +167,9 @@ export function drawText(
         marker.classList.add("lead");
         row.appendChild(marker);
         const body = element(document, "span", "content");
-        drawInline(document, body, badge ? rest : entry.content);
+        const words = badge ? rest : entry.content;
+        drawInline(document, body, words);
+        if (!holdsPlace(words)) keepLine(document, body);
         row.appendChild(body);
         list.appendChild(row);
       }
@@ -151,6 +179,7 @@ export function drawText(
       for (const segment of node.segments) {
         const part = element(document, "span", `seg c-${segment.color}`);
         part.textContent = drawnText(segment.text);
+        if (part.textContent === "") keepLine(document, part);
         strip.appendChild(part);
       }
       container.appendChild(strip);

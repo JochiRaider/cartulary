@@ -30,6 +30,15 @@ covers are numbers in the image's stored pixel grid (REQ-RC-126), read through
 Evidence's preview; while the grid is unknown, any whole numbers from 0 are
 taken.
 
+A text block is edited where the slide shows it, by an editor drawn with the
+slide kit's own elements and stylesheet. The kit goes on drawing the slide;
+only the edited block's drawing is hidden under the editor's, and it keeps the
+room the text needs, so nothing on the slide moves. A typed or pasted character
+is that character; forms come from the ribbon's text tools alone (REQ-RC-109).
+The editor library is ProseMirror, imported only under
+[slideText/](slideText/SlideTextEditor.tsx), in a chunk of its own beside the
+builder's.
+
 ## Files
 
 ### Block drawer
@@ -57,6 +66,22 @@ taken.
 | File | Responsibility |
 | --- | --- |
 | [SlideEditor.tsx](SlideEditor.tsx) | The slide canvas: the live view scaled to fit, the title and text blocks edited in place, selection, drawing editing of a flowchart Mermaid drew as the editor reads it, the focused box and a drop's box for insertions, reveal steps, changed-record marks, why a diagram is not drawn on its block for every role, `Use the new file` on a replaced image, a selected image's marks and covers, its ribbon tools and refused edits, and compact speaker notes; read-only for viewers. |
+| [useTextEditing.tsx](useTextEditing.tsx) | One text block's edit in place: the editor over the block, what the slide draws under it, the text tools, and when the edit ends (Escape, `Done`, or focus leaving both the text and its tools). |
+| [textTools.tsx](textTools.tsx) | The ribbon's text tools, shown while text is edited: the forms as toggles, `Language`, `Color` and `Start at` when the caret is in something that has one, the block's Step and Dim, and `Done`. A text tool acts on the text's selection and gives focus back to the text. |
+| [textForms.ts](textForms.ts) | What the text tools show and ask for, as types both the ribbon and the editor know. No editor library. |
+| [useHeldRibbon.ts](useHeldRibbon.ts) | The ribbon's room kept as it was while text is edited, so tools that come and go with the caret do not move the slide. |
+| [typingAcknowledgement.ts](typingAcknowledgement.ts) | The mark for an accepted key, which the typing measurement reads. |
+| [slideText/SlideTextEditor.tsx](slideText/SlideTextEditor.tsx) | The editor as a component: the one module that brings the editor library. |
+| [slideText/slideTextView.ts](slideText/slideTextView.ts) | The ProseMirror view in a shadow root at the block's place and scale: keys, the text's own undo, a change the deck refuses taken back, the deck's changes shown without moving the caret, and room for text composed with an input method. Tab inserts nothing. |
+| [slideText/slideTextDocument.ts](slideText/slideTextDocument.ts) | The editor's document, node for node a text block's stored content and drawn with the kit's elements, and the way between the two. |
+| [slideText/slideTextDrawing.ts](slideText/slideTextDrawing.ts) | What the kit derives from the text, as decorations: tags, margin badges, code colors, variation selectors left out, and the room of an empty line. |
+| [slideText/slideTextLines.ts](slideText/slideTextLines.ts) | The lines of every block, and turning lines into a list, a code block, a strip or paragraphs, one line for one line. |
+| [slideText/slideTextCommands.ts](slideText/slideTextCommands.ts) | The text tools' commands, and which forms a selection has and can be given. |
+| [slideText/slideTextTyping.ts](slideText/slideTextTyping.ts) | Typed text, line ends, deleting across lines, and the caret at a badge's or swatch's edge. |
+| [slideText/slideTextRows.ts](slideText/slideTextRows.ts) | Home, End and the arrows up and down in a row that holds a badge or a swatch, which the browser takes for a line of its own. |
+| [slideText/slideTextSelection.ts](slideText/slideTextSelection.ts) | The first and last place of the text for a caret, and all of it selected, where a list's marker would stop the browser. |
+| [slideText/slideTextUpkeep.ts](slideText/slideTextUpkeep.ts) | After each change: a list whose items changed is numbered again from its start, and what holds no characters stays only while the caret is in it. |
+| [slideText/slideTextClipboard.ts](slideText/slideTextClipboard.ts) | Copying characters for other programs and forms under a type of the builder's own; anything else pasted arrives as characters. |
 | [DeckIconGlyph.tsx](DeckIconGlyph.tsx) | A glyph of the deck icon list as a box with that icon shows it, drawn from the slide kit's glyph data: deck content beside the icon's name in the Shape menu, not an icon of the interface. |
 | [DrawingOverlay.tsx](DrawingOverlay.tsx) | Drawing editing's controls over each drawn box, group and arrow: box drags with an outline, arrow-key moves, connector drags that add an arrow, labels edited in place, selection by click, Shift-click or Space, and Escape to cancel a drag or leave. |
 | [drawingSelection.ts](drawingSelection.ts) | The drawing selection: parts in the order chosen, an arrow with its two ends, only parts the text still holds, the boxes and arrows the Step and Dim tools act on (a group's boxes included), and each part's step from the reveals. |
@@ -96,7 +121,10 @@ taken.
 
 | File | Responsibility |
 | --- | --- |
-| [SlideEditor.test.tsx](SlideEditor.test.tsx) | Drawing and reports, in-place title, text and notes editing with Escape, viewers, why a diagram is not drawn on its block, selection and opening a chosen block's controls, the row, column and block menus, boundary, block and crop drags with Escape, adding blocks, steps, refusals, the move announcement, drawing editing's start and its refusal for a flowchart drawn otherwise than read, box moves, Arrange automatically and leaving, the drawing selection with its focused box and a drop's box, Step, Dim and step numbers for blocks, boxes and arrows, and image marks and covers by keyboard and pointer. |
+| [SlideEditor.test.tsx](SlideEditor.test.tsx) | Drawing and reports, in-place title, text and notes editing with Escape, viewers, the text tools with focus given back, a list's start, the ribbon's held room, when a text edit ends, text the deck refuses, why a diagram is not drawn on its block, selection and opening a chosen block's controls, the row, column and block menus, boundary, block and crop drags with Escape, adding blocks, steps, refusals, the move announcement, drawing editing's start and its refusal for a flowchart drawn otherwise than read, box moves, Arrange automatically and leaving, the drawing selection with its focused box and a drop's box, Step, Dim and step numbers for blocks, boxes and arrows, and image marks and covers by keyboard and pointer. |
+| [slideText/slideTextCommands.node.test.ts](slideText/slideTextCommands.node.test.ts) | Each form given and taken away with every character kept, languages, colors and starts, and what each selection offers. |
+| [slideText/slideTextTyping.node.test.ts](slideText/slideTextTyping.node.test.ts) | Typed and pasted marks as characters, the builder's own copies, line ends, deleting across lines, label edges, renumbering, and that stored content is always one the deck takes. |
+| [slideText/slideTextTestSupport.ts](slideText/slideTextTestSupport.ts) | Slide text in short form and editor states named by their words, for these two. |
 | [drawingSelection.node.test.ts](drawingSelection.node.test.ts) | Picking alone and by toggle in order, an arrow's ends, parts the text no longer holds, a group's boxes as targets, and steps read from the reveals. |
 | [drawingEdits.node.test.ts](drawingEdits.node.test.ts) | Adding, connecting, relabelling and deleting as line-exact changes, placements and sources kept or dropped with their parts, refused labels and text, the next arrow number, and the first line read otherwise than Mermaid's drawn places. |
 | [drawingGeometry.node.test.ts](drawingGeometry.node.test.ts) | The drawing's fit in its block, the controls' places, Tab order and label fields, and box placements after a drag or a key. |

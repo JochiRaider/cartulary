@@ -18,8 +18,9 @@ type TypingPaint = { acceptedAt: number; secondFrameAt: number };
  * Starts watching for one typed "x" before the key is pressed. The watch
  * waits for the editor's accepted-input mark, then for two consecutive frames
  * in which the same canvas editor, focused with its caret at the end, holds
- * `expected` and lies inside the slide's frame on the canvas, the owning
- * viewport; it marks the second frame.
+ * `expected`, a list's items as lines, and draws the last character inside
+ * the slide and the part of it that the canvas, the owning viewport, shows;
+ * it marks the second frame.
  */
 function watchTypingPaint(page: Page, expected: string): Promise<TypingPaint> {
   return page.evaluate(
@@ -35,43 +36,75 @@ function watchTypingPaint(page: Page, expected: string): Promise<TypingPaint> {
         let prior: Element | null = null;
         let consecutive = 0;
         let last = "not_observed";
-        const shown = (editor: HTMLTextAreaElement, slide: Element) => {
-          const box = editor.getBoundingClientRect();
-          const owning = slide.getBoundingClientRect();
+        // The editor's last text and what the browser selects in it. The
+        // selection of a shadow tree is the shadow root's own.
+        const read = (host: Element | null) => {
+          const root = host?.shadowRoot ?? null;
+          const editor = root?.querySelector("[role=textbox]") ?? null;
+          if (root === null || editor === null) return null;
+          const lines = [...editor.querySelectorAll(".item > .content")];
+          const selection = (
+            root as ShadowRoot & { getSelection(): Selection | null }
+          ).getSelection();
+          const node = selection?.focusNode;
+          return {
+            editor,
+            focused:
+              document.activeElement === host && root.activeElement === editor,
+            text: lines.map((line) => line.textContent).join("\n"),
+            // The caret, when it is behind the last character.
+            end:
+              selection?.isCollapsed &&
+              node instanceof Text &&
+              selection.focusOffset === node.length &&
+              lines.at(-1)?.contains(node)
+                ? node
+                : null,
+          };
+        };
+        const shown = (editor: Element, end: Text, slide: Element) => {
+          const character = document.createRange();
+          character.setStart(end, end.length - 1);
+          character.setEnd(end, end.length);
+          const box = character.getBoundingClientRect();
           const style = getComputedStyle(editor);
+          const viewport = slide.parentElement ?? slide;
           return (
             style.display !== "none" &&
             style.visibility !== "hidden" &&
             Number.parseFloat(style.opacity || "1") > 0 &&
             box.width > 0 &&
             box.height > 0 &&
-            box.left >= owning.left - 1 &&
-            box.right <= owning.right + 1 &&
-            box.top >= owning.top - 1 &&
-            box.bottom <= owning.bottom + 1
+            [slide, viewport].every((element) => {
+              const owning = element.getBoundingClientRect();
+              return (
+                box.left >= owning.left - 1 &&
+                box.right <= owning.right + 1 &&
+                box.top >= owning.top - 1 &&
+                box.bottom <= owning.bottom + 1
+              );
+            })
           );
         };
         const tick = () => {
           const start = performance.getEntriesByName(startMark, "mark").at(-1);
-          const editor = byTestId(editorTestId);
           const slide = byTestId(slideTestId)?.parentElement ?? null;
+          const state = read(byTestId(editorTestId));
+          const editor = state?.editor ?? null;
           const ready =
             start !== undefined &&
-            editor instanceof HTMLTextAreaElement &&
+            state !== null &&
             slide !== null &&
-            editor.isConnected &&
-            document.activeElement === editor &&
-            editor.value === expected &&
-            editor.selectionStart === expected.length &&
-            editor.selectionEnd === expected.length &&
-            shown(editor, slide);
+            state.focused &&
+            state.text === expected &&
+            state.end !== null &&
+            shown(state.editor, state.end, slide);
           last = JSON.stringify({
             accepted_mark: start !== undefined,
-            editor_present: editor instanceof HTMLTextAreaElement,
-            focused: editor !== null && document.activeElement === editor,
-            expected_value:
-              editor instanceof HTMLTextAreaElement &&
-              editor.value === expected,
+            editor_present: state !== null,
+            focused: state?.focused ?? false,
+            expected_text: state?.text === expected,
+            caret_at_end: (state?.end ?? null) !== null,
           });
           if (ready) {
             consecutive = editor === prior ? consecutive + 1 : 1;

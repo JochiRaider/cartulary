@@ -42,9 +42,12 @@ export const slideOnCanvas = (page: Page) => byId(page, "canvas-slide");
 export const slideEntry = (page: Page, slideId: string) =>
   page.getByTestId(reportBuilderSlideTestId(slideId));
 
-/** The in-place editor of the text block being typed into. */
+/** The text of the block being edited in place, on the slide. */
 export const textEditor = (page: Page) =>
-  byId(page, "canvas").getByRole("textbox", { name: "Text", exact: true });
+  byId(page, "canvas-text-editor").getByRole("textbox", {
+    name: "Text",
+    exact: true,
+  });
 
 export async function expectSaveState(
   page: Page,
@@ -184,28 +187,51 @@ export async function addColumnAfter(
   ).toBeVisible();
 }
 
-/** Adds a text block to the chosen column and types its text in place. */
-export async function addTextBlock(page: Page, typed: string) {
-  await byId(page, "block-add-text").click();
-  const editor = textEditor(page);
-  await expect(editor).toBeFocused();
-  await editor.fill(typed);
-  await editor.press("Escape");
-  await expect(editor).toHaveCount(0);
+type TextTool = Extract<
+  Parameters<typeof reportBuilderTestId>[0],
+  `text-${string}`
+>;
+
+/** One of the ribbon's text tools, which show while text is edited. */
+export const textTool = (page: Page, tool: TextTool) => byId(page, tool);
+
+/** Opens a text block for editing with the caret at its end. */
+export async function openText(page: Page, blockId: string) {
+  const select = page.getByTestId(reportBuilderBlockTestId(blockId, "select"));
+  await select.focus();
+  await select.press("Enter");
+  await expect(textEditor(page)).toBeFocused();
 }
 
-/** Opens a text block's in-place editor and replaces its text. */
+/** Ends a text edit with Escape, which keeps the text. */
+export async function leaveText(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(textEditor(page)).toHaveCount(0);
+}
+
+/**
+ * Adds a text block to the chosen column and types its text in place, in the
+ * form that `tool` gives it. A line end is the Enter key.
+ */
+export async function addTextBlock(page: Page, words: string, tool?: TextTool) {
+  await byId(page, "block-add-text").click();
+  await expect(textEditor(page)).toBeFocused();
+  if (tool !== undefined) await textTool(page, tool).click();
+  await page.keyboard.type(words);
+  await leaveText(page);
+}
+
+/** Opens a text block's in-place editor and types over its text. */
 export async function editTextBlock(
   page: Page,
   blockId: string,
-  typed: string,
+  words: string,
 ) {
   await page.getByTestId(reportBuilderBlockTestId(blockId, "select")).click();
-  const editor = textEditor(page);
-  await expect(editor).toBeFocused();
-  await editor.fill(typed);
-  await editor.press("Escape");
-  await expect(editor).toHaveCount(0);
+  await expect(textEditor(page)).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(words);
+  await leaveText(page);
 }
 
 /** Adds a diagram block to the chosen column; the new block is selected. */

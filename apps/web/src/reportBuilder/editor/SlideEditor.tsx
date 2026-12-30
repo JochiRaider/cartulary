@@ -19,6 +19,7 @@ import {
   slideHeight,
   slideStepCount,
   slideWidth,
+  type TextBlock,
 } from "@cartulary/slide-kit";
 import {
   reportBuilderBlockTestId,
@@ -26,6 +27,7 @@ import {
   reportBuilderTestId,
 } from "@cartulary/ui-contracts";
 import {
+  Fragment,
   type KeyboardEvent,
   type DragEvent as ReactDragEvent,
   useEffect,
@@ -75,11 +77,8 @@ import {
   setRowHeight,
   setSlideNotes,
   setSlideTitle,
-  setTypedText,
   textContent,
 } from "../model/deckEdits";
-import { sameJSON } from "../model/deckMerge";
-import { readTyped, writeTyped } from "../model/slideText";
 import {
   createSlideViewController,
   diagramDrawKey,
@@ -96,6 +95,7 @@ import {
   cropHandles,
   insertDropPlace,
   measureSlide,
+  type Point,
   type Rect,
   type SlideGeometry,
   shownArea,
@@ -146,15 +146,17 @@ import { boxName, DrawingTools } from "./drawingTools";
 import { useImageGrid } from "./imageGrid";
 import { stepBadges } from "./stepBadges";
 import {
+  BlockStepTools,
   commonStep,
   DimToggle,
   StepMenu,
   StepNavigation,
   viewOfStep,
 } from "./stepTools";
-import { markTypingAcknowledgement } from "./typingAcknowledgement";
+import { useHeldRibbon } from "./useHeldRibbon";
 import { useImageAdoption } from "./useImageAdoption";
 import { useImageParts } from "./useImageParts";
+import { type TextEdit, useTextEditing } from "./useTextEditing";
 
 export interface SlideEditorProps {
   readonly slide: Slide;
@@ -257,7 +259,11 @@ const handleSize = 10;
 
 type Editing =
   | { readonly slideId: string; readonly kind: "title" }
-  | { readonly slideId: string; readonly kind: "block"; readonly id: string };
+  | {
+      readonly slideId: string;
+      readonly kind: "block";
+      readonly edit: TextEdit;
+    };
 
 type Focus =
   | { readonly kind: "canvas" }
@@ -291,7 +297,6 @@ export function SlideEditor({
   const notesRegionRef = useRef<HTMLElement>(null);
   const titleButtonRef = useRef<HTMLButtonElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
-  const textEditorRef = useRef<HTMLTextAreaElement>(null);
   const blockButtons = useRef(new Map<string, HTMLButtonElement>());
   const columnButtons = useRef(new Map<string, HTMLButtonElement>());
   const reportRef = useRef(onReport);
@@ -324,12 +329,6 @@ export function SlideEditor({
   >([]);
   const [scale, setScale] = useState(0);
   const [editing, setEditing] = useState<Editing | null>(null);
-  // What was typed in a text block's box. The box shows it for as long as
-  // it means the block's content, and the content's own text otherwise.
-  const [typed, setTyped] = useState<{
-    readonly id: string;
-    readonly text: string;
-  } | null>(null);
   const [chosen, setChosen] = useState<
     (ColumnPlace & { readonly slideId: string }) | null
   >(null);
@@ -372,7 +371,40 @@ export function SlideEditor({
 
   const steps = slideStepCount(slide);
   const shownStep = Math.min(Math.max(step, 1), steps);
-  const drawn = drag.preview ?? slide;
+
+  const editingNow =
+    writable && editing !== null && editing.slideId === slideId
+      ? editing
+      : null;
+  const editingTitle = editingNow?.kind === "title";
+  const textEdit = editingNow?.kind === "block" ? editingNow.edit : null;
+  const textBlock =
+    textEdit === null
+      ? null
+      : (deckBlocks(slide).find(
+          (block): block is TextBlock =>
+            block.kind === "text" && block.block_id === textEdit.id,
+        ) ?? null);
+  const textEditing = useTextEditing({
+    slide,
+    edit: textEdit,
+    block: textBlock,
+    run,
+    onEnd: (focusBlock) => {
+      if (focusBlock && textEdit !== null)
+        blockButtons.current.get(textEdit.id)?.focus();
+      setEditing(null);
+    },
+  });
+  const editedText = textEditing.active;
+  useHeldRibbon(toolSlot, editedText !== null);
+  // Each edit starts on the whole slide (.rb-canvas-stage scrolls in one).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another edit starts there too.
+  useLayoutEffect(() => {
+    if (regionRef.current) regionRef.current.scrollTop = 0;
+  }, [editedText, regionRef]);
+  const drawn = drag.preview ?? textEditing.drawn;
+  const hidden = textEditing.covered;
 
   useLayoutEffect(() => {
     const host = hostRef.current;
@@ -393,8 +425,8 @@ export function SlideEditor({
     if (!view) return;
     shownRef.current = drawn;
     // The kit counts steps from 0.
-    view.show(drawn, shownStep - 1);
-  }, [view, drawn, shownStep]);
+    view.show(drawn, shownStep - 1, hidden);
+  }, [view, drawn, shownStep, hidden]);
 
   useLayoutEffect(() => {
     const region = regionRef.current;
@@ -410,20 +442,10 @@ export function SlideEditor({
     return () => observer.disconnect();
   }, []);
 
-  const editingNow =
-    writable && editing !== null && editing.slideId === slideId
-      ? editing
-      : null;
-  const editingKey =
-    editingNow === null
-      ? null
-      : editingNow.kind === "title"
-        ? "title"
-        : `block:${editingNow.id}`;
+  // The text editor takes focus itself, as it opens.
   useEffect(() => {
-    if (editingKey === "title") titleInputRef.current?.focus();
-    else if (editingKey !== null) textEditorRef.current?.focus();
-  }, [editingKey]);
+    if (editingTitle) titleInputRef.current?.focus();
+  }, [editingTitle]);
 
   // A block just added is selected; a text block opens for typing.
   useLayoutEffect(() => {
@@ -438,7 +460,7 @@ export function SlideEditor({
       setEditing({
         slideId: slide.slide_id,
         kind: "block",
-        id: block.block_id,
+        edit: { id: block.block_id, at: null },
       });
   }, [slide, onSelectBlock]);
 
@@ -887,7 +909,7 @@ export function SlideEditor({
       x: (event.clientX - (box?.left ?? 0)) / by,
       y: (event.clientY - (box?.top ?? 0)) / by,
     };
-    const shown = geometry !== null && geometry.slide === slide;
+    const shown = geometry !== null && geometry.slide === drawn;
     const blockId = shown ? blockAtPoint(geometry, point) : null;
     // A drop on the drawing being edited places a new box there; one on a
     // box can run an arrow from it.
@@ -999,6 +1021,28 @@ export function SlideEditor({
     }
   };
 
+  const stepBlock = (step: number) => {
+    const id = selected?.id;
+    if (
+      id === undefined ||
+      !run((document) => setBlockStep(document, id, step))
+    )
+      return;
+    announce(
+      step === 0 ? "Block always shown" : `Block shown from step ${step}`,
+      "polite",
+    );
+    if (step > 0) onStep(viewOfStep(step));
+  };
+  const dimBlock = (dimmed: boolean) => {
+    const id = selected?.id;
+    if (
+      id !== undefined &&
+      run((document) => setBlockDimmed(document, id, dimmed))
+    )
+      announce(dimmed ? "Block dimmed" : "Block no longer dimmed", "polite");
+  };
+
   const blockAction = (action: BlockMove | "delete") => {
     if (selected === null) return;
     const { id, place } = selected;
@@ -1020,13 +1064,13 @@ export function SlideEditor({
    * Selects a block; a text block opens for typing in place, and a diagram or
    * image chosen again opens its controls in the drawer.
    */
-  const activateBlock = (block: Block, place: BlockPlace) => {
+  const activateBlock = (block: Block, place: BlockPlace, at: Point | null) => {
     const again = block.block_id === selectedBlockId;
     onSelectBlock(block.block_id);
     choose({ row: place.row, column: place.column });
     if (!writable) return;
     if (block.kind === "text")
-      setEditing({ slideId, kind: "block", id: block.block_id });
+      setEditing({ slideId, kind: "block", edit: { id: block.block_id, at } });
     else if (again && block.kind === "diagram" && drawingAvailable(block))
       startDrawing(block.block_id);
     else if (again) onEditBlock();
@@ -1129,22 +1173,6 @@ export function SlideEditor({
           (id) => report?.diagrams.get(id)?.places ?? null,
           12 / (scale || 1),
         );
-  const editedPlace =
-    editingNow?.kind === "block" ? blockPlace(slide, editingNow.id) : null;
-  const editedBlock =
-    editedPlace === null
-      ? undefined
-      : slide.rows[editedPlace.row]?.columns[editedPlace.column]?.blocks[
-          editedPlace.index
-        ];
-  const editedText =
-    editedBlock?.kind !== "text"
-      ? ""
-      : typed !== null &&
-          typed.id === editedBlock.block_id &&
-          sameJSON(readTyped(typed.text), editedBlock.text.content)
-        ? typed.text
-        : writeTyped(editedBlock.text.content);
 
   return (
     <section
@@ -1158,6 +1186,7 @@ export function SlideEditor({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: each Incident panel result's Insert menu is the drop's keyboard path. */}
       <div
         className="rb-canvas-stage"
+        data-editing-text={editedText === null ? undefined : ""}
         ref={regionRef}
         onDragOver={onRecordDragOver}
         onDrop={onRecordDrop}
@@ -1200,7 +1229,7 @@ export function SlideEditor({
                   </span>
                 ) : null}
               </PicturePart>
-              {editingNow?.kind === "title" ? (
+              {editingTitle ? (
                 <TextField
                   aria-label="Slide title"
                   box="content"
@@ -1251,137 +1280,112 @@ export function SlideEditor({
                 const imageState = report?.images.get(id);
                 const isSelected = selected?.id === id;
                 return (
-                  <div
-                    className="rb-canvas-block"
-                    data-dragging={drag.drop?.blockId === id ? "" : undefined}
-                    data-selected={isSelected ? "" : undefined}
-                    data-testid={reportBuilderBlockTestId(id)}
-                    key={id}
-                    style={box(rect)}
-                  >
-                    <PicturePart
-                      kind="region"
-                      aria-describedby={
-                        faultOf(id) === undefined
-                          ? undefined
-                          : `${faultId}-${id}`
-                      }
-                      aria-label={`${blockPlaceName(block.kind, place)}${
-                        block.step > 0 ? `, from step ${block.step}` : ""
-                      }${block.dimmed ? ", dimmed" : ""}`}
-                      aria-pressed={isSelected}
-                      className="rb-canvas-block-select"
-                      data-testid={reportBuilderBlockTestId(id, "select")}
-                      {...focusTarget(focusKey.block(id))}
-                      onClick={(event) => {
-                        if (drag.clicks(event)) activateBlock(block, place);
-                      }}
-                      onPointerCancel={drag.cancel}
-                      onPointerDown={(event) => drag.startBlock(event, id)}
-                      onPointerMove={drag.move}
-                      onPointerUp={drag.end}
-                      ref={(element) => {
-                        if (element) blockButtons.current.set(id, element);
-                        else blockButtons.current.delete(id);
-                      }}
-                    />
-                    {onRecordChoice && changes.has(id) ? (
-                      <span className="rb-changed-corner">
-                        <ChangedMenu
-                          changes={changes.get(id) ?? []}
-                          marker
-                          onChoose={(recordId, choice) =>
-                            onRecordChoice(id, recordId, choice)
-                          }
-                          onCompare={() => {
-                            onSelectBlock(id);
-                            onEditBlock();
-                          }}
-                          testId={reportBuilderBlockTestId(id, "changed")}
-                        />
-                      </span>
-                    ) : null}
-                    {block.kind === "image" &&
-                    imageState?.state === "withheld" &&
-                    imageState.reason === "temporary" ? (
-                      <Button
-                        tone="secondary"
-                        className="rb-use-new-file"
-                        onClick={() =>
-                          slideView.images.forget(
-                            new Set([block.image.evidence_record_id]),
-                          )
+                  <Fragment key={id}>
+                    <div
+                      className="rb-canvas-block"
+                      data-dragging={drag.drop?.blockId === id ? "" : undefined}
+                      data-editing={editedText === id ? "" : undefined}
+                      data-selected={isSelected ? "" : undefined}
+                      data-testid={reportBuilderBlockTestId(id)}
+                      style={box(rect)}
+                    >
+                      <PicturePart
+                        kind="region"
+                        aria-describedby={
+                          faultOf(id) === undefined
+                            ? undefined
+                            : `${faultId}-${id}`
                         }
-                      >
-                        Retry image
-                      </Button>
-                    ) : null}
-                    {drawnImage?.block_id === id &&
-                    retryGrid &&
-                    imageState?.state !== "withheld" ? (
-                      <Button
-                        tone="secondary"
-                        className="rb-use-new-file"
-                        onClick={retryGrid}
-                      >
-                        Grid temporarily unavailable. Retry crop controls
-                      </Button>
-                    ) : null}
-                    {newFile(id) !== null ? (
-                      <Button
-                        tone="secondary"
-                        className="rb-use-new-file"
-                        data-testid={reportBuilderBlockTestId(
-                          id,
-                          "use-new-file",
-                        )}
-                        onClick={() => takeNewFile(id)}
-                      >
-                        Use the new file
-                      </Button>
-                    ) : null}
-                    {editedBlock?.block_id === id &&
-                    editedBlock.kind === "text" ? (
-                      <TextArea
-                        aria-label="Text"
-                        box="content"
-                        className="rb-canvas-text-editor"
-                        data-testid={reportBuilderTestId("canvas-text-editor")}
-                        onBlur={() => {
-                          setEditing(null);
-                          setTyped(null);
+                        aria-label={`${blockPlaceName(block.kind, place)}${
+                          block.step > 0 ? `, from step ${block.step}` : ""
+                        }${block.dimmed ? ", dimmed" : ""}`}
+                        aria-pressed={isSelected}
+                        className="rb-canvas-block-select"
+                        data-testid={reportBuilderBlockTestId(id, "select")}
+                        {...focusTarget(focusKey.block(id))}
+                        onClick={(event) => {
+                          if (!drag.clicks(event)) return;
+                          const corner =
+                            event.currentTarget.getBoundingClientRect();
+                          // A key's click has no place.
+                          const at =
+                            event.detail === 0 || scale === 0
+                              ? null
+                              : {
+                                  x: (event.clientX - corner.left) / scale,
+                                  y: (event.clientY - corner.top) / scale,
+                                };
+                          activateBlock(block, place, at);
                         }}
-                        onChange={(event) => {
-                          markTypingAcknowledgement(
-                            event.nativeEvent,
-                            event.currentTarget,
-                            editedText,
-                          );
-                          const value = event.target.value;
-                          setTyped({ id, text: value });
-                          // Typing that means the same content, such as a
-                          // line break at the end, changes nothing stored.
-                          if (
-                            !sameJSON(
-                              readTyped(value),
-                              editedBlock.text.content,
-                            )
-                          )
-                            run((document) =>
-                              setTypedText(document, id, value),
-                            );
+                        onPointerCancel={drag.cancel}
+                        onPointerDown={(event) => drag.startBlock(event, id)}
+                        onPointerMove={drag.move}
+                        onPointerUp={drag.end}
+                        ref={(element) => {
+                          if (element) blockButtons.current.set(id, element);
+                          else blockButtons.current.delete(id);
                         }}
-                        onKeyDown={(event) =>
-                          leaveEditor(
-                            event,
-                            blockButtons.current.get(id) ?? null,
-                          )
-                        }
-                        ref={textEditorRef}
-                        value={editedText}
                       />
-                    ) : null}
-                  </div>
+                      {onRecordChoice && changes.has(id) ? (
+                        <span className="rb-changed-corner">
+                          <ChangedMenu
+                            changes={changes.get(id) ?? []}
+                            marker
+                            onChoose={(recordId, choice) =>
+                              onRecordChoice(id, recordId, choice)
+                            }
+                            onCompare={() => {
+                              onSelectBlock(id);
+                              onEditBlock();
+                            }}
+                            testId={reportBuilderBlockTestId(id, "changed")}
+                          />
+                        </span>
+                      ) : null}
+                      {block.kind === "image" &&
+                      imageState?.state === "withheld" &&
+                      imageState.reason === "temporary" ? (
+                        <Button
+                          tone="secondary"
+                          className="rb-use-new-file"
+                          onClick={() =>
+                            slideView.images.forget(
+                              new Set([block.image.evidence_record_id]),
+                            )
+                          }
+                        >
+                          Retry image
+                        </Button>
+                      ) : null}
+                      {drawnImage?.block_id === id &&
+                      retryGrid &&
+                      imageState?.state !== "withheld" ? (
+                        <Button
+                          tone="secondary"
+                          className="rb-use-new-file"
+                          onClick={retryGrid}
+                        >
+                          Grid temporarily unavailable. Retry crop controls
+                        </Button>
+                      ) : null}
+                      {newFile(id) !== null ? (
+                        <Button
+                          tone="secondary"
+                          className="rb-use-new-file"
+                          data-testid={reportBuilderBlockTestId(
+                            id,
+                            "use-new-file",
+                          )}
+                          onClick={() => takeNewFile(id)}
+                        >
+                          Use the new file
+                        </Button>
+                      ) : null}
+                    </div>
+                    {geometry !== null && editedText === id
+                      ? textEditing.editor(geometry, scale)
+                      : null}
+                  </Fragment>
                 );
               })}
               {overlay.columnBoundaries.map((item) => (
@@ -1588,6 +1592,18 @@ export function SlideEditor({
                     steps={steps}
                   />
                 </DrawingTools>
+              ) : textEditing.active ? (
+                textEditing.tools(
+                  <>
+                    <BlockStepTools
+                      block={textBlock}
+                      onDim={dimBlock}
+                      onStep={stepBlock}
+                      slide={slide}
+                    />
+                    {changedTools}
+                  </>,
+                )
               ) : (
                 <CanvasTools
                   block={selected}
@@ -1616,32 +1632,8 @@ export function SlideEditor({
                     )
                   }
                   onStep={onStep}
-                  onBlockStep={(step) => {
-                    const id = selected?.id;
-                    if (
-                      id !== undefined &&
-                      run((document) => setBlockStep(document, id, step))
-                    ) {
-                      announce(
-                        step === 0
-                          ? "Block always shown"
-                          : `Block shown from step ${step}`,
-                        "polite",
-                      );
-                      if (step > 0) onStep(viewOfStep(step));
-                    }
-                  }}
-                  onBlockDim={(dimmed) => {
-                    const id = selected?.id;
-                    if (
-                      id !== undefined &&
-                      run((document) => setBlockDimmed(document, id, dimmed))
-                    )
-                      announce(
-                        dimmed ? "Block dimmed" : "Block no longer dimmed",
-                        "polite",
-                      );
-                  }}
+                  onBlockStep={stepBlock}
+                  onBlockDim={dimBlock}
                   shownStep={shownStep}
                   slide={slide}
                   steps={steps}

@@ -8,7 +8,7 @@ import {
   deleteSlide,
   type EditResult,
   setSlideTitle,
-  setTypedText,
+  setTextContent,
 } from "./deckEdits";
 import {
   accountId,
@@ -21,18 +21,19 @@ import {
   resource,
   slide,
   text,
-  typedOf,
+  wordsOf,
 } from "./deckModelTestSupport";
 import { FakeDeckServer } from "./deckServerTestSupport";
 import { readRecovery, recoveryKey } from "./recovery";
 import { saveDelay } from "./savePolicy";
+import { plainContent } from "./slideText";
 
 const start = () =>
   deck(slide("s_a", [text("b_a", "a")]), slide("s_b", [text("b_b", "b")]));
-const slideTyped = (each: Slide | null | undefined) =>
-  typedOf(each?.rows[0]?.columns[0]?.blocks[0]);
+const slideWords = (each: Slide | null | undefined) =>
+  wordsOf(each?.rows[0]?.columns[0]?.blocks[0]);
 const typedIn = (document: DeckDocument | undefined, slideIndex: number) =>
-  slideTyped(document?.slides[slideIndex]);
+  slideWords(document?.slides[slideIndex]);
 /** The server's document after another analyst's edit. */
 const elsewhere =
   (edit: (document: DeckDocument) => EditResult) =>
@@ -42,7 +43,7 @@ const elsewhere =
     return result.document;
   };
 const typeInto = (blockId: string, value: string) => (document: DeckDocument) =>
-  setTypedText(document, blockId, value);
+  setTextContent(document, blockId, plainContent(value));
 const key = recoveryKey(accountId, incidentId, compositionId);
 
 function setup(
@@ -195,9 +196,7 @@ describe("conflicts", () => {
   it("merges a slide another analyst saved with this browser's change to another slide", async () => {
     const { controller, server, time } = await opened();
     controller.change(typeInto("b_a", "mine"));
-    server.saveElsewhere(
-      elsewhere((document) => setTypedText(document, "b_b", "theirs")),
-    );
+    server.saveElsewhere(elsewhere(typeInto("b_b", "theirs")));
     await time.advance(saveDelay);
     expect(server.saves.map((each) => each.base_draft_version)).toEqual([1, 2]);
     expect(server.saves[1]?.client_txn_id).toBe("txn-2");
@@ -215,14 +214,12 @@ describe("conflicts", () => {
   it("shows both versions of a slide both changed until the analyst picks", async () => {
     const { controller, server, time } = await opened();
     controller.change(typeInto("b_a", "mine"));
-    server.saveElsewhere(
-      elsewhere((document) => setTypedText(document, "b_a", "theirs")),
-    );
+    server.saveElsewhere(elsewhere(typeInto("b_a", "theirs")));
     await time.advance(saveDelay);
     const snapshot = controller.getSnapshot();
     expect(snapshot.saveState).toEqual({ label: "Conflict", unresolved: 1 });
     expect(typedIn(snapshot.deck?.document, 0)).toBe("theirs");
-    expect(slideTyped(snapshot.conflicts[0]?.mine)).toBe("mine");
+    expect(slideWords(snapshot.conflicts[0]?.mine)).toBe("mine");
     expect(controller.change(typeInto("b_a", "edit"))).toMatchObject({
       kind: "conflicted",
     });
@@ -273,9 +270,7 @@ describe("conflicts", () => {
   it("drops this browser's side when the analyst keeps the deck's", async () => {
     const { controller, server, time } = await opened();
     controller.change(typeInto("b_a", "mine"));
-    server.saveElsewhere(
-      elsewhere((document) => setTypedText(document, "b_a", "theirs")),
-    );
+    server.saveElsewhere(elsewhere(typeInto("b_a", "theirs")));
     await time.advance(saveDelay);
     expect(controller.keepTheirs("s_a")).toBeNull();
     expect(controller.getSnapshot()).toMatchObject({
@@ -516,7 +511,7 @@ describe("undo and redo through the controller", () => {
     controller.change(typeInto("b_a", "ab"));
     await time.advance(saveDelay * 3);
     controller.change((document) => {
-      const result = setTypedText(document, "b_a", "abc");
+      const result = typeInto("b_a", "abc")(document);
       return result.ok ? { ...result, follows: true } : result;
     });
     expect(controller.undo()).toBeNull();

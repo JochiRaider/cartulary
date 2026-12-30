@@ -35,7 +35,7 @@ import {
   validSHA256Hex,
 } from "@cartulary/slide-kit";
 
-import { readTyped } from "./slideText";
+import { contentCharacters } from "./slideText";
 
 export type EditRefusal = {
   readonly kind: "limit" | "invalid" | "missing" | "conflicted" | "read_only";
@@ -896,8 +896,38 @@ function withText(
   );
 }
 
-/** Table 13-A's two bounds on a text block, in words an analyst reads. */
-function textLimit(content: TextContent): EditRefusal | null {
+/** The characters of each badge, swatch and strip segment. */
+const labelsOf = (content: TextContent): string[] =>
+  content.flatMap((node) =>
+    node.kind === "code"
+      ? []
+      : node.kind === "strip"
+        ? node.segments.map((segment) => segment.text)
+        : (node.kind === "list"
+            ? node.items.map((item) => item.content)
+            : node.lines
+          ).flatMap((items) =>
+            items.flatMap((item) => ("color" in item ? [item.text] : [])),
+          ),
+  );
+
+/** What a text block cannot hold (Tables 7-F1a to 7-F1h and 13-A), in words
+ * an analyst reads. */
+function textRefusal(content: TextContent): EditRefusal | null {
+  const text = contentCharacters(content);
+  if (!isWellFormed(text) || !validBlockText(text))
+    return {
+      kind: "invalid",
+      message:
+        "A text block cannot hold control characters other than tabs and line breaks.",
+    };
+  if (
+    labelsOf(content).some((label) => scalarCount(label) > deckLimits.itemText)
+  )
+    return {
+      kind: "limit",
+      message: `A badge, a swatch or a part of a strip holds at most ${deckLimits.itemText} characters.`,
+    };
   const size = textSize(content);
   if (size.characters > deckLimits.textCharacters)
     return {
@@ -912,37 +942,22 @@ function textLimit(content: TextContent): EditRefusal | null {
   return null;
 }
 
+/** Gives a text block other content. Typing goes together into one change
+ * for Undo; `ownStep` makes this change one by itself. */
 export function setTextContent(
   document: DeckDocument,
   blockId: string,
   content: TextContent,
+  ownStep = false,
 ): EditResult {
-  const refusal = textLimit(content);
+  const refusal = textRefusal(content);
   if (refusal) return { ok: false, refusal };
   return withText(
     document,
     blockId,
     (text) => ({ ...text, content }),
-    `block:${blockId}:text`,
+    ownStep ? null : `block:${blockId}:text`,
   );
-}
-
-/** Typing in a text block's box: the block takes the content the text means. */
-export function setTypedText(
-  document: DeckDocument,
-  blockId: string,
-  typed: string,
-): EditResult {
-  if (!isWellFormed(typed) || !validBlockText(typed))
-    return {
-      ok: false,
-      refusal: {
-        kind: "invalid",
-        message:
-          "A text block cannot hold control characters other than tabs and line breaks.",
-      },
-    };
-  return setTextContent(document, blockId, readTyped(typed));
 }
 
 export function setTextSize(

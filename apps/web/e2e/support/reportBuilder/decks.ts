@@ -36,8 +36,10 @@ export const deckSchemaId = "cartulary.report_composition.v3";
 export type TextNode = NonNullable<DeckBlock["text"]>["content"][number];
 type Paragraph = Extract<TextNode, { kind: "paragraph" }>;
 type Strip = Extract<TextNode, { kind: "strip" }>;
+type ListItem = Extract<TextNode, { kind: "list" }>["items"][number];
 type Line = Paragraph["lines"][number];
 type InlineItem = Line[number];
+type InkColor = Strip["segments"][number]["color"];
 
 // Text content as a deck stores it. Nothing here reads a mark out of text:
 // a string is a line or an item of plain characters.
@@ -45,6 +47,16 @@ export const plain = (text: string): InlineItem => ({ kind: "plain", text });
 export const bold = (text: string): InlineItem => ({ kind: "bold", text });
 export const italic = (text: string): InlineItem => ({ kind: "italic", text });
 export const code = (text: string): InlineItem => ({ kind: "code", text });
+export const badge = (text: string, color: InkColor): InlineItem => ({
+  kind: "badge",
+  text,
+  color,
+});
+export const swatch = (text: string, color: InkColor): InlineItem => ({
+  kind: "swatch",
+  text,
+  color,
+});
 
 const line = (text: string | Line): Line =>
   typeof text === "string" ? [plain(text)] : text;
@@ -55,12 +67,16 @@ export const paragraph = (
   ...rest: (string | Line)[]
 ): TextNode => ({ kind: "paragraph", lines: [line(first), ...rest.map(line)] });
 
-/** One bulleted list of the given items. */
-export function bullets(
-  first: string | Line,
-  ...rest: (string | Line)[]
-): TextNode {
-  const item = (text: string | Line) => ({ marker: "", content: line(text) });
+type ItemText = string | ListItem["content"];
+const itemContent = (text: ItemText): ListItem["content"] =>
+  typeof text === "string" ? [plain(text)] : text;
+
+/** One bulleted list of the given items; `[]` is an item without text. */
+export function bullets(first: ItemText, ...rest: ItemText[]): TextNode {
+  const item = (text: ItemText): ListItem => ({
+    marker: "",
+    content: itemContent(text),
+  });
   return {
     kind: "list",
     ordered: false,
@@ -68,11 +84,31 @@ export function bullets(
   };
 }
 
+/** One numbered list of the given items, numbered from `start`. */
+export function numbers(
+  start: number,
+  first: ItemText,
+  ...rest: ItemText[]
+): TextNode {
+  const item = (text: ItemText, index: number): ListItem => ({
+    marker: `${start + index}.`,
+    content: itemContent(text),
+  });
+  return {
+    kind: "list",
+    ordered: true,
+    items: [
+      item(first, 0),
+      ...rest.map((text, index) => item(text, index + 1)),
+    ],
+  };
+}
+
 /** One strip of one segment. */
-export const strip = (
-  text: string,
-  color: Strip["segments"][number]["color"],
-): TextNode => ({ kind: "strip", segments: [{ text, color }] });
+export const strip = (text: string, color: InkColor): TextNode => ({
+  kind: "strip",
+  segments: [{ text, color }],
+});
 
 /** A text block; a string is a paragraph of one plain line. */
 export function textBlock(

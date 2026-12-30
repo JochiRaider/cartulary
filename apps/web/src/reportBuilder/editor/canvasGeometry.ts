@@ -5,7 +5,12 @@
 // document by order. Positions are layout offsets inside the slide, which the
 // view's scaling transform does not change.
 
-import type { Area, Block, Slide } from "@cartulary/slide-kit";
+import {
+  type Area,
+  type Block,
+  type Slide,
+  slideWidth,
+} from "@cartulary/slide-kit";
 
 import type { BlockPlace } from "../model/deckEdits";
 import type { ImageGrid } from "./imageGrid";
@@ -15,6 +20,16 @@ export interface Rect {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+}
+
+/** How the kit laid out a text block, for the editor that covers it. */
+export interface TextLayout {
+  /** The block's box without the rounding of the other boxes. */
+  readonly rect: Rect;
+  /** Whether the kit tightened the block's column to fit it on the slide,
+   * and the small text size it then drew; null for the size's own. */
+  readonly compact: boolean;
+  readonly smallTextSize: string | null;
 }
 
 interface ColumnGeometry {
@@ -40,6 +55,8 @@ export interface SlideGeometry {
    * withheld.
    */
   readonly pictures: ReadonlyMap<string, Rect>;
+  /** The text blocks' layouts, by block_id. */
+  readonly texts: ReadonlyMap<string, TextLayout>;
 }
 
 export interface Point {
@@ -78,6 +95,27 @@ function pictureOf(element: HTMLElement, block: Rect): Rect | null {
   return rect.width > 0 && rect.height > 0 ? rect : null;
 }
 
+// Text wraps by fractions of a pixel, so its box is read unrounded, off the
+// slide's own box, which the view has scaled to the screen.
+function textLayoutOf(page: HTMLElement, element: HTMLElement): TextLayout {
+  const slide = page.getBoundingClientRect();
+  const box = element.getBoundingClientRect();
+  const scale = slide.width / slideWidth || 1;
+  // The browser lays out in 64ths of a pixel.
+  const at = (length: number) => Math.round((length / scale) * 64) / 64;
+  const column = element.parentElement;
+  return {
+    rect: {
+      x: at(box.left - slide.left),
+      y: at(box.top - slide.top),
+      width: at(box.width),
+      height: at(box.height),
+    },
+    compact: column?.classList.contains("compact") ?? false,
+    smallTextSize: column?.style.getPropertyValue("--small-text-size") || null,
+  };
+}
+
 /**
  * Reads the drawn slide in `root`. Null when nothing is drawn, or when the
  * drawing does not have the shape of `slide`.
@@ -94,6 +132,7 @@ export function measureSlide(
   if (rowElements.length !== slide.rows.length) return null;
   const rows: RowGeometry[] = [];
   const pictures = new Map<string, Rect>();
+  const texts = new Map<string, TextLayout>();
   for (const [rowIndex, rowElement] of rowElements.entries()) {
     const row = slide.rows[rowIndex];
     const columnElements = childrenWith(rowElement, "column");
@@ -112,6 +151,8 @@ export function measureSlide(
             ? pictureOf(element, rect)
             : null;
         if (picture) pictures.set(block.block_id, picture);
+        if (block.kind === "text" && element)
+          texts.set(block.block_id, textLayoutOf(page, element));
       }
       columns.push({ rect: rectOf(columnElement), blocks });
     }
@@ -123,6 +164,7 @@ export function measureSlide(
     body: rectOf(body),
     rows,
     pictures,
+    texts,
   };
 }
 

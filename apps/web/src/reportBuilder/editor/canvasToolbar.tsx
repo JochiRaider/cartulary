@@ -23,7 +23,7 @@ import {
   type ColumnPlace,
   columnResize,
 } from "./canvasPlaces";
-import { DimToggle, StepMenu, StepNavigation } from "./stepTools";
+import { BlockStepTools, StepNavigation } from "./stepTools";
 import { ToolButton } from "./ToolButton";
 
 const shares = Array.from({ length: 12 }, (_, index) => index + 1);
@@ -314,22 +314,12 @@ export function CanvasTools({
           />
         )}
       </FieldGroup>
-      <FieldGroup aria-label="Steps and dimming" className="rb-ribbon-group">
-        <StepMenu
-          current={selected?.step ?? null}
-          enabled={selected !== undefined}
-          onChoose={onBlockStep}
-          slide={slide}
-          subject="the selected block"
-          testId={reportBuilderTestId("step-menu")}
-        />
-        <DimToggle
-          enabled={selected !== undefined}
-          onToggle={() => onBlockDim(!(selected?.dimmed ?? false))}
-          pressed={selected?.dimmed ?? false}
-          testId={reportBuilderTestId("dim")}
-        />
-      </FieldGroup>
+      <BlockStepTools
+        block={selected ?? null}
+        onDim={onBlockDim}
+        onStep={onBlockStep}
+        slide={slide}
+      />
       {children}
       {stepTools}
     </>

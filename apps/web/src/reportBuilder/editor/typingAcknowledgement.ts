@@ -7,20 +7,16 @@
 const typingAcknowledgementAcceptedMark =
   "cartulary.report_builder.typing_ack_accepted";
 
-/** Marks an accepted "x" typed at the end of `prior`, as `editor` now holds it. */
-export function markTypingAcknowledgement(
-  input: Event,
-  editor: HTMLTextAreaElement,
-  prior: string,
-) {
+/** Marks an accepted "x"; `atEnd` says that it was typed at a collapsed
+ * caret at the end of the text. */
+export function markTypingAcknowledgement(input: Event, atEnd: boolean) {
   if (
+    atEnd &&
     typeof InputEvent !== "undefined" &&
     input instanceof InputEvent &&
+    input.inputType === "insertText" &&
     input.data === "x" &&
-    !input.isComposing &&
-    editor.value === `${prior}x` &&
-    editor.selectionStart === editor.value.length &&
-    editor.selectionEnd === editor.value.length
+    !input.isComposing
   )
     performance.mark(typingAcknowledgementAcceptedMark);
 }

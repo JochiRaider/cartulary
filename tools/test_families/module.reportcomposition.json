@@ -24,7 +24,7 @@
           "report_builder_accessibility"
         ],
         "titles": [
-          "a11y.report-builder.row-01 Verify the report builder's named controls, keyboard paths for slide order, block moves, column widths and crop, focus return from the create dialog, the drawer and presenting, announcements, contrast, and reflow at 200% zoom."
+          "a11y.report-builder.row-01 Verify the report builder's named controls, keyboard paths for slide order, block moves, column widths, text editing and crop, focus return from the create dialog, the drawer and presenting, announcements, contrast, and reflow at 200% zoom."
         ]
       },
       "evidence_class": "accessibility",
@@ -479,7 +479,7 @@
           "scenario_report_builder_colored_code_pages"
         ],
         "titles": [
-          "A code block in each language draws its tokens in the slide kit's inks in the builder and in Present, the PDF prints the inks and each page matches its slide within 1 px, and a language typed after the backticks is saved"
+          "A code block in each language draws its tokens in the slide kit's inks in the builder and in Present, the PDF prints the inks and each page matches its slide within 1 px, and a language chosen in the Language menu colors the block as it is typed and is saved"
         ]
       },
       "evidence_class": "browser",
@@ -735,6 +735,43 @@
       "fixture_input_roots": [
         "fixtures/report-builder/v5"
       ]
+    },
+    {
+      "row_id": "module.reportcomposition.browser.opening_and_leaving_the_text_editor_moves_nothin_50d093a5a0",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-text.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_text_still"
+        ],
+        "titles": [
+          "opening a text block for editing and leaving it moves no character on the slide and saves nothing, in every form and size, dimmed, at another height and in a column drawn smaller to fit"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
     },
     {
       "row_id": "module.reportcomposition.browser.report_builder_covers_a_screenshot_s_secret_draw_8ed28a8289",
@@ -1006,6 +1043,80 @@
       "fixture_input_roots": [
         "fixtures/report-builder/v5"
       ]
+    },
+    {
+      "row_id": "module.reportcomposition.browser.text_composed_with_an_input_method_goes_where_th_c35a107af2",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-text.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_text_composition"
+        ],
+        "titles": [
+          "text composed with an input method goes where the caret stands in every form of slide text, and none of it is lost"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.browser.the_builder_s_text_editor_stores_typed_marks_as_7f3fec1e23",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-text.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_text_forms"
+        ],
+        "titles": [
+          "an analyst types and pastes marks that stay characters, gives text each form from the ribbon and takes it away, and numbers a list from a start of its own, and the deck saves just that"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
     },
     {
       "row_id": "module.reportcomposition.frontend.block_drawer_edits_move_a_block_to_its_own_slide_f468604123",
@@ -1383,9 +1494,9 @@
           "block edits sets Mermaid text up to 64 KiB of UTF-8",
           "block edits sets a block's height share or makes it automatic",
           "block edits sets a block's step from 0 to 20 and its dimming, and a flowchart's box and arrow steps and dimmed boxes, each name in one reveal",
+          "block edits sets a text block's content up to 5,000 characters and its size",
           "block edits sets alt text, a caption and a badge within their lengths",
           "block edits sets an image's crop with a positive size, or removes it",
-          "block edits sets typed text up to 5,000 characters and its size",
           "block edits sets up to 50 covers on an image and refuses the 51st",
           "row and column edits adds columns up to four with widths that stay whole and add up to 12",
           "row and column edits adds rows up to three and refuses a fourth",
@@ -2308,6 +2419,7 @@
           "live slide view draws nothing until the deck fonts have loaded and then draws the slide with the frame's drawing",
           "live slide view drops the state of blocks no longer on the slide and stops a superseded image load",
           "live slide view hands the image's PNG to the slide and draws a withheld image as a placeholder with Evidence's reason",
+          "live slide view hides the drawing of the text block an editor covers, which keeps its room, and shows it again without one",
           "live slide view keeps an image's last pixels with the new covers painted into them while new covers are read, and not for another crop or once its record is withheld",
           "live slide view keeps the last good drawing on the slide and reports the fault with its line while the text does not parse, and drops it for text a slide may not show",
           "live slide view redraws a thumbnail when the canvas reads a changed result for an image the thumbnail shows",
@@ -2770,9 +2882,12 @@
           "slide canvas draws the slide with the live view scaled to fit and passes every report on",
           "slide canvas edits speaker notes below the canvas and returns focus to the notes region on Escape",
           "slide canvas edits the title in place with one change per input and keeps the text on Escape",
+          "slide canvas ends a text edit when focus leaves the text and its tools, and only then",
           "slide canvas image marks adds a highlight, a label and a cover from the keyboard in the middle of the picture, moves, resizes, colors, steps, retypes and deletes them by key, and gives viewers no marks to change",
           "slide canvas image marks draws a cover and an arrow by dragging across the picture with a tool on, adds a highlight where the picture is clicked, moves and resizes a part by its control and handle, and cancels a drag or a tool on Escape",
           "slide canvas image marks leaves focus where the analyst moves it after a new part takes focus, so the next tool adds its part when the slide draws again in between",
+          "slide canvas keeps the ribbon's room as it was while text is edited, until the window changes its size",
+          "slide canvas keeps the text it had when the deck refuses a change, and says why",
           "slide canvas leaves the slide as it was on a refused edit and shows the refusal's message",
           "slide canvas marks a block whose copied text changed at its corner and offers its records' Update and Keep mine there and, while it is selected, in the ribbon, to writers only",
           "slide canvas marks an x typed at the end of the in-place text editor as AC-693's accepted input, and no other input",
@@ -2781,9 +2896,11 @@
           "slide canvas offers Use the new file on an image withheld because its file was replaced, which keeps the crop and covers and names the new file",
           "slide canvas selects a block by click or by focus and Enter, outlines it, and Escape with no editor clears nothing",
           "slide canvas selects a text block and edits its text in place, keeping the text on Escape",
+          "slide canvas sets a numbered list's start with Enter in its field and leaves it as it was otherwise",
           "slide canvas shows crop handles on a writer's selected image once it is drawn and its grid is known",
           "slide canvas shows no crop handles to viewers, on an image not selected, or on a withheld image",
           "slide canvas shows no step controls for a slide without reveal steps",
+          "slide canvas shows the text tools while text is edited, each acting on the text and giving it focus back",
           "slide canvas shows viewers the slide, title and notes read-only",
           "slide canvas steps through reveal steps and still reaches blocks hidden at the step shown"
         ],
@@ -2865,7 +2982,44 @@
       "postgres_isolation": "none"
     },
     {
-      "row_id": "module.reportcomposition.frontend.slide_text_reads_typing_and_writes_it_back_ccc136282c",
+      "row_id": "module.reportcomposition.frontend.slide_text_commands_give_and_take_each_form_615698ab61",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/slideText/slideTextCommands.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "slide text commands changes a list's kind and takes only the touched items out of it",
+          "slide text commands forms and unforms the selected characters and keeps every one",
+          "slide text commands gives whole lines a list, a code block or a strip and takes it away",
+          "slide text commands keeps an empty line or paragraph only while the caret is in it",
+          "slide text commands makes badges and swatches of the selected words of each line",
+          "slide text commands numbers a list from its start only when its items change",
+          "slide text commands sets a numbered list's start and a code block's language",
+          "slide text commands starts an empty badge to type in and drops it when the caret leaves",
+          "slide text commands turns paragraphs into code and back without joining any lines",
+          "slide text document gives back every form of slide text as it was stored"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.slide_text_takes_characters_as_they_are_and_read_79ed283b69",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.frontend",
       "collaborator_ids": [
@@ -2879,10 +3033,8 @@
         "file": "apps/web/src/reportBuilder/model/slideText.node.test.ts",
         "project_id": "node-unit",
         "titles": [
-          "slide text keeps markup, template syntax, component syntax, addresses and malformed forms as typed characters",
-          "slide text reads typed paragraphs, emphasis, code, lists, badges, swatches and strips as the content a deck stores",
-          "slide text takes text that was not typed as its characters, and gives a block's characters as they are read",
-          "slide text writes stored content as the text that reads back to it"
+          "slide text gives a block's characters as they are read on the slide",
+          "slide text keeps markup, template syntax, component syntax, addresses and marks as characters"
         ]
       },
       "evidence_class": "unit",
@@ -3069,6 +3221,46 @@
           "builder collaboration events names the record a record change announces, every record after missed changes, and nothing for other events"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.typing_in_slide_text_stores_characters_and_keeps_16682e5856",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/reportBuilder/editor/slideText/slideTextTyping.node.test.ts",
+        "project_id": "node-unit",
+        "titles": [
+          "any sequence of edits keeps the form a tool gave through Undo and Redo",
+          "any sequence of edits leaves content a deck can store, and no form loses a character",
+          "copying and pasting slide text keeps the forms of its own copies and gives others the characters",
+          "copying and pasting slide text reads no form from text that comes from elsewhere",
+          "typing slide text deletes a character together with its variation selector",
+          "typing slide text deletes over a line's edge one line at a time",
+          "typing slide text ends the line, the paragraph, the item or the segment with a line end",
+          "typing slide text keeps the lines of code whose start is deleted with the text above",
+          "typing slide text keys beside a badge act on the side the caret is on",
+          "typing slide text leaves a list or a strip from an item or segment without text",
+          "typing slide text opens a line above when a line ends before its first character",
+          "typing slide text selects all of the text from its first character to its last and types over every block of it",
+          "typing slide text stores typed marks as the characters they are"
+        ]
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",
@@ -3446,6 +3638,7 @@
           "slide kit drawing in Chromium fades a dimmed block to 40% with everything drawn on it and leaves the other blocks whole",
           "slide kit drawing in Chromium fades dimmed boxes with every arrow they touch and every group they fill, and hides an arrow while either of its ends is hidden",
           "slide kit drawing in Chromium fits small text to the slide body across reveals without resizing short columns",
+          "slide kit drawing in Chromium gives a line without drawn characters the room of a line, so nothing after it is drawn over it",
           "slide kit drawing in Chromium hides later blocks and marks without moving anything else and frames each picture in its own proportions",
           "slide kit drawing in Chromium passive SVG keeps dashes, caps, joins, italics and sequence markers only with the deck list and refuses filters with both"
         ],
@@ -4364,6 +4557,48 @@
       ],
       "browser_state_scope": "test_owned",
       "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.reportcomposition.visual.capture_text_with_its_tools_while_it_is_edited_o_c662a8c59b",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_report_builder_text_edit_capture"
+        ],
+        "titles": [
+          "Capture text with its tools while it is edited on the canvas"
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v5"
+      ]
     }
   ]
 }
