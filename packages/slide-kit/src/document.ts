@@ -1,5 +1,5 @@
 // The deck document of Report Composition §7 (Tables 7-A to 7-H, with the
-// text nodes of Tables 7-F1a to 7-F1h) and the
+// text nodes of Tables 7-F1a to 7-F1j) and the
 // document limits of Table 13-A. The server decides what is saved; this
 // check lets a drawing host refuse a document it was not meant to receive
 // (BR-5.3). It walks the document as the server's decoder does: each
@@ -64,7 +64,7 @@ export interface ImageBlock extends BlockCommon {
   readonly image: ImageBody;
 }
 export type Block = TextBlock | DiagramBlock | ImageBlock;
-// A text block's content is a small tree (Tables 7-F1a to 7-F1h): text nodes
+// A text block's content is a small tree (Tables 7-F1a to 7-F1j): text nodes
 // that hold runs of characters, badges and swatches. Every `text` and
 // `marker` is characters and nothing else: no stored character is a mark.
 export const runKinds = ["plain", "bold", "italic", "code"] as const;
@@ -102,6 +102,20 @@ export interface StripSegment {
   readonly text: string;
   readonly color: Color;
 }
+export interface TableCell {
+  // Each line as a paragraph's; none in an empty cell.
+  readonly lines: readonly (readonly InlineItem[])[];
+}
+export interface Table {
+  readonly kind: "table";
+  // Whether the first row holds the headings of the columns.
+  readonly header: boolean;
+  // A column's part of the table's width is its entry over their sum
+  // (REQ-RC-100b).
+  readonly widths: readonly number[];
+  // Each row has a cell for each column.
+  readonly rows: readonly (readonly TableCell[])[];
+}
 export type TextNode =
   | {
       readonly kind: "paragraph";
@@ -119,7 +133,8 @@ export type TextNode =
       readonly ordered: boolean;
       readonly items: readonly ListItem[];
     }
-  | { readonly kind: "strip"; readonly segments: readonly StripSegment[] };
+  | { readonly kind: "strip"; readonly segments: readonly StripSegment[] }
+  | Table;
 export type TextContent = readonly TextNode[];
 export interface TextBody {
   readonly content: TextContent;
@@ -194,6 +209,8 @@ export const deckLimits = Object.freeze({
   textParts: 2_000,
   itemText: 200,
   listMarker: 16,
+  tableRows: 40,
+  tableColumns: 12,
   mermaidBytes: 64 * 1024,
   positions: 500,
   marks: 50,
@@ -332,8 +349,8 @@ export const validListMarker = (value: string) =>
 
 /**
  * What Table 13-A counts in a text block: the scalar values of every `text`
- * and `marker`, and the parts: text nodes, lines, list items, strip segments
- * and inline items together.
+ * and `marker`, and the parts: text nodes, lines, list items, strip segments,
+ * table rows, table cells and inline items together.
  */
 export function textSize(content: TextContent): {
   characters: number;
@@ -345,19 +362,26 @@ export function textSize(content: TextContent): {
     parts += items.length;
     for (const item of items) characters += scalarCount(item.text);
   };
+  const lines = (held: readonly (readonly InlineItem[])[]) => {
+    parts += held.length;
+    held.forEach(inline);
+  };
   for (const node of content) {
     parts += 1;
-    if (node.kind === "paragraph") {
-      parts += node.lines.length;
-      node.lines.forEach(inline);
-    } else if (node.kind === "code") characters += scalarCount(node.text);
+    if (node.kind === "paragraph") lines(node.lines);
+    else if (node.kind === "code") characters += scalarCount(node.text);
     else if (node.kind === "list") {
       parts += node.items.length;
       for (const item of node.items) {
         characters += scalarCount(item.marker);
         inline(item.content);
       }
-    } else {
+    } else if (node.kind === "table")
+      for (const row of node.rows) {
+        parts += 1 + row.length;
+        for (const cell of row) lines(cell.lines);
+      }
+    else {
       parts += node.segments.length;
       for (const segment of node.segments)
         characters += scalarCount(segment.text);
@@ -794,23 +818,54 @@ function readInlineItems(items: JSONValue[], path: string): InlineItem[] {
   return items.map((item, index) => readInline(item, indexPath(path, index)));
 }
 
+// The lines of a paragraph or a table cell: each holds one or more items.
+function readLines(lines: JSONValue[], path: string): InlineItem[][] {
+  return lines.map((line, index) => {
+    const linePath = indexPath(path, index);
+    if (!Array.isArray(line) || line.length === 0) schema(linePath);
+    return readInlineItems(line as JSONValue[], linePath);
+  });
+}
+
+function readTable(value: JSONValue, path: string): Table {
+  const object = new ObjectReader(value, path, [
+    "kind",
+    "header",
+    "widths",
+    "rows",
+  ]);
+  const header = object.boolean("header");
+  const widths = object.nonEmptyArray("widths").map((entry, index) => {
+    const width = entry as number;
+    if (!Number.isSafeInteger(entry) || width < 1 || width > 100)
+      schema(indexPath(object.field("widths"), index));
+    return width;
+  });
+  const rows = object.nonEmptyArray("rows").map((row, rowIndex) => {
+    const rowPath = indexPath(object.field("rows"), rowIndex);
+    if (!Array.isArray(row) || row.length !== widths.length) schema(rowPath);
+    return (row as JSONValue[]).map((item, index) => {
+      const cell = new ObjectReader(item, indexPath(rowPath, index), ["lines"]);
+      return { lines: readLines(cell.array("lines"), cell.field("lines")) };
+    });
+  });
+  return { kind: "table", header, widths, rows };
+}
+
 function readTextNode(value: JSONValue, path: string): TextNode {
   const kind = readKind(value, path, [
     "paragraph",
     "code",
     "list",
     "strip",
+    "table",
   ] as const);
+  if (kind === "table") return readTable(value, path);
   if (kind === "paragraph") {
     const object = new ObjectReader(value, path, ["kind", "lines"]);
-    const linesPath = object.field("lines");
     return {
       kind,
-      lines: object.nonEmptyArray("lines").map((line, index) => {
-        const linePath = indexPath(linesPath, index);
-        if (!Array.isArray(line) || line.length === 0) schema(linePath);
-        return readInlineItems(line as JSONValue[], linePath);
-      }),
+      lines: readLines(object.nonEmptyArray("lines"), object.field("lines")),
     };
   }
   if (kind === "code") {
@@ -933,6 +988,14 @@ function blockLimits(
       limit(`${path}.text.content`, deckLimits.textCharacters);
     if (size.parts > deckLimits.textParts)
       limit(`${path}.text.content`, deckLimits.textParts);
+    block.text.content.forEach((node, index) => {
+      if (node.kind !== "table") return;
+      const nodePath = indexPath(`${path}.text.content`, index);
+      if (node.widths.length > deckLimits.tableColumns)
+        limit(`${nodePath}.widths`, deckLimits.tableColumns);
+      if (node.rows.length > deckLimits.tableRows)
+        limit(`${nodePath}.rows`, deckLimits.tableRows);
+    });
   } else if (block.kind === "diagram") {
     const diagramPath = `${path}.diagram`;
     if (

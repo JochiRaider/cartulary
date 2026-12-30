@@ -629,6 +629,7 @@ describe("slide canvas", () => {
       "Numbered list": "numbered_list",
       "Code block": "code_block",
       Strip: "strip",
+      Table: "table",
       Badge: "badge",
       Swatch: "swatch",
       Step: "step",
@@ -828,6 +829,146 @@ describe("slide canvas", () => {
     await user.keyboard("{Enter}");
     expect(markers()).toEqual(["12."]);
     expect(inText(editor)).toBe(true);
+  });
+
+  it("makes a table of the text and offers its rows, columns, headings and column width while the caret is in it", async () => {
+    const user = userEvent.setup();
+    const { slide } = renderEditor(findings());
+    await drawn();
+    const editor = await openText(user, "b_1");
+    const parts = () =>
+      screen.queryByTestId(reportBuilderTestId("text-table-parts"));
+    expect(parts()).toBeNull();
+    const cell = (text: string) => ({
+      lines: text === "" ? [] : [[{ kind: "plain", text }]],
+    });
+    const held = () => {
+      const [table] = contentOf(slide()) ?? [];
+      return table?.kind === "table" ? table : null;
+    };
+    await user.click(textTool("text-table"));
+    expect(contentOf(slide())).toEqual([
+      {
+        kind: "table",
+        header: false,
+        widths: [50, 50],
+        rows: [
+          [cell("First"), cell("")],
+          [cell(""), cell("")],
+        ],
+      },
+    ]);
+    expect(textTool("text-table").getAttribute("aria-pressed")).toBe("true");
+    expect(inText(editor)).toBe(true);
+    // The forms of lines are not for a cell.
+    for (const name of [
+      "text-bullets",
+      "text-numbers",
+      "text-code-block",
+      "text-strip",
+    ] as const)
+      expect(textTool(name)).toHaveProperty("disabled", true);
+    const choose = async (name: string, role = "menuitem") => {
+      await user.click(textTool("text-table-parts"));
+      await user.click(screen.getByRole(role, { name }));
+      expect(inText(editor)).toBe(true);
+    };
+    await user.click(textTool("text-table-parts"));
+    expect(
+      [...screen.getByRole("menu").children].map((item) => item.textContent),
+    ).toEqual([
+      "Row above",
+      "Row below",
+      "Column left",
+      "Column right",
+      "Remove rows",
+      "Remove columns",
+      "Header row",
+    ]);
+    const heading = () =>
+      screen
+        .getByRole("menuitemcheckbox", { name: "Header row" })
+        .getAttribute("aria-checked");
+    expect(heading()).toBe("false");
+    await user.keyboard("{Escape}");
+    await choose("Header row", "menuitemcheckbox");
+    expect(held()?.header).toBe(true);
+    await user.click(textTool("text-table-parts"));
+    expect(heading()).toBe("true");
+    await user.keyboard("{Escape}");
+    await choose("Row above");
+    expect(held()?.rows).toHaveLength(3);
+    await choose("Column right");
+    expect(held()?.widths).toEqual([50, 50, 50]);
+    // The width is of the caret's column, set by Enter.
+    const field = screen.getByRole("textbox", { name: "Column width" });
+    expect(field).toBe(textTool("text-column-width"));
+    expect(field).toHaveProperty("value", "33");
+    await user.click(field);
+    await user.clear(field);
+    await user.type(field, "4%0");
+    expect(field).toHaveProperty("value", "40");
+    expect(held()?.widths).toEqual([50, 50, 50]);
+    await user.keyboard("{Enter}");
+    expect(inText(editor)).toBe(true);
+    const [first = 0, ...others] = held()?.widths ?? [];
+    expect(first / (first + (others[0] ?? 0) + (others[1] ?? 0))).toBeCloseTo(
+      0.4,
+      2,
+    );
+    expect(others[0]).toBe(others[1]);
+    expect(field).toHaveProperty("value", "40");
+    await choose("Remove columns");
+    await choose("Remove rows");
+    // Tab goes on to the next cell and adds a row behind the last one.
+    const rows = held()?.rows.length ?? 0;
+    for (let presses = 0; presses < 2 * rows; presses += 1)
+      if (held()?.rows.length === rows)
+        fireEvent.keyDown(editor, { key: "Tab" });
+    expect(held()?.rows).toHaveLength(rows + 1);
+    // From the first cell Shift+Tab goes to the text tools, and Alt+F10 does
+    // from any place; Escape goes back to the text.
+    fireEvent.keyDown(editor, { key: "F10", altKey: true });
+    expect(document.activeElement).toBe(textTool("text-bold"));
+    await user.keyboard("{Escape}");
+    expect(inText(editor)).toBe(true);
+    for (let presses = 0; presses < 2 * rows; presses += 1) {
+      expect(inText(editor)).toBe(true);
+      fireEvent.keyDown(editor, { key: "Tab", shiftKey: true });
+    }
+    fireEvent.keyDown(editor, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(textTool("text-bold"));
+    await user.keyboard("{Escape}");
+    await user.click(textTool("text-table"));
+    expect(held()).toBeNull();
+    expect(parts()).toBeNull();
+  });
+
+  it("refuses a pasted table past a deck's rows whole and says why", async () => {
+    const user = userEvent.setup();
+    const { slide } = renderEditor(findings());
+    await drawn();
+    const editor = await openText(user, "b_1");
+    const copy = (rows: number) => {
+      const row = "<tr><td>a</td><td>b</td></tr>";
+      const held: Record<string, string> = {
+        "text/html": `<table>${row.repeat(rows)}</table>`,
+        "text/plain": "a\tb",
+      };
+      return {
+        clipboardData: { getData: (type: string) => held[type] ?? "" },
+      };
+    };
+    const reason = "A table holds at most 40 rows.";
+    fireEvent.paste(editor, copy(deckLimits.tableRows + 1));
+    expect(screen.getByText(reason)).toBeDefined();
+    expect(contentOf(slide())).toEqual(plainContent("First"));
+    fireEvent.paste(editor, copy(deckLimits.tableRows));
+    expect(screen.queryByText(reason)).toBeNull();
+    expect(contentOf(slide())).toMatchObject([
+      {},
+      { kind: "table", widths: [50, 50] },
+    ]);
   });
 
   it("ends a text edit when focus leaves the text and its tools, and only then", async () => {

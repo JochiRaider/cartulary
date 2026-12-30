@@ -61,6 +61,15 @@ export function contentCharacters(content: TextContent): string {
             return words ? `${lead} ${words}` : lead;
           })
           .join("\n");
+      // A row is one line, so a line end in a cell is a space.
+      if (node.kind === "table")
+        return node.rows
+          .map((row) =>
+            row
+              .map((cell) => cell.lines.map(inlineCharacters).join(" "))
+              .join("\t"),
+          )
+          .join("\n");
       return node.segments.map((part) => part.text).join("\n");
     })
     .join("\n\n");

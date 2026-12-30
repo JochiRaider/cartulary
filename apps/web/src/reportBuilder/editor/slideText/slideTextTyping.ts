@@ -1,7 +1,8 @@
 // What typing does to an edited text block (Report Composition REQ-RC-109).
 // A typed or pasted character is that character; a line end ends the line,
 // the paragraph, the list item or the strip segment the caret is in; and
-// deleting across a line end puts the lower line's text on the upper one.
+// deleting across a line end puts the lower line's text on the upper one. No
+// key joins the text of two table cells, or of a cell and a paragraph.
 //
 // A badge's and a swatch's edges are two places for the caret, inside and
 // outside. A key pressed at one is therefore carried out here on the
@@ -9,6 +10,7 @@
 
 import type { Fragment, ResolvedPos } from "prosemirror-model";
 import { TextSelection, type Transaction } from "prosemirror-state";
+import { CellSelection } from "prosemirror-tables";
 
 import { isLabel, nodes } from "./slideTextDocument";
 import {
@@ -17,9 +19,24 @@ import {
   editorBlocks,
   joinLines,
 } from "./slideTextLines";
+import { caretInCell, emptyCells, tablePlace } from "./slideTextTables";
 
 export const caretAt = (tr: Transaction, at: number) =>
   tr.setSelection(TextSelection.create(tr.doc, at));
+
+/** Deletes what is selected. Selected cells are emptied and stay, and stay
+ * selected. */
+export const deleteSelected = (tr: Transaction): Transaction =>
+  tr.selection instanceof CellSelection ? emptyCells(tr) : tr.deleteSelection();
+
+/** Deletes what is selected and leaves a caret for what takes its place: in
+ * the first of selected cells. */
+export function clearForText(tr: Transaction): Transaction {
+  const place = tablePlace(deleteSelected(tr).selection);
+  return place && tr.selection instanceof CellSelection
+    ? caretInCell(tr, place.pos, place.top, place.left)
+    : tr;
+}
 
 /** The caret's line, and its place among the lines of its block. */
 function caretLine(tr: Transaction) {
@@ -48,12 +65,13 @@ const atLineEdge = ($from: ResolvedPos, line: EditorLine, edge: 1 | -1) => {
 
 /**
  * Ends the caret's line: its paragraph, item or segment, or with `line` only
- * the line of a paragraph. In a list item or a segment without text it ends
- * the list or the strip instead. Above a line's first character it leaves
- * the caret on the new line, which only the caret keeps there.
+ * the line of a paragraph. In a table cell it is always the line. In a list
+ * item or a segment without text it ends the list or the strip instead. Above
+ * a line's first character it leaves the caret on the new line, which only the
+ * caret keeps there.
  */
 export function endLine(tr: Transaction, end: "block" | "line"): Transaction {
-  tr.deleteSelection();
+  clearForText(tr);
   const { $from } = tr.selection;
   if (isLabel($from.parent)) {
     if ($from.parentOffset === 0) caretAt(tr, $from.before());
@@ -71,7 +89,10 @@ export function endLine(tr: Transaction, end: "block" | "line"): Transaction {
   if (line.own && line.from === line.to)
     return convertLines(tr, { kind: "paragraph" });
   const above = pos === line.from && line.from < line.to;
-  if (parent.type === nodes.paragraph && end === "line") {
+  if (
+    parent.type === nodes.words ||
+    (parent.type === nodes.paragraph && end === "line")
+  ) {
     tr.insert(pos, nodes.line_break.create());
     return caretAt(tr, above ? pos : pos + 1);
   }
@@ -88,7 +109,7 @@ const blankLine = /^[ \t]*$/;
 /** Puts text in as typing it would: each character as it is, a line end
  * ending the line, and an empty line ending the paragraph. */
 export function typeText(tr: Transaction, text: string): Transaction {
-  tr.deleteSelection();
+  clearForText(tr);
   const lines = text.split("\n");
   if (lines.length === 1 || tr.selection.$from.parent.type === nodes.code_block)
     return tr.insertText(text);
@@ -112,7 +133,7 @@ export function typeLines(
   tr: Transaction,
   lines: readonly Fragment[],
 ): Transaction {
-  tr.deleteSelection();
+  clearForText(tr);
   for (const [index, line] of lines.entries()) {
     if (line.size === 0) continue;
     const now = caretLine(tr)?.line;
@@ -158,12 +179,14 @@ function deleteCharacter(tr: Transaction, direction: 1 | -1): Transaction {
  * a line's edge, beside a badge or a swatch, and beside a variation selector
  * that is not drawn. Null leaves the key to the browser. Backspace at the
  * start of a list, a code block or a strip takes its first line out of it.
+ * At the edge of a cell's text neither does anything, and from beside a table
+ * the caret goes into its nearest cell.
  */
 export function deleteBeside(
   tr: Transaction,
   direction: 1 | -1,
 ): Transaction | null {
-  if (!tr.selection.empty) return tr.deleteSelection();
+  if (!tr.selection.empty) return deleteSelected(tr);
   const { $from } = tr.selection;
   if (isLabel($from.parent) && $from.parent.content.size === 0)
     return tr.delete($from.before(), $from.after());
@@ -171,15 +194,19 @@ export function deleteBeside(
   if (!place) return null;
   const { blocks, block, line, index } = place;
   if (atLineEdge($from, line, direction)) {
-    if (direction < 0) {
-      const upper =
-        block.lines[index - 1] ?? blocks[line.block - 1]?.lines.at(-1);
-      if (index === 0 && block.node.type !== nodes.paragraph)
-        return convertLines(tr, { kind: "paragraph" });
-      return upper ? joinLines(tr, upper, line) : tr;
-    }
-    const lower = block.lines[index + 1] ?? blocks[line.block + 1]?.lines[0];
-    return lower ? joinLines(tr, line, lower) : tr;
+    const within = block.lines[index + direction];
+    if (line.cell !== null && within?.cell !== line.cell) return tr;
+    if (direction < 0 && !within && block.node.type !== nodes.paragraph)
+      return convertLines(tr, { kind: "paragraph" });
+    const other =
+      within ??
+      blocks[line.block + direction]?.lines.at(direction < 0 ? -1 : 0);
+    if (!other) return tr;
+    if (other.cell !== line.cell)
+      return caretAt(tr, direction < 0 ? other.to : other.from);
+    return direction < 0
+      ? joinLines(tr, other, line)
+      : joinLines(tr, line, other);
   }
   const beside = direction < 0 ? $from.nodeBefore : $from.nodeAfter;
   const hidden =
@@ -189,6 +216,19 @@ export function deleteBeside(
   return hidden || isLabel($from.parent) || isLabel(beside)
     ? deleteCharacter(tr, direction)
     : null;
+}
+
+/** Whether the caret is at an edge that a deletion must not cross as a
+ * browser would: of a cell's text, or of a line beside a table. */
+export function besideCell(tr: Transaction, direction: 1 | -1): boolean {
+  const place = tr.selection.empty ? caretLine(tr) : null;
+  if (!place) return false;
+  const { blocks, block, line, index } = place;
+  if (!atLineEdge(tr.selection.$from, line, direction)) return false;
+  const other =
+    block.lines[index + direction] ??
+    blocks[line.block + direction]?.lines.at(direction < 0 ? -1 : 0);
+  return (other?.cell ?? null) !== line.cell;
 }
 
 /** Moves the caret over a badge's or a swatch's edge, or to one that is a

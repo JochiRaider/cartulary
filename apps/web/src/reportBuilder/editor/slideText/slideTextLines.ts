@@ -1,15 +1,21 @@
-// The lines of an edited text block: a paragraph's lines, a code block's
-// lines, a list's items and a strip's segments. The line forms of Report
-// Composition REQ-RC-109 (a list, a code block, a strip, a paragraph) act on
-// whole lines, so each command takes the lines the selection touches out of
-// their blocks and makes the new block of them, one line for one line: no two
-// lines' text is ever joined.
+// The lines of an edited text block: the lines of a paragraph, of a table's
+// cells and of a code block, a list's items and a strip's segments. The line
+// forms of Report Composition REQ-RC-109 (a list, a code block, a strip, a
+// table, a paragraph) act on whole lines, so each command takes the lines the
+// selection touches out of their blocks and makes the new block of them, one
+// line for one line: no two lines' text is ever joined. A table gives up its
+// form whole.
 
 import type { CodeLanguage, Color } from "@cartulary/slide-kit";
 import { type Node as EditorNode, Fragment } from "prosemirror-model";
-import { TextSelection, type Transaction } from "prosemirror-state";
+import {
+  type Selection,
+  TextSelection,
+  type Transaction,
+} from "prosemirror-state";
 
-import { nodes, slideTextSchema } from "./slideTextDocument";
+import { cellOf, nodes, slideTextSchema } from "./slideTextDocument";
+import { evenWidths } from "./tableWidths";
 
 /** A line's text and its place, as positions in the editor's document. */
 export interface EditorLine {
@@ -19,6 +25,8 @@ export interface EditorLine {
   /** The list item or strip segment that is the line; null in a block whose
    * lines are parts of its text. */
   readonly own: EditorNode | null;
+  /** The place of the table cell the line is in; null outside a table. */
+  readonly cell: number | null;
 }
 
 export interface EditorBlock {
@@ -31,25 +39,38 @@ export function editorBlocks(document: EditorNode): EditorBlock[] {
   const blocks: EditorBlock[] = [];
   document.forEach((node, pos, block) => {
     const lines: EditorLine[] = [];
-    let from = pos + 1;
-    const line = (to: number, own: EditorNode | null = null) =>
-      lines.push({ block, from, to, own });
-    if (node.type === nodes.paragraph) {
-      node.forEach((child, offset) => {
+    const line = (from: number, to: number, own: EditorNode | null = null) =>
+      lines.push({ block, from, to, own, cell: null });
+    /** The lines of a text that line breaks end. */
+    const broken = (text: EditorNode, start: number, cell: number | null) => {
+      let from = start;
+      const end = (to: number) =>
+        lines.push({ block, from, to, own: null, cell });
+      text.forEach((child, offset) => {
         if (child.type !== nodes.line_break) return;
-        line(pos + 1 + offset);
-        from = pos + 1 + offset + 1;
+        end(start + offset);
+        from = start + offset + 1;
       });
-      line(pos + 1 + node.content.size);
-    } else if (node.type === nodes.code_block)
+      end(start + text.content.size);
+    };
+    if (node.type === nodes.paragraph) broken(node, pos + 1, null);
+    else if (node.type === nodes.code_block) {
+      let from = pos + 1;
       for (const text of node.textContent.split("\n")) {
-        line(from + text.length);
+        line(from, from + text.length);
         from += text.length + 1;
       }
+    } else if (node.type === nodes.table)
+      node.forEach((row, rowOffset) => {
+        row.forEach((cell, offset) => {
+          const at = pos + 1 + rowOffset + 1 + offset;
+          if (cell.firstChild) broken(cell.firstChild, at + 2, at);
+        });
+      });
     else
       node.forEach((child, offset) => {
-        from = pos + 1 + offset + 1;
-        line(from + child.content.size, child);
+        const from = pos + 1 + offset + 1;
+        line(from, from + child.content.size, child);
       });
     blocks.push({ node, pos, lines });
   });
@@ -60,12 +81,17 @@ export function editorBlocks(document: EditorNode): EditorBlock[] {
  * nothing of that line. */
 export function touchedLines(
   blocks: readonly EditorBlock[],
-  { from, to }: { readonly from: number; readonly to: number },
+  { ranges }: Selection,
 ): readonly EditorLine[] {
   const touched = blocks
     .flatMap((block) => block.lines)
-    .filter((line) => to >= line.from && from <= line.to);
-  return touched.length > 1 && touched.at(-1)?.from === to
+    .filter((line) =>
+      ranges.some(
+        ({ $from, $to }) => $to.pos >= line.from && $from.pos <= line.to,
+      ),
+    );
+  return touched.length > 1 &&
+    ranges.some(({ $to }) => $to.pos === touched.at(-1)?.from)
     ? touched.slice(0, -1)
     : touched;
 }
@@ -75,7 +101,8 @@ export type LineTarget =
   | { readonly kind: "paragraph" }
   | { readonly kind: "code"; readonly language: CodeLanguage | null }
   | { readonly kind: "list"; readonly ordered: boolean }
-  | { readonly kind: "strip" };
+  | { readonly kind: "strip" }
+  | { readonly kind: "table" };
 
 /** Whether a block holds its lines as text alone. */
 const isFlat = (node: EditorNode) =>
@@ -141,12 +168,15 @@ function rest(
   ];
 }
 
-/** The lines in runs that stood in one block. */
-function byBlock(lines: readonly EditorLine[]): EditorLine[][] {
+/** The lines in runs that stood in one block, or in one cell. */
+export function together(
+  lines: readonly EditorLine[],
+  within: "block" | "cell",
+): EditorLine[][] {
   const groups: EditorLine[][] = [];
   for (const line of lines) {
     const group = groups.at(-1);
-    if (group?.[0]?.block === line.block) group.push(line);
+    if (group?.[0]?.[within] === line[within]) group.push(line);
     else groups.push([line]);
   }
   return groups;
@@ -203,7 +233,20 @@ function make(
         lines,
       },
     ];
-  const groups = byBlock(lines);
+  if (target.kind === "table") {
+    const rows = lines.map((line) =>
+      nodes.row.create(null, [cellOf(inline(line)), cellOf()]),
+    );
+    if (rows.length === 1)
+      rows.push(nodes.row.create(null, [cellOf(), cellOf()]));
+    return [
+      {
+        node: nodes.table.create({ widths: evenWidths(2) }, rows),
+        lines: rows.flatMap((_, index) => [lines[index] ?? null, null]),
+      },
+    ];
+  }
+  const groups = together(lines, "block");
   const isParagraph = (group: readonly EditorLine[]) =>
     blocks[group[0]?.block ?? -1]?.node.type === nodes.paragraph;
   if (target.kind === "code")
@@ -222,8 +265,16 @@ function make(
       ),
     ];
   return groups.flatMap((group) => {
-    if (blocks[group[0]?.block ?? -1]?.node.type !== nodes.code_block)
-      return [paragraphOf(document, group)];
+    const from = blocks[group[0]?.block ?? -1]?.node.type;
+    if (from === nodes.table) {
+      const cells = together(group, "cell").filter((cell) =>
+        cell.some((line) => line.from < line.to),
+      );
+      return (cells.length > 0 ? cells : [group.slice(0, 1)]).map((cell) =>
+        paragraphOf(document, cell),
+      );
+    }
+    if (from !== nodes.code_block) return [paragraphOf(document, group)];
     // An empty line of code separates paragraphs. It becomes an empty
     // paragraph, which stays only while the caret stands in it.
     const parts: EditorLine[][] = [];
@@ -250,13 +301,19 @@ const joined = (left: Made, right: Made): Made => ({
 
 /**
  * Makes `target` of the lines the selection touches; the other lines of
- * their blocks keep their form, and a list joins a list of its kind right
- * before or after it. The selection stays on the characters it was on.
+ * their blocks keep their form, except a table's, and a list joins a list of
+ * its kind right before or after it. The selection stays on the characters it
+ * was on.
  */
 export function convertLines(tr: Transaction, target: LineTarget): Transaction {
   const { doc, selection } = tr;
   const blocks = editorBlocks(doc);
-  const touched = touchedLines(blocks, selection);
+  const reached = touchedLines(blocks, selection);
+  const touched = blocks.flatMap(({ node, lines }) =>
+    node.type === nodes.table && lines.some((line) => reached.includes(line))
+      ? lines
+      : lines.filter((line) => reached.includes(line)),
+  );
   const first = blocks[touched[0]?.block ?? -1];
   const last = blocks[touched.at(-1)?.block ?? -1];
   if (!first || !last) return tr;
@@ -319,11 +376,13 @@ export function convertLines(tr: Transaction, target: LineTarget): Transaction {
       if (old) places.set(old, { line, flat: isFlat(node) });
     });
   });
-  const place = (at: number) => {
-    const known = [...places.keys()];
-    const old =
-      known.find((line) => at >= line.from && at <= line.to) ??
-      (at < (known[0]?.from ?? 0) ? known[0] : known.at(-1));
+  const known = [...places.keys()];
+  /** Where a place of the text is now. One whose line is gone, as an empty
+   * cell's is, goes to the next line, or as an end to the one before. */
+  const place = (at: number, end = false) => {
+    const old = end
+      ? (known.filter((line) => line.from <= at).at(-1) ?? known[0])
+      : (known.find((line) => at <= line.to) ?? known.at(-1));
     const to = old && places.get(old);
     if (!old || !to) return from + 1;
     const inside = Math.min(Math.max(at, old.from), old.to);
@@ -332,12 +391,19 @@ export function convertLines(tr: Transaction, target: LineTarget): Transaction {
       (to.flat ? doc.textBetween(old.from, inside).length : inside - old.from)
     );
   };
+  const { ranges } = selection;
   tr.setSelection(
-    TextSelection.create(
-      tr.doc,
-      place(selection.anchor),
-      place(selection.head),
-    ),
+    selection instanceof TextSelection
+      ? TextSelection.create(
+          tr.doc,
+          place(selection.anchor),
+          place(selection.head),
+        )
+      : TextSelection.create(
+          tr.doc,
+          place(Math.min(...ranges.map(({ $from }) => $from.pos))),
+          place(Math.max(...ranges.map(({ $to }) => $to.pos)), true),
+        ),
   );
   return tr;
 }

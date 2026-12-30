@@ -1,8 +1,12 @@
+import { scrollGridCellIntoView } from "@cartulary/test-utils/grid";
 import {
   reportBuilderBlockTestId,
   reportBuilderTestId,
+  rowCellTestId,
+  timelineScalarEditorTestId,
 } from "@cartulary/ui-contracts";
-import type { Page } from "@playwright/test";
+import { timelineViewSchemaId } from "@cartulary/view-contracts";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { openIncidentFromLanding } from "./pages/incidentDirectory";
 import { createIncident } from "./support/incidents/fixtures";
@@ -21,6 +25,7 @@ import {
   badge,
   bold,
   bullets,
+  cell,
   code,
   type DeckDocument,
   deckSavePath,
@@ -36,13 +41,18 @@ import {
   strip,
   swatch,
   type TextNode,
+  table,
   textBlock,
 } from "./support/reportBuilder/decks";
 import {
   characterPlaces,
   farthestMove,
 } from "./support/reportBuilder/textPlaces";
-import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import {
+  uniqueIncidentKey,
+  uniqueTxn,
+} from "./support/runtime/fixtureIdentity";
+import { createViewRow } from "./support/workbook/query";
 
 const codeBlock = (
   text: string,
@@ -249,6 +259,430 @@ test("an analyst types and pastes marks that stay characters, gives text each fo
   await expectSaved("b_own", [numbers(7, "Contain", "Recover")]);
 });
 
+/** The middle of an element, or a place in it from its left and top edge. */
+async function placeIn(target: Locator, at?: { x: number; y: number }) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("The element is not drawn");
+  return at
+    ? { x: box.x + at.x, y: box.y + at.y }
+    : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+async function dragBetween(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+}
+
+// Report Composition RC-FIX-134 with REQ-RC-109, and the keys and the pointer
+// of Design §13.2.
+test("an analyst makes a table of three lines, moves between its cells, adds and removes rows and columns, sets its headings and widths, copies cells and takes the table away, and each change is one to undo and changes nothing else", async ({
+  testActorPage: page,
+}) => {
+  test.setTimeout(240_000);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { expectSaved } = await openSeededDeck(page, "Tables", [
+    oneRowSlide("s_table", "Table", [
+      {
+        width: 12,
+        blocks: [textBlock("b_table", paragraph("Host", "Account", "Time"))],
+      },
+    ]),
+  ]);
+  const editor = textEditor(page);
+  const cells = editor.locator("td");
+  const selected = editor.locator(".selectedCell");
+  const choose = async (
+    name: string,
+    role: "menuitem" | "menuitemcheckbox",
+  ) => {
+    await textTool(page, "text-table-parts").click();
+    await page.getByRole(role, { name, exact: true }).click();
+    await expect(editor).toBeFocused();
+  };
+  const saved = (content: TextNode) => expectSaved("b_table", [content]);
+  await openText(page, "b_table");
+  await page.keyboard.press("ControlOrMeta+a");
+  const tool = textTool(page, "text-table");
+  await tool.click();
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  await saved(
+    table([
+      ["Host", ""],
+      ["Account", ""],
+      ["Time", ""],
+    ]),
+  );
+
+  // Tab goes from cell to cell, row by row, and Shift+Tab back.
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.type("WS-12");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("j.doe");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("local");
+  const account = cell("j.doe", "local");
+  const host = cell([bold("WS-12")]);
+  await saved(
+    table([
+      ["Host", host],
+      ["Account", account],
+      ["Time", ""],
+    ]),
+  );
+  // Behind the last cell Tab adds a row, which one Undo takes away.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(cells).toHaveCount(6);
+  await page.keyboard.press("Tab");
+  await expect(cells).toHaveCount(8);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(cells).toHaveCount(6);
+
+  // The arrows go on in the next cell in their direction, and out of the
+  // table at its edge.
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.type("1");
+  await expect(cells.nth(2)).toHaveText("1Account");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("ArrowRight");
+  for (const _ of "Account") await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.type("s");
+  await expect(cells.nth(2)).toHaveText("Accounts");
+  await page.keyboard.press("Backspace");
+
+  // A row and a column beside the caret, and away again.
+  await choose("Row below", "menuitem");
+  await choose("Column right", "menuitem");
+  await saved(
+    table([
+      ["Host", "", host],
+      ["Account", "", account],
+      ["", "", ""],
+      ["Time", "", ""],
+    ]),
+  );
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("Tab");
+  await choose("Remove columns", "menuitem");
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await choose("Remove rows", "menuitem");
+  await saved(
+    table([
+      ["Host", host],
+      ["Account", account],
+      ["Time", ""],
+    ]),
+  );
+
+  // Headings, and a width for the caret's column.
+  await page.keyboard.press("ControlOrMeta+Home");
+  await choose("Header row", "menuitemcheckbox");
+  await expect(editor.getByRole("columnheader")).toHaveCount(2);
+  const width = textTool(page, "text-column-width");
+  await expect(width).toHaveValue("50");
+  await width.fill("25");
+  await width.press("Enter");
+  await expect(editor).toBeFocused();
+  await expect(width).toHaveValue("25");
+  const rows = [
+    ["Host", host],
+    ["Account", account],
+    ["Time", ""],
+  ];
+  await saved(table(rows, { header: true, widths: [1, 3] }));
+
+  // The edge between two columns moves width from one to the other: to three
+  // quarters of the table with the pointer, back with Escape while it is
+  // held, and back with one Undo after it was let go.
+  const [edge, all] = [
+    await cells.nth(2).boundingBox(),
+    await editor.locator("table").boundingBox(),
+  ];
+  if (!edge || !all) throw new Error("The table is not drawn");
+  const from = { x: edge.x + edge.width, y: edge.y + edge.height / 2 };
+  const to = { x: all.x + all.width * 0.75, y: from.y };
+  const part = async () => {
+    const box = await cells.nth(0).boundingBox();
+    return (box?.width ?? 0) / all.width;
+  };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await expect.poll(part).toBeCloseTo(0.75, 1);
+  await page.keyboard.press("Escape");
+  await expect.poll(part).toBeCloseTo(0.25, 1);
+  await page.mouse.up();
+  await expect(editor).toBeFocused();
+  await dragBetween(page, from, to);
+  await expect(width).toHaveValue("75");
+  await saved(table(rows, { header: true, widths: [3, 1] }));
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(width).toHaveValue("25");
+
+  // Cells are selected by the pointer and by Shift with an arrow at the edge
+  // of a cell's text. A tool acts on each of them, Delete empties them, and
+  // copied cells fill the table from the caret's cell on.
+  await dragBetween(
+    page,
+    await placeIn(cells.nth(0)),
+    await placeIn(cells.nth(3)),
+  );
+  await expect(selected).toHaveCount(4);
+  for (const cell of await selected.all())
+    await expect(cell).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("ControlOrMeta+c");
+  const last = await placeIn(cells.nth(5));
+  await page.mouse.click(last.x, last.y);
+  await expect(selected).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+v");
+  const grown = (rows: Parameters<typeof table>[0]) =>
+    table(rows, { header: true, widths: [1, 3, 3] });
+  await saved(
+    grown([
+      ["Host", host, ""],
+      ["Account", account, ""],
+      ["Time", "Host", host],
+      ["", "Account", account],
+    ]),
+  );
+  const time = await placeIn(cells.nth(6));
+  await page.mouse.click(time.x, time.y);
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(selected).toHaveCount(2);
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect(selected).toHaveCount(4);
+  await textTool(page, "text-italic").click();
+  await expect(editor.locator("em")).toHaveText(["Time", "Host", "Account"]);
+  await page.keyboard.press("Delete");
+  await expect(cells).toHaveCount(12);
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(editor.locator("em")).toHaveCount(0);
+
+  // Alt+F10 reaches the tools from any cell. The Table tool takes the form
+  // away: a paragraph for each cell that has lines, row by row.
+  await page.keyboard.press("Alt+F10");
+  await expect(textTool(page, "text-bold")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeFocused();
+  await tool.click();
+  await expect(tool).toHaveAttribute("aria-pressed", "false");
+  await leaveText(page);
+  await expectSaved("b_table", [
+    paragraph("Host"),
+    paragraph([bold("WS-12")]),
+    paragraph("Account"),
+    paragraph("j.doe", "local"),
+    paragraph("Time"),
+    paragraph("Host"),
+    paragraph([bold("WS-12")]),
+    paragraph("Account"),
+    paragraph("j.doe", "local"),
+  ]);
+});
+
+// Report Composition RC-FIX-135 with REQ-RC-109, and Core 04 REQ-04-046d:
+// a copy's markup gives the places and the characters of its cells, and
+// nothing in it runs or is requested.
+test("cells copied from the workbook, a spreadsheet and a web page paste as a table of their characters, and one cell, a copy without its cells and one past a table's limit do not", async ({
+  testActorPage: page,
+}) => {
+  test.setTimeout(240_000);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("RB-CELLS"),
+    "Copied cells",
+  );
+  // The workbook puts an apostrophe before such values in what it copies.
+  const [synopsis, source] = ["-enc JABzAD0A", "=EDR"];
+  const synopsisField = "timeline.activity_synopsis_text";
+  const sourceField = "timeline.data_source_text";
+  const { record_id: recordId } = await createViewRow(
+    page,
+    incidentId,
+    timelineViewSchemaId,
+    {
+      client_txn_id: uniqueTxn("copied-cells"),
+      [synopsisField]: synopsis,
+      [sourceField]: source,
+    },
+  );
+  const blocks = {
+    sheet: [paragraph("Seen")],
+    last_cell: [table([["a", "b"]])],
+    code: [codeBlock("whoami", "shell")],
+    characters: [paragraph("Seen")],
+    one: [paragraph("Seen ")],
+    many: [paragraph("Seen")],
+    workbook: [paragraph("Seen")],
+    value: [paragraph("Seen ")],
+    page: [paragraph("Seen")],
+  } satisfies Record<string, TextNode[]>;
+  const names = Object.keys(blocks) as (keyof typeof blocks)[];
+  const deckId = await seedDeck(page, incidentId, {
+    title: "Copied cells",
+    document: {
+      schema_id: deckSchemaId,
+      slides: names.map((id) =>
+        oneRowSlide(`s_${id}`, id, [
+          { width: 12, blocks: [textBlock(id, ...blocks[id])] },
+        ]),
+      ),
+    },
+  });
+  await openIncidentFromLanding(page, incidentId);
+  // The workbook's own copy: of the synopsis, and of it with the data source,
+  // which is the column to its right.
+  const copyWorkbook = async (...keys: string[]) => {
+    await scrollGridCellIntoView({
+      page,
+      surface: timelineViewSchemaId,
+      recordId,
+      cellKey: synopsisField,
+    });
+    const held = page.getByTestId(rowCellTestId(recordId, synopsisField));
+    const place = held.locator("xpath=ancestor::*[@role='gridcell'][1]");
+    await held.click();
+    await expect(
+      page.getByTestId(
+        timelineScalarEditorTestId({
+          recordId,
+          fieldKey: synopsisField,
+          surface: "grid",
+        }),
+      ),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(place).toBeFocused();
+    for (const key of [...keys, "ControlOrMeta+c"])
+      await page.keyboard.press(key);
+    return page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      const read = async (type: string) =>
+        (await item?.getType(type))?.text() ?? "";
+      return [await read("text/plain"), await read("text/html")] as const;
+    });
+  };
+  const value = await copyWorkbook();
+  const workbook = await copyWorkbook("Shift+ArrowRight");
+  expect(value[0]).toBe(`'${synopsis}`);
+  expect(workbook[0]).toBe(`'${synopsis}\t'${source}`);
+
+  await openReportBuilder(page);
+  await openDeck(page, deckId);
+  const editor = textEditor(page);
+  const paste = async (
+    id: keyof typeof blocks,
+    [text, html]: readonly [string, string],
+    keys = "ControlOrMeta+v",
+  ) => {
+    await selectSlide(page, `s_${id}`);
+    await openText(page, id);
+    await copyOutside(page, text, html);
+    await page.keyboard.press(keys);
+  };
+  const expectSaved = (id: keyof typeof blocks, content: TextNode[]) =>
+    expect
+      .poll(
+        async () =>
+          (await readDeck(page, incidentId, deckId)).document.slides
+            .flatMap(slideBlocks)
+            .find((block) => block.block_id === id)?.text?.content,
+        { timeout: 30_000 },
+      )
+      .toEqual(content);
+
+  // Three rows of four, with a line end in a cell and a cell over two
+  // columns, as a spreadsheet writes them.
+  const sheet = [
+    "Host\tAccount\t\tSeen\nWS-12\t**j.doe** local\t-2\t10:04\nWS-14\t\t\t10:09",
+    `<html><head><style>td { color: red }</style></head><body><!--StartFragment-->
+     <table><tr><td><b>Host</b></td><td colspan="2">Account</td><td>Seen</td></tr>
+     <tr><td>WS-12</td><td>**j.doe**<br>local</td><td>-2</td><td>10:04</td></tr>
+     <tr><td>WS-14</td><td></td><td></td><td>10:09</td></tr></table>
+     <!--EndFragment--></body></html>`,
+  ] as const;
+  const cells = [
+    ["Host", "Account", "", "Seen"],
+    ["WS-12", cell("**j.doe**", "local"), "-2", "10:04"],
+    ["WS-14", "", "", "10:09"],
+  ];
+  const even = { widths: [25, 25, 25, 25] };
+  await paste("sheet", sheet);
+  await expectSaved("sheet", [paragraph("Seen"), table(cells, even)]);
+  await leaveText(page);
+  await paste("last_cell", sheet);
+  await expectSaved("last_cell", [
+    table(cells.map((row, index) => [index === 0 ? "a" : "", ...row])),
+  ]);
+  await leaveText(page);
+  await paste("code", sheet);
+  await expectSaved("code", [codeBlock(`whoami${sheet[0]}`, "shell")]);
+  await leaveText(page);
+  await paste("characters", sheet, "ControlOrMeta+Shift+v");
+  const [first = "", ...others] = sheet[0].split("\n");
+  await expectSaved("characters", [paragraph(`Seen${first}`, ...others)]);
+  await leaveText(page);
+
+  await paste("one", ["WS-12", "<table><tr><td>WS-12</td></tr></table>"]);
+  await expectSaved("one", [paragraph("Seen WS-12")]);
+  await leaveText(page);
+  const row = "<tr><td>WS</td><td>x</td></tr>";
+  await paste("many", ["WS\tx", `<table>${row.repeat(41)}</table>`]);
+  await expect(page.getByText("A table holds at most 40 rows.")).toBeVisible();
+  await expect(editor.locator("table")).toHaveCount(0);
+  await leaveText(page);
+  await paste("workbook", workbook);
+  await expectSaved("workbook", [
+    paragraph("Seen"),
+    table([[synopsis, source]]),
+  ]);
+  await leaveText(page);
+  await paste("value", value);
+  await expectSaved("value", [paragraph(`Seen ${synopsis}`)]);
+  await leaveText(page);
+
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(request.url()));
+  const address = "https://cells.invalid/";
+  await page.evaluate(() => {
+    (window as { ran?: boolean }).ran = false;
+  });
+  await paste("page", [
+    "WS-12\tj.doe",
+    `<script>window.ran = true</script>
+     <img src="${address}image.png" onerror="window.ran = true">
+     <table style="background: url(${address}style.png)"
+       ><tr><td>WS-12</td><td>j.doe</td></tr></table>`,
+  ]);
+  await expectSaved("page", [paragraph("Seen"), table([["WS-12", "j.doe"]])]);
+  expect(asked.filter((url) => url.startsWith(address))).toEqual([]);
+  expect(await page.evaluate(() => (window as { ran?: boolean }).ran)).toBe(
+    false,
+  );
+  await leaveText(page);
+  expect(
+    (await readDeck(page, incidentId, deckId)).document.slides
+      .flatMap(slideBlocks)
+      .find((block) => block.block_id === "many")?.text?.content,
+  ).toEqual(blocks.many);
+});
+
 const everyForm: readonly TextNode[] = [
   paragraph(
     [
@@ -287,7 +721,7 @@ const everyForm: readonly TextNode[] = [
 // Design §13.2: starting to edit a text block moves no character that the
 // block draws by more than 1 CSS px, and neither does leaving it.
 // Report Composition REQ-RC-109: a block left unchanged changes no deck.
-test("opening a text block for editing and leaving it moves no character on the slide and saves nothing, in every form and size, dimmed, at another height and in a column drawn smaller to fit", async ({
+test("opening a text block for editing and leaving it moves no character on the slide and saves nothing, in every form and size, dimmed, at another height, in a table and in a column drawn smaller to fit", async ({
   testActorPage: page,
 }) => {
   test.setTimeout(240_000);
@@ -321,6 +755,46 @@ test("opening a text block for editing and leaving it moves no character on the 
       ...textBlock("tall", ...everyForm.slice(1, 3)),
       height: 1,
     }),
+    table: besides(
+      "table",
+      textBlock(
+        "table",
+        "Above it",
+        table(
+          [
+            ["Host", "Account", "What was seen there"],
+            [
+              cell([badge("WS-12", "red")]),
+              cell("j.doe", "local"),
+              cell([bold("Encoded"), plain(" command, then a connection")]),
+            ],
+            ["", cell([swatch("Contained", "blue")]), "x".repeat(64)],
+          ],
+          { header: true, widths: [20, 30, 50] },
+        ),
+        "Below it",
+      ),
+    ),
+    // The largest table, which the kit draws smaller to fit.
+    fitted_table: [
+      {
+        width: 12,
+        blocks: [
+          size(
+            textBlock(
+              "fitted_table",
+              table(
+                Array.from({ length: 40 }, (_, row) =>
+                  Array.from({ length: 12 }, (_, column) => `${row}.${column}`),
+                ),
+                { widths: Array.from({ length: 12 }, () => 8) },
+              ),
+            ),
+            "small",
+          ),
+        ],
+      },
+    ],
     // More than fits at the small size: the kit draws the column smaller.
     fitted: [
       {
@@ -513,6 +987,35 @@ test("text composed with an input method goes where the caret stands in every fo
     empty_item: {
       content: [bullets("one", [])],
       result: [bullets("one", typed)],
+    },
+    cell: {
+      content: [table([["a", "bc"]])],
+      keys: ["ArrowLeft"],
+      result: [table([["a", `b${typed}c`]])],
+    },
+    empty_cell: {
+      content: [table([["a", ""]])],
+      result: [table([["a", typed]])],
+    },
+    cell_badge: {
+      content: [table([[cell([badge("1", "red")]), "b"]])],
+      keys: ["ArrowLeft", "ArrowLeft"],
+      result: [table([[cell([badge("1", "red"), plain(typed)]), "b"]])],
+    },
+    over_cells: {
+      content: [
+        table([
+          ["a", "b"],
+          ["c", "d"],
+        ]),
+      ],
+      keys: ["Shift+ArrowLeft", "Shift+ArrowLeft"],
+      result: [
+        table([
+          ["a", "b"],
+          [typed, ""],
+        ]),
+      ],
     },
     code: {
       content: [codeBlock('echo "a" # c', "shell")],

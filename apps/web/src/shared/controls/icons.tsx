@@ -58,7 +58,9 @@ import {
   SquarePlus,
   SunDim,
   SwatchBook,
+  Table,
   Table2,
+  TableProperties,
   Tag,
   Trash2,
   Type,
@@ -221,6 +223,10 @@ const applicationIconGlyphs = {
   strip: PanelTop,
   /** A sample of a color with its meaning beside it. */
   swatch: SwatchBook,
+  /** A table in slide text. */
+  table: Table,
+  /** What a table is made of: its rows and columns. */
+  table_parts: TableProperties,
   /** Text that is typed. */
   text: Type,
   /** Takes the last change back. */

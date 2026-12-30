@@ -5,6 +5,7 @@
 import type { TextContent, TextNode } from "@cartulary/slide-kit";
 import { history } from "prosemirror-history";
 import { EditorState, TextSelection } from "prosemirror-state";
+import { CellSelection, cellAround } from "prosemirror-tables";
 
 import type { TextCommand, TextForm } from "../textForms";
 import { commandTransaction } from "./slideTextCommands";
@@ -44,6 +45,24 @@ export const strip = (...segments: string[]): TextNode => ({
   segments: segments.map((text) => ({ text, color: "grey" })),
 });
 
+/** A table of rows of cells; a line end in a cell's text ends its line. */
+export const table = (
+  rows: readonly (readonly string[])[],
+  {
+    header = false,
+    widths = (rows[0] ?? []).map(() => 50),
+  }: { header?: boolean; widths?: readonly number[] } = {},
+): TextNode => ({
+  kind: "table",
+  header,
+  widths,
+  rows: rows.map((row) =>
+    row.map((text) => ({
+      lines: text === "" ? [] : text.split("\n").map((line) => [plain(line)]),
+    })),
+  ),
+});
+
 export const stateOf = (content: TextContent) =>
   EditorState.create({
     doc: editorDocument(content),
@@ -70,6 +89,18 @@ export const select = (state: EditorState, anchor: number, head = anchor) =>
 export function editing(content: TextContent, from: string, to = from) {
   const state = stateOf(content);
   return select(state, placeOf(state, from), placeOf(state, to, true));
+}
+
+/** Selects the cells from the one that holds `from` to the one with `to`. */
+export function selectCells(state: EditorState, from: string, to = from) {
+  const cell = (word: string) => {
+    const $cell = cellAround(state.doc.resolve(placeOf(state, word)));
+    if (!$cell) throw new Error(`"${word}" is in no cell`);
+    return $cell;
+  };
+  return state.apply(
+    state.tr.setSelection(new CellSelection(cell(from), cell(to))),
+  );
 }
 
 /** Carries out a command, which must do something. */

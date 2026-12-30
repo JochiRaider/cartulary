@@ -509,7 +509,7 @@ describe("block edits", () => {
       {
         kind: "limit",
         message:
-          "A text block holds at most 2,000 lines, list items and runs of text.",
+          "A text block holds at most 2,000 lines, list items, table cells and runs of text.",
       },
     );
     for (const text of ["a\u0000", "a\rb", "a\ud800"])
@@ -535,6 +535,14 @@ describe("block edits", () => {
         },
       ],
       [{ kind: "strip", segments: [{ text, color: "red" }] }],
+      [
+        {
+          kind: "table",
+          header: false,
+          widths: [1],
+          rows: [[{ lines: [[{ kind: "badge", text, color: "red" }]] }]],
+        },
+      ],
     ];
     for (const each of labels(label))
       expect(setTextContent(sample(), "b_a", each).ok).toBe(true);
@@ -544,6 +552,26 @@ describe("block edits", () => {
         message:
           "A badge, a swatch or a part of a strip holds at most 200 characters.",
       });
+    // A table is refused whole past its rows or its columns.
+    const table = (rows: number, columns: number): TextNode => ({
+      kind: "table",
+      header: false,
+      widths: Array.from({ length: columns }, () => 1),
+      rows: Array.from({ length: rows }, () =>
+        Array.from({ length: columns }, () => ({ lines: [] })),
+      ),
+    });
+    const sized = (rows: number, columns: number) =>
+      setTextContent(sample(), "b_a", [table(1, 1), table(rows, columns)]);
+    expect(sized(40, 12).ok).toBe(true);
+    expect(refused(sized(41, 12))).toEqual({
+      kind: "limit",
+      message: "A table holds at most 40 rows.",
+    });
+    expect(refused(sized(40, 13))).toEqual({
+      kind: "limit",
+      message: "A table holds at most 12 columns.",
+    });
     expect(
       accepted(setTextSize(sample(), "b_a", "large")).slides[0]?.rows[0]
         ?.columns[0]?.blocks[0]?.text?.size,

@@ -23,13 +23,16 @@ func TestCompositionDocumentRules_Unit(t *testing.T) {
 		diagram      = diagramBlock + ".diagram"
 		image        = imageBlock + ".image"
 	)
-	// The text block's nodes and three of its inline items.
+	// The text block's nodes, a table's cell and four of the inline items.
 	const (
 		paragraph = textBlock + ".text.content.0"
 		code      = textBlock + ".text.content.1"
 		numbered  = textBlock + ".text.content.2"
 		bulleted  = textBlock + ".text.content.3"
 		strip     = textBlock + ".text.content.4"
+		table     = textBlock + ".text.content.5"
+		cell      = table + ".rows.1.0"
+		cellBadge = cell + ".lines.0.1"
 		run       = paragraph + ".lines.0.0"
 		swatch    = paragraph + ".lines.1.2"
 		badge     = numbered + ".items.0.content.0"
@@ -129,7 +132,7 @@ func TestCompositionDocumentRules_Unit(t *testing.T) {
 		{"swatch of another color", set(swatch, "color", "green"), CodeSchemaInvalid, fieldOf(swatch, "color")},
 		{"badge of 201 scalar values", set(badge, "text", strings.Repeat("\U0001F4DD", 201)), CodeSchemaInvalid, fieldOf(badge, "text")},
 		{"empty badge", set(badge, "text", ""), CodeSchemaInvalid, fieldOf(badge, "text")},
-		{"another text node kind", set(paragraph, "kind", "table"), CodeSchemaInvalid, fieldOf(paragraph, "kind")},
+		{"another text node kind", set(paragraph, "kind", "quote"), CodeSchemaInvalid, fieldOf(paragraph, "kind")},
 		{"text node of another kind's members", set(paragraph, "kind", "code"), CodeSchemaInvalid, fieldOf(paragraph, "lines")},
 		{"text node without a kind", unset(paragraph, "kind"), CodeSchemaInvalid, fieldOf(paragraph, "kind")},
 		{"text node that is no object", put(textBlock+".text.content", 0, "First step"), CodeSchemaInvalid, fieldOf(paragraph, "")},
@@ -155,6 +158,30 @@ func TestCompositionDocumentRules_Unit(t *testing.T) {
 		{"strip without a segment", set(strip, "segments", []any{}), CodeSchemaInvalid, fieldOf(strip, "segments")},
 		{"empty segment", set(strip+".segments.0", "text", ""), CodeSchemaInvalid, fieldOf(strip+".segments.0", "text")},
 		{"segment of another color", set(strip+".segments.0", "color", "green"), CodeSchemaInvalid, fieldOf(strip+".segments.0", "color")},
+		// A table's rows each hold one cell for each column, and a column's
+		// entry is a whole number from 1 to 100 (Table 7-F1i, RC-FIX-129).
+		{"header that is no boolean", set(table, "header", "yes"), CodeSchemaInvalid, fieldOf(table, "header")},
+		{"table without a column", set(table, "widths", []any{}), CodeSchemaInvalid, fieldOf(table, "widths")},
+		{"widths that is no array", set(table, "widths", number(3)), CodeSchemaInvalid, fieldOf(table, "widths")},
+		{"column width 0", put(table+".widths", 1, number(0)), CodeSchemaInvalid, fieldOf(table, "widths") + "[1]"},
+		{"column width 101", put(table+".widths", 1, number(101)), CodeSchemaInvalid, fieldOf(table, "widths") + "[1]"},
+		{"column width with a fraction", put(table+".widths", 1, json.Number("1.5")), CodeSchemaInvalid, fieldOf(table, "widths") + "[1]"},
+		{"column width as text", put(table+".widths", 1, "30"), CodeSchemaInvalid, fieldOf(table, "widths") + "[1]"},
+		{"table without a row", set(table, "rows", []any{}), CodeSchemaInvalid, fieldOf(table, "rows")},
+		{"row that is no array", put(table+".rows", 1, map[string]any{}), CodeSchemaInvalid, fieldOf(table, "rows") + "[1]"},
+		{"row of fewer cells than columns", func(t *testing.T, document map[string]any) {
+			rows := nodeAt(t, document, table+".rows").([]any)
+			rows[1] = rows[1].([]any)[:2]
+		}, CodeSchemaInvalid, fieldOf(table, "rows") + "[1]"},
+		{"row of more cells than columns", func(t *testing.T, document map[string]any) {
+			rows := nodeAt(t, document, table+".rows").([]any)
+			rows[0] = append(rows[0].([]any), map[string]any{"lines": []any{}})
+		}, CodeSchemaInvalid, fieldOf(table, "rows") + "[0]"},
+		{"cell that is no object", put(table+".rows.1", 0, "WS207"), CodeSchemaInvalid, fieldOf(cell, "")},
+		{"cell lines that is no array", set(cell, "lines", nil), CodeSchemaInvalid, fieldOf(cell, "lines")},
+		{"empty line in a cell", put(cell+".lines", 1, []any{}), CodeSchemaInvalid, fieldOf(cell+".lines.1", "")},
+		{"text node in a cell", put(cell+".lines.0", 0, map[string]any{"kind": "paragraph", "lines": []any{}}), CodeSchemaInvalid, fieldOf(cell+".lines.0.0", "kind")},
+		{"cell badge of another color", set(cellBadge, "color", "green"), CodeSchemaInvalid, fieldOf(cellBadge, "color")},
 		{"another block kind", set(textBlock, "kind", "chart"), CodeSchemaInvalid, fieldOf(textBlock, "kind")},
 		{"another text size", set(textBlock+".text", "size", "huge"), CodeSchemaInvalid, fieldOf(textBlock+".text", "size")},
 		{"share 0", set("slides.0.rows.0", "height", number(0)), CodeSchemaInvalid, fieldOf("slides.0.rows.0", "height")},
@@ -310,6 +337,9 @@ func TestCompositionClosedObjectsNameOmittedMembers_Unit(t *testing.T) {
 		{content + ".2.items.0.content.0", []string{"kind", "text", "color"}, true},
 		{content + ".4", []string{"kind", "segments"}, true},
 		{content + ".4.segments.0", []string{"text", "color"}, false},
+		{content + ".5", []string{"kind", "header", "widths", "rows"}, true},
+		{content + ".5.rows.1.0", []string{"lines"}, false},
+		{content + ".5.rows.1.0.lines.0.1", []string{"kind", "text", "color"}, true},
 		{"", []string{"schema_id", "slides"}, false},
 		{"slides.0", []string{"slide_id", "title", "notes", "rows"}, false},
 		{"slides.0.rows.0", []string{"height", "columns"}, false},

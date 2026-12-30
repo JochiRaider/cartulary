@@ -41,7 +41,11 @@ const testFullDeckJSON = `{
                {"marker": "1.", "content": [{"kind": "badge", "text": "A", "color": "navy"}, {"kind": "plain", "text": "Phishing"}]},
                {"marker": "12.", "content": []}]},
              {"kind": "list", "ordered": false, "items": [{"marker": "", "content": [{"kind": "plain", "text": "- **typed** marks stay characters"}]}]},
-             {"kind": "strip", "segments": [{"text": "2 Nov", "color": "grey"}]}],
+             {"kind": "strip", "segments": [{"text": "2 Nov", "color": "grey"}]},
+             {"kind": "table", "header": true, "widths": [30, 1, 100], "rows": [
+               [{"lines": [[{"kind": "plain", "text": "Host"}]]}, {"lines": []}, {"lines": [[{"kind": "plain", "text": "State"}]]}],
+               [{"lines": [[{"kind": "code", "text": "WS207"}, {"kind": "badge", "text": "KEY", "color": "red"}], [{"kind": "plain", "text": "10.0.4.207"}]]}, {"lines": []},
+                {"lines": [[{"kind": "swatch", "text": "Compromised", "color": "red"}]]}]]}],
              "size": "large"}, "diagram": null, "image": null}]}]},
       {"height": null, "columns": [
         {"width": 12, "blocks": [

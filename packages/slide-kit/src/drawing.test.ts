@@ -27,6 +27,7 @@ import {
   badge,
   bold,
   bullets,
+  cell,
   code,
   codeBlock,
   italic,
@@ -35,6 +36,7 @@ import {
   plain,
   strip,
   swatch,
+  table,
 } from "../test-support/text.ts";
 import { type TokenKind, tokenKinds } from "./code-readers.ts";
 import { codeFill, codeInk, ink, paper, slideText } from "./colors.ts";
@@ -1705,7 +1707,8 @@ describe("slide kit drawing in Chromium", () => {
       "[link](javascript:globalThis.ran=true) https://example.invalid/",
     ];
     // Every kind of text member holds markup: a line, a badge, a list item,
-    // a bold run, a code run, a marker, a code block and a strip segment.
+    // a bold run, a code run, a marker, a code block, a strip segment and a
+    // table's cells.
     const content: TextNode[] = [
       paragraph(...hostile),
       bullets([badge("<b>1</b>", "red"), plain(hostile[1] ?? "")]),
@@ -1718,6 +1721,13 @@ describe("slide kit drawing in Chromium", () => {
       codeBlock("<pre>{{ fenced }}</pre>"),
       strip(["<s>seg</s>", "grey"]),
       paragraph([swatch("<em>key</em>", "blue")]),
+      table(
+        [
+          ["<th>head</th>", cell([badge("<b>2</b>", "red")])],
+          [hostile[1] ?? "", hostile[2] ?? ""],
+        ],
+        { header: true },
+      ),
     ];
     const slide: Slide = {
       slide_id: "s_hostile",
@@ -1853,6 +1863,8 @@ describe("slide kit drawing in Chromium", () => {
         "<pre>{{ fenced }}</pre>",
         "<s>seg</s>",
         "<em>key</em>",
+        "<th>head</th>",
+        "<b>2</b>",
       ])
         expect(drawn.text).toContain(member);
       expect(drawn.text).not.toContain("Speaker notes");
@@ -1876,12 +1888,19 @@ describe("slide kit drawing in Chromium", () => {
           "pre",
           "img",
           "svg",
+          "table",
+          "tbody",
+          "tr",
+          "th",
+          "td",
         ]),
       );
       expect(drawn.elements.filter((name) => name === "style")).toHaveLength(1);
-      // Only the kit's class names and layout styles: no handler, source or
-      // address attribute.
-      expect(new Set(drawn.attributes)).toEqual(new Set(["class", "style"]));
+      // Only the kit's class names, roles and layout styles: no handler,
+      // source or address attribute.
+      expect(new Set(drawn.attributes)).toEqual(
+        new Set(["class", "role", "style"]),
+      );
       expect(drawn.visible).toBeGreaterThan(0);
     } finally {
       await context.close();
@@ -2246,6 +2265,26 @@ describe("slide kit drawing in Chromium", () => {
         held: [strip(["", "grey"])],
         filled: [strip(["x", "grey"])],
       },
+      {
+        name: "a table row with nothing in any cell",
+        held: [
+          table([
+            ["", ""],
+            ["one", ""],
+          ]),
+        ],
+        filled: [
+          table([
+            ["x", ""],
+            ["one", ""],
+          ]),
+        ],
+      },
+      {
+        name: "a table cell whose last line is empty",
+        held: [table([[{ lines: [[plain("one")], []] }, ""]])],
+        filled: [table([[cell("one", "x"), ""]])],
+      },
     ];
     const last = paragraph("what follows");
     try {
@@ -2314,6 +2353,200 @@ describe("slide kit drawing in Chromium", () => {
         expect(held.end, name).toBe(filled.end);
         // The line's room is no character.
         expect(held.text, name).toBe(filled.text?.replace("x", ""));
+      });
+      expect(outside).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 60_000);
+
+  it("draws a table as rows, heading cells and cells, each column its part of the width whatever its cells hold, with nothing drawn outside a cell", async () => {
+    const { page, context, outside, errors } = await openKit();
+    const long = "abcdefghijklmnopqrstuvwxyz012345".repeat(2);
+    const widths = [1, 30, 100];
+    // What each of the nine cells below the headings holds: nothing, two
+    // lines, every kind of run, a badge, a swatch and letters without a space
+    // (RC-FIX-133).
+    const held = table(
+      [
+        ["Time", "Host", "What happened"],
+        ["", cell("WS207", "10.0.4.207"), ""],
+        [
+          long,
+          long,
+          cell([plain("ran "), bold("whoami"), italic(" as "), code("svc_a")]),
+        ],
+        [
+          cell([badge("KEY STEP", "red")]),
+          cell([badge("KEY STEP", "red"), plain("first")]),
+          cell([swatch("Compromised", "red")]),
+        ],
+      ],
+      { header: true, widths },
+    );
+    const emptied = table(
+      Array.from({ length: 4 }, () => ["", "", ""]),
+      { widths },
+    );
+    const sizes = ["small", "normal", "large"] as const;
+    try {
+      const drawn = await page.evaluate(
+        async ({ cases }) => {
+          const { drawSlide } = (globalThis as unknown as KitGlobal).kit.slide;
+          await document.fonts.ready;
+          return cases.map(({ content, size }) => {
+            const host = document.createElement("div");
+            host.style.cssText =
+              "position: absolute; left: 0; top: 0; width: 1280px; height: 720px;";
+            document.body.appendChild(host);
+            const root = host.attachShadow({ mode: "open" });
+            const block = {
+              block_id: "b_table",
+              kind: "text",
+              step: 0,
+              dimmed: false,
+              height: null,
+              sources: [],
+              text: { content, size },
+              diagram: null,
+              image: null,
+            };
+            drawSlide(
+              root,
+              {
+                slide_id: "s_table",
+                title: "Table",
+                notes: "",
+                rows: [
+                  { height: null, columns: [{ width: 12, blocks: [block] }] },
+                ],
+              } as unknown as Slide,
+              0,
+              { diagrams: new Map(), images: new Map() },
+            );
+            const text = root.querySelector(".text");
+            const table = root.querySelector("table");
+            if (!text || !table) throw new Error("no table was drawn");
+            const box = (element: Element) => {
+              const { left, top, right, bottom } =
+                element.getBoundingClientRect();
+              return { left, top, right, bottom };
+            };
+            const rows = [...table.querySelectorAll("tr")].map((row) =>
+              [...row.children].map((cell) => {
+                const range = document.createRange();
+                range.selectNodeContents(cell);
+                const style = getComputedStyle(cell);
+                return {
+                  tag: cell.localName,
+                  role: cell.getAttribute("role"),
+                  box: box(cell),
+                  text: cell.textContent,
+                  weight: style.fontWeight,
+                  fill: style.backgroundColor,
+                  clips:
+                    style.overflowX === "clip" && style.overflowY === "clip",
+                  // How far anything in the cell reaches past its edges.
+                  past: Math.max(
+                    0,
+                    ...[...range.getClientRects()].flatMap((rect) => {
+                      const edge = cell.getBoundingClientRect();
+                      return [
+                        edge.left - rect.left,
+                        edge.top - rect.top,
+                        rect.right - edge.right,
+                        rect.bottom - edge.bottom,
+                      ];
+                    }),
+                  ),
+                };
+              }),
+            );
+            const drawing = {
+              text: box(text),
+              table: box(table),
+              roles: [table, ...table.querySelectorAll("tbody, tr")].map(
+                (element) => element.getAttribute("role"),
+              ),
+              rows,
+            };
+            host.remove();
+            return drawing;
+          });
+        },
+        {
+          cases: sizes.flatMap((size) => [
+            { content: [held], size },
+            { content: [emptied], size },
+          ]),
+        },
+      );
+      expect(drawn).toHaveLength(2 * sizes.length);
+      sizes.forEach((size, index) => {
+        const filled = drawn[2 * index];
+        const empty = drawn[2 * index + 1];
+        if (!filled || !empty) return;
+        // The whole width of the block, and each column its entry's part of
+        // it, to the kit's one-pixel lines.
+        expect(filled.table.left, size).toBeCloseTo(filled.text.left, 1);
+        expect(filled.table.right, size).toBeCloseTo(filled.text.right, 1);
+        const whole = filled.table.right - filled.table.left - 1;
+        for (const row of filled.rows)
+          row.forEach(({ box }, column) => {
+            const part = (whole * (widths[column] ?? 0)) / 131;
+            expect(Math.abs(box.right - box.left - part), size).toBeLessThan(
+              0.1,
+            );
+          });
+        // Nothing a cell holds moves a column.
+        expect(
+          filled.rows.map((row) => row.map(({ box }) => [box.left, box.right])),
+          size,
+        ).toEqual(
+          empty.rows.map((row) => row.map(({ box }) => [box.left, box.right])),
+        );
+        // Each row is one line of cells of one height, below the last.
+        filled.rows.forEach((row, at) => {
+          const above = filled.rows[at - 1]?.[0];
+          for (const { box } of row) {
+            expect(box.top, size).toBe(row[0]?.box.top);
+            expect(box.bottom, size).toBe(row[0]?.box.bottom);
+            expect(box.bottom - box.top, size).toBeGreaterThan(10);
+            if (above) expect(box.top, size).toBeCloseTo(above.box.bottom, 3);
+          }
+        });
+        // A cell with room for its text holds all of it; one too narrow cuts
+        // what reaches past its edge.
+        for (const row of filled.rows)
+          row.forEach((cell, column) => {
+            expect(cell.clips, size).toBe(true);
+            if (column === 2) expect(cell.past, cell.text).toBeLessThan(0.1);
+          });
+        expect(filled.rows[2]?.[1]?.past, size).toBeLessThan(0.1);
+        expect(filled.rows.map((row) => row.map(({ text }) => text))).toEqual([
+          ["Time", "Host", "What happened"],
+          ["", "WS20710.0.4.207", ""],
+          [long, long, "ran whoami as svc_a"],
+          ["KEY STEP", "KEY STEPfirst", "Compromised"],
+        ]);
+        // The first row's cells are headings, told apart by their weight as
+        // well as their fill, and each part says what it is.
+        expect(filled.roles).toEqual([
+          "table",
+          "rowgroup",
+          ...Array.from({ length: 4 }, () => "row"),
+        ]);
+        filled.rows.forEach((row, at) => {
+          for (const { tag, role, weight } of row)
+            expect([tag, role, weight], size).toEqual(
+              at === 0 ? ["th", "columnheader", "700"] : ["td", "cell", "400"],
+            );
+        });
+        expect(filled.rows[0]?.[0]?.fill).not.toBe(filled.rows[1]?.[0]?.fill);
+        // Without a header row every cell is an ordinary one.
+        for (const { tag, role, weight } of empty.rows.flat())
+          expect([tag, role, weight], size).toEqual(["td", "cell", "400"]);
       });
       expect(outside).toEqual([]);
       expect(errors).toEqual([]);

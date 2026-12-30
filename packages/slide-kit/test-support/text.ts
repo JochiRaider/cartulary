@@ -1,11 +1,12 @@
 // Text block content for tests, built as the tree a deck stores (Report
-// Composition Tables 7-F1a to 7-F1h). Nothing here reads a mark out of
+// Composition Tables 7-F1a to 7-F1j). Nothing here reads a mark out of
 // text: a string is a line or an item of plain characters.
 
 import type {
   CodeLanguage,
   Color,
   InlineItem,
+  TableCell,
   TextNode,
 } from "../src/document.ts";
 
@@ -59,6 +60,28 @@ export const codeBlock = (
   text: string,
   language: CodeLanguage | null = null,
 ): TextNode => ({ kind: "code", text, language });
+
+/** A table cell of the given lines; "" is an empty cell. */
+export const cell = (...lines: readonly Line[]): TableCell => ({
+  lines: lines.map(items).filter((line) => line.length > 0),
+});
+
+/** A table of the given rows, its columns as wide as each other unless
+ * `widths` says otherwise. A string is a cell of one line. */
+export const table = (
+  rows: readonly (readonly (string | TableCell)[])[],
+  {
+    header = false,
+    widths = (rows[0] ?? []).map(() => 1),
+  }: { header?: boolean; widths?: readonly number[] } = {},
+): TextNode => ({
+  kind: "table",
+  header,
+  widths,
+  rows: rows.map((row) =>
+    row.map((held) => (typeof held === "string" ? cell(held) : held)),
+  ),
+});
 
 export const strip = (
   ...segments: readonly (readonly [text: string, color: Color])[]

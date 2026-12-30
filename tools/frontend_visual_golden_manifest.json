@@ -863,8 +863,12 @@
       "sha256": "d09f0de0942cc5e5f7a0f552425be2021dad2f24110c28843c4fb537390936c9"
     },
     {
+      "path": "apps/web/e2e/visual-goldens/report-builder-table-edit-linux.png",
+      "sha256": "f5be11ffe1209a9b4f3755591e3629e96099cb884e0b99f93ce7dc6e82b01f4c"
+    },
+    {
       "path": "apps/web/e2e/visual-goldens/report-builder-text-edit-linux.png",
-      "sha256": "dc3ac616893681d1f14b2098dd1e5f2cdf9dc8a0159c563c1108725410b7e662"
+      "sha256": "f102f723e2bf6818d685826a614f0080f6d0b6d9f09eec2c09ca13cb5e626df7"
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-grid-active-edit-cell-linux.png",

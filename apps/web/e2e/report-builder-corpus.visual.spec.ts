@@ -13,6 +13,7 @@ import {
   openText,
   selectSlide,
   slideOnCanvas,
+  textEditor,
   textTool,
 } from "./support/reportBuilder/builder";
 import { codeDeck, codeSlides } from "./support/reportBuilder/codeDeck";
@@ -25,6 +26,7 @@ import {
   badge,
   bold,
   bullets,
+  cell,
   code,
   deckSchemaId,
   numbers,
@@ -34,6 +36,7 @@ import {
   seedDeck,
   strip,
   swatch,
+  table as tableNode,
   textBlock,
 } from "./support/reportBuilder/decks";
 import { copyAndDim } from "./support/reportBuilder/dimCopy";
@@ -246,4 +249,65 @@ test("Capture text with its tools while it is edited on the canvas", async ({
   await expect(textTool(page, "text-color")).toBeVisible();
   await expect(textTool(page, "text-start")).toHaveValue("3");
   await assertViewportVisualRegression(page, "report-builder-text-edit");
+});
+
+// A table on the slide while it is edited: headings, a badge, a swatch, a
+// cell of two lines and an empty one, two whole cells selected, and the tools
+// a table has.
+test("Capture a table with two selected cells and its tools while it is edited on the canvas", async ({
+  page,
+  corpus,
+}) => {
+  const { incidentId } = await seedIncident(page, corpus, "story", {});
+  const deck = await seedDeck(page, incidentId, {
+    title: "Hosts",
+    document: {
+      schema_id: deckSchemaId,
+      slides: [
+        oneRowSlide("s_hosts", "Three hosts were reached", [
+          {
+            width: 9,
+            blocks: [
+              textBlock(
+                "b_hosts",
+                tableNode(
+                  [
+                    ["Host", "State", "What was seen"],
+                    [
+                      "WS-12",
+                      cell([badge("Compromised", "red")]),
+                      cell([
+                        plain("An encoded command: "),
+                        code("powershell -enc"),
+                      ]),
+                    ],
+                    [
+                      "SRV-DC-01",
+                      cell([swatch("Contained", "blue")]),
+                      cell("Two sign-ins from WS-12", "No new service"),
+                    ],
+                    ["WS-14", "", ""],
+                  ],
+                  { header: true, widths: [20, 25, 55] },
+                ),
+              ),
+            ],
+          },
+          { width: 3, blocks: [textBlock("b_owner", "Owner: endpoint team")] },
+        ]),
+      ],
+    },
+  });
+  await enterBuilder(page, incidentId, deck);
+  await ready(page);
+  await openText(page, "b_hosts");
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect(textEditor(page).locator(".selectedCell")).toHaveCount(2);
+  await expect(textTool(page, "text-table")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // The field shows the column that the selection ends in.
+  await expect(textTool(page, "text-column-width")).toHaveValue("25");
+  await assertViewportVisualRegression(page, "report-builder-table-edit");
 });

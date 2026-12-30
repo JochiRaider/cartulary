@@ -139,6 +139,11 @@ asynchronous scalar completion does not move a newer selection. Native event
 identity deduplicates delivery, while separate gestures remain distinct actions.
 The authored JSON corpus under `contracts/tabularingest` is shared with Go tests.
 
+The report builder reads copied cells by a rule of its own and takes three
+things from here, through the `./clipboard` entry: the size limits, whether a
+table is the workbook's copy, and the value behind an added apostrophe. The
+entry holds this module alone, so the builder's chunk carries no grid.
+
 ## Contiguous cell interaction
 
 `GridCellRange` remains the only completed selection. `gridInteractionController`

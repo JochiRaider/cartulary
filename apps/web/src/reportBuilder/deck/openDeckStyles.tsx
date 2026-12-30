@@ -76,7 +76,7 @@ ${root} .rb-ribbon-message {
   overflow-wrap: anywhere;
 }
 
-${root} .rb-text-start {
+${root} .rb-text-number {
   inline-size: 72px;
 }
 
@@ -141,8 +141,9 @@ ${root} .rb-menu-item:focus-visible {
   outline-offset: -2px;
 }
 
-/* A choice among several shows a check mark on the current one. */
-${root} .rb-menu-item[role="menuitemradio"]::before {
+/* A choice among several shows a check mark on the current one, and an item
+   that turns something on and off shows one while it is on. */
+${root} .rb-menu-item[aria-checked]::before {
   content: "";
   flex: none;
   inline-size: 1.25rem;

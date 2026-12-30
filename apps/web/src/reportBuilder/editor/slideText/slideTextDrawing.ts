@@ -5,20 +5,23 @@
 // colored in its language, a variation selector is not drawn, and a line with
 // nothing drawn in it keeps a line's room. With these the edited block looks
 // as the slide draws it, so starting and leaving the edit moves nothing
-// (Design §13.2).
+// (Design §13.2). The outline of selected cells is the editor's own.
 
 import {
   type CodeLanguage,
   drawnText,
   readCode,
   scalarCount,
+  tableRoles,
 } from "@cartulary/slide-kit";
 import type { Node as EditorNode } from "prosemirror-model";
-import { Plugin } from "prosemirror-state";
+import { type EditorState, Plugin } from "prosemirror-state";
+import { CellSelection } from "prosemirror-tables";
 import { Decoration, DecorationSet } from "prosemirror-view";
 
+import { cssToken } from "../../builderStyles";
 import { isLabel, nodes } from "./slideTextDocument";
-import { editorBlocks } from "./slideTextLines";
+import { editorBlocks, together } from "./slideTextLines";
 
 const selectors = /\p{Variation_Selector}+/gu;
 
@@ -65,6 +68,13 @@ function drawingOf(document: EditorNode): DecorationSet {
       if (node.firstChild?.type === nodes.badge) named(node, pos, "hanging");
     } else if (node.type === nodes.code_block && node.attrs.language)
       decorations.push(...codeTokens(node, pos));
+    else if (node.type === nodes.table && node.attrs.header)
+      node.firstChild?.forEach((cell, offset) => {
+        const at = pos + 2 + offset;
+        decorations.push(
+          Decoration.node(at, at + cell.nodeSize, { role: tableRoles.heading }),
+        );
+      });
     for (const match of node.text?.matchAll(selectors) ?? [])
       decorations.push(
         Decoration.inline(
@@ -81,7 +91,9 @@ function drawingOf(document: EditorNode): DecorationSet {
       ? lines.slice(-1)
       : node.type === nodes.code_block
         ? []
-        : lines) {
+        : node.type === nodes.table
+          ? together(lines, "cell").flatMap((cell) => cell.slice(-1))
+          : lines) {
       let drawn = line.from === line.to;
       document.nodesBetween(line.from, line.to, (inner) => {
         if (isLabel(inner) || (inner.isText && drawnText(inner.text ?? "")))
@@ -99,6 +111,20 @@ function drawingOf(document: EditorNode): DecorationSet {
   return DecorationSet.create(document, decorations);
 }
 
+/** The cells in a selection of whole tables. The tables library marks the
+ * selected cells of one table the same way. */
+function selectedCells({ doc, selection }: EditorState): Decoration[] {
+  if (selection.empty || selection instanceof CellSelection) return [];
+  const cells: Decoration[] = [];
+  for (const { $from, $to } of selection.ranges)
+    doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+      const end = pos + node.nodeSize;
+      if (node.type === nodes.cell && pos >= $from.pos && end <= $to.pos)
+        cells.push(Decoration.node(pos, end, { class: "selectedCell" }));
+    });
+  return cells;
+}
+
 export const slideTextDrawing: Plugin<DecorationSet> = new Plugin({
   state: {
     init: (_, state) => drawingOf(state.doc),
@@ -106,7 +132,8 @@ export const slideTextDrawing: Plugin<DecorationSet> = new Plugin({
       transaction.docChanged ? drawingOf(transaction.doc) : drawing,
   },
   props: {
-    decorations: (state) => slideTextDrawing.getState(state),
+    decorations: (state) =>
+      slideTextDrawing.getState(state)?.add(state.doc, selectedCells(state)),
   },
 });
 
@@ -126,4 +153,12 @@ export const slideTextEditorStyle = `
 .undrawn { display: none; }
 .item.hanging > .marker { display: none; }
 .list .item.hanging > .content > .badge.lead { position: absolute; left: 0; top: 0.1em; }
+/* As the canvas's ring, with a dark line along it that shows on white paper. */
+.selectedCell { outline: ${cssToken("--ct-component-focus-ring-border")}; outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px ${cssToken("--ct-colors-canvas")}; }
+/* Cells are selected whole, so nothing in them is shown as selected text. */
+.ProseMirror-hideselection { caret-color: transparent; }
+.ProseMirror-hideselection *::selection { background: transparent; }
+.slide.edge .block.text { cursor: col-resize; }
+.table.dragged tr { grid-template-columns: var(--dragged-columns); }
 `;

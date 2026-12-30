@@ -8710,10 +8710,22 @@
       "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
     },
     {
-      "fingerprint": "eecadbc4c1f1c965f799330860168353f6df82de0f4fb68033b006bd25979205",
+      "fingerprint": "0a7cd8a7b366c83e9b81ca4128eff6adb3c438eaaf15cc2e7468bbe3da75775d",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Report builder text form (plan unit AL-5; Report Composition §7, Tables 7-F1a to 7-F1h): the nodes and inline items of a text block's content, each a closed object named by its kind."
+      "rationale": "Report builder text form and tables (plan units AL-5 and AL-9; Report Composition §7, Table 7-F1): the text nodes of a text block's content, each a closed object named by its kind, the table among them."
+    },
+    {
+      "fingerprint": "1c0975361098e9d8381ba2093c15a2edd8bd2161c7be88b9df361a9f27cfd06d",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder tables (plan unit AL-9; Report Composition §7, Table 7-F1i): a table in slide text, with whether its first row holds headings, a width for each of at most 12 columns, and at most 40 rows of cells."
+    },
+    {
+      "fingerprint": "57a39ee38b820a96326aababe44d2f61c00b7ee430b2f1ef5647a73f57b1164f",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report builder tables (plan unit AL-9; Report Composition §7, Table 7-F1j): a cell of a table in slide text, with the lines of its text or none."
     },
     {
       "fingerprint": "d9a0c6158627680b50a19c1f23bedf7855e0051b8c3385a156bac410a679b4b4",

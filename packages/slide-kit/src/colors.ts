@@ -28,6 +28,9 @@ export const codeInk: Readonly<Record<TokenKind, string>> = {
   variable: "#6d28d9",
   command: "#0e6070",
 };
+// The lines between a table's cells (REQ-RC-100b): a contrast of at least
+// 3:1 on the paper and on the grey tint the headings stand on, as a mark has.
+export const tableLine = "#7f7f89";
 export const tint: Readonly<Record<Color, string>> = {
   red: "#ffd9d4",
   blue: "#d7e8ff",

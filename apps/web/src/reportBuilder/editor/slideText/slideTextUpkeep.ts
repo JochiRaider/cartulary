@@ -3,13 +3,15 @@
 //
 // - Outside a code block a line end ends the line, also one that came with
 //   the text of a code block joined to another line.
-// - What holds no character and no deck stores (a paragraph, a line of one, a
-//   badge, a swatch or a strip segment) stays only while the caret stands in
-//   it.
+// - What holds no character and no deck stores (a paragraph, a line of one or
+//   of a table cell, a badge, a swatch or a strip segment) stays only while
+//   the caret stands in it.
 // - A list whose items were added, removed or moved is numbered again, by
 //   one from its start. Any other list keeps its markers as they are.
 // - A caret never stands between a character and a variation selector that
 //   belongs to it and is not drawn, and no selection starts or ends there.
+// - A selection that leaves a table cell takes whole cells or whole tables
+//   (slideTextSelection).
 //
 // Undo and content that came from the deck are left as they are: they bring
 // back or carry markers that are already right.
@@ -25,7 +27,8 @@ import {
 
 import { startDigits } from "../textForms";
 import { freshKey, isLabel, nodes } from "./slideTextDocument";
-import { editorBlocks } from "./slideTextLines";
+import { editorBlocks, together } from "./slideTextLines";
+import { selectionBetween, WithTables } from "./slideTextSelection";
 import { caretAt, endLine } from "./slideTextTyping";
 
 /** Set on a transaction that the upkeep must not add to. */
@@ -69,22 +72,33 @@ function dropEmpty(tr: Transaction): boolean {
   const cuts: (readonly [number, number])[] = [];
   const blocks = editorBlocks(tr.doc);
   for (const { node, pos, lines } of blocks) {
-    if (node.type !== nodes.paragraph && node.type !== nodes.strip) continue;
-    const kept = lines.findIndex(
-      (line) => line.from < line.to || !away(line.from, line.to),
-    );
-    if (kept < 0) {
-      if (blocks.length > 1) cuts.push([pos, pos + node.nodeSize]);
-      continue;
+    const texts =
+      node.type === nodes.table
+        ? together(lines, "cell")
+        : node.type === nodes.paragraph || node.type === nodes.strip
+          ? [lines]
+          : [];
+    for (const text of texts) {
+      const kept = text.findIndex(
+        (line) => line.from < line.to || !away(line.from, line.to),
+      );
+      if (kept < 0) {
+        const [first, second] = text;
+        // A cell stays, without a line.
+        if (first && first.cell !== null) {
+          if (second) cuts.push([first.from, text.at(-1)?.to ?? first.to]);
+        } else if (blocks.length > 1) cuts.push([pos, pos + node.nodeSize]);
+        continue;
+      }
+      text.forEach((line, index) => {
+        if (line.from < line.to || !away(line.from, line.to)) return;
+        // A segment goes whole; a line of a paragraph or a cell goes with the
+        // break that sets it apart from the lines kept.
+        if (line.own) cuts.push([line.from - 1, line.to + 1]);
+        else if (index < kept) cuts.push([line.to, line.to + 1]);
+        else cuts.push([line.from - 1, line.from]);
+      });
     }
-    lines.forEach((line, index) => {
-      if (line.from < line.to || !away(line.from, line.to)) return;
-      // A segment goes whole; a paragraph's line goes with the break that
-      // sets it apart from the lines kept.
-      if (line.own) cuts.push([line.from - 1, line.to + 1]);
-      else if (index < kept) cuts.push([line.to, line.to + 1]);
-      else cuts.push([line.from - 1, line.from]);
-    });
   }
   tr.doc.descendants((node, pos) => {
     if (isLabel(node) && node.content.size === 0 && away(pos + 1, pos + 1))
@@ -161,14 +175,26 @@ function number(before: EditorNode, tr: Transaction) {
  * to behind it. */
 function passSelectors(tr: Transaction) {
   const { selection, doc } = tr;
-  if (!(selection instanceof TextSelection)) return;
+  if (!(selection instanceof TextSelection || selection instanceof WithTables))
+    return;
   const behind = (at: number) => {
     const after = doc.resolve(at).nodeAfter?.text ?? "";
     return at + (/^\p{Variation_Selector}+/u.exec(after)?.[0].length ?? 0);
   };
   const { anchor, head } = selection;
   if (behind(anchor) !== anchor || behind(head) !== head)
-    tr.setSelection(TextSelection.create(doc, behind(anchor), behind(head)));
+    tr.setSelection(
+      selectionBetween(doc.resolve(behind(anchor)), doc.resolve(behind(head))),
+    );
+}
+
+/** Selects whole cells or tables where a command or a key left text of two
+ * cells selected. */
+function takeCells(tr: Transaction) {
+  const { selection } = tr;
+  if (!(selection instanceof TextSelection) || selection.empty) return;
+  const whole = selectionBetween(selection.$anchor, selection.$head);
+  if (!whole.eq(selection)) tr.setSelection(whole);
 }
 
 export const slideTextUpkeep = new Plugin({
@@ -183,6 +209,7 @@ export const slideTextUpkeep = new Plugin({
     if (tr.docChanged || transactions.some((one) => one.docChanged))
       number(before.doc, tr);
     passSelectors(tr);
+    takeCells(tr);
     return tr.docChanged || tr.selectionSet ? tr : null;
   },
 });

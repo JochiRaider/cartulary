@@ -4344,6 +4344,20 @@
         "expected_count": 1
       }
     ],
+    "report-builder-table-edit": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
+    ],
     "report-builder-replaced-file": [
       {
         "id": "account-actor",
@@ -5487,6 +5501,10 @@
     "report-builder-text-edit": {
       "capture_id": "visual.capture.14ad41e96df208ed9a0a",
       "golden_path": "apps/web/e2e/visual-goldens/report-builder-text-edit-linux.png"
+    },
+    "report-builder-table-edit": {
+      "capture_id": "visual.capture.5a60c2983245a681eefd",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-table-edit-linux.png"
     },
     "report-builder-replaced-file": {
       "capture_id": "visual.capture.5fec6c67c0346642ac66",

@@ -7,13 +7,15 @@ import {
 } from "@cartulary/slide-kit";
 import { redo, undo } from "prosemirror-history";
 import type { EditorState, Transaction } from "prosemirror-state";
+import { CellSelection, cellAround, inSameTable } from "prosemirror-tables";
 import { describe, expect, it } from "vitest";
 
 import type { TextCommand } from "../textForms";
 import { copyText, pasteText, slideTextType } from "./slideTextClipboard";
 import { commandTransaction } from "./slideTextCommands";
 import { editorBlocks } from "./slideTextLines";
-import { WholeText } from "./slideTextSelection";
+import { selectionBetween, WholeText } from "./slideTextSelection";
+import { toCell } from "./slideTextTables";
 import {
   bullets,
   code,
@@ -27,6 +29,7 @@ import {
   stateOf,
   stored,
   strip,
+  table,
 } from "./slideTextTestSupport";
 import {
   crossLabelEdge,
@@ -445,6 +448,7 @@ describe("any sequence of edits", () => {
           "numbers",
           "code_block",
           "strip",
+          "table",
           "badge",
           "swatch",
         ] as const
@@ -453,14 +457,40 @@ describe("any sequence of edits", () => {
       { kind: "language", language: "shell" },
       { kind: "start", start: 40 },
     ];
+    // These change what a table holds, and not the text of the lines left.
+    const cellCommands: TextCommand[] = [
+      { kind: "row_above" },
+      { kind: "row_below" },
+      { kind: "column_left" },
+      { kind: "column_right" },
+      { kind: "remove_rows" },
+      { kind: "remove_columns" },
+      { kind: "header_row" },
+      { kind: "column_width", percent: 35 },
+    ];
+    const holdsTable = (state: EditorState) =>
+      state.doc.children.some((node) => node.type.name === "table");
+    let tables = 0;
+    let cellSelections = 0;
     const texts = ["a", " b", "c\nd", "e\n\nf ", "⚠️", "**", "\t"];
     for (let seed = 1; seed <= 150; seed += 1) {
       const random = sequence(seed);
       const pick = <Value>(values: readonly Value[]) =>
         values[Math.floor(random() * values.length)] as Value;
-      let state = stateOf([]);
+      // Every other sequence starts on a table.
+      let state = stateOf(
+        seed % 2 === 0
+          ? [
+              table([
+                ["a", "b"],
+                ["", "c"],
+              ]),
+            ]
+          : [],
+      );
       let copied = clipboard({ "text/plain": "copied" });
       let copiedText = "copied";
+      let copiedTable = false;
       for (let step = 0; step < 40; step += 1) {
         const lines = editorBlocks(state.doc).flatMap((block) => block.lines);
         const place = () => {
@@ -479,10 +509,28 @@ describe("any sequence of edits", () => {
           if (
             [at, to].every((pos) => state.doc.resolve(pos).parent.inlineContent)
           )
-            state =
-              random() < 0.1
-                ? state.apply(state.tr.setSelection(new WholeText(state.doc)))
-                : select(state, at, to);
+            state = state.apply(
+              state.tr.setSelection(
+                random() < 0.1
+                  ? new WholeText(state.doc)
+                  : selectionBetween(
+                      state.doc.resolve(at),
+                      state.doc.resolve(to),
+                    ),
+              ),
+            );
+          const cell = cellAround(state.selection.$from);
+          if (cell && random() < 0.4) {
+            const others: (typeof cell)[] = [];
+            state.doc.descendants((node, pos) => {
+              const other = state.doc.resolve(pos);
+              if (node.type.name === "cell" && inSameTable(cell, other))
+                others.push(other);
+            });
+            state = state.apply(
+              state.tr.setSelection(new CellSelection(cell, pick(others))),
+            );
+          }
         } else if (action < 0.45) transaction = typeText(state.tr, pick(texts));
         else if (action < 0.55)
           transaction = endLine(state.tr, pick(["block", "line"] as const));
@@ -498,15 +546,19 @@ describe("any sequence of edits", () => {
           copyText(state, copied);
           const { from, to } = state.selection;
           copiedText = charactersOf(state, from, to);
+          copiedTable = holdsTable(state);
         } else if (action < 0.79) {
           transaction = pasteText(state, copied);
           const { from, to } = state.selection;
-          if (transaction)
+          // Cells pasted on cells take the place of their text.
+          if (transaction && !copiedTable && !holdsTable(state))
             pasted = `${charactersOf(state, 0, from)}${copiedText}${charactersOf(state, to)}`;
-        } else {
+        } else if (action < 0.9) {
           command = pick(commands);
           transaction = commandTransaction(state, command);
-        }
+        } else if (action < 0.96)
+          transaction = commandTransaction(state, pick(cellCommands));
+        else transaction = toCell(state.tr, pick([1, -1] as const));
         if (transaction) state = state.apply(transaction);
         const where = `seed ${seed}, step ${step}`;
         state.doc.check();
@@ -515,7 +567,17 @@ describe("any sequence of edits", () => {
           if ("key" in node.attrs) keys.push(node.attrs.key);
         });
         expect(new Set(keys).size, where).toBe(keys.length);
-        expect(problemOf(stored(state)), where).toBeNull();
+        if (holdsTable(state)) tables += 1;
+        if (state.selection instanceof CellSelection) cellSelections += 1;
+        // The deck refuses the change that would make a table too large, and
+        // the editor keeps the text it had.
+        const problem = problemOf(stored(state));
+        if (/\.(widths|rows)$/.test(problem?.field ?? "")) {
+          expect(problem?.limit, where).not.toBeNull();
+          state = made;
+          continue;
+        }
+        expect(problem, where).toBeNull();
         if (command) expect(lineTexts(state), where).toEqual(lineTexts(made));
         // Into code, a badge or a strip a copied list takes its markers.
         if (pasted !== null && !/[0-9]/.test(charactersOf(state, 0)))
@@ -524,6 +586,8 @@ describe("any sequence of edits", () => {
           );
       }
     }
+    expect(tables).toBeGreaterThan(1500);
+    expect(cellSelections).toBeGreaterThan(200);
   });
 
   it("keeps the form a tool gave through Undo and Redo", () => {

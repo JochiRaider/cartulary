@@ -127,6 +127,7 @@ it again takes the form away:
 | **Bulleted list**, **Numbered list** | Makes the selected lines items of a list. |
 | **Code block** | Draws the selected lines as code (see [Code in a text block](#code-in-a-text-block)). |
 | **Strip** | Makes each selected line a segment of one coloured band. |
+| **Table** | Makes a table with a row for each selected line (see [Tables in a text block](#tables-in-a-text-block)). |
 | **Badge** | Puts the selected characters on a coloured label, such as a number that points at a place in a diagram. |
 | **Swatch** | Puts a small sample of a colour before the selected characters, as in a key. |
 
@@ -140,11 +141,14 @@ it again takes the form away:
   is in a numbered list: type a number and press Enter, for example to go on
   from the slide before.
 - **Pasted text** arrives as plain characters, whatever it looked like in the
-  program it came from. Text you copy inside the builder keeps its forms.
+  program it came from. Text you copy inside the builder keeps its forms, and
+  copied cells become a table (see
+  [Pasting cells](#pasting-cells-from-the-workbook-or-a-spreadsheet)).
 - **Undo** (Ctrl+Z) and **Redo** act on the text while you edit it, one step
   for each use of a tool. After the edit they act on the deck.
 - **From the keyboard,** Shift+Tab goes from the text to the tools, and Escape
-  goes back. Tab leaves the text for the next thing on the slide.
+  goes back. Alt+F10 goes to the tools too, also from inside a table. Tab
+  leaves the text for the next thing on the slide.
 - **Text longer than the slide** scrolls with the caret while you edit. The
   slide then shows what fits.
 
@@ -174,6 +178,64 @@ names and commands are each drawn in a colour of their own.
 - **Print and screen agree.** The builder, **Present** and an exported PDF
   draw the same colours, and each is dark enough to read on the code
   background.
+
+### Tables in a text block
+
+**Table** makes a table of the selected lines: a row for each line, with the
+line in the first cell, and a second column to fill. Press it again anywhere
+in the table to take the table away. Each cell that holds text then becomes a
+paragraph, row by row.
+
+A cell holds lines of text with bold, italic, code, badges and swatches. It
+holds no list, code block, strip or other table. An empty cell keeps its
+place.
+
+While the caret is in a table, the ribbon also shows:
+
+- **Rows and columns.** Add a row above or below, or a column to the left or
+  right, and remove the rows or columns you are in. With several cells
+  selected, removing takes all their rows or columns. **Header row** makes
+  the first row headings, in bold on a grey ground.
+- **Column width.** How much of the table the caret's column takes, in
+  percent. Type a number and press Enter. The other columns share the rest as
+  they did before. You can also drag the edge between two columns, which moves
+  width from one to the other. Escape cancels the drag.
+
+The table is always as wide as its block, and text never widens a column.
+Long words wrap, a badge wider than its cell is cut at the edge, and a row is
+as high as its highest cell.
+
+| Key in a table | What it does |
+| --- | --- |
+| **Tab**, **Shift+Tab** | Goes to the next cell or the one before, row by row. In the last cell Tab adds a row. In the first cell Shift+Tab goes to the tools. |
+| **Arrow keys** | Move in the text, and at its edge to the next cell or out of the table. |
+| **Enter** | Starts a new line in the same cell. |
+| **Shift** with an arrow key | Selects text, and at the edge of the text whole cells. |
+| **Delete**, **Backspace** | With whole cells selected, empties them and keeps them. |
+
+You can also drag from one cell to another to select whole cells. Selected
+cells have an outline while you edit. **Bold**, **Italic** and **Code** act on
+all of them.
+
+#### Pasting cells from the workbook or a spreadsheet
+
+Copy two or more cells in the workbook, a spreadsheet, a document or a web
+page and paste them into a paragraph, and they arrive as a table.
+
+- **Only the characters arrive.** Colours, fonts and number formats stay
+  behind, and the table has no headings until you turn on **Header row**.
+- **Into a table,** the copied cells fill the cells from the caret's to the
+  right and down. The table gains the rows and columns it needs.
+- **Merged cells** are taken apart. The text goes into the first of them and
+  the others stay empty.
+- **One cell** arrives as text at the caret.
+- **As text instead:** paste with Ctrl+Shift+V, or into a code block.
+- **Too large:** a table past 40 rows or 12 columns is not pasted at all, and
+  a message names the limit.
+
+The workbook adds an apostrophe before copied values that start with `=`,
+`+`, `-` or `@`, so that a spreadsheet does not run them as formulas. The
+builder takes that apostrophe off again, so `-enc` stays `-enc`.
 
 ### Symbols and emoji
 
@@ -731,7 +793,8 @@ is unconfirmed, recover that same request.
 | Blocks on a slide | 30 |
 | Steps on a slide | 20 |
 | Slide title; speaker notes; text block | 200; 10,000; 5,000 characters |
-| Lines, list items and runs of text in a text block | 2,000 together |
+| Lines, list items, table cells and runs of text in a text block | 2,000 together |
+| Rows in a table; columns | 40; 12 |
 | Mermaid text in a diagram | 64 KiB |
 | Covers on an image | 50 |
 | Events in a drafted map; boxes in it | 50; 150 |
@@ -748,7 +811,8 @@ is unconfirmed, recover that same request.
   2.7.0 for the bar and line chart and the pie chart, 2.8.0 for the deck
   icon list, 2.9.0 for the quadrant chart, the Sankey and the fishbone,
   2.10.0 for the invisible marks an emoji picker adds, 2.12.0 for the
-  language of a code block, and 2.13.0 for editing slide text in place.
+  language of a code block, 2.13.0 for editing slide text in place, and
+  2.14.0 for tables.
 - Core 04 REQ-04-046d to REQ-04-046h (deck security rules).
 - Core 01 REQ-01-478b and REQ-01-479, and Reporting REQ-RPT-107b (generated
   report list and files).

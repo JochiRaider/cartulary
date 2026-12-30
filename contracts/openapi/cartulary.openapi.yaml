@@ -20542,6 +20542,69 @@
         ],
         "type": "object"
       },
+      "CompositionTable": {
+        "additionalProperties": false,
+        "properties": {
+          "header": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "table"
+            ],
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/CompositionTableCell"
+              },
+              "maxItems": 12,
+              "minItems": 1,
+              "type": "array"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "type": "array"
+          },
+          "widths": {
+            "items": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "header",
+          "widths",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "CompositionTableCell": {
+        "additionalProperties": false,
+        "properties": {
+          "lines": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/CompositionInlineItem"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "type": "object"
+      },
       "CompositionTextBody": {
         "additionalProperties": false,
         "properties": {
@@ -20580,6 +20643,9 @@
           },
           {
             "$ref": "#/components/schemas/CompositionStrip"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionTable"
           }
         ]
       },

@@ -111,6 +111,30 @@ describe("slide text", () => {
         "Legend Compromised and A",
       ].join("\n\n"),
     );
+    // A row is a line and a tab stands between two cells; a line end in a
+    // cell is a space, as a cell takes one line there.
+    expect(
+      contentCharacters([
+        {
+          kind: "table",
+          header: true,
+          widths: [1, 1, 1],
+          rows: [
+            [
+              { lines: [[plain("Time")]] },
+              { lines: [] },
+              { lines: [[{ kind: "badge", text: "A", color: "red" }]] },
+            ],
+            [
+              { lines: [] },
+              { lines: [[plain("one")], [plain("two")]] },
+              { lines: [] },
+            ],
+          ],
+        },
+        line("after"),
+      ]),
+    ).toBe("Time\t\tA\n\tone two\t\n\nafter");
     expect(contentCharacters([])).toBe("");
     expect(
       contentCharacters([

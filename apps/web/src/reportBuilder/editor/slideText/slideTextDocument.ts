@@ -1,11 +1,12 @@
 // The slide text editor's document: a text block's stored tree (Report
-// Composition Tables 7-F1a to 7-F1h) node for node, drawn with the slide
+// Composition Tables 7-F1a to 7-F1j) node for node, drawn with the slide
 // kit's own elements and class names, so an edited block looks as the kit
 // draws it (Design §13.2). `editorDocument` and `shownContent` turn one into
 // the other and lose nothing: every valid content comes back as it was.
 //
-// The editor can also hold what the stored tree cannot: a paragraph, a line,
-// a badge, a swatch or a strip segment without characters. `storedContent`
+// The editor can also hold what the stored tree cannot: a paragraph, a line of
+// one or of a table cell, a badge, a swatch or a strip segment without
+// characters. `storedContent`
 // leaves those out of what it is given.
 
 import {
@@ -17,8 +18,12 @@ import {
   type InlineItem,
   type ListItem,
   type StripSegment,
+  type TableCell,
   type TextContent,
   type TextNode,
+  tableClass,
+  tableColumns,
+  tableRoles,
 } from "@cartulary/slide-kit";
 import {
   type DOMOutputSpec,
@@ -35,6 +40,18 @@ const color = {
   default: "grey",
   validate: among(colors, "slide color"),
 };
+const validateWidths = (value: unknown) => {
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    !value.every(
+      (width) => Number.isInteger(width) && width >= 1 && width <= 100,
+    )
+  )
+    throw new RangeError("not the widths of a table");
+};
+// The tables library reads these of every cell; no cell here spans places.
+const unspanned = { default: 1, validate: among([1], "span") };
 // Two runs of one kind side by side stay two runs: the second one's `run`
 // differs, or the editor would join them. While a browser composes text in a
 // run, the library reads the run back from the page, by its element and
@@ -139,6 +156,51 @@ export const slideTextSchema = new Schema({
       attrs: { color },
       toDOM: (node) => ["span", { class: `seg c-${node.attrs.color}` }, 0],
     },
+    // `tableRole` names the parts for the tables library.
+    table: {
+      group: "block",
+      selectable: false,
+      content: "row+",
+      tableRole: "table",
+      attrs: {
+        header: { default: false, validate: "boolean" },
+        widths: { validate: validateWidths },
+      },
+      toDOM: (node) => [
+        "table",
+        {
+          class: tableClass(node.attrs.header),
+          role: tableRoles.table,
+          style: `--columns: ${tableColumns(node.attrs.widths)}`,
+        },
+        ["tbody", { role: tableRoles.body }, 0],
+      ],
+    },
+    row: {
+      selectable: false,
+      content: "cell+",
+      tableRole: "row",
+      toDOM: () => ["tr", { role: tableRoles.row }, 0],
+    },
+    cell: {
+      selectable: false,
+      content: "words",
+      isolating: true,
+      tableRole: "cell",
+      attrs: {
+        colspan: unspanned,
+        rowspan: unspanned,
+        colwidth: { default: null, validate: among([null], "column width") },
+      },
+      toDOM: () => ["td", { role: tableRoles.cell }, 0],
+    },
+    // A cell's text. The library moves the caret from cell to cell only
+    // where the text is a block of its own inside the cell.
+    words: {
+      selectable: false,
+      content: "(text | badge | swatch | line_break)*",
+      toDOM: () => ["div", 0],
+    },
     badge: label("badge"),
     swatch: label("swatch"),
     line_break: {
@@ -193,16 +255,20 @@ function inlineNodes(items: readonly InlineItem[]): EditorNode[] {
   });
 }
 
+const brokenLines = (lines: readonly (readonly InlineItem[])[]) =>
+  lines.flatMap((line, index) => [
+    ...(index > 0 ? [nodes.line_break.create()] : []),
+    ...inlineNodes(line),
+  ]);
+
+/** A table cell that holds inline content; an empty one without any. */
+export const cellOf = (content?: Fragment | readonly EditorNode[]) =>
+  nodes.cell.create(null, nodes.words.create(null, content));
+
 function editorNode(node: TextNode, keyed: boolean): EditorNode {
   switch (node.kind) {
     case "paragraph":
-      return nodes.paragraph.create(
-        null,
-        node.lines.flatMap((line, index) => [
-          ...(index > 0 ? [nodes.line_break.create()] : []),
-          ...inlineNodes(line),
-        ]),
-      );
+      return nodes.paragraph.create(null, brokenLines(node.lines));
     case "code":
       return nodes.code_block.create(
         { language: node.language },
@@ -232,6 +298,16 @@ function editorNode(node: TextNode, keyed: boolean): EditorNode {
           ),
         ),
       );
+    case "table":
+      return nodes.table.create(
+        { header: node.header, widths: node.widths },
+        node.rows.map((row) =>
+          nodes.row.create(
+            null,
+            row.map((cell) => cellOf(brokenLines(cell.lines))),
+          ),
+        ),
+      );
   }
 }
 
@@ -250,7 +326,7 @@ export const editorDocument = (
 
 const colorOf = (node: EditorNode) => node.attrs.color as Color;
 
-/** The lines of inline items a paragraph or a list item holds. */
+/** The lines of inline items a paragraph, a list item or a cell holds. */
 function inlineLines(parent: EditorNode): InlineItem[][] {
   let line: InlineItem[] = [];
   const lines = [line];
@@ -298,6 +374,18 @@ export function shownContent(document: EditorNode): TextNode[] {
         ordered: node.attrs.ordered as boolean,
         items,
       });
+    } else if (node.type === nodes.table) {
+      const rows: TableCell[][] = node.children.map((row) =>
+        row.children.map(({ firstChild: words }) => ({
+          lines: words?.childCount ? inlineLines(words) : [],
+        })),
+      );
+      content.push({
+        kind: "table",
+        header: node.attrs.header as boolean,
+        widths: node.attrs.widths as readonly number[],
+        rows,
+      });
     } else {
       const segments: StripSegment[] = [];
       node.forEach((segment) => {
@@ -313,17 +401,29 @@ const withText = <Part extends { readonly text: string }>(
   parts: readonly Part[],
 ) => parts.filter((part) => part.text !== "");
 
+const linesWithText = (lines: readonly (readonly InlineItem[])[]) =>
+  lines.map(withText).filter((line) => line.length > 0);
+
 /**
- * What a deck stores of shown content (Tables 7-F1a to 7-F1h): all of it but
+ * What a deck stores of shown content (Tables 7-F1a to 7-F1j): all of it but
  * the paragraphs, lines, badges, swatches and strip segments that hold no
  * character.
  */
 export function storedContent(shown: TextContent): TextNode[] {
   return shown.flatMap((node): TextNode[] => {
     if (node.kind === "paragraph") {
-      const lines = node.lines.map(withText).filter((line) => line.length > 0);
+      const lines = linesWithText(node.lines);
       return lines.length > 0 ? [{ kind: "paragraph", lines }] : [];
     }
+    if (node.kind === "table")
+      return [
+        {
+          ...node,
+          rows: node.rows.map((row) =>
+            row.map((cell) => ({ lines: linesWithText(cell.lines) })),
+          ),
+        },
+      ];
     if (node.kind === "list")
       return [
         {

@@ -25,6 +25,7 @@ import { MenuButton } from "../MenuButton";
 import { colorNames } from "./imageParts";
 import { ToolButton, ToolToggle } from "./ToolButton";
 import {
+  cellCommands,
   startDigits,
   type TextCommand,
   type TextForm,
@@ -77,6 +78,7 @@ const formGroups: readonly {
         testId: "text-code-block",
       },
       { form: "strip", label: "Strip", icon: "strip", testId: "text-strip" },
+      { form: "table", label: "Table", icon: "table", testId: "text-table" },
     ],
   },
   {
@@ -106,42 +108,55 @@ const languageNames: Readonly<Record<CodeLanguage, string>> = {
 const entries = <K extends string>(names: Readonly<Record<K, string>>) =>
   Object.entries(names) as [K, string][];
 
-/** The number a numbered list starts from. Enter sets it. */
-function StartField({
-  start,
-  onStart,
+/** A whole number of what the caret is in. Enter sets it. */
+function NumberField({
+  label,
+  unit,
+  digits,
+  value,
+  testId,
+  onSet,
   onReturn,
 }: {
-  readonly start: number | null;
-  readonly onStart: (start: number) => void;
+  readonly label: string;
+  readonly unit?: string;
+  readonly digits: number;
+  readonly value: number | null;
+  readonly testId: ReportBuilderSelector;
+  readonly onSet: (value: number) => void;
   readonly onReturn: () => void;
 }) {
   const id = useId();
   // What is typed until Enter sets it; leaving the field without Enter
-  // keeps the list's own number.
+  // keeps the text's own number.
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <span className="rb-canvas-field">
       <FieldLabel htmlFor={id} row="command">
-        Start at
+        {label}
       </FieldLabel>
       <TextField
+        aria-describedby={unit === undefined ? undefined : `${id}-unit`}
         autoComplete="off"
-        className="rb-text-start"
-        data-testid={reportBuilderTestId("text-start")}
+        className="rb-text-number"
+        data-testid={reportBuilderTestId(testId)}
         id={id}
         inputMode="numeric"
-        maxLength={startDigits}
+        maxLength={digits}
         onBlur={() => setTyped(null)}
         onChange={(event) => setTyped(event.target.value.replaceAll(/\D/g, ""))}
         onKeyDown={(event) => {
           if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
           event.preventDefault();
           if (typed === null || typed === "") onReturn();
-          else onStart(Number(typed));
+          else {
+            setTyped(null);
+            onSet(Number(typed));
+          }
         }}
-        value={typed ?? start?.toString() ?? ""}
+        value={typed ?? value?.toString() ?? ""}
       />
+      {unit === undefined ? null : <span id={`${id}-unit`}>{unit}</span>}
     </span>
   );
 }
@@ -210,6 +225,37 @@ export function TextTools({
           ))}
         </FieldGroup>
       ))}
+      {forms?.table ? (
+        <FieldGroup aria-label="In the table" className="rb-ribbon-group">
+          <MenuButton
+            icon="table_parts"
+            items={[
+              ...entries(cellCommands).map(([kind, label]) => ({
+                key: kind,
+                label,
+                onSelect: () => onCommand({ kind }),
+              })),
+              {
+                key: "header_row",
+                label: "Header row",
+                on: forms.table.header,
+                onSelect: () => onCommand({ kind: "header_row" }),
+              },
+            ]}
+            label="Rows and columns"
+            testId={reportBuilderTestId("text-table-parts")}
+          />
+          <NumberField
+            digits={3}
+            label="Column width"
+            onReturn={onReturn}
+            onSet={(percent) => onCommand({ kind: "column_width", percent })}
+            testId="text-column-width"
+            unit="%"
+            value={forms.table.columnPercent}
+          />
+        </FieldGroup>
+      ) : null}
       {forms !== null && (forms.language || forms.color || forms.start) ? (
         <FieldGroup aria-label="At the caret" className="rb-ribbon-group">
           {forms.language ? (
@@ -248,10 +294,13 @@ export function TextTools({
             />
           ) : null}
           {forms.start ? (
-            <StartField
+            <NumberField
+              digits={startDigits}
+              label="Start at"
               onReturn={onReturn}
-              onStart={(start) => onCommand({ kind: "start", start })}
-              start={forms.start.value}
+              onSet={(start) => onCommand({ kind: "start", start })}
+              testId="text-start"
+              value={forms.start.value}
             />
           ) : null}
         </FieldGroup>

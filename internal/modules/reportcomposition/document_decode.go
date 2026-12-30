@@ -253,7 +253,7 @@ func kindOf(value any, path string, kinds ...[]string) (string, *rejection) {
 	return "", schemaRejection(objectReader{path: path}.field("kind"))
 }
 
-// textNode is one of Tables 7-F1a, 7-F1b, 7-F1c and 7-F1e.
+// textNode is one of Tables 7-F1a, 7-F1b, 7-F1c, 7-F1e and 7-F1i.
 func textNode(value any, path string) (TextNode, *rejection) {
 	kind, rejected := kindOf(value, path, textNodes)
 	if rejected != nil {
@@ -282,6 +282,8 @@ func textNode(value any, path string) (TextNode, *rejection) {
 		return block, nil
 	case TextNodeList:
 		return list(value, path)
+	case TextNodeTable:
+		return table(value, path)
 	default:
 		return strip(value, path)
 	}
@@ -296,20 +298,30 @@ func paragraph(value any, path string) (TextNode, *rejection) {
 	if rejected != nil {
 		return nil, rejected
 	}
-	node := Paragraph{Kind: TextNodeParagraph, Lines: make([][]InlineItem, 0, len(lines))}
-	for index, line := range lines {
-		linePath := indexPath(object.field("lines"), index)
-		items, isArray := line.([]any)
+	node := Paragraph{Kind: TextNodeParagraph}
+	if node.Lines, rejected = textLines(lines, object.field("lines")); rejected != nil {
+		return nil, rejected
+	}
+	return node, nil
+}
+
+// textLines reads the lines of a paragraph or a table cell, each of one or
+// more inline items.
+func textLines(values []any, path string) ([][]InlineItem, *rejection) {
+	lines := make([][]InlineItem, 0, len(values))
+	for index, value := range values {
+		linePath := indexPath(path, index)
+		items, isArray := value.([]any)
 		if !isArray || len(items) == 0 {
 			return nil, schemaRejection(linePath)
 		}
-		content, rejected := inlineItems(items, linePath)
+		line, rejected := inlineItems(items, linePath)
 		if rejected != nil {
 			return nil, rejected
 		}
-		node.Lines = append(node.Lines, content)
+		lines = append(lines, line)
 	}
-	return node, nil
+	return lines, nil
 }
 
 func list(value any, path string) (TextNode, *rejection) {
@@ -379,6 +391,65 @@ func strip(value any, path string) (TextNode, *rejection) {
 		node.Segments = append(node.Segments, segment)
 	}
 	return node, nil
+}
+
+func table(value any, path string) (TextNode, *rejection) {
+	object, rejected := readObject(value, path, "kind", "header", "widths", "rows")
+	if rejected != nil {
+		return nil, rejected
+	}
+	node := Table{Kind: TextNodeTable}
+	if node.Header, rejected = object.boolean("header"); rejected != nil {
+		return nil, rejected
+	}
+	widths, rejected := object.nonEmptyArray("widths")
+	if rejected != nil {
+		return nil, rejected
+	}
+	node.Widths = make([]int64, 0, len(widths))
+	for index, item := range widths {
+		width, ok := finiteInteger(item)
+		if !ok || width < 1 || width > 100 {
+			return nil, schemaRejection(indexPath(object.field("widths"), index))
+		}
+		node.Widths = append(node.Widths, width)
+	}
+	rows, rejected := object.nonEmptyArray("rows")
+	if rejected != nil {
+		return nil, rejected
+	}
+	node.Rows = make([][]TableCell, 0, len(rows))
+	for index, item := range rows {
+		rowPath := indexPath(object.field("rows"), index)
+		cells, isArray := item.([]any)
+		if !isArray || len(cells) != len(widths) {
+			return nil, schemaRejection(rowPath)
+		}
+		row := make([]TableCell, 0, len(cells))
+		for column, value := range cells {
+			cell, rejected := tableCell(value, indexPath(rowPath, column))
+			if rejected != nil {
+				return nil, rejected
+			}
+			row = append(row, cell)
+		}
+		node.Rows = append(node.Rows, row)
+	}
+	return node, nil
+}
+
+func tableCell(value any, path string) (TableCell, *rejection) {
+	object, rejected := readObject(value, path, "lines")
+	if rejected != nil {
+		return TableCell{}, rejected
+	}
+	lines, rejected := object.array("lines")
+	if rejected != nil {
+		return TableCell{}, rejected
+	}
+	var cell TableCell
+	cell.Lines, rejected = textLines(lines, object.field("lines"))
+	return cell, rejected
 }
 
 // inlineItems reads the inline items of a line or a list item: each is

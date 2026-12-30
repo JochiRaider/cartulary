@@ -1900,6 +1900,69 @@
           "segments"
         ]
       },
+      "CompositionTableCell": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/CompositionInlineItem"
+              },
+              "minItems": 1
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "CompositionTable": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "table"
+            ]
+          },
+          "header": {
+            "type": "boolean"
+          },
+          "widths": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "minItems": 1,
+            "maxItems": 12
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/CompositionTableCell"
+              },
+              "minItems": 1,
+              "maxItems": 12
+            },
+            "minItems": 1,
+            "maxItems": 40
+          }
+        },
+        "required": [
+          "kind",
+          "header",
+          "widths",
+          "rows"
+        ]
+      },
       "CompositionTextNode": {
         "oneOf": [
           {
@@ -1913,6 +1976,9 @@
           },
           {
             "$ref": "#/components/schemas/CompositionStrip"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionTable"
           }
         ]
       },

@@ -301,7 +301,8 @@ export type CompositionShare = number | null;
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "CompositionTextNode".
  */
-export type CompositionTextNode = CompositionParagraph | CompositionCodeBlock | CompositionList | CompositionStrip;
+export type CompositionTextNode =
+  CompositionParagraph | CompositionCodeBlock | CompositionList | CompositionStrip | CompositionTable;
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "CompositionInlineItem".
@@ -3290,6 +3291,212 @@ export interface CompositionStrip {
 export interface CompositionStripSegment {
   color: CompositionColor;
   text: string;
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionTable".
+ */
+export interface CompositionTable {
+  header: boolean;
+  kind: "table";
+  /**
+   * @minItems 1
+   * @maxItems 40
+   */
+  rows: [
+    (
+      | [CompositionTableCell]
+      | [CompositionTableCell, CompositionTableCell]
+      | [CompositionTableCell, CompositionTableCell, CompositionTableCell]
+      | [CompositionTableCell, CompositionTableCell, CompositionTableCell, CompositionTableCell]
+      | [CompositionTableCell, CompositionTableCell, CompositionTableCell, CompositionTableCell, CompositionTableCell]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+    ),
+    ...(
+      | [CompositionTableCell]
+      | [CompositionTableCell, CompositionTableCell]
+      | [CompositionTableCell, CompositionTableCell, CompositionTableCell]
+      | [CompositionTableCell, CompositionTableCell, CompositionTableCell, CompositionTableCell]
+      | [CompositionTableCell, CompositionTableCell, CompositionTableCell, CompositionTableCell, CompositionTableCell]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+      | [
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell,
+          CompositionTableCell
+        ]
+    )[]
+  ];
+  /**
+   * @minItems 1
+   * @maxItems 12
+   */
+  widths:
+    | [number]
+    | [number, number]
+    | [number, number, number]
+    | [number, number, number, number]
+    | [number, number, number, number, number]
+    | [number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number, number, number, number, number, number];
+}
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionTableCell".
+ */
+export interface CompositionTableCell {
+  lines: [CompositionInlineItem, ...CompositionInlineItem[]][];
 }
 /**
  * Report Composition Table 11-C.
