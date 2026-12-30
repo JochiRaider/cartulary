@@ -226,7 +226,7 @@ export class HistoryPageLookup {
             failure: {
               kind: "invalid_contract",
               message:
-                "History continuation could not be verified. Start checking again.",
+                "The next history entries could not be read. Start checking again.",
             },
           };
           return;
@@ -269,7 +269,8 @@ export class HistoryPageLookup {
             phase: "restart_required",
             failure: {
               kind: "invalid_contract",
-              message: "History lookup is not advancing. Start checking again.",
+              message:
+                "No further history entries could be read. Start checking again.",
             },
           };
           return;

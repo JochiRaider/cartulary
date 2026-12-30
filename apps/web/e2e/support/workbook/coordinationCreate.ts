@@ -190,11 +190,11 @@ export async function retainCoordinationUncertainResult(
   await page.getByTestId(workbookInspectorCloseButtonTestId(f.view)).click();
   await openRecoveryItem(page, /^Coordination creation ·/);
   const recovery = page.getByRole("region", {
-    name: "Retained Coordination authoring",
+    name: "Unfinished Coordination draft",
     exact: true,
   });
   await expect(
-    recovery.getByRole("button", { name: "Recover submission", exact: true }),
+    recovery.getByRole("button", { name: "Send again", exact: true }),
   ).toBeEnabled();
   return { path, summary, recovery };
 }

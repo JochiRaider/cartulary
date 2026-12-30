@@ -629,7 +629,7 @@ export class WorkbookTimelineMentionOperationOwner
         failure: {
           kind: "stale_target",
           message:
-            "The mention or reviewed intent changed, or earlier edits could not finish. Review it again. This action was not submitted.",
+            "The mention changed after your review, or earlier edits could not finish. Review it again. Nothing was sent.",
         },
       });
       return;
@@ -742,7 +742,7 @@ export class WorkbookTimelineMentionOperationOwner
       generation = this.generation;
     this.update(key, { refresh: "refreshing" });
     let refreshMessage =
-      "The action completed. Refresh the source to reconcile its current state.";
+      "The action completed. Refresh the source to show its current state.";
     const observation = this.observe(async (signal) => {
       const isCurrent = () =>
         !signal.aborted &&
@@ -873,7 +873,7 @@ export class WorkbookTimelineMentionOperationOwner
         failure: {
           kind: "stale_target",
           message:
-            "The mention or create review changed. Review again. Creation was not submitted.",
+            "The mention changed after your review. Review it again. Nothing was sent.",
         },
       });
       return;

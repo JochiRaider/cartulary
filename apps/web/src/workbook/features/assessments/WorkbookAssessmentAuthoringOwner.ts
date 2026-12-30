@@ -241,7 +241,7 @@ export class WorkbookAssessmentAuthoringOwner {
     }
     if (this.draft || this.busy) {
       this.feedback = workbookInspectorMessageFeedback(
-        "Your unfinished assessment is retained. Resume it, or discard the editable draft before starting another.",
+        "Your unfinished assessment is kept. Resume it, or discard it before starting another.",
         "polite",
       );
       this.publish();
@@ -367,7 +367,7 @@ export class WorkbookAssessmentAuthoringOwner {
   ) {
     if (!this.authority)
       throw new Error(
-        "Current authority is unavailable. Retry after recovery.",
+        "Your access could not be checked. Try again when it is restored.",
       );
     const before = this.authority;
     const lifetime = this.lifetime;
@@ -376,7 +376,7 @@ export class WorkbookAssessmentAuthoringOwner {
       signal,
     );
     if (lifetime !== this.lifetime || signal.aborted)
-      throw new Error("Access changed. Review the retained assessment.");
+      throw new Error("Your access changed. Review your assessment.");
     const authority = this.authority;
     if (
       !current ||
@@ -385,7 +385,7 @@ export class WorkbookAssessmentAuthoringOwner {
       (mode === "replay" && !this.canReplay()) ||
       (mode === "create" && !this.canSubmit())
     )
-      throw new Error("Assessment creation requires current editor authority.");
+      throw new Error("Creating an assessment needs editor access.");
   }
   async submit(binding: AssessmentPresentationBinding) {
     if (this.busy || !this.draft || !binding.isCurrent()) return;
@@ -500,7 +500,7 @@ export class WorkbookAssessmentAuthoringOwner {
         message:
           outcome.kind === "rejected"
             ? outcome.failure.message
-            : "Recover this append before starting another judgment.",
+            : "The outcome of the assessment is unknown. Choose Send again before starting another.",
       });
     }
     if (
@@ -532,7 +532,8 @@ export class WorkbookAssessmentAuthoringOwner {
     )
       this.replace(id, {
         phase: "uncertain",
-        message: "Recover this append before starting another judgment.",
+        message:
+          "The outcome of the assessment is unknown. Choose Send again before starting another.",
       });
   }
   async replay(id: string) {
@@ -569,7 +570,7 @@ export class WorkbookAssessmentAuthoringOwner {
           message:
             error instanceof Error
               ? error.message
-              : "Authority could not be verified.",
+              : "Your access could not be checked.",
         });
     } finally {
       if (lifetime === this.lifetime) {

@@ -214,7 +214,7 @@ export function WorkbookAuthoringReferencePicker(
       ) : null}
       {!available && inventory.discovery.page ? (
         <p role="status">
-          This reference surface is unavailable. Your selection is retained.
+          This reference surface is unavailable. Your selection is kept.
         </p>
       ) : null}
       {view !== null && getViewContract(view) && !concealed ? (

@@ -33,12 +33,12 @@ export function IndicatorCreateOperationStatus({
         {entry.receipt
           ? `Indicator available: ${String(entry.receipt.row.cells["indicator.display_value"]?.value ?? "")}`
           : entry.phase === "uncertain"
-            ? "Canonical create outcome unknown. The server may have committed it; the original request is retained."
+            ? "The outcome of creating the Indicator is unknown; it may have been saved. Choose Send again to check it."
             : entry.phase === "rejected"
-              ? "Canonical create was not accepted. Your draft is retained."
+              ? "The Indicator was not created. Your draft is kept."
               : entry.phase === "preparing"
-                ? "Checking the persisted observation and access…"
-                : "Submitting canonical create…"}
+                ? "Checking the saved observation and your access…"
+                : "Creating Indicator…"}
       </p>
       {entry.failure ? (
         <p style={observationText}>{entry.failure.message}</p>
@@ -50,10 +50,10 @@ export function IndicatorCreateOperationStatus({
               ? "Indicator and history refreshed."
               : entry.refresh === "refreshing"
                 ? "Refreshing Indicator and history…"
-                : "Indicator result retained. Refresh is still required."}
+                : "Indicator created. The views still need a refresh."}
           </p>
           <details>
-            <DisclosureSummary>Canonical create receipt</DisclosureSummary>
+            <DisclosureSummary>Creation result</DisclosureSummary>
             <dl>
               <dt>Indicator record</dt>
               <dd>{entry.receipt.row.record_id}</dd>
@@ -71,7 +71,7 @@ export function IndicatorCreateOperationStatus({
           disabled={pending || !owner.canReplay()}
           onClick={() => void owner.replay(entry.attempt.id)}
         >
-          Replay original canonical create
+          Send again
         </Button>
       ) : null}
       {entry.receipt && entry.refresh !== "complete" ? (

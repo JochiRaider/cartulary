@@ -338,8 +338,8 @@ export class WorkbookIndicatorLifecycleOwner
         failure: {
           kind: "stale_target",
           message: replay
-            ? "Recovery could not be sent. The original outcome remains unknown."
-            : "The Indicator or access changed. Refresh and review the retained draft. No interval was sent.",
+            ? "The request could not be sent again. The earlier outcome is still unknown."
+            : "The Indicator or your access changed. Refresh and review your draft. Nothing was sent.",
         },
       });
       return;

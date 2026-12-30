@@ -779,7 +779,7 @@ it("Mention restart retains selected observation and search without admitting an
   await screen.findByRole("option", { name: "First" });
   fireEvent.click(screen.getByRole("option", { name: "First" }));
   fireEvent.click(
-    screen.getByRole("button", { name: "Restart target discovery" }),
+    screen.getByRole("button", { name: "Start the target list again" }),
   );
   expect(
     (screen.getByRole("button", { name: "Resolve" }) as HTMLButtonElement)

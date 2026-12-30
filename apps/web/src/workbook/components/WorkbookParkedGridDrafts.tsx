@@ -241,7 +241,7 @@ export function WorkbookParkedGridDrafts({
               {draft.label} · {draft.recordId} · {draft.reason}
             </span>
             <TextArea
-              aria-label={`Retained ${draft.label}`}
+              aria-label={`${draft.label}, unsaved draft`}
               ref={(element) => {
                 if (element) retainedTextRef.current.set(draft.key, element);
                 else retainedTextRef.current.delete(draft.key);

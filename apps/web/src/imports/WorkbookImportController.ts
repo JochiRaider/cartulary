@@ -126,7 +126,7 @@ export class WorkbookImportController {
             access: this.state.access,
             message:
               this.state.access === "paused"
-                ? "Confirm current access to resume import review."
+                ? "Your access has to be checked before the import review resumes."
                 : "The Import profile is unavailable.",
           });
     for (const listener of this.listeners) listener();
@@ -405,8 +405,7 @@ export class WorkbookImportController {
       );
     } catch {
       this.publish({
-        message:
-          "A secure request identity could not be created. No request was sent.",
+        message: "A secure request could not be created. Nothing was sent.",
       });
     }
   }
@@ -488,8 +487,7 @@ export class WorkbookImportController {
         await this.select(unitId, true);
     } catch {
       this.publish({
-        message:
-          "A secure mapping request could not be created. No request was sent.",
+        message: "A secure request could not be created. Nothing was sent.",
       });
     }
   }
@@ -518,8 +516,7 @@ export class WorkbookImportController {
       );
     } catch {
       this.publish({
-        message:
-          "A secure selection request could not be created. No request was sent.",
+        message: "A secure request could not be created. Nothing was sent.",
       });
     }
   }
@@ -555,8 +552,7 @@ export class WorkbookImportController {
       );
     } catch {
       this.publish({
-        message:
-          "A secure region request could not be created. No request was sent.",
+        message: "A secure request could not be created. Nothing was sent.",
       });
     }
   }
@@ -624,8 +620,8 @@ export class WorkbookImportController {
       loading: false,
       message:
         attempt.kind === "upload"
-          ? "Uploading workbook; awaiting acknowledgement."
-          : "Submitting import changes.",
+          ? "Uploading workbook. Waiting for the server…"
+          : "Sending import changes…",
     });
     const result = await boundedImportRead<ImportWriteResult>(
       async (signal) => {
@@ -713,8 +709,7 @@ export class WorkbookImportController {
         jobCurrent: freshAdmission,
         observationFailure: null,
         cancellation: null,
-        message:
-          "Import job accepted. Server work continues independently of this drawer.",
+        message: "Import started. It continues if you close this drawer.",
       });
       void this.resumeObservation();
       return;
@@ -738,7 +733,7 @@ export class WorkbookImportController {
         },
         message:
           attempt.kind === "skip"
-            ? "Unit skipped. Its approved mapping is retained."
+            ? "Unit skipped. Its approved mapping is kept."
             : "Mapping approved. The selected unit is ready to apply.",
       });
       return;
@@ -773,7 +768,7 @@ export class WorkbookImportController {
       failure: null,
     }));
     this.publish({
-      message: "Mapping approved. Selection is a separate durable operation.",
+      message: "Mapping approved. The unit still has to be selected.",
     });
   }
 
@@ -923,7 +918,7 @@ export class WorkbookImportController {
     this.observationStop = null;
     this.publish({
       observing: false,
-      message: "Observation paused. The server job may continue.",
+      message: "Updates paused. The import may continue.",
     });
   }
   async resumeObservation() {
@@ -994,8 +989,7 @@ export class WorkbookImportController {
       transactionId = this.transactionId();
     } catch {
       this.publish({
-        message:
-          "A secure apply request could not be created. No request was sent.",
+        message: "A secure request could not be created. Nothing was sent.",
       });
       return;
     }
@@ -1010,7 +1004,7 @@ export class WorkbookImportController {
       JSON.stringify(this.state.session?.selected_unit_ids)
     ) {
       this.publish({
-        message: "Persisted selection changed. Review it before applying.",
+        message: "The saved selection changed. Review it before applying.",
       });
       return;
     }
@@ -1033,8 +1027,7 @@ export class WorkbookImportController {
       );
     } catch {
       this.publish({
-        message:
-          "A secure apply request could not be created. No request was sent.",
+        message: "A secure request could not be created. Nothing was sent.",
       });
     }
   }
@@ -1072,8 +1065,7 @@ export class WorkbookImportController {
             });
     } catch {
       this.publish({
-        message:
-          "A secure cancellation request could not be created. No request was sent.",
+        message: "A secure request could not be created. Nothing was sent.",
       });
       return;
     }
@@ -1133,8 +1125,8 @@ export class WorkbookImportController {
         cancellation: null,
         message:
           current.value.status === "cancel_requested"
-            ? "Cancellation requested. Committed units remain committed."
-            : "The job no longer accepts cancellation. Review its current outcome.",
+            ? "Cancellation requested. Units already applied stay applied."
+            : "The import can no longer be canceled. Review its current outcome.",
       });
       this.release(stop);
       void this.resumeObservation();
@@ -1175,8 +1167,8 @@ export class WorkbookImportController {
         jobCurrent: true,
         message:
           next.status === "cancel_requested"
-            ? "Cancellation requested. Committed units remain committed."
-            : "Cancellation response received. Review the authoritative job and unit outcomes.",
+            ? "Cancellation requested. Units already applied stay applied."
+            : "The server answered the cancellation. Review the outcomes of the import and its units.",
       });
     } else {
       const failure =

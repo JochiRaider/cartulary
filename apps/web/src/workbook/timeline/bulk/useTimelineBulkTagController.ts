@@ -110,7 +110,7 @@ export function useTimelineBulkTagController(
       if (!authoring.isCurrent(generation) || !authoring.getSnapshot()?.canEdit)
         return {
           kind: "rejected",
-          message: "Tag authoring is no longer available. Nothing was sent.",
+          message: "Tags can no longer be edited. Nothing was sent.",
         };
       const { input, browsing } = current.current;
       const members = new Set(

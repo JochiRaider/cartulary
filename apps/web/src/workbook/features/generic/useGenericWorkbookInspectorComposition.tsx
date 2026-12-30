@@ -405,7 +405,7 @@ export function useGenericWorkbookInspectorComposition({
     }
     if (staleEditFields.length) {
       editFeedback.rejectLocal(
-        "Review changed saved fields before submitting this retained draft.",
+        "Review the changed saved fields before saving this draft.",
         false,
       );
       return;

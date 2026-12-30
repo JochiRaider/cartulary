@@ -62,7 +62,7 @@ export function createWorkbookAuthoringReader(options: {
       ]);
       const [source, target] = results;
       if (source.kind !== "accepted" || target.kind !== "accepted")
-        throw new Error("Creation capability could not be verified.");
+        throw new Error("Whether you can create rows could not be checked.");
       const feature = source.value.data.inspector_config.feature_groups.find(
         (item) => item.feature_group_key === draft.feature.featureGroupKey,
       );
@@ -104,9 +104,7 @@ export function createWorkbookAuthoringReader(options: {
             ]),
           )
       )
-        throw new Error(
-          "Creation capability changed. Review the retained draft.",
-        );
+        throw new Error("What you can create has changed. Review your draft.");
     },
     async page(input) {
       const scope = options.readScope?.() ?? null;
@@ -239,7 +237,7 @@ export function createWorkbookAuthoringReader(options: {
               failure: {
                 kind: responseAccepted ? "invalid_contract" : "retryable",
                 message: responseAccepted
-                  ? "References could not be verified. Restart from First."
+                  ? "The references could not be read. Choose First to start again."
                   : "References could not be loaded. Retry this read.",
               },
             };

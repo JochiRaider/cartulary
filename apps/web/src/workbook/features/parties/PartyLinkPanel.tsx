@@ -77,7 +77,7 @@ export function PartyLinkPanel({
             {entry.receipt
               ? `Party saved: ${String(entry.receipt.data.row.cells["party.display_name"]?.value ?? "Party")}.`
               : entry.phase === "uncertain"
-                ? "Party creation outcome is uncertain. The original request is retained."
+                ? "The outcome of creating the Party is unknown. Choose Send again to check it."
                 : (entry.failure?.message ?? "Saving Party…")}
           </p>
           {entry.failure ? (
@@ -91,7 +91,7 @@ export function PartyLinkPanel({
               disabled={!owner.canSubmit()}
               onClick={() => void owner.replayCreation(entry.id)}
             >
-              Replay Party creation
+              Send again
             </Button>
           ) : null}
           {entry.receipt &&

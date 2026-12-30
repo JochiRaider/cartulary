@@ -80,7 +80,7 @@ const initialSnapshot = (focusEpoch = 0): WorkbookBrowsingSnapshot => ({
 export const emptyWorkbookBrowsingSnapshot = Object.freeze(initialSnapshot());
 
 const contractFailure = (
-  message = "Workbook query metadata could not be verified.",
+  message = "The server's answer could not be read. Refresh the rows.",
 ): WorkbookOperationFailure => ({ kind: "invalid_contract", message });
 
 /** One surface's read lifetime. Domain projection acknowledges a staged result explicitly. */
@@ -710,7 +710,7 @@ export class WorkbookQueryBrowser {
           failure: {
             kind: "stale_target",
             message:
-              "The query is older than an accepted change. Refresh current rows.",
+              "The rows shown are older than a saved change. Refresh to load the current ones.",
           },
         };
       pages.push(page);
@@ -723,7 +723,7 @@ export class WorkbookQueryBrowser {
         return {
           kind: "rejected",
           failure: contractFailure(
-            "Workbook continuation did not advance. Refresh current rows.",
+            "No further rows could be read. Refresh the rows.",
           ),
         };
       canonical = page.canonicalQuery;

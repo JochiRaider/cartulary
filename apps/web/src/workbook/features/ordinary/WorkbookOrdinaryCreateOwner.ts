@@ -489,13 +489,14 @@ export class WorkbookOrdinaryCreateOwner {
         if (id && this.entries.has(id) && !this.entries.get(id)?.dispatched) {
           this.replace(id, {
             phase: "rejected",
-            message: "Creation could not be verified. Your draft is retained.",
+            message:
+              "Your access to create rows could not be checked. Your draft is kept.",
           });
           this.release(id);
         } else
           this.messages.set(
             view,
-            "Creation could not be prepared. Your draft is retained.",
+            "The record could not be prepared. Your draft is kept.",
           );
       }
     } finally {
@@ -556,7 +557,7 @@ export class WorkbookOrdinaryCreateOwner {
         failure: null,
         transportPending: false,
         refresh: "required",
-        message: "Row accepted. Refreshing workbook…",
+        message: "Row created. Refreshing the view…",
       });
       this.release(id);
       this.referenceRevision++;
@@ -593,12 +594,12 @@ export class WorkbookOrdinaryCreateOwner {
         transportPending: false,
         failure: outcome.failure,
         message: terminalClosed
-          ? "The incident is closed. Your draft is retained."
+          ? "The incident is closed. Your draft is kept."
           : outcome.failure.kind === "client_txn_conflict"
-            ? "This submission cannot be recovered with its current request. Review your draft before submitting it as a new request."
+            ? "This request conflicts with an earlier one. Review your draft, then choose Send as a new request."
             : outcome.failure.kind === "validation"
-              ? "The row was rejected. Review the values and commit again; your exact draft is retained."
-              : "Creation was rejected. Your draft is retained.",
+              ? "The row was rejected. Review the values and save again; your draft is kept."
+              : "The row was not created. Your draft is kept.",
       });
       this.release(id);
     } else
@@ -608,7 +609,7 @@ export class WorkbookOrdinaryCreateOwner {
         transportPending: false,
         failure: outcome.kind === "rejected" ? outcome.failure : null,
         message:
-          "This submission is unconfirmed. Recover it before committing another row on this sheet.",
+          "The outcome of the new row is unknown. Choose Send again before creating another row on this sheet.",
       });
     if (terminalClosed) this.closeIncident();
     if (
@@ -684,7 +685,8 @@ export class WorkbookOrdinaryCreateOwner {
     } catch {
       if (lifetime === this.lifetime)
         this.replace(id, {
-          message: "Current access could not be verified. Retry recovery.",
+          message:
+            "Your access could not be checked. Choose Send again to retry.",
         });
     } finally {
       this.reads.delete(key);
@@ -748,13 +750,13 @@ export class WorkbookOrdinaryCreateOwner {
         controller.signal,
       );
       if (lifetime !== this.lifetime || !this.authority) return;
-      this.replace(id, { refresh: "complete", message: "Row accepted." });
+      this.replace(id, { refresh: "complete", message: "Row created." });
     } catch {
       if (lifetime === this.lifetime)
         this.replace(id, {
           refresh: "required",
           message:
-            "Row accepted. The workbook could not be refreshed; previously loaded rows may be stale.",
+            "Row created. The view could not be refreshed; the rows shown may be out of date.",
         });
     } finally {
       this.reads.delete(key);

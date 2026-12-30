@@ -170,13 +170,17 @@ test("Workbook real-route recovery preserves accepted labels and reconciles live
   await expectBrowsingStatus(controls, { rows: 200, continuation: "more" });
   mode = "abort";
   await sortByHeader(page, view, "note.title");
-  await expect(controls).toContainText("Query changes are unapplied.");
+  await expect(controls).toContainText(
+    "Your filter, sort and group changes are not applied yet.",
+  );
   await expect(
     page.getByTestId(workbookSortMenuTriggerTestId(view)),
   ).toHaveAttribute("aria-label", "Sort, no user sorts");
   await expectBrowsingStatus(controls, { rows: 200 });
   await controls.getByRole("button", { name: "Revert", exact: true }).click();
-  await expect(controls).not.toContainText("Query changes are unapplied.");
+  await expect(controls).not.toContainText(
+    "Your filter, sort and group changes are not applied yet.",
+  );
   await expectBrowsingStatus(controls, { rows: 200, continuation: "more" });
   const liveStart = reads.length;
   const inserted = await createViewRow(page, incident, view, {
@@ -334,13 +338,17 @@ test("Workbook query recovery retains keyboard focus through Timeline replacemen
     await expect(retry).toHaveAttribute("aria-busy", "true");
     await expect(retry).toHaveAttribute("aria-disabled", "true");
     await expectBrowsingStatus(controls, { pending: "retry" });
-    await expect(controls).not.toContainText("Query changes are unapplied.");
+    await expect(controls).not.toContainText(
+      "Your filter, sort and group changes are not applied yet.",
+    );
     await page.keyboard.press("Enter");
     expect(reads.length).toBe(firstRetry + 1);
     release();
     await expectVisibleKeyboardFocus(retry);
     await expect(retry).toBeEnabled();
-    await expect(controls).toContainText("Query changes are unapplied.");
+    await expect(controls).toContainText(
+      "Your filter, sort and group changes are not applied yet.",
+    );
 
     hold("hold_success");
     const secondRetry = reads.length;

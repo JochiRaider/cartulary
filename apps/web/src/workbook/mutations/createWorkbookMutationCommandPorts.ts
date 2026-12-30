@@ -69,7 +69,7 @@ export function createWorkbookMutationCommandPorts(
           );
           if (clientTxnId === null) {
             throw new Error(
-              "A secure request identifier could not be created.",
+              "A secure request could not be created. Nothing was sent.",
             );
           }
           return clientTxnId;
@@ -81,7 +81,7 @@ export function createWorkbookMutationCommandPorts(
           );
           if (clientTxnId === null) {
             throw new Error(
-              "A secure request identifier could not be created.",
+              "A secure request could not be created. Nothing was sent.",
             );
           }
           return clientTxnId;

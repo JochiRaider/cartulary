@@ -868,10 +868,10 @@ test("Timeline retained Owner reconciles accepted membership labels only on Appl
     await button(task, "Keep draft and close").click();
     await openRecoveryItem(page, /^Task Requests draft ·/);
     const recovery = page.getByRole("region", {
-      name: "Retained contextual creation",
+      name: "Records created from a source",
       exact: true,
     });
-    await button(recovery, "Resume contextual draft").click();
+    await button(recovery, "Resume draft").click();
     await expect(
       recovery.getByTestId(genericCreateFieldTestId("task.title")),
     ).toHaveValue(authored);
@@ -1015,7 +1015,7 @@ test("Authoring Party pages retain ordinary contextual and related Evidence sele
   expect(parties).toContain(selected);
   await button(picker, "Next").click();
   await expect(picker.getByRole("alert")).toContainText(
-    "accepted page remains available",
+    "page loaded before is still shown",
   );
   await expect(select).toBeEnabled();
   await expect(button(picker, "Apply Party")).toBeEnabled();
@@ -1254,7 +1254,7 @@ test("Timeline contextual Party candidate reads keep keyboard focus through pend
   const next = await admit("Next", true);
   next.release();
   await expect(picker.getByRole("alert")).toContainText(
-    "accepted page remains available",
+    "page loaded before is still shown",
   );
   await expect(next.control).toBeFocused();
   await expect(candidates).toBeEnabled();

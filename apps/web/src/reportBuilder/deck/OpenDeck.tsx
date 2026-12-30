@@ -1287,7 +1287,7 @@ export function OpenDeck({ compositionId, decks, onClose }: OpenDeckProps) {
     content = (
       <DeckState onBack={onClose}>
         <p className="rb-muted" data-testid={reportBuilderTestId("status")}>
-          Confirming access.
+          Checking access.
         </p>
       </DeckState>
     );

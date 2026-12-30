@@ -49,14 +49,14 @@ export function TaskPatchRecovery({
                 {row
                   ? `Saved ${taskValue(row, "task.title") || "Task"}: ${taskValue(row, "task.status")}.`
                   : entry.phase === "coordinating"
-                    ? "Waiting for earlier Task writes and current saved values."
+                    ? "Waiting for earlier changes to this Task."
                     : entry.phase === "submitting"
                       ? "Saving Task changes."
                       : entry.phase === "uncertain"
-                        ? "The Task change could not be confirmed. The original request is retained; closing this panel does not undo it."
+                        ? "The outcome of the Task change is unknown. Choose Send again to check it; closing this panel does not undo it."
                         : entry.phase === "conflict"
-                          ? "Resolve the saved-field conflict. Your complete Task draft is retained."
-                          : "The Task change was rejected. Your unsaved draft is retained."}
+                          ? "Resolve the conflict on the saved field. Your whole Task draft is kept."
+                          : "The Task change was rejected. Your draft is kept."}
               </p>
               {row ? (
                 <p style={{ margin: 0 }}>
@@ -99,7 +99,7 @@ export function TaskPatchRecovery({
                   disabled={!owner.canSubmit()}
                   onClick={() => void owner.replay(entry.id)}
                 >
-                  Retry original Task change
+                  Send again
                 </Button>
               ) : null}
               {row && entry.reconciliation === "required" ? (

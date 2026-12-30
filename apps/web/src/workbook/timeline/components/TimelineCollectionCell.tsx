@@ -632,9 +632,9 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
         <span
           style={emptyRelationshipStyle}
           role="note"
-          aria-label={`${label} token draft retained`}
+          aria-label={`${label}, unsaved draft`}
         >
-          {reading ? "Unsaved draft retained" : "Draft"}
+          {reading ? "Unsaved draft kept" : "Draft"}
         </span>
       ) : null}
       {isInputActive ? (

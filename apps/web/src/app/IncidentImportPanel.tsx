@@ -287,7 +287,7 @@ export function IncidentImportPanel({
               </p>
             </>
           ) : null}
-          {entry.reading ? (
+          {entry.reading && !checking ? (
             <p style={metadataTextStyle}>Checking status…</p>
           ) : null}
           {entry.observation.kind === "stale" ? (
@@ -321,7 +321,7 @@ export function IncidentImportPanel({
             <p style={errorTextStyle}>
               {entry.cancellation.problem === "temporarily_unavailable"
                 ? notAppliedText()
-                : "Cancellation was rejected. The job’s authoritative status determines its outcome."}
+                : "Cancellation was rejected. The status of the import shows its outcome."}
             </p>
           ) : null}
           {job.status === "cancel_requested" ? (
@@ -337,7 +337,7 @@ export function IncidentImportPanel({
             </p>
           ) : null}
           {job.status === "canceled" ? (
-            <p style={statusTextStyle}>The import was cancelled.</p>
+            <p style={statusTextStyle}>The import was canceled.</p>
           ) : null}
           {job.status === "succeeded" &&
           importedIncidentTarget(job) === null ? (
@@ -352,9 +352,7 @@ export function IncidentImportPanel({
               opening the imported incident.
             </p>
           ) : null}
-          {checking ? (
-            <p style={statusTextStyle}>Checking current job status…</p>
-          ) : null}
+          {checking ? <p style={statusTextStyle}>Checking status…</p> : null}
           {state.action.kind === "failed" ? (
             <p style={errorTextStyle}>
               The outcome of the action is unknown. Check the import's status

@@ -134,20 +134,20 @@ export function savedViewOutcome(operation: SavedViewOperation): string {
         ? "Checking access for the saved-view action…"
         : "Saving view configuration…";
     case "conflict":
-      return "This saved view changed. Your submitted configuration is retained for review.";
+      return "This saved view changed. The configuration you sent is kept for review.";
     case "rejected":
       return operation.problem.message;
     case "uncertain":
-      return "The saved-view outcome is uncertain. The server may have committed the request. Your submitted configuration is retained.";
+      return "The outcome of the saved-view change is unknown; it may have been saved. The configuration you sent is kept.";
     case "reviewed":
-      return "Recovery ended by your choice. No receipt was inferred from the resource observation.";
+      return "Recovery ended. The outcome of the earlier change is still unknown.";
     case "confirmed": {
       if (operation.attempt.kind === "delete")
         return "Saved view deleted. Source rows are unchanged.";
       if (operation.attempt.kind === "update")
         return operation.resource?.saved_view_version ===
           operation.attempt.base?.saved_view_version
-          ? "Saved configuration confirmed; no persisted change was needed."
+          ? "Already saved; no change was needed."
           : "Saved view updated.";
       return operation.attempt.kind === "duplicate"
         ? "Saved view duplicated."

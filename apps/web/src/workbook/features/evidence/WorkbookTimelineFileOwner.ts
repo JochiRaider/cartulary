@@ -73,6 +73,7 @@ export type TimelineFileSnapshot = Readonly<{
   key: string;
   recordId: string | null;
   reviewText: string | null;
+  reviewRowVersion: number | null;
   filename: string;
   sourceLabel: string;
   message: string;
@@ -215,7 +216,17 @@ export class WorkbookTimelineFileOwner {
               ? null
               : e.reviewCandidate === "draft"
                 ? "Original unsaved Timeline draft"
-                : `${String(e.reviewCandidate.cells["timeline.activity_synopsis_text"]?.value ?? e.reviewCandidate.cells["timeline.raw_activity_text"]?.value ?? "Timeline row")} · version ${e.reviewCandidate.row_version}`,
+                : String(
+                    e.reviewCandidate.cells["timeline.activity_synopsis_text"]
+                      ?.value ??
+                      e.reviewCandidate.cells["timeline.raw_activity_text"]
+                        ?.value ??
+                      "Timeline row",
+                  ),
+            reviewRowVersion:
+              e.reviewCandidate && e.reviewCandidate !== "draft"
+                ? e.reviewCandidate.row_version
+                : null,
             filename: e.filename,
             sourceLabel:
               e.source.label || e.recordId || "Original Timeline draft",
@@ -337,21 +348,21 @@ export class WorkbookTimelineFileOwner {
     if ((e.receipt || e.associationPresent) && e.refresh === "complete")
       return "Evidence attached.";
     if (e.stopped && !e.receipt)
-      return "Stopped. Dispatched work remains retained until its outcome is known; saved Evidence is preserved.";
+      return "Stopped. Work already sent stays listed until its outcome is known; saved Evidence is kept.";
     if (e.message) return e.message;
     if (e.receipt || e.associationPresent)
       return e.refresh === "complete"
         ? "Evidence attached."
         : e.refresh === "refreshing"
           ? "Evidence attached. Refreshing display."
-          : "Evidence attached. Refresh pending.";
+          : "Evidence attached. The view still needs a refresh.";
     if (e.linkUncertain)
-      return "Timeline attachment is uncertain. Recover the same link.";
+      return "The outcome of the Timeline attachment is unknown. Choose Resume to check it.";
     if (e.linkPending) return "Attaching Evidence to Timeline.";
     if (e.linkFailure)
       return "Evidence saved. Timeline attachment needs recovery.";
     if (e.draftSubmitted)
-      return "Evidence saved. Timeline creation is pending; resolve its retained save if needed.";
+      return "Evidence saved. The Timeline row is not saved yet; resolve its save if it needs attention.";
     if (e.evidence.state.receipt)
       return e.needsReview
         ? "Evidence saved. Review the original Timeline row before linking."
@@ -359,15 +370,15 @@ export class WorkbookTimelineFileOwner {
           ? "Evidence saved. Preparing Timeline attachment."
           : "Evidence saved. Resume Timeline attachment.";
     if (e.evidence.state.phase === "uncertain")
-      return "Evidence creation is uncertain. Recover the same creation.";
+      return "The outcome of creating the Evidence is unknown. Choose Resume to check it.";
     if (e.evidence.state.phase === "rejected")
-      return "Evidence finalization was rejected. The file is retained.";
-    if (e.evidence.state.pending) return "Finalizing Evidence.";
+      return "The Evidence was rejected. The file is kept.";
+    if (e.evidence.state.pending) return "Saving Evidence…";
     switch (e.upload.status.phase) {
       case "selected":
         return e.preparing
           ? "Checking the original Timeline source."
-          : "File retained for the original Timeline row.";
+          : "File kept for the original Timeline row.";
       case "ready":
         return "Upload prepared. Starting transfer.";
       case "transferred":
@@ -375,17 +386,17 @@ export class WorkbookTimelineFileOwner {
       case "slot_pending":
         return "Preparing upload.";
       case "slot_uncertain":
-        return "Upload preparation is uncertain. Recover the same request.";
+        return "The outcome of preparing the upload is unknown. Choose Resume to check it.";
       case "slot_rejected":
         return "Upload preparation was rejected.";
       case "transferring":
         return "Uploading file. You can keep editing.";
       case "transfer_uncertain":
-        return "Upload acknowledgement is uncertain. Resume to verify the stored file.";
+        return "The outcome of the upload is unknown. Choose Resume to check the stored file.";
       case "fresh_required":
         return "This upload target cannot be used. Start a fresh upload.";
       default:
-        return "File retained for the original Timeline row.";
+        return "File kept for the original Timeline row.";
     }
   }
   cancelVerification(key: string) {
@@ -499,7 +510,7 @@ export class WorkbookTimelineFileOwner {
     const existing = this.entries.get(source.key);
     if (existing && this.feedbackKind(existing) !== "completed")
       return this.reportAdmission(
-        "Resume or discard the retained file before choosing another.",
+        "Resume or discard the unfinished file before choosing another.",
       );
     if (existing) this.discard(source.key);
     this.admissionNotice = null;
@@ -644,7 +655,7 @@ export class WorkbookTimelineFileOwner {
       }
     } catch {
       e.message =
-        "The file and accepted progress are retained. Review the original Timeline row.";
+        "The file and its progress are kept. Review the original Timeline row.";
     } finally {
       e.preparing = false;
       e.reserving = false;
@@ -790,7 +801,7 @@ export class WorkbookTimelineFileOwner {
       row.cells["timeline.capture_state"]?.value === "superseded"
     ) {
       e.message =
-        "The original Timeline record could not be verified. Evidence remains saved.";
+        "The original Timeline record could not be checked. The Evidence is saved.";
       return null;
     }
     if (!review && (e.needsReview || row.row_version !== e.reviewedVersion)) {
@@ -816,7 +827,7 @@ export class WorkbookTimelineFileOwner {
       this.entries.get(e.source.key) !== e ||
       e.needsReview
     ) {
-      e.message = "Saved Evidence could not be verified. Retry review.";
+      e.message = "The saved Evidence could not be checked. Retry the review.";
       return;
     }
     this.observeDrafts();
@@ -942,7 +953,7 @@ export class WorkbookTimelineFileOwner {
       e.message =
         "Check the original Timeline source, then use the reviewed source.";
     } catch {
-      e.message = "The original Timeline source could not be verified.";
+      e.message = "The original Timeline record could not be checked.";
     } finally {
       e.preparing = false;
       this.publish();

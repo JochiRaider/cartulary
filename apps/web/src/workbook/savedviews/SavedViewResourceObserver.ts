@@ -210,13 +210,11 @@ export class SavedViewResourceObserver {
             ? outcome.value.failure
             : {
                 kind: "invalid_contract",
-                message:
-                  "The resource observation did not match its authority or identity.",
+                message: "The server's answer did not match this saved view.",
               }
           : {
               kind: "transport",
-              message:
-                "This saved view could not be refreshed. Retry the resource read.",
+              message: "This saved view could not be refreshed. Try again.",
             };
       if (problem.kind === "unavailable_target") this.unavailable(id, problem);
       else this.publish(id, { ...current, pending: false, problem });

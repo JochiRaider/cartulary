@@ -31,11 +31,11 @@ export function ObservationOperationStatus({
             ? "Observation change saved. Records and history refreshed."
             : entry.reconciliation === "refreshing"
               ? "Observation change saved. Refreshing records and history…"
-              : "Observation change saved. Refresh is still required."
+              : "Observation change saved. The views still need a refresh."
           : entry.phase === "uncertain"
-            ? "The observation outcome is unknown. The server may have saved it. Your original request is retained."
+            ? "The outcome of the observation change is unknown; it may have been saved. Choose Send again to check it."
             : entry.phase === "rejected"
-              ? "The observation change was not accepted. Your draft is retained."
+              ? "The observation change was not accepted. Your draft is kept."
               : entry.phase === "preparing"
                 ? "Checking the source, observation and target…"
                 : "Saving observation change…"}
@@ -47,7 +47,7 @@ export function ObservationOperationStatus({
           disabled={pending || !owner.canReplay()}
           onClick={() => void owner.replay(entry.attempt.id)}
         >
-          Replay original observation request
+          Send again
         </Button>
       ) : null}
       {entry.receipt && entry.reconciliation !== "complete" ? (

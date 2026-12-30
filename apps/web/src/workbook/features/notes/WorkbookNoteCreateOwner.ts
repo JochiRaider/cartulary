@@ -261,7 +261,7 @@ export class WorkbookNoteCreateOwner {
     if (!this.canSubmit() || !this.authority) return false;
     if (this.draft || this.busy) {
       this.message =
-        "Your Note draft is retained. Resume it, or explicitly discard it before starting another.";
+        "Your Note draft is kept. Resume it, or discard it before starting another.";
       this.publish();
       return false;
     }
@@ -397,15 +397,13 @@ export class WorkbookNoteCreateOwner {
   ) {
     const lifetime = this.lifetime;
     if (!this.authority)
-      throw new Error(
-        "Current authority is unavailable. Retry the authorization read.",
-      );
+      throw new Error("Your access could not be checked. Try again.");
     const current = await boundedRead(
       (observed) => this.authorityPort.observeCurrent(observed),
       signal,
     );
     if (lifetime !== this.lifetime || signal.aborted)
-      throw new Error("Authority changed. Review again.");
+      throw new Error("Your access changed. Review again.");
     const authority = this.authority;
     if (
       !current ||
@@ -413,7 +411,7 @@ export class WorkbookNoteCreateOwner {
       authority.actorId !== actorId ||
       (editing && !this.canReplay())
     )
-      throw new Error("Current edit access could not be verified.");
+      throw new Error("Your access to edit could not be checked.");
     return authority;
   }
   private async currentReview(
@@ -422,7 +420,7 @@ export class WorkbookNoteCreateOwner {
   ): Promise<NoteReview> {
     const reader = this.reader,
       lifetime = this.lifetime;
-    if (!reader) throw new Error("Note discovery is unavailable.");
+    if (!reader) throw new Error("What you can create could not be loaded.");
     const signal = new AbortController().signal;
     const authority = await this.currentAuthority(draft.actorId, true, signal);
     if (!this.canSubmit())
@@ -442,11 +440,11 @@ export class WorkbookNoteCreateOwner {
       );
       if (!row || row.row_version <= (this.removed.get(source.recordId) ?? 0))
         throw new Error(
-          "The Note source is unavailable. Choose another source or explicitly clear it; your text is retained.",
+          "The source is unavailable. Choose another source or clear it; your text is kept.",
         );
       if (row.row_version < (this.versions.get(source.recordId) ?? 0))
         throw new Error(
-          "The source projection is behind a known change. Retry review.",
+          "The source shown is older than a saved change. Retry the review.",
         );
       if (!acceptVersion && row.row_version !== source.rowVersion) {
         this.reviewRevision++;
@@ -463,7 +461,7 @@ export class WorkbookNoteCreateOwner {
       this.draft?.id !== draft.id ||
       this.draft.revision !== draft.revision
     )
-      throw new Error("Context changed. Review the retained Note.");
+      throw new Error("Context changed. Review your Note.");
     return freezeWorkbookValue({ authority, draft: { ...draft, source } });
   }
   async review() {
@@ -481,7 +479,7 @@ export class WorkbookNoteCreateOwner {
       });
       this.reviewedRevision = this.reviewRevision;
       this.message =
-        "Source and creation access reviewed. Your Note is ready for a fresh submission.";
+        "Source and creation access reviewed. Your Note is ready to create.";
     } catch (error) {
       if (lifetime === this.lifetime) this.message = this.safeMessage(error);
     } finally {
@@ -505,7 +503,7 @@ export class WorkbookNoteCreateOwner {
       return;
     if (this.reviewRevision !== this.reviewedRevision) {
       this.message =
-        "Review current source and access before creating this retained Note.";
+        "Review the source and your access before creating this Note.";
       this.publish();
       return;
     }
@@ -538,7 +536,7 @@ export class WorkbookNoteCreateOwner {
         }, new AbortController().signal);
         if (!coordinated)
           throw new Error(
-            "Resolve earlier source saves or conflicts before creating. Your Note is retained.",
+            "Finish earlier changes or conflicts of the source before creating. Your Note is kept.",
           );
       }
       const review = await this.currentReview(draft, false);
@@ -579,7 +577,7 @@ export class WorkbookNoteCreateOwner {
   private safeMessage(error: unknown) {
     return error instanceof Error
       ? error.message
-      : "The Note could not be prepared. Your draft is retained.";
+      : "The Note could not be prepared. Your draft is kept.";
   }
   private replace(id: string, patch: Partial<NoteEntry>) {
     const entry = this.entries.get(id);
@@ -664,7 +662,7 @@ export class WorkbookNoteCreateOwner {
         uncertain: true,
         transportPending: false,
         message:
-          "The result is unconfirmed. Recover this exact submission before editing or creating another Note.",
+          "The outcome is unknown. Choose Send again before editing or creating another Note.",
       });
     if (
       outcome.kind === "rejected" &&
@@ -732,7 +730,8 @@ export class WorkbookNoteCreateOwner {
     } catch {
       if (lifetime === this.lifetime)
         this.replace(id, {
-          message: "Current authority could not be verified. Retry recovery.",
+          message:
+            "Your access could not be checked. Choose Send again to retry.",
         });
     } finally {
       if (lifetime === this.lifetime) {
@@ -810,7 +809,7 @@ export class WorkbookNoteCreateOwner {
         this.replace(id, {
           refresh: "required",
           message:
-            "Note created, but views need refresh. Retry refresh sends reads only.",
+            "Note created. The views still need a refresh; Retry refresh creates nothing.",
         });
     } finally {
       if (lifetime === this.lifetime) this.refreshes.delete(id);

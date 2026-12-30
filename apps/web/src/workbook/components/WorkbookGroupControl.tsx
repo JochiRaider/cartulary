@@ -101,7 +101,7 @@ export function WorkbookGroupControl({
         <span id={statusId} role="status" style={groupUnappliedStyle}>
           Unapplied
           <span style={visuallyHiddenStyle}>
-            {`. Requested ${requestedLabel}; retained results grouped by ${projection.activeGroupLabel}.`}
+            {`. Requested ${requestedLabel}; the rows shown are still grouped by ${projection.activeGroupLabel}.`}
           </span>
         </span>
       ) : null}

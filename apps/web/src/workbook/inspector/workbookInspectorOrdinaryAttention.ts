@@ -143,7 +143,7 @@ export function workbookInspectorOrdinaryAttention(
               : "failure";
       const labels = {
         refresh: "Saved change needs refresh",
-        uncertain: "Unconfirmed change",
+        uncertain: "Change with unknown outcome",
         review: "Change needs review",
         in_progress: "Saving change",
         failure: "Change was not accepted",

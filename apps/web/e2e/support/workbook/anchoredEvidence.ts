@@ -158,17 +158,17 @@ export async function retainAnchoredEvidenceUncertainResult(
   await page.getByTestId(workbookInspectorCloseButtonTestId(f.view)).click();
   await openRecoveryItem(page, /^Evidence creation ·/);
   const recovery = page.getByRole("region", {
-    name: "Retained Evidence creation",
+    name: "Evidence creation",
     exact: true,
   });
   await expect(
-    recovery.getByText("Evidence creation outcome unconfirmed.", {
+    recovery.getByText("The outcome of creating the Evidence is unknown.", {
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     recovery.getByRole("button", {
-      name: "Recover Evidence creation",
+      name: "Send again",
       exact: true,
     }),
   ).toBeEnabled();

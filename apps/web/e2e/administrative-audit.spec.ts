@@ -245,7 +245,7 @@ test("administrative audit fences delayed pages and errors with keyboard filter 
   await new DeploymentAdministration(page).selectPanel("administrative-audit");
   await expect.poll(() => fixture.accessReads).toBe(accessReads + 1);
   await expect(panel.getByRole("status")).toContainText(
-    "continuation is no longer usable",
+    "next page can no longer be loaded",
   );
   expect(fixture.requests.length).toBe(rejectedReads);
   fixture.setPage([auditBrowserEvent()]);

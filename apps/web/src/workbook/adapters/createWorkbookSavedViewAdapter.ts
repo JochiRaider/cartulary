@@ -188,7 +188,7 @@ function failure<T>(
         ...common,
         kind: "unavailable_target",
         message:
-          "This saved view is unavailable. Check current access and retry the resource read.",
+          "This saved view is unavailable. Check your access and try again.",
       },
     };
   }
@@ -209,7 +209,7 @@ function failure<T>(
     failure: {
       ...common,
       kind: "terminal",
-      message: "The saved-view request could not be confirmed.",
+      message: "The outcome of the saved-view request is unknown.",
     },
   };
 }
@@ -308,7 +308,7 @@ export function createWorkbookSavedViewAdapter(options: {
       if (error instanceof SyntaxError)
         return problem<HTTPOperationResponse<I>>(
           "invalid_contract",
-          "The server returned malformed saved-view JSON.",
+          "The server's answer could not be read.",
           write,
         );
       return problem<HTTPOperationResponse<I>>(
@@ -336,7 +336,7 @@ export function createWorkbookSavedViewAdapter(options: {
         ? { kind: "accepted", value: resource }
         : problem(
             "invalid_contract",
-            "The server returned an unrelated or invalid saved-view resource.",
+            "The server's answer did not match this saved view.",
           );
     },
     async listPage(input) {
@@ -377,7 +377,7 @@ export function createWorkbookSavedViewAdapter(options: {
         if (error instanceof SyntaxError)
           return problem(
             "invalid_contract",
-            "The server returned malformed saved-view JSON.",
+            "The server's answer could not be read.",
           );
         return problem("transport", "Saved views could not be loaded.");
       }
@@ -407,7 +407,7 @@ export function createWorkbookSavedViewAdapter(options: {
         ? { kind: "accepted", value: resource }
         : problem(
             "invalid_contract",
-            "The server returned an invalid saved-view acknowledgement.",
+            "The server's answer did not match this saved view.",
             true,
           );
     },
@@ -438,7 +438,7 @@ export function createWorkbookSavedViewAdapter(options: {
         ? { kind: "accepted", value: resource }
         : problem(
             "invalid_contract",
-            "The server returned an invalid saved-view acknowledgement.",
+            "The server's answer did not match this saved view.",
             true,
           );
     },
@@ -459,7 +459,7 @@ export function createWorkbookSavedViewAdapter(options: {
         ? { kind: "accepted", value: undefined }
         : problem(
             "invalid_contract",
-            "The server returned an invalid saved-view acknowledgement.",
+            "The server's answer did not match this saved view.",
             true,
           );
     },

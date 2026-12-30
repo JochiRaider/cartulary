@@ -316,9 +316,9 @@ export function WorkbookCommandsControl() {
           </p>
           <p>
             {captured.current?.selection.length
-              ? `Target: ${captured.current.selection.length} selected committed records`
+              ? `Target: ${captured.current.selection.length} selected saved records`
               : captured.current?.cell
-                ? "Target: selected committed cell"
+                ? "Target: selected saved cell"
                 : "Target: current workbook surface"}
           </p>
           <ul

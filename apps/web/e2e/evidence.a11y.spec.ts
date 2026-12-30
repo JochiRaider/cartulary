@@ -759,7 +759,7 @@ test("a11y.anchored-evidence anchor metadata references and retained unconfirmed
   await submit.press("Enter");
   await expect(timestamp).toHaveAttribute("aria-invalid", "true");
   await expect(timestamp).toHaveAccessibleDescription(
-    /timestamp|RFC3339|date/i,
+    /timestamp with a timezone/,
   );
   await timestamp.fill("");
   const choose = form.getByRole("button", {
@@ -829,7 +829,7 @@ test("a11y.anchored-evidence anchor metadata references and retained unconfirmed
     fixture,
   );
   const recover = recovery.getByRole("button", {
-    name: "Recover Evidence creation",
+    name: "Send again",
     exact: true,
   });
   for (const viewport of [
@@ -895,7 +895,7 @@ test("a11y.evidence-file-recovery keeps stage recovery local reachable and keybo
     includeHidden: true,
   });
   await expect(recovery.getByRole("status")).toContainText(
-    "Upload preparation is uncertain",
+    "The outcome of preparing the upload is unknown",
   );
   await expect(recovery.getByRole("status")).toHaveAttribute(
     "aria-live",
@@ -903,7 +903,7 @@ test("a11y.evidence-file-recovery keeps stage recovery local reachable and keybo
   );
   const resume = recovery.getByRole("button", { name: "Resume", exact: true });
   const discard = recovery.getByRole("button", {
-    name: "Discard retained file work",
+    name: "Discard this file",
     exact: true,
   });
   for (const viewport of [

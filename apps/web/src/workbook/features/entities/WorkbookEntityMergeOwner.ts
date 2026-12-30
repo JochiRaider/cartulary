@@ -27,7 +27,7 @@ type EntityMergeOwnerSnapshot = {
 const reviewRequired: WorkbookOperationFailure = {
   kind: "stale_target",
   message:
-    "The reviewed records changed or earlier writes could not finish. Refresh both records and review the merge again. No merge was sent.",
+    "The records changed after your review, or earlier changes could not finish. Refresh both records and review the merge again. Nothing was sent.",
 };
 
 // Explicit merges have workbook lifetime, separate from history and autosave.
@@ -297,7 +297,7 @@ export class WorkbookEntityMergeOwner {
           ? {
               kind: "stale_target",
               message:
-                "Recovery could not be sent. The earlier merge outcome is still unknown; retain this exact attempt.",
+                "The request could not be sent again. The outcome of the merge is still unknown; keep this entry.",
             }
           : reviewRequired,
       });

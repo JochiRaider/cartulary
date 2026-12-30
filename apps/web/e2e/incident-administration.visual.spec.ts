@@ -220,9 +220,7 @@ test("Capture Membership management drafts pending uncertainty confirmed recover
   fixture.gateWrite(pending.promise);
   fixture.mutation(500);
   await panel.getByRole("button", { name: "Save role", exact: true }).click();
-  await expect(
-    panel.getByText(/Saving the reviewed membership action/u),
-  ).toBeVisible();
+  await expect(panel.getByText(/Saving the membership change/u)).toBeVisible();
   await assertViewportVisualRegression(page, "membership-management-pending", {
     anchor: { locator: panel, align: "start" },
   });

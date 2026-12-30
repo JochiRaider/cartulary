@@ -265,9 +265,7 @@ test("Workbook Group retains requested keyboard choice after failed replacement"
   const groupStatus = page.locator(
     `[id="${gridGroupingSelectTestId(timelineViewSchemaId)}-unapplied"]`,
   );
-  await expect(groupStatus).toContainText(
-    "retained results grouped by Capture State",
-  );
+  await expect(groupStatus).toContainText("still grouped by Capture State");
   await retry.click();
   const evidenceChip = page.getByTestId(
     workbookQueryEntryTestId(

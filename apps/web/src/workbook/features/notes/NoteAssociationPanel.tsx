@@ -109,7 +109,7 @@ export function NoteAssociationPanel({
     : state.authority.closed
       ? "This incident is closed. Associations are read-only."
       : owner.blocksRecord(row.record_id)
-        ? "An association operation is pending. Recover it before making another change."
+        ? "An earlier association change has not finished. Open Recovery before making another."
         : null;
   const page = list?.page;
   // Every listed item is managed from this Note: a related-note read lists

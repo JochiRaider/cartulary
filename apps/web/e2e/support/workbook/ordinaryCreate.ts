@@ -141,7 +141,7 @@ export async function retainOrdinaryUncertainty(
     exact: true,
   });
   await expect(
-    recovery.getByRole("button", { name: "Recover submission", exact: true }),
+    recovery.getByRole("button", { name: "Send again", exact: true }),
   ).toBeVisible();
   return { bodies, recovery };
 }

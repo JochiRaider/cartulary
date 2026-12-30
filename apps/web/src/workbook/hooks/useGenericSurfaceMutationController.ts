@@ -129,7 +129,7 @@ export function useGenericSurfaceMutationController({
         const failure = {
           kind: "validation" as const,
           message:
-            "This record cannot be submitted while an operation needs recovery or authorization is unavailable. Your draft is retained.",
+            "This record cannot be saved while an earlier change needs recovery or your access is unavailable. Your draft is kept.",
         };
         if (request.onFailure) request.onFailure(failure);
         else setValidationError(failure.message);

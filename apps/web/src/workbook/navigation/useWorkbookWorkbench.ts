@@ -248,8 +248,7 @@ export function useWorkbookWorkbench(options: {
                 );
               if (outcome === "failed" && admitted())
                 setNotice({
-                  message:
-                    "This destination could not be presented. Retry navigation.",
+                  message: "This destination could not be opened. Try again.",
                   retry,
                   openBase: null,
                 });
@@ -300,7 +299,7 @@ export function useWorkbookWorkbench(options: {
           )
             current.current.authorityFailure();
           return fail(
-            "Navigation was not applied. Your previous view is retained.",
+            "The view was not changed. Your previous view is still open.",
           );
         };
         if (target.sheetRef.kind === "extension_workspace") {
@@ -386,7 +385,7 @@ export function useWorkbookWorkbench(options: {
             : commands.currentLayoutStateForSurface(view);
           if (layout === null)
             return fail(
-              "The captured view configuration is no longer compatible.",
+              "The columns of the earlier view no longer fit this sheet.",
               "surface",
             );
           if (
@@ -401,7 +400,7 @@ export function useWorkbookWorkbench(options: {
             )
           )
             return fail(
-              "The captured query is no longer compatible.",
+              "The filter, sort and group of the earlier view no longer fit this sheet.",
               "surface",
             );
           const anchor =
@@ -525,7 +524,7 @@ export function useWorkbookWorkbench(options: {
           )
             setNotice({
               message:
-                "The saved view changed. Your captured query and layout were restored; Modified reflects their current difference.",
+                "The saved view changed. Your own filter, sort, group and columns were restored; Modified shows how they differ.",
               retry: null,
               openBase: null,
             });

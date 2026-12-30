@@ -182,7 +182,7 @@ export class ObservationCollection<T> {
         failure: {
           kind: invalid ? "invalid_contract" : "retryable",
           message: invalid
-            ? "The continuation could not be verified. Restart this collection."
+            ? "The next page could not be read. Start this list again."
             : "The collection could not be loaded. Retry this read.",
         },
       });

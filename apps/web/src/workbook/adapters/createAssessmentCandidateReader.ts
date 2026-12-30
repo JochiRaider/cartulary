@@ -117,7 +117,7 @@ export function createAssessmentCandidateReader(options: {
             failure: {
               kind: responseAccepted ? "invalid_contract" : "retryable",
               message: responseAccepted
-                ? "Candidate data could not be verified. Restart from First."
+                ? "The candidates could not be read. Choose First candidates to start again."
                 : "Candidates could not be loaded. Retry this read.",
             },
           };

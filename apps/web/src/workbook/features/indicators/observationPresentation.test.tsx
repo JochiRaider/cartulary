@@ -85,7 +85,7 @@ it("Observation uncertainty survives close and reopen without completing detache
   input.setSelectionRange(2, 11);
   fireEvent.click(screen.getByRole("button", { name: "Use selected text" }));
   fireEvent.click(screen.getByRole("button", { name: "Create observation" }));
-  await screen.findByText(/The observation outcome is unknown/);
+  await screen.findByText(/The outcome of the observation change is unknown/);
   const a = t.entry()?.attempt;
   view.unmount();
   render(
@@ -110,7 +110,7 @@ it("Observation uncertainty survives close and reopen without completing detache
   expect(recoveryHeading?.textContent).toBe("Indicator observation");
   expect(recoveryHeading).toBe(document.activeElement);
   const replay = screen.getByRole("button", {
-    name: "Replay original observation request",
+    name: "Send again",
   });
   replay.focus();
   fireEvent.click(replay);

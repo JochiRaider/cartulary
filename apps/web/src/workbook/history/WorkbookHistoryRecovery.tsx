@@ -56,9 +56,9 @@ export function WorkbookHistoryRecovery() {
       summary: entry.receipt
         ? entry.reconciliation === "complete"
           ? "Completed"
-          : "Saved; refresh required"
+          : "Saved. The view still needs a refresh."
         : entry.phase === "uncertain"
-          ? "Outcome unconfirmed"
+          ? "Outcome unknown"
           : entry.phase === "rejected"
             ? "Review required"
             : "In progress",
@@ -169,7 +169,7 @@ function HistoryRecoveryEntry({
             void owner.replay(entry.attempt.id);
           }}
         >
-          Replay exact action
+          Send again
         </Button>
       ) : null}
       {entry.phase === "acknowledged" && entry.reconciliation !== "complete" ? (
@@ -204,14 +204,14 @@ function HistoryRecoveryEntry({
           disabled={pending || !allowed}
           onClick={() => setReplacement(true)}
         >
-          Prepare replacement action
+          Prepare a new action
         </Button>
       ) : null}
       {replacement && owner.canReplace(entry.attempt.id) ? (
         <WorkbookInspectorConfirmation
           operation={label}
           subject={entry.attempt.subject.label}
-          confirmLabel="Confirm replacement action"
+          confirmLabel="Confirm new action"
           destructive={entry.attempt.operation === "delete"}
           onCancel={() => setReplacement(false)}
           onConfirm={() => {

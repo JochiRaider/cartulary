@@ -213,8 +213,7 @@ export function AnchoredEvidenceForm({
       {state.message ? <p role="status">{state.message}</p> : null}
       {state.needsReview ? (
         <p role="status">
-          Context changed. Review the anchor and retained metadata before
-          creating.
+          Context changed. Review the anchor and your metadata before creating.
         </p>
       ) : null}
       <div style={workbookFormActionsStyle}>

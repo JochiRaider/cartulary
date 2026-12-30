@@ -1156,7 +1156,7 @@ describe("workbook collaboration coverage", () => {
     await waitForPendingQueueState({
       expectedPendingUnits: 1,
       expectedSaveState: "Syncing",
-      secondaryIncludes: "Authentication is required",
+      secondaryIncludes: "Sign in again",
     });
 
     expect(timelineRecordPatchCallURLs(fetchMock)).toHaveLength(1);
@@ -1495,7 +1495,7 @@ describe("workbook collaboration coverage", () => {
     );
     expect(recoveryPanel.textContent).toContain("Queued edits");
     expect(recoveryPanel.textContent).toContain(
-      "A queued edit could not be replayed safely. Retry it with a new request ID, or discard the blocked edit to continue.",
+      "A queued edit conflicts with an earlier request. Send it as a new request, or discard it to continue.",
     );
     expect(recoveryPanel.textContent).not.toMatch(
       /client_txn_conflict|timeline-client-|\/api\/v1|conflict-token/u,

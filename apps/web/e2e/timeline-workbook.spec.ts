@@ -1168,7 +1168,15 @@ test("Timeline exact action recovery preserves committed transitions change sets
       name: "Timeline action recovery",
       exact: true,
     });
-    await expect(recovery).toContainText("Timeline action outcome unknown.");
+    await expect(recovery).toContainText(
+      "The outcome of the Timeline action is unknown.",
+    );
+    const action = recovery.getByRole("article");
+    await expect(action).toHaveAttribute(
+      "data-reviewed-row-version",
+      String(target.row_version),
+    );
+    await expect(action).not.toHaveAttribute("data-row-version");
     const before = await fetchFullRecordHistory(page, target.record_id);
     await expect(
       page
@@ -1183,6 +1191,10 @@ test("Timeline exact action recovery preserves committed transitions change sets
     await expect(
       page.getByTestId(timelineCaptureActionTestId("result", target.record_id)),
     ).toContainText("completed");
+    await expect(action).toHaveAttribute(
+      "data-row-version",
+      String(target.row_version + 1),
+    );
     await expect(
       page.getByTestId(
         timelineCaptureActionTestId("refresh", target.record_id),

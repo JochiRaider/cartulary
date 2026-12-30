@@ -269,7 +269,7 @@ const testTimestamp = "2026-07-31T20:00:00Z";
 const testAccountMenuTriggerTestId = "test-account-menu-trigger";
 // The incident access notice's polite status during an uncertainty episode.
 const incidentAccessConfirming =
-  "Confirming access. Protected content is hidden and unsaved work is kept.";
+  "Checking access. Protected content is hidden and unsaved work is kept.";
 
 function TestAccountApplicationMenu({
   currentIncidentRole,
@@ -1673,7 +1673,7 @@ describe("WorkbookShell surface selection", () => {
       screen.getByTestId(genericCreateSubmitTestId(evidenceViewSchemaId)),
     );
     const recovery = await screen.findByRole("button", {
-      name: "Recover submission",
+      name: "Send again",
     });
     fireEvent.change(input, { target: { value: "A distinct next draft" } });
     fireEvent.click(recovery);
@@ -1716,7 +1716,7 @@ describe("WorkbookShell surface selection", () => {
       screen.getByTestId(gridShellTestId(timelineViewSchemaId)),
     ).toBeTruthy();
     fireEvent.click(screen.getByTestId(surfaceTabTestId(evidenceViewSchemaId)));
-    expect(await screen.findByText(/Row accepted/u)).toBeTruthy();
+    expect(await screen.findByText(/Row created/u)).toBeTruthy();
     expect(ordinaryWrites()).toHaveLength(1);
   });
 
@@ -1733,13 +1733,13 @@ describe("WorkbookShell surface selection", () => {
       screen.getByTestId(genericCreateSubmitTestId(evidenceViewSchemaId)),
     );
     const refresh = await screen.findByRole("button", {
-      name: "Refresh accepted result",
+      name: "Refresh saved row",
     });
     scenario.queryResponseOverride = null;
     fireEvent.click(refresh);
     await flushWorkbookAsync();
     expect(ordinaryWrites()).toHaveLength(1);
-    expect(await screen.findByText(/Row accepted/u)).toBeTruthy();
+    expect(await screen.findByText(/Row created/u)).toBeTruthy();
   });
 
   it("coordinates simultaneous recovery families through production shell controls", async () => {
@@ -1829,7 +1829,7 @@ describe("WorkbookShell surface selection", () => {
       target: { value: "Acknowledged Note" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Create note" }));
-    await screen.findByText(/Note created, but views need refresh/);
+    await screen.findByText(/Note created\. The views still need a refresh/);
     expect(screen.getByTestId(saveStateTestId()).textContent).toBe("Saved");
     expect(screen.getByRole("button", { name: "Recovery (1)" })).toBeTruthy();
     act(() => {
@@ -1986,7 +1986,7 @@ describe("WorkbookShell surface selection", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "All recovery" }));
     fireEvent.click(screen.getByRole("button", { name: /^Fill ·/ }));
-    const retryBatch = screen.getByRole("button", { name: "Retry fill" });
+    const retryBatch = screen.getByRole("button", { name: "Send again" });
     retryBatch.focus();
     act(() => runtime.batches.setAuthority({ ...authority, closed: true }));
     expect(retryBatch.getAttribute("aria-disabled")).toBe("true");
@@ -4420,7 +4420,7 @@ describe("WorkbookShell surface selection", () => {
       "FQDN: Carry as reusable loser.example.test",
     );
     expect(mergePlan.textContent).toContain(
-      "Hostname: Duplicate no-op survivor.example.test",
+      "Hostname: Already there survivor.example.test",
     );
     expect(mergePlan.textContent).toContain(
       "Hostname: Carry as reusable old-loser-host",
@@ -4428,12 +4428,12 @@ describe("WorkbookShell surface selection", () => {
     expect(mergePlan.textContent).toContain(
       "Aliases to copy: Shared-Alias, loser-alias",
     );
-    expect(mergePlan.textContent).toContain("Alias duplicate no-op: none");
+    expect(mergePlan.textContent).toContain("Aliases already there: none");
     expect(mergePlan.textContent).toContain(
-      "The historical loser, merge lineage and source provenance are retained. Ordinary aliases remain suggestion-only; reusable identifiers remain exact-match values.",
+      "The loser, the record of the merge and the source of each value are kept. Aliases are only suggested; reusable identifiers must match exactly.",
     );
     expect(mergePlan.textContent).toContain(
-      "This review explains loaded identifiers and aliases. The server checks collisions, current versions, dependencies and authorization when the merge is submitted.",
+      "This review covers the identifiers and aliases loaded here. The server checks conflicts, newer changes and your access when you confirm the merge.",
     );
 
     fireEvent.click(screen.getByTestId(entityMergeControlTestId("review")));
@@ -4459,9 +4459,7 @@ describe("WorkbookShell surface selection", () => {
     await waitFor(() => {
       expect(
         screen.getByTestId(entityMergeControlTestId("message")).textContent,
-      ).toContain(
-        `Merged Loser host (${loserId}) into Survivor host (${survivorId})`,
-      );
+      ).toContain("Merged Loser host into Survivor host.");
     });
     await expectRecordIds(hostsViewSchemaId, [survivorId, unrelatedId]);
     expect(
@@ -5613,7 +5611,7 @@ describe("WorkbookShell surface selection", () => {
             { name: "Inspector file recovery: screenshot.txt" },
           ),
         ).getByText(
-          "Upload acknowledgement is uncertain. Resume to verify the stored file.",
+          "The outcome of the upload is unknown. Choose Resume to check the stored file.",
         ),
       ).toBeTruthy();
     });

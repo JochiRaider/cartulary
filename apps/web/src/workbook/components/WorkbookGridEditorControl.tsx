@@ -201,7 +201,7 @@ export function workbookGridEditorAdapter<Row>({
                 Clear {field.label}
               </Button>
             ) : null}
-            {context.draftValue === null ? <span>Clear on commit</span> : null}
+            {context.draftValue === null ? <span>Clear when saved</span> : null}
             <Button tone="secondary" onClick={() => context.commit()}>
               Commit
             </Button>
@@ -264,7 +264,7 @@ function WorkbookGridDraftFeedback({
   return (
     <span role="status">
       {stale.length
-        ? "Saved values changed. Review before committing this draft. "
+        ? "Saved values changed. Review them before saving this draft. "
         : (draft.validation ?? "Unsaved ")}
       {stale.length ? (
         <Button tone="secondary" onClick={() => drafts.review(identity, row)}>

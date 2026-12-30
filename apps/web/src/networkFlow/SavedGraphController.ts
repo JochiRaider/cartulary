@@ -295,7 +295,7 @@ export class SavedGraphController {
         const failure = new SavedGraphWriteError(
           "authorization",
           uncertain ? "uncertain" : "rejected",
-          "Authority changed. Review current access before continuing.",
+          "Your access changed. Review it before continuing.",
         );
         this.update({
           operation:

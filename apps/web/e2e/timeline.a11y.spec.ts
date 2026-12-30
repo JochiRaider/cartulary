@@ -106,6 +106,7 @@ test("a11y.timeline-capture review and recovery retain keyboard focus across res
   const outcome = page.getByRole("region", { name: "Timeline action result" });
   await expect.poll(focusIsInHistory).toBe(true);
   await expect(outcome).toContainText("Superseded.");
+  await expect(outcome).toHaveAttribute("data-row-version", /^\d+$/u);
   await expect(editor).toHaveCount(0);
   await expect.poll(focusIsInHistory).toBe(true);
   const trigger = recoveryEntry(page);

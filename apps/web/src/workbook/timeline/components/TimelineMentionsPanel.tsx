@@ -160,7 +160,7 @@ export function TimelineMentionsPanel({
         {item.status === "dismissed" && items[0]?.itemRef === item.itemRef ? (
           <div>
             <p style={relationshipHeadingStyle}>Dismissed in this session</p>
-            <p>Observed here; use History for durable changes.</p>
+            <p>Seen in this session only; History holds the saved changes.</p>
           </div>
         ) : null}
         <MenuItem

@@ -178,14 +178,12 @@ export function DecisionSupersessionEditor({
     });
     if (!attempt) {
       setNotice(
-        "This review could not be admitted. Check current access and earlier writes, then review again.",
+        "The supersession could not be started. Check your access and wait for earlier changes, then review again.",
       );
       return;
     }
     focusNotice.current = true;
-    setNotice(
-      "Supersession admitted. Its progress and recovery remain in Recovery.",
-    );
+    setNotice("Supersession started. Follow it in Recovery.");
     void owner.execute(attempt);
   }
   if (!snapshot.authority) return null;
@@ -255,7 +253,7 @@ export function DecisionSupersessionEditor({
                         target,
                       ) === null,
                   )
-                ? "All visible Decision candidates loaded."
+                ? "All Decisions are listed."
                 : "No eligible replacement Decisions are available."))}
       </p>
       {candidates.state === "failed" ? (
@@ -330,7 +328,7 @@ export function DecisionSupersessionEditor({
             <span data-generated-metadata="supersession-record-reference">
               {reviewed.replacement.recordId}
             </span>
-            ), {reviewed.replacement.status}, loaded version{" "}
+            ), {reviewed.replacement.status}, version{" "}
             {reviewed.replacement.baseRowVersion}.
           </p>
           <p>

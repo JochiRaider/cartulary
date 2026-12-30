@@ -183,7 +183,7 @@ export function useGenericSurfaceQuery({
             failure: {
               kind: "stale_target" as const,
               message:
-                "The query is older than an accepted change. Refresh current rows.",
+                "The rows shown are older than a saved change. Refresh to load the current ones.",
             },
           };
           browser.reject(result.value, failure.failure);

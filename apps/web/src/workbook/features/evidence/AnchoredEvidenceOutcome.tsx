@@ -27,7 +27,7 @@ export function AnchoredEvidenceOutcome({
     : entry.phase === "rejected"
       ? "Evidence creation rejected."
       : entry.phase === "uncertain"
-        ? "Evidence creation outcome unconfirmed."
+        ? "The outcome of creating the Evidence is unknown."
         : "Creating Evidence…";
   return (
     <section
@@ -55,7 +55,7 @@ export function AnchoredEvidenceOutcome({
           disabled={preparing || entry.transportPending || !owner.canReplay()}
           onClick={() => void owner.replay(entry.attempt.clientTxnId)}
         >
-          Recover Evidence creation
+          Send again
         </Button>
       ) : null}
       {entry.receipt && entry.refresh !== "complete" ? (
@@ -71,7 +71,7 @@ export function AnchoredEvidenceOutcome({
       <details>
         <DisclosureSummary>Submission details</DisclosureSummary>
         <p style={{ overflowWrap: "anywhere" }}>
-          Transaction: {entry.attempt.clientTxnId}
+          Request ID: {entry.attempt.clientTxnId}
         </p>
         {entry.receipt ? (
           <p style={{ overflowWrap: "anywhere" }}>

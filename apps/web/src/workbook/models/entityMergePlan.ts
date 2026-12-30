@@ -45,7 +45,7 @@ function planningInput(row: EntityRow, issues: string[]): Input {
   const fields = entityMergeIdentifierFields[row.entityType];
   const fail = () =>
     issues.push(
-      `The loaded identifiers or aliases for ${row.label} (${row.recordId}) could not be verified. Refresh before reviewing.`,
+      `The identifiers or aliases loaded for ${row.label} could not be checked. Refresh before reviewing.`,
     );
   for (const field of fields) {
     const cell = row.rawRow.cells[field.key];
@@ -216,9 +216,9 @@ export function buildMergePlan(
       candidates.aliases.filter((alias) => survivorAliases.has(alias)),
     ),
     provenanceOnlySummary:
-      "The historical loser, merge lineage and source provenance are retained. Ordinary aliases remain suggestion-only; reusable identifiers remain exact-match values.",
+      "The loser, the record of the merge and the source of each value are kept. Aliases are only suggested; reusable identifiers must match exactly.",
     dependencySummary:
-      "This review explains loaded identifiers and aliases. The server checks collisions, current versions, dependencies and authorization when the merge is submitted.",
+      "This review covers the identifiers and aliases loaded here. The server checks conflicts, newer changes and your access when you confirm the merge.",
   });
 }
 
@@ -230,6 +230,6 @@ export function mergeIdentifierOutcomeText(
       ? "Promote"
       : outcome.action === "carry_forward"
         ? "Carry as reusable"
-        : "Duplicate no-op";
+        : "Already there";
   return `${action} ${outcome.displayValue}`;
 }

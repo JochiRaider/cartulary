@@ -157,7 +157,7 @@ async function runRecovery(
   await correction.click();
   await expect(
     page.getByText(
-      "Unfinished entity creation is retained. Open Correction and resolution to continue.",
+      "Your unfinished entity is kept. Open Correction and resolution to continue.",
       { exact: true },
     ),
   ).toBeVisible();
@@ -186,10 +186,10 @@ async function runRecovery(
   if (outcome === "uncertain") {
     await expect(
       page.getByRole("region", { name: "Mention operation status" }),
-    ).toContainText("The outcome is uncertain.");
+    ).toContainText("The outcome is unknown;");
     await correction.click();
     await expect(
-      page.getByRole("button", { name: "Replay mention action", exact: true }),
+      page.getByRole("button", { name: "Send again", exact: true }),
     ).toBeVisible();
     expect(resolves).toHaveLength(1);
     await page.getByTestId(workbookSurfacesMenuTriggerTestId()).click();
@@ -205,9 +205,11 @@ async function runRecovery(
   const trigger = recoveryEntry(page);
   await openRecoveryItem(page, /^Mention creation and resolution ·/);
   const recovery = page.getByRole("region", {
-    name: "Retained mention operations",
+    name: "Mention changes",
   });
-  await expect(recovery).toContainText("Entity saved:");
+  await expect(
+    recovery.getByRole("region", { name: "Entity creation result" }),
+  ).toContainText("Entity saved:");
   if (outcome === "uncertain") {
     await expect(recovery).toContainText(
       "Entity saved; its sheet still needs refreshing.",
@@ -235,12 +237,10 @@ async function runRecovery(
     contentType: "image/png",
   });
   if (outcome === "uncertain") {
-    await expect(recovery).toContainText("The outcome is uncertain.");
-    await recovery
-      .getByRole("button", { name: "Replay mention action" })
-      .click();
+    await expect(recovery).toContainText("The outcome is unknown;");
+    await recovery.getByRole("button", { name: "Send again" }).click();
     await expect(recovery).toContainText(
-      "Mention action completed; refresh is still required.",
+      "Mention action completed. The view still needs a refresh.",
     );
     expect(blockedRefreshes).toBeGreaterThan(0);
     failRefresh = false;
@@ -268,7 +268,7 @@ async function runRecovery(
       name: "Mention operation status",
     });
     await expect(status).toContainText(
-      "Mention action completed; refresh is still required.",
+      "Mention action completed. The view still needs a refresh.",
     );
     expect(blockedRefreshes).toBeGreaterThan(0);
     failRefresh = false;

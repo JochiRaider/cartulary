@@ -497,10 +497,10 @@ describe("Saved-view operation owner", () => {
     h.resources([resource({ scope: "system", owner_user_id: null })]);
     await h.controller.refresh();
     expect(h.controller.unavailableReason("update", binding.subject)).toContain(
-      "immutable",
+      "System saved views cannot be changed",
     );
     expect(h.controller.unavailableReason("delete", binding.subject)).toContain(
-      "immutable",
+      "System saved views cannot be changed",
     );
     expect(
       h.controller.unavailableReason("duplicate", binding.subject),

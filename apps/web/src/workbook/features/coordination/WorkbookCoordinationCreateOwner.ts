@@ -252,7 +252,7 @@ export class WorkbookCoordinationCreateOwner {
     if (!this.canSubmit() || !this.authority) return false;
     if (this.draft || this.busy) {
       this.message =
-        "Your coordination draft is retained. Resume it, or explicitly discard it before starting another.";
+        "Your draft is kept. Resume it, or discard it before starting another.";
       this.publish();
       return false;
     }
@@ -477,15 +477,13 @@ export class WorkbookCoordinationCreateOwner {
   ) {
     const lifetime = this.lifetime;
     if (!this.authority)
-      throw new Error(
-        "Current authority is unavailable. Retry the authorization read.",
-      );
+      throw new Error("Your access could not be checked. Try again.");
     const current = await boundedRead(
       (observed) => this.authorityPort.observeCurrent(observed),
       signal,
     );
     if (lifetime !== this.lifetime || signal.aborted)
-      throw new Error("Authority changed. Review again.");
+      throw new Error("Your access changed. Review again.");
     const authority = this.authority;
     if (
       !current ||
@@ -493,7 +491,7 @@ export class WorkbookCoordinationCreateOwner {
       authority.actorId !== actorId ||
       (editing && !this.canReplay())
     )
-      throw new Error("Current edit access could not be verified.");
+      throw new Error("Your access to edit could not be checked.");
     return authority;
   }
   private async currentReview(
@@ -502,7 +500,7 @@ export class WorkbookCoordinationCreateOwner {
   ) {
     const reader = this.reader,
       lifetime = this.lifetime;
-    if (!reader) throw new Error("Creation discovery is unavailable.");
+    if (!reader) throw new Error("What you can create could not be loaded.");
     const signal = new AbortController().signal;
     const authority = await this.currentAuthority(draft.actorId, true, signal);
     if (!this.canSubmit())
@@ -533,11 +531,11 @@ export class WorkbookCoordinationCreateOwner {
       );
       if (!row || row.row_version <= (this.removed.get(source.recordId) ?? 0))
         throw new Error(
-          "Source is unavailable. Choose another source or explicitly clear it; your draft is retained.",
+          "The source is unavailable. Choose another source or clear it; your draft is kept.",
         );
       if (row.row_version < (this.versions.get(source.recordId) ?? 0))
         throw new Error(
-          "Source projection is behind a known change. Retry review.",
+          "The source shown is older than a saved change. Retry the review.",
         );
       if (!acceptVersion && row.row_version !== source.rowVersion) {
         this.reviewRevision++;
@@ -588,7 +586,7 @@ export class WorkbookCoordinationCreateOwner {
             );
             if (result.kind !== "accepted")
               throw new Error(
-                "References could not be verified. Retry review.",
+                "The references could not be checked. Retry the review.",
               );
             for (const candidate of result.value.candidates)
               if (
@@ -624,11 +622,11 @@ export class WorkbookCoordinationCreateOwner {
       this.draft?.id !== draft.id ||
       this.draft.revision !== draft.revision
     )
-      throw new Error("Context changed. Review the retained draft.");
+      throw new Error("Context changed. Review your draft.");
     if (Object.keys(errors).length) {
       this.errors = errors;
       throw new Error(
-        "Review unavailable references. Your selections are retained.",
+        "Some references are unavailable. Review them; your selection is kept.",
       );
     }
     return freezeWorkbookValue({ authority, draft: { ...draft, source } });
@@ -677,7 +675,7 @@ export class WorkbookCoordinationCreateOwner {
       return;
     if (this.reviewRevision !== this.reviewedRevision) {
       this.message =
-        "Review current source and access before creating this retained Coordination.";
+        "Review the source and your access before creating this Coordination.";
       this.publish();
       return;
     }
@@ -710,7 +708,7 @@ export class WorkbookCoordinationCreateOwner {
         }, new AbortController().signal);
         if (!coordinated)
           throw new Error(
-            "Resolve earlier source saves or conflicts before creating. Your Coordination is retained.",
+            "Finish earlier changes or conflicts of the source before creating. Your draft is kept.",
           );
       }
       const review = await this.currentReview(draft, false);
@@ -754,7 +752,7 @@ export class WorkbookCoordinationCreateOwner {
   private safeMessage(error: unknown) {
     return error instanceof Error
       ? error.message
-      : "The Coordination could not be prepared. Your draft is retained.";
+      : "The Coordination could not be prepared. Your draft is kept.";
   }
   private replace(id: string, patch: Partial<CoordinationEntry>) {
     const entry = this.entries.get(id);
@@ -867,7 +865,7 @@ export class WorkbookCoordinationCreateOwner {
         uncertain: true,
         transportPending: false,
         message:
-          "The result is unconfirmed. Recover this exact submission before editing or creating another Coordination.",
+          "The outcome is unknown. Choose Send again before editing or creating another Coordination.",
       });
     if (
       outcome.kind === "rejected" &&
@@ -935,7 +933,8 @@ export class WorkbookCoordinationCreateOwner {
     } catch {
       if (lifetime === this.lifetime)
         this.replace(id, {
-          message: "Current authority could not be verified. Retry recovery.",
+          message:
+            "Your access could not be checked. Choose Send again to retry.",
         });
     } finally {
       if (lifetime === this.lifetime) {
@@ -1020,7 +1019,7 @@ export class WorkbookCoordinationCreateOwner {
         this.replace(id, {
           refresh: "required",
           message:
-            "Coordination created, but views need refresh. Retry refresh sends reads only.",
+            "Coordination created. The views still need a refresh; Retry refresh creates nothing.",
         });
     } finally {
       if (lifetime === this.lifetime) {

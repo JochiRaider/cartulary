@@ -119,9 +119,7 @@ async function exerciseTaskPatchRecovery(
       ),
     )
     .click();
-  await expect(
-    page.getByRole("button", { name: "Retry original Task change" }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send again" })).toBeVisible();
   await page
     .getByTestId(workbookInspectorCloseButtonTestId(taskRequestsViewSchemaId))
     .click();
@@ -129,9 +127,7 @@ async function exerciseTaskPatchRecovery(
     rows: await queryViewRows(page, incidentId, taskRequestsViewSchemaId),
     history: await fetchFullRecordHistory(page, target.record_id),
   };
-  await page
-    .getByRole("button", { name: "Retry original Task change" })
-    .click();
+  await page.getByRole("button", { name: "Send again" }).click();
   await expect(
     page.getByRole("button", { name: "Refresh Task view" }),
   ).toBeVisible();

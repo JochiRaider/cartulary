@@ -111,7 +111,7 @@ export function WorkbookActiveSurfaceFrame({
   if (!mutationSnapshot.authPaused && mutationSnapshot.overflowMessage)
     items.push({
       id: "overflow",
-      label: "Pending queue full",
+      label: "Too many edits waiting",
       summary: mutationSnapshot.overflowMessage,
       origin: "Workbook",
       sheetRef: null,
@@ -127,7 +127,7 @@ export function WorkbookActiveSurfaceFrame({
     items.push({
       id: `fifo:${retryUnit.id}`,
       label: "Queued edit recovery",
-      summary: "Retried edit awaiting settlement",
+      summary: "Edit sent again. Waiting for the server…",
       origin: "Workbook",
       sheetRef: null,
       order: retryUnit.enqueueOrder,
@@ -226,7 +226,7 @@ export function WorkbookActiveSurfaceFrame({
             />
           ) : null}
           {retryUnit && selected === `fifo:${retryUnit.id}` && !blocked ? (
-            <p>Retried edit awaiting settlement.</p>
+            <p>Edit sent again. Waiting for the server…</p>
           ) : null}
           {selected === "overflow" && mutationSnapshot.overflowMessage ? (
             <WorkbookQueueOverflowNotice

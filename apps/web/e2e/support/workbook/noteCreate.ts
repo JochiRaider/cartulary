@@ -109,11 +109,11 @@ export async function retainNoteUncertainResult(
   await page.getByTestId(workbookInspectorCloseButtonTestId(view)).click();
   await openRecoveryItem(page, /^Note creation ·/);
   const recovery = page.getByRole("region", {
-    name: "Retained Note authoring",
+    name: "Unfinished Note draft",
     exact: true,
   });
   await expect(
-    recovery.getByRole("button", { name: "Recover submission", exact: true }),
+    recovery.getByRole("button", { name: "Send again", exact: true }),
   ).toBeEnabled();
   return { summary, recovery };
 }

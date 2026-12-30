@@ -67,7 +67,7 @@ export function OrdinaryCreateNotice({
               disabled={!owner.canReplay() || entry.transportPending}
               onClick={() => void owner.replay(entry.attempt.clientTxnId)}
             >
-              Recover submission
+              Send again
             </Button>
           ) : null}
           {entry.failure?.kind === "client_txn_conflict" && !entry.receipt ? (
@@ -79,7 +79,7 @@ export function OrdinaryCreateNotice({
                 void owner.submitFreshAfterConflict(entry.attempt.clientTxnId)
               }
             >
-              Submit as a new request
+              Send as a new request
             </Button>
           ) : null}
           {entry.receipt && entry.refresh !== "complete" ? (
@@ -91,7 +91,7 @@ export function OrdinaryCreateNotice({
                 void owner.refreshAccepted(entry.attempt.clientTxnId)
               }
             >
-              Refresh accepted result
+              Refresh saved row
             </Button>
           ) : null}
         </div>
@@ -100,8 +100,8 @@ export function OrdinaryCreateNotice({
         <details open>
           <DisclosureSummary>Unfinished row (read only)</DisclosureSummary>
           <p style={{ margin: 0 }}>
-            Your authoring is retained and can be copied. Creating rows is
-            currently unavailable.
+            What you typed is kept and can be copied. Rows cannot be created
+            now.
           </p>
           {requireViewContract(view)
             .fields.filter((field) =>
@@ -118,7 +118,7 @@ export function OrdinaryCreateNotice({
               >
                 <FieldLabelText>{field.label}</FieldLabelText>
                 <TextArea
-                  aria-label={`${field.label} retained authoring`}
+                  aria-label={`${field.label}, unsaved text`}
                   readOnly
                   rows={2}
                   value={

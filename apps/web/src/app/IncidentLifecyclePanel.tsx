@@ -218,8 +218,7 @@ export function IncidentLifecyclePanel({
         />
       </label>
       <p id={`${prefix}-reason-help`} style={muted}>
-        A reason is required. Up to 4096 characters after text normalization;
-        Enter adds a new line.
+        A reason is required. Up to 4096 characters; Enter adds a new line.
       </p>
       {state.fieldError ? (
         <p
@@ -294,8 +293,8 @@ export function IncidentLifecyclePanel({
           </p>
           <p style={muted}>
             {reviewedAction === "close"
-              ? "Source-state writes will become unavailable. The incident remains visible to its current members."
-              : "New authorized source-state writes will become available. Rejected drafts will not resume automatically."}
+              ? "The incident becomes read-only. It stays visible to its current members."
+              : "The incident can be edited again. Drafts rejected while it was closed are not sent by themselves."}
           </p>
           {pending ? (
             <p style={text}>

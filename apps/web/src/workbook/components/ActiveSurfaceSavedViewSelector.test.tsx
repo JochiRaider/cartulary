@@ -219,10 +219,10 @@ describe("ActiveSurfaceSavedViewSelector", () => {
     });
     fireEvent.click(button("Save current configuration as new view"));
     await waitFor(() =>
-      expect(screen.getByText(/The write is confirmed/)).toBeTruthy(),
+      expect(screen.getByText(/Your change is saved/)).toBeTruthy(),
     );
     expect(h.controller.getSnapshot().operation.kind).toBe("confirmed");
-    expect(button("Refresh saved resource for review")).toBeTruthy();
+    expect(button("Refresh saved view for review")).toBeTruthy();
     h.controller.dispose();
   });
   it("requires explicit duplicate-risk confirmation before a new uncertain create attempt", async () => {
@@ -246,24 +246,24 @@ describe("ActiveSurfaceSavedViewSelector", () => {
     expect(h.controller.getSnapshot().operation.kind).toBe("uncertain");
     expect(
       screen.queryByRole("button", {
-        name: "Apply submitted changes to reviewed version",
+        name: "Apply your changes to the current saved view",
       }),
     ).toBeNull();
-    expect(
-      (button("Make a new create attempt") as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect((button("Create it again") as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     expect(h.port.create).toHaveBeenCalledOnce();
     fireEvent.keyDown(screen.getByLabelText("Saved view name"), {
       key: "Escape",
     });
     open();
     expect(
-      screen.getByText(/matching name or configuration is not a receipt/),
+      screen.getByText(/even if its name or configuration matches/),
     ).toBeTruthy();
     fireEvent.click(
-      screen.getByRole("checkbox", { name: /may create a duplicate/ }),
+      screen.getByRole("checkbox", { name: /may make a duplicate/ }),
     );
-    fireEvent.click(button("Make a new create attempt"));
+    fireEvent.click(button("Create it again"));
     await waitFor(() => expect(h.port.create).toHaveBeenCalledTimes(2));
     expect(h.onSelect).not.toHaveBeenCalled();
     h.controller.dispose();
@@ -309,15 +309,22 @@ describe("ActiveSurfaceSavedViewSelector", () => {
     fireEvent.click(button("Update selected view"));
     await waitFor(() =>
       expect(
-        screen.getByText("Observed saved configuration (version 2)"),
-      ).toBeTruthy(),
+        screen
+          .getByRole("region", { name: "Saved-view operation" })
+          .querySelector('[data-saved-view-version="2"]'),
+      ).not.toBeNull(),
     );
+    const conflict = screen.getByRole("region", {
+      name: "Saved-view operation",
+    });
+    expect(conflict.dataset.conflictBaseVersion).toBe("1");
+    expect(conflict.dataset.conflictCurrentVersion).toBe("2");
     expect(screen.getByLabelText("Saved view name")).toHaveProperty(
       "value",
       "My draft",
     );
     expect(h.port.patch).toHaveBeenCalledOnce();
-    fireEvent.click(button("Apply submitted changes to reviewed version"));
+    fireEvent.click(button("Apply your changes to the current saved view"));
     await waitFor(() => expect(h.port.patch).toHaveBeenCalledTimes(2));
     expect(vi.mocked(h.port.patch).mock.calls[1]?.[0]).toMatchObject({
       base: { saved_view_version: 2 },
@@ -333,25 +340,25 @@ describe("ActiveSurfaceSavedViewSelector", () => {
     fireEvent.click(button("Duplicate selected view"));
     expect(
       screen
-        .getByLabelText("Name for reviewed saved-view request")
+        .getByLabelText("Name to save for this saved view")
         .getAttribute("aria-invalid"),
     ).toBe("true");
     expect(
-      screen.getByLabelText("Name for reviewed saved-view request"),
+      screen.getByLabelText("Name to save for this saved view"),
     ).toHaveProperty("value", `${"A".repeat(256)} Copy`);
     fireEvent.change(
-      screen.getByLabelText("Name for reviewed saved-view request"),
+      screen.getByLabelText("Name to save for this saved view"),
       { target: { value: "Short copy" } },
     );
     fireEvent.keyDown(
-      screen.getByLabelText("Name for reviewed saved-view request"),
+      screen.getByLabelText("Name to save for this saved view"),
       { key: "Escape" },
     );
     open();
     expect(
-      screen.getByLabelText("Name for reviewed saved-view request"),
+      screen.getByLabelText("Name to save for this saved view"),
     ).toHaveProperty("value", "Short copy");
-    fireEvent.click(button("Save submitted configuration as a new view"));
+    fireEvent.click(button("Save the configuration you sent as a new view"));
     await waitFor(() => expect(h.port.create).toHaveBeenCalledOnce());
     expect(
       vi.mocked(h.port.create).mock.calls[0]?.[0].definition.displayName,

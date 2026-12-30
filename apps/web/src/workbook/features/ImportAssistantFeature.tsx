@@ -82,7 +82,7 @@ export function ImportAssistantFeature({
             <h3 style={{ margin: 0 }}>Source</h3>
             <p style={{ margin: 0 }}>
               Review a CSV or XLSX workbook. Closing this drawer keeps the
-              current import in this tab and pauses observation.
+              current import in this tab and pauses its progress updates.
             </p>
             {state.roleCanWrite ? null : (
               <p style={{ margin: 0, color: "var(--ct-colors-ink-muted)" }}>
@@ -144,27 +144,27 @@ export function ImportAssistantFeature({
                   Progress: {state.job.progress.completed}/
                   {state.job.progress.total ?? "unknown"}.{" "}
                   {state.observing
-                    ? "Observing server work."
+                    ? "Updating as it runs."
                     : terminalCommonJob(state.job)
-                      ? "Job is terminal."
-                      : "Observation is paused; server work may continue."}
+                      ? "Finished."
+                      : "Updates paused; the import may continue."}
                 </p>
                 {state.job.status === "failed" ? (
                   <p>
-                    Server work failed. Review the session and unit outcomes for
-                    any committed work. {commonJobFailureText(state.job)}
+                    The import failed. Review the outcomes below for units
+                    already applied. {commonJobFailureText(state.job)}
                   </p>
                 ) : null}
                 {state.job.status === "cancel_requested" ||
                 state.job.status === "canceled" ? (
                   <p>
-                    Cancellation does not roll back committed units. Review
-                    their outcomes below.
+                    Canceling does not undo units already applied. Review their
+                    outcomes below.
                   </p>
                 ) : null}
                 {state.observationFailure ? (
                   <p role="alert">
-                    Observation:{" "}
+                    Progress updates:{" "}
                     {importFailureMessage(state.observationFailure)}
                   </p>
                 ) : null}
@@ -179,8 +179,10 @@ export function ImportAssistantFeature({
                     }
                   >
                     {state.observing
-                      ? "Pause observation"
-                      : "Refresh / Resume job"}
+                      ? "Pause updates"
+                      : terminalCommonJob(state.job)
+                        ? "Check status"
+                        : "Resume updates"}
                   </Button>
                   {!terminalCommonJob(state.job) ? (
                     <Button
@@ -192,7 +194,7 @@ export function ImportAssistantFeature({
                       {state.cancellation?.phase === "pending"
                         ? "Requesting cancellation…"
                         : state.cancellation?.phase === "uncertain"
-                          ? "Retry exact cancellation"
+                          ? "Retry cancellation"
                           : "Cancel import"}
                     </Button>
                   ) : null}
@@ -239,9 +241,7 @@ export function ImportAssistantFeature({
               <h3 style={{ margin: 0 }}>
                 {terminal ? "Outcomes" : "Units and mapping"}
               </h3>
-              {state.loading ? (
-                <p>Loading session and unit resources…</p>
-              ) : null}
+              {state.loading ? <p>Loading the import and its units…</p> : null}
               {state.loadFailure ? (
                 <p role="alert">
                   Session review: {importFailureMessage(state.loadFailure)}
@@ -258,13 +258,13 @@ export function ImportAssistantFeature({
                 <>
                   <p>
                     Session: {state.session.session_status.replaceAll("_", " ")}
-                    . Persisted selection: {selected.length} unit
+                    . Saved selection: {selected.length} unit
                     {selected.length === 1 ? "" : "s"}.
                   </p>
                   {state.session.session_status === "partially_applied" ? (
                     <p>
-                      Some units were applied and others failed. Applied work
-                      remains committed.
+                      Some units were applied and others failed. The applied
+                      units stay applied.
                     </p>
                   ) : null}
                   {[...new Set(state.session.nonblocking_warning_codes)].map(

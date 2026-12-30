@@ -43,12 +43,14 @@ export function TimelineWorkbookInspectorRegion({
             {model.captureResult?.receipt &&
             feature.featureGroupKey ===
               `timeline.${model.captureResult.review.action.replace("-", "_")}` ? (
-              <section aria-label="Timeline action result">
+              <section
+                aria-label="Timeline action result"
+                data-row-version={model.captureResult.receipt.data.row_version}
+              >
                 <p>
                   {model.captureResult.receipt.operation === "mark-reviewed"
                     ? "Marked reviewed."
-                    : "Superseded."}{" "}
-                  Saved version {model.captureResult.receipt.data.row_version}.
+                    : "Superseded."}
                 </p>
                 {model.captureResult.review.action === "supersede" ? (
                   <p>

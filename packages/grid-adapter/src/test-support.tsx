@@ -1768,7 +1768,7 @@ function useSemanticDataGridTestSupport<Row>(
           if (intent) onClearCells(intent);
           else
             setKeyboardAnnouncement(
-              "Clear contents requires an available committed cell selection.",
+              "Clear contents needs a selection of saved cells.",
             );
         }}
         style={

@@ -30,9 +30,9 @@ export function WorkbookDecisionSupersessionRecovery({
         summary: entry.receipt
           ? entry.reconciliation === "complete"
             ? "Completed"
-            : "Saved; refresh required"
+            : "Saved. The view still needs a refresh."
           : entry.phase === "uncertain"
-            ? "Outcome unconfirmed"
+            ? "Outcome unknown"
             : entry.phase === "rejected"
               ? "Review required"
               : "In progress",
@@ -107,16 +107,16 @@ function DecisionRecoveryEntry({
       <p role="status">
         {entry.receipt
           ? entry.reconciliation === "complete"
-            ? "Supersession accepted. Both Decisions and related projections refreshed."
+            ? "Decision superseded. The views are up to date."
             : entry.reconciliation === "refreshing"
-              ? "Supersession accepted. Refresh in progress."
-              : "Supersession accepted. Refresh is still required."
+              ? "Decision superseded. Refreshing the views…"
+              : "Decision superseded. The views still need a refresh."
           : entry.phase === "preparing"
-            ? "Waiting for earlier writes and checking the captured review."
+            ? "Waiting for earlier changes and checking your review."
             : entry.phase === "submitting"
-              ? "Supersession submitted; waiting for acknowledgement."
+              ? "Supersession sent. Waiting for the server…"
               : entry.phase === "uncertain"
-                ? "The outcome is unknown. The server may have committed. Exact replay uses the same transaction and request."
+                ? "The outcome is unknown; the supersession may have been saved. Send again repeats the original request."
                 : "Supersession rejected. Refresh and review again before a new attempt."}
       </p>
       {entry.failure ? <p>{entry.failure.message}</p> : null}
@@ -126,26 +126,25 @@ function DecisionRecoveryEntry({
           disabled={pending || !owner.canSubmit()}
           onClick={() => void owner.replay(entry.attempt.id)}
         >
-          Replay exact supersession request
+          Send again
         </Button>
       ) : null}
       {entry.transportPending && entry.phase === "uncertain" ? (
         <p>
-          Transport has not settled. Closing this panel does not cancel a server
-          commit.
+          The request has not finished. Closing this panel does not cancel it.
         </p>
       ) : null}
       {entry.receipt ? (
         <>
           <p>
-            Accepted change set:{" "}
+            Change set:{" "}
             <span data-generated-metadata="supersession-change-set">
               {entry.receipt.change_set_id}
             </span>
             . Target status: {entry.receipt.target_status}.
           </p>
           <details>
-            <DisclosureSummary>Decision receipt</DisclosureSummary>
+            <DisclosureSummary>Supersession result</DisclosureSummary>
             <p>
               View: {entry.receipt.view_schema_id}
               <br />

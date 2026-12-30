@@ -379,8 +379,7 @@ export class WorkbookTimelineCaptureActionOwner
           phase: "preparation_failed",
           failure: {
             kind: "terminal",
-            message:
-              "A secure action identity could not be created. No action was sent.",
+            message: "A secure request could not be created. Nothing was sent.",
           },
         });
     }

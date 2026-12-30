@@ -313,7 +313,7 @@ describe("History recovery surfaces", () => {
         expect(
           screen.getByRole("region", { name: "History action recovery" })
             .textContent,
-        ).toContain("Outcome unknown");
+        ).toContain("The outcome is unknown");
         expect(screen.queryByText(/has not been sent/)).toBeNull();
         expect(t.owner.getSnapshot()[0]?.phase).toBe("uncertain");
         expect(t.send).toHaveBeenCalledOnce();
@@ -322,9 +322,7 @@ describe("History recovery surfaces", () => {
         );
         read.mockRestore();
       }
-      fireEvent.click(
-        screen.getByRole("button", { name: "Replay exact action" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "Send again" }));
       await waitFor(() =>
         expect(t.owner.getSnapshot()[0]?.reconciliation).toBe("complete"),
       );
@@ -397,7 +395,7 @@ describe("History recovery surfaces", () => {
     expect(
       (
         screen.getByRole("button", {
-          name: "Replay exact action",
+          name: "Send again",
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -412,7 +410,7 @@ describe("History recovery surfaces", () => {
     expect(
       (
         screen.getByRole("button", {
-          name: "Replay exact action",
+          name: "Send again",
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);

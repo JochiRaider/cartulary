@@ -215,8 +215,9 @@ function TaskLifecycleEditor(
             }
           />
           <span id="task-completion-guidance">
-            Leave empty when entering done to use the server commit time. An
-            explicit time must include a timezone and cannot precede creation.
+            Leave empty when entering done to use the time of saving. A time you
+            enter must include a time zone and cannot be earlier than the
+            creation.
           </span>
           {fieldError("task.completed_at")}
         </label>
@@ -230,7 +231,7 @@ function TaskLifecycleEditor(
       {editor.staleFields.map((field) => (
         <div key={field} role="status">
           Saved {props.contract.fieldMap[field]?.label ?? field} changed to{" "}
-          {taskValue(props.row, field) || "empty"}. Your draft is retained.
+          {taskValue(props.row, field) || "empty"}. Your draft is kept.
           <Button
             tone="secondary"
             type="button"

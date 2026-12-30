@@ -100,7 +100,7 @@ describe("WorkbookShell save-state status strip", () => {
     );
     expect(
       within(statusStrip).queryByText(
-        "Authentication is required before queued edits can replay.",
+        "Sign in again to send the waiting edits.",
       ),
     ).toBeNull();
 
@@ -164,12 +164,12 @@ describe("WorkbookShell save-state status strip", () => {
       ).toBe("Syncing");
       expect(
         within(statusStrip).getByText(
-          "Authentication is required before queued edits can replay.",
+          "Sign in again to send the waiting edits.",
         ),
       ).toBeTruthy();
     });
     const statusDetail = within(statusStrip).getByText(
-      "Authentication is required before queued edits can replay.",
+      "Sign in again to send the waiting edits.",
     );
     expect(statusDetail.style.display).toBe("block");
     expect(statusDetail.style.overflow).toBe("hidden");

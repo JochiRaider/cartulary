@@ -22,9 +22,9 @@ import { WorkbookIncidentAccessNotice } from "./WorkbookIncidentAccessNotice";
 afterEach(cleanup);
 
 const checking =
-  "Confirming access. Protected content is hidden and unsaved work is kept.";
+  "Checking access. Protected content is hidden and unsaved work is kept.";
 const failure =
-  "Access could not be confirmed. Checking continues automatically, and Retry is available.";
+  "Access could not be checked. Checking continues automatically, and Retry is available.";
 const unavailable = { kind: "unavailable", failure: "transient" } as const;
 
 function authorityHarness() {
@@ -93,7 +93,7 @@ describe("WorkbookIncidentAccessNotice", () => {
     await settle(0, unavailable);
     expect(alert().textContent).toBe(failure);
     const announced = alert();
-    expect(notice()?.textContent).toContain("Access could not be confirmed.");
+    expect(notice()?.textContent).toContain("Access could not be checked.");
     const retry = screen.getByRole("button", { name: "Retry" });
     expect(retry.getAttribute("aria-disabled")).toBeNull();
 

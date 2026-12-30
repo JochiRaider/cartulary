@@ -337,7 +337,7 @@ export class IncidentLifecycleController {
     this.publish({
       review: null,
       draft: { ...this.state.draft, action: null },
-      notice: "Review cancelled. Your reason is kept.",
+      notice: "Review canceled. Your reason is kept.",
     });
   };
   canConfirm = () => {

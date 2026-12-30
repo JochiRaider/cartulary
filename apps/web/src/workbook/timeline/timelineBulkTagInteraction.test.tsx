@@ -631,7 +631,7 @@ describe("Timeline bulk tag interaction", () => {
     });
     expect(input.value).toBe("next draft");
     expect(document.activeElement).toBe(input);
-    expect(screen.queryByText(/Assignment accepted/)).toBeNull();
+    expect(screen.queryByText(/Tag assignment finished/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Clear tag draft" }));
     expect(input.value).toBe("");
     expect(controller?.controls.selectedRecordIds.size).toBe(1);
@@ -899,7 +899,7 @@ describe("Timeline bulk tag interaction", () => {
         const returned = screen.getByRole("textbox") as HTMLInputElement;
         expect(returned.value).toBe("  draft B 東京  ");
         expect(document.activeElement).not.toBe(returned);
-        expect(screen.queryByText(/Assignment accepted/)).toBeNull();
+        expect(screen.queryByText(/Tag assignment finished/)).toBeNull();
       } else expect(screen.queryByRole("textbox")).toBeNull();
       expect(f.send).toHaveBeenCalledOnce();
       view.unmount();

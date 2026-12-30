@@ -256,7 +256,7 @@ test("supports synchronous exact actions with idempotent replay and retained sel
   await new DeploymentAdministration(page).selectPanel("deployment-users");
   await new DeploymentAdministration(page).selectPanel("reference-packs");
   await expect(
-    panel.getByText("Checking current access and reconciling reference packs."),
+    panel.getByText("Checking your access and the reference packs…"),
   ).toHaveCount(0);
   fixture.failAdmission(false);
   fixture.failReads(true);

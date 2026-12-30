@@ -285,7 +285,7 @@ function SourceRows({
   return (
     <>
       {sources.length === 0 ? (
-        <p>No committed import sources.</p>
+        <p>No import sources yet.</p>
       ) : (
         <ul
           style={{

@@ -14,8 +14,8 @@ export function workbookCandidateAuthorizationMessage(
   failure: WorkbookOperationFailure | null,
 ) {
   return failure?.kind === "authentication_required"
-    ? "Session authorization needs recovery."
-    : "Incident access needs verification.";
+    ? "Your session has to be checked."
+    : "Your incident access has to be checked.";
 }
 
 /**
@@ -68,24 +68,22 @@ export function WorkbookCandidateBrowsing<T extends WorkbookCandidate>({
         {!canRead
           ? workbookCandidateAuthorizationMessage(failure)
           : !enabled
-            ? "Candidate discovery is paused."
+            ? "Loading candidates is paused."
             : discovery.unavailable
-              ? "This candidate source is unavailable. Selected identities are retained."
+              ? "These candidates are unavailable. Your selection is kept."
               : failure
-                ? `${page ? "The accepted page remains available. " : ""}${failure.message}`
+                ? `${page ? "The page loaded before is still shown. " : ""}${failure.message}`
                 : pending
                   ? page
-                    ? "Loading candidates. The accepted page remains available."
+                    ? "Loading candidates… The page loaded before is still shown."
                     : "Loading candidates…"
                   : page
                     ? page.candidates.length === 0
                       ? "No candidates match this query."
                       : `${countNoun(page.candidates.length, "candidate", "candidates")}${paged ? " on this page" : ""}.`
-                    : "No candidate page loaded."}
+                    : "No candidates loaded."}
       </p>
-      {restartRequired ? (
-        <p>Restart this query with First candidates.</p>
-      ) : null}
+      {restartRequired ? <p>Choose First candidates to start again.</p> : null}
       {canRead ? (
         <ListPaging
           focusList={focusList}

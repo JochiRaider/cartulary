@@ -1928,7 +1928,7 @@ test("Network Analysis table dialogs review peer changes preserve graph context 
   ).toBeFocused();
   await input.fill("😀".repeat(65));
   await input.press("Enter");
-  await expect(dialog.getByRole("alert")).toContainText("64 Unicode");
+  await expect(dialog.getByRole("alert")).toContainText("64 characters");
   await input.fill(" Cafe\u0301 ");
   const peer = await page.request.patch(resource, {
     headers: await csrfHeaders(page),

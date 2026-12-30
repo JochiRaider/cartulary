@@ -324,10 +324,9 @@ test("Capture Decision supersession review and accepted recovery at desktop and 
   await openRecoveryItem(page, /^Decision supersession ·/);
   const recovery = page.getByTestId(decisionSupersessionTestId("recovery"));
   await expect(
-    recovery.getByText(
-      "Supersession accepted. Both Decisions and related projections refreshed.",
-      { exact: true },
-    ),
+    recovery.getByText("Decision superseded. The views are up to date.", {
+      exact: true,
+    }),
   ).toBeVisible();
   await assertViewportVisualRegression(page, "decision-supersession-accepted");
 });
@@ -411,15 +410,12 @@ test("Capture contextual Task and Decision authoring references and retained rec
       /^(Task Requests|Decisions) (draft|creation) ·/,
     );
     const recovery = page.getByRole("region", {
-      name: "Retained contextual creation",
+      name: "Records created from a source",
       exact: true,
     });
     await expect(
       recovery.getByRole("button", {
-        name:
-          target === "decision"
-            ? "Retry creation refresh"
-            : "Resume contextual draft",
+        name: target === "decision" ? "Retry creation refresh" : "Resume draft",
         exact: true,
       }),
     ).toBeEnabled();
@@ -452,7 +448,9 @@ test("Capture contextual Task and Decision authoring references and retained rec
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
       const origin = page
         .getByRole("region", { name: "Recovery navigation", exact: true })
-        .getByText(`${retainedSource.label} · Draft retained`, { exact: true });
+        .getByText(`${retainedSource.label} · Unfinished draft`, {
+          exact: true,
+        });
       await expect(origin).toBeVisible();
       expect(
         await origin.evaluate(

@@ -79,9 +79,9 @@ function observeWrites(page: Page) {
 }
 const sessionPath = "**/api/v1/auth/session";
 const accessCheckAnnouncement =
-  "Confirming access. Protected content is hidden and unsaved work is kept.";
+  "Checking access. Protected content is hidden and unsaved work is kept.";
 const accessFailureAnnouncement =
-  "Access could not be confirmed. Checking continues automatically, and Retry is available.";
+  "Access could not be checked. Checking continues automatically, and Retry is available.";
 function accessUpdates(page: Page) {
   return page.getByRole("status", {
     name: "Incident access updates",
@@ -339,17 +339,17 @@ test("Anchored Evidence lost creation response replays exactly and links once", 
     .click();
   await openRecoveryItem(page, /^Evidence creation ·/);
   const retained = page.getByRole("region", {
-    name: "Retained Evidence creation",
+    name: "Evidence creation",
     exact: true,
   });
   await expect(retained).toContainText(
-    "Evidence creation outcome unconfirmed.",
+    "The outcome of creating the Evidence is unknown.",
   );
   await expect(retained).toContainText(
     `Anchor: ${anchorLabel(timelineViewSchemaId)} (Timeline)`,
   );
   await retained
-    .getByRole("button", { name: "Recover Evidence creation", exact: true })
+    .getByRole("button", { name: "Send again", exact: true })
     .click();
   await expect.poll(() => receipts.length).toBe(2);
   expect(bodies[1]).toBe(bodies[0]);
@@ -398,7 +398,7 @@ test("Anchored Evidence accepted creation refreshes failed projections through r
     await expect.poll(() => committed).toBe(true);
     acknowledgement.release();
     await expect(outcome).toContainText(
-      "Evidence created, but views need refresh. Retry refresh sends reads only.",
+      "Evidence created. The views still need a refresh; Retry refresh creates nothing.",
     );
   } finally {
     acknowledgement.cancel();
@@ -508,7 +508,7 @@ test("Anchored Evidence asks for review after its anchor changes and keeps the d
     anchor.record_id,
   );
   await expect(
-    page.getByText("Evidence metadata started from this record is retained.", {
+    page.getByText("Evidence metadata started from this record is kept.", {
       exact: true,
     }),
   ).toBeVisible();
@@ -523,7 +523,7 @@ test("Anchored Evidence asks for review after its anchor changes and keeps the d
   ).toHaveValue(collector);
   await expect(
     f.form.getByText(
-      "Context changed. Review the anchor and retained metadata before creating.",
+      "Context changed. Review the anchor and your metadata before creating.",
       { exact: true },
     ),
   ).toBeVisible();

@@ -136,7 +136,7 @@ test("Host and Identity Party assignments use ordinary reference selection and p
     await expect(submit).toBeDisabled();
     await panel
       .getByRole("button", {
-        name: "Review retained actions for Observer Parties",
+        name: "Review unfinished changes for Observer Parties",
         exact: true,
       })
       .click();

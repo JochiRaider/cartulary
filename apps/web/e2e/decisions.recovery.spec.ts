@@ -130,7 +130,9 @@ async function exerciseDecisionRecovery(
   await openRecoveryItem(page, /^Decision supersession ·/);
   await expect(
     page.getByRole("region", { name: "Decision action recovery", exact: true }),
-  ).toContainText("The outcome is unknown. The server may have committed.");
+  ).toContainText(
+    "The outcome is unknown; the supersession may have been saved.",
+  );
   const beforeReplay = {
     rows: await queryViewRows(page, incidentId, decisionsViewSchemaId),
     targetHistory: await fetchFullRecordHistory(page, target.record_id),
@@ -161,11 +163,9 @@ async function exerciseDecisionRecovery(
   );
   await openRecoveryItem(page, /^Decision supersession ·/);
   const recovery = page.getByTestId(decisionSupersessionTestId("recovery"));
-  await recovery
-    .getByRole("button", { name: "Replay exact supersession request" })
-    .click();
+  await recovery.getByRole("button", { name: "Send again" }).click();
   await expect(
-    recovery.getByText("Supersession accepted. Refresh is still required.", {
+    recovery.getByText("Decision superseded. The views still need a refresh.", {
       exact: true,
     }),
   ).toBeVisible();
@@ -174,10 +174,9 @@ async function exerciseDecisionRecovery(
   if (loss === "after") expect(receipts[1]).toEqual(receipts[0]);
   await recovery.getByRole("button", { name: "Retry refresh" }).click();
   await expect(
-    recovery.getByText(
-      "Supersession accepted. Both Decisions and related projections refreshed.",
-      { exact: true },
-    ),
+    recovery.getByText("Decision superseded. The views are up to date.", {
+      exact: true,
+    }),
   ).toBeVisible();
   expect(requests).toHaveLength(2);
   const afterReplay = {

@@ -289,8 +289,8 @@ export function WorkbookBatchRecovery({
                     {outcome.refresh === "refreshing"
                       ? "Refreshing the view…"
                       : outcome.refresh === "required"
-                        ? "The view could not refresh. The acknowledged result is unchanged."
-                        : "View refresh is pending."}
+                        ? "The view could not be refreshed. The saved result is unchanged."
+                        : "The view still needs a refresh."}
                   </p>
                 ) : null}
                 {entry.phase === "rejected" ||
@@ -328,7 +328,7 @@ export function WorkbookBatchRecovery({
                       retry(entry.id, "mutation", event.currentTarget)
                     }
                   >
-                    Retry {label.toLowerCase()}
+                    Send again
                   </Button>
                 ) : null}
                 {entry.phase === "acknowledged" &&

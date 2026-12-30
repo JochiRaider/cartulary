@@ -462,14 +462,17 @@ async function recovery(
   const trigger = recoveryEntry(page);
   await openRecoveryItem(page, /^Party creation and link ·/);
   const retained = page.getByRole("region", {
-    name: "Retained Party operations",
+    name: "Party changes",
   });
   if (mode === "create_lost") {
-    await expect(retained).toContainText(
-      "Party creation outcome is uncertain.",
+    const creation = retained.getByRole("region", {
+      name: "Party creation result",
+    });
+    await expect(creation).toContainText(
+      "The outcome of creating the Party is unknown.",
     );
-    await retained
-      .getByRole("button", { name: "Replay Party creation", exact: true })
+    await creation
+      .getByRole("button", { name: "Send again", exact: true })
       .click();
     await expect.poll(() => createReceipts.length).toBe(2);
     expect(creates[1]).toBe(creates[0]);
@@ -477,10 +480,12 @@ async function recovery(
   }
   await expect(retained).toContainText("Party saved: Reviewed Party");
   if (mode === "link_lost") {
-    await expect(retained).toContainText("Source change outcome is uncertain.");
+    await expect(retained).toContainText(
+      "The outcome of the source change is unknown.",
+    );
     await retained
       .getByRole("button", {
-        name: "Replay original source change",
+        name: "Send again",
         exact: true,
       })
       .click();
@@ -490,7 +495,7 @@ async function recovery(
   }
   if (mode === "refresh") {
     await expect(retained).toContainText(
-      "Source change saved; refresh is still required.",
+      "Source change saved. The view still needs a refresh.",
     );
     failRefresh = false;
     await retained

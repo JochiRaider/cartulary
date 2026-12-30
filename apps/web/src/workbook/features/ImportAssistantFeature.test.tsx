@@ -236,7 +236,7 @@ describe("ImportAssistantFeature selection lifecycle", () => {
       />,
     );
     const unit = screen.getByRole("region", { name: "Import unit 1" });
-    expect(within(unit).getByText(/Mapping approval is retained/)).toBeTruthy();
+    expect(within(unit).getByText(/The mapping stays approved/)).toBeTruthy();
     expect(h.controller.getSnapshot().units[0]?.preview).toBeNull();
     expect(within(unit).getByText(/Preview:/)).toHaveProperty("role", "alert");
     fireEvent.click(

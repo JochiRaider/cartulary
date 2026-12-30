@@ -309,7 +309,7 @@ describe("Workbook import lifecycle", () => {
       ]);
       expect(h.client.send).toHaveBeenCalledTimes(writes);
       expect(h.controller.getSnapshot().message).toContain(
-        "Persisted selection changed",
+        "The saved selection changed",
       );
     } finally {
       vi.unstubAllGlobals();

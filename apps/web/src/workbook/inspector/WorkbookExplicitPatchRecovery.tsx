@@ -96,26 +96,19 @@ export function WorkbookExplicitPatchRecovery({
       }}
     >
       {entries.map((entry) => {
-        const saved = entry.receipt
+        const state = entry.receipt
           ? entry.reconciliation === "complete"
             ? "Change saved."
             : "The change was saved. The view still needs a refresh."
-          : null;
-        // What the notice says of the change's state. At its field a saved
-        // change is stated once, by the notice's message.
-        const state = entry.receipt
-          ? atField
-            ? null
-            : `Saved, version ${entry.receipt.row.row_version}.`
           : entry.phase === "uncertain"
-            ? "The outcome could not be confirmed. The original request is retained."
+            ? "The outcome is unknown. Choose Send again to check it."
             : entry.phase === "coordinating"
-              ? "Waiting for earlier writes and current saved values."
+              ? "Waiting for earlier changes to finish…"
               : entry.phase === "submitting"
-                ? "Saving changes."
+                ? "Saving changes…"
                 : entry.phase === "conflict"
-                  ? "Review the saved-field conflict. Your draft is retained."
-                  : "The change was not accepted. Your draft is retained.";
+                  ? "Review the conflict on the saved field. Your draft is kept."
+                  : "The change was not accepted. Your draft is kept.";
         const subject = atField
           ? (entry.intent.operationLabel ?? null)
           : `${genericInspectorRowLabel(contract, entry.intent.baseline)} — ${
@@ -127,7 +120,13 @@ export function WorkbookExplicitPatchRecovery({
                 )
                 .join(", ")
             }`;
-        const line = [subject, state].filter((part) => part !== null);
+        // The state is said once. The notice's message says it, unless a
+        // failure takes the message to give its reason.
+        const line = entry.failure
+          ? [subject, state].filter((part) => part !== null)
+          : subject === null
+            ? []
+            : [subject];
         return (
           <div
             key={entry.id}
@@ -161,11 +160,7 @@ export function WorkbookExplicitPatchRecovery({
                   : {
                       kind: "message",
                       announcement: "none",
-                      message:
-                        saved ??
-                        (entry.phase === "uncertain"
-                          ? "Outcome unconfirmed. Recover the original request."
-                          : "Saving inspector changes…"),
+                      message: state,
                     },
               )}
             />
@@ -173,11 +168,11 @@ export function WorkbookExplicitPatchRecovery({
               <Button
                 tone="secondary"
                 type="button"
-                aria-label={commandName("Retry original change")}
+                aria-label={commandName("Send again")}
                 disabled={!owner.canSubmit()}
                 onClick={() => void owner.replay(entry.id)}
               >
-                Retry original change
+                Send again
               </Button>
             ) : null}
             {entry.receipt && entry.reconciliation === "required" ? (

@@ -78,7 +78,7 @@ test("a11y.linked-note authoring source selection and uncertain recovery remain 
     f.view,
   );
   const recover = recovery.getByRole("button", {
-    name: "Recover submission",
+    name: "Send again",
     exact: true,
   });
   for (const viewport of [

@@ -12,7 +12,7 @@ export const browserObservationClock: ObservationClock = {
 };
 export class ObservationStopped extends Error {
   constructor(readonly reason: "aborted" | "deadline") {
-    super("Observation stopped; server work may continue.");
+    super("Updates stopped. The server may still be working.");
     this.name = "ObservationStopped";
   }
 }

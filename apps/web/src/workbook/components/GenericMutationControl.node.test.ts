@@ -178,7 +178,7 @@ describe("GenericMutationControl descriptor", () => {
         },
         surface: "form",
       }),
-    ).toMatchObject({ kind: "text", placeholder: "RFC3339 timestamp" });
+    ).toMatchObject({ kind: "text", placeholder: "Timestamp with time zone" });
     // An inspector property row holds the cell's one-line control.
     for (const [surface, rows, inputType] of [
       ["form", 3, "number"],

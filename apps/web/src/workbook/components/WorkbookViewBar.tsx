@@ -165,7 +165,7 @@ export function WorkbookViewBar({
           availability: (target) =>
             target.kind === "cell" && target.viewSchemaId === surface
               ? null
-              : "Select a committed cell.",
+              : "Select a saved cell.",
           invoke: () => {
             if (!workbench.requestInspectValue()) return false;
             onInspectorOpen();

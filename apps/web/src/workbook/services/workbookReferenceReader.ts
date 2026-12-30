@@ -48,7 +48,7 @@ export function createWorkbookReferenceReader(options: {
           kind: "rejected",
           failure: {
             kind: "invalid_contract",
-            message: "Member discovery does not support record filters.",
+            message: "Members cannot be filtered by record.",
           },
         };
       }

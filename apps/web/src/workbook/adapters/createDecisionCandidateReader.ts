@@ -55,8 +55,7 @@ export function createDecisionCandidateReader(options: {
             kind: "rejected",
             failure: {
               kind: "invalid_contract",
-              message:
-                "Decision candidates could not be verified. Retry the read.",
+              message: "The Decisions could not be read. Try again.",
             },
           };
         return {

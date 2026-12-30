@@ -129,7 +129,8 @@ export function taskPatchErrors(
   )
     errors.push({
       field: "task.completed_at",
-      message: "Enter a valid RFC 3339 completion time with a timezone.",
+      message:
+        "Enter a completion time with a time zone, for example 2026-09-12T14:30:00Z.",
     });
   for (const change of changes) {
     const field = requireViewContract(taskViewId).fieldMap[change.field_key];

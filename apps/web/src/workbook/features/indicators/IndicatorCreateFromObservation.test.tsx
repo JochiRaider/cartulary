@@ -91,7 +91,7 @@ it("Canonical workflow requires validated acceptance and explicit resolution wit
   render(workflow(c, o));
   await propose();
   const replay = await screen.findByRole("button", {
-    name: "Replay original canonical create",
+    name: "Send again",
   });
   expect(o.transport.send).not.toHaveBeenCalled();
   expect(
@@ -109,14 +109,14 @@ it("Canonical workflow requires validated acceptance and explicit resolution wit
   fireEvent.click(resolve);
   await screen.findByText("Linking observation…");
   expect((resolve as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.queryByText(/Link outcome unknown/)).toBeNull();
+  expect(screen.queryByText(/The outcome of the link is unknown/)).toBeNull();
   await act(async () => heldLink.resolve({ kind: "uncertain" }));
   await screen.findByText(
-    "Link outcome unknown. Recover the observation operation separately.",
+    "The outcome of the link is unknown. Choose Send again on the observation to check it.",
   );
   fireEvent.click(
     await screen.findByRole("button", {
-      name: "Replay original observation request",
+      name: "Send again",
     }),
   );
   await screen.findByText("Observation linked to this Indicator.");

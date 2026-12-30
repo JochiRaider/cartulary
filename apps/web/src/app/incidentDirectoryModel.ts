@@ -296,7 +296,7 @@ export class IncidentDirectoryController {
         status: 502,
         retryable: true,
       },
-      "The server returned inconsistent directory continuation data. Refresh the directory.",
+      "The next page could not be read. Refresh the directory.",
       true,
     );
   }

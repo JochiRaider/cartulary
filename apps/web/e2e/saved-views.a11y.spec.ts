@@ -553,7 +553,7 @@ test("a11y.saved-view uncertain creation recovery preserves keyboard focus and d
     exact: true,
   });
   const finishRecovery = recovery.getByRole("button", {
-    name: "End recovery without another write",
+    name: "End recovery without another change",
     exact: true,
   });
   await expect(finishRecovery).toBeEnabled();
@@ -563,21 +563,21 @@ test("a11y.saved-view uncertain creation recovery preserves keyboard focus and d
   ).toBeFocused();
   await page.setViewportSize({ width: 768, height: 640 });
   await openSavedViewActionMenu(page, timelineViewSchemaId);
-  const recoveryName = page.getByLabel("Name for reviewed saved-view request", {
+  const recoveryName = page.getByLabel("Name to save for this saved view", {
     exact: true,
   });
   await expectVisibleFocus(recoveryName);
   await recoveryName.fill("Accessible revised name");
   await recoveryName.press("Tab");
   const riskConfirmation = recovery.getByRole("checkbox", {
-    name: /may create a duplicate/,
+    name: /may make a duplicate/,
   });
   await expect(riskConfirmation).toBeFocused();
   await riskConfirmation.press("Space");
   await riskConfirmation.press("Tab");
   await expect(
     recovery.getByRole("button", {
-      name: "Make a new create attempt",
+      name: "Create it again",
       exact: true,
     }),
   ).toBeFocused();
@@ -592,7 +592,7 @@ test("a11y.saved-view uncertain creation recovery preserves keyboard focus and d
   await expectAllInteractiveControlsNamed(page);
   await expectVisibleFocus(finishRecovery);
   await finishRecovery.press("Enter");
-  await expect(recovery).toContainText("Recovery ended by your choice");
+  await expect(recovery).toContainText("Recovery ended.");
 });
 
 test("a11y.preferences independent clear and recovery controls preserve keyboard focus and responsive reachability", async ({

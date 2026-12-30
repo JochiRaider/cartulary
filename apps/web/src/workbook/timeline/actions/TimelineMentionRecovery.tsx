@@ -86,7 +86,7 @@ export function TimelineMentionRecovery({
         summary: entry.receipt
           ? entry.refresh === "complete"
             ? "Completed"
-            : "Saved; refresh required"
+            : "Saved. The view still needs a refresh."
           : "Resolution pending or needs review",
         attention:
           entry.receipt && entry.refresh === "complete"
@@ -115,9 +115,12 @@ export function TimelineMentionRecovery({
   };
   return (
     <WorkbookRecoveryDetail source="mention" item={selected}>
-      <section aria-label="Retained mention operations">
+      <section aria-label="Mention changes">
         {snapshot.creations.map((entry) => (
-          <section key={`create:${entry.key}`}>
+          <section
+            key={`create:${entry.key}`}
+            aria-label="Entity creation result"
+          >
             <p>
               Create {entry.attempt.review.subject.entityType} from “
               {entry.attempt.review.subject.rawText}”
@@ -126,7 +129,7 @@ export function TimelineMentionRecovery({
               {entry.receipt
                 ? `Entity saved: ${String(entry.receipt.data.row.cells[`${entry.attempt.review.subject.entityType}.display_name`]?.value ?? entry.receipt.data.row.record_id)}. ${entry.linkKey === null ? "Select this mention in Timeline to review and finish resolving it." : "Mention resolution has a separate result below."}`
                 : entry.phase === "uncertain"
-                  ? "Creation outcome is uncertain. The entity may have been saved."
+                  ? "The outcome of creating the entity is unknown; it may have been saved."
                   : (entry.failure?.message ?? "Creating entity…")}
             </p>
             <MentionCreationRefreshFeedback
@@ -141,7 +144,7 @@ export function TimelineMentionRecovery({
                 }
                 onClick={() => void owner.replayCreation(entry.key)}
               >
-                Replay entity creation
+                Send again
               </Button>
             ) : null}
           </section>

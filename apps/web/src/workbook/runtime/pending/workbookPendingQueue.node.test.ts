@@ -766,8 +766,7 @@ describe("pending queue unit model", () => {
     expect(overflow.preserveVisibleEditAsUnsaved).toBe(true);
     expect(overflow.primarySaveStateInput).toBe("Conflict");
     expect(overflow.snapshot.overflow).toEqual({
-      message:
-        "Local pending queue is full. The current edit remains unsaved local work.",
+      message: "Too many edits are waiting. This edit is not saved yet.",
       refused_unit_id: "unit-txn-65",
       preserve_visible_edit_as_unsaved: true,
       view_schema_id: viewSchemaId,
@@ -2170,8 +2169,7 @@ describe("save-state unit model", () => {
       current_row_version: 8,
     };
     const overflow = {
-      message:
-        "Local pending queue is full. The current edit remains unsaved local work.",
+      message: "Too many edits are waiting. This edit is not saved yet.",
       refused_unit_id: "unit-overflow",
       preserve_visible_edit_as_unsaved: true,
       visible_edit: {
@@ -2288,8 +2286,7 @@ describe("save-state unit model", () => {
       queuedCount: pendingReplayCapacity,
       inFlightCount: 0,
       overflow: {
-        message:
-          "Local pending queue is full. The current edit remains unsaved local work.",
+        message: "Too many edits are waiting. This edit is not saved yet.",
         refused_unit_id: "unit-overflow",
         preserve_visible_edit_as_unsaved: true,
         visible_edit: null,
@@ -2298,7 +2295,7 @@ describe("save-state unit model", () => {
     expect(overflowPresentation.primaryLabel).toBe("Conflict");
     expect(overflowPresentation.secondaryKind).toBe("overflow");
     expect(overflowPresentation.secondaryMessage).toContain(
-      "current edit remains unsaved local work",
+      "This edit is not saved yet",
     );
 
     const validationPresentation = deriveWorkbookSaveState({

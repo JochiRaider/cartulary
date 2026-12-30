@@ -75,6 +75,7 @@ export function SavedViewRecovery({
     name === attempt?.definition.displayName
       ? operation.problem.message
       : null;
+  const conflict = recovery ? operation.problem.conflict : null;
   const nameErrorId = `saved-view-review-name-${attempt?.id ?? "none"}`;
   const showObservation = recovery || snapshot.resourceProblem !== null;
   if (operation.kind === "idle" && !showObservation) return null;
@@ -87,6 +88,8 @@ export function SavedViewRecovery({
       }
       data-validation-field={recovery ? operation.problem.field : undefined}
       data-validation-reason={recovery ? operation.problem.reason : undefined}
+      data-conflict-base-version={conflict?.baseVersion}
+      data-conflict-current-version={conflict?.currentVersion}
       style={sectionStyle}
     >
       <p role={recovery ? "alert" : "status"} style={textStyle}>
@@ -94,9 +97,8 @@ export function SavedViewRecovery({
       </p>
       {attempt && operation.kind === "pending" ? (
         <p style={textStyle}>
-          Submitted: {attempt.definition.displayName} (
-          {attempt.definition.scope}). You can keep editing while this request
-          settles.
+          Sent: {attempt.definition.displayName} ({attempt.definition.scope}).
+          You can keep editing while this request finishes.
         </p>
       ) : null}
       {recovery ? (
@@ -106,9 +108,8 @@ export function SavedViewRecovery({
       ) : null}
       {snapshot.resourceProblem ? (
         <p role="status" style={textStyle}>
-          {operation.kind === "confirmed" ? "The write is confirmed. " : ""}The
-          saved resource could not be refreshed:{" "}
-          {snapshot.resourceProblem.message}
+          {operation.kind === "confirmed" ? "Your change is saved. " : ""}The
+          saved view could not be refreshed: {snapshot.resourceProblem.message}
         </p>
       ) : null}
       {showObservation ? (
@@ -123,10 +124,10 @@ export function SavedViewRecovery({
           }}
         >
           {snapshot.access !== "ready"
-            ? "Check access and refresh saved resource"
+            ? "Check access and refresh saved view"
             : snapshot.refreshing
-              ? "Refreshing saved resource…"
-              : "Refresh saved resource for review"}
+              ? "Refreshing saved view…"
+              : "Refresh saved view for review"}
         </Button>
       ) : null}
       {operation.kind === "confirmed" && operation.resource ? (
@@ -143,30 +144,23 @@ export function SavedViewRecovery({
         <>
           <ConfigurationSummary
             summaryRef={registerItem("submitted_summary")}
-            label="Submitted configuration"
+            label="Configuration you sent"
             name={attempt.definition.displayName}
             scope={attempt.definition.scope}
             schema={attempt.definition.viewSchemaId}
             query={attempt.definition.queryJson}
             layout={attempt.definition.layoutJson}
           />
-          {operation.problem.kind === "conflict" &&
-          operation.problem.conflict ? (
-            <p style={textStyle}>
-              Submitted version {operation.problem.conflict.baseVersion}; the
-              server reported version{" "}
-              {operation.problem.conflict.currentVersion}.
-            </p>
-          ) : null}
           {observation === null ? (
             <p style={textStyle}>
-              Refresh after the request settles to review current saved
+              Once the request finishes, refresh to review the current saved
               configuration.
             </p>
           ) : observed ? (
             <ConfigurationSummary
               summaryRef={registerItem("observed_summary")}
-              label={`Observed saved configuration (version ${observed.saved_view_version})`}
+              label="Current saved configuration"
+              version={observed.saved_view_version}
               name={observed.display_name}
               scope={observed.scope}
               schema={observed.view_schema_id}
@@ -176,28 +170,28 @@ export function SavedViewRecovery({
           ) : (
             <p style={textStyle}>
               {attempt.kind === "update" || attempt.kind === "delete"
-                ? "The addressed resource is unavailable. This does not establish the earlier write outcome."
-                : "Creation cannot be resolved by matching a name or configuration."}
+                ? "The saved view is unavailable. This does not show whether the earlier change went through."
+                : "A view with the same name or configuration does not show that this creation went through."}
             </p>
           )}
           {operation.kind === "uncertain" ? (
             <p style={textStyle}>
-              Current resource observations do not prove whether the earlier
-              request committed. A matching name or configuration is not a
-              receipt.
+              The current saved view does not show whether the earlier change
+              went through, even if its name or configuration matches.
             </p>
           ) : null}
           {snapshot.transportPending ? (
             <p role="status" style={textStyle}>
-              The original request is still settling. Another write is blocked.
+              The original request has not finished. No other change can be sent
+              until it does.
             </p>
           ) : null}
           {attempt.kind !== "delete" ? (
             <label>
-              <FieldLabelText>Name for reviewed request</FieldLabelText>
+              <FieldLabelText>Name to save</FieldLabelText>
               <TextField
                 ref={registerItem("recovery_name")}
-                aria-label="Name for reviewed saved-view request"
+                aria-label="Name to save for this saved view"
                 aria-invalid={nameError ? true : undefined}
                 aria-describedby={nameError ? nameErrorId : undefined}
                 value={name}
@@ -234,8 +228,8 @@ export function SavedViewRecovery({
               }
             >
               {attempt.kind === "delete"
-                ? "Delete the reviewed saved configuration"
-                : "Apply submitted changes to reviewed version"}
+                ? "Delete the current saved view"
+                : "Apply your changes to the current saved view"}
             </Button>
           ) : null}
           {attempt.kind !== "delete" ? (
@@ -251,7 +245,7 @@ export function SavedViewRecovery({
                       )
                     }
                   />
-                  I understand a new create attempt may create a duplicate.
+                  I understand that creating it again may make a duplicate.
                 </label>
               ) : null}
               <Button
@@ -267,8 +261,8 @@ export function SavedViewRecovery({
                 }
               >
                 {uncertainCreate
-                  ? "Make a new create attempt"
-                  : "Save submitted configuration as a new view"}
+                  ? "Create it again"
+                  : "Save the configuration you sent as a new view"}
               </Button>
             </>
           ) : null}
@@ -279,7 +273,7 @@ export function SavedViewRecovery({
             disabled={!canReview}
             onClick={() => controller.review(attempt.id, observation, "keep")}
           >
-            End recovery without another write
+            End recovery without another change
           </Button>
         </>
       ) : null}
@@ -301,6 +295,7 @@ export function SavedViewRecovery({
 function ConfigurationSummary({
   summaryRef,
   label,
+  version,
   name,
   scope,
   schema,
@@ -309,6 +304,7 @@ function ConfigurationSummary({
 }: {
   summaryRef: RefCallback<HTMLElement>;
   label: string;
+  version?: number;
   name: string;
   scope: string;
   schema: string;
@@ -326,7 +322,7 @@ function ConfigurationSummary({
     column_widths: { field_key: string; width_px: number }[];
   };
   return (
-    <details>
+    <details data-saved-view-version={version}>
       <DisclosureSummary ref={summaryRef}>{label}</DisclosureSummary>
       <dl style={textStyle}>
         <dt>Name</dt>
@@ -381,6 +377,6 @@ function problemLabel(
     unavailable_target: "Saved view unavailable",
     transport: "Connection interrupted",
     invalid_contract: "Invalid server response",
-    terminal: "Request not confirmed",
+    terminal: "Outcome unknown",
   }[kind];
 }

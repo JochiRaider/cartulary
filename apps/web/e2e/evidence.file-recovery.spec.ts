@@ -145,7 +145,9 @@ test("recovers each uncertain file stage with exact requests after remount and r
     name: `File recovery: ${filename}`,
     exact: true,
   });
-  await expect(recovery).toContainText("Upload preparation is uncertain");
+  await expect(recovery).toContainText(
+    "The outcome of preparing the upload is unknown",
+  );
   const attention = page.getByRole("button", {
     name: /^View:/,
     exact: true,
@@ -154,7 +156,7 @@ test("recovers each uncertain file stage with exact requests after remount and r
   await attention.click();
   await page
     .getByRole("button", {
-      name: "Upload preparation is uncertain. Recover the same request.",
+      name: "The outcome of preparing the upload is unknown. Choose Resume to check it.",
       exact: true,
     })
     .click();
@@ -167,13 +169,15 @@ test("recovers each uncertain file stage with exact requests after remount and r
     contentType: "image/png",
   });
   await recovery.getByRole("button", { name: "Resume", exact: true }).click();
-  await expect(recovery).toContainText("Upload acknowledgement is uncertain");
+  await expect(recovery).toContainText("The outcome of the upload is unknown");
   await info.attach("uncertain-transfer", {
     body: await page.screenshot(),
     contentType: "image/png",
   });
   await recovery.getByRole("button", { name: "Resume", exact: true }).click();
-  await expect(recovery).toContainText("Evidence creation is uncertain");
+  await expect(recovery).toContainText(
+    "The outcome of creating the Evidence is unknown",
+  );
   await info.attach("uncertain-finalization", {
     body: await page.screenshot(),
     contentType: "image/png",
@@ -188,9 +192,11 @@ test("recovers each uncertain file stage with exact requests after remount and r
     contentType: "image/png",
   });
   await reviewFileSource(page, filename);
-  await expect(recovery).toContainText("Timeline attachment is uncertain");
+  await expect(recovery).toContainText(
+    "The outcome of the Timeline attachment is unknown",
+  );
   await recovery
-    .getByRole("button", { name: "Discard retained file work", exact: true })
+    .getByRole("button", { name: "Discard this file", exact: true })
     .click();
   await expect(recovery).toContainText("Stopped.");
   await info.attach("stopped-uncertain-association", {
@@ -198,7 +204,9 @@ test("recovers each uncertain file stage with exact requests after remount and r
     contentType: "image/png",
   });
   await recovery.getByRole("button", { name: "Resume", exact: true }).click();
-  await expect(recovery).toContainText("Evidence attached. Refresh pending.");
+  await expect(recovery).toContainText(
+    "Evidence attached. The view still needs a refresh.",
+  );
   await expect.poll(() => failedReads).toBeGreaterThan(0);
   await info.attach("file-recovery-local", {
     body: await page.screenshot(),
@@ -282,7 +290,7 @@ test("retains an existing Evidence attachment receipt after lost acknowledgement
     exact: true,
   });
   await expect(recovery).toContainText(
-    "Attachment acknowledgement is uncertain",
+    "The outcome of the attachment is unknown",
   );
   await showWorkbookSurface(page, timelineViewSchemaId);
   await showWorkbookSurface(page, evidenceViewSchemaId);

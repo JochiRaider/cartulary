@@ -21,7 +21,7 @@ export function WorkbookSurfaceRefreshNotice({
   const items: readonly WorkbookRecoveryItem[] = debts.map((id, order) => ({
     id,
     label: "Refresh saved view",
-    summary: "Saved changes; view refresh required",
+    summary: "Changes saved. The view still needs a refresh.",
     origin: getViewContract(id)?.title ?? "Workbook",
     sheetRef: { kind: "view_schema", id },
     attention: "attention",
@@ -31,7 +31,7 @@ export function WorkbookSurfaceRefreshNotice({
   const selected = useWorkbookRecoverySource("surface-refresh", items);
   return (
     <WorkbookRecoveryDetail source="surface-refresh" item={selected}>
-      <p>Saved changes; view refresh pending.</p>
+      <p>Changes saved. The view still needs a refresh.</p>
       <Button
         tone="secondary"
         disabled={reading}

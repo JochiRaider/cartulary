@@ -735,7 +735,7 @@ test("Entity Find searches accepted bounded windows through continuation evictio
     await expect(status(page)).toContainText("300 matching cells");
     await expect(
       page.getByRole("region", { name: "Find in loaded rows" }),
-    ).toContainText("Showing retained rows");
+    ).toContainText("Showing the rows loaded before");
     await info.attach(`entity-find-window-${f.type}`, {
       body: await page.screenshot(),
       contentType: "image/png",
@@ -835,7 +835,7 @@ test("Entity Find accepted edits retain newer work through failed refresh and re
       await find(page, "Accepted despite refresh", 1);
       await expect(
         page.getByRole("region", { name: "Find in loaded rows" }),
-      ).toContainText("Showing retained rows");
+      ).toContainText("Showing the rows loaded before");
       await switchOrdinarySheet(page, timelineViewSchemaId);
       damage = false;
       const before = reads;

@@ -521,7 +521,11 @@ it("retains accepted presentation on a failed replacement and offers local retry
       failure: { kind: "retryable", message: "Offline" },
     }),
   );
-  expect(screen.getByText("Query changes are unapplied.")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Your filter, sort and group changes are not applied yet.",
+    ),
+  ).toBeTruthy();
   expect(
     screen
       .getByRole("button", { name: "Load more" })
@@ -579,7 +583,11 @@ it("keeps keyboard Retry focused through held reads, repeated failure and succes
       )
       ?.getAttribute("aria-live"),
   ).toBe("off");
-  expect(screen.queryByText("Query changes are unapplied.")).toBeNull();
+  expect(
+    screen.queryByText(
+      "Your filter, sort and group changes are not applied yet.",
+    ),
+  ).toBeNull();
   await user.keyboard("{Enter}");
   expect(query).toHaveBeenCalledTimes(3);
   await act(() =>

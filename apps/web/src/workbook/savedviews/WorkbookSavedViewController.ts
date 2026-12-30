@@ -323,7 +323,7 @@ export class WorkbookSavedViewController {
     subject: SavedViewSubject,
   ): string | null => {
     if (!this.subjectCurrent(subject))
-      return "The saved-view action subject is no longer current.";
+      return "The selected saved view changed. Start the action again.";
     const selected = this.selected(subject);
     if (
       subject.savedViewId !== null &&
@@ -346,7 +346,7 @@ export class WorkbookSavedViewController {
       )
     )
       return selected.scope === "system"
-        ? "System saved views are immutable. You can duplicate this view."
+        ? "System saved views cannot be changed. You can duplicate this view."
         : "Only the owner or incident administrator can change this view.";
     return null;
   };
@@ -536,8 +536,8 @@ export class WorkbookSavedViewController {
               kind: "transport",
               message:
                 outcome.kind === "timeout"
-                  ? "The observation deadline expired. This does not establish server cancellation."
-                  : "The write could not be confirmed.",
+                  ? "The request took too long. This does not show that the server stopped it."
+                  : "The outcome of the save is unknown.",
             },
           },
           observation: null,
@@ -611,8 +611,7 @@ export class WorkbookSavedViewController {
           attempt,
           problem: {
             kind: "invalid_contract",
-            message:
-              "The acknowledgement does not match the current saved-view authority.",
+            message: "The server's answer did not match this saved view.",
           },
         },
         observation: null,

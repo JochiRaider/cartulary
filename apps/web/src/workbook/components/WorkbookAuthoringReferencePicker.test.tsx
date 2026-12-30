@@ -996,7 +996,7 @@ describe("authoring candidate presentation", () => {
       screen.getByRole("checkbox", { name: candidateName("Party 1-0") }),
     );
     expect(
-      screen.getByText("Restart this query with First candidates."),
+      screen.getByText("Choose First candidates to start again."),
     ).toBeTruthy();
   });
 
@@ -1385,7 +1385,7 @@ describe("authoring candidate presentation", () => {
       }),
     );
     expect(screen.getByRole("alert").textContent).toContain(
-      "accepted page remains available",
+      "page loaded before is still shown",
     );
     select("1-0", "1-1");
     click("Apply references");
@@ -1581,8 +1581,8 @@ describe("authoring candidate presentation", () => {
     expect(screen.queryByText("Protected label")).toBeNull();
     rendered.unmount();
     for (const [kind, message] of [
-      ["authentication_required", "Session authorization needs recovery."],
-      ["authorization_lost", "Incident access needs verification."],
+      ["authentication_required", "Your session has to be checked."],
+      ["authorization_lost", "Your incident access has to be checked."],
     ] as const) {
       onAuthorityFailure.mockClear();
       vi.mocked(reader.page).mockClear();

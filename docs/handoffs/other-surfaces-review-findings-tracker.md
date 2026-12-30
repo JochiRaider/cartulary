@@ -325,9 +325,14 @@ left. It is one commit on `9236d3f03`, `9ad73a019`, and `main` was
 fast-forwarded to it; it is not pushed. One finding, F-122, is recorded and
 not planned. On the last part of that request G-49 is built (§10.40): the
 eleven fields that hold a person show that person's name, also for one who
-has left. It is one commit on `c8f310699`, the commit that holds this
-sentence; it is not pushed. Two findings, F-123 and F-124, are recorded and
-not planned.
+has left. It is one commit on `c8f310699`, `bb40135e4`, and `main` was
+fast-forwarded to it; it is not pushed. Two findings, F-123 and F-124, are
+recorded and not planned. On the last part of that request the wording of
+G-63 was proposed (§10.41), and on "Accept the strings" it is applied
+(§10.42): one vocabulary for the whole client, and the rule on interface
+text covers all of it. One accepted row contradicted Core 03 and is taken
+out. It is one commit on `a3bf3fe90`, to which `main` is fast-forwarded; it
+is not pushed. Three findings, F-125 to F-127, are recorded and not planned.
 
 ## 1. How the walk was done
 
@@ -665,18 +670,18 @@ W-1 to W-3). These are added.
 | F-43 | **Network Analysis view switches are tabs that carry `aria-pressed`.** | `NetworkAnalysisWorkspace.tsx`: `Rows`, `Rejected` and `Graph`, and `Explore` and `Saved`, are `Tab` with `aria-pressed`. Design §12.2 gives `tab.selected` the attribute `aria-selected` in a tablist or `aria-current` for a location button, and keeps `aria-pressed` for toggle buttons. The layer paints a tab as selected for any of these attributes. | Assistive technology announces a view switch as a pressed button. The paint is right. | Not planned. Planned on 2026-12-26 as G-54 (§10.3). |
 | F-44 | **Two workbook conflict marks are native buttons outside the control layer.** | `useTimelineScalarRenderers.tsx` keeps two `noRestrictedElements` suppressions, each for a cell's conflict mark. They are the last two in the client's production source. | Their pointer states are what their own styles give, and no row checks them. The layer's picture parts and their `marker` kind exist for this (§9.26). | Not planned. Planned on 2026-12-26 as G-57 (§10.3). **Done** on 2026-12-29 (§10.39), as a chip tone and not a picture part. |
 | F-45 | **The three areas hold a wider system vocabulary than G-23 and G-24 cover.** | The parser scan of §9.27: 136 interface strings outside its proposal use `retained` (42), `observation` (29), `exact request` or `exact attempt` (23), `replay` (20), `captured` (19), `acknowledged` (14), `dispatch` (11), `declaration` (10), `receipt` (7) or `settle` (3); a string may hold several. 88 are in Network Analysis, 45 in the shell and 3 in reporting. Examples: `Replay exact action`, `Observation paused. Server work may continue; resume the known job.`, `The acknowledgement was not received. The request may have committed. Replay the exact request to recover its receipt.` | Design §12.8 names four terms and says "such as", so these stand against the rule in its sense, not its letter. After WS-7 a panel reads in two vocabularies where a rewritten sentence names a command that keeps its name. | Joined the proposal of §9.27 on the maintainer's "Add the wider set", 2026-12-25: 133 are worded and three stay as they are, for the reasons given there. Not applied. |
-| F-46 | **The workbook's own interface text still says `confirmed`.** | The same scan over `workbook`, `services` and `imports`: 42 strings in the workbook say `confirmed` or `unconfirmed` and one says `durable`; `services` has two and `imports` one. Examples: `The write is confirmed.`, `Request not confirmed`, `Access could not be confirmed. Checking continues automatically, and Retry is available.` Together with `collaboration`, these directories also say `uncertain` in 22 strings and `unknown` in 18 for the one state. The word list of the wider set (§9.27) matches 303 strings of the workbook, 4 of `imports` and 4 of `services`, among them the workbook's own `Replay exact action`, `Retry exact request` and `Pause observation`. Some are the workbook's noun for an indicator's observation; they were not sorted. | G-24 covers the three areas only, so the rule its lint enforces cannot cover the client. The workbook remediation left the word as an open item. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). |
+| F-46 | **The workbook's own interface text still says `confirmed`.** | The same scan over `workbook`, `services` and `imports`: 42 strings in the workbook say `confirmed` or `unconfirmed` and one says `durable`; `services` has two and `imports` one. Examples: `The write is confirmed.`, `Request not confirmed`, `Access could not be confirmed. Checking continues automatically, and Retry is available.` Together with `collaboration`, these directories also say `uncertain` in 22 strings and `unknown` in 18 for the one state. The word list of the wider set (§9.27) matches 303 strings of the workbook, 4 of `imports` and 4 of `services`, among them the workbook's own `Replay exact action`, `Retry exact request` and `Pause observation`. Some are the workbook's noun for an indicator's observation; they were not sorted. | G-24 covers the three areas only, so the rule its lint enforces cannot cover the client. The workbook remediation left the word as an open item. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). Done (§10.42). |
 | F-47 | **Reference packs shows the cancellation-requested sentence on an operation that is already cancelled.** | Captures `reference-pack-canceled`, `-failed` and `-succeeded` of §9.28: under `Canceled` the operation reads `Cancelled. Changes already made are not undone.` and, on the next line, `Cancellation requested. The operation may still finish, and nothing is undone yet.` From source, `cancelLabels.acknowledged` in `ReferencePackAdminPanel.tsx` is drawn whenever the cancel request was answered, whatever the operation's state. The pair predates WS-7 (`The server confirmed cancellation…` over `Cancellation acknowledged…`); the accepted wording makes the second line contradict the first. | The line belongs to an operation that has not ended. Drawing it only until the operation ends removes the contradiction without a new string. | Not planned. Planned on 2026-12-26 as G-52 (§10.3). |
 | F-48 | **Reference packs joins three counts to their nouns by hand.** | The same captures: `1 pack keys selected · 1 pack keys shown` and `1 selected keys are not in the rows shown:` (`ReferencePackAdminPanel.tsx` 399, 400 and 418). The model beside it uses the count function of G-30 for `Refresh 1 selected pack key`. | G-30 gave the three areas one function for this, and these three sites were not among its findings. | Not planned. Planned on 2026-12-26 as G-59 (§10.3). |
 | F-49 | **The incident directory shows two empty-list messages at once.** | The new image of `incident-create-recovery-zoom` (§9.28): with a search that matches nothing, `No visible incidents match this query.` stands over `No visible incidents yet.` From source, the first is the table's empty state in `IncidentLanding.tsx` and the second is the model's status in `incidentDirectoryModel.ts`, which tests only whether the list is empty. Not changed by WS-7. | The second message is false when a search is active. | Not planned. Planned on 2026-12-26 as G-52 (§10.3). |
-| F-50 | **The review met system words that neither word list of §9.27 holds, and two spellings of one word.** | Captures of §9.28, located in source: `after text normalization` in the reason's hint and `after normalization` in four field hints of Promoted fields; `Select a canonical TLP value.`; `Source-state writes will become unavailable` and `New authorized source-state writes will become available. Rejected drafts will not resume automatically.` in the lifecycle review; `1 of 1 job units` with a raw job identifier in the mapping dialog. Reference packs and Incident import now show `Cancelled.` and `The import was cancelled.` beside `Canceled` and `Import canceled`. | The first group needs wording decisions the two accepted sets did not take. The spellings came with accepted rows that used the British form where the panels' state names use the American one. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). |
+| F-50 | **The review met system words that neither word list of §9.27 holds, and two spellings of one word.** | Captures of §9.28, located in source: `after text normalization` in the reason's hint and `after normalization` in four field hints of Promoted fields; `Select a canonical TLP value.`; `Source-state writes will become unavailable` and `New authorized source-state writes will become available. Rejected drafts will not resume automatically.` in the lifecycle review; `1 of 1 job units` with a raw job identifier in the mapping dialog. Reference packs and Incident import now show `Cancelled.` and `The import was cancelled.` beside `Canceled` and `Import canceled`. | The first group needs wording decisions the two accepted sets did not take. The spellings came with accepted rows that used the British form where the panels' state names use the American one. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). Done (§10.42). |
 | F-51 | **The delete-notice test of WS-2 fast-forwards its clock before the pointer's hold has taken effect.** | `ws7add-functional-20261225a` (§9.29): `Network Analysis soft delete removes active table tab` failed once. From its trace: the status read `0 active tables · delete-me was deleted.`, the pointer came to rest on the notice, and `clock.fastForward(6000)` followed 4 ms after the hover returned; the status then read `0 active tables · A Network Flow table was deleted.` and later `0 active tables`. From source, `useTransientMessageController` records the hold as state in `onMouseEnter` and clears the timer in an effect's cleanup, which React runs after the commit, so a fast-forward before that commit fires the timer. Not reproduced on purpose. The row passed alone on the same files (`ws7add-delete-row-20261225a`) and in every earlier suite since WS-2. | The test has no observable to wait on between the hover and the fast-forward. A person cannot move a pointer and lose five seconds in 4 ms, so the product's hold is not shown to be at fault. | Fixed in §9.30. The cause was the clock, which applied a hold one render late; the test is unchanged. |
 | F-52 | **A deletion in Network Analysis is confirmed twice to the analyst who made it.** | The same trace: once the named notice ended, the status showed `A Network Flow table was deleted.` for its own five seconds. From source, the table controller sets the named notice and emits the removal, and `useNetworkFlowCollaborationController` answers every removal with the general message; the status draws the notice first and the message when the notice is gone (`NetworkAnalysisWorkspace.tsx`). Before WS-2 gave confirmations a clock, the second never surfaced. | The general message is meant for a change made elsewhere. For the analyst's own deletion it repeats, less exactly, what was just said. | Not planned. Planned on 2026-12-26 as G-53 (§10.3). |
-| F-53 | **Three places the 33 rows did not cover.** | Found by the sweep and the closing scan of §9.29. `ReportingPanel.tsx:185` still names its command `Refresh job status`, where Incident import now says `Check status`. Incident import shows `Checking status…` and `Checking current job status…` two lines apart while one read runs (capture `incident-import-action-checking`; lines 292 and 357). `NetworkFlowTableLifecycle.tsx:206` states a table's version counter: `Current table: name, version 3.` | Each needs a row accepted under D-7. The second is two states of one read drawn as two lines, which wording alone does not settle. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). |
+| F-53 | **Three places the 33 rows did not cover.** | Found by the sweep and the closing scan of §9.29. `ReportingPanel.tsx:185` still names its command `Refresh job status`, where Incident import now says `Check status`. Incident import shows `Checking status…` and `Checking current job status…` two lines apart while one read runs (capture `incident-import-action-checking`; lines 292 and 357). `NetworkFlowTableLifecycle.tsx:206` states a table's version counter: `Current table: name, version 3.` | Each needs a row accepted under D-7. The second is two states of one read drawn as two lines, which wording alone does not settle. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). Done (§10.42). |
 | F-54 | **Sixteen sites that append build their own `Load more`, `Load older` or `Show more` command.** | Found while building G-36, by a text search of production source for the command names: `DeploymentUsersPanel.tsx`, `IncidentLanding.tsx`, `ReferencePackAdminPanel.tsx`, `ReportingPanel.tsx`, the Report builder's `ExportPanel.tsx`, `IncidentPanel.tsx`, `ScreenshotPicker.tsx` and `DeckList.tsx`, and in the workbook `DecisionSupersessionEditor.tsx`, `IndicatorLifecycleSupportPicker.tsx`, `ObservationPagingFeedback.tsx`, `NoteAssociationPanel.tsx`, `PartyLinkControls.tsx`, `WorkbookInspectorRecordHistory.tsx`, `WorkbookInspectorReferencedByRegion.tsx` and `WorkbookQueryBrowsingControls.tsx`. Five read at their sites set native `disabled` on the command: the first two, `ReportingPanel.tsx`, `PartyLinkControls.tsx` and `DecisionSupersessionEditor.tsx`. Committed sources, since G-36, uses `aria-disabled` and places focus itself. | No shared part appends; `ListPaging` is for lists read in pages. From source, not run: a command that disables itself natively on its own press is the focus loss of F-32. | Not planned. Planned on 2026-12-26 as G-42 (§10.3). |
 | F-55 | **Three menus keep their own surface, and the control layer has no menu surface.** | `role="menu"` in production source: the Report builder's `MenuButton.tsx`, the surfaces menu in `WorkbookShellTopBar.tsx` and `WorkbookSortControl.tsx`, beside `More views` and the account menu. `shared/menuRoom.ts` (G-25) serves the last two only. A text search finds no block size limit and no scrolling in `MenuButton.tsx` or `WorkbookSortControl.tsx`. | Not rendered: whether any of the three can be taller than its room is not known. A menu added later has no part to use. | Not planned. Planned on 2026-12-26 as G-57 (§10.3). |
-| F-56 | **A write in flight is stated twice where its notice is drawn.** | `WorkbookExplicitPatchRecovery.tsx`: while a write is submitting the notice draws the state line `Saving changes.` and, under it, the message `Saving inspector changes…`. An uncertain outcome draws `The outcome could not be confirmed. The original request is retained.` and `Outcome unconfirmed. Recover the original request.` From source; G-26 made only the accepted change one line. | Two sentences for one state, in two wordings. Each needs a row accepted under D-7. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). |
-| F-57 | **A saved change still states its version counter away from its field.** | The same file: where the notice is not at its field, the line reads `Saved, version N.` WS-7 took version counters out of the three areas' text (§9.27); the workbook was outside it (F-46). At its field the version is the attribute `data-row-version` since G-26. | A counter in interface text. Belongs with F-46. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). |
+| F-56 | **A write in flight is stated twice where its notice is drawn.** | `WorkbookExplicitPatchRecovery.tsx`: while a write is submitting the notice draws the state line `Saving changes.` and, under it, the message `Saving inspector changes…`. An uncertain outcome draws `The outcome could not be confirmed. The original request is retained.` and `Outcome unconfirmed. Recover the original request.` From source; G-26 made only the accepted change one line. | Two sentences for one state, in two wordings. Each needs a row accepted under D-7. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). Done (§10.42). |
+| F-57 | **A saved change still states its version counter away from its field.** | The same file: where the notice is not at its field, the line reads `Saved, version N.` WS-7 took version counters out of the three areas' text (§9.27); the workbook was outside it (F-46). At its field the version is the attribute `data-row-version` since G-26. | A counter in interface text. Belongs with F-46. | Not planned. Planned on 2026-12-26 as G-63 (§10.3). Done (§10.42). |
 | F-58 | **The candidate discovery's snapshot holds a field nothing reads.** | `WorkbookCandidateDiscovery.ts` declares `failedRead` on its snapshot and writes it in four places. No production module and no test reads it, at HEAD or now; the two `failedRead` readers in the workbook read the entity candidates hook's own field of that name. The dead-code gate does not see an unread property. | Dead state on a published snapshot. Small. | Not planned. Planned on 2026-12-26 as G-59 (§10.3). |
 | F-59 | **The busy state of a command is written two ways in the workbook.** | A text search of `apps/web/src/workbook`: 9 lines write `aria-busy` as `… \|\| undefined`, absent while idle, as `ListPaging` and the lists of G-35 do. 21 other lines pass a value directly, which for a boolean leaves `aria-busy="false"` on an idle command. Counted by text; the 21 were not each read. | Tests must know which form a site uses, and assertions of G-35's tests changed with the form. No rule states one form. | Not planned. Planned on 2026-12-26 as G-41 (§10.3). |
 | F-60 | **Three audit goldens pass while showing the changes table's cells in the earlier ink.** | The strict comparison of §9.32 (run `ws9-visual-probe-20261226a`): `administrative-audit-inspected-narrow`, `-spacing` and `-zoom` differ from the product in 10,741, 11,939 and 25,823 pixels, by up to 49 levels in a channel. The goldens draw the cell text in muted ink. The product draws the surface's ink since G-18 (§9.23). `-spacing` and `-zoom` equal the committed files; `-narrow` was replaced earlier in the iteration and is the only golden the iteration replaced that differs in a region. | A later return to muted ink would pass, and a reader of these goldens sees the earlier ink. Update mode replaces only a failing comparison, and the guide keeps a golden that satisfies it, so none was forced. | Not planned. Planned on 2026-12-26 as G-64 (§10.3). |
@@ -6976,6 +6981,9 @@ three come from the reads of §10.1.
 | F-122 | **A compact cell cuts the focus ring of a chip above and below.** | Seen on 2026-12-29 in the pictures of §10.39. The ring of a chip in a compact row is 28.4 px high (20.4 px of chip, twice 2 px of offset and 2 px of ring), and the cell shows 23 px, because the grid's content box hides what overflows it. The ring's two sides show. At the default and comfortable densities it shows whole. By reading, it holds for every chip in a compact cell, the relationship and tag chips included; only the conflict mark was drawn. The former conflict mark was cut the same way: 18 px and 8 px of ring. | Keyboard focus on a chip is marked by two short arcs at the densest setting. Design §12.5 asks a visible focus indicator for correction controls, and §3.9 has the active cell and the grid's editor draw theirs inside the cell's box. | A Design question first: whether a control in a grid cell draws its ring inside its box, as the editor does. Recorded, not planned. |
 | F-123 | **Copying a person or a record reference gives the identifier.** | Read on 2026-12-30 while G-49 was built (§10.40). The inspector's `Copy` and the grid's clipboard take the cell's `value`. For a record reference that was so before; since G-49 the cell of a person shows a name too, and the copy still gives the identifier. | A paste into a reference field needs the identifier, so the copy cannot simply become the name. | Design question; not planned. |
 | F-124 | **The text box of a person or a record reference holds the identifier.** | Seen on 2026-12-30 in the pictures of G-49 (§10.40). The exact-identifier input of a reference field shows the raw value beside the chooser's button, which shows the name. A new Task or Decision starts with the analyst as owner, so every new row shows an identifier. Two captures hide the `Owner` column for that reason. | Design §12.8 keeps raw identifiers out of visible text. A search of Design and Core found no text that asks for this input, so whether it stays, and what it shows at rest, is a question for Design. | Design question; not planned. |
+| F-125 | **The workbook draws record identifiers beside names outside its reviews.** | Read on 2026-12-30 while the wording of G-63 was drafted (§10.41). Reference choosers list the identifier under each candidate and put it in the option's accessible name; an unsaved cell's entry reads label, identifier, reason; the Recovery entries of a Timeline action name the target and its replacement with theirs. The three finished areas show the name alone since WS-7. | Design §12.8 keeps raw identifiers out of visible text. Core 03 REQ-03-322 asks for them in the reviews of a merge and of a supersession. Two candidates of one name would need another mark to be told apart. | Not planned. |
+| F-126 | **The client spells one word two ways: `time zone` and `timezone`.** | Read on 2026-12-30 while G-63 was applied (§10.42). The strings of its table say `time zone`. The audit panels, the Network Flow mapping, the workbook's authoring rules and the timestamp error of Evidence created from an anchor say `timezone`; the last one is the table's own sentence in other words, which its scan did not list because it holds none of the terms. | Two sentences for one mistake. Each needs a row accepted under D-7. | Wording; not planned. |
+| F-127 | **A line says twice that a record was created.** | Seen on 2026-12-30 in the pictures of §10.42. After a Task or Decision is created from a source and the refresh fails, `ContextualCreateRecovery.tsx` joins the record's own sentence and the owner's message: `Decisions created. Created. The views still need a refresh; …`. The old wording repeated it as well. The Note, Coordination and Evidence owners say it once. | The accepted string is right alone and wrong in its place. Without its first word it would read as the others do. | Wording; not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -8200,6 +8208,8 @@ required.**
 - Passes when: the accepted table is applied; the rule runs over all of
   `apps/web/src` and finds nothing; the differing goldens are reviewed and
   refreshed once.
+- Built on 2026-12-30 (§10.42). The table is §10.41's, less one row that
+  Core 03 forbids.
 
 #### Goldens and the review tool (WS-32)
 
@@ -8838,7 +8848,10 @@ OS-18).
 | 2026-12-29 | The second part of the same request. | The two conflict marks of G-57 are built (§10.39) in the session worktree, on `357127ae1`: a chip of the control layer in the tone `conflict`, named `Conflict on` and its field, in a place of its own beside the value. The gap and WS-29 are done. Three goldens are refreshed after review. F-122 is new, and F-121 failed a second run. It is committed by the row below. |
 | 2026-12-29 | "Yes, commit G-57 on the branch ws29-part-a on top of main's current tip, fast-forward main to that commit, and then start building G-49". | G-57 is one commit on `9236d3f03`, the commit that holds this row. That tip adds Markdown only to the base the checks ran on, and no file is shared. `main` is fast-forwarded to it, `9ad73a019`, on 2026-12-30. |
 | 2026-12-30 | The last part of the same request. | G-49 is built (§10.40) in the session worktree, first on `9ad73a019` and then on `c8f310699`, with one conflict in Workbook import resolved for both sides. F-123 and F-124 are new. WS-26 is done. It is committed by the row below. |
-| 2026-12-30 | "Yes, commit G-49 on the branch ws29-part-a, fast-forward the local main branch to that commit without pushing, and then draft the G-63 wording table". | G-49 is one commit on `c8f310699`, the commit that holds this row. `main`'s fast-forward to the commit follows it. Nothing is pushed. |
+| 2026-12-30 | "Yes, commit G-49 on the branch ws29-part-a, fast-forward the local main branch to that commit without pushing, and then draft the G-63 wording table". | G-49 is one commit on `c8f310699`, `bb40135e4`, and `main` was fast-forwarded to it. Nothing is pushed. The last part is the row below. |
+| 2026-12-30 | The last part of the same request. | The wording of G-63 is proposed (§10.41): 554 rows for 662 places. No string is applied. F-125 is new. The table waits for acceptance and is not committed. |
+| 2026-12-30 | "Accept the strings". | The table of §10.41 is applied (§10.42) in the session worktree, first on `bb40135e4` and then on `d63bfd790`. One accepted row is not applied, because Core 03 REQ-03-302 and AC-486 fix the label it changed. The goldens are refreshed once. F-126 and F-127 are new. WS-31 is done. It is committed by the row below. |
+| 2026-12-30 | "Yes, land G-63". | G-63 is one commit, replayed onto `a3bf3fe90`, which shares two files with it, and rechecked there (§10.42). `main` is fast-forwarded to it. Nothing is pushed. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -16133,11 +16146,11 @@ workstream's state, this section is the later one.
 | WS-28 Network Analysis | Done (§10.20 to §10.22). | Nothing. |
 | WS-29 The layer's remaining native parts | Done (§10.25 to §10.31 and §10.39). G-58 is closed unbuilt. | Nothing. |
 | WS-30 Server and data | Done (§10.32 to §10.34). | Nothing built. Its unverified points are below. |
-| WS-31 Wording | Not started. | G-63. |
+| WS-31 Wording | Done (§10.41 and §10.42). | Nothing. |
 | WS-32 Goldens and the review tool | Not started. | G-64 and G-65. |
 | WS-33 Validation and handoff | Not started. | All of it. |
 
-Three gaps are left to build: G-63, G-64 and G-65. Each gap's remediation and its "Passes when" are in §10.3;
+Two gaps are left to build: G-64 and G-65. Each gap's remediation and its "Passes when" are in §10.3;
 the units' drafted words are in §10.11.
 
 #### What is left, in the order it can start
@@ -16176,11 +16189,9 @@ key model needed no change.
 
 **5. G-49, member names (WS-26).** Done on 2026-12-30 (§10.40).
 
-**6. G-63, one vocabulary (WS-31).** After G-48, the last gap that adds or
-removes strings. A proposal in the form of §9.27 comes first, and no
-string is applied before the maintainer accepts the table. Finding F-84,
-two job messages on the server, is wording of the same kind and is not in
-the gap.
+**6. G-63, one vocabulary (WS-31).** Done on 2026-12-30 (§10.42). Finding
+F-84, two job messages on the server, is wording of the same kind and was
+not in the gap.
 
 **7. G-65, then G-64 (WS-32).** G-65 is traced and can start. G-64's
 replacement runs after every workstream
@@ -16269,6 +16280,9 @@ that were fixed or settled, are not listed.
 | F-122 | A compact cell cuts the focus ring of a chip above and below. | Design question. |
 | F-123 | Copying a person or a record reference gives the identifier. | Design question. |
 | F-124 | The text box of a person or a record reference holds the identifier. | Design question. |
+| F-125 | The workbook draws record identifiers beside names outside its reviews. | Structure, visible. |
+| F-126 | The client spells `time zone` and `timezone`. | Wording. |
+| F-127 | A line says twice that a record was created. | Wording. |
 
 The items of §10.7 are not planned either, each for the reason given there.
 
@@ -16782,4 +16796,948 @@ run (F-124). The browser row holds the names instead.
   the identifier, beside the chooser that shows the name. A new Task or
   Decision starts with the analyst as owner, so its row shows an identifier
   before anything is typed.
+- Chromium on Linux only.
+
+### 10.41 WS-31: the wording proposal of G-63, 2026-12-30
+
+On the last part of "Yes, commit G-49 on the branch ws29-part-a, fast-forward
+the local main branch to that commit without pushing, and then draft the G-63
+wording table". The strings are accepted before they are applied, so this step
+ends at the proposal. No product file, test or golden changed. Nothing was run
+but read-only scans and `make lint-markdown`. The table was accepted the same
+day and is applied (§10.42). One row is taken out since, because Core 03
+REQ-03-302 fixes its label; the counts below are those of the proposal.
+
+**How the strings were found.** The scan of §9.27 again, over every
+production module of `apps/web/src` and the grid adapter: string literals,
+template parts and JSX text, read with the TypeScript parser. The 2,717
+strings of more than one word in `workbook`, `services`, `imports`,
+`extensions`, `collaboration` and the adapter were read one by one. Each
+sentence whose wording depends on a state was read against its condition in
+source. Core, Design and the domain document were searched for the terms.
+
+**The scope.** 554 rows, for 662 places in 193 source files.
+
+1. Every string the rule on interface text finds outside its three areas: 43.
+2. Every string of the same areas that holds a term of §9.27's second list
+   or another word for the client's or the server's own state, such as
+   `authority`, `projection`, `continuation`, `admitted`, `authoring`,
+   `persisted` or `replay`.
+3. The three sentences the workbook effort left, the two lines for one state
+   of F-56 and the counter of F-57.
+4. In the three finished areas, the strings of F-50 and F-53, the sentence of
+   F-70 (f), and the like strings the new terms find there.
+5. Where a string is rewritten, the whole sentence, so that it does not keep
+   a second system term.
+
+After it no interface string of the client holds one of Design §12.8's four
+terms, and the rule can cover all of `apps/web/src` without an exception.
+
+**The vocabulary.** §9.27's table holds. These are added.
+
+| What the analyst needs to know | Today | Proposed |
+| --- | --- | --- |
+| A saved record, cell or time | `committed`, `commit time`, `persisted` | `saved`, `time of saving` |
+| The change is saved and the view is older | `Saved; refresh required`, `Refresh still required`, `views need refresh` | `The view still needs a refresh.` |
+| A row or list shown from before | `retained rows`, `the accepted page` | `the rows loaded before`, `the page loaded before` |
+| The analyst's right to act | `authority`, `authorization`, `capability` | `your access`, `what you can create` |
+| Reading that right | `confirmed`, `verified` | `checked` |
+| The next part of a list | `continuation`, `discovery` | `the next page`, `the list` |
+| Something typed and not saved | `retained authoring`, `retained draft` | `unfinished draft`, `unsaved text` |
+| An operation that began | `admitted`, `not admitted` | `started`, `could not be started` |
+| Earlier changes of the same record | `earlier writes`, `must settle` | `earlier changes`, `have to finish` |
+| What a view is built from | `projection`, `reconcile` | `view`, `source` |
+| A new request in place of a refused one | `Submit as a new request`, `Use new request` | `Send as a new request` |
+
+**Choices inside the proposal.** Each is the maintainer's to change.
+
+- **`Send again` is one command name for 19 of today's.** Each kind of
+  operation has its own section in Recovery. Two panels can show two of these
+  commands in one section, a Party's creation with its source change and an
+  entity's creation with its mention; each operation there gets a labelled
+  region of its own, so the names stay apart. The file commands keep `Resume`,
+  because they continue several steps and not one request.
+- **A saved change whose view is older has one sentence**, `The view still
+  needs a refresh.`, in 22 rows that word it in as many ways.
+- **The patch notice of the inspector shows one line per state** (F-56).
+  Which operation it is stands before the line, as today.
+- **Version counters leave the text** (F-57), except in the reviews of a
+  merge and of a supersession: Core 03 REQ-03-322 asks that those name both
+  records by label, identifier and version. The two result disclosures keep
+  theirs too, as technical details.
+- **`canceled` is the one spelling.** The state names on the wire and most
+  strings use it. Three of the six changed strings were worded with two l's by
+  §9.27.
+- **`Refresh / Resume job` becomes two names**, `Resume updates` and `Check
+  status`, by whether the import still runs. It is one button with one action.
+- **The limits of a text field lose `after normalization`.** The count is
+  still taken after it, so it can differ from what was typed by a character.
+- **RFC 3339 is named only where a filter takes exact times.** Four fields of
+  the workbook give an example instead.
+
+**Words that stay.**
+
+- Fixed by adopted text: `Upload and discover` (Core 04), `Retry with a new
+  request ID` and `Discard blocked edit` (Core 03 REQ-03-302, AC-486), `Retained
+  drafts` as the name of a Recovery group (Design §7.4), `All recovery`, `Review
+  recovery`, `Not loaded`, and the `Unapplied` labels (Core 03, Design).
+- The product's own nouns: an indicator's observation, with `Captured by` and
+  `Captured at`; the canonical Indicator, its proposal and value; Evidence's
+  `Pending receipt`; a merge's survivor and loser; a candidate; a change set;
+  a queued edit.
+- `Confirm …`, where the analyst confirms.
+- Strings that nobody reads: names of checked shapes, call names, and errors
+  that a caller catches and replaces, such as `Projection refresh failed.`
+
+**Tests.** A search of tests for the first 60 characters of each string finds
+112 of them in 315 places of 50 unit files and 61 browser files. The most
+read are `retained draft` (18), `Recover submission` (13) and `retained
+authoring` (12). The versions, a merge's change set and a mapping's job
+identifier become attributes, and tests that read them as text read those.
+
+**On acceptance, in this order.**
+
+1. The facts tests wait on become attributes, and those tests read them. No
+   visible change.
+2. The strings are applied from this table with the TypeScript parser. The
+   one-line states of the patch notice and the labelled regions are written by
+   hand.
+3. Unit and browser assertions on the old text are updated.
+4. The rule on interface text covers all of `apps/web/src`. A failing check
+   comes first: the rule widened, with its 43 findings.
+5. The affected rows, one visual review and one golden refresh.
+
+**Not checked.**
+
+- **Nothing was rendered.** 33 rows are longer than today by a third or more,
+  by 37 characters at most. Whether each fits at narrow widths is not known.
+- **Template parts.** `{…}` stands for a value. How the parts join is settled
+  at application.
+- **The test count** is from a text search. A test that matches a string by
+  pattern, or by a shorter part of it, is not counted.
+- **Reach.** Eleven sentences are errors that the workbook's read adapters
+  throw. That a person sees each was not traced; one that is caught and
+  replaced is left as it is.
+- **The server's sentences** were not read. F-84 names two.
+
+New finding, not in the gap: F-125, record identifiers beside names in the
+workbook.
+
+**The strings.** A row shows the text as it is and as proposed. `Removed.`
+means the element shows nothing in that state.
+
+**Commands that send the same request again** (19). Each becomes
+`Send again`.
+
+| Before | Where |
+| --- | --- |
+| `Recover Evidence creation` | `AnchoredEvidenceOutcome` |
+| `Recover assessment append` | `AssessmentAppendRecovery` |
+| `Recover original creation` | `ContextualCreateRecovery` |
+| `Recover submission` | `CoordinationCreateRecovery`, `NoteAssociationRecovery`, `NoteCreateRecovery`, `OrdinaryCreateNotice` |
+| `Replay Party creation` | `PartyLinkPanel`, `PartyLinkRecovery` |
+| `Replay entity creation` | `TimelineMentionRecovery` |
+| `Replay exact action` | `WorkbookHistoryRecovery` |
+| `Replay exact merge request` | `WorkbookEntityMergeRecovery` |
+| `Replay exact supersession request` | `WorkbookDecisionSupersessionRecovery` |
+| `Replay mention action` | `TimelineMentionActionControls` |
+| `Replay original canonical create` | `IndicatorCreateOperationStatus` |
+| `Replay original interval request` | `IndicatorLifecycleOperationStatus` |
+| `Replay original observation request` | `ObservationOperationStatus` |
+| `Replay original source change` | `PartyLinkRecovery` |
+| `Retry exact action` | `TimelineCaptureRecovery` |
+| `Retry exact request` | `ImportOperationNotice` |
+| `Retry original Task change` | `TaskPatchRecovery` |
+| `Retry original change` | `WorkbookExplicitPatchRecovery` |
+| `Retry {paste, fill, clear contents or tag assignment}` | `WorkbookBatchRecovery` |
+
+**Requests that could not be created or read, any surface** (16).
+
+| Before | Proposed |
+| --- | --- |
+| `A secure request identity could not be created. No request was sent.` | `A secure request could not be created. Nothing was sent.` |
+| `A secure mapping request could not be created. No request was sent.` | `A secure request could not be created. Nothing was sent.` |
+| `A secure selection request could not be created. No request was sent.` | `A secure request could not be created. Nothing was sent.` |
+| `A secure region request could not be created. No request was sent.` | `A secure request could not be created. Nothing was sent.` |
+| `A secure apply request could not be created. No request was sent.` | `A secure request could not be created. Nothing was sent.` |
+| `A secure cancellation request could not be created. No request was sent.` | `A secure request could not be created. Nothing was sent.` |
+| `A secure action identity could not be created. No action was sent.` | `A secure request could not be created. Nothing was sent.` |
+| `A secure transaction ID could not be created. No resolution was sent.` | `A secure request could not be created. Nothing was sent.` |
+| `A secure transaction ID could not be created.` | `A secure request could not be created. Nothing was sent.` |
+| `A secure request identifier could not be created.` | `A secure request could not be created. Nothing was sent.` |
+| `This edit remains local because a secure transaction ID could not be created.` | `A secure request could not be created. This edit is not saved yet.` |
+| `The server returned an invalid public contract response.` | `The server's answer could not be read.` |
+| `The Workbook mutation response was invalid.` | `The server's answer could not be read.` |
+| `The Workbook mutation could not be sent.` | `The change could not be sent.` |
+| `The save acknowledgement could not be verified. Retrying the captured request.` | `The server's answer could not be read. Sending the same request again.` |
+| `Observation stopped; server work may continue.` | `Updates stopped. The server may still be working.` |
+
+**Import workbook** (39).
+
+| Before | Proposed |
+| --- | --- |
+| `Uploading workbook; awaiting acknowledgement.` | `Uploading workbook. Waiting for the server…` |
+| `Submitting import changes.` | `Sending import changes…` |
+| `Import job accepted. Server work continues independently of this drawer.` | `Import started. It continues if you close this drawer.` |
+| `Unit skipped. Its approved mapping is retained.` | `Unit skipped. Its approved mapping is kept.` |
+| `Mapping approved. Selection is a separate durable operation.` | `Mapping approved. The unit still has to be selected.` |
+| `Observation paused. The server job may continue.` | `Updates paused. The import may continue.` |
+| `Persisted selection changed. Review it before applying.` | `The saved selection changed. Review it before applying.` |
+| `Cancellation requested. Committed units remain committed.` | `Cancellation requested. Units already applied stay applied.` |
+| `The job no longer accepts cancellation. Review its current outcome.` | `The import can no longer be canceled. Review its current outcome.` |
+| `Cancellation response received. Review the authoritative job and unit outcomes.` | `The server answered the cancellation. Review the outcomes of the import and its units.` |
+| `Your session needs to be confirmed. Sign in again if requested.` | `Your session has to be checked. Sign in again if asked.` |
+| `Closed, read-only. Your local mapping is retained; no source changes can be submitted.` | `Closed, read-only. Your mapping is kept; no changes can be saved.` |
+| `The server response could not be validated. Refresh the known resource or retry the exact unresolved request.` | `The server's answer could not be read. Refresh, or send the same request again.` |
+| `The response could not be confirmed. Server work may continue; use the recovery action below.` | `The outcome is unknown. The server may still be working; use the command below to check it.` |
+| `This session is already applying. Refresh its known job and outcomes.` | `This import is already being applied. Refresh to see its progress and outcomes.` |
+| `Cancellation has already been requested. Refresh to observe the outcome.` | `Cancellation has already been requested. Refresh to see the outcome.` |
+| `The current job phase does not accept cancellation.` | `The import cannot be canceled at this stage.` |
+| `This resource is unavailable or no longer visible. Committed work is not necessarily removed.` | `This import is unavailable or no longer visible. Work already applied may still be there.` |
+| `This request identity conflicts with a previous request. Refresh before starting a new action.` | `This request conflicts with an earlier one. Refresh before starting a new action.` |
+| `Review a CSV or XLSX workbook. Closing this drawer keeps the current import in this tab and pauses observation.` | `Review a CSV or XLSX workbook. Closing this drawer keeps the current import in this tab and pauses its progress updates.` |
+| `Observing server work.` | `Updating as it runs.` |
+| `Job is terminal.` | `Finished.` |
+| `Observation is paused; server work may continue.` | `Updates paused; the import may continue.` |
+| `Server work failed. Review the session and unit outcomes for any committed work.` | `The import failed. Review the outcomes below for units already applied.` |
+| `Cancellation does not roll back committed units. Review their outcomes below.` | `Canceling does not undo units already applied. Review their outcomes below.` |
+| `Observation:` | `Progress updates:` |
+| `Pause observation` | `Pause updates` |
+| `Refresh / Resume job` | `Resume updates` while the job runs, `Check status` once it has finished |
+| `Retry exact cancellation` | `Retry cancellation` |
+| `Loading session and unit resources…` | `Loading the import and its units…` |
+| `Session: {…}. Persisted selection: {…} units.` | `Session: {…}. Saved selection: {…} units.` |
+| `Some units were applied and others failed. Applied work remains committed.` | `Some units were applied and others failed. The applied units stay applied.` |
+| `Awaiting {…} acknowledgement…` | `Waiting for the server…` |
+| `Mapping approval is retained. Selection was not confirmed.` | `The mapping stays approved. Selecting the unit did not finish.` |
+| `Outcome uncertain.` | `Outcome unknown.` |
+| `Approved mapping retained.` | `Approved mapping kept.` |
+| `Unmapped columns are retained as custom attributes.` | `Unmapped columns are kept as custom attributes.` |
+| `Unmapped columns remain in the raw source capture.` | `Unmapped columns stay in the original source file.` |
+| `Retained files, attribution, and mappings` | `Source files kept from imports, who imported them, and their mappings` |
+
+**Saved views** (42).
+
+| Before | Proposed |
+| --- | --- |
+| `The saved-view request could not be confirmed.` | `The outcome of the saved-view request is unknown.` |
+| `This saved view is unavailable. Check current access and retry the resource read.` | `This saved view is unavailable. Check your access and try again.` |
+| `The server returned malformed saved-view JSON.` | `The server's answer could not be read.` |
+| `The server returned an unrelated or invalid saved-view resource.` | `The server's answer did not match this saved view.` |
+| `The server returned an invalid saved-view acknowledgement.` | `The server's answer did not match this saved view.` |
+| `The acknowledgement does not match the current saved-view authority.` | `The server's answer did not match this saved view.` |
+| `The resource observation did not match its authority or identity.` | `The server's answer did not match this saved view.` |
+| `This saved view could not be refreshed. Retry the resource read.` | `This saved view could not be refreshed. Try again.` |
+| `Saved-view discovery returned an invalid page or repeated cursor.` | `The list of saved views could not be read.` |
+| `No saved views on this page. First refreshes discovery.` | `No saved views on this page. First reloads the list.` |
+| `Showing the previously accepted page.` | `Showing the page loaded before.` |
+| `The saved-view action subject is no longer current.` | `The selected saved view changed. Start the action again.` |
+| `System saved views are immutable. You can duplicate this view.` | `System saved views cannot be changed. You can duplicate this view.` |
+| `The observation deadline expired. This does not establish server cancellation.` | `The request took too long. This does not show that the server stopped it.` |
+| `The write could not be confirmed.` | `The outcome of the save is unknown.` |
+| `This saved view changed. Your submitted configuration is retained for review.` | `This saved view changed. The configuration you sent is kept for review.` |
+| `The saved-view outcome is uncertain. The server may have committed the request. Your submitted configuration is retained.` | `The outcome of the saved-view change is unknown; it may have been saved. The configuration you sent is kept.` |
+| `Recovery ended by your choice. No receipt was inferred from the resource observation.` | `Recovery ended. The outcome of the earlier change is still unknown.` |
+| `Saved configuration confirmed; no persisted change was needed.` | `Already saved; no change was needed.` |
+| `Submitted: {…} ({…}). You can keep editing while this request settles.` | `Sent: {…} ({…}). You can keep editing while this request finishes.` |
+| `The write is confirmed.` | `Your change is saved.` |
+| `The saved resource could not be refreshed:` | `The saved view could not be refreshed:` |
+| `Check access and refresh saved resource` | `Check access and refresh saved view` |
+| `Refreshing saved resource…` | `Refreshing saved view…` |
+| `Refresh saved resource for review` | `Refresh saved view for review` |
+| `Submitted configuration` | `Configuration you sent` |
+| `Submitted version {…}; the server reported version {…}.` | Removed. The line above says that the view changed; the versions become attributes. |
+| `Refresh after the request settles to review current saved configuration.` | `Once the request finishes, refresh to review the current saved configuration.` |
+| `Observed saved configuration (version {…})` | `Current saved configuration` |
+| `The addressed resource is unavailable. This does not establish the earlier write outcome.` | `The saved view is unavailable. This does not show whether the earlier change went through.` |
+| `Creation cannot be resolved by matching a name or configuration.` | `A view with the same name or configuration does not show that this creation went through.` |
+| `Current resource observations do not prove whether the earlier request committed. A matching name or configuration is not a receipt.` | `The current saved view does not show whether the earlier change went through, even if its name or configuration matches.` |
+| `The original request is still settling. Another write is blocked.` | `The original request has not finished. No other change can be sent until it does.` |
+| `Name for reviewed request` | `Name to save` |
+| `Name for reviewed saved-view request` | `Name to save for this saved view` |
+| `Apply submitted changes to reviewed version` | `Apply your changes to the current saved view` |
+| `Delete the reviewed saved configuration` | `Delete the current saved view` |
+| `I understand a new create attempt may create a duplicate.` | `I understand that creating it again may make a duplicate.` |
+| `Make a new create attempt` | `Create it again` |
+| `Save submitted configuration as a new view` | `Save the configuration you sent as a new view` |
+| `End recovery without another write` | `End recovery without another change` |
+| `Request not confirmed` | `Outcome unknown` |
+
+**Access checks** (12).
+
+| Before | Proposed |
+| --- | --- |
+| `Confirming access. Protected content is hidden and unsaved work is kept.` | `Checking access. Protected content is hidden and unsaved work is kept.` |
+| `Access could not be confirmed. Checking continues automatically, and Retry is available.` | `Access could not be checked. Checking continues automatically, and Retry is available.` |
+| `Access could not be confirmed. Protected content stays hidden and unsaved work is kept. Checking continues automatically.` | `Access could not be checked. Protected content stays hidden and unsaved work is kept. Checking continues automatically.` |
+| `Confirming incident access. Unsaved work is kept.` | `Checking incident access. Unsaved work is kept.` |
+| `Incident access could not be confirmed. Checking continues; unsaved work is kept.` | `Incident access could not be checked. Checking continues; unsaved work is kept.` |
+| `Session authorization needs recovery.` | `Your session has to be checked.` |
+| `Incident access needs verification.` | `Your incident access has to be checked.` |
+| `Authority could not be verified.` | `Your access could not be checked.` |
+| `Current authority could not be verified. Retry recovery.` | `Your access could not be checked. Choose Send again to retry.` |
+| `Current authorization could not be verified. Retry recovery.` | `Your access could not be checked. Choose Send again to retry.` |
+| `Current access could not be verified. Retry recovery.` | `Your access could not be checked. Choose Send again to retry.` |
+| `Refresh current authority before replaying. The original request is retained.` | `Your access has to be checked before the request is sent again. The request is kept.` |
+
+**Edits that wait, and their recovery** (27).
+
+| Before | Proposed |
+| --- | --- |
+| `Pending queue full` | `Too many edits waiting` |
+| `Retried edit awaiting settlement` | `Edit sent again. Waiting for the server…` |
+| `Retried edit awaiting settlement.` | `Edit sent again. Waiting for the server…` |
+| `A queued edit could not be replayed safely. Retry it with a new request ID, or discard the blocked edit to continue.` | `A queued edit conflicts with an earlier request. Send it as a new request, or discard it to continue.` |
+| `The local pending queue is full. Existing queued edits are retained; the current edit remains unsaved local work.` | `Too many edits are waiting. They are kept; the latest edit is not saved yet.` |
+| `Local pending queue is full. The current edit remains unsaved local work.` | `Too many edits are waiting. This edit is not saved yet.` |
+| `This edit could not be added to the local pending queue.` | `This edit could not be queued. It is not saved yet.` |
+| `The pending edit queue rejected this mutation.` | `This edit could not be queued. It is not saved yet.` |
+| `Queued edits are waiting to replay.` | `Edits are waiting to be sent.` |
+| `Authentication is required before queued edits can replay.` | `Sign in again to send the waiting edits.` |
+| `Authentication is required before pending work can continue.` | `Sign in again to continue the waiting work.` |
+| `The queued edit was discarded. Its raw draft remains available.` | `The queued edit was discarded. What you typed is kept as a draft.` |
+| `Review the changed saved value before submitting this retained draft. Discard the queued attempt to edit it locally.` | `Review the changed saved value before saving this draft. To edit the draft, discard the queued edit.` |
+| `A newer admitted value replaced this edit before dispatch.` | `A newer edit replaced this one before it was sent.` |
+| `The original conflict mutation is unavailable.` | `The change behind this conflict is no longer available.` |
+| `The Workbook lifetime has ended.` | `This workbook session has ended.` |
+| `This record cannot be submitted while an operation needs recovery or authorization is unavailable. Your draft is retained.` | `This record cannot be saved while an earlier change needs recovery or your access is unavailable. Your draft is kept.` |
+| `Review the changed saved value before committing this draft.` | `Review the changed saved value before saving this draft.` |
+| `Saved values changed. Review before committing this draft.` | `Saved values changed. Review them before saving this draft.` |
+| `Clear on commit` | `Clear when saved` |
+| `Retained {…}` | `{…}, unsaved draft` |
+| `The editor is detached. Your draft is retained.` | `This editor is no longer open. Your draft is kept.` |
+| `Mutation was rejected.` | `The change was rejected.` |
+| `An earlier Timeline action needs to finish or be recovered. Your draft is retained.` | `An earlier Timeline action needs to finish or be recovered. Your draft is kept.` |
+| `The original creation was not accepted. Discard this queued attempt to recover its retained authoring.` | `The row was not created. Discard this queued edit to get your draft back.` |
+| `Current Timeline records could not be verified. Queued edits are retained.` | `Current Timeline records could not be checked. Queued edits are kept.` |
+| `The edit was accepted. Timeline presentation needs a refresh.` | `The edit is saved. The Timeline still needs a refresh.` |
+
+**Conflicts** (5).
+
+| Before | Proposed |
+| --- | --- |
+| `This field belongs to a complete action. Keep saved to clear the conflict without a revision, then review and submit the retained action together.` | `This field is part of a larger change. Choose Keep saved to clear the conflict, then review and save the whole change.` |
+| `Keep saved, then review and submit the complete retained action. Partial conflict application is unavailable.` | `Choose Keep saved, then review and save the whole change. It cannot be applied in part.` |
+| `The expired conflict needs a current query. Your complete Task draft is retained.` | `This conflict has to be read again. Your whole Task draft is kept.` |
+| `The conflict token expired. Review the refreshed conflict; your draft was preserved.` | `The conflict was read again. Review it; your draft is kept.` |
+| `The field conflict was resolved. Review saved values before submitting any retained draft.` | `The field conflict was resolved. Review the saved values before saving your draft.` |
+
+**Inspector changes (with F-56 and F-57)** (14).
+
+| Before | Proposed |
+| --- | --- |
+| `{…}: Saved, version {…}.` | Removed. The message says it once; the version stays in `data-row-version`. |
+| `The outcome could not be confirmed. The original request is retained. / Outcome unconfirmed. Recover the original request.` | One line: `The outcome is unknown. Choose Send again to check it.` |
+| `Waiting for earlier writes and current saved values. / Saving inspector changes…` | One line: `Waiting for earlier changes to finish…` |
+| `Saving changes. / Saving inspector changes…` | One line: `Saving changes…` |
+| `Review the saved-field conflict. Your draft is retained.` | `Review the conflict on the saved field. Your draft is kept.` |
+| `The change was not accepted. Your draft is retained.` | `The change was not accepted. Your draft is kept.` |
+| `Unconfirmed change` | `Change with unknown outcome` |
+| `Unfinished work for this record is retained.` | `Unfinished work for this record is kept.` |
+| `Review retained actions for {…}` | `Review unfinished changes for {…}` |
+| `Review changed saved fields before submitting this retained draft.` | `Review the changed saved fields before saving this draft.` |
+| `The record, access, or saved values could not be confirmed. Review current values; your draft is retained.` | `The record, your access or the saved values could not be checked. Review the current values; your draft is kept.` |
+| `Enter or select an exact reference identifier.` | `Enter or select a reference.` |
+| `Provide 1 to 64 exact reference actions for this edit.` | `Choose 1 to 64 references to change.` |
+| `Last loaded observation:` | `Last loaded:` |
+
+**Assessments** (13).
+
+| Before | Proposed |
+| --- | --- |
+| `Saved; refresh required` | `Saved. The view still needs a refresh.` |
+| `Outcome unconfirmed` | `Outcome unknown` |
+| `Retained Assessment appends` | `Assessments sent from the inspector` |
+| `Closing the inspector retains dispatched appends and their results for this incident session.` | `Closing the inspector does not cancel an assessment already sent. Its result stays here until you leave the incident.` |
+| `Append result unconfirmed.` | `The outcome of adding the assessment is unknown.` |
+| `Append rejected; the editable draft is retained.` | `The assessment was rejected. Your draft is kept.` |
+| `Recover this append before starting another judgment.` | `The outcome of the assessment is unknown. Choose Send again before starting another.` |
+| `Your unfinished assessment is retained. Review it before appending.` | `Your unfinished assessment is kept. Review it before appending.` |
+| `Your unfinished assessment is retained. Resume it, or discard the editable draft before starting another.` | `Your unfinished assessment is kept. Resume it, or discard it before starting another.` |
+| `Closing retains this draft. After dispatch, closing does not cancel the append.` | `Closing keeps this draft. Once it is sent, closing does not cancel it.` |
+| `Enter an RFC3339 timestamp with a time zone, or leave it blank for the commit time.` | `Enter a timestamp with a time zone, for example 2026-09-12T14:30:00Z, or leave it empty for the time of saving.` |
+| `The current Assessment create contract is unavailable.` | `Assessments cannot be created now.` |
+| `The query is older than an accepted change. Refresh current assessments.` | `The assessments shown are older than a saved change. Refresh to load the current ones.` |
+
+**Tasks and Decisions created from a source** (17).
+
+| Before | Proposed |
+| --- | --- |
+| `An unset decision time uses the creation commit time.` | `Without a decision time, the time of saving is used.` |
+| `Context changed. Your values are retained. Review them before creating.` | `Context changed. Your values are kept. Review them before creating.` |
+| `Review retained context` | `Review context` |
+| `Draft retained` | `Unfinished draft` |
+| `Review retained draft` | `Review draft` |
+| `Retained contextual creation` | `Records created from a source` |
+| `{…} draft retained from {…}.` | `{…} draft kept from {…}.` |
+| `Resume contextual draft` | `Resume draft` |
+| `Creation outcome unconfirmed.` | `The outcome of the creation is unknown.` |
+| `Creation rejected; the draft is retained.` | `Creation rejected. Your draft is kept.` |
+| `Creation receipt` | `Creation result` |
+| `Your contextual draft is retained. Resume it, or explicitly discard it before starting another.` | `Your draft is kept. Resume it, or discard it before starting another.` |
+| `Context could not be verified. Your values are retained; retry review.` | `Context could not be checked. Your values are kept; retry the review.` |
+| `Creation could not be prepared. Your draft is retained.` | `The record could not be prepared. Your draft is kept.` |
+| `Creation outcome is unconfirmed. Recover this operation before starting another.` | `The outcome of the creation is unknown. Choose Send again before starting another.` |
+| `Creation outcome is unconfirmed. Recover the original operation.` | `The outcome of the creation is unknown. Choose Send again to check it.` |
+| `Created, but views need refresh. Retry refresh sends reads only.` | `Created. The views still need a refresh; Retry refresh creates nothing.` |
+
+**Coordination records** (13).
+
+| Before | Proposed |
+| --- | --- |
+| `Uses the commit time when omitted.` | `Uses the time of saving when left empty.` |
+| `Retained Coordination authoring` | `Unfinished Coordination draft` |
+| `{…} draft is retained.` | `{…} draft is kept.` |
+| `Review retained authoring` | `Review draft` |
+| `Transaction: {…}` | `Request ID: {…}` |
+| `Your coordination draft is retained. Resume it, or explicitly discard it before starting another.` | `Your draft is kept. Resume it, or discard it before starting another.` |
+| `Review current source and access before creating this retained Coordination.` | `Review the source and your access before creating this Coordination.` |
+| `The Coordination could not be prepared. Your draft is retained.` | `The Coordination could not be prepared. Your draft is kept.` |
+| `The result is unconfirmed. Recover this exact submission before editing or creating another Coordination.` | `The outcome is unknown. Choose Send again before editing or creating another Coordination.` |
+| `Coordination created, but views need refresh. Retry refresh sends reads only.` | `Coordination created. The views still need a refresh; Retry refresh creates nothing.` |
+| `Creation capability changed. Review the retained draft.` | `What you can create has changed. Review your draft.` |
+| `Enter an RFC 3339 timestamp with a timezone.` | `Enter a timestamp with a time zone, for example 2026-09-12T14:30:00Z.` |
+| `The create contract could not validate these values.` | `These values cannot be saved.` |
+
+**Task status** (7).
+
+| Before | Proposed |
+| --- | --- |
+| `{…} changed to {…}. Your draft is retained.` | `{…} changed to {…}. Your draft is kept.` |
+| `Leave empty when entering done to use the server commit time. An explicit time must include a timezone and cannot precede creation.` | `Leave empty when entering done to use the time of saving. A time you enter must include a time zone and cannot be earlier than the creation.` |
+| `Waiting for earlier Task writes and current saved values.` | `Waiting for earlier changes to this Task.` |
+| `The Task change could not be confirmed. The original request is retained; closing this panel does not undo it.` | `The outcome of the Task change is unknown. Choose Send again to check it; closing this panel does not undo it.` |
+| `Resolve the saved-field conflict. Your complete Task draft is retained.` | `Resolve the conflict on the saved field. Your whole Task draft is kept.` |
+| `The Task change was rejected. Your unsaved draft is retained.` | `The Task change was rejected. Your draft is kept.` |
+| `Enter a valid RFC 3339 completion time with a timezone.` | `Enter a completion time with a time zone, for example 2026-09-12T14:30:00Z.` |
+
+**Decision supersession** (15).
+
+| Before | Proposed |
+| --- | --- |
+| `This review could not be admitted. Check current access and earlier writes, then review again.` | `The supersession could not be started. Check your access and wait for earlier changes, then review again.` |
+| `Supersession admitted. Its progress and recovery remain in Recovery.` | `Supersession started. Follow it in Recovery.` |
+| `All visible Decision candidates loaded.` | `All Decisions are listed.` |
+| `Replacement: {…}, loaded version {…}.` | `Replacement: {…}, version {…}.` |
+| `The reviewed Decisions changed or earlier writes could not finish. Refresh and review again. No supersession was sent.` | `The Decisions changed after your review, or earlier changes could not finish. Refresh and review again. Nothing was sent.` |
+| `Exact recovery could not be sent. The earlier outcome remains unknown.` | `The request could not be sent again. The earlier outcome is still unknown.` |
+| `Supersession accepted. Both Decisions and related projections refreshed.` | `Decision superseded. The views are up to date.` |
+| `Supersession accepted. Refresh in progress.` | `Decision superseded. Refreshing the views…` |
+| `Supersession accepted. Refresh is still required.` | `Decision superseded. The views still need a refresh.` |
+| `Waiting for earlier writes and checking the captured review.` | `Waiting for earlier changes and checking your review.` |
+| `Supersession submitted; waiting for acknowledgement.` | `Supersession sent. Waiting for the server…` |
+| `The outcome is unknown. The server may have committed. Exact replay uses the same transaction and request.` | `The outcome is unknown; the supersession may have been saved. Send again repeats the original request.` |
+| `Transport has not settled. Closing this panel does not cancel a server commit.` | `The request has not finished. Closing this panel does not cancel it.` |
+| `Accepted change set: {…}. Target status: {…}.` | `Change set: {…}. Target status: {…}.` |
+| `Decision receipt` | `Supersession result` |
+
+**Hosts, Identities and merge** (22).
+
+| Before | Proposed |
+| --- | --- |
+| `The reviewed records changed or earlier writes could not finish. Refresh both records and review the merge again. No merge was sent.` | `The records changed after your review, or earlier changes could not finish. Refresh both records and review the merge again. Nothing was sent.` |
+| `Recovery could not be sent. The earlier merge outcome is still unknown; retain this exact attempt.` | `The request could not be sent again. The outcome of the merge is still unknown; keep this entry.` |
+| `Merge completed. Change set: {…}. The loser remains in history.` | `Merge completed. The loser remains in history.` (The change set moves into Merge result.) |
+| `Merge receipt` | `Merge result` |
+| `Mentions repointed: … Links repointed: … Tags repointed: … Assessments repointed: …` | `Mentions moved: … Links moved: … Tags moved: … Assessments moved: …` |
+| `Provenance-only identifiers retained: {…}` | `Identifiers kept for history only: {…}` |
+| `Merge submitted; waiting for acknowledgement.` | `Merge sent. Waiting for the server…` |
+| `The merge outcome is unknown. Transport has not settled; the server may have committed.` | `The outcome of the merge is unknown; it may have been saved. The request has not finished.` |
+| `The merge outcome is unknown. Explicit replay sends the same transaction and exact request, even if the loser is no longer visible.` | `The outcome of the merge is unknown. Send again repeats the original request, even if the loser is no longer shown.` |
+| `Merge acknowledged; current projections refreshed.` | `Merge completed. The views are up to date.` |
+| `Merge acknowledged; refreshing current projections.` | `Merge completed. Refreshing the views…` |
+| `Merge acknowledged. Refresh is still required; refreshing will not send another merge.` | `Merge completed. The views still need a refresh; refreshing does not merge again.` |
+| `Review the merge change set in existing History. Reversal uses the existing change-set rollback confirmation.` | `Review the merge in History. To reverse it, roll back its change set there.` |
+| `Merged {…} ({…}) into {…} ({…}). Change set {…}.` | `Merged {…} into {…}.` |
+| `This merge could not be admitted. Finish pending actions, refresh both records and review again.` | `This merge could not be started. Finish pending actions, refresh both records and review again.` |
+| `The merge outcome is unknown. Open Recovery to replay this exact request. Closing the inspector does not roll it back.` | `The outcome of the merge is unknown. Open Recovery and choose Send again to check it. Closing the inspector does not undo it.` |
+| `No matching records in the loaded Timeline window. This preview does not establish that there are no relationships elsewhere.` | `No matching records in the loaded Timeline rows. There may be others elsewhere.` |
+| `Provenance-only values:` | `Values kept for history only:` |
+| `Alias duplicate no-op:` | `Aliases already there:` |
+| `Duplicate no-op` | `Already there` |
+| `The historical loser, merge lineage and source provenance are retained. Ordinary aliases remain suggestion-only; reusable identifiers remain exact-match values.` | `The loser, the record of the merge and the source of each value are kept. Aliases are only suggested; reusable identifiers must match exactly.` |
+| `This review explains loaded identifiers and aliases. The server checks collisions, current versions, dependencies and authorization when the merge is submitted.` | `This review covers the identifiers and aliases loaded here. The server checks conflicts, newer changes and your access when you confirm the merge.` |
+
+**Evidence created from an anchor** (13).
+
+| Before | Proposed |
+| --- | --- |
+| `Context changed. Review the anchor and retained metadata before creating.` | `Context changed. Review the anchor and your metadata before creating.` |
+| `Evidence metadata started from this record is retained.` | `Evidence metadata started from this record is kept.` |
+| `Evidence creation outcome unconfirmed.` | `The outcome of creating the Evidence is unknown.` |
+| `Retained Evidence creation` | `Evidence creation` |
+| `Evidence metadata is retained.` | `Evidence metadata is kept.` |
+| `Evidence created; refresh pending` | `Evidence created. The view still needs a refresh.` |
+| `Evidence creation outcome unconfirmed` | `Evidence creation: outcome unknown` |
+| `Your Evidence draft is retained. Resume it or explicitly discard it before starting another.` | `Your Evidence draft is kept. Resume it, or discard it before starting another.` |
+| `The anchor is unavailable. Clear it to create unanchored Evidence; your input is retained.` | `The anchor is unavailable. Clear it to create Evidence without one; your input is kept.` |
+| `Review the anchor and access before creating this retained Evidence.` | `Review the anchor and your access before creating this Evidence.` |
+| `The Evidence could not be prepared. Your draft is retained.` | `The Evidence could not be prepared. Your draft is kept.` |
+| `The result is unconfirmed. Recover this exact submission before editing or creating more Evidence.` | `The outcome is unknown. Choose Send again before editing or creating more Evidence.` |
+| `Evidence created, but views need refresh. Retry refresh sends reads only.` | `Evidence created. The views still need a refresh; Retry refresh creates nothing.` |
+
+**Evidence files and Timeline attachments** (27).
+
+| Before | Proposed |
+| --- | --- |
+| `The evidence change needs transaction recovery.` | `The attachment conflicts with an earlier request.` |
+| `The {…} request took too long to confirm. Choose {…} to try again.` | `The {…} request took too long. Choose {…} to try again.` |
+| `Use new request` | `Send as a new request` |
+| `Discard retained file work` | `Discard this file` |
+| `Verification admission is uncertain. Resume the same request.` | `The outcome of starting the verification is unknown. Choose Resume to check it.` |
+| `Verification observation stopped. Resume to check its status.` | `Verification updates stopped. Choose Resume to check its status.` |
+| `Recover cancellation` | `Retry cancellation` |
+| `{Evidence title} (version {…})` | The Evidence title alone; the version becomes an attribute. |
+| `{Timeline synopsis} (version {…})` | The Timeline synopsis alone; the version becomes an attribute. |
+| `Stopped. The dispatched attachment remains retained until its outcome is known.` | `Stopped. An attachment already sent stays listed until its outcome is known.` |
+| `File attached. Refresh pending.` | `File attached. The view still needs a refresh.` |
+| `Attachment acknowledgement is uncertain. Recover the same attachment.` | `The outcome of the attachment is unknown. Choose Resume to check it.` |
+| `Upload preparation is uncertain. Recover the same request.` | `The outcome of preparing the upload is unknown. Choose Resume to check it.` |
+| `Upload acknowledgement is uncertain. Resume to verify the stored file.` | `The outcome of the upload is unknown. Choose Resume to check the stored file.` |
+| `File retained for attachment.` | `File kept, not attached yet.` |
+| `Resume or discard the retained attachment before choosing another file.` | `Resume or discard the unfinished attachment before choosing another file.` |
+| `Attachment is retained. Verify the original record before continuing.` | `The file is kept. Check the original record before continuing.` |
+| `Stopped. Dispatched work remains retained until its outcome is known; saved Evidence is preserved.` | `Stopped. Work already sent stays listed until its outcome is known; saved Evidence is kept.` |
+| `Evidence attached. Refresh pending.` | `Evidence attached. The view still needs a refresh.` |
+| `Timeline attachment is uncertain. Recover the same link.` | `The outcome of the Timeline attachment is unknown. Choose Resume to check it.` |
+| `Evidence saved. Timeline creation is pending; resolve its retained save if needed.` | `Evidence saved. The Timeline row is not saved yet; resolve its save if it needs attention.` |
+| `Evidence creation is uncertain. Recover the same creation.` | `The outcome of creating the Evidence is unknown. Choose Resume to check it.` |
+| `Evidence finalization was rejected. The file is retained.` | `The Evidence was rejected. The file is kept.` |
+| `Finalizing Evidence.` | `Saving Evidence…` |
+| `File retained for the original Timeline row.` | `File kept for the original Timeline row.` |
+| `Resume or discard the retained file before choosing another.` | `Resume or discard the unfinished file before choosing another.` |
+| `The file and accepted progress are retained. Review the original Timeline row.` | `The file and its progress are kept. Review the original Timeline row.` |
+
+**Indicators and observations** (32).
+
+| Before | Proposed |
+| --- | --- |
+| `Review this canonical proposal. The server validates and normalizes its identity. Changing type clears the proposal and details.` | `Review this canonical proposal. The server checks the value and puts it in its standard form. Changing type clears the proposal and details.` |
+| `Link outcome unknown. Recover the observation operation separately.` | `The outcome of the link is unknown. Choose Send again on the observation to check it.` |
+| `The canonical operation is complete. Review or retry observation resolution; canonical creation will not run again.` | `The Indicator is created. Link the observation, or retry linking it; the Indicator is not created again.` |
+| `Canonical create outcome unknown. The server may have committed it; the original request is retained.` | `The outcome of creating the Indicator is unknown; it may have been saved. Choose Send again to check it.` |
+| `Canonical create was not accepted. Your draft is retained.` | `The Indicator was not created. Your draft is kept.` |
+| `Checking the persisted observation and access…` | `Checking the saved observation and your access…` |
+| `Submitting canonical create…` | `Creating Indicator…` |
+| `Indicator result retained. Refresh is still required.` | `Indicator created. The views still need a refresh.` |
+| `Canonical create receipt` | `Creation result` |
+| `Canonical creation is unavailable or the observation changed. Review before trying again.` | `The Indicator cannot be created now, or the observation changed. Review before trying again.` |
+| `Recovery was not sent. The original create outcome remains unknown.` | `The request was not sent again. The earlier outcome is still unknown.` |
+| `The observation or access changed. Review the observation; no canonical create was sent.` | `The observation or your access changed. Review the observation. Nothing was sent.` |
+| `Canonical creation is unavailable for the active Indicator contract.` | `Indicators cannot be created here.` |
+| `No saved source text is available for capture.` | `There is no saved text to take an observation from.` |
+| `Interval saved. Refresh is still required.` | `Interval saved. The views still need a refresh.` |
+| `The interval outcome is unknown. The server may have saved it. Your original request is retained.` | `The outcome of the interval is unknown; it may have been saved. Choose Send again to check it.` |
+| `The interval was not accepted. Your draft is retained.` | `The interval was not accepted. Your draft is kept.` |
+| `Previously loaded results remain visible and may be incomplete or stale.` | `The results loaded before are still shown. They may be incomplete or out of date.` |
+| `The interval could not be submitted. Check access, secure browser support, and the current Indicator version. Your draft is retained.` | `The interval could not be sent. Check your access, your browser's security support and whether the Indicator changed. Your draft is kept.` |
+| `Effective times are UTC. Appending retains every earlier interval, including overlapping intervals. Reverse an interval through record History.` | `Effective times are UTC. Appending keeps every earlier interval, including overlapping intervals. Reverse an interval through record History.` |
+| `Appending requires current editor access to an open incident. Your draft is retained.` | `Appending needs editor access to an open incident. Your draft is kept.` |
+| `The Indicator changed. Refresh and review this retained draft before appending.` | `The Indicator changed. Refresh and review your draft before appending.` |
+| `Current Indicator loaded. Review your retained values, then append.` | `Current Indicator loaded. Review your values, then append.` |
+| `Current Indicator could not be verified. Your draft is retained.` | `The current Indicator could not be checked. Your draft is kept.` |
+| `Recovery could not be sent. The original outcome remains unknown.` | `The request could not be sent again. The earlier outcome is still unknown.` |
+| `The Indicator or access changed. Refresh and review the retained draft. No interval was sent.` | `The Indicator or your access changed. Refresh and review your draft. Nothing was sent.` |
+| `Observation change saved. Refresh is still required.` | `Observation change saved. The views still need a refresh.` |
+| `The observation outcome is unknown. The server may have saved it. Your original request is retained.` | `The outcome of the observation change is unknown; it may have been saved. Choose Send again to check it.` |
+| `The observation change was not accepted. Your draft is retained.` | `The observation change was not accepted. Your draft is kept.` |
+| `Recovery was not sent. The original outcome remains unknown.` | `The request was not sent again. The earlier outcome is still unknown.` |
+| `The continuation could not be verified. Restart this collection.` | `The next page could not be read. Start this list again.` |
+| `The continuation could not be verified. Restart the collection; the displayed results are incomplete.` | `The next page could not be read. Start the list again; the results shown are incomplete.` |
+
+**Notes** (12).
+
+| Before | Proposed |
+| --- | --- |
+| `An association operation is pending. Recover it before making another change.` | `An earlier association change has not finished. Open Recovery before making another.` |
+| `Associations saved. Reads need refresh.` | `Associations saved. The view still needs a refresh.` |
+| `The outcome is unconfirmed. Recover the original submission before changing these associations.` | `The outcome is unknown. Choose Send again before changing these associations.` |
+| `Retained Note authoring` | `Unfinished Note draft` |
+| `Your Note draft is retained.` | `Your Note draft is kept.` |
+| `Your Note draft is retained. Resume it, or explicitly discard it before starting another.` | `Your Note draft is kept. Resume it, or discard it before starting another.` |
+| `Source and creation access reviewed. Your Note is ready for a fresh submission.` | `Source and creation access reviewed. Your Note is ready to create.` |
+| `Review current source and access before creating this retained Note.` | `Review the source and your access before creating this Note.` |
+| `The Note could not be prepared. Your draft is retained.` | `The Note could not be prepared. Your draft is kept.` |
+| `The result is unconfirmed. Recover this exact submission before editing or creating another Note.` | `The outcome is unknown. Choose Send again before editing or creating another Note.` |
+| `Note created, but views need refresh. Retry refresh sends reads only.` | `Note created. The views still need a refresh; Retry refresh creates nothing.` |
+| `Note creation capability changed. Review the draft.` | `Whether you can create Notes has changed. Review the draft.` |
+
+**Parties** (6).
+
+| Before | Proposed |
+| --- | --- |
+| `Party creation outcome is uncertain. The original request is retained.` | `The outcome of creating the Party is unknown. Choose Send again to check it.` |
+| `Party creation outcome is uncertain.` | `The outcome of creating the Party is unknown.` |
+| `Source change saved; refresh is still required.` | `Source change saved. The view still needs a refresh.` |
+| `Source change outcome is uncertain. The original request is retained.` | `The outcome of the source change is unknown. Choose Send again to check it.` |
+| `Retained Party operations` | `Party changes` |
+| `The original record is unavailable in this incident. Its committed history is preserved.` | `The original record is unavailable in this incident. Its history is kept.` |
+
+**History** (17).
+
+| Before | Proposed |
+| --- | --- |
+| `Checking the confirmed action.` | `Checking the action…` |
+| `Outcome unknown. The action may have completed. Replay the exact action to recover its result.` | `The outcome is unknown; the action may have completed. Choose Send again to check it.` |
+| `A request identity conflict prevented this action. Review current history before confirming a replacement request.` | `This request conflicts with an earlier one. Review current history before confirming a new one.` |
+| `Action completed; refresh required.` | `Action completed. The view still needs a refresh.` |
+| `Prepare replacement action` | `Prepare a new action` |
+| `Confirm replacement action` | `Confirm new action` |
+| `The outcome is unknown. Open Recovery to recover this action.` | `The outcome is unknown. Open Recovery and choose Send again to check it.` |
+| `Checking cancelled.` | `Checking canceled.` |
+| `Checking cancelled. No action was sent.` | `Checking canceled. Nothing was sent.` |
+| `History continuation could not be verified. Start checking again.` | `The next history entries could not be read. Start checking again.` |
+| `History lookup is not advancing. Start checking again.` | `No further history entries could be read. Start checking again.` |
+| `History continuation could not be verified. Start fresh history to continue.` | `The next history entries could not be read. Start fresh history to continue.` |
+| `This change was not found in this record's current retained history.` | `This change was not found in this record's current history.` |
+| `Earlier row changes must settle before reviewing this action.` | `Earlier changes to this row have to finish before you review this action.` |
+| `This action could not be admitted. Review current history or open Recovery for recovery.` | `This action could not be started. Review current history or open Recovery.` |
+| `No retained history.` | `No history.` |
+| `Exact committed timestamp:` | `Exact time saved:` |
+
+**Paste, fill, clear and tag batches** (15).
+
+| Before | Proposed |
+| --- | --- |
+| `Outcome uncertain` | `Outcome unknown` |
+| `Awaiting earlier work` | `Waiting for earlier changes` |
+| `The result is unknown. Retry checks the original action without duplicating accepted work.` | `The outcome is unknown. Send again checks the original action; nothing is applied twice.` |
+| `The view could not refresh. The acknowledged result is unchanged.` | `The view could not be refreshed. The saved result is unchanged.` |
+| `View refresh is pending.` | `The view still needs a refresh.` |
+| `Target: {…} selected committed records` | `Target: {…} selected saved records` |
+| `Target: selected committed cell` | `Target: selected saved cell` |
+| `Select a committed cell.` | `Select a saved cell.` |
+| `Clear contents requires an available committed cell selection.` | `Clear contents needs a selection of saved cells.` |
+| `Assignment waiting for earlier work. Its selected records are captured.` | `Waiting for earlier changes. The tag goes to the records you selected.` |
+| `Assignment outcome is uncertain. Review the original action in Recovery.` | `The outcome of the tag assignment is unknown. Open Recovery to check it.` |
+| `Assignment accepted. Batch results and any recovery are available in Recovery.` | `Tag assignment finished. Its result is in Recovery.` |
+| `Assigning tag to the captured records.` | `Assigning the tag to the selected records…` |
+| `Tag assignment could not be admitted. Nothing was sent.` | `The tag could not be assigned. Nothing was sent.` |
+| `Tag authoring is no longer available. Nothing was sent.` | `Tags can no longer be edited. Nothing was sent.` |
+
+**Choosing references and candidates** (22).
+
+| Before | Proposed |
+| --- | --- |
+| `Candidate discovery is paused.` | `Loading candidates is paused.` |
+| `This candidate source is unavailable. Selected identities are retained.` | `These candidates are unavailable. Your selection is kept.` |
+| `The accepted page remains available.` | `The page loaded before is still shown.` |
+| `Loading candidates. The accepted page remains available.` | `Loading candidates… The page loaded before is still shown.` |
+| `No candidate page loaded.` | `No candidates loaded.` |
+| `Restart this query with First candidates.` | `Choose First candidates to start again.` |
+| `Choose at most {…} references. Existing selections are retained.` | `Choose at most {…} references. Your selection is kept.` |
+| `. Selections outside this page are retained.` | `. Selections on other pages are kept.` |
+| `. Selection is retained across pages and sources.` | `. Your selection is kept across pages and sources.` |
+| `Could not load another page. The accepted page is retained.` | `Could not load another page. The page loaded before is still shown.` |
+| `This reference surface is unavailable. Your selection is retained.` | `This reference surface is unavailable. Your selection is kept.` |
+| `Reference access needs recovery. Your parent draft follows session recovery.` | `Your access has to be checked before references load. Your draft is kept.` |
+| `Candidate data could not be verified. Restart from First.` | `The candidates could not be read. Choose First candidates to start again.` |
+| `Decision candidates could not be verified. Retry the read.` | `The Decisions could not be read. Try again.` |
+| `References could not be verified. Restart from First.` | `The references could not be read. Choose First to start again.` |
+| `Reference continuation is invalid. Restart discovery.` | `The next page could not be read. Open the list again.` |
+| `Member discovery does not support record filters.` | `Members cannot be filtered by record.` |
+| `Current records could not be verified. Retry the read.` | `The current records could not be read. Try again.` |
+| `Record identity changed during verification.` | `The record changed while it was read. Try again.` |
+| `Record paging could not be verified. Reload records.` | `The next records could not be read. Reload records.` |
+| `Record navigation response could not be verified.` | `The server's answer could not be read. The record was not opened.` |
+| `The returned collection could not be verified. Restart this read.` | `The list could not be read. Start it again.` |
+
+**Rows shown, filter and grouping** (10).
+
+| Before | Proposed |
+| --- | --- |
+| `Query changes are unapplied.` | `Your filter, sort and group changes are not applied yet.` |
+| `Read failed. Retry or refresh.` | `The rows could not be loaded. Retry or refresh.` |
+| `Workbook query metadata could not be verified.` | `The server's answer could not be read. Refresh the rows.` |
+| `The query is older than an accepted change. Refresh current rows.` | `The rows shown are older than a saved change. Refresh to load the current ones.` |
+| `Workbook continuation did not advance. Refresh current rows.` | `No further rows could be read. Refresh the rows.` |
+| `. Requested {…}; retained results grouped by {…}.` | `. Requested {…}; the rows shown are still grouped by {…}.` |
+| `Showing retained rows; refresh has not completed.` | `Showing the rows loaded before; the refresh has not finished.` |
+| `Fit measures the header and committed cells currently visible in the viewport. Drafts and unloaded content are excluded.` | `Fit measures the header and the saved cells you can see. Drafts and rows not loaded are left out.` |
+| `Saved changes; view refresh required` | `Changes saved. The view still needs a refresh.` |
+| `Saved changes; view refresh pending.` | `Changes saved. The view still needs a refresh.` |
+
+**New rows in the grid** (15).
+
+| Before | Proposed |
+| --- | --- |
+| `Submit as a new request` | `Send as a new request` |
+| `Refresh accepted result` | `Refresh saved row` |
+| `Your authoring is retained and can be copied. Creating rows is currently unavailable.` | `What you typed is kept and can be copied. Rows cannot be created now.` |
+| `{…} retained authoring` | `{…}, unsaved text` |
+| `{…} retained draft` | `{…}, unsaved draft` |
+| `A secure operation could not be prepared.` | `A secure request could not be created. Nothing was sent.` |
+| `Creation could not be verified. Your draft is retained.` | `Your access to create rows could not be checked. Your draft is kept.` |
+| `Row accepted. Refreshing workbook…` | `Row created. Refreshing the view…` |
+| `The incident is closed. Your draft is retained.` | `The incident is closed. Your draft is kept.` |
+| `This submission cannot be recovered with its current request. Review your draft before submitting it as a new request.` | `This request conflicts with an earlier one. Review your draft, then choose Send as a new request.` |
+| `The row was rejected. Review the values and commit again; your exact draft is retained.` | `The row was rejected. Review the values and save again; your draft is kept.` |
+| `Creation was rejected. Your draft is retained.` | `The row was not created. Your draft is kept.` |
+| `This submission is unconfirmed. Recover it before committing another row on this sheet.` | `The outcome of the new row is unknown. Choose Send again before creating another row on this sheet.` |
+| `Row accepted.` | `Row created.` |
+| `Row accepted. The workbook could not be refreshed; previously loaded rows may be stale.` | `Row created. The view could not be refreshed; the rows shown may be out of date.` |
+
+**Timeline actions and mentions** (31).
+
+| Before | Proposed |
+| --- | --- |
+| `The outcome remains unknown. Retry sends the exact original request and transaction identity.` | `The outcome is unknown. Send again repeats the original request.` |
+| `Saved version {…} · change {…}. Your current selection and filters are preserved; the completed row may leave the current results.` | `Change set: {…}. Your selection and filters are kept; the row may leave the current results.` |
+| `· reviewed version` | Removed. The version becomes an attribute. |
+| `Timeline {…} completed. Refresh still required.` | `Timeline {…} completed. The view still needs a refresh.` (second sentence only) |
+| `Timeline action outcome unknown.` | `The outcome of the Timeline action is unknown.` |
+| `Retained mention operations` | `Mention changes` |
+| `Creation outcome is uncertain. The entity may have been saved.` | `The outcome of creating the entity is unknown; it may have been saved.` |
+| `Mention action completed; refresh is still required.` | `Mention action completed. The view still needs a refresh.` |
+| `The outcome is uncertain. The action may have committed. Replay uses the original request.` | `The outcome is unknown; the action may have been saved. Send again repeats the original request.` |
+| `Submitting mention action…` | `Saving mention action…` |
+| `Unfinished entity creation is retained. Open Correction and resolution to continue.` | `Your unfinished entity is kept. Open Correction and resolution to continue.` |
+| `Creation outcome is uncertain. Use Mention operations to replay the original request.` | `The outcome of creating the entity is unknown. Open Recovery and choose Send again to check it.` |
+| `Review the entity details. Identifier fields are optional and establish matching identity only when you author them. Creation may reuse an existing exact match.` | `Review the entity details. Identifier fields are optional; only those you fill in are used to match. An existing exact match may be reused.` |
+| `Target discovery is unavailable until access is restored.` | `Targets cannot be loaded until your access is restored.` |
+| `{…} awaits revalidation.` | `{…} has to be checked again.` |
+| `Restart target discovery` | `Start the target list again` |
+| `Target page was invalid. Restart target discovery.` | `The targets could not be read. Start the target list again.` |
+| `This continuation is unavailable. Restart target discovery.` | `The next targets could not be read. Start the target list again.` |
+| `Target paging changed. Restart target discovery.` | `The targets changed. Start the target list again.` |
+| `Observed here; use History for durable changes.` | `Seen in this session only; History holds the saved changes.` |
+| `{…} token draft retained` | `{…}, unsaved draft` |
+| `Unsaved draft retained` | `Unsaved draft kept` |
+| `The mention or reviewed intent changed, or earlier edits could not finish. Review it again. This action was not submitted.` | `The mention changed after your review, or earlier edits could not finish. Review it again. Nothing was sent.` |
+| `The mention or create review changed. Review again. Creation was not submitted.` | `The mention changed after your review. Review it again. Nothing was sent.` |
+| `The action completed. Refresh the source to reconcile its current state.` | `The action completed. Refresh the source to show its current state.` |
+| `The inspector changed before dispatch. Resume the original field to submit it.` | `The inspector changed before your edit was sent. Return to the original field to save it.` |
+| `The inspector changed before dispatch. Resume your original draft to submit it.` | `The inspector changed before your edit was sent. Return to your draft to save it.` |
+| `The inspector changed before dispatch. Review the original aliases again.` | `The inspector changed before the aliases were sent. Review them again.` |
+| `Timeline projection did not converge.` | `The Timeline could not be brought up to date. Refresh it.` |
+| `Timeline row {…} did not reach version {…}.` | `A saved Timeline row is not shown yet. Refresh the Timeline.` |
+| `Timeline projection load failed.` | `The Timeline could not be loaded.` |
+
+**Access and sources, read before a creation** (41).
+
+| Before | Proposed |
+| --- | --- |
+| `Current authority is unavailable. Retry after recovery.` | `Your access could not be checked. Try again when it is restored.` |
+| `Access changed. Review the retained assessment.` | `Your access changed. Review your assessment.` |
+| `Assessment creation requires current editor authority.` | `Creating an assessment needs editor access.` |
+| `Current authority could not be verified.` | `Your access could not be checked.` |
+| `The retained source could not be verified.` | `The source could not be checked.` |
+| `Resolve earlier source saves before creating. Your draft is retained.` | `Finish earlier changes to the source before creating. Your draft is kept.` |
+| `The source changed during preparation. Your values are retained; review again.` | `The source changed while the record was prepared. Your values are kept; review again.` |
+| `Current authority is unavailable. Retry the authorization read.` | `Your access could not be checked. Try again.` |
+| `Authority changed. Review again.` | `Your access changed. Review again.` |
+| `Current edit access could not be verified.` | `Your access to edit could not be checked.` |
+| `Creation discovery is unavailable.` | `What you can create could not be loaded.` |
+| `Source is unavailable. Choose another source or explicitly clear it; your draft is retained.` | `The source is unavailable. Choose another source or clear it; your draft is kept.` |
+| `Source projection is behind a known change. Retry review.` | `The source shown is older than a saved change. Retry the review.` |
+| `References could not be verified. Retry review.` | `The references could not be checked. Retry the review.` |
+| `Context changed. Review the retained draft.` | `Context changed. Review your draft.` |
+| `Review unavailable references. Your selections are retained.` | `Some references are unavailable. Review them; your selection is kept.` |
+| `Resolve earlier source saves or conflicts before creating. Your Coordination is retained.` | `Finish earlier changes or conflicts of the source before creating. Your draft is kept.` |
+| `The anchor projection is behind a known change. Retry review.` | `The anchor shown is older than a saved change. Retry the review.` |
+| `Correct the highlighted fields. Your input is retained.` | `Correct the highlighted fields. Your input is kept.` |
+| `Resolve earlier saves or conflicts on the anchor before creating. Your Evidence is retained.` | `Finish earlier changes or conflicts of the anchor before creating. Your draft is kept.` |
+| `Note discovery is unavailable.` | `What you can create could not be loaded.` |
+| `The Note source is unavailable. Choose another source or explicitly clear it; your text is retained.` | `The source is unavailable. Choose another source or clear it; your text is kept.` |
+| `The source projection is behind a known change. Retry review.` | `The source shown is older than a saved change. Retry the review.` |
+| `Context changed. Review the retained Note.` | `Context changed. Review your Note.` |
+| `Resolve earlier source saves or conflicts before creating. Your Note is retained.` | `Finish earlier changes or conflicts of the source before creating. Your Note is kept.` |
+| `Note creation capability changed. Review the retained draft.` | `Whether you can create Notes has changed. Review your draft.` |
+| `Note source capability changed. Review the retained draft.` | `Which sources a Note can have has changed. Review your draft.` |
+| `Note association capability could not be verified.` | `Whether you can change associations could not be checked.` |
+| `Note creation could not be verified.` | `Whether you can create Notes could not be checked.` |
+| `Note source capability could not be verified.` | `Which sources a Note can have could not be checked.` |
+| `Creation capability could not be verified.` | `Whether you can create rows could not be checked.` |
+| `Earlier writes need recovery. Your draft is retained.` | `An earlier change needs recovery first. Your draft is kept.` |
+| `The source needs a current owner read. Your draft is retained.` | `The saved values have to be read again. Your draft is kept.` |
+| `Access changed before dispatch. Review current authority and values.` | `Your access changed before the change was sent. Review your access and the current values.` |
+| `Saved fields changed while earlier writes finished. Review current values; your complete draft is retained.` | `Saved fields changed while earlier changes finished. Review the current values; your whole draft is kept.` |
+| `The original Evidence record could not be verified.` | `The original Evidence record could not be checked.` |
+| `The original Timeline record could not be verified. Evidence remains saved.` | `The original Timeline record could not be checked. The Evidence is saved.` |
+| `Saved Evidence could not be verified. Retry review.` | `The saved Evidence could not be checked. Retry the review.` |
+| `The original Timeline source could not be verified.` | `The original Timeline record could not be checked.` |
+| `The loaded identifiers or aliases for {…} ({…}) could not be verified. Refresh before reviewing.` | `The identifiers or aliases loaded for {…} could not be checked. Refresh before reviewing.` |
+| `The patch does not match the writable field contract.` | `This change cannot be saved to these fields.` |
+
+**Moving between views** (7).
+
+| Before | Proposed |
+| --- | --- |
+| `Navigation was not applied. Your previous view is retained.` | `The view was not changed. Your previous view is still open.` |
+| `This destination could not be presented. Retry navigation.` | `This destination could not be opened. Try again.` |
+| `The captured view configuration is no longer compatible.` | `The columns of the earlier view no longer fit this sheet.` |
+| `The captured query is no longer compatible.` | `The filter, sort and group of the earlier view no longer fit this sheet.` |
+| `The saved view changed. Your captured query and layout were restored; Modified reflects their current difference.` | `The saved view changed. Your own filter, sort, group and columns were restored; Modified shows how they differ.` |
+| `Navigation cancelled.` | `Navigation canceled.` |
+| `The stored value is unavailable. Refresh this resource.` | `The stored value is unavailable. Refresh to read it again.` |
+
+**Left in the three finished areas (F-50, F-53)** (41).
+
+| Before | Proposed |
+| --- | --- |
+| `A reason is required. Up to 4096 characters after text normalization; Enter adds a new line.` | `A reason is required. Up to 4096 characters; Enter adds a new line.` |
+| `Source-state writes will become unavailable. The incident remains visible to its current members.` | `The incident becomes read-only. It stays visible to its current members.` |
+| `New authorized source-state writes will become available. Rejected drafts will not resume automatically.` | `The incident can be edited again. Drafts rejected while it was closed are not sent by themselves.` |
+| `Multiline text, up to 16,384 characters after normalization. Empty clears the description.` | `Multiline text, up to 16,384 characters. Empty clears the description.` |
+| `Select a canonical TLP value. Unset clears TLP.` | `Select a TLP value. Unset clears TLP.` |
+| `Text, up to 128 characters after normalization. Empty clears this field.` | `Text, up to 128 characters. Empty clears this field.` |
+| `Use no more than 4096 Unicode characters after normalization.` | `Use no more than 4096 characters.` |
+| `Transaction conflict: this action key is associated with a different request. Refresh current state and explicitly forget this recovery before reviewing a new action.` | `This request conflicts with an earlier one. Refresh the incident and choose to forget this recovery before reviewing a new action.` |
+| `Review cancelled. Your reason is kept.` | `Review canceled. Your reason is kept.` |
+| `Checking status…` | Removed while an action is checked, so that one line states the read. |
+| `Checking current job status…` | `Checking status…` |
+| `Checking current job status.` | `Checking status.` |
+| `Cancellation was rejected. The job’s authoritative status determines its outcome.` | `Cancellation was rejected. The status of the import shows its outcome.` |
+| `The import was cancelled.` | `The import was canceled.` |
+| `Checking current access and reconciling reference packs.` | `Checking your access and the reference packs…` |
+| `Cancelled. Changes already made are not undone.` | `Canceled. Changes already made are not undone.` |
+| `Saving the reviewed membership action… Closing this panel cannot cancel a server operation.` | `Saving the membership change… Closing this panel does not cancel it.` |
+| `No further events on this continuation.` | `No further events.` |
+| `This membership continuation is no longer usable. Reload the first page.` | `The next page can no longer be loaded. Reload the first page.` |
+| `This audit continuation is no longer usable. Reload the first page with the applied filters.` | `The next page can no longer be loaded. Reload the first page with the applied filters.` |
+| `The server returned inconsistent directory continuation data. Refresh the directory.` | `The next page could not be read. Refresh the directory.` |
+| `Current user could not be refreshed. The accepted resource and draft remain available; refresh this user to retry.` | `This user could not be refreshed. The values shown and your draft are kept; refresh this user to try again.` |
+| `Saving is currently denied. Refresh this resource, then review your edit before trying again.` | `Saving is currently denied. Refresh, then review your edit before trying again.` |
+| `Import canceled. Cancellation does not roll back committed work.` | `Import canceled. Work already applied is not undone.` |
+| `Persisted selection or approval changed. Refresh the source and review its mapping.` | `The saved selection or approval changed. Refresh the source and review its mapping.` |
+| `job units.` | `steps.` (The job identifier before it becomes an attribute.) |
+| `Retry exact cancellation request` | `Retry cancellation` |
+| `Job {…}. or Job unobserved.` | `Build {…}. or Build status not loaded yet.` |
+| `{…} / 64 Unicode characters after normalization.` | `{…} / 64 characters.` |
+| `Use 1–64 Unicode characters after normalization, without control characters.` | `Use 1–64 characters, without control characters.` |
+| `{…}, version {…}.` | `{…}.` (The version becomes an attribute.) |
+| `This value duplicates another list member after normalization.` | `This value is already in the list.` |
+| `This predicate duplicates another filter after normalization. Remove one explicitly.` | `Two filters are the same. Remove one of them.` |
+| `Use at most 64 Unicode characters after normalization.` | `Use at most 64 characters.` |
+| `Authority changed. Review current access before continuing.` | `Your access changed. Review it before continuing.` |
+| `Authority changed. Select the endpoint again and confirm its exact value.` | `Your access changed. Select the endpoint again and confirm its exact value.` |
+| `Refresh job status` | `Check status` |
+| `The snapshot could not be verified. Refresh authority and try again.` | `The snapshot could not be verified. Refresh and try again.` |
+| `Confirming access.` | `Checking access.` |
+| `No committed import sources.` | `No import sources yet.` |
+| `Confirm current access to resume import review.` | `Your access has to be checked before the import review resumes.` |
+
+**Values and fields** (3).
+
+| Before | Proposed |
+| --- | --- |
+| `Enter a valid RFC3339 timestamp.` | `Enter a timestamp with a time zone, for example 2026-09-12T14:30:00Z.` |
+| `RFC3339 timestamp` | `Timestamp with time zone` |
+| `IP Indicators do not admit hash fields.` | `IP Indicators do not take hash fields.` |
+
+### 10.42 WS-31: the wording of G-63 applied, 2026-12-30
+
+On "Accept the strings", the answer to the question whether the table of
+§10.41 is accepted as written. Applied in the session worktree, first on
+`bb40135e4` and then on `d63bfd790`, which shares no file with it. On "Yes,
+land G-63" it is one commit on `a3bf3fe90`; two files met that commit's
+change, `NetworkFlowSavedGraphPanel.tsx` and a test, without a conflict.
+
+#### What changed
+
+- **The strings.** 651 strings in 188 source files, as the scan of
+  §10.41 counts them, by a script that reads the
+  table and the TypeScript syntax, and by hand where a sentence depends on a
+  state. The client has one vocabulary: Design §12.8's four system terms
+  stand in none of its interface strings.
+- **The rule.** `frontend-runtime-interface-system-terms` covers all of
+  `apps/web/src`, without an exception. It failed first, with its 43
+  findings, and passes now. Its seeded test holds a workbook file as a
+  finding and a grid adapter file as outside the rule.
+- **Facts as attributes.** A saved view's submitted, current and saved
+  versions, the reviewed and saved row versions of the file, capture and
+  Timeline recovery, a Network Flow table's version and a mapping's job
+  identifier left the text. Tests read them from attributes. The visual rule
+  that replaced the job identifier in one capture is gone with the text.
+- **The patch notice of the inspector** draws one line per state (F-56) and
+  no version counter (F-57).
+- **Two labelled regions**, `Party creation result` and `Entity creation
+  result`, keep two `Send again` commands of one section apart.
+
+#### Where the result differs from the accepted table
+
+| What | Why |
+| --- | --- |
+| **`Retry with a new request ID` stays** in the queued-edit recovery panel. The accepted row renamed it to `Send as a new request`. | The row was wrong: Core 03 REQ-03-302, AC-486 and Design §10.5 fix the label. It is taken out of the table, which now has 553 rows. The sentence above the two buttons is applied, because no text fixes it. |
+| 13 sentences at 17 places are left as they were. | Each is an error that its caller catches and replaces, so nobody reads it: five of the explicit patch owner, three of a changed inspector, two of the Party link reader, one of the ordinary create owner and two of the Task and Decision owner. This is the rule §10.41 set for them. |
+| Two sentences of the ordinary create transport are left as they were. | The same. |
+
+`Refresh job status` became `Check status` as accepted. Design §16.5 still
+quotes the old label; that section is a proposed companion and not adopted
+(Appendix J says so), so it does not bind. The candidate has to be brought
+into line when it is adopted.
+
+The labels quoted in adopted documents were compared with the client before
+and after. No other one is gone.
+
+#### Checks
+
+- **A failing check first.** The widened rule failed with 43 findings before
+  a string changed. New checks inside registered tests hold the attributes,
+  the one line per state of the patch notice and the text without version
+  counters. Five were proved by switching their change off: the conflict
+  versions, a state drawn twice, the reviewed row version, the table version,
+  and the job identifier as text.
+- `make test-slice AFFECTED=check` passes on `d63bfd790`: 688 rows
+  (`g63-affected2`).
+- **On `a3bf3fe90`** the affected rows of `make check` pass again
+  (`g63-affected3`, 688 rows), as do the lints and source checks below and
+  the 47 browser rows of Network Analysis (`g63-land-module-networkflow`),
+  its pictures included. The other browser rows were not run again: that
+  commit changes Network Analysis alone.
+- `lint` for `types`, `frontend`, `frontend-boundary` and `scripts`,
+  `source-check` for `schema`, `generated` and `catalog`, `make
+  frontend-fallow-static`, and the seeded tests of the lint and of the
+  dead-code gate (`g63-arch-web-architecture`) pass.
+- **`make test-slice SUITE=beyond-check` was run whole** (`g63-beyond1`, 817
+  rows), because the wording changed on every workbook surface and a text
+  search cannot find a test that builds a name from parts. 783 rows passed
+  and 34 did not. Every one of the 34 was a test that named old wording, or,
+  in one row, a test whose title a replacement had changed, so that nothing
+  ran for it. No product defect was found. Each passes since, in a slice of
+  its owner (`g63-r1-*`, `g63-r2-*`).
+- After that the checks of absence were read by a scan: a check that an old
+  name is not there passes for the wrong reason. Two were corrected. No test
+  title differs from the one it had.
+- **Width.** 31 strings are longer by a third or more. All but one stand in
+  text that wraps, or are the names of fields that are not drawn. The
+  exception is the strip under the grid, measured with its longer sentence
+  at 1440, 1280, 1024 and 768 px: one line, ending at 574 px, and nothing
+  overlaps.
+  The new placeholder `Timestamp with time zone` fits its field in every
+  capture that shows one, at 1280 and 768 px.
+
+#### Captures
+
+- The visual suite on the finished strings (`g63-visual1`): 42 of 59 rows
+  passed, and 70 captures of the other 17 differed. All 70 were looked at,
+  golden beside new picture. Each shows accepted strings and what follows
+  from their length: a line more or less, and the content under it moved.
+  Nothing overlaps or leaves its place, and nothing is cut that was not cut
+  before.
+- Four are worth naming. The entry `Original import sources` of the account
+  menu takes two lines instead of one. The import panel states a running
+  check once instead of twice. The mapping dialog's job line starts with the
+  bare state, `succeeded · up to date.`, because the identifier before it is
+  gone. The saved result of a new Decision says twice that it was created
+  (F-127).
+- One refresh (`g63-update1`) replaced exactly these 70 of 278 goldens. Each
+  new golden equals the picture that was reviewed; two differ from it by one
+  or two pixels at an edge. Two ordinary passes after it are clean
+  (`g63-visual2`, `g63-visual3`).
+- A capture that changed within the comparison's tolerance keeps its old
+  golden. G-64 is about those.
+
+#### Not covered
+
+- `make check` as a whole, and 17 operation rows that only `make ci` holds.
+  WS-33 runs them.
+- The server's own sentences (F-84), and words the table did not name.
+- F-126, new: the client writes `time zone` in the sentences of this table
+  and `timezone` in others, among them the timestamp error of Evidence
+  created from an anchor, which is the table's sentence in other words.
+- F-127, new: one line says twice that a record was created.
+- In the queued-edit panel the sentence says `Send it as a new request` and
+  the command under it keeps `Retry with a new request ID`. The table worded
+  the two together, and only the sentence could change.
 - Chromium on Linux only.

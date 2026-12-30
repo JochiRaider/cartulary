@@ -119,7 +119,7 @@ export function prepareNote(draft: NoteDraft, clientTxnId: string) {
     )
   )
     errors["note.title"] =
-      "Note creation capability changed. Review the draft.";
+      "Whether you can create Notes has changed. Review the draft.";
   return {
     errors,
     request: Object.keys(errors).length ? null : freezeWorkbookValue(request),

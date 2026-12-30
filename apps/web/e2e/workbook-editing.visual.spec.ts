@@ -466,7 +466,7 @@ test("Capture ordinary grid reference authoring and retained recovery across wor
   ).toBe(true);
   await expect(
     page.getByRole("textbox", {
-      name: "Title retained authoring",
+      name: "Title, unsaved text",
       exact: true,
     }),
   ).toBeVisible();

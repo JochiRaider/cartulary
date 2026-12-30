@@ -515,11 +515,11 @@ export function useEntityMergeController({
           reviewed.survivor.recordId,
           reviewed.loser.recordId,
         ]),
-      acknowledged: (receipt) => {
+      acknowledged: () => {
         if (currentPresentation())
           setFeedback(
             workbookInspectorMessageFeedback(
-              `Merged ${reviewed.loser.label} (${receipt.loser_record_id}) into ${reviewed.survivor.label} (${receipt.survivor_record_id}). Change set ${receipt.change_set_id}.`,
+              `Merged ${reviewed.loser.label} into ${reviewed.survivor.label}.`,
               "polite",
             ),
           );
@@ -542,7 +542,7 @@ export function useEntityMergeController({
       inFlight.current = false;
       setFeedback(
         workbookInspectorLocalErrorFeedback(
-          "This merge could not be admitted. Finish pending actions, refresh both records and review again.",
+          "This merge could not be started. Finish pending actions, refresh both records and review again.",
         ),
       );
       return;
@@ -563,7 +563,7 @@ export function useEntityMergeController({
       } else if (entry?.phase === "uncertain") {
         setFeedback(
           workbookInspectorMessageFeedback(
-            "The merge outcome is unknown. Open Recovery to replay this exact request. Closing the inspector does not roll it back.",
+            "The outcome of the merge is unknown. Open Recovery and choose Send again to check it. Closing the inspector does not undo it.",
             "polite",
           ),
         );

@@ -345,10 +345,7 @@ export function compilePredicate(
       }
       const scalar = parse(member, "member-" + i);
       if (scalar && seen.has(scalar.canonical))
-        fail(
-          "member-" + i,
-          "This value duplicates another list member after normalization.",
-        );
+        fail("member-" + i, "This value is already in the list.");
       if (scalar) seen.add(scalar.canonical);
       return scalar?.value;
     });
@@ -522,8 +519,7 @@ export function compileAcceptedDraft(
     if (seen.has(key))
       issues.push({
         path: paths[index] ?? "filters",
-        message:
-          "This predicate duplicates another filter after normalization. Remove one explicitly.",
+        message: "Two filters are the same. Remove one of them.",
       });
     seen.add(key);
   });

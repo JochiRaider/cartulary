@@ -33,9 +33,9 @@ export function WorkbookObservationRecovery({
         summary: entry.receipt
           ? entry.reconciliation === "complete"
             ? "Completed"
-            : "Saved; refresh required"
+            : "Saved. The view still needs a refresh."
           : entry.phase === "uncertain"
-            ? "Outcome unconfirmed"
+            ? "Outcome unknown"
             : entry.phase === "rejected"
               ? "Review required"
               : "In progress",

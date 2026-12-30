@@ -1137,7 +1137,7 @@ function EntityRelationships(
       : {
           kind: "empty",
           message:
-            "No matching records in the loaded Timeline window. This preview does not establish that there are no relationships elsewhere.",
+            "No matching records in the loaded Timeline rows. There may be others elsewhere.",
         };
   const state = props.timelinePreviewState;
   const data: WorkbookInspectorPanelData = !current
@@ -1463,12 +1463,14 @@ function EntityMergePresentation({
                     : "none"}
                 </li>
                 <li>
-                  Alias duplicate no-op:{" "}
+                  Aliases already there:{" "}
                   {plan.duplicateAliases.length > 0
                     ? plan.duplicateAliases.join(", ")
                     : "none"}
                 </li>
-                <li>Provenance-only values: {plan.provenanceOnlySummary}</li>
+                <li>
+                  Values kept for history only: {plan.provenanceOnlySummary}
+                </li>
                 <li>{plan.dependencySummary}</li>
               </ul>
               {plan.issues.length > 0 ? (

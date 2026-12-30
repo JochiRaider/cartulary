@@ -42,7 +42,7 @@ export function createTimelineBulkTagCommandAdapter(
             kind: "rejected",
             message:
               owner.getSnapshot().admissionError ??
-              "Tag assignment could not be admitted. Nothing was sent.",
+              "The tag could not be assigned. Nothing was sent.",
           }
         : { kind: "admitted", operationId };
     },

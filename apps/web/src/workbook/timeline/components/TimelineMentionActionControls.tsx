@@ -139,7 +139,7 @@ export function TimelineMentionActionControls({
                   style={{ margin: 0 }}
                 >
                   {!candidates.canRead
-                    ? "Target discovery is unavailable until access is restored."
+                    ? "Targets cannot be loaded until your access is restored."
                     : candidates.phase === "failed"
                       ? candidates.error
                       : candidates.phase === "loading" ||
@@ -149,7 +149,7 @@ export function TimelineMentionActionControls({
                           ? "No eligible targets found in this search."
                           : `${countNoun(candidates.candidates.length, "target", "targets")}${candidates.previous.length > 0 || candidates.hasMore ? " on this page" : ""}.`}
                   {candidates.selectionStale && candidates.selectedObservation
-                    ? ` ${candidates.selectedObservation.displayText} awaits revalidation.`
+                    ? ` ${candidates.selectedObservation.displayText} has to be checked again.`
                     : ""}
                 </p>
                 <ListPaging
@@ -192,7 +192,7 @@ export function TimelineMentionActionControls({
                     }
                     onClick={() => void candidates.restart()}
                   >
-                    Restart target discovery
+                    Start the target list again
                   </Button>
                 </ListPaging>
               </FieldGroup>
@@ -260,8 +260,8 @@ export function TimelineMentionActionControls({
       </details>
       {!correcting && createReview && !creation?.receipt ? (
         <p role="status">
-          Unfinished entity creation is retained. Open Correction and resolution
-          to continue.
+          Your unfinished entity is kept. Open Correction and resolution to
+          continue.
         </p>
       ) : null}
       {creation?.receipt ? (
@@ -305,7 +305,7 @@ export function TimelineMentionActionControls({
       ) : creation ? (
         <p role="status">
           {creation.phase === "uncertain"
-            ? "Creation outcome is uncertain. Use Mention operations to replay the original request."
+            ? "The outcome of creating the entity is unknown. Open Recovery and choose Send again to check it."
             : creation.phase === "rejected" ||
                 creation.phase === "preparation_failed"
               ? creation.failure?.message
@@ -377,9 +377,8 @@ function MentionCreateEditor({
       }}
     >
       <p>
-        Review the entity details. Identifier fields are optional and establish
-        matching identity only when you author them. Creation may reuse an
-        existing exact match.
+        Review the entity details. Identifier fields are optional; only those
+        you fill in are used to match. An existing exact match may be reused.
       </p>
       <FieldGroup
         disabled={disabled}
@@ -448,13 +447,13 @@ export function MentionOperationFeedback({
     operation.phase === "accepted"
       ? operation.refresh === "complete"
         ? "Mention action completed."
-        : "Mention action completed; refresh is still required."
+        : "Mention action completed. The view still needs a refresh."
       : operation.phase === "uncertain"
-        ? "The outcome is uncertain. The action may have committed. Replay uses the original request."
+        ? "The outcome is unknown; the action may have been saved. Send again repeats the original request."
         : operation.phase === "preparing"
           ? "Waiting for earlier edits…"
           : operation.phase === "submitting"
-            ? "Submitting mention action…"
+            ? "Saving mention action…"
             : (operation.failure?.message ??
               "The action was rejected. Review the mention before acting again.");
   return (
@@ -467,7 +466,7 @@ export function MentionOperationFeedback({
       ) : null}
       {operation.phase === "uncertain" ? (
         <Button tone="quiet" disabled={!canReplay} onClick={replay}>
-          Replay mention action
+          Send again
         </Button>
       ) : null}
       {operation.receipt && operation.refresh !== "complete" ? (

@@ -1016,7 +1016,7 @@ describe("WorkbookInspectorRecordHistory", () => {
 
     expect(
       await screen.findByText(
-        "The outcome is unknown. Open Recovery to recover this action.",
+        "The outcome is unknown. Open Recovery and choose Send again to check it.",
       ),
     ).not.toBeNull();
     expect(deleteAccepted).not.toHaveBeenCalled();

@@ -220,7 +220,7 @@ export function ReferencePackAdminPanel({
             <p>
               {state.access === "unavailable"
                 ? "Access could not be checked. What is shown may be out of date."
-                : "Checking current access and reconciling reference packs."}
+                : "Checking your access and the reference packs…"}
             </p>
           ) : null}
           {state.access === "unavailable" ? (
@@ -998,7 +998,7 @@ function jobResultText(job: ReferencePackKnownJob) {
       : referencePackProblemText(problem);
   }
   if (job.snapshot.status === "canceled")
-    return "Cancelled. Changes already made are not undone.";
+    return "Canceled. Changes already made are not undone.";
   const expected = referencePackJobSuccessCodes[job.command.kind];
   if (expected === undefined || jobResultSummaryCode(job.snapshot) !== expected)
     return "The operation succeeded with a result this client cannot interpret. Reload the catalog to review current state.";

@@ -180,17 +180,19 @@ async function recovery(
   const trigger = recoveryEntry(page);
   await openRecoveryItem(page, /^Assessment append ·/);
   const retained = page.getByRole("region", {
-    name: "Retained Assessment appends",
+    name: "Assessments sent from the inspector",
     exact: true,
   });
   if (mode === "lost") {
-    await expect(retained).toContainText("Append result unconfirmed.");
+    await expect(retained).toContainText(
+      "The outcome of adding the assessment is unknown.",
+    );
     await info.attach("assessment-uncertain", {
       body: await page.screenshot(),
       contentType: "image/png",
     });
     await retained
-      .getByRole("button", { name: "Recover assessment append", exact: true })
+      .getByRole("button", { name: "Send again", exact: true })
       .click();
     await expect.poll(() => receipts.length).toBe(2);
     expect(requests[1]).toBe(requests[0]);

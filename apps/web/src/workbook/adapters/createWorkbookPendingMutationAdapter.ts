@@ -19,7 +19,7 @@ import {
   captureRecordPatch,
 } from "./workbookRecordPatchTransport";
 
-const invalidMessage = "The Workbook mutation response was invalid.";
+const invalidMessage = "The server's answer could not be read.";
 
 type PendingMutationAdapterOptions = {
   readonly apiBase: string | undefined;
@@ -271,7 +271,7 @@ export function createWorkbookPendingMutationAdapter(
             failure: {
               kind: "retryable",
               message:
-                "The save acknowledgement could not be verified. Retrying the captured request.",
+                "The server's answer could not be read. Sending the same request again.",
             },
           };
         if (
@@ -295,7 +295,7 @@ export function createWorkbookPendingMutationAdapter(
           kind: "rejected",
           failure: {
             kind: "retryable",
-            message: "The Workbook mutation could not be sent.",
+            message: "The change could not be sent.",
           },
         };
       }

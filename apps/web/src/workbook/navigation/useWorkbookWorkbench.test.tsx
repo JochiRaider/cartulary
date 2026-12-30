@@ -610,7 +610,7 @@ describe("workbench navigation admission", () => {
     );
     await waitFor(() =>
       expect(f.hook.result.current.message).toMatch(
-        /Navigation was not applied/u,
+        /The view was not changed/u,
       ),
     );
     expect(f.applyIdentity).not.toHaveBeenCalled();

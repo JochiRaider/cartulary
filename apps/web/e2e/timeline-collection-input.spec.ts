@@ -486,7 +486,7 @@ test("Timeline viewer inspects saved tags without a removal action", async ({
   // control precedes the empty Identities group and the read-only tags.
   await page.keyboard.press("Shift+Tab");
   const restart = hosts.getByRole("button", {
-    name: "Restart target discovery",
+    name: "Start the target list again",
   });
   await expect(restart).toBeFocused();
   await expect(restart).toBeInViewport({ ratio: 1 });
@@ -581,11 +581,9 @@ test("Timeline saved tag removal replays uncertainty and refreshes an acknowledg
     failRefresh = true;
   });
   await page.getByRole("button", { name: "Remove tag: mistake" }).click();
-  await expect(
-    page.getByRole("button", { name: "Retry original change" }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send again" })).toBeVisible();
   await expect(inspectorInput).toHaveValue("unsent recovery text");
-  await page.getByRole("button", { name: "Retry original change" }).click();
+  await page.getByRole("button", { name: "Send again" }).click();
   await expect(
     page.getByRole("button", { name: "Refresh saved change" }),
   ).toBeVisible();
@@ -667,7 +665,7 @@ test("Timeline unsaved cells keep keyboard focus through draft discard", async (
   await summary.press("Enter");
   await page.keyboard.press("Tab");
   await expect(
-    page.getByRole("textbox", { name: "Retained Hosts" }),
+    page.getByRole("textbox", { name: "Hosts, unsaved draft" }),
   ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
@@ -675,7 +673,7 @@ test("Timeline unsaved cells keep keyboard focus through draft discard", async (
   ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
-    page.getByRole("textbox", { name: "Retained Identities" }),
+    page.getByRole("textbox", { name: "Identities, unsaved draft" }),
   ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
@@ -696,10 +694,10 @@ test("Timeline unsaved cells keep keyboard focus through draft discard", async (
     contentType: "application/json",
   });
   await expect(
-    page.getByRole("textbox", { name: "Retained Tags" }),
+    page.getByRole("textbox", { name: "Tags, unsaved draft" }),
   ).toBeFocused();
   await expect(
-    page.getByRole("textbox", { name: "Retained Hosts" }),
+    page.getByRole("textbox", { name: "Hosts, unsaved draft" }),
   ).toHaveValue("  hosts Ω 東京  ");
   await page.keyboard.press("Shift+Tab");
   await expect(
@@ -710,10 +708,10 @@ test("Timeline unsaved cells keep keyboard focus through draft discard", async (
     page.getByText("Unsaved cells (1)", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("textbox", { name: "Retained Tags" }),
+    page.getByRole("textbox", { name: "Tags, unsaved draft" }),
   ).toBeFocused();
   await expect(
-    page.getByRole("textbox", { name: "Retained Tags" }),
+    page.getByRole("textbox", { name: "Tags, unsaved draft" }),
   ).toHaveValue("  tags Ω 東京  ");
   await page.keyboard.press("Tab");
   await expect(
@@ -2068,7 +2066,7 @@ test("Timeline collection drafts survive detachment and retire with authority", 
       .getByTestId(relationshipItemsTestId(row.record_id, field, "grid"))
       .locator("xpath=ancestor::fieldset[1]")
       .getByRole("note", {
-        name: `${label[0]?.toUpperCase()}${label.slice(1)} token draft retained`,
+        name: `${label[0]?.toUpperCase()}${label.slice(1)}, unsaved draft`,
       });
     await expect(retainedCue).toHaveText("Draft");
     contrastObservations.push({
@@ -2088,7 +2086,8 @@ test("Timeline collection drafts survive detachment and retire with authority", 
   await page.getByText("Unsaved cells (3)", { exact: true }).click();
   for (const [, label] of fields)
     await expect(
-      page.getByLabel("Retained " + label[0]?.toUpperCase() + label.slice(1), {
+      page.getByRole("textbox", {
+        name: `${label[0]?.toUpperCase()}${label.slice(1)}, unsaved draft`,
         exact: true,
       }),
     ).toHaveValue(text(label));
@@ -2197,9 +2196,9 @@ test("Timeline collection drafts survive detachment and retire with authority", 
     await tag.press("Enter");
     await expect(tag).toHaveCount(0);
     await page.getByText("Unsaved cells (1)", { exact: true }).click();
-    await expect(page.getByLabel("Retained Tags", { exact: true })).toHaveValue(
-      "role transition raw Ω",
-    );
+    await expect(
+      page.getByRole("textbox", { name: "Tags, unsaved draft" }),
+    ).toHaveValue("role transition raw Ω");
     await page.setViewportSize({ width: 1024, height: 720 });
     for (const field of ["timeline.identity_refs", "timeline.tags"]) {
       await scrollGridTargetIntoView({
@@ -2224,7 +2223,7 @@ test("Timeline collection drafts survive detachment and retire with authority", 
         relationshipItemsTestId(row.record_id, "timeline.tags", "grid"),
       )
       .locator("xpath=ancestor::fieldset[1]")
-      .getByRole("note", { name: "Tags token draft retained" });
+      .getByRole("note", { name: "Tags, unsaved draft" });
     await expect(viewerDraft).toHaveText("Draft");
     contrastObservations.push({
       cue: "viewer retained timeline.tags",
@@ -2255,11 +2254,11 @@ test("Timeline collection drafts survive detachment and retire with authority", 
     await expect(
       page.getByTestId(incidentLandingTestId("shell")),
     ).toBeVisible();
-    await expect(page.getByLabel("Tags token draft retained")).toHaveCount(0);
+    await expect(page.getByLabel("Tags, unsaved draft")).toHaveCount(0);
     await expect(relationships).toHaveCount(0);
-    await expect(page.getByLabel("Retained Tags", { exact: true })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole("textbox", { name: "Tags, unsaved draft" }),
+    ).toHaveCount(0);
     expect(patches).toBe(2);
 
     release();

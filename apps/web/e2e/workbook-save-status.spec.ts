@@ -269,7 +269,7 @@ test("Keep a global FIFO blocker above concurrent local work and activate its ex
     await selectSurface(page, hostsViewSchemaId);
     const action = page.getByTestId(saveStateActionButtonTestId());
     const explanation =
-      "A queued edit could not be replayed safely. Retry it with a new request ID, or discard the blocked edit to continue.";
+      "A queued edit conflicts with an earlier request. Send it as a new request, or discard it to continue.";
     const eventsBeforeLayout = await saveEvents(page);
     const expectPrimaryGeometry = async () => {
       const primary = page.getByTestId(saveStateTestId());
@@ -479,7 +479,7 @@ test("Show Review recovery with its message in every band and move nothing for i
     rejectedMarker: "pending",
   });
   const message =
-    "A queued edit could not be replayed safely. Retry it with a new request ID, or discard the blocked edit to continue.";
+    "A queued edit conflicts with an earlier request. Send it as a new request, or discard it to continue.";
   const label = page.getByTestId(saveStateTestId());
   await expect(label).toHaveText("Conflict");
   await inEachBand(async (index) => {
@@ -643,16 +643,14 @@ test("Keep queue overflow globally accessible after real editor admission reache
     await selectSurface(page, notesViewSchemaId);
     const action = page.getByTestId(saveStateActionButtonTestId());
     await expect(action).toHaveAccessibleDescription(
-      "Conflict The local pending queue is full. Existing queued edits are retained; the current edit remains unsaved local work.",
+      "Conflict Too many edits are waiting. They are kept; the latest edit is not saved yet.",
     );
     await action.click();
     const overflow = page.getByRole("region", {
       name: "Workbook queued edit overflow",
     });
-    await expectRecoveryFocus(page, "Pending queue full");
-    await expect(overflow).toContainText(
-      "current edit remains unsaved local work",
-    );
+    await expectRecoveryFocus(page, "Too many edits waiting");
+    await expect(overflow).toContainText("the latest edit is not saved yet");
     await expect
       .poll(() => saveEvents(page))
       .toEqual([
@@ -662,7 +660,7 @@ test("Keep queue overflow globally accessible after real editor admission reache
     // Reattach the source surface before replay; old editor presentation stays detached.
     await selectSurface(page, timelineViewSchemaId);
     await page.getByTestId(saveStateActionButtonTestId()).click();
-    await expectRecoveryFocus(page, "Pending queue full");
+    await expectRecoveryFocus(page, "Too many edits waiting");
     patches.connect();
     await expect
       .poll(() => successfulPatchCalls(patches.calls).length, {
@@ -678,7 +676,7 @@ test("Keep queue overflow globally accessible after real editor admission reache
       ),
     ).toEqual(rows.slice(0, 64).map((_, index) => `Queued edit ${index}`));
     await expect.poll(() => pendingReplayCount(page)).toBe(0);
-    await expectRecoveryFocus(page, "Pending queue full");
+    await expectRecoveryFocus(page, "Too many edits waiting");
     await expectServerSummaries(
       page,
       incidentId,
@@ -692,7 +690,7 @@ test("Keep queue overflow globally accessible after real editor admission reache
     await expect(overflow).not.toBeVisible();
     await expect(page.getByTestId(saveStateActionButtonTestId())).toBeFocused();
     await page.getByTestId(saveStateActionButtonTestId()).press("Enter");
-    await expectRecoveryFocus(page, "Pending queue full");
+    await expectRecoveryFocus(page, "Too many edits waiting");
     await overflow
       .getByRole("button", { name: "Close queued edit notice" })
       .click();

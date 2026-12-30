@@ -320,7 +320,7 @@ test("Timeline attachment feedback keeps completed history bounded and presentat
       await expect(
         history
           .locator("..")
-          .getByRole("button", { name: "Discard retained file work" }),
+          .getByRole("button", { name: "Discard this file" }),
       ).toHaveCount(0);
       await history.click();
       for (const viewport of [
@@ -339,7 +339,7 @@ test("Timeline attachment feedback keeps completed history bounded and presentat
         expect(box.height).toBeLessThanOrEqual(workArea.height * 0.25 + 1);
         expect((await grid.boundingBox())?.height).toBeGreaterThan(0);
         const stop = feedback.getByRole("button", {
-          name: "Discard retained file work",
+          name: "Discard this file",
           exact: true,
         });
         await reachable(page, stop);
@@ -353,7 +353,7 @@ test("Timeline attachment feedback keeps completed history bounded and presentat
       await reachable(
         page,
         feedback.getByRole("button", {
-          name: "Discard retained file work",
+          name: "Discard this file",
           exact: true,
         }),
       );
@@ -368,7 +368,7 @@ test("Timeline attachment feedback keeps completed history bounded and presentat
       await reachable(
         page,
         feedback.getByRole("button", {
-          name: "Discard retained file work",
+          name: "Discard this file",
           exact: true,
         }),
       );

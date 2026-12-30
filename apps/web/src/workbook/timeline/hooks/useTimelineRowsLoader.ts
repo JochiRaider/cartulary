@@ -133,8 +133,8 @@ function retryOptions(
 function convergenceFailureMessage(options: LoadRowsOptions): string {
   const requirement = options.sourceRecordRequirement;
   return requirement === undefined
-    ? "Timeline projection did not converge."
-    : `Timeline row ${requirement.recordId} did not reach version ${requirement.minimumRowVersion}.`;
+    ? "The Timeline could not be brought up to date. Refresh it."
+    : "A saved Timeline row is not shown yet. Refresh the Timeline.";
 }
 
 function currentSourceRecordEvidence(
@@ -499,7 +499,7 @@ export function useTimelineRowsLoader(input: TimelineRowsLoaderInput) {
             browser.reject(result.value, {
               kind: "stale_target",
               message:
-                "The query is older than an accepted change. Refresh current rows.",
+                "The rows shown are older than a saved change. Refresh to load the current ones.",
             });
           const sharedRetryDepth = Math.max(
             retryDepth,
@@ -615,13 +615,13 @@ export function useTimelineRowsLoader(input: TimelineRowsLoaderInput) {
         } catch {
           browser.reject(result.value, {
             kind: "invalid_contract",
-            message: "Timeline projection load failed.",
+            message: "The Timeline could not be loaded.",
           });
           request.settle({
             kind: "rejected",
             failure: {
               kind: "invalid_contract",
-              message: "Timeline projection load failed.",
+              message: "The Timeline could not be loaded.",
             },
           });
           if (options.requireAcceptance)
@@ -633,7 +633,7 @@ export function useTimelineRowsLoader(input: TimelineRowsLoaderInput) {
             dispatchLoadEvent({
               hasLoadedRows: hasLoadedRows(),
               kind: "failure",
-              message: "Timeline projection load failed.",
+              message: "The Timeline could not be loaded.",
               subject,
             }),
             options,
@@ -648,7 +648,7 @@ export function useTimelineRowsLoader(input: TimelineRowsLoaderInput) {
           browser.reject(result.value, {
             kind: "stale_target",
             message:
-              "The query is older than an accepted change. Refresh current rows.",
+              "The rows shown are older than a saved change. Refresh to load the current ones.",
           });
           await retryStaleResult(true, obligationEvidence);
           return;

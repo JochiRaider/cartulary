@@ -22,8 +22,8 @@ function anchoredEvidenceRecoveryItems(
       summary: state.preparing
         ? "Preparing submission"
         : state.needsReview
-          ? "Review retained authoring"
-          : "Draft retained",
+          ? "Review draft"
+          : "Unfinished draft",
       origin: draft.origin.subject.label,
       sheetRef: draft.origin.sheetRef,
       order: draft.id,
@@ -40,9 +40,9 @@ function anchoredEvidenceRecoveryItems(
       id: String(original.id),
       label: "Evidence creation",
       summary: entry.receipt
-        ? "Saved; refresh required"
+        ? "Saved. The view still needs a refresh."
         : entry.phase === "uncertain"
-          ? "Outcome unconfirmed"
+          ? "Outcome unknown"
           : "Creating Evidence",
       origin: original.origin.subject.label,
       sheetRef: original.origin.sheetRef,
@@ -84,7 +84,7 @@ export function AnchoredEvidenceRecovery({
   );
   return (
     <WorkbookRecoveryDetail source="anchored-evidence" item={selected}>
-      <section aria-label="Retained Evidence creation">
+      <section aria-label="Evidence creation">
         {draft && current.attachment === token ? (
           <AnchoredEvidenceForm
             owner={owner}
@@ -94,7 +94,7 @@ export function AnchoredEvidenceRecovery({
           />
         ) : draft ? (
           <div>
-            <p>Evidence metadata is retained.</p>
+            <p>Evidence metadata is kept.</p>
             <Button
               type="button"
               tone="secondary"

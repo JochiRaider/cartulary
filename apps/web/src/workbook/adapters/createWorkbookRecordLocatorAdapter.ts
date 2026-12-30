@@ -18,7 +18,8 @@ export function createWorkbookRecordLocatorAdapter(options: {
     kind: "rejected" as const,
     failure: {
       kind: "invalid_contract" as const,
-      message: "Record navigation response could not be verified.",
+      message:
+        "The server's answer could not be read. The record was not opened.",
     },
   });
   return {

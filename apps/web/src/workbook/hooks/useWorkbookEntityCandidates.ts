@@ -165,7 +165,7 @@ export function useWorkbookEntityCandidates(
           error: lost
             ? "Target access needs to be checked."
             : unusable
-              ? "This continuation is unavailable. Restart target discovery."
+              ? "The next targets could not be read. Start the target list again."
               : failure.message,
         });
         if (lost) current.current.onAuthorityFailure(failure);
@@ -210,7 +210,7 @@ export function useWorkbookEntityCandidates(
         ) {
           fail({
             kind: "invalid_contract",
-            message: "Target paging changed. Restart target discovery.",
+            message: "The targets changed. Start the target list again.",
           });
           return;
         }

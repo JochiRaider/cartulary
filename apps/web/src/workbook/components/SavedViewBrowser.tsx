@@ -186,7 +186,7 @@ export function SavedViewBrowser({
     projection.selectedSavedView?.display_name ??
     (projection.selectedSavedViewId ? "Selected saved view" : "Base surface");
   const status = page.problem
-    ? `${page.accepted ? "Showing the previously accepted page. " : ""}${page.problem.message}`
+    ? `${page.accepted ? "Showing the page loaded before. " : ""}${page.problem.message}`
     : page.pending
       ? page.accepted
         ? "Loading another page. Current choices remain available."
@@ -195,7 +195,7 @@ export function SavedViewBrowser({
         ? page.candidates.length
           ? `${page.candidates.length} saved views on this page.${page.nextCursor ? " More pages are available." : " End of results."}`
           : page.cursor
-            ? "No saved views on this page. First refreshes discovery."
+            ? "No saved views on this page. First reloads the list."
             : "No saved views for this surface. Base surface remains available."
         : "";
   return (

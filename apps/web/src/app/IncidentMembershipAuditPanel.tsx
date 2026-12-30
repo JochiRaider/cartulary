@@ -334,7 +334,7 @@ export function IncidentMembershipAuditPanel({
           {page.rows.length === 0 ? (
             <p>
               {page.position.number > 1
-                ? "No further events on this continuation."
+                ? "No further events."
                 : auditFilterFields.some((field) => page.query[field] !== "")
                   ? "No membership audit events match the applied filters."
                   : "No membership audit events yet."}

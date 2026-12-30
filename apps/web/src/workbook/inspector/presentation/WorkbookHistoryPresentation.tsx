@@ -96,7 +96,7 @@ export function WorkbookHistoryEvent({
         </DisclosureSummary>
         <div style={detailStyle}>
           <p style={metadataStyle}>
-            Exact committed timestamp:{" "}
+            Exact time saved:{" "}
             <time
               data-generated-metadata="history-exact-time"
               dateTime={event.committedAt}

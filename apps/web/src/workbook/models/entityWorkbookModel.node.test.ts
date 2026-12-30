@@ -275,7 +275,7 @@ describe("entityWorkbookModel", () => {
         outcome: mergeIdentifierOutcomeText(outcome),
       })),
     ).toEqual([
-      { label: "AAD Device ID", outcome: "Duplicate no-op device-existing" },
+      { label: "AAD Device ID", outcome: "Already there device-existing" },
       {
         label: "FQDN",
         outcome: "Carry as reusable endpoint-01.example.test",
@@ -284,12 +284,14 @@ describe("entityWorkbookModel", () => {
         label: "FQDN",
         outcome: "Carry as reusable old-endpoint.example.test",
       },
-      { label: "Hostname", outcome: "Duplicate no-op endpoint-01" },
+      { label: "Hostname", outcome: "Already there endpoint-01" },
     ]);
     expect(plan.aliasesToCopy).toEqual(["Shared", "secondary"]);
     expect(plan.duplicateAliases).toEqual([]);
-    expect(plan.provenanceOnlySummary).toContain("historical loser");
-    expect(plan.dependencySummary).toContain("server checks collisions");
+    expect(plan.provenanceOnlySummary).toContain(
+      "The loser, the record of the merge",
+    );
+    expect(plan.dependencySummary).toContain("server checks conflicts");
     expect(plan.valid).toBe(true);
   });
 

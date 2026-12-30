@@ -292,7 +292,7 @@ function invalidResponse<OperationID extends HTTPOperationID>(
           response_status: responseStatus,
           schema_id: schemaID,
         },
-        message: "The server returned an invalid public contract response.",
+        message: "The server's answer could not be read.",
         retryable: true,
         status: 502,
       },

@@ -42,7 +42,7 @@ type Admission = {
   timer?: ReturnType<typeof setTimeout>;
 };
 const cursorMessage =
-  "This audit continuation is no longer usable. Reload the first page with the applied filters.";
+  "The next page can no longer be loaded. Reload the first page with the applied filters.";
 
 /** One incident's read workflow. Session acceptance and workbook navigation are external owners. */
 export class IncidentMembershipAuditController {

@@ -598,8 +598,8 @@ async function browse(page: Page, surface: Surface) {
       name: "History action recovery",
       exact: true,
     });
-    await expect(recovery).toContainText("Outcome unknown");
-    await recovery.getByRole("button", { name: "Replay exact action" }).click();
+    await expect(recovery).toContainText("The outcome is unknown");
+    await recovery.getByRole("button", { name: "Send again" }).click();
     await expect(recovery).toContainText("Action completed.");
     expect(bodies).toHaveLength(2);
     expect(bodies[1]).toBe(bodies[0]);

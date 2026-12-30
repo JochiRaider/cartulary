@@ -32,7 +32,7 @@ export function networkFlowTableRecoveryItems(
       summary: completed
         ? "Table change saved"
         : operation.status === "acknowledged"
-          ? "Saved; refresh required"
+          ? "Saved. The view still needs a refresh."
           : operation.status === "uncertain"
             ? "Outcome unknown"
             : operation.status === "rejected"

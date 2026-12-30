@@ -681,8 +681,8 @@ function ColumnWidthPanel({
         </Button>
       </div>
       <p>
-        Fit measures the header and committed cells currently visible in the
-        viewport. Drafts and unloaded content are excluded.
+        Fit measures the header and the saved cells you can see. Drafts and rows
+        not loaded are left out.
       </p>
       {descriptor.unavailableReason ? (
         <p id={`${id}-fit-unavailable`}>{descriptor.unavailableReason}</p>

@@ -33,7 +33,9 @@ export function createNoteAssociationReader(
         result.kind !== "accepted" ||
         result.value.data.view_schema_id !== noteAssociationView
       )
-        throw new Error("Note association capability could not be verified.");
+        throw new Error(
+          "Whether you can change associations could not be checked.",
+        );
       const actual = result.value.data.inspector_config.feature_groups.find(
         (feature) => feature.feature_group_key === expected.featureGroupKey,
       );

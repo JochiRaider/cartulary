@@ -149,19 +149,15 @@ export function NetworkFlowMappingPanel({
             </p>
           ) : null}
           {job ? (
-            <p>
-              Job{" "}
-              <span data-generated-metadata="network-flow-job-id">
-                {job.resource.job_id}
-              </span>
-              : {humanize(job.resource.status)} ·{" "}
+            <p data-job-id={job.resource.job_id}>
+              {humanize(job.resource.status)} ·{" "}
               {job.observing
                 ? "updating"
                 : job.current
                   ? "up to date"
                   : "updates paused"}
               . {job.resource.progress.completed} of{" "}
-              {job.resource.progress.total ?? "unknown"} job units.
+              {job.resource.progress.total ?? "unknown"} steps.
             </p>
           ) : null}
           {jobFailure ? <p>{jobFailure}</p> : null}
@@ -288,7 +284,7 @@ export function NetworkFlowMappingPanel({
               }}
             >
               {state.cancellation?.disposition === "uncertain"
-                ? "Retry exact cancellation request"
+                ? "Retry cancellation"
                 : "Request cancellation"}
             </Button>
           ) : null}

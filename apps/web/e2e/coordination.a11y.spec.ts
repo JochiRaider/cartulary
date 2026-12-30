@@ -534,10 +534,9 @@ test("a11y.decision-supersession review cancellation and shell recovery preserve
       .locator(":scope > h2"),
   ).toBeFocused();
   await expect(
-    recovery.getByText(
-      "Supersession accepted. Both Decisions and related projections refreshed.",
-      { exact: true },
-    ),
+    recovery.getByText("Decision superseded. The views are up to date.", {
+      exact: true,
+    }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
@@ -695,11 +694,11 @@ test("a11y.contextual-create target fields reference cancellation and retained r
     await summary.focus();
     await openRecoveryItem(page, /^(Task Requests|Decisions) draft ·/);
     const recovery = page.getByRole("region", {
-      name: "Retained contextual creation",
+      name: "Records created from a source",
       exact: true,
     });
     const resume = recovery.getByRole("button", {
-      name: "Resume contextual draft",
+      name: "Resume draft",
       exact: true,
     });
     await resume.focus();
@@ -739,7 +738,9 @@ test("a11y.contextual-create target fields reference cancellation and retained r
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
       const origin = page
         .getByRole("region", { name: "Recovery navigation", exact: true })
-        .getByText(`${retainedSource.label} · Draft retained`, { exact: true });
+        .getByText(`${retainedSource.label} · Unfinished draft`, {
+          exact: true,
+        });
       await expect(origin).toBeVisible();
       expect(
         await origin.evaluate(
@@ -832,7 +833,7 @@ test("a11y.coordination all target fields source review and uncertain recovery s
         f,
       );
       const recover = recovery.getByRole("button", {
-        name: "Recover submission",
+        name: "Send again",
         exact: true,
       });
       for (const profile of [
@@ -909,7 +910,7 @@ test("a11y.coordination all target fields source review and uncertain recovery s
   await page.getByTestId(workbookInspectorCloseButtonTestId(f.view)).click();
   await openRecoveryItem(page, /^Coordination draft ·/);
   const retained = page.getByRole("region", {
-    name: "Retained Coordination authoring",
+    name: "Unfinished Coordination draft",
     exact: true,
   });
   await retained
@@ -972,7 +973,7 @@ test("a11y.coordination all target fields source review and uncertain recovery s
     .getByTestId(genericCreateSubmitTestId(f.target.viewSchemaId))
     .click();
   await expect(retained).toContainText(
-    "Coordination created, but views need refresh.",
+    "Coordination created. The views still need a refresh; Retry refresh creates nothing.",
   );
   const retryRefresh = retained.getByRole("button", {
     name: "Retry refresh",

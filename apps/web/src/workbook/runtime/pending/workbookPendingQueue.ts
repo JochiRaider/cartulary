@@ -960,8 +960,8 @@ export function deriveWorkbookSaveState(
       secondaryKind: "auth_paused",
       secondaryMessage:
         input.queuedCount + input.inFlightCount > 0
-          ? "Authentication is required before queued edits can replay."
-          : "Authentication is required before pending work can continue.",
+          ? "Sign in again to send the waiting edits."
+          : "Sign in again to continue the waiting work.",
       conflictAnchors,
     };
   }
@@ -987,7 +987,7 @@ export function deriveWorkbookSaveState(
       secondaryKind: "queued",
       secondaryMessage:
         input.queuedCount + input.inFlightCount > 0
-          ? "Queued edits are waiting to replay."
+          ? "Edits are waiting to be sent."
           : "Workbook edits are syncing.",
       conflictAnchors,
     };
@@ -1391,8 +1391,7 @@ class WorkbookPendingQueueState {
           ? null
           : cloneVisibleEdit(input.visibleEdit);
       this.overflow = {
-        message:
-          "Local pending queue is full. The current edit remains unsaved local work.",
+        message: "Too many edits are waiting. This edit is not saved yet.",
         refused_unit_id: unit.id,
         preserve_visible_edit_as_unsaved: true,
         visible_edit: visibleEdit,

@@ -187,7 +187,7 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
               disabled={!admitted || state.busy || !!state.attempt}
               onClick={() => void controller.refresh()}
             >
-              Refresh job status
+              Check status
             </Button>
             <Button
               tone="secondary"
@@ -201,7 +201,7 @@ function ReportingPanel({ controller }: { controller: ReportingController }) {
               data-job-cancel="true"
               onClick={() => void controller.cancel()}
             >
-              {state.cancellation ? "Recover cancellation" : "Cancel job"}
+              {state.cancellation ? "Retry cancellation" : "Cancel job"}
             </Button>
           </div>
           {state.paused && (

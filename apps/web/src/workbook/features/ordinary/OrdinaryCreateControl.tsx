@@ -52,7 +52,7 @@ export function OrdinaryCreateControl({
   if (!owner.canAuthor())
     return (
       <TextArea
-        aria-label={props.ariaLabel ?? `${props.field.label} retained draft`}
+        aria-label={props.ariaLabel ?? `${props.field.label}, unsaved draft`}
         // The retained draft stands in a grid cell or in an inspector row
         // and takes the box of either.
         box="content"

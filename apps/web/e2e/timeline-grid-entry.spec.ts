@@ -2217,7 +2217,7 @@ test("Timeline paste retains committed creates through lost response navigation 
     await openRecoveryItem(page, /^(Paste|Fill|Tag assignment) ·/);
     await page.setViewportSize({ width: 390, height: 360 });
     const retry = page.getByRole("button", {
-      name: "Retry paste",
+      name: "Send again",
       exact: true,
     });
     await tabTo(page, retry);
@@ -2409,7 +2409,7 @@ test("Timeline batch recovery honors newer scroll and pointer intent during held
       exact: true,
     });
     const retry = panel.getByRole("button", {
-      name: "Retry paste",
+      name: "Send again",
       exact: true,
     });
     await tabTo(page, retry);
@@ -2947,7 +2947,7 @@ test("Timeline clear retries exact lost receipts and recovers acknowledged reads
     expect(revisions).toBe(2);
     await openRecoveryItem(page, /^Clear contents ·/);
     const retry = page.getByRole("button", {
-      name: "Retry clear contents",
+      name: "Send again",
       exact: true,
     });
     await tabTo(page, retry);

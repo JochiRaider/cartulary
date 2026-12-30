@@ -43,6 +43,7 @@ export type EvidenceAttachmentSnapshot = Readonly<{
   busy: boolean;
   accepted: boolean;
   reviewText: string | null;
+  reviewRowVersion: number | null;
   needsReview: boolean;
   canResume: boolean;
   canFreshSlot: boolean;
@@ -116,8 +117,12 @@ export class WorkbookEvidenceAttachmentOwner {
             busy,
             accepted: !!stage.receipt,
             reviewText: entry.reviewCandidate
-              ? `${String(entry.reviewCandidate.cells["evidence.title"]?.value ?? "Evidence")} · version ${entry.reviewCandidate.row_version}`
+              ? String(
+                  entry.reviewCandidate.cells["evidence.title"]?.value ??
+                    "Evidence",
+                )
               : null,
+            reviewRowVersion: entry.reviewCandidate?.row_version ?? null,
             needsReview:
               entry.needsReview ||
               stage.phase === "rejected" ||
@@ -178,14 +183,14 @@ export class WorkbookEvidenceAttachmentOwner {
   }
   private message(entry: Entry) {
     if (entry.discarded && !entry.finalization.state.receipt)
-      return "Stopped. The dispatched attachment remains retained until its outcome is known.";
+      return "Stopped. An attachment already sent stays listed until its outcome is known.";
     if (entry.message) return entry.message;
     if (entry.finalization.state.receipt)
       return entry.refresh === "complete"
         ? "File attached. Custody unchanged."
-        : "File attached. Refresh pending.";
+        : "File attached. The view still needs a refresh.";
     if (entry.finalization.state.phase === "uncertain")
-      return "Attachment acknowledgement is uncertain. Recover the same attachment.";
+      return "The outcome of the attachment is unknown. Choose Resume to check it.";
     if (entry.finalization.state.phase === "submitting")
       return "Attaching file.";
     if (entry.finalization.state.phase === "rejected")
@@ -196,17 +201,17 @@ export class WorkbookEvidenceAttachmentOwner {
       case "slot_pending":
         return "Preparing upload.";
       case "slot_uncertain":
-        return "Upload preparation is uncertain. Recover the same request.";
+        return "The outcome of preparing the upload is unknown. Choose Resume to check it.";
       case "slot_rejected":
         return "Upload preparation was rejected.";
       case "transferring":
         return "Uploading file.";
       case "transfer_uncertain":
-        return "Upload acknowledgement is uncertain. Resume to verify the stored file.";
+        return "The outcome of the upload is unknown. Choose Resume to check the stored file.";
       case "fresh_required":
         return "This upload target cannot be used. Start a fresh upload.";
       default:
-        return "File retained for attachment.";
+        return "File kept, not attached yet.";
     }
   }
   cancelVerification(recordId: string) {
@@ -327,7 +332,7 @@ export class WorkbookEvidenceAttachmentOwner {
       existing &&
       (!existing.finalization.state.receipt || existing.refresh !== "complete")
     )
-      return "Resume or discard the retained attachment before choosing another file.";
+      return "Resume or discard the unfinished attachment before choosing another file.";
     if (existing) this.discard(row.record_id);
     const transport = this.transport;
     const upload = new EvidenceUploadSession(
@@ -455,7 +460,7 @@ export class WorkbookEvidenceAttachmentOwner {
         this.authorityPort.reportUncertain(origin);
     } catch {
       entry.message =
-        "Attachment is retained. Verify the original record before continuing.";
+        "The file is kept. Check the original record before continuing.";
     } finally {
       entry.preparing = false;
       entry.reserving = false;
@@ -500,7 +505,7 @@ export class WorkbookEvidenceAttachmentOwner {
           this.versions.get(entry.recordId) ?? 0,
         )
     ) {
-      entry.message = "The original Evidence record could not be verified.";
+      entry.message = "The original Evidence record could not be checked.";
       return null;
     }
     if (
@@ -547,7 +552,7 @@ export class WorkbookEvidenceAttachmentOwner {
       entry.message =
         "Check this original Evidence record, then use the reviewed source.";
     } catch {
-      entry.message = "The original Evidence record could not be verified.";
+      entry.message = "The original Evidence record could not be checked.";
     } finally {
       entry.preparing = false;
       entry.reserving = false;

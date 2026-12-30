@@ -67,16 +67,16 @@ export function TimelineBulkTagControl({
     : undefined;
   const localError = matches(feedback) ? feedback?.message : null;
   const operationMessage = entry?.receipt
-    ? "Assignment accepted. Batch results and any recovery are available in Recovery."
+    ? "Tag assignment finished. Its result is in Recovery."
     : entry?.phase === "waiting"
-      ? "Assignment waiting for earlier work. Its selected records are captured."
+      ? "Waiting for earlier changes. The tag goes to the records you selected."
       : entry?.phase === "uncertain"
-        ? "Assignment outcome is uncertain. Review the original action in Recovery."
+        ? "The outcome of the tag assignment is unknown. Open Recovery to check it."
         : entry?.phase === "rejected"
           ? (entry.failure?.message ??
             "Assignment rejected. Review the original action in Recovery.")
           : entry
-            ? "Assigning tag to the captured records."
+            ? "Assigning the tag to the selected records…"
             : null;
   const message = localError ?? blocked ?? operationMessage;
   const selectedCount = binding.selectedRecordIds.size;

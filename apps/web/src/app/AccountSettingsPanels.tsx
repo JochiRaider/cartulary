@@ -324,7 +324,7 @@ function AccountEditFeedback({
       operation.reason === "transaction"
         ? "This save request could not be used. Review your edit before starting another save."
         : operation.reason === "authorization"
-          ? "Saving is currently denied. Refresh this resource, then review your edit before trying again."
+          ? "Saving is currently denied. Refresh, then review your edit before trying again."
           : operation.reason === "preparation"
             ? "The save could not be prepared. Try again."
             : operation.reason === "not_applied"

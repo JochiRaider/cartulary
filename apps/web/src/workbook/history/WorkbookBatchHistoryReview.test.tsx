@@ -434,7 +434,7 @@ describe("Batch History review", () => {
     expect(conflicts).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Reverse change set" }));
     await screen.findByText(
-      "Earlier row changes must settle before reviewing this action.",
+      "Earlier changes to this row have to finish before you review this action.",
     );
     expect(
       screen.queryByRole("button", { name: "Confirm rollback" }),

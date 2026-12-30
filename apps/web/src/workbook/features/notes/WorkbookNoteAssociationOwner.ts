@@ -292,7 +292,7 @@ export class WorkbookNoteAssociationOwner {
       authority.actorId !== actorId ||
       (editing && !this.canReplay())
     )
-      throw new Error("Current edit access could not be verified.");
+      throw new Error("Your access to edit could not be checked.");
     return authority;
   }
   async read(
@@ -620,7 +620,7 @@ export class WorkbookNoteAssociationOwner {
       if (lifetime === this.lifetime)
         this.errors.set(
           noteAssociationListKey(noteId, entry.attempt.review.kind),
-          "Current authorization could not be verified. Retry recovery.",
+          "Your access could not be checked. Choose Send again to retry.",
         );
     } finally {
       if (lifetime === this.lifetime) {

@@ -180,7 +180,7 @@ export function WorkbookFindControl({
           <p id={`${id}-help`} style={{ margin: 0, fontSize: "0.85em" }}>
             {presentation.scopeHelp}
             {snapshot.stale
-              ? " Showing retained rows; refresh has not completed."
+              ? " Showing the rows loaded before; the refresh has not finished."
               : ""}
           </p>
         </section>

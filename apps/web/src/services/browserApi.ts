@@ -263,7 +263,7 @@ function contractFailure(
           response_status: responseStatus,
           schema_id: failure.schemaId,
         },
-        message: "The server returned an invalid public contract response.",
+        message: "The server's answer could not be read.",
         retryable: true,
         status: 502,
       },

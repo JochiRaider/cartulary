@@ -151,12 +151,11 @@ export function ContextualCreateForm({
         ))}
       </FieldGroup>
       {draft.target.viewSchemaId.includes("decisions") ? (
-        <p>An unset decision time uses the creation commit time.</p>
+        <p>Without a decision time, the time of saving is used.</p>
       ) : null}
       {snapshot.needsReview ? (
         <p role="status">
-          Context changed. Your values are retained. Review them before
-          creating.
+          Context changed. Your values are kept. Review them before creating.
         </p>
       ) : null}
       {snapshot.message ? <p role="status">{snapshot.message}</p> : null}
@@ -168,7 +167,7 @@ export function ContextualCreateForm({
             disabled={disabled || !owner.canSubmit()}
             onClick={() => void owner.review()}
           >
-            Review retained context
+            Review context
           </Button>
         ) : null}
         <Button

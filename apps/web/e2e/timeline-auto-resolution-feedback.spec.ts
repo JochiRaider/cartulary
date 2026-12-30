@@ -1143,10 +1143,10 @@ test("Timeline auto-resolution default-density mutation retry and retained recov
   await expect(notices).toHaveCount(3);
   await openRecoveryItem(page, /^Mention resolution ·/);
   const recovery = page.getByRole("region", {
-    name: "Retained mention operations",
+    name: "Mention changes",
   });
   await expect(recovery).toContainText(
-    "Mention action completed; refresh is still required.",
+    "Mention action completed. The view still needs a refresh.",
   );
   failRefresh = false;
   await recovery

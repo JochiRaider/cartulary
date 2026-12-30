@@ -75,7 +75,7 @@ export async function openReferencePacks(page: Page) {
     panel.getByTestId(referencePackListStatusTestId()),
   ).toHaveAttribute("data-catalog-state", "ready");
   await expect(
-    panel.getByText("Checking current access and reconciling reference packs."),
+    panel.getByText("Checking your access and the reference packs…"),
   ).toHaveCount(0);
   return panel;
 }

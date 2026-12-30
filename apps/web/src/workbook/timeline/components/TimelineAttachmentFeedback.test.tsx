@@ -52,6 +52,7 @@ const file = (
       ? "Evidence attached."
       : "Recover the original upload.",
   reviewText: null,
+  reviewRowVersion: null,
   busy: false,
   needsReview: false,
   evidenceAccepted: false,
@@ -185,7 +186,7 @@ describe("Timeline attachment feedback", () => {
     completed.open = true;
     expect(
       within(completed).queryByRole("button", {
-        name: "Discard retained file work",
+        name: "Discard this file",
       }),
     ).toBeNull();
     fireEvent.click(trigger());
@@ -198,7 +199,8 @@ describe("Timeline attachment feedback", () => {
     const entry = {
       ...file("review"),
       needsReview: true,
-      reviewText: "Reviewed version 2",
+      reviewText: "Original activity",
+      reviewRowVersion: 2,
       canFreshSlot: true,
       canNewId: true,
       refreshRequired: true,
@@ -208,14 +210,19 @@ describe("Timeline attachment feedback", () => {
       <TimelineAttachmentFeedback owner={f.owner} fallbackRef={createRef()} />,
     );
     fireEvent.click(trigger());
+    expect(
+      within(region())
+        .getByText("Original activity")
+        .getAttribute("data-reviewed-row-version"),
+    ).toBe("2");
     for (const [label, action] of [
       ["Review original source", f.actions.review],
       ["Use reviewed source", f.actions.confirmReview],
       ["Resume", f.actions.resume],
       ["Start fresh upload", f.actions.freshSlot],
-      ["Use new request", f.actions.newRequestId],
+      ["Send as a new request", f.actions.newRequestId],
       ["Refresh", f.actions.refresh],
-      ["Discard retained file work", f.actions.discard],
+      ["Discard this file", f.actions.discard],
     ] as const) {
       fireEvent.click(within(region()).getByRole("button", { name: label }));
       expect(action).toHaveBeenCalledExactlyOnceWith("original-source");
@@ -275,9 +282,7 @@ describe("Timeline attachment feedback", () => {
       </div>,
     );
     fireEvent.click(trigger());
-    within(region())
-      .getByRole("button", { name: "Discard retained file work" })
-      .focus();
+    within(region()).getByRole("button", { name: "Discard this file" }).focus();
     f.publish([]);
     expect(document.activeElement).toBe(fallback.current);
   });

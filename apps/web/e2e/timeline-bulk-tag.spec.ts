@@ -699,7 +699,7 @@ test("Timeline selected records survive autosave and explicit tagging waits for 
     await tagInput(page).press("Enter");
     await expect(
       page.getByRole("form", { name: "Timeline bulk record actions" }),
-    ).toContainText("waiting for earlier work");
+    ).toContainText("Waiting for earlier changes");
     expect(requests).toHaveLength(0);
     await checkbox(page, first.record_id).uncheck();
     await tagInput(page).fill("newer unsubmitted text");
@@ -768,7 +768,7 @@ test("Timeline selected records survive autosave and explicit tagging waits for 
     await tagInput(page).press("Enter");
     await expect(
       page.getByRole("form", { name: "Timeline bulk record actions" }),
-    ).toContainText("waiting for earlier work");
+    ).toContainText("Waiting for earlier changes");
     const version = (
       await queryViewRows(page, incident, timelineViewSchemaId)
     ).find((row) => row.record_id === first.record_id)?.row_version;
@@ -1176,7 +1176,7 @@ test("Timeline tag assignment replays the captured attempt and recovers accepted
     await tagInput(page).press("Enter");
     await expect(
       page.getByRole("form", { name: "Timeline bulk record actions" }),
-    ).toContainText("outcome is uncertain");
+    ).toContainText("The outcome of the tag assignment is unknown");
     const acceptedHistory = new Map(
       await Promise.all(
         [first, second].map(
@@ -1195,9 +1195,7 @@ test("Timeline tag assignment replays the captured attempt and recovers accepted
     await checkbox(page, second.record_id).uncheck();
     await tagInput(page).fill("newer raw tag remains");
     await openRecoveryItem(page, /^Tag assignment ·/);
-    await page
-      .getByRole("button", { name: "Retry tag assignment", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Send again", exact: true }).click();
     const refresh = page.getByRole("button", {
       name: "Retry refresh",
       exact: true,

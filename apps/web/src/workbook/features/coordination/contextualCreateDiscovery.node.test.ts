@@ -146,7 +146,7 @@ describe("contextual target reference discovery", () => {
         unavailable = true;
         await expect(
           reader.verify(draft, new AbortController().signal),
-        ).rejects.toThrow("capability changed");
+        ).rejects.toThrow("What you can create has changed");
         unavailable = false;
         checked++;
       }

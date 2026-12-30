@@ -126,13 +126,13 @@ test("Timeline invalid continuation restarts without a cursor and keeps stale se
     .getByRole("button", { name: "Next", exact: true })
     .click();
   await expect(
-    page.getByText(/This continuation is unavailable/u),
+    page.getByText(/The next targets could not be read/u),
   ).toBeVisible();
   expect(cursors.slice(beforeContinuation)).toEqual(["invalid-continuation"]);
   restartAttempted = true;
   failRestart = true;
   const restart = page.getByRole("button", {
-    name: "Restart target discovery",
+    name: "Start the target list again",
   });
   await restart.focus();
   try {
@@ -152,7 +152,7 @@ test("Timeline invalid continuation restarts without a cursor and keeps stale se
   await expect(restart).toBeFocused();
   await expect(select).toHaveValue("");
   await expect(
-    page.getByText("Restart target host awaits revalidation.", {
+    page.getByText("Restart target host has to be checked again.", {
       exact: false,
     }),
   ).toBeVisible();
@@ -343,7 +343,7 @@ async function runRetryFocus(page: Page, entityType: "host" | "identity") {
     });
     try {
       const restart = page.getByRole("button", {
-        name: "Restart target discovery",
+        name: "Start the target list again",
       });
       await restart.scrollIntoViewIfNeeded();
       const bounds = await restart.boundingBox();

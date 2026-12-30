@@ -170,7 +170,7 @@ function PreferenceRow({
       : slot.read === "failed"
         ? slot.resource
           ? "The value shown may be out of date. Refresh to read it again."
-          : "The stored value is unavailable. Refresh this resource."
+          : "The stored value is unavailable. Refresh to read it again."
         : slot.read === "loading" || slot.read === "idle"
           ? "Loading stored value…"
           : "";

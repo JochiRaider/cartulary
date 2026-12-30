@@ -1370,7 +1370,7 @@ test("Inspector uncertain recovery replays exact requests without consuming newe
     // and its recovery command names the field. Attention lists neither.
     await expect(
       page.getByRole("button", {
-        name: `Retry original change: ${requireViewContract(view).fieldMap[f.field]?.label}`,
+        name: `Send again: ${requireViewContract(view).fieldMap[f.field]?.label}`,
         exact: true,
       }),
     ).toBeVisible();
@@ -1382,7 +1382,7 @@ test("Inspector uncertain recovery replays exact requests without consuming newe
     await expect(attention).toHaveCount(0);
     await page.getByTestId(workbookInspectorCloseButtonTestId(view)).click();
     const retry = page.getByRole("button", {
-      name: "Retry original change",
+      name: "Send again",
       exact: true,
     });
     await retry.focus();
@@ -2356,7 +2356,7 @@ test("Reference selection reaches later real targets and retains staged choices 
   await next.focus();
   await next.press("Enter");
   await expect(popup.getByRole("alert")).toContainText(
-    "accepted page is retained",
+    "page loaded before is still shown",
   );
   await expect(next).toBeFocused();
   await expect(list.getByRole("checkbox")).toHaveCount(100);

@@ -712,7 +712,7 @@ export class WorkbookRecordHistoryOwner {
       ...(lookup ? { checking: lookup.snapshot } : {}),
       failure: {
         kind: "stale_target",
-        message: "Checking cancelled. No action was sent.",
+        message: "Checking canceled. Nothing was sent.",
       },
     });
   }

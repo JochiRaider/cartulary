@@ -420,7 +420,7 @@ export class IncidentImportController {
       type: "action",
       action: { kind: "checking", action, jobId },
     });
-    this.announce("Checking current job status.");
+    this.announce("Checking status.");
     this.actionTimer = setTimeout(() => {
       if (this.pendingAction !== intent) return;
       this.failAction(intent);

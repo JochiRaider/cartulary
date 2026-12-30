@@ -156,7 +156,7 @@ export function IncidentMembershipManagementPanel({
     state.access === "unavailable"
       ? "Current membership access could not be checked. Your draft is kept; check access to continue."
       : read.kind === "cursor_rejected"
-        ? "This membership continuation is no longer usable. Reload the first page."
+        ? "The next page can no longer be loaded. Reload the first page."
         : read.kind === "failed"
           ? read.reason === "access"
             ? "Current membership access could not be checked. Your draft is kept; check access to continue."
@@ -695,8 +695,8 @@ function MembershipOperationFeedback({
         <p role="status" style={text}>
           {op.stage === "authorization"
             ? "Checking administrator access…"
-            : "Saving the reviewed membership action…"}{" "}
-          Closing this panel cannot cancel a server operation.
+            : "Saving the membership change…"}{" "}
+          Closing this panel does not cancel it.
         </p>
       ) : null}
       {op.kind === "confirmed" ? (

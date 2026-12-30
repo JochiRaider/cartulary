@@ -308,10 +308,10 @@ export function IncidentMetadataPanel({
                     )}
                     <p id={hintId} style={muted}>
                       {field === "description"
-                        ? "Multiline text, up to 16,384 characters after normalization. Empty clears the description."
+                        ? "Multiline text, up to 16,384 characters. Empty clears the description."
                         : field === "tlp"
-                          ? "Select a canonical TLP value. Unset clears TLP."
-                          : "Text, up to 128 characters after normalization. Empty clears this field."}
+                          ? "Select a TLP value. Unset clears TLP."
+                          : "Text, up to 128 characters. Empty clears this field."}
                     </p>
                     {error ? (
                       <p

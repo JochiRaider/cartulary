@@ -108,7 +108,7 @@ export function WorkbookIncidentAccessNotice({
           role="status"
         >
           {episode.active
-            ? "Confirming access. Protected content is hidden and unsaved work is kept."
+            ? "Checking access. Protected content is hidden and unsaved work is kept."
             : ""}
         </span>
         <span
@@ -119,7 +119,7 @@ export function WorkbookIncidentAccessNotice({
           role="alert"
         >
           {announceFailure
-            ? "Access could not be confirmed. Checking continues automatically, and Retry is available."
+            ? "Access could not be checked. Checking continues automatically, and Retry is available."
             : ""}
         </span>
       </div>
@@ -134,7 +134,7 @@ export function WorkbookIncidentAccessNotice({
           <p style={bodyStyle}>
             {episode.checking
               ? "Checking access again…"
-              : "Access could not be confirmed. Protected content stays hidden and unsaved work is kept. Checking continues automatically."}
+              : "Access could not be checked. Protected content stays hidden and unsaved work is kept. Checking continues automatically."}
           </p>
           <Button
             pending={episode.checking}

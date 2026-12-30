@@ -197,7 +197,7 @@ export class IndicatorLifecyclePaging<T> {
         failure: {
           kind: malformed ? "invalid_contract" : "retryable",
           message: malformed
-            ? "The continuation could not be verified. Restart the collection; the displayed results are incomplete."
+            ? "The next page could not be read. Start the list again; the results shown are incomplete."
             : "The read did not finish. Retry to load current results.",
         },
         restartRequired: malformed,

@@ -120,7 +120,7 @@ export async function exerciseEntityMerge(
   await expect(
     page.getByTestId(entityMergeControlTestId("message")),
   ).toContainText(
-    `Merged ${options.loserLabel} (${options.loserRecordId}) into ${options.survivorLabel} (${options.survivorRecordId})`,
+    `Merged ${options.loserLabel} into ${options.survivorLabel}.`,
   );
   await expect(
     page.getByTestId(timelinePreviewRowTestId(options.dependentRecordId)),

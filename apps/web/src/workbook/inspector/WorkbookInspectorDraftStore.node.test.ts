@@ -218,7 +218,9 @@ it("validates scalar values and explicit clearing without mutating rough authori
       "add",
       identity.viewSchemaId,
     ).error,
-  ).toBe("Enter a valid RFC3339 timestamp.");
+  ).toBe(
+    "Enter a timestamp with a time zone, for example 2026-09-12T14:30:00Z.",
+  );
 });
 
 it("preserves exact direct reference input and rejects implicit clearing", () => {
@@ -238,7 +240,7 @@ it("preserves exact direct reference input and rejects implicit clearing", () =>
             contract.viewSchemaId,
           ),
           `${field.fieldKey} ${JSON.stringify(raw)}`,
-        ).toEqual({ error: "Enter or select an exact reference identifier." });
+        ).toEqual({ error: "Enter or select a reference." });
       expect(
         prepareWorkbookInspectorChange(field, id, "add", contract.viewSchemaId)
           .change,

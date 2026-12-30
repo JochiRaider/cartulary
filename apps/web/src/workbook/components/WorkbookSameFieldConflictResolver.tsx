@@ -673,9 +673,8 @@ export function WorkbookSameFieldConflictResolver({
       ) : null}
       {conflict.compoundOperationId ? (
         <p role="status">
-          This field belongs to a complete action. Keep saved to clear the
-          conflict without a revision, then review and submit the retained
-          action together.
+          This field is part of a larger change. Choose Keep saved to clear the
+          conflict, then review and save the whole change.
         </p>
       ) : null}
       <div style={buttonRowStyle}>

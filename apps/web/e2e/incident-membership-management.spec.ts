@@ -307,9 +307,7 @@ test("membership management retains pending work on close and requires deliberat
     .getByRole("button", { name: "Close incident controls", exact: true })
     .click();
   await openMembershipManagement(page);
-  await expect(
-    panel.getByText(/Saving the reviewed membership action/u),
-  ).toBeVisible();
+  await expect(panel.getByText(/Saving the membership change/u)).toBeVisible();
   await page
     .getByRole("button", { name: "Close incident controls", exact: true })
     .click();

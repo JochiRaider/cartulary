@@ -215,8 +215,7 @@ export function createTimelineMutationDriver(
         outcome.kind === "accepted" && callback.superseded
           ? {
               kind: "superseded",
-              message:
-                "A newer admitted value replaced this edit before dispatch.",
+              message: "A newer edit replaced this one before it was sent.",
             }
           : outcome,
       );
@@ -422,7 +421,7 @@ export function createTimelineMutationDriver(
       setMutationError(
         error instanceof Error
           ? error.message
-          : "A secure request identifier could not be created.",
+          : "A secure request could not be created. Nothing was sent.",
       );
       publishPendingQueueState();
       return false;
@@ -588,7 +587,7 @@ export function createTimelineMutationDriver(
           message:
             error instanceof Error
               ? error.message
-              : "A secure request identifier could not be created.",
+              : "A secure request could not be created. Nothing was sent.",
         },
       };
     }
@@ -597,7 +596,7 @@ export function createTimelineMutationDriver(
         kind: "rejected",
         failure: {
           kind: "validation",
-          message: "The original conflict mutation is unavailable.",
+          message: "The change behind this conflict is no longer available.",
         },
       };
     }
@@ -806,9 +805,7 @@ export function createTimelineMutationDriver(
         rowKey: unit.rowKey,
       });
       mutationRuntime.retainSurfaceRefreshDebt("cartulary.view.timeline.v2");
-      setRefreshError(
-        "The edit was accepted. Timeline presentation needs a refresh.",
-      );
+      setRefreshError("The edit is saved. The Timeline still needs a refresh.");
     }
     recordWorkbookTiming("pending_result_apply_end", {
       clientTxnId: unit.clientTxnId,
@@ -918,7 +915,7 @@ export function createTimelineMutationDriver(
     if (unit.kind === "create" && !pending.model.wasDispatched(unit.id)) {
       if (meta.capturePredecessor) {
         const message =
-          "The original creation was not accepted. Discard this queued attempt to recover its retained authoring.";
+          "The row was not created. Discard this queued edit to get your draft back.";
         pending.model.haltBeforeDispatch(unit.id, message);
         settleCompletionCallbacks(unit.id, { kind: "stale_target", message });
         publishPendingQueueState();
@@ -952,7 +949,7 @@ export function createTimelineMutationDriver(
         );
       if (stale) {
         const message =
-          "Review the changed saved value before submitting this retained draft. Discard the queued attempt to edit it locally.";
+          "Review the changed saved value before saving this draft. To edit the draft, discard the queued edit.";
         pending.model.haltBeforeDispatch(unit.id, message);
         settleCompletionCallbacks(unit.id, { kind: "stale_target", message });
         return null;
@@ -1071,7 +1068,7 @@ export function createTimelineMutationDriver(
       )
         return;
       setRefreshError(
-        "Current Timeline records could not be verified. Queued edits are retained.",
+        "Current Timeline records could not be checked. Queued edits are kept.",
       );
       // A failed read is not an authorization denial; the reader reports
       // denials itself (REQ-03-100). Replay checks again on its schedule.

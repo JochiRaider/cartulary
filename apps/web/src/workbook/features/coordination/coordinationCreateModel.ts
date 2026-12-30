@@ -199,7 +199,7 @@ export function prepareCoordination(
     draft.target.createInputs[0]?.inputKey !== coordinationSourceInput
   )
     errors[coordinationSourceInput] =
-      "Creation capability changed. Review the retained draft.";
+      "What you can create has changed. Review your draft.";
   for (const field of draft.target.fields.filter(
     (f) =>
       f.directScalarContractId === "timestamp_instant_v1" &&
@@ -208,14 +208,14 @@ export function prepareCoordination(
     const value = request[field.fieldKey];
     if (value === null && field.clearable) continue;
     if (!validCoordinationTimestamp(value))
-      errors[field.fieldKey] = "Enter an RFC 3339 timestamp with a timezone.";
+      errors[field.fieldKey] =
+        "Enter a timestamp with a time zone, for example 2026-09-12T14:30:00Z.";
   }
   const decoded = Object.keys(errors).length
     ? null
     : decodeCreateViewRowRequest(draft.target, request);
   if (!decoded && !Object.keys(errors).length)
-    errors[coordinationSourceInput] =
-      "The create contract could not validate these values.";
+    errors[coordinationSourceInput] = "These values cannot be saved.";
   return {
     errors,
     request: decoded

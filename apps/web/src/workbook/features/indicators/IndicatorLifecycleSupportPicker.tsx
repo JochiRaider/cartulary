@@ -246,7 +246,7 @@ export function LifecyclePagingFeedback<T>({
             <p role="status">
               {state.failure.message}
               {state.items.length
-                ? " Previously loaded results remain visible and may be incomplete or stale."
+                ? " The results loaded before are still shown. They may be incomplete or out of date."
                 : ""}
             </p>
           )}

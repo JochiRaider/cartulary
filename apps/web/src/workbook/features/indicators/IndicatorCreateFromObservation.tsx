@@ -125,7 +125,7 @@ function CanonicalWorkflow({
             {linkPending
               ? "Linking observation…"
               : linkUnknown
-                ? "Link outcome unknown. Recover the observation operation separately."
+                ? "The outcome of the link is unknown. Choose Send again on the observation to check it."
                 : linked
                   ? "Observation linked to this Indicator."
                   : elsewhere
@@ -164,8 +164,8 @@ function CanonicalWorkflow({
           ) : null}
           {!linked && !linkPending && !linkUnknown ? (
             <p style={observationText}>
-              The canonical operation is complete. Review or retry observation
-              resolution; canonical creation will not run again.
+              The Indicator is created. Link the observation, or retry linking
+              it; the Indicator is not created again.
             </p>
           ) : null}
         </>

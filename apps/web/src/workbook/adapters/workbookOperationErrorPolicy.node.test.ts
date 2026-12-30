@@ -182,7 +182,7 @@ describe("Workbook operation error policy", () => {
       classify(contractFailure("queryWorkbookView", 500), "queryWorkbookView"),
     ).toMatchObject({
       kind: "invalid_contract",
-      message: "The server returned an invalid public contract response.",
+      message: "The server's answer could not be read.",
       presentation: { family: "initial_load_failure" },
     });
     const malformed = classify(
@@ -191,7 +191,7 @@ describe("Workbook operation error policy", () => {
     );
     expect(malformed).toMatchObject({
       kind: "invalid_contract",
-      message: "The server returned an invalid public contract response.",
+      message: "The server's answer could not be read.",
     });
     expect(malformed).not.toHaveProperty("publicCode");
     expect(

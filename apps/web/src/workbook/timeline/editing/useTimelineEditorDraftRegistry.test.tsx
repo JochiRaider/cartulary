@@ -179,7 +179,7 @@ describe("Timeline editor draft registry", () => {
     enqueue.mockReturnValueOnce(false);
     expect(save("refused tokens")).toEqual({
       kind: "rejected_mutation",
-      message: "The pending edit queue rejected this mutation.",
+      message: "This edit could not be queued. It is not saved yet.",
     });
     expect(enqueue).toHaveBeenCalledTimes(4);
     expect(registry.draftValue(grid)).toBe("refused tokens");
@@ -506,7 +506,7 @@ describe("Timeline editor draft registry", () => {
     enqueue.mockReturnValueOnce(false);
     expect(save("refused scalar")).toEqual({
       kind: "rejected_mutation",
-      message: "The pending edit queue rejected this mutation.",
+      message: "This edit could not be queued. It is not saved yet.",
     });
     expect(enqueue).toHaveBeenCalledTimes(4);
     expect(registry.draftValue(grid)).toBe("refused scalar");

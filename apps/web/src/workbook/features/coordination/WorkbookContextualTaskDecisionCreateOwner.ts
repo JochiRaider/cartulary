@@ -249,7 +249,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
     if (!this.canSubmit() || !this.authority) return false;
     if (this.draft || this.busy) {
       this.message =
-        "Your contextual draft is retained. Resume it, or explicitly discard it before starting another.";
+        "Your draft is kept. Resume it, or discard it before starting another.";
       this.publish();
       return false;
     }
@@ -535,7 +535,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
         if (sourceReadStarted)
           this.invalidateSourceLabels(draft.source.recordId);
         this.message =
-          "Context could not be verified. Your values are retained; retry review.";
+          "Context could not be checked. Your values are kept; retry the review.";
         this.reviewRevision++;
         this.publish();
       }
@@ -595,7 +595,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
       );
       if (ready.kind !== "settled")
         throw new Error(
-          "Resolve earlier source saves before creating. Your draft is retained.",
+          "Finish earlier changes to the source before creating. Your draft is kept.",
         );
       this.versions.set(
         draft.source.recordId,
@@ -639,7 +639,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
       ) {
         this.reviewRevision++;
         throw new Error(
-          "The source changed during preparation. Your values are retained; review again.",
+          "The source changed while the record was prepared. Your values are kept; review again.",
         );
       }
       const attempt = this.transport.capture(
@@ -667,7 +667,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
         this.message =
           error instanceof Error
             ? error.message
-            : "Creation could not be prepared. Your draft is retained.";
+            : "The record could not be prepared. Your draft is kept.";
     } finally {
       if (lifetime === this.lifetime) {
         this.preparing = false;
@@ -756,7 +756,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
         message:
           outcome.kind === "rejected"
             ? outcome.failure.message
-            : "Creation outcome is unconfirmed. Recover this operation before starting another.",
+            : "The outcome of the creation is unknown. Choose Send again before starting another.",
       });
     }
     if (
@@ -798,7 +798,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
         phase: "uncertain",
         transportPending: false,
         message:
-          "Creation outcome is unconfirmed. Recover the original operation.",
+          "The outcome of the creation is unknown. Choose Send again to check it.",
       });
     }
   }
@@ -854,7 +854,8 @@ export class WorkbookContextualTaskDecisionCreateOwner {
     } catch {
       if (lifetime === this.lifetime)
         this.replace(id, {
-          message: "Current authority could not be verified. Retry recovery.",
+          message:
+            "Your access could not be checked. Choose Send again to retry.",
         });
     } finally {
       if (lifetime === this.lifetime) {
@@ -960,7 +961,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
         this.replace(id, {
           refresh: "required",
           message:
-            "Created, but views need refresh. Retry refresh sends reads only.",
+            "Created. The views still need a refresh; Retry refresh creates nothing.",
         });
     } finally {
       if (lifetime === this.lifetime) {

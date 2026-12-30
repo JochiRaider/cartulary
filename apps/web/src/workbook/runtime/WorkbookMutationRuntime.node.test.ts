@@ -187,7 +187,7 @@ describe("WorkbookMutationRuntime", () => {
     ).toEqual({
       kind: "rejected_mutation",
       message:
-        "This edit remains local because a secure transaction ID could not be created.",
+        "A secure request could not be created. This edit is not saved yet.",
     });
     expect(runtime.pendingQueue().model.snapshot().units).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -414,7 +414,7 @@ describe("WorkbookMutationRuntime", () => {
     if (started.kind !== "admitted") throw new Error("resolution was rejected");
     await expect(started.completion).resolves.toMatchObject({
       kind: "refreshed",
-      message: expect.stringContaining("draft was preserved"),
+      message: expect.stringContaining("draft is kept"),
     });
 
     const refreshed = runtime.getSnapshot().conflicts[0];

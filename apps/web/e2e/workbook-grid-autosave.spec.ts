@@ -440,7 +440,7 @@ test("Committed grid invalid timestamps survive detachment and clear only with e
     .click();
   expect(bodies).toHaveLength(1);
   await expect(
-    page.getByText("Clear on commit", { exact: true }),
+    page.getByText("Clear when saved", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Commit", exact: true }).click();
   await expect(clear).toHaveCount(0);
@@ -801,7 +801,7 @@ test("Committed grid accepted rows survive failed stale and missing refresh with
         await page.getByText("Unsaved cells (1)", { exact: true }).click();
         await expect(
           page.getByRole("textbox", {
-            name: "Retained Activity Synopsis",
+            name: "Activity Synopsis, unsaved draft",
             exact: true,
           }),
         ).toHaveValue("  newer local text  ");
@@ -874,7 +874,7 @@ test("Committed grid closure retains copyable original-cell drafts and reopening
     await expect(input).toHaveCount(0);
     await page.getByText("Unsaved cells (1)", { exact: true }).click();
     const retained = page.getByRole("textbox", {
-      name: `Retained ${requireViewContract(view).fieldMap[f.field]?.label}`,
+      name: `${requireViewContract(view).fieldMap[f.field]?.label}, unsaved draft`,
       exact: true,
     });
     await expect(retained).toHaveValue("  private unfinished text  ");
@@ -1019,7 +1019,7 @@ test("Committed grid role loss retains readable text and incident revocation ret
   await expect(input).toHaveCount(0);
   await page.getByText("Unsaved cells (1)", { exact: true }).click();
   const retained = page.getByRole("textbox", {
-    name: "Retained Title",
+    name: "Title, unsaved draft",
     exact: true,
   });
   await expect(retained).toHaveValue("  authoring before role loss  ");
@@ -1747,7 +1747,10 @@ test("Committed grid drafts stay on their original target through saved views hi
     await expect(input).toHaveCount(0);
     await page.getByText("Unsaved cells (1)", { exact: true }).click();
     await expect(
-      page.getByRole("textbox", { name: "Retained Requested", exact: true }),
+      page.getByRole("textbox", {
+        name: "Requested, unsaved draft",
+        exact: true,
+      }),
     ).toHaveValue("  unfinished original timestamp  ");
     expect(writes).toBe(0);
     await selectSavedView(page, f.view, originalView.saved_view_id);
@@ -1779,7 +1782,10 @@ test("Committed grid drafts stay on their original target through saved views hi
   const summary = page.getByText("Unsaved cells (1)", { exact: true });
   await summary.click();
   await expect(
-    page.getByRole("textbox", { name: "Retained Requested", exact: true }),
+    page.getByRole("textbox", {
+      name: "Requested, unsaved draft",
+      exact: true,
+    }),
   ).toHaveValue("  unfinished original timestamp  ");
   await page
     .getByRole("button", { name: "Discard Requested draft", exact: true })
@@ -1823,7 +1829,7 @@ test("Generic unsaved cells keep keyboard and external focus at a narrow viewpor
   await summary.press("Enter");
   await page.keyboard.press("Tab");
   const retained = page.getByRole("textbox", {
-    name: "Retained Requested",
+    name: "Requested, unsaved draft",
     exact: true,
   });
   await expect(retained).toBeFocused();
@@ -2272,7 +2278,7 @@ test("Existing reference closure role changes and access loss separate readable 
   await expect(input).toHaveCount(0);
   await page.getByText("Unsaved cells (1)", { exact: true }).click();
   const retained = page.getByRole("textbox", {
-    name: "Retained Source Party",
+    name: "Source Party, unsaved draft",
     exact: true,
   });
   await expect(retained).toHaveValue(party.record_id);

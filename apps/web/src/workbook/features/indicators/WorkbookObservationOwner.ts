@@ -416,7 +416,7 @@ export class WorkbookObservationOwner implements ObservationOwnerPort {
         failure: {
           kind: "stale_target",
           message: replay
-            ? "Recovery was not sent. The original outcome remains unknown."
+            ? "The request was not sent again. The earlier outcome is still unknown."
             : "The source, observation, target or access changed. Review and reselect before trying again. No observation change was sent.",
         },
       });

@@ -135,7 +135,7 @@ export function importFailureMessage(
         ? stillUnknownText()
         : temporaryUnavailabilityText();
   if (failure.status === 401)
-    return "Your session needs to be confirmed. Sign in again if requested.";
+    return "Your session has to be checked. Sign in again if asked.";
   if (failure.status === 403)
     return "This action is not currently authorized. Refresh access before continuing.";
   // Branches compare only declared import operation codes. A Network Flow
@@ -145,13 +145,13 @@ export function importFailureMessage(
   // Import apply and region creation declare 409 incident_closed; Network
   // Flow route failures share this presentation.
   if (code === "incident_closed")
-    return "Closed, read-only. Your local mapping is retained; no source changes can be submitted.";
+    return "Closed, read-only. Your mapping is kept; no changes can be saved.";
   if (failure.kind === "authority")
     return "Import access changed. Refresh access before continuing.";
   if (failure.kind === "contract")
-    return "The server response could not be validated. Refresh the known resource or retry the exact unresolved request.";
+    return "The server's answer could not be read. Refresh, or send the same request again.";
   if (failure.kind === "transport")
-    return "The response could not be confirmed. Server work may continue; use the recovery action below.";
+    return "The outcome is unknown. The server may still be working; use the command below to check it.";
   const reasons = {
     duplicate_target_field: "Each target field can be mapped only once.",
     overlapping_units:
@@ -161,15 +161,15 @@ export function importFailureMessage(
     unit_not_ready:
       "A selected unit is not ready. Review its mapping and diagnostics.",
     session_applying:
-      "This session is already applying. Refresh its known job and outcomes.",
+      "This import is already being applied. Refresh to see its progress and outcomes.",
     session_terminal:
       "This session has finished. Review its outcomes or start a new import.",
     unit_terminal: "This unit has finished and cannot be changed.",
     already_terminal:
       "The job finished before cancellation. Refresh to review its outcome.",
     already_cancel_requested:
-      "Cancellation has already been requested. Refresh to observe the outcome.",
-    not_cancelable: "The current job phase does not accept cancellation.",
+      "Cancellation has already been requested. Refresh to see the outcome.",
+    not_cancelable: "The import cannot be canceled at this stage.",
     source_changed:
       "The source or approved mapping changed. Refresh the session before continuing.",
     field_not_import_writable:
@@ -184,9 +184,9 @@ export function importFailureMessage(
   if (failure.reason !== null && Object.hasOwn(reasons, failure.reason))
     return reasons[failure.reason as keyof typeof reasons];
   if (failure.status === 404)
-    return "This resource is unavailable or no longer visible. Committed work is not necessarily removed.";
+    return "This import is unavailable or no longer visible. Work already applied may still be there.";
   if (code === "client_txn_conflict")
-    return "This request identity conflicts with a previous request. Refresh before starting a new action.";
+    return "This request conflicts with an earlier one. Refresh before starting a new action.";
   if (code === "import_source_rejected")
     return "The source exceeds the permitted import or archive limits.";
   if (code === "import_source_unsupported")

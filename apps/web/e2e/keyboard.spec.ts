@@ -2388,7 +2388,7 @@ async function verifyEntityPasteRecovery(
     await page.getByRole("tab", { name: "Timeline", exact: true }).click();
     await openRecoveryItem(page, /^(Paste|Fill|Tag assignment) ·/);
     const retry = page.getByRole("button", {
-      name: "Retry paste",
+      name: "Send again",
       exact: true,
     });
     await retry.focus();

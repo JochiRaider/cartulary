@@ -602,8 +602,7 @@ export function EntityWorkbookSurface({
       )
         return {
           kind: "stale_target",
-          message:
-            "Review the changed saved value before committing this draft.",
+          message: "Review the changed saved value before saving this draft.",
         };
       const change = workbookGridEditChange(field, draftValue);
       if (change === null) {

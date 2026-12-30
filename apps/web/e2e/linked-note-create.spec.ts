@@ -119,7 +119,7 @@ test("Incident revocation conceals retained Note authoring and late atomic accep
   await expect(page.getByTestId(authTestId("shell"))).toHaveCount(0);
   await expect(page.getByTestId(incidentLandingTestId("shell"))).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Retained Note authoring", exact: true }),
+    page.getByRole("region", { name: "Unfinished Note draft", exact: true }),
   ).toHaveCount(0);
   await expect(page).not.toHaveURL(/incident_id=/u);
 });
@@ -343,14 +343,14 @@ test("Note response loss after commit replays exact bytes after navigation and a
   await showWorkbookSurface(page, evidenceViewSchemaId);
   await openRecoveryItem(page, /^Note creation ·/);
   const recovery = page.getByRole("region", {
-    name: "Retained Note authoring",
+    name: "Unfinished Note draft",
     exact: true,
   });
   await recovery
-    .getByRole("button", { name: "Recover submission", exact: true })
+    .getByRole("button", { name: "Send again", exact: true })
     .click();
   await expect(
-    recovery.getByText(/Note created, but views need refresh/),
+    recovery.getByText(/Note created\. The views still need a refresh/),
   ).toBeVisible();
   expect(requests).toHaveLength(2);
   expect(requests[1]).toBe(requests[0]);

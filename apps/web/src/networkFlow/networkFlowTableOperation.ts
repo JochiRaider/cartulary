@@ -93,7 +93,7 @@ export function normalizeTableDisplayName(value: string): TableNameResult {
     return {
       ok: false,
       reason: "display_name_too_long",
-      message: "Use at most 64 Unicode characters after normalization.",
+      message: "Use at most 64 characters.",
     };
   return { ok: true, name: trimmed, scalarCount };
 }

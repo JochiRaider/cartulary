@@ -301,7 +301,7 @@ export function classifyWorkbookOperationFailure<
   if (error.code === "invalid_public_contract_response")
     return {
       kind: "invalid_contract",
-      message: "The server returned an invalid public contract response.",
+      message: "The server's answer could not be read.",
       presentation: presentation(),
     };
   const classified = classifyDecodedError(error, operationID);

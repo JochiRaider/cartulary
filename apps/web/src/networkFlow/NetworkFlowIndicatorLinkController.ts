@@ -209,9 +209,7 @@ export class NetworkFlowIndicatorLinkController {
       };
     this.limitRequest?.abort();
     this.limitRequest = null;
-    this.stopDispatch(
-      "Authority changed. Review current access before continuing.",
-    );
+    this.stopDispatch("Your access changed. Review it before continuing.");
     this.clearStatus();
     if (!next.sessionResolved || next.actorId === null) {
       this.update({ hidden: true, writable: false });
@@ -245,7 +243,7 @@ export class NetworkFlowIndicatorLinkController {
     if (previous !== null)
       this.invalidateDraft(
         canLinkIndicator(next)
-          ? "Authority changed. Select the endpoint again and confirm its exact value."
+          ? "Your access changed. Select the endpoint again and confirm its exact value."
           : "Linking is unavailable with the current role or incident state. The draft is available to copy.",
         "denied",
       );

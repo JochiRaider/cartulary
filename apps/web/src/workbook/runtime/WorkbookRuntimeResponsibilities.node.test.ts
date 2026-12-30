@@ -95,7 +95,7 @@ describe("Workbook runtime responsibilities", () => {
     });
     expect(
       projectWorkbookStatusForSurface(session, sheetRef).secondary?.message,
-    ).toBe("Authentication is required before pending work can continue.");
+    ).toBe("Sign in again to continue the waiting work.");
     // An incident access check outranks every other row, and the authority
     // hold alone is not an authentication pause; only a failed check offers
     // the notice.
@@ -110,7 +110,7 @@ describe("Workbook runtime responsibilities", () => {
       projectWorkbookStatusForSurface(checking, sheetRef).secondary,
     ).toMatchObject({
       kind: "incident_authorization_uncertain",
-      message: "Confirming incident access. Unsaved work is kept.",
+      message: "Checking incident access. Unsaved work is kept.",
       action: null,
     });
     expect(
@@ -138,7 +138,7 @@ describe("Workbook runtime responsibilities", () => {
     ).toMatchObject({
       kind: "incident_authorization_uncertain",
       message:
-        "Incident access could not be confirmed. Checking continues; unsaved work is kept.",
+        "Incident access could not be checked. Checking continues; unsaved work is kept.",
       action: { kind: "incident_access" },
     });
 

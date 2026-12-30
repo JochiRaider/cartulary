@@ -595,7 +595,7 @@ export class WorkbookExplicitPatchOwner {
     } catch {
       this.reject(
         id,
-        "The record, access, or saved values could not be confirmed. Review current values; your draft is retained.",
+        "The record, your access or the saved values could not be checked. Review the current values; your draft is kept.",
       );
       return this.entries.get(id) ?? null;
     } finally {
@@ -740,7 +740,7 @@ export class WorkbookExplicitPatchOwner {
         failure: {
           kind: "stale_target",
           message:
-            "Refresh current authority before replaying. The original request is retained.",
+            "Your access has to be checked before the request is sent again. The request is kept.",
         },
       });
       return;
@@ -793,7 +793,7 @@ export class WorkbookExplicitPatchOwner {
           failure: {
             kind: "stale_target",
             message:
-              "The field conflict was resolved. Review saved values before submitting any retained draft.",
+              "The field conflict was resolved. Review the saved values before saving your draft.",
           },
         });
       }

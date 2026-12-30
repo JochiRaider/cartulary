@@ -89,9 +89,9 @@ export function workbookBatchOutcome(
           ? "waiting"
           : "applying";
   const summary = {
-    waiting: "Awaiting earlier work",
+    waiting: "Waiting for earlier changes",
     applying: "Applying changes",
-    uncertain: "Outcome uncertain",
+    uncertain: "Outcome unknown",
     rejected: "Action rejected",
     saved: "Saved changes",
     saved_with_conflicts: "Saved changes; conflicts need review",
@@ -106,7 +106,7 @@ export function workbookBatchOutcome(
     receipt !== null && refresh === "none" && unresolvedConflictCount === 0;
   const detail =
     kind === "uncertain"
-      ? "The result is unknown. Retry checks the original action without duplicating accepted work."
+      ? "The outcome is unknown. Send again checks the original action; nothing is applied twice."
       : kind === "rejected"
         ? (entry.failure?.message ??
           "The batch was rejected. Review the original range.")

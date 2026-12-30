@@ -32,7 +32,7 @@ export function CoordinationCreateRecovery({
   const actions = owner.captureDraftActions(state.attachment);
   return (
     <WorkbookRecoveryDetail source="coordination" item={selected}>
-      <section aria-label="Retained Coordination authoring">
+      <section aria-label="Unfinished Coordination draft">
         {state.draft && state.attachment === attachment ? (
           <CoordinationCreateForm
             owner={owner}
@@ -41,7 +41,7 @@ export function CoordinationCreateRecovery({
           />
         ) : state.draft ? (
           <>
-            <p>Your {state.draft.target.title} draft is retained.</p>
+            <p>Your {state.draft.target.title} draft is kept.</p>
             <div
               style={{
                 display: "flex",
@@ -89,7 +89,7 @@ export function CoordinationCreateRecovery({
                   }
                   onClick={() => void owner.replay(entry.attempt.clientTxnId)}
                 >
-                  Recover submission
+                  Send again
                 </Button>
               ) : null}
               {entry.receipt ? (
@@ -110,7 +110,7 @@ export function CoordinationCreateRecovery({
               <details>
                 <DisclosureSummary>Submission details</DisclosureSummary>
                 <p style={{ overflowWrap: "anywhere" }}>
-                  Transaction: {entry.attempt.clientTxnId}
+                  Request ID: {entry.attempt.clientTxnId}
                 </p>
                 {entry.receipt ? (
                   <p style={{ overflowWrap: "anywhere" }}>

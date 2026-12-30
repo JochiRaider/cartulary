@@ -429,7 +429,7 @@ describe("retained Evidence file recovery", () => {
     );
     expect(verified.getSnapshot()[0]?.feedbackKind).toBe("needs_attention");
     const oldWork = verified.getSnapshot()[0]?.workId;
-    expect(verified.begin(source, [present.file])).toContain("retained file");
+    expect(verified.begin(source, [present.file])).toContain("unfinished file");
     await verified.refresh(sourceId);
     expect(verified.getSnapshot()[0]?.feedbackKind).toBe("completed");
     expect(verifiedLinks.send).not.toHaveBeenCalled();

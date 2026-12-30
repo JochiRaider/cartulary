@@ -502,7 +502,7 @@ describe("open deck states", () => {
           operationRejection({ code: "session_required", status: 401 }),
         ),
     });
-    await screen.findByText("Confirming access.");
+    await screen.findByText("Checking access.");
     expect(context.onAuthorizationDenied).toHaveBeenCalledOnce();
     expect(screen.queryByTestId(testId("header"))).toBeNull();
     expect(screen.queryByTestId(testId("slide-list"))).toBeNull();
@@ -534,7 +534,7 @@ describe("open deck states", () => {
       reasonCode: "authorization_lost",
       resourceId: "*",
     });
-    expect(screen.getByText("Confirming access.")).toBeTruthy();
+    expect(screen.getByText("Checking access.")).toBeTruthy();
     expect(context.onAuthorizationDenied).toHaveBeenCalledOnce();
     context.renderAgain(true);
     await screen.findByTestId(testId("header"));

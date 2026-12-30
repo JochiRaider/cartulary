@@ -663,7 +663,7 @@ test("Timeline Find remains responsive across the full retained window append ev
   await expect(status(page)).toContainText("300 matching cells");
   await expect(
     page.getByRole("region", { name: "Find in loaded rows" }),
-  ).toContainText("Showing retained rows");
+  ).toContainText("Showing the rows loaded before");
 });
 
 test("Timeline Find collection summaries read-only values and supported geometry retain accessible focus and native controls", async ({

@@ -580,7 +580,7 @@ test("Verify inspector Details, Relationships, Evidence, History, rollback, and 
       rejectedAction.getByRole("button", { name: "Review current history" }),
     ).toBeEnabled();
     await expect(
-      rejectedAction.getByRole("button", { name: "Replay exact action" }),
+      rejectedAction.getByRole("button", { name: "Send again" }),
     ).toHaveCount(0);
 
     await browserScope.closeContext(memberContext);

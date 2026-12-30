@@ -190,7 +190,7 @@ class WorkbookManagedPatchDriverState
       return {
         kind: "rejected_mutation",
         message:
-          "This edit remains local because a secure transaction ID could not be created.",
+          "A secure request could not be created. This edit is not saved yet.",
       };
     }
     const admission = this.#options.pendingRuntime.model.admit({
@@ -235,7 +235,7 @@ class WorkbookManagedPatchDriverState
         kind: "rejected_mutation",
         message:
           admission.overflowMessage ??
-          "This edit could not be added to the local pending queue.",
+          "This edit could not be queued. It is not saved yet.",
       };
     }
     const overlayRevision = this.#setVisibleEdit(request);
@@ -330,7 +330,7 @@ class WorkbookManagedPatchDriverState
     this.#settleContributors(unit.id, {
       kind: "rejected_mutation",
       message:
-        "The queued edit was discarded. Its raw draft remains available.",
+        "The queued edit was discarded. What you typed is kept as a draft.",
     });
     this.#contributors.delete(unit.id);
     return meta;
@@ -482,7 +482,7 @@ class WorkbookManagedPatchDriverState
       );
     if (stale) {
       const message =
-        "Review the changed saved value before submitting this retained draft. Discard the queued attempt to edit it locally.";
+        "Review the changed saved value before saving this draft. To edit the draft, discard the queued edit.";
       this.#options.pendingRuntime.model.haltBeforeDispatch(unit.id, message);
       this.#settleContributors(unit.id, { kind: "stale_target", message });
       this.#options.emit();
@@ -502,8 +502,7 @@ class WorkbookManagedPatchDriverState
           latest.get(contributor.fieldKey) !== contributor
           ? {
               kind: "superseded",
-              message:
-                "A newer admitted value replaced this edit before dispatch.",
+              message: "A newer edit replaced this one before it was sent.",
             }
           : outcome,
       );
@@ -618,7 +617,7 @@ class WorkbookManagedPatchDriverState
           kind: "rejected",
           failure: {
             kind: "validation",
-            message: "A secure transaction ID could not be created.",
+            message: "A secure request could not be created. Nothing was sent.",
           },
         };
       }
@@ -628,7 +627,7 @@ class WorkbookManagedPatchDriverState
           kind: "rejected",
           failure: {
             kind: "validation",
-            message: "The original conflict mutation is unavailable.",
+            message: "The change behind this conflict is no longer available.",
           },
         };
       }

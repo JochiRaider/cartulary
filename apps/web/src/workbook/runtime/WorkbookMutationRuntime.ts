@@ -1138,7 +1138,7 @@ export class WorkbookMutationRuntime {
         kind: "rejected",
         failure: {
           kind: "authorization_lost",
-          message: "The Workbook lifetime has ended.",
+          message: "This workbook session has ended.",
         },
       });
     this.ledger.remember(input.unit.clientTxnId);
@@ -1377,7 +1377,7 @@ export class WorkbookMutationRuntime {
       return {
         kind: "rejected",
         message:
-          "Keep saved, then review and submit the complete retained action. Partial conflict application is unavailable.",
+          "Choose Keep saved, then review and save the whole change. It cannot be applied in part.",
       };
     const releaseRecord =
       entry.origin.viewSchemaId === decisionViewId
@@ -1401,8 +1401,7 @@ export class WorkbookMutationRuntime {
       releaseRecord();
       return {
         kind: "rejected",
-        message:
-          "A secure transaction ID could not be created. No resolution was sent.",
+        message: "A secure request could not be created. Nothing was sent.",
       };
     }
     const body = buildWorkbookConflictResolutionPayload({
@@ -1891,7 +1890,7 @@ export class WorkbookMutationRuntime {
           kind: "failed",
           conflictToken: entry.conflict.conflict_token,
           message:
-            "The expired conflict needs a current query. Your complete Task draft is retained.",
+            "This conflict has to be read again. Your whole Task draft is kept.",
         };
       }
       if (
@@ -1958,8 +1957,7 @@ export class WorkbookMutationRuntime {
     return {
       kind: "refreshed",
       conflictToken: refreshedEntry.conflict.conflict_token,
-      message:
-        "The conflict token expired. Review the refreshed conflict; your draft was preserved.",
+      message: "The conflict was read again. Review it; your draft is kept.",
     };
   }
 }

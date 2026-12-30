@@ -333,7 +333,7 @@ test("captures requested and available Evidence states on the required Evidence 
     ],
   });
   await page
-    .getByRole("button", { name: "Discard retained file work", exact: true })
+    .getByRole("button", { name: "Discard this file", exact: true })
     .last()
     .click();
   await expect(

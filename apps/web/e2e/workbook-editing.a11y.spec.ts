@@ -309,7 +309,7 @@ test("a11y.mutation-lifecycle.row-01 Verify grid navigation, edit entry/exit, pa
     await expect(page.getByTestId(workbookEditRecoveryTestId())).toHaveCount(0);
     const statusAction = page.getByTestId(saveStateActionButtonTestId());
     const recoveryMessage =
-      "A queued edit could not be replayed safely. Retry it with a new request ID, or discard the blocked edit to continue.";
+      "A queued edit conflicts with an earlier request. Send it as a new request, or discard it to continue.";
     await expect(statusAction).toHaveAccessibleName("Review recovery");
     await expect(statusAction).toHaveAccessibleDescription(
       `Conflict ${recoveryMessage}`,
@@ -345,7 +345,7 @@ test("a11y.mutation-lifecycle.row-01 Verify grid navigation, edit entry/exit, pa
     await expect(recoveryPanel.getByRole("status")).toHaveCount(1);
     await expect(recoveryPanel).toContainText("Queued edits");
     await expect(recoveryPanel).toContainText(
-      "A queued edit could not be replayed safely. Retry it with a new request ID, or discard the blocked edit to continue.",
+      "A queued edit conflicts with an earlier request. Send it as a new request, or discard it to continue.",
     );
     await expect(recoveryPanel).not.toContainText("client_txn_conflict");
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Conflict");
@@ -545,7 +545,7 @@ test("a11y.ordinary grid references and retained recovery support keyboard focus
     );
     const { recovery } = await retainOrdinaryUncertainty(page, incident);
     const recover = recovery.getByRole("button", {
-      name: "Recover submission",
+      name: "Send again",
       exact: true,
     });
     const account = page.getByRole("button", {
@@ -572,7 +572,7 @@ test("a11y.ordinary grid references and retained recovery support keyboard focus
     // Account navigation and footer navigation remain reachable in their own bands.
     await expect(account).toBeInViewport({ ratio: 1 });
     await recover.press("Enter");
-    await expect(recovery).toContainText("Row accepted.");
+    await expect(recovery).toContainText("Row created.");
     await expect(account).toBeInViewport({ ratio: 1 });
     const footer = page.getByTestId(workbookShellSlotTestId("status-strip"));
     const systemViews = footer.getByRole("button", {
@@ -698,12 +698,12 @@ test("a11y.workbook-batch retained paste retry remains reachable across narrow l
     .click();
   await expect(
     page
-      .getByRole("region", { name: "Retained Note authoring", exact: true })
+      .getByRole("region", { name: "Unfinished Note draft", exact: true })
       .getByRole("textbox", { name: "Title", exact: true }),
   ).toHaveValue("  Retained Note alongside an uncertain batch  ");
   await openRecoveryItem(page, /^Paste ·/);
   const retry = recovery.getByRole("button", {
-    name: "Retry paste",
+    name: "Send again",
     exact: true,
   });
   for (const viewport of [

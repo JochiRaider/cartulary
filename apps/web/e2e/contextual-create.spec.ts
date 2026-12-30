@@ -156,12 +156,14 @@ test("Entity contextual Task creation retains editable references and replays a 
   await selectedSurface.focus();
   await recovery(page);
   const retained = page.getByRole("region", {
-    name: "Retained contextual creation",
+    name: "Records created from a source",
     exact: true,
   });
-  await expect(retained).toContainText("Creation outcome unconfirmed.");
+  await expect(retained).toContainText(
+    "The outcome of the creation is unknown.",
+  );
   await retained
-    .getByRole("button", { name: "Recover original creation", exact: true })
+    .getByRole("button", { name: "Send again", exact: true })
     .click();
   await expect.poll(() => receipts.length).toBe(2);
   await selectedSurface.focus();
@@ -170,7 +172,7 @@ test("Entity contextual Task creation retains editable references and replays a 
   expect(receipts[1]?.data).toEqual(committed.data);
   await expect(retained).toContainText(committed.data.change_set_id);
   await expect(selectedSurface).toBeFocused();
-  await retained.getByText("Creation receipt", { exact: true }).click();
+  await retained.getByText("Creation result", { exact: true }).click();
   await expect(
     retained.getByText(
       new RegExp(`Change set: ${committed.data.change_set_id}`),
@@ -269,11 +271,11 @@ test("Assessment contextual Decision draft survives inspector closure and accept
   await showWorkbookSurface(page, hostsViewSchemaId);
   await recovery(page);
   const retained = page.getByRole("region", {
-    name: "Retained contextual creation",
+    name: "Records created from a source",
     exact: true,
   });
   await retained
-    .getByRole("button", { name: "Resume contextual draft", exact: true })
+    .getByRole("button", { name: "Resume draft", exact: true })
     .click();
   await expect(
     page.getByTestId(genericCreateFieldTestId("decision.summary")),
@@ -349,11 +351,11 @@ test("Evidence contextual authoring requires explicit discard before replacing a
   await begin(page, evidenceViewSchemaId, "create_related.decision", false);
   await recovery(page);
   const retained = page.getByRole("region", {
-    name: "Retained contextual creation",
+    name: "Records created from a source",
     exact: true,
   });
   await retained
-    .getByRole("button", { name: "Resume contextual draft", exact: true })
+    .getByRole("button", { name: "Resume draft", exact: true })
     .click();
   await expect(
     page.getByTestId(genericCreateFieldTestId("task.title")),

@@ -29,9 +29,9 @@ export function TimelineCaptureRecovery({
         summary: entry.receipt
           ? entry.reconciliation === "complete"
             ? "Completed"
-            : "Saved; refresh required"
+            : "Saved. The view still needs a refresh."
           : entry.phase === "uncertain"
-            ? "Outcome unconfirmed"
+            ? "Outcome unknown"
             : entry.phase === "rejected" || entry.phase === "preparation_failed"
               ? "Review required"
               : "In progress",
@@ -56,6 +56,8 @@ export function TimelineCaptureRecovery({
             <article
               key={entry.key}
               aria-label={`Timeline action for ${entry.review.target.label}`}
+              data-reviewed-row-version={entry.review.target.rowVersion}
+              data-row-version={entry.receipt?.data.row_version}
               style={{ marginBlock: "var(--ct-spacing-md)" }}
             >
               <strong>
@@ -67,8 +69,7 @@ export function TimelineCaptureRecovery({
               <p>
                 <span data-generated-metadata="supersession-record-reference">
                   {entry.review.target.recordId}
-                </span>{" "}
-                · reviewed version {entry.review.target.rowVersion}
+                </span>
               </p>
               {entry.review.reason ? (
                 <p style={{ whiteSpace: "pre-wrap" }}>{entry.review.reason}</p>
@@ -102,19 +103,19 @@ export function TimelineCaptureRecovery({
               ) : null}
               {entry.receipt ? (
                 <p>
-                  Saved version {entry.receipt.data.row_version} · change{" "}
+                  Change set:{" "}
                   <span data-generated-metadata="supersession-change-set">
                     {entry.receipt.data.change_set_id}
                   </span>
-                  . Your current selection and filters are preserved; the
-                  completed row may leave the current results.
+                  . Your selection and filters are kept; the row may leave the
+                  current results.
                 </p>
               ) : null}
               {entry.phase === "uncertain" ? (
                 <>
                   <p>
-                    The outcome remains unknown. Retry sends the exact original
-                    request and transaction identity.
+                    The outcome is unknown. Send again repeats the original
+                    request.
                   </p>
                   <Button
                     tone="secondary"
@@ -128,7 +129,7 @@ export function TimelineCaptureRecovery({
                       void owner.replay(entry.key);
                     }}
                   >
-                    Retry exact action
+                    Send again
                   </Button>
                 </>
               ) : null}
@@ -165,8 +166,9 @@ export function TimelineCaptureRecovery({
 }
 function status(entry: TimelineCaptureOperation) {
   if (entry.receipt)
-    return `Timeline ${entry.review.action === "mark-reviewed" ? "review" : "supersession"} completed.${entry.reconciliation === "complete" ? "" : " Refresh still required."}`;
-  if (entry.phase === "uncertain") return "Timeline action outcome unknown.";
+    return `Timeline ${entry.review.action === "mark-reviewed" ? "review" : "supersession"} completed.${entry.reconciliation === "complete" ? "" : " The view still needs a refresh."}`;
+  if (entry.phase === "uncertain")
+    return "The outcome of the Timeline action is unknown.";
   if (entry.phase === "preparation_failed")
     return "Timeline action needs another review. No action was sent.";
   if (entry.phase === "rejected") return "Timeline action rejected.";

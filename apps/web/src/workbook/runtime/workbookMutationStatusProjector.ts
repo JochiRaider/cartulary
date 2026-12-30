@@ -163,7 +163,7 @@ export function projectWorkbookMutationStatus({
   const overflowMessage =
     queue.overflow === null
       ? null
-      : "The local pending queue is full. Existing queued edits are retained; the current edit remains unsaved local work.";
+      : "Too many edits are waiting. They are kept; the latest edit is not saved yet.";
   if (overflowMessage !== null)
     candidates.push({
       kind: "queue_overflow",
@@ -211,8 +211,8 @@ export function projectWorkbookMutationStatus({
       count: pendingCount,
       message:
         incidentAccess === "checking"
-          ? "Confirming incident access. Unsaved work is kept."
-          : "Incident access could not be confirmed. Checking continues; unsaved work is kept.",
+          ? "Checking incident access. Unsaved work is kept."
+          : "Incident access could not be checked. Checking continues; unsaved work is kept.",
       action: incidentAccess === "failed" ? { kind: "incident_access" } : null,
     });
   if (queue.authPaused && !authorityHeldOnly && pendingCount > 0)
@@ -222,8 +222,8 @@ export function projectWorkbookMutationStatus({
       count: pendingCount,
       message:
         queue.queuedCount + queue.inFlightCount > 0
-          ? "Authentication is required before queued edits can replay."
-          : "Authentication is required before pending work can continue.",
+          ? "Sign in again to send the waiting edits."
+          : "Sign in again to continue the waiting work.",
       action: { kind: "session_recovery" },
     });
   for (const view of refreshDebts)
@@ -231,7 +231,7 @@ export function projectWorkbookMutationStatus({
       kind: "refresh_paused",
       scope: { kind: "surface", sheetRef: { kind: "view_schema", id: view } },
       count: 1,
-      message: "Saved changes; view refresh pending.",
+      message: "Changes saved. The view still needs a refresh.",
       action: { kind: "surface_refresh", viewSchemaId: view },
     });
   if (pendingCount > 0) {
@@ -256,7 +256,7 @@ export function projectWorkbookMutationStatus({
       count: pendingCount,
       message:
         queue.queuedCount > 0
-          ? "Queued edits are waiting to replay."
+          ? "Edits are waiting to be sent."
           : "Workbook edits are syncing.",
       action: null,
     });

@@ -31,7 +31,7 @@ export function NoteCreateRecovery({
   };
   return (
     <WorkbookRecoveryDetail source="notes" item={selected}>
-      <section aria-label="Retained Note authoring">
+      <section aria-label="Unfinished Note draft">
         {state.draft && state.attachment === attachment ? (
           <NoteCreateForm
             owner={owner}
@@ -40,7 +40,7 @@ export function NoteCreateRecovery({
           />
         ) : state.draft ? (
           <>
-            <p>Your Note draft is retained.</p>
+            <p>Your Note draft is kept.</p>
             <Button
               tone="secondary"
               type="button"
@@ -80,7 +80,7 @@ export function NoteCreateRecovery({
                   }
                   onClick={() => void owner.replay(entry.attempt.clientTxnId)}
                 >
-                  Recover submission
+                  Send again
                 </Button>
               ) : null}
               {entry.receipt ? (
@@ -101,7 +101,7 @@ export function NoteCreateRecovery({
               <details>
                 <DisclosureSummary>Submission details</DisclosureSummary>
                 <p style={{ overflowWrap: "anywhere" }}>
-                  Transaction: {entry.attempt.clientTxnId}
+                  Request ID: {entry.attempt.clientTxnId}
                 </p>
                 {entry.receipt ? (
                   <p style={{ overflowWrap: "anywhere" }}>

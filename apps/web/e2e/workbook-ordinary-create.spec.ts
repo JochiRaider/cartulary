@@ -114,7 +114,7 @@ test("Ordinary creation admits the fourteen-schema minimum matrix through produc
       await commitOrdinary(page, view);
       await expect(
         page.getByRole("region", { name: "Row creation" }),
-      ).toContainText("Row accepted.");
+      ).toContainText("Row created.");
       const rows = await queryViewRows(page, incident, view);
       expect(rows).toHaveLength(1);
       const row = rows[0];
@@ -227,7 +227,7 @@ test("Ordinary grid and inspector share retained authoring and admit same-frame 
   );
   await expect(
     page.getByRole("region", { name: "Row creation" }),
-  ).toContainText("Row accepted.");
+  ).toContainText("Row created.");
   expect(bodies).toHaveLength(1);
   expect(row.cells["party.notes"]?.value).toBe("exact hidden notes\nnext line");
 });
@@ -280,14 +280,14 @@ test("Ordinary uncertain recovery preserves next authoring and leaves Timeline c
     const input = await ordinaryField(page, evidence, "evidence.title");
     await expect(input).toHaveValue("  Next unsent evidence  ");
     const recovery = page.getByRole("button", {
-      name: "Recover submission",
+      name: "Send again",
       exact: true,
     });
     await recovery.focus();
     await recovery.press("Enter");
     await expect(
       page.getByRole("region", { name: "Row creation" }),
-    ).toContainText("Row accepted.");
+    ).toContainText("Row created.");
     expect(bodies).toHaveLength(2);
     expect(bodies[1]).toBe(bodies[0]);
     await expect(input).toHaveValue("  Next unsent evidence  ");
@@ -346,13 +346,13 @@ test("Ordinary accepted results survive detached completion and recover failed r
   );
   await switchOrdinarySheet(page, evidence);
   const refresh = page.getByRole("button", {
-    name: "Refresh accepted result",
+    name: "Refresh saved row",
     exact: true,
   });
   await expect(refresh).toBeEnabled();
   await expect(
     page.getByRole("region", { name: "Row creation" }),
-  ).toContainText("Row accepted.");
+  ).toContainText("Row created.");
   await removeOwnedRoute(page, queryPattern);
   await refresh.focus();
   await refresh.press("Enter");

@@ -72,7 +72,7 @@ export function createWorkbookEntityCandidateReader(options: {
               failure: {
                 kind: responseAccepted ? "invalid_contract" : "retryable",
                 message: responseAccepted
-                  ? "Target page was invalid. Restart target discovery."
+                  ? "The targets could not be read. Start the target list again."
                   : "Targets could not be loaded. Retry the read.",
               },
             };

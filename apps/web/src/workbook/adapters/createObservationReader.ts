@@ -17,8 +17,7 @@ const invalid = {
   kind: "rejected" as const,
   failure: {
     kind: "invalid_contract" as const,
-    message:
-      "The returned collection could not be verified. Restart this read.",
+    message: "The list could not be read. Start it again.",
   },
 };
 const failed = {

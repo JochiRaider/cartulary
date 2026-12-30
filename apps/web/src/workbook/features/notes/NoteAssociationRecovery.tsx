@@ -32,9 +32,9 @@ export function NoteAssociationRecovery({
             : "Related Note associations",
       origin: entry.attempt.review.label,
       summary: entry.receipt
-        ? "Saved; refresh required"
+        ? "Saved. The view still needs a refresh."
         : entry.phase === "uncertain"
-          ? "Outcome unconfirmed"
+          ? "Outcome unknown"
           : "Saving associations",
       sheetRef: entry.attempt.review.sheetRef,
       attention:
@@ -85,9 +85,9 @@ export function NoteAssociationResult({
           message: entry.receipt
             ? entry.refresh === "complete"
               ? "Associations saved."
-              : "Associations saved. Reads need refresh."
+              : "Associations saved. The view still needs a refresh."
             : entry.phase === "uncertain"
-              ? "The outcome is unconfirmed. Recover the original submission before changing these associations."
+              ? "The outcome is unknown. Choose Send again before changing these associations."
               : "Saving associations…",
         },
     entry.receipt ? "none" : entry.failure ? "assertive" : "polite",
@@ -110,7 +110,7 @@ export function NoteAssociationResult({
           }
           onClick={() => void owner.replay(entry.attempt.clientTxnId)}
         >
-          Recover submission
+          Send again
         </Button>
       ) : null}
       {entry.receipt && entry.refresh !== "complete" ? (

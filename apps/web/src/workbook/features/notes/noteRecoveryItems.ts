@@ -15,8 +15,8 @@ export function noteRecoveryItems(
       summary: state.preparing
         ? "Preparing submission"
         : state.needsReview
-          ? "Review retained authoring"
-          : "Draft retained",
+          ? "Review draft"
+          : "Unfinished draft",
       origin: draft.source?.label || "Notes",
       sheetRef: draft.origin.sheetRef,
       attention: state.preparing
@@ -33,9 +33,9 @@ export function noteRecoveryItems(
       id: String(original.id),
       label: "Note creation",
       summary: entry.receipt
-        ? "Saved; refresh required"
+        ? "Saved. The view still needs a refresh."
         : entry.phase === "uncertain"
-          ? "Outcome unconfirmed"
+          ? "Outcome unknown"
           : "Creating Note",
       origin:
         original.source?.label ||

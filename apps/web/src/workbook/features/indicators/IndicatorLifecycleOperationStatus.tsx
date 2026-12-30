@@ -23,11 +23,11 @@ export function IndicatorLifecycleOperationStatus({
             ? "Interval saved. Indicator and history refreshed."
             : entry.reconciliation === "refreshing"
               ? "Interval saved. Refreshing Indicator and history…"
-              : "Interval saved. Refresh is still required."
+              : "Interval saved. The views still need a refresh."
           : entry.phase === "uncertain"
-            ? "The interval outcome is unknown. The server may have saved it. Your original request is retained."
+            ? "The outcome of the interval is unknown; it may have been saved. Choose Send again to check it."
             : entry.phase === "rejected"
-              ? "The interval was not accepted. Your draft is retained."
+              ? "The interval was not accepted. Your draft is kept."
               : entry.phase === "preparing"
                 ? "Checking the Indicator before appending…"
                 : "Appending interval…"}
@@ -39,7 +39,7 @@ export function IndicatorLifecycleOperationStatus({
           disabled={pending || !owner.canReplay()}
           onClick={() => void owner.replay(entry.attempt.id)}
         >
-          Replay original interval request
+          Send again
         </Button>
       ) : null}
       {entry.receipt && entry.reconciliation !== "complete" ? (

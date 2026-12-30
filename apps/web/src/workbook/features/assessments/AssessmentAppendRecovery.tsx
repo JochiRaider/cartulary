@@ -27,9 +27,9 @@ export function AssessmentAppendRecovery({
         summary: entry.receipt
           ? entry.refresh === "complete"
             ? "Completed"
-            : "Saved; refresh required"
+            : "Saved. The view still needs a refresh."
           : entry.phase === "uncertain"
-            ? "Outcome unconfirmed"
+            ? "Outcome unknown"
             : entry.phase === "rejected"
               ? "Review required"
               : "Appending",
@@ -46,10 +46,10 @@ export function AssessmentAppendRecovery({
   const selected = useWorkbookRecoverySource("assessment", items);
   return (
     <WorkbookRecoveryDetail source="assessment" item={selected}>
-      <section aria-label="Retained Assessment appends">
+      <section aria-label="Assessments sent from the inspector">
         <p>
-          Closing the inspector retains dispatched appends and their results for
-          this incident session.
+          Closing the inspector does not cancel an assessment already sent. Its
+          result stays here until you leave the incident.
         </p>
         <ul>
           {snapshot.entries
@@ -60,9 +60,9 @@ export function AssessmentAppendRecovery({
                   {entry.receipt
                     ? "Assessment created."
                     : entry.phase === "uncertain"
-                      ? "Append result unconfirmed."
+                      ? "The outcome of adding the assessment is unknown."
                       : entry.phase === "rejected"
-                        ? "Append rejected; the editable draft is retained."
+                        ? "The assessment was rejected. Your draft is kept."
                         : "Appending assessment…"}{" "}
                   {entry.message}
                 </p>
@@ -83,7 +83,7 @@ export function AssessmentAppendRecovery({
                     }
                     onClick={() => void owner.replay(entry.attempt.clientTxnId)}
                   >
-                    Recover assessment append
+                    Send again
                   </Button>
                 ) : null}
                 {entry.receipt && entry.refresh !== "complete" ? (

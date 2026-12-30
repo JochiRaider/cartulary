@@ -259,7 +259,7 @@ export function operationContractFailure(
       response_status: responseStatus,
       schema_id: `test.${operationID}`,
     },
-    message: "The server returned an invalid public contract response.",
+    message: "The server's answer could not be read.",
     retryable: true,
     status: 502,
   };

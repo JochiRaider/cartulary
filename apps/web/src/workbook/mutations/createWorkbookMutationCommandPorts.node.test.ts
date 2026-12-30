@@ -166,7 +166,7 @@ describe("semantic mutation command ports", () => {
       kind: "rejected",
       failure: {
         kind: "invalid_contract",
-        message: "The server returned an invalid public contract response.",
+        message: "The server's answer could not be read.",
         presentation: { family: "initial_load_failure" },
       },
     });
@@ -183,7 +183,7 @@ describe("semantic mutation command ports", () => {
       kind: "rejected",
       failure: {
         kind: "invalid_contract",
-        message: "The server returned an invalid public contract response.",
+        message: "The server's answer could not be read.",
         presentation: { family: "initial_load_failure" },
       },
     });

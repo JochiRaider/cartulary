@@ -75,7 +75,7 @@ test("Indicator observations replay source capture and every transition after co
     .getByRole("button", { name: "Create observation", exact: true })
     .click();
   await expect(
-    editor.getByText(/The observation outcome is unknown/),
+    editor.getByText(/The outcome of the observation change is unknown/),
   ).toBeVisible();
   const before = await observationServiceSnapshot(page, fixture);
   expect(before.observations).toHaveLength(1);
@@ -114,13 +114,14 @@ test("Indicator observations replay source capture and every transition after co
   );
   await openRecoveryItem(page, /^Indicator observation ·/);
   const recovery = page.getByTestId(indicatorObservationTestId("recovery"));
-  await recovery
-    .getByRole("button", { name: "Replay original observation request" })
-    .click();
+  await recovery.getByRole("button", { name: "Send again" }).click();
   await expect(
-    recovery.getByText("Observation change saved. Refresh is still required.", {
-      exact: true,
-    }),
+    recovery.getByText(
+      "Observation change saved. The views still need a refresh.",
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
   expect(requests).toHaveLength(2);
   expect(requests[1]).toBe(requests[0]);
@@ -190,14 +191,12 @@ test("Indicator observations replay source capture and every transition after co
         })
         .click();
     await expect(
-      editor.getByText(/The observation outcome is unknown/),
+      editor.getByText(/The outcome of the observation change is unknown/),
     ).toBeVisible();
     const committed = await observationServiceSnapshot(page, fixture);
-    await editor
-      .getByRole("button", { name: "Replay original observation request" })
-      .click();
+    await editor.getByRole("button", { name: "Send again" }).click();
     await expect(
-      editor.getByText(/The observation outcome is unknown/),
+      editor.getByText(/The outcome of the observation change is unknown/),
     ).toHaveCount(0);
     await expect(completedResults).toHaveCount(completedBefore + 1);
     await expect

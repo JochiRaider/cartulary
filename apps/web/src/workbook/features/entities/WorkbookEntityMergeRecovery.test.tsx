@@ -101,15 +101,17 @@ describe("Entity merge recovery presentation", () => {
           .getAllByRole("heading", { level: 2 })
           .find((heading) => heading.tabIndex === -1),
       ).toBe(document.activeElement);
-      expect(panel.textContent).toContain("outcome is unknown");
+      expect(panel.textContent).toContain(
+        "The outcome of the merge is unknown",
+      );
       t.refresh.mockRejectedValueOnce(new Error("Refresh failed"));
       fireEvent.click(
         within(panel).getByRole("button", {
-          name: "Replay exact merge request",
+          name: "Send again",
         }),
       );
       await waitFor(() =>
-        expect(panel.textContent).toContain("Refresh is still required"),
+        expect(panel.textContent).toContain("The views still need a refresh"),
       );
       expect(panel.textContent).toContain(mergeReceipt(type).change_set_id);
       expect(panel.textContent).toContain(
@@ -123,7 +125,7 @@ describe("Entity merge recovery presentation", () => {
         within(panel).getByRole("button", { name: "Refresh completed merge" }),
       );
       await waitFor(() =>
-        expect(panel.textContent).toContain("current projections refreshed"),
+        expect(panel.textContent).toContain("The views are up to date"),
       );
       expect(t.send).toHaveBeenCalledTimes(2);
       expect(

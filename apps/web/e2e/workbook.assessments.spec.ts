@@ -460,7 +460,7 @@ test("assessment workflow keeps invalid timestamp drafts local", async ({
   await page.getByTestId(assessmentCreateControlTestId("submit")).click();
   await expect(
     page.getByTestId(assessmentCreateControlTestId("message")),
-  ).toContainText("Enter an RFC3339 timestamp");
+  ).toContainText("Enter a timestamp with a time zone");
   expect(assessmentWrites).toEqual([]);
   await expect(
     page.getByTestId(assessmentCreateControlTestId("assessed-at")),

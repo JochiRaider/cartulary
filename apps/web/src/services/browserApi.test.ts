@@ -325,7 +325,7 @@ describe("fetchHTTPOperation public error decoding", () => {
               response_status: status,
               schema_id: "cartulary.core_http.ErrorEnvelope.v1",
             },
-            message: "The server returned an invalid public contract response.",
+            message: "The server's answer could not be read.",
             retryable: true,
             status: 502,
           },

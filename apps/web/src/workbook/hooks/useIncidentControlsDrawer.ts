@@ -147,7 +147,8 @@ export function useIncidentControlsDrawer(
             {
               section: "committed-sources",
               label: "Original import sources",
-              description: "Retained files, attribution, and mappings",
+              description:
+                "Source files kept from imports, who imported them, and their mappings",
             } as const,
           ]
         : []),

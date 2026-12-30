@@ -135,8 +135,8 @@ export function IndicatorCanonicalAuthoring({
         Original observed text: <strong>{observation.observed_text}</strong>
       </p>
       <p style={observationText}>
-        Review this canonical proposal. The server validates and normalizes its
-        identity. Changing type clears the proposal and details.
+        Review this canonical proposal. The server checks the value and puts it
+        in its standard form. Changing type clears the proposal and details.
       </p>
       <FieldGroup disabled={disabled} style={observationStack}>
         <legend>Canonical identity</legend>

@@ -199,7 +199,7 @@ export class WorkbookIndicatorCreateOwner implements IndicatorCreateOwnerPort {
     const unavailable = {
       kind: "unavailable" as const,
       message:
-        "Canonical creation is unavailable or the observation changed. Review before trying again.",
+        "The Indicator cannot be created now, or the observation changed. Review before trying again.",
     };
     if (
       !this.authority ||
@@ -347,8 +347,8 @@ export class WorkbookIndicatorCreateOwner implements IndicatorCreateOwnerPort {
         failure: {
           kind: "stale_target",
           message: replay
-            ? "Recovery was not sent. The original create outcome remains unknown."
-            : "The observation or access changed. Review the observation; no canonical create was sent.",
+            ? "The request was not sent again. The earlier outcome is still unknown."
+            : "The observation or your access changed. Review the observation. Nothing was sent.",
         },
       });
       return;

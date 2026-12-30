@@ -2440,12 +2440,6 @@
         "target": "[data-generated-metadata=\"incident-key\"]",
         "replacement": "IR-VISUAL-FIXTURE",
         "expected_count": 1
-      },
-      {
-        "id": "network-flow-job-id",
-        "target": "[data-generated-metadata=\"network-flow-job-id\"]",
-        "expected_count": 1,
-        "replacement": "00000000-0000-0000-0000-000000000000"
       }
     ],
     "workbook-preferences-confirmed-stale": [

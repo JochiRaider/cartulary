@@ -346,7 +346,7 @@ describe("Coordination authoring", () => {
     owner.observe();
     await owner.review();
     expect(owner.getSnapshot().needsReview).toBe(true);
-    expect(owner.getSnapshot().message).toContain("Source is unavailable");
+    expect(owner.getSnapshot().message).toContain("The source is unavailable");
     expect(owner.getSnapshot().draft?.values["lesson.follow_up_task_ids"]).toBe(
       memberId,
     );
@@ -603,7 +603,7 @@ describe("Coordination authoring", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Choose parties" }));
     await screen.findByText(
-      "This reference surface is unavailable. Your selection is retained.",
+      "This reference surface is unavailable. Your selection is kept.",
     );
     expect(
       screen.getByRole("button", {

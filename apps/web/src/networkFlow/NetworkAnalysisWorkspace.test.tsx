@@ -864,6 +864,9 @@ describe("NetworkAnalysisWorkspace", () => {
       screen.getByTestId(networkAnalysisTestId("rename-submit")),
     ).toHaveProperty("disabled", true);
     screen.getByText(/Access changed\. Review the current table/);
+    const reviewed = screen.getByText(/^Current table: /u);
+    expect(reviewed.dataset.tableVersion).toBe("1");
+    expect(reviewed.textContent).not.toMatch(/version/u);
     // The notice is about the table, not the typed name: no mark on the field.
     expect(input.hasAttribute("aria-invalid")).toBe(false);
     expect(
@@ -1132,9 +1135,15 @@ describe("NetworkAnalysisWorkspace", () => {
       },
     );
 
-    expect(
-      await screen.findByTestId(networkAnalysisTestId("mapping-dialog")),
-    ).toBeTruthy();
+    const mapping = await screen.findByTestId(
+      networkAnalysisTestId("mapping-dialog"),
+    );
+    // The job's identifier is an attribute of its line, not text.
+    const job = mapping.querySelector<HTMLElement>("[data-job-id]");
+    const jobId = job?.dataset.jobId;
+    expect(jobId).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(job?.textContent).toContain("1 of 1 steps.");
+    expect(mapping.textContent).not.toContain(jobId);
     await waitFor(() =>
       expect(document.activeElement).toBe(
         within(screen.getByRole("region", { name: "Recovery navigation" }))

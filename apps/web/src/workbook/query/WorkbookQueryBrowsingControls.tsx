@@ -141,8 +141,8 @@ export function WorkbookQueryBrowsingControls({
         {state.failure ? (
           <span>
             {unapplied
-              ? "Query changes are unapplied."
-              : "Read failed. Retry or refresh."}
+              ? "Your filter, sort and group changes are not applied yet."
+              : "The rows could not be loaded. Retry or refresh."}
           </span>
         ) : null}
         {state.failure || state.pendingAction === "retry" || focused("retry")

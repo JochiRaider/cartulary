@@ -138,7 +138,7 @@ export class NetworkFlowImportController {
             access: this.state.access,
             message:
               this.state.access === "paused"
-                ? "Confirm current access to resume import review."
+                ? "Your access has to be checked before the import review resumes."
                 : "Analytical import is unavailable.",
           });
     for (const listener of this.listeners) listener();
@@ -763,7 +763,7 @@ export class NetworkFlowImportController {
         stage: "finished",
         message:
           outcome.job.status === "canceled"
-            ? "Import canceled. Cancellation does not roll back committed work."
+            ? "Import canceled. Work already applied is not undone."
             : "Import failed. Review the job outcome before starting another import.",
       });
   }
@@ -1087,7 +1087,7 @@ export class NetworkFlowImportController {
       this.publish({
         previewStale: true,
         message:
-          "Persisted selection or approval changed. Refresh the source and review its mapping.",
+          "The saved selection or approval changed. Refresh the source and review its mapping.",
       });
       return;
     }

@@ -175,7 +175,7 @@ async function exerciseRecovery(
   await expect(plan).toContainText(survivor.record_id);
   await expect(plan).toContainText(loser.record_id);
   await expect(plan).toContainText(`Carry as reusable ${loserValue}`);
-  await expect(plan).toContainText("historical loser");
+  await expect(plan).toContainText("The loser, the record of the merge");
   await page.getByTestId(entityMergeControlTestId("review")).click();
   await expect(
     page.getByTestId(entityMergeControlTestId("cancel")),
@@ -244,10 +244,8 @@ async function exerciseRecovery(
       .getByRole("region", { name: "Recovery navigation", exact: true })
       .locator(":scope > h2"),
   ).toBeFocused();
-  await recovery
-    .getByRole("button", { name: "Replay exact merge request" })
-    .click();
-  await expect(recovery).toContainText("Refresh is still required");
+  await recovery.getByRole("button", { name: "Send again" }).click();
+  await expect(recovery).toContainText("The views still need a refresh");
   expect(failedRefreshReads).toBeGreaterThan(0);
   expect(requests).toHaveLength(2);
   expect(requests[1]).toBe(requests[0]);
@@ -258,7 +256,7 @@ async function exerciseRecovery(
     expect(receipts[1]).toEqual(receipts[0]);
   } else expect(receipts).toHaveLength(1);
   await expect(recovery).toContainText(receipt.change_set_id);
-  await recovery.getByText("Merge receipt", { exact: true }).click();
+  await recovery.getByText("Merge result", { exact: true }).click();
   await expect(
     recovery.getByRole("table", { name: "Reusable identifiers by class" }),
   ).toBeVisible();
@@ -270,7 +268,7 @@ async function exerciseRecovery(
   await recovery
     .getByRole("button", { name: "Refresh completed merge" })
     .click();
-  await expect(recovery).toContainText("current projections refreshed");
+  await expect(recovery).toContainText("The views are up to date");
   expect(requests).toHaveLength(2);
   const rows = await queryViewRows(page, incidentId, viewSchemaId);
   const timeline = await queryViewRows(page, incidentId, timelineViewSchemaId);

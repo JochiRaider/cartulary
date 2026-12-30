@@ -27,7 +27,7 @@ export function prepareWorkbookInspectorChange(
   if (field.writeKind === "direct_value" && field.directReferenceContractId) {
     if (raw !== null && !exactWorkbookReferenceId(raw))
       return {
-        error: "Enter or select an exact reference identifier.",
+        error: "Enter or select a reference.",
       } as const;
     return { change: { field_key: field.fieldKey, value: raw } } as const;
   }
@@ -43,7 +43,7 @@ export function prepareWorkbookInspectorChange(
       )
     )
       return {
-        error: "Provide 1 to 64 exact reference actions for this edit.",
+        error: "Choose 1 to 64 references to change.",
       } as const;
     const actions: WorkbookProtocolCollectionActions["actions"][number][] =
       values.map((value) => {
@@ -85,7 +85,10 @@ export function prepareWorkbookInspectorChange(
     field.directScalarContractId === "timestamp_instant_v1" &&
     !validWorkbookTimestamp(value)
   )
-    return { error: "Enter a valid RFC3339 timestamp." } as const;
+    return {
+      error:
+        "Enter a timestamp with a time zone, for example 2026-09-12T14:30:00Z.",
+    } as const;
   const change = buildGenericPatchChange(field, value, mode, viewSchemaId);
   if (!change)
     return {

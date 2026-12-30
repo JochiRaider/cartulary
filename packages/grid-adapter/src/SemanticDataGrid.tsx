@@ -1952,7 +1952,7 @@ function useSemanticDataGrid<Row>(
         if (intent) props.onClearCells(intent);
         else
           setKeyboardAnnouncement(
-            "Clear contents requires an available committed cell selection.",
+            "Clear contents needs a selection of saved cells.",
           );
         return;
       }

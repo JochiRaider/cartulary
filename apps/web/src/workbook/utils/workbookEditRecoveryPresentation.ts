@@ -27,7 +27,7 @@ export function refusesSubmittedValue(
 }
 
 const clientTransactionRecoveryMessage =
-  "A queued edit could not be replayed safely. Retry it with a new request ID, or discard the blocked edit to continue.";
+  "A queued edit conflicts with an earlier request. Send it as a new request, or discard it to continue.";
 
 const terminalReplayRecoveryMessage =
   "A queued edit was not saved. Correct it in its cell, or discard the blocked edit to continue with later queued edits.";

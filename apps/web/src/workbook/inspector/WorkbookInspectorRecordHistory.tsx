@@ -211,7 +211,7 @@ export function WorkbookRecordHistoryPanel({
         kind: "empty",
         message: browsing?.accepted?.data.paging.has_more
           ? "No history entries in the loaded page. Older entries are available."
-          : "No retained history.",
+          : "No history.",
       };
   const regionData: WorkbookInspectorPanelData = data
     ? browsing?.failure || error

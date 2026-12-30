@@ -237,7 +237,7 @@ export function useTimelineMutationCommands({
         return {
           kind: "conflict",
           message:
-            "An earlier Timeline action needs to finish or be recovered. Your draft is retained.",
+            "An earlier Timeline action needs to finish or be recovered. Your draft is kept.",
         };
       }
       pendingSavesRefs.pendingSignaturesRef.current.set(
@@ -290,7 +290,7 @@ export function useTimelineMutationCommands({
         ? { kind: "admitted" }
         : {
             kind: "rejected_mutation",
-            message: "The pending edit queue rejected this mutation.",
+            message: "This edit could not be queued. It is not saved yet.",
           };
     },
     [

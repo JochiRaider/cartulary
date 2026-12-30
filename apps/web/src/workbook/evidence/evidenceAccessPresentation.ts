@@ -233,7 +233,7 @@ export function evidenceOperationFeedback(
       state.operation === "preview" ? "Retry Preview" : "Retry Download";
     return {
       label,
-      message: `The ${state.operation} request took too long to confirm. Choose ${label} to try again.`,
+      message: `The ${state.operation} request took too long. Choose ${label} to try again.`,
       tone: "warning",
       announcement: "assertive",
     };
@@ -305,7 +305,7 @@ export function evidenceOperationFeedback(
   )
     message = "The evidence record changed before the attachment completed.";
   else if (failure.kind === "client_txn_conflict")
-    message = "The evidence change needs transaction recovery.";
+    message = "The attachment conflicts with an earlier request.";
   else if (failure.uploadFailure !== undefined)
     message = "The evidence file could not be uploaded.";
   else

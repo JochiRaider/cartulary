@@ -2077,11 +2077,7 @@
       ],
       "applies_to": {
         "include": [
-          "apps/web/src/app/**",
-          "apps/web/src/networkFlow/**",
-          "apps/web/src/reportBuilder/**",
-          "apps/web/src/reporting/**",
-          "apps/web/src/shared/**"
+          "apps/web/src/**"
         ],
         "exclude": [
           "apps/web/src/**/*.test.ts",

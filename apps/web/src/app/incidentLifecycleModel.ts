@@ -121,7 +121,7 @@ export function lifecycleProblemMessage(problem: LifecycleProblem): string {
     case "invalid_incident_lifecycle_request":
       switch (problem.reason) {
         case "reason_too_long":
-          return "Use no more than 4096 Unicode characters after normalization.";
+          return "Use no more than 4096 characters.";
         case "control_character_not_allowed":
           return "Remove unsupported control characters from the reason.";
         case "reason_empty_after_normalization":
@@ -140,7 +140,7 @@ export function lifecycleProblemMessage(problem: LifecycleProblem): string {
           ? "Reopen was rejected because the incident was not closed."
           : "The requested transition does not match the incident's current state. Refresh to review it.";
     case "client_txn_conflict":
-      return "Transaction conflict: this action key is associated with a different request. Refresh current state and explicitly forget this recovery before reviewing a new action.";
+      return "This request conflicts with an earlier one. Refresh the incident and choose to forget this recovery before reviewing a new action.";
     case "authorization_denied":
       return "Administrator authorization was denied. Check current access before another action.";
     case "csrf_verification_failed":

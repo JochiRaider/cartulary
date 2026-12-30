@@ -78,7 +78,7 @@ test("Canonical Indicator creation and resolution replay independently after res
   const { form } = await openCanonicalProposal(page, fixture.source.record_id);
   await submitCanonicalProposal(form);
   await expect(
-    page.getByText(/Canonical create outcome unknown/),
+    page.getByText(/The outcome of creating the Indicator is unknown/),
   ).toBeVisible();
   expect(resolves).toHaveLength(0);
   expect(
@@ -99,9 +99,7 @@ test("Canonical Indicator creation and resolution replay independently after res
     .click();
   await openRecoveryItem(page, /^Canonical Indicator creation ·/);
   const recovery = page.getByTestId(indicatorCreateTestId("recovery"));
-  await recovery
-    .getByRole("button", { name: "Replay original canonical create" })
-    .click();
+  await recovery.getByRole("button", { name: "Send again" }).click();
   await expect(
     recovery.getByText("Indicator available: new.example", { exact: true }),
   ).toBeVisible();
@@ -127,7 +125,9 @@ test("Canonical Indicator creation and resolution replay independently after res
       exact: true,
     })
     .click();
-  await expect(editor.getByText(/Link outcome unknown/)).toBeVisible();
+  await expect(
+    editor.getByText(/The outcome of the link is unknown/),
+  ).toBeVisible();
   const linked = await observationServiceSnapshot(page, fixture);
   const linkedHistory = await fetchFullRecordHistory(page, target.record_id);
   expect(linked.observations[0]).toEqual({
@@ -143,9 +143,7 @@ test("Canonical Indicator creation and resolution replay independently after res
   expect(linked.source?.cells).toEqual(before.source?.cells);
   expect(linkedHistory.items).toHaveLength(2);
   expect(links[0]?.change_set_id).not.toBe(receipts[0]?.change_set_id);
-  await editor
-    .getByRole("button", { name: "Replay original observation request" })
-    .click();
+  await editor.getByRole("button", { name: "Send again" }).click();
   await expect(
     editor.getByText("Observation linked to this Indicator.", { exact: true }),
   ).toBeVisible();
@@ -244,7 +242,7 @@ test("Canonical reuse leaves metadata unchanged and retains its result after rej
     .click();
   await expect(
     editor.getByText(
-      "The observation change was not accepted. Your draft is retained.",
+      "The observation change was not accepted. Your draft is kept.",
       { exact: true },
     ),
   ).toBeVisible();
@@ -340,7 +338,7 @@ test("Canonical late response preserves retargeted drafts and exact recovery aft
   await expect(otherValue).toBeFocused();
   await expect(otherValue).toHaveValue("other retained proposal");
   await expect(
-    editor.getByText(/Canonical create outcome unknown/),
+    editor.getByText(/The outcome of creating the Indicator is unknown/),
   ).toHaveCount(0);
   await page.getByTestId(systemViewSwitcherTriggerTestId()).click();
   await page
@@ -380,9 +378,7 @@ test("Canonical late response preserves retargeted drafts and exact recovery aft
   ).toBeDisabled();
   await openRecoveryItem(page, /^Canonical Indicator creation ·/);
   const recovery = page.getByTestId(indicatorCreateTestId("recovery"));
-  await recovery
-    .getByRole("button", { name: "Replay original canonical create" })
-    .click();
+  await recovery.getByRole("button", { name: "Send again" }).click();
   await expect(
     recovery.getByText("Indicator available: new.example", { exact: true }),
   ).toBeVisible();
@@ -482,7 +478,7 @@ test("Canonical results survive unavailable targets and current editor authority
     .click();
   await expect(
     editor.getByText(
-      "The observation change was not accepted. Your draft is retained.",
+      "The observation change was not accepted. Your draft is kept.",
       { exact: true },
     ),
   ).toBeVisible();

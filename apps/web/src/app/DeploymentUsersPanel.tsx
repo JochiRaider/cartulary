@@ -776,8 +776,8 @@ export function DeploymentUsersPanel(props: DeploymentUsersPanelProps) {
 
       {targetStatus === "failed" ? (
         <p>
-          Current user could not be refreshed. The accepted resource and draft
-          remain available; refresh this user to retry.
+          This user could not be refreshed. The values shown and your draft are
+          kept; refresh this user to try again.
         </p>
       ) : null}
       {operation.kind !== "idle" ? (

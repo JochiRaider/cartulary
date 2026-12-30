@@ -236,7 +236,7 @@ async function openRetry(
   await user.click(
     screen.getByRole("button", { name: `${label} · ${origin}` }),
   );
-  return screen.getByRole("button", { name: `Retry ${label.toLowerCase()}` });
+  return screen.getByRole("button", { name: "Send again" });
 }
 
 afterEach(cleanup);
@@ -285,7 +285,7 @@ it("Batch recovery keeps each shared retry and original input attached through r
     );
     expect(
       screen.queryByRole("button", {
-        name: `Retry ${scenario.label.toLowerCase()}`,
+        name: "Send again",
       }),
     ).toBeNull();
     const outcome = screen.getByRole("status", {

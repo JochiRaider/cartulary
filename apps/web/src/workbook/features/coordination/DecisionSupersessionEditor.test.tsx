@@ -78,7 +78,7 @@ function editor(
 it("Decision review uses an outside-grid replacement and invalidates changed inputs and record versions", async () => {
   const owner = host();
   const view = render(editor(owner));
-  await screen.findByText("All visible Decision candidates loaded.");
+  await screen.findByText("All Decisions are listed.");
   expect(
     screen.getByRole("option", { name: new RegExp(decisionReplacementId) })
       .textContent,
@@ -152,7 +152,7 @@ it("Decision candidates distinguish partial failure retry exhaustion and disable
     screen.getByRole("option", { name: new RegExp(proposed.record_id) }),
   ).not.toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Retry candidates" }));
-  await screen.findByText("All visible Decision candidates loaded.");
+  await screen.findByText("All Decisions are listed.");
   expect(page.mock.calls.map(([cursor]) => cursor)).toEqual([
     null,
     "next",
@@ -166,7 +166,7 @@ it("Decision candidates distinguish partial failure retry exhaustion and disable
 it("Decision review cancellation retains draft and detached candidate callbacks cannot publish", async () => {
   const owner = host();
   const view = render(editor(owner, decisionRow(decisionTargetId, "executed")));
-  await screen.findByText("All visible Decision candidates loaded.");
+  await screen.findByText("All Decisions are listed.");
   fireEvent.change(screen.getByLabelText("Superseding Decision"), {
     target: { value: decisionReplacementId },
   });

@@ -22,7 +22,9 @@ export function ContextualCreateRecovery({
       items.set(String(draft.id), {
         id: String(draft.id),
         label: `${draft.target.title} draft`,
-        summary: current.preparing ? "Preparing submission" : "Draft retained",
+        summary: current.preparing
+          ? "Preparing submission"
+          : "Unfinished draft",
         origin: contextualCreateSourceLabel(current.sourceLabel),
         sheetRef: draft.presentation.sheetRef,
         order: draft.id,
@@ -56,11 +58,11 @@ export function ContextualCreateRecovery({
         summary: entry.receipt
           ? entry.refresh === "complete"
             ? "Completed"
-            : "Saved; refresh required"
+            : "Saved. The view still needs a refresh."
           : entry.phase === "uncertain"
-            ? "Outcome unconfirmed"
+            ? "Outcome unknown"
             : entry.phase === "rejected"
-              ? "Review retained draft"
+              ? "Review draft"
               : "Creating",
         attention:
           entry.receipt && entry.refresh === "complete"
@@ -90,11 +92,11 @@ export function ContextualCreateRecovery({
   };
   return (
     <WorkbookRecoveryDetail source="contextual-create" item={selected}>
-      <section aria-label="Retained contextual creation">
+      <section aria-label="Records created from a source">
         {snapshot.draft && snapshot.attachment !== token ? (
           <div>
             <p>
-              {snapshot.draft.target.title} draft retained from{" "}
+              {snapshot.draft.target.title} draft kept from{" "}
               {snapshot.draft.presentation.surfaceLabel}.
             </p>
             <Button
@@ -102,7 +104,7 @@ export function ContextualCreateRecovery({
               type="button"
               onClick={() => owner.resume(token)}
             >
-              Resume contextual draft
+              Resume draft
             </Button>{" "}
             <Button
               tone="secondary"
@@ -129,15 +131,15 @@ export function ContextualCreateRecovery({
                 {entry.receipt
                   ? `${entry.attempt.review.draft.target.title} created.`
                   : entry.phase === "uncertain"
-                    ? "Creation outcome unconfirmed."
+                    ? "The outcome of the creation is unknown."
                     : entry.phase === "rejected"
-                      ? "Creation rejected; the draft is retained."
+                      ? "Creation rejected. Your draft is kept."
                       : "Creating…"}{" "}
                 {entry.message}
               </p>
               {entry.receipt ? (
                 <details>
-                  <DisclosureSummary>Creation receipt</DisclosureSummary>
+                  <DisclosureSummary>Creation result</DisclosureSummary>
                   <p>
                     Record: {entry.receipt.data.row.record_id}. Version:{" "}
                     {entry.receipt.data.row.row_version}. Change set:{" "}
@@ -157,7 +159,7 @@ export function ContextualCreateRecovery({
                   }
                   onClick={() => void owner.replay(entry.attempt.clientTxnId)}
                 >
-                  Recover original creation
+                  Send again
                 </Button>
               ) : null}
               {entry.receipt && entry.refresh !== "complete" ? (

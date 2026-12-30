@@ -241,7 +241,7 @@ export function assessmentCreateErrors(
     (!field || !buildGenericPatchChange(field, draft.assessedAt))
   )
     errors.assessedAt =
-      "Enter an RFC3339 timestamp with a time zone, or leave it blank for the commit time.";
+      "Enter a timestamp with a time zone, for example 2026-09-12T14:30:00Z, or leave it empty for the time of saving.";
   if (new Set(draft.supportRecordIds).size > 64)
     errors.supportRecordIds = "Choose at most 64 supporting records.";
   if (draft.supportRecordIds.some((id) => !id.trim()))
@@ -264,7 +264,7 @@ export function assessmentCreateErrors(
     ...(draft.supportRecordIds.length ? ["assessment.support_refs"] : []),
   ]) {
     if (!contract.fieldMap[key]?.createWritable)
-      errors.form = "The current Assessment create contract is unavailable.";
+      errors.form = "Assessments cannot be created now.";
   }
   return errors;
 }

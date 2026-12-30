@@ -27,7 +27,7 @@ export function AnchoredEvidenceInspectorWork({
         >
           {state.attachment === null ? (
             <>
-              <p>Evidence metadata started from this record is retained.</p>
+              <p>Evidence metadata started from this record is kept.</p>
               <Button tone="secondary" onClick={() => owner.resume(token)}>
                 Resume Evidence draft
               </Button>

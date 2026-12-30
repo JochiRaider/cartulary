@@ -15,15 +15,15 @@ export function ImportOperationNotice({
   return (
     <div aria-live="polite">
       {operation.phase === "pending" ? (
-        <p>Awaiting {operation.attempt.kind} acknowledgement…</p>
+        <p>Waiting for the server…</p>
       ) : (
         <>
           <p role="alert">
             {operation.attempt.kind === "select"
-              ? "Mapping approval is retained. Selection was not confirmed. "
+              ? "The mapping stays approved. Selecting the unit did not finish. "
               : ""}
             {operation.phase === "uncertain"
-              ? "Outcome uncertain. "
+              ? "Outcome unknown. "
               : "Request rejected. "}
             {operation.failure
               ? importFailureMessage(operation.failure)
@@ -38,7 +38,7 @@ export function ImportOperationNotice({
             onClick={() => void controller.retryWrite()}
           >
             {operation.phase === "uncertain"
-              ? "Retry exact request"
+              ? "Send again"
               : operation.attempt.kind === "select"
                 ? "Retry selection"
                 : "Try again"}

@@ -2485,15 +2485,14 @@ test("Saved-view authoring reviews real conflicts and normalized no-ops while Re
     )
     .click();
   await expect(
-    page.getByText(
-      `Observed saved configuration (version ${observed.saved_view_version})`,
-      { exact: true },
-    ),
+    page
+      .getByRole("region", { name: "Saved-view operation" })
+      .locator(`[data-saved-view-version="${observed.saved_view_version}"]`),
   ).toBeVisible();
   await expect(page.getByLabel("Saved view name", { exact: true })).toHaveValue(
     "My submitted draft",
   );
-  await page.getByText("Submitted configuration", { exact: true }).click();
+  await page.getByText("Configuration you sent", { exact: true }).click();
   await expect(
     page.getByRole("region", { name: "Saved-view operation" }),
   ).toContainText("My submitted draft");
@@ -2511,7 +2510,7 @@ test("Saved-view authoring reviews real conflicts and normalized no-ops while Re
   );
   await page
     .getByRole("button", {
-      name: "Apply submitted changes to reviewed version",
+      name: "Apply your changes to the current saved view",
       exact: true,
     })
     .click();
@@ -2556,7 +2555,7 @@ test("Saved-view authoring reviews real conflicts and normalized no-ops while Re
   expect((await noop.json()).data).toEqual(accepted);
   await expect(
     page.getByTestId(savedViewStatusTestId(timelineViewSchemaId)),
-  ).toContainText("no persisted change");
+  ).toContainText("no change was needed");
   await page.getByLabel("Saved view name", { exact: true }).press("Escape");
   const url = page.url();
   await page
@@ -2621,7 +2620,7 @@ test("Saved-view authoring retains uncertain committed creates and requires a de
     .click();
   await expect(
     page.getByRole("button", {
-      name: "End recovery without another write",
+      name: "End recovery without another change",
       exact: true,
     }),
   ).toBeEnabled();
@@ -2631,10 +2630,10 @@ test("Saved-view authoring retains uncertain committed creates and requires a de
   await page.getByLabel("Saved view name", { exact: true }).press("Escape");
   await openSavedViewActionMenu(page, timelineViewSchemaId);
   await expect(
-    page.getByText(/matching name or configuration is not a receipt/),
+    page.getByText(/even if its name or configuration matches/),
   ).toBeVisible();
   const retry = page.getByRole("button", {
-    name: "Make a new create attempt",
+    name: "Create it again",
     exact: true,
   });
   await expect(retry).toBeDisabled();
@@ -2643,15 +2642,15 @@ test("Saved-view authoring retains uncertain committed creates and requires a de
     page.getByRole("button", { name: "Query controls", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("checkbox", { name: /may create a duplicate/ })
+    .getByRole("checkbox", { name: /may make a duplicate/ })
     .scrollIntoViewIfNeeded();
   await testInfo.attach("saved-view-uncertain-panel-compact.png", {
     body: await page.screenshot({ fullPage: false }),
     contentType: "image/png",
   });
-  await page.getByRole("checkbox", { name: /may create a duplicate/ }).check();
+  await page.getByRole("checkbox", { name: /may make a duplicate/ }).check();
   await retry.click();
-  await expect(page.getByText(/The write is confirmed/)).toBeVisible();
+  await expect(page.getByText(/Your change is saved/)).toBeVisible();
   expect(writes).toBe(2);
   await expect(
     page.getByTestId(savedViewSelectorTestId(timelineViewSchemaId)),

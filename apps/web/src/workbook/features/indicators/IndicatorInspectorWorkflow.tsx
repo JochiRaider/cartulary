@@ -246,7 +246,7 @@ function ObservationWorkflow({
               onSubmit={submit}
             />
           ) : (
-            <p>No saved source text is available for capture.</p>
+            <p>There is no saved text to take an observation from.</p>
           )}
         </>
       ) : (

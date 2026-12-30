@@ -285,7 +285,7 @@ export function useWorkbookRecordHistoryController({
           unavailable: {
             kind: "stale_target",
             message:
-              "This change was not found in this record's current retained history.",
+              "This change was not found in this record's current history.",
           },
           evaluate: (page) =>
             page.items.some(
@@ -637,7 +637,7 @@ export function useWorkbookRecordHistoryController({
       if (result.kind !== "completed" || result.value === null) {
         rejectReview(
           active,
-          "Earlier row changes must settle before reviewing this action.",
+          "Earlier changes to this row have to finish before you review this action.",
         );
         return;
       }
@@ -787,7 +787,7 @@ export function useWorkbookRecordHistoryController({
         operationId,
         type: "operation_rejected",
         feedback: workbookInspectorLocalErrorFeedback(
-          "This action could not be admitted. Review current history or open Recovery for recovery.",
+          "This action could not be started. Review current history or open Recovery.",
         ),
       });
       return;
@@ -812,7 +812,7 @@ export function useWorkbookRecordHistoryController({
                 error: workbookInspectorErrorPresentation(entry.failure),
               }
             : workbookInspectorLocalErrorFeedback(
-                "The outcome is unknown. Open Recovery to recover this action.",
+                "The outcome is unknown. Open Recovery and choose Send again to check it.",
               ),
       });
   }, [owner, canMutate, dispatchHistory, runtime]);
@@ -838,7 +838,7 @@ export function useWorkbookRecordHistoryController({
             error: workbookInspectorErrorPresentation(entry.failure),
           }
         : workbookInspectorLocalErrorFeedback(
-            "The outcome is unknown. Open Recovery to recover this action.",
+            "The outcome is unknown. Open Recovery and choose Send again to check it.",
           ),
     });
   }, [operations, dispatchHistory]);

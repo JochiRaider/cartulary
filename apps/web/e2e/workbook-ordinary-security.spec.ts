@@ -60,16 +60,16 @@ test("Ordinary closure preserves copyable next authoring and requires explicit e
     ).ok,
   ).toBe(true);
   const retainedDraft = page.getByRole("textbox", {
-    name: "Title retained authoring",
+    name: "Title, unsaved text",
     exact: true,
   });
   await expect(retainedDraft).toHaveAttribute("readonly", "");
   await expect(retainedDraft).toHaveValue("Unsent after reopening");
   expect(bodies).toHaveLength(1);
   await recovery
-    .getByRole("button", { name: "Recover submission", exact: true })
+    .getByRole("button", { name: "Send again", exact: true })
     .click();
-  await expect(recovery).toContainText("Row accepted.");
+  await expect(recovery).toContainText("Row created.");
   expect(bodies).toHaveLength(2);
   expect(bodies[1]).toBe(bodies[0]);
   const panel = await openLifecycle(page);
@@ -187,7 +187,7 @@ test("Ordinary role loss retains readable authoring and scoped revocation fences
   await commitOrdinary(page, findings);
   await expect(
     page.getByRole("textbox", {
-      name: "Statement retained authoring",
+      name: "Statement, unsaved text",
       exact: true,
     }),
   ).toHaveAttribute("readonly", "");
@@ -195,7 +195,7 @@ test("Ordinary role loss retains readable authoring and scoped revocation fences
   await switchOrdinarySheet(page, evidence);
 
   const draft = page.getByRole("textbox", {
-    name: "Title retained authoring",
+    name: "Title, unsaved text",
     exact: true,
   });
   await expect(draft).toHaveAttribute("readonly", "");

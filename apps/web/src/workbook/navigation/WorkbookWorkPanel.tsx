@@ -399,7 +399,7 @@ export function WorkbookNavigationStatus({
       (state.outcome === "failed"
         ? "Navigation failed."
         : state.outcome === "cancelled"
-          ? "Navigation cancelled."
+          ? "Navigation canceled."
           : state.outcome === "succeeded"
             ? "Destination ready."
             : "No navigation in progress."));

@@ -88,7 +88,7 @@ function batchEntry(runtime: Runtime) {
 /** Record-level owners: explicit patches, entity merge, decision supersession, record history and batches. */
 export const recordLifecycleProbes: LifecycleConformanceProbes = {
   // An inspector edit whose PATCH outcome is unknown: the owner retains the
-  // exact request for "Retry original change", attached to its inspector field.
+  // exact request for "Send again", attached to its inspector field.
   explicitPatches: {
     seed: async ({ runtime, incidentId, route, settleWork }) => {
       const row = fullWorkbookViewRow(
@@ -142,7 +142,7 @@ export const recordLifecycleProbes: LifecycleConformanceProbes = {
       return {
         exposed: !!entry,
         value: entry,
-        // "Retry original change".
+        // "Send again".
         writable:
           entry?.phase === "uncertain" && runtime.explicitPatches.canSubmit(),
         attachment: entry

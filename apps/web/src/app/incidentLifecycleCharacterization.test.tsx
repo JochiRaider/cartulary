@@ -164,7 +164,9 @@ describe("Incident lifecycle characterization", () => {
         409,
       ),
     );
-    expect(screen.queryByText(/transaction.*conflict/i)).not.toBeNull();
+    expect(
+      screen.queryByText(/^This request conflicts with an earlier one\./),
+    ).not.toBeNull();
     expect(
       screen.queryByText(
         "Incident changed; refreshed current state. Review and retry.",

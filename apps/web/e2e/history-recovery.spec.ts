@@ -115,7 +115,7 @@ async function prepare(page: Page, surface: Surface) {
         page.getByTestId(
           workbookInspectorPanelTestId(viewSchemaId, "relationships"),
         ),
-      ).toContainText("No matching records in the loaded Timeline window.");
+      ).toContainText("No matching records in the loaded Timeline rows.");
     } else {
       await page
         .getByTestId(
@@ -236,7 +236,7 @@ async function recoverDelete(
     name: "History action recovery",
     exact: true,
   });
-  await expect(recovery).toContainText("Outcome unknown");
+  await expect(recovery).toContainText("The outcome is unknown");
   await expect(
     page
       .getByRole("region", { name: "Recovery navigation", exact: true })
@@ -246,7 +246,7 @@ async function recoverDelete(
     body: await recovery.screenshot(),
     contentType: "image/png",
   });
-  await recovery.getByRole("button", { name: "Replay exact action" }).click();
+  await recovery.getByRole("button", { name: "Send again" }).click();
   await expect(recovery).toContainText(/Action completed[.;]/);
   // A receipt survives an independently failing projection refresh. Retrying
   // that read must complete reconciliation without replaying the accepted write.
@@ -254,7 +254,7 @@ async function recoverDelete(
   // required; only a required refresh offers a stable control to retry.
   if (
     (await settledAlternative(
-      recovery.getByText("Action completed; refresh required.", {
+      recovery.getByText("Action completed. The view still needs a refresh.", {
         exact: true,
       }),
       recovery.getByText("Action completed.", { exact: true }),
@@ -390,7 +390,9 @@ test("Timeline acknowledged delete survives a failed history refresh", async ({
     name: "History action recovery",
     exact: true,
   });
-  await expect(recovery).toContainText("Action completed; refresh required.");
+  await expect(recovery).toContainText(
+    "Action completed. The view still needs a refresh.",
+  );
   const committed = await fetchFullRecordHistory(page, row.record_id);
   failRefresh = false;
   await recovery

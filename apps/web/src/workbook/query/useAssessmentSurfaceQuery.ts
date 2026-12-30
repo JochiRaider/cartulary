@@ -147,7 +147,7 @@ export function useAssessmentSurfaceQuery({
             failure: {
               kind: "stale_target" as const,
               message:
-                "The query is older than an accepted change. Refresh current assessments.",
+                "The assessments shown are older than a saved change. Refresh to load the current ones.",
             },
           };
           browser.reject(result.value, failure.failure);

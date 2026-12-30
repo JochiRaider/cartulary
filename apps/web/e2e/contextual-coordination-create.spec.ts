@@ -192,7 +192,7 @@ test("Coordination drafts survive navigation and source replacement or clear pre
   await showWorkbookSurface(page, statusReviewViewSchemaId);
   await openRecoveryItem(page, /^Coordination draft ·/);
   const recovery = page.getByRole("region", {
-    name: "Retained Coordination authoring",
+    name: "Unfinished Coordination draft",
     exact: true,
   });
   await recovery
@@ -245,7 +245,7 @@ test("Coordination response loss after server commit recovers the exact request 
       r.url().endsWith(`/views/${f.target.viewSchemaId}/rows`),
   );
   await recovery
-    .getByRole("button", { name: "Recover submission", exact: true })
+    .getByRole("button", { name: "Send again", exact: true })
     .press("Enter");
   const replay = await response;
   expect(replay.status()).toBe(200);
@@ -296,10 +296,10 @@ test("Accepted coordination refresh recovery sends reads only and keeps the sour
   expect((await createdResponse).ok()).toBe(true);
   await openRecoveryItem(page, /^Coordination creation ·/);
   const recovery = page.getByRole("region", {
-    name: "Retained Coordination authoring",
+    name: "Unfinished Coordination draft",
     exact: true,
   });
-  await expect(recovery).toContainText("views need refresh");
+  await expect(recovery).toContainText("views still need a refresh");
   await removeOwnedRoute(page, query);
   await recovery
     .getByRole("button", { name: "Retry refresh", exact: true })
@@ -396,7 +396,7 @@ test("Incident revocation conceals coordination drafts and late acceptance while
   await expect(page.getByTestId(authTestId("shell"))).toHaveCount(0);
   await expect(
     page.getByRole("region", {
-      name: "Retained Coordination authoring",
+      name: "Unfinished Coordination draft",
       exact: true,
     }),
   ).toHaveCount(0);

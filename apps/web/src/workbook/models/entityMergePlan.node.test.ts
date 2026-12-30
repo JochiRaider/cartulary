@@ -151,7 +151,9 @@ describe("entityMergePlan", () => {
               value.classification === "exact_match_reuse",
           ),
         ).toBe(true);
-        expect(plan.provenanceOnlySummary).toContain("historical loser");
+        expect(plan.provenanceOnlySummary).toContain(
+          "The loser, the record of the merge",
+        );
         expect(JSON.stringify([survivor, loser])).toBe(before);
         expect(Object.isFrozen(plan.identifierOutcomes)).toBe(true);
       }

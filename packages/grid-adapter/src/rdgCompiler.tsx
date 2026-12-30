@@ -786,7 +786,7 @@ function SemanticGridEditor<Row>({
       if (cancelledRef.current || !attachedRef.current || !isCurrent())
         return {
           kind: "stale_target",
-          message: "The editor is detached. Your draft is retained.",
+          message: "This editor is no longer open. Your draft is kept.",
         };
       const requestedDraft =
         draftValueOverride === undefined
@@ -799,7 +799,7 @@ function SemanticGridEditor<Row>({
         next = {
           kind: "rejected_mutation",
           message:
-            error instanceof Error ? error.message : "Mutation was rejected.",
+            error instanceof Error ? error.message : "The change was rejected.",
         };
       }
       if (next.kind !== "admitted") {

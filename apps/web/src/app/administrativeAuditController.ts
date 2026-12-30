@@ -470,7 +470,7 @@ export class AdministrativeAuditController {
     this.failed = null;
     this.cursorRecoveryRequired = true;
     const message =
-      "This audit continuation is no longer usable. Reload the first page with the applied filters.";
+      "The next page can no longer be loaded. Reload the first page with the applied filters.";
     this.publish(
       {
         activity: null,

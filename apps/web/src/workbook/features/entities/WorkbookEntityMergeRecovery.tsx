@@ -47,9 +47,9 @@ export function WorkbookEntityMergeRecovery({
         summary: entry.receipt
           ? entry.reconciliation === "complete"
             ? "Completed"
-            : "Saved; refresh required"
+            : "Saved. The view still needs a refresh."
           : entry.phase === "uncertain"
-            ? "Outcome unconfirmed"
+            ? "Outcome unknown"
             : entry.phase === "rejected"
               ? "Review required"
               : "In progress",
@@ -138,19 +138,20 @@ function MergeRecoveryEntry({
           disabled={pending || !owner.canSubmit()}
           onClick={() => void owner.replay(entry.attempt.id)}
         >
-          Replay exact merge request
+          Send again
         </Button>
       ) : null}
       {receipt ? (
         <>
           <p style={{ margin: 0 }}>
-            Merge completed. Change set: {receipt.change_set_id}. The loser
-            remains in history.
+            Merge completed. The loser remains in history.
           </p>
           <details>
-            <DisclosureSummary>Merge receipt</DisclosureSummary>
+            <DisclosureSummary>Merge result</DisclosureSummary>
             <p style={{ margin: 0 }}>
               Incident: {receipt.incident_id}
+              <br />
+              Change set: {receipt.change_set_id}
               <br />
               Survivor version: {receipt.survivor_row_version}; loser version:{" "}
               {receipt.loser_row_version}
@@ -185,12 +186,12 @@ function MergeRecoveryEntry({
               </tbody>
             </table>
             <p style={{ margin: 0 }}>
-              Mentions repointed:{" "}
+              Mentions moved:{" "}
               {receipt.merge_summary.repointed_mention_resolution_count}. Links
-              repointed: {receipt.merge_summary.repointed_link_count}; duplicate
-              links: {receipt.merge_summary.deduped_link_count}. Tags repointed:{" "}
+              moved: {receipt.merge_summary.repointed_link_count}; duplicate
+              links: {receipt.merge_summary.deduped_link_count}. Tags moved:{" "}
               {receipt.merge_summary.repointed_tag_count}; duplicate tags:{" "}
-              {receipt.merge_summary.deduped_tag_count}. Assessments repointed:{" "}
+              {receipt.merge_summary.deduped_tag_count}. Assessments moved:{" "}
               {receipt.merge_summary.repointed_assessment_count}.
             </p>
             <p style={{ margin: 0 }}>
@@ -198,7 +199,7 @@ function MergeRecoveryEntry({
               {receipt.merge_summary.suggestion_aliases_copied_count}; duplicate
               aliases:{" "}
               {receipt.merge_summary.suggestion_alias_duplicate_noop_count}.
-              Provenance-only identifiers retained:{" "}
+              Identifiers kept for history only:{" "}
               {receipt.merge_summary.provenance_only_retained_count}.
             </p>
           </details>
@@ -238,20 +239,20 @@ function MergeRecoveryEntry({
 }
 function mergeOperationStatus(entry: EntityMergeOperation): string {
   if (entry.phase === "preparing")
-    return "Waiting for earlier writes and checking the captured review.";
+    return "Waiting for earlier changes and checking your review.";
   if (entry.phase === "submitting")
-    return "Merge submitted; waiting for acknowledgement.";
+    return "Merge sent. Waiting for the server…";
   if (entry.phase === "uncertain")
     return entry.transportPending
-      ? "The merge outcome is unknown. Transport has not settled; the server may have committed."
-      : "The merge outcome is unknown. Explicit replay sends the same transaction and exact request, even if the loser is no longer visible.";
+      ? "The outcome of the merge is unknown; it may have been saved. The request has not finished."
+      : "The outcome of the merge is unknown. Send again repeats the original request, even if the loser is no longer shown.";
   if (entry.phase === "rejected")
     return "Merge rejected. Refresh both records and review again before a new attempt.";
   return entry.reconciliation === "complete"
-    ? "Merge acknowledged; current projections refreshed."
+    ? "Merge completed. The views are up to date."
     : entry.reconciliation === "refreshing"
-      ? "Merge acknowledged; refreshing current projections."
-      : "Merge acknowledged. Refresh is still required; refreshing will not send another merge.";
+      ? "Merge completed. Refreshing the views…"
+      : "Merge completed. The views still need a refresh; refreshing does not merge again.";
 }
 const rollbackActions: ReadonlySet<InspectorRecordHistoryAction> = new Set([
   "rollback",
@@ -302,8 +303,8 @@ function MergeHistoryReview({
   return (
     <>
       <p>
-        Review the merge change set in existing History. Reversal uses the
-        existing change-set rollback confirmation.
+        Review the merge in History. To reverse it, roll back its change set
+        there.
       </p>
       <WorkbookRecordHistoryPanel
         browsingControls={controller.commands}

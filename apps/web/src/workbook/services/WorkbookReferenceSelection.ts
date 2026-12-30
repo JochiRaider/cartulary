@@ -306,7 +306,7 @@ export class WorkbookReferenceSelection {
           phase: pending.kind,
           detail: {
             kind: "invalid_contract",
-            message: "Reference continuation is invalid. Restart discovery.",
+            message: "The next page could not be read. Open the list again.",
           },
         },
       });

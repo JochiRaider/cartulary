@@ -258,6 +258,6 @@ test("lists, reviews and merges a duplicate Host that the working query filters 
   await expect(
     page.getByTestId(entityMergeControlTestId("message")),
   ).toContainText(
-    `Merged Finance database agent import (${duplicate.record_id}) into Finance database (${survivor.record_id})`,
+    "Merged Finance database agent import into Finance database.",
   );
 });

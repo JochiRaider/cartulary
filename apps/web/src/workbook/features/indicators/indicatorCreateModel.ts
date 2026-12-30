@@ -77,8 +77,7 @@ export function indicatorCreateErrors(
   const errors: Record<string, string> = {};
   const value = (key: string) => values[key] ?? "";
   if (!indicatorCreateAvailable(contract))
-    errors.contract =
-      "Canonical creation is unavailable for the active Indicator contract.";
+    errors.contract = "Indicators cannot be created here.";
   for (const key of constraints.requiredFields)
     if (!value(key)) errors[key] = "Required.";
   const type = value("indicator.indicator_type"),
@@ -99,7 +98,7 @@ export function indicatorCreateErrors(
     includes(constraints.hashForbiddenTypes, type) &&
     (value(algorithm) || value(hash))
   )
-    errors[algorithm] = "IP Indicators do not admit hash fields.";
+    errors[algorithm] = "IP Indicators do not take hash fields.";
   if (
     value(hash) &&
     !new RegExp(constraints.hashValuePattern, "u").test(value(hash))

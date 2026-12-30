@@ -318,19 +318,19 @@ it("coordinates independent recovery owners without losing retained authoring", 
   fireEvent.click(screen.getByRole("button", { name: "Recovery (2)" }));
   fireEvent.click(screen.getByRole("button", { name: /Note draft ·/ }));
   expect(
-    screen.getByRole("region", { name: "Retained Note authoring" }),
+    screen.getByRole("region", { name: "Unfinished Note draft" }),
   ).toBeTruthy();
   expect(
-    screen.queryByRole("region", { name: "Retained Coordination authoring" }),
+    screen.queryByRole("region", { name: "Unfinished Coordination draft" }),
   ).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Resume Note draft" }));
   fireEvent.click(screen.getByRole("button", { name: "All recovery" }));
   fireEvent.click(screen.getByRole("button", { name: /Coordination draft ·/ }));
   expect(
-    screen.getByRole("region", { name: "Retained Coordination authoring" }),
+    screen.getByRole("region", { name: "Unfinished Coordination draft" }),
   ).toBeTruthy();
   expect(
-    screen.queryByRole("region", { name: "Retained Note authoring" }),
+    screen.queryByRole("region", { name: "Unfinished Note draft" }),
   ).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Close recovery" }));
   expect(screen.getByRole("button", { name: "Recovery (2)" })).toBe(
@@ -408,7 +408,7 @@ it("conceals revoked owner summaries and keeps focus in the recovery list", () =
   fireEvent.blur(resume, { relatedTarget: document.body });
   act(() => runtime.noteCreate.suspend());
   expect(
-    screen.queryByRole("region", { name: "Retained Note authoring" }),
+    screen.queryByRole("region", { name: "Unfinished Note draft" }),
   ).toBeNull();
   expect(screen.getByRole("button", { name: "Recovery (0)" })).toBeTruthy();
   expect(
@@ -422,7 +422,7 @@ it("conceals revoked owner summaries and keeps focus in the recovery list", () =
     "Retained note text",
   );
   expect(
-    screen.queryByRole("region", { name: "Retained Note authoring" }),
+    screen.queryByRole("region", { name: "Unfinished Note draft" }),
   ).toBeNull();
   act(() => runtime.invalidate({ kind: "runtime_disposed" }));
 });

@@ -327,7 +327,7 @@ describe("contextual create recovery", () => {
       expect(owner.getSnapshot().draft?.values["decision.summary"]).toBe(
         "Reviewed summary",
       );
-      expect(owner.getSnapshot().message).toContain("retained");
+      expect(owner.getSnapshot().message).toContain("Your values are kept");
       rendered.unmount();
     }
   });

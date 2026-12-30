@@ -563,7 +563,7 @@ export class ReportingController {
           !outcome.value.ok &&
           isUnappliedRefusal(outcome.value.status, outcome.value.payload.error)
             ? temporaryUnavailabilityText()
-            : "The snapshot could not be verified. Refresh authority and try again.",
+            : "The snapshot could not be verified. Refresh and try again.",
       });
       return;
     }

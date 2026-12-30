@@ -33,7 +33,7 @@ type Reconcile = (
 const reviewRequired: WorkbookOperationFailure = {
   kind: "stale_target",
   message:
-    "The reviewed Decisions changed or earlier writes could not finish. Refresh and review again. No supersession was sent.",
+    "The Decisions changed after your review, or earlier changes could not finish. Refresh and review again. Nothing was sent.",
 };
 
 /** One incident/account's explicit Decision actions, outside the autosave FIFO. */
@@ -324,7 +324,7 @@ export class WorkbookDecisionSupersessionOwner
           ? {
               kind: "stale_target",
               message:
-                "Exact recovery could not be sent. The earlier outcome remains unknown.",
+                "The request could not be sent again. The earlier outcome is still unknown.",
             }
           : reviewRequired,
       });

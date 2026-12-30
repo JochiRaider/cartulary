@@ -196,11 +196,11 @@ export async function retainTimelineContextualSource(
       .click();
     await openRecoveryItem(page, /^(Task Requests|Decisions) draft ·/);
     const recovery = page.getByRole("region", {
-      name: "Retained contextual creation",
+      name: "Records created from a source",
       exact: true,
     });
     const resume = recovery.getByRole("button", {
-      name: "Resume contextual draft",
+      name: "Resume draft",
       exact: true,
     });
     await resume.focus();

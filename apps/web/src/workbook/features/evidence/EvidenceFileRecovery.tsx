@@ -27,11 +27,13 @@ export function EvidenceFileRecovery({
   onDiscard,
   onRefresh,
   reviewText,
+  reviewRowVersion,
   onConfirmReview,
 }: {
   readonly attention?: EvidenceWorkAttention | null;
   readonly presentation?: "grid" | "inspector";
   readonly reviewText: string | null;
+  readonly reviewRowVersion: number | null;
   readonly onConfirmReview: () => void;
   readonly filename: string;
   readonly verification: EvidenceUploadSession["status"]["verification"];
@@ -89,7 +91,7 @@ export function EvidenceFileRecovery({
           </Button>
         ) : null}
         {reviewText && canResume ? (
-          <span>
+          <span data-reviewed-row-version={reviewRowVersion ?? undefined}>
             {reviewText}{" "}
             <Button tone="secondary" onClick={onConfirmReview}>
               Use reviewed source
@@ -108,7 +110,7 @@ export function EvidenceFileRecovery({
         ) : null}
         {canNewId ? (
           <Button tone="secondary" onClick={onNewId}>
-            Use new request
+            Send as a new request
           </Button>
         ) : null}
         {refreshRequired ? (
@@ -118,7 +120,7 @@ export function EvidenceFileRecovery({
         ) : null}
         {canDiscard ? (
           <Button tone="secondary" onClick={onDiscard}>
-            Discard retained file work
+            Discard this file
           </Button>
         ) : null}
       </div>
@@ -160,9 +162,9 @@ export function EvidenceVerificationProgress({
         {verification.phase === "admitting"
           ? "Starting file verification."
           : verification.phase === "uncertain"
-            ? "Verification admission is uncertain. Resume the same request."
+            ? "The outcome of starting the verification is unknown. Choose Resume to check it."
             : verification.phase === "interrupted"
-              ? "Verification observation stopped. Resume to check its status."
+              ? "Verification updates stopped. Choose Resume to check its status."
               : verification.phase === "rejected"
                 ? "Verification could not start. Review the file before retrying."
                 : verification.phase === "failed"
@@ -188,7 +190,7 @@ export function EvidenceVerificationProgress({
       {verification.canCancel || verification.cancelUncertain ? (
         <Button tone="secondary" data-job-cancel="true" onClick={onCancel}>
           {verification.cancelUncertain
-            ? "Recover cancellation"
+            ? "Retry cancellation"
             : "Cancel verification"}
         </Button>
       ) : null}

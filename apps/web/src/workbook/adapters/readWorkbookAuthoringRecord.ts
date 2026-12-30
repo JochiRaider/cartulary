@@ -21,9 +21,7 @@ export function readWorkbookAuthoringRecord(
         queryState: emptyWorkbookQueryState(),
       });
       if (observed.aborted || result.kind !== "accepted")
-        throw new Error(
-          "Current records could not be verified. Retry the read.",
-        );
+        throw new Error("The current records could not be read. Try again.");
       const page = result.value;
       const candidate = page.candidates.find(
         (candidate) => candidate.recordId === recordId,
@@ -35,7 +33,7 @@ export function readWorkbookAuthoringRecord(
           candidate.viewSchemaId !== viewSchemaId ||
           candidate.row.record_id !== recordId
         )
-          throw new Error("Record identity changed during verification.");
+          throw new Error("The record changed while it was read. Try again.");
         return candidate.row;
       }
       if (!page.hasMore) return null;

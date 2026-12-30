@@ -42,7 +42,7 @@ export type GenericMutationControlDescriptor =
     })
   | (GenericMutationControlContext & {
       readonly kind: "text";
-      readonly placeholder?: "RFC3339 timestamp" | undefined;
+      readonly placeholder?: "Timestamp with time zone" | undefined;
     });
 
 export function resolveGenericMutationControl({
@@ -100,7 +100,7 @@ export function resolveGenericMutationControl({
     kind: "text",
     placeholder:
       field.directScalarContractId === "timestamp_instant_v1"
-        ? "RFC3339 timestamp"
+        ? "Timestamp with time zone"
         : undefined,
   };
 }

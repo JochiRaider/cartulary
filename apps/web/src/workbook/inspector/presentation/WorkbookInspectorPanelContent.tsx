@@ -239,7 +239,7 @@ export function WorkbookInspectorRegionContent({
         </p>
       ) : null}
       {data.state === "stale_failure" && data.content.kind === "empty" ? (
-        <p>Last loaded observation:</p>
+        <p>Last loaded:</p>
       ) : null}
       {model.commandsPlacement === "before_content" ? model.commands : null}
       {"content" in data ? (

@@ -23,7 +23,7 @@ export function createNoteCreateReader(
         signal,
       });
       if (result.kind !== "accepted")
-        throw new Error("Note creation could not be verified.");
+        throw new Error("Whether you can create Notes could not be checked.");
       const schema = result.value.data;
       if (
         schema.view_schema_id !== noteCreateView ||
@@ -52,7 +52,7 @@ export function createNoteCreateReader(
         })
       )
         throw new Error(
-          "Note creation capability changed. Review the retained draft.",
+          "Whether you can create Notes has changed. Review your draft.",
         );
       if (!draft.source) return;
       const expected = noteFeature(draft.source.viewSchemaId);
@@ -66,7 +66,7 @@ export function createNoteCreateReader(
         source.kind !== "accepted" ||
         source.value.data.view_schema_id !== draft.source.viewSchemaId
       )
-        throw new Error("Note source capability could not be verified.");
+        throw new Error("Which sources a Note can have could not be checked.");
       const feature = source.value.data.inspector_config.feature_groups.find(
         (item) => item.feature_group_key === expected.featureGroupKey,
       );
@@ -88,7 +88,7 @@ export function createNoteCreateReader(
         feature.failure_result_behavior !== expected.failureResultBehavior
       )
         throw new Error(
-          "Note source capability changed. Review the retained draft.",
+          "Which sources a Note can have has changed. Review your draft.",
         );
     },
   };

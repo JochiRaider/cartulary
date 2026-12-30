@@ -66,7 +66,7 @@ test("a11y.assessment deliberate subjects staged support and retained drafts rem
   await submit.press("Enter");
   await expect(timestamp).toHaveAttribute("aria-invalid", "true");
   await expect(timestamp).toHaveAccessibleDescription(
-    /Enter an RFC3339 timestamp/,
+    /Enter a timestamp with a time zone/,
   );
   await timestamp.fill("");
   const choose = page.getByRole("button", {

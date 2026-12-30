@@ -114,7 +114,7 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
               : selected.filter((value) => value.recordId !== id);
             if (next.length > maximum) {
               setError(
-                `Choose at most ${maximum} references. Existing selections are retained.`,
+                `Choose at most ${maximum} references. Your selection is kept.`,
               );
               return;
             }
@@ -144,7 +144,7 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
             const next = [item];
             if (next.length > maximum) {
               setError(
-                `Choose at most ${maximum} references. Existing selections are retained.`,
+                `Choose at most ${maximum} references. Your selection is kept.`,
               );
               return;
             }
@@ -155,7 +155,7 @@ export function WorkbookCandidateSelection<T extends WorkbookCandidate>({
       )}
       <span role="status">
         {selected.length} selected{multiple ? ` (maximum ${maximum})` : ""}.
-        Selections outside this page are retained.
+        Selections on other pages are kept.
       </span>
       {selected.length ? (
         <ul style={{ margin: 0, paddingInlineStart: "var(--ct-spacing-lg)" }}>

@@ -195,8 +195,7 @@ export class SavedViewDiscovery {
           ? outcome.value.failure
           : {
               kind: "invalid_contract",
-              message:
-                "Saved-view discovery returned an invalid page or repeated cursor.",
+              message: "The list of saved views could not be read.",
             }
         : {
             kind: "transport",

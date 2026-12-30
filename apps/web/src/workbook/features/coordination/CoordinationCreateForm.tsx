@@ -243,7 +243,7 @@ export function CoordinationCreateForm({
                 ) : null}
                 {key.endsWith(".timestamp_utc") &&
                 !Object.hasOwn(draft.values, key) ? (
-                  <span>Uses the commit time when omitted.</span>
+                  <span>Uses the time of saving when left empty.</span>
                 ) : null}
                 {key === "handoff.open_risk_refs" ? (
                   <span>

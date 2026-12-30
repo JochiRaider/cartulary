@@ -75,7 +75,7 @@ export function AssessmentAuthoringContent({
     )
   ) : !creation.snapshot.attached ? (
     <>
-      <p>Your unfinished assessment is retained. Review it before appending.</p>
+      <p>Your unfinished assessment is kept. Review it before appending.</p>
       <Button tone="secondary" type="button" onClick={creation.commands.resume}>
         Resume assessment draft
       </Button>
@@ -91,8 +91,7 @@ export function AssessmentAuthoringContent({
   ) : (
     <>
       <p>
-        Closing retains this draft. After dispatch, closing does not cancel the
-        append.
+        Closing keeps this draft. Once it is sent, closing does not cancel it.
       </p>
       <label style={labelStyle}>
         <FieldLabelText>Subject type</FieldLabelText>
@@ -215,7 +214,7 @@ export function AssessmentAuthoringContent({
           }
           data-testid={assessmentCreateControlTestId("assessed-at")}
           disabled={isSubmitting || !canCreate}
-          placeholder="RFC3339 timestamp"
+          placeholder="Timestamp with time zone"
           style={fieldFillStyle}
           value={draft.assessedAt}
           onChange={(event) =>

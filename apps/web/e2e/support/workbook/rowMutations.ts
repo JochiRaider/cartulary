@@ -196,7 +196,7 @@ async function pendingQueueDiagnosticSnapshot(page: Page) {
   return {
     // Replay pauses for account-session recovery or an incident access check.
     authPaused:
-      /Authentication is required before queued edits|incident access/iu.test(
+      /Sign in again to send the waiting edits|incident access/iu.test(
         noticeText,
       ),
     noticeCount,

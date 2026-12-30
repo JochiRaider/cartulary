@@ -135,7 +135,7 @@ export function rejectHistoryRead(
 const invalidPage: WorkbookOperationFailure<"getRecordHistory"> = {
   kind: "invalid_contract",
   message:
-    "History continuation could not be verified. Start fresh history to continue.",
+    "The next history entries could not be read. Start fresh history to continue.",
 };
 
 export function acceptHistoryPage(

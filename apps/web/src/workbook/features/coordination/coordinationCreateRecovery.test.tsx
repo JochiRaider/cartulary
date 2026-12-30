@@ -572,7 +572,7 @@ describe("Coordination atomic recovery", () => {
     owner.observeSocket(event);
     expect(owner.getSnapshot().needsReview).toBe(true);
     await owner.review();
-    expect(owner.getSnapshot().message).toContain("Source is unavailable");
+    expect(owner.getSnapshot().message).toContain("The source is unavailable");
     await owner.submit(token);
     expect(transport.send).not.toHaveBeenCalled();
     owner.observeSocket({
@@ -591,7 +591,7 @@ describe("Coordination atomic recovery", () => {
       },
     });
     await owner.review();
-    expect(owner.getSnapshot().message).toContain("projection is behind");
+    expect(owner.getSnapshot().message).toContain("older than a saved change");
     expect(owner.getSnapshot().draft?.source?.rowVersion).toBe(1);
     const original = vi.mocked(reader.page).getMockImplementation();
     vi.mocked(reader.page).mockImplementation(async (input) => {
@@ -626,7 +626,7 @@ describe("Coordination atomic recovery", () => {
     // A failed freshness check refuses admission and changes nothing.
     expect(transport.send).not.toHaveBeenCalled();
     expect(owner.getSnapshot().message).toBe(
-      "Current edit access could not be verified.",
+      "Your access to edit could not be checked.",
     );
     expect(owner.getSnapshot().authority).toEqual(authority);
     owner.closeIncident();

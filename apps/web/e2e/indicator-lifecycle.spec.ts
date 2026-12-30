@@ -73,7 +73,7 @@ test("Indicator intervals recover a response lost after commit with the original
     .click();
   await expect(
     page.getByText(
-      "The interval outcome is unknown. The server may have saved it. Your original request is retained.",
+      "The outcome of the interval is unknown; it may have been saved. Choose Send again to check it.",
       { exact: true },
     ),
   ).toBeVisible();
@@ -108,11 +108,9 @@ test("Indicator intervals recover a response lost after commit with the original
   );
   await openRecoveryItem(page, /^Indicator interval ·/);
   const recovery = page.getByTestId(indicatorLifecycleTestId("recovery"));
-  await recovery
-    .getByRole("button", { name: "Replay original interval request" })
-    .click();
+  await recovery.getByRole("button", { name: "Send again" }).click();
   await expect(
-    recovery.getByText("Interval saved. Refresh is still required.", {
+    recovery.getByText("Interval saved. The views still need a refresh.", {
       exact: true,
     }),
   ).toBeVisible();
@@ -380,7 +378,7 @@ test("Indicator recovery fences late malformed receipts and replays the original
   const recovery = page.getByTestId(indicatorLifecycleTestId("recovery"));
   await expect(
     recovery.getByText(
-      "The interval outcome is unknown. The server may have saved it. Your original request is retained.",
+      "The outcome of the interval is unknown; it may have been saved. Choose Send again to check it.",
       { exact: true },
     ),
   ).toBeVisible();
@@ -413,9 +411,7 @@ test("Indicator recovery fences late malformed receipts and replays the original
     }),
   ).toBeDisabled();
   await openRecoveryItem(page, /^Indicator interval ·/);
-  await recovery
-    .getByRole("button", { name: "Replay original interval request" })
-    .click();
+  await recovery.getByRole("button", { name: "Send again" }).click();
   await expect(
     recovery.getByText("Interval saved. Indicator and history refreshed.", {
       exact: true,

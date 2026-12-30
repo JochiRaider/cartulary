@@ -106,19 +106,19 @@ describe("WorkbookParkedGridDrafts focus continuity", () => {
     const first = screen.getByRole("button", { name: "Discard One draft" });
     first.focus();
     fireEvent.click(first);
-    expect(screen.getByRole("textbox", { name: "Retained Two" })).toBe(
+    expect(screen.getByRole("textbox", { name: "Two, unsaved draft" })).toBe(
       document.activeElement,
     );
     expect(screen.getByText("Explicit clear")).toBeTruthy();
     expect(
       screen.getByRole<HTMLTextAreaElement>("textbox", {
-        name: "Retained Three",
+        name: "Three, unsaved draft",
       }).value,
     ).toBe("  third 東京  ");
     const middle = screen.getByRole("button", { name: "Discard Two draft" });
     middle.focus();
     fireEvent.click(middle);
-    expect(screen.getByRole("textbox", { name: "Retained Three" })).toBe(
+    expect(screen.getByRole("textbox", { name: "Three, unsaved draft" })).toBe(
       document.activeElement,
     );
     expect(h.discard).toHaveBeenCalledTimes(2);
@@ -131,12 +131,13 @@ describe("WorkbookParkedGridDrafts focus continuity", () => {
     const last = screen.getByRole("button", { name: "Discard Three draft" });
     last.focus();
     fireEvent.click(last);
-    expect(screen.getByRole("textbox", { name: "Retained Two" })).toBe(
+    expect(screen.getByRole("textbox", { name: "Two, unsaved draft" })).toBe(
       document.activeElement,
     );
     expect(
-      screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Retained One" })
-        .value,
+      screen.getByRole<HTMLTextAreaElement>("textbox", {
+        name: "One, unsaved draft",
+      }).value,
     ).toBe("  first Ω  ");
   });
 
@@ -164,14 +165,14 @@ describe("WorkbookParkedGridDrafts focus continuity", () => {
   it("handles focused reconciliation and preserves focus during background removal", () => {
     const h = setup();
     h.open();
-    screen.getByRole("textbox", { name: "Retained Two" }).focus();
+    screen.getByRole("textbox", { name: "Two, unsaved draft" }).focus();
     h.reconcile([firstEntry, lastEntry]);
-    expect(screen.getByRole("textbox", { name: "Retained Three" })).toBe(
+    expect(screen.getByRole("textbox", { name: "Three, unsaved draft" })).toBe(
       document.activeElement,
     );
     h.changeScope("surface-2");
     h.reconcile([firstEntry]);
-    expect(screen.getByRole("textbox", { name: "Retained One" })).toBe(
+    expect(screen.getByRole("textbox", { name: "One, unsaved draft" })).toBe(
       document.activeElement,
     );
     const external = screen.getByRole("button", { name: "External control" });

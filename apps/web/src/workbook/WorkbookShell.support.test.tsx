@@ -932,9 +932,9 @@ describe("support TimelineWorkbookRuntimeFixture", () => {
       await screen.findByRole("button", { name: /Mention resolution ·/ }),
     );
     await waitFor(() => {
-      expect(
-        screen.getByLabelText("Retained mention operations").textContent,
-      ).toContain("Mention action completed.");
+      expect(screen.getByLabelText("Mention changes").textContent).toContain(
+        "Mention action completed.",
+      );
     });
     expect(
       screen.queryByTestId(autoResolutionNoticeTestId(mentionItemRef)),

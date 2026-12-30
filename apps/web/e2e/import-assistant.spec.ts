@@ -435,9 +435,7 @@ test("The import source of a record that was never imported shows the owner's em
   await expect(
     sourceHistory.getByText("Showing sources that produced this record."),
   ).toBeVisible();
-  await expect(
-    sourceHistory.getByText("No committed import sources."),
-  ).toBeVisible();
+  await expect(sourceHistory.getByText("No import sources yet.")).toBeVisible();
   await expect(sourceHistory.getByRole("listitem")).toHaveCount(0);
 
   // Dismissal leaves the surface as it was, and Return restores the record.
@@ -869,7 +867,7 @@ test("Workbook Import Assistant resumes its known job and recovers only selectio
     assistant.getByRole("button", { name: "Upload and discover" }),
   ).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(assistant.getByRole("alert")).toContainText("Observation:");
+  await expect(assistant.getByRole("alert")).toContainText("Progress updates:");
   const close = page.getByRole("button", { name: "Close incident controls" });
   await close.focus();
   await page.keyboard.press("Escape");
@@ -878,7 +876,7 @@ test("Workbook Import Assistant resumes its known job and recovers only selectio
   ).toBeFocused();
   assistant = await openAssistant(page);
   await assistant
-    .getByRole("button", { name: "Refresh / Resume job" })
+    .getByRole("button", { name: "Resume updates" })
     .press("Enter");
   await expect(assistant.getByLabel("Target view")).toHaveValue(
     timelineViewSchemaId,
@@ -889,7 +887,7 @@ test("Workbook Import Assistant resumes its known job and recovers only selectio
     .getByRole("button", { name: "Approve mapping and select" })
     .press("Enter");
   await expect(assistant.getByRole("alert")).toContainText(
-    "Mapping approval is retained",
+    "The mapping stays approved",
   );
   await close.focus();
   await page.keyboard.press("Escape");
@@ -1012,7 +1010,7 @@ test("Workbook Import Assistant reviews XLSX partial outcomes and navigates only
     .click();
   await expect(
     assistant.getByText(
-      "Some units were applied and others failed. Applied work remains committed.",
+      "Some units were applied and others failed. The applied units stay applied.",
     ),
   ).toBeVisible();
   await expect(timeline).toContainText("Outcome: applied");

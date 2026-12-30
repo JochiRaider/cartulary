@@ -42,8 +42,8 @@ export function ObservationPagingFeedback<T>({
           )}
           {!controlsOnly && state.items.length ? (
             <p>
-              Previously loaded results remain visible and may be incomplete or
-              stale.
+              The results loaded before are still shown. They may be incomplete
+              or out of date.
             </p>
           ) : null}
           <Button tone="secondary" onClick={() => void pages.retry()}>

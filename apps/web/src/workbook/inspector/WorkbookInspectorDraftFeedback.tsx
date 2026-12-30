@@ -16,7 +16,7 @@ export function WorkbookInspectorDraftFeedback({
   if (edit.needsResume && edit.staleFields.length === 0)
     return (
       <div role="status">
-        Unfinished work for this record is retained.{" "}
+        Unfinished work for this record is kept.{" "}
         <Button
           type="button"
           tone="quiet"
@@ -45,7 +45,7 @@ export function WorkbookInspectorDraftFeedback({
         <div role="status" key={key}>
           Saved {contract.fieldMap[key]?.label ?? "field"} changed to{" "}
           {inspectorSavedCellText(contract, key, row?.cells[key])}. Your draft
-          is retained.{" "}
+          is kept.{" "}
           <Button
             type="button"
             tone="quiet"
@@ -61,7 +61,7 @@ export function WorkbookInspectorDraftFeedback({
             onClick={(event) => edit.review(key, true, event.currentTarget)}
           >
             {contract.fieldMap[key]?.writeKind === "action_payload"
-              ? "Review retained actions for"
+              ? "Review unfinished changes for"
               : "Keep draft"}{" "}
             {contract.fieldMap[key]?.label ?? "field"}
           </Button>

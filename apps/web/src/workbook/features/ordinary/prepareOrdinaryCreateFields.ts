@@ -104,7 +104,8 @@ export function prepareOrdinaryCreateFields(
       else request[key] = raw;
     } else if (field.directScalarContractId === "timestamp_instant_v1") {
       if (!validWorkbookTimestamp(raw))
-        errors[key] = "Enter an RFC 3339 timestamp with a timezone.";
+        errors[key] =
+          "Enter a timestamp with a time zone, for example 2026-09-12T14:30:00Z.";
       else request[key] = raw;
     } else if (field.enumValues) {
       if (!field.enumValues.includes(raw))

@@ -166,8 +166,8 @@ function TableDialog({
             help={
               rename
                 ? normalized.ok
-                  ? `${normalized.scalarCount} / 64 Unicode characters after normalization.`
-                  : "Use 1–64 Unicode characters after normalization, without control characters."
+                  ? `${normalized.scalarCount} / 64 characters.`
+                  : "Use 1–64 characters, without control characters."
                 : `Type ${target?.display_name} exactly.`
             }
             helpId="network-flow-table-field-help"
@@ -199,10 +199,10 @@ function TableDialog({
         >
           {feedback ? <p>{feedback}</p> : null}
           {draft?.reviewRequired ? (
-            <p>
+            <p data-table-version={current?.table_version}>
               Current table:{" "}
               {current
-                ? `${current.display_name}, version ${current.table_version}.`
+                ? `${current.display_name}.`
                 : "Metadata is unavailable."}{" "}
               Review this information before submitting.
             </p>

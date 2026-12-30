@@ -33,7 +33,7 @@ export function HistoryLookupFeedback({
             : state.phase === "paused"
               ? "More history remains to be checked."
               : state.phase === "cancelled"
-                ? "Checking cancelled."
+                ? "Checking canceled."
                 : "Review current history before continuing.")}
       </p>
       {state.phase === "paused" || state.phase === "failed" ? (

@@ -162,7 +162,7 @@ function LifecycleContent({
     });
     if (!attempt) {
       setMessage(
-        "The interval could not be submitted. Check access, secure browser support, and the current Indicator version. Your draft is retained.",
+        "The interval could not be sent. Check your access, your browser's security support and whether the Indicator changed. Your draft is kept.",
       );
       return;
     }
@@ -178,7 +178,7 @@ function LifecycleContent({
     >
       <h3>Lifecycle intervals</h3>
       <p style={lifecycleText}>
-        Effective times are UTC. Appending retains every earlier interval,
+        Effective times are UTC. Appending keeps every earlier interval,
         including overlapping intervals. Reverse an interval through record
         History.
       </p>
@@ -296,14 +296,14 @@ function LifecycleContent({
           </FieldGroup>
           {!owner.canSubmit() ? (
             <p>
-              Appending requires current editor access to an open incident. Your
-              draft is retained.
+              Appending needs editor access to an open incident. Your draft is
+              kept.
             </p>
           ) : null}
           {stale ? (
             <p role="status">
-              The Indicator changed. Refresh and review this retained draft
-              before appending.
+              The Indicator changed. Refresh and review your draft before
+              appending.
             </p>
           ) : null}
           <Button
@@ -321,8 +321,8 @@ function LifecycleContent({
                   )
                     setMessage(
                       ok
-                        ? "Current Indicator loaded. Review your retained values, then append."
-                        : "Current Indicator could not be verified. Your draft is retained.",
+                        ? "Current Indicator loaded. Review your values, then append."
+                        : "The current Indicator could not be checked. Your draft is kept.",
                     );
                 })
                 .finally(() => {

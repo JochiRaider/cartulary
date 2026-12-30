@@ -156,7 +156,7 @@ describe("ordinary workbook reference controls", () => {
       }),
     );
     const input = screen.getByRole("textbox", {
-      name: "Current State retained authoring",
+      name: "Current State, unsaved text",
     }) as HTMLTextAreaElement;
     expect(input.readOnly).toBe(true);
     expect(input.value).toBe("  exact\nretained text  ");

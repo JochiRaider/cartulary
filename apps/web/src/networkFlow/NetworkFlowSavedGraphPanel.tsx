@@ -820,7 +820,9 @@ function SavedGraphOtherJobs({
             <p role="status">
               {name} · {shortIdentity(observation.target.jobId)}:{" "}
               {observation.message ??
-                `Job ${observation.job?.status.replaceAll("_", " ") ?? "unobserved"}.`}
+                (observation.job
+                  ? `Build ${observation.job.status.replaceAll("_", " ")}.`
+                  : "Build status not loaded yet.")}
             </p>
             {controller.declarationErrors[graphId] ? (
               <p role="alert">

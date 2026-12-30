@@ -743,11 +743,13 @@ test("frontend policy: interface text holding a system term", (t) => {
     "}",
     "",
   ].join("\n"));
+  fixture.write("apps/web/src/workbook/WorkbookTerms.tsx", "export const view = <p>Save confirmed.</p>;\n");
   const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
   const ruleID = "frontend-runtime-interface-system-terms";
   const panel = "apps/web/src/app/SystemTerms.tsx";
   const model = "apps/web/src/networkFlow/systemTermsModel.ts";
-  assertErrorDiagnostics(result, [...[3, 4, 5, 5, 7, 10].map(() => ({ ruleID, file: panel })), { ruleID, file: model }]);
+  const workbook = "apps/web/src/workbook/WorkbookTerms.tsx";
+  assertErrorDiagnostics(result, [...[3, 4, 5, 5, 7, 10].map(() => ({ ruleID, file: panel })), { ruleID, file: model }, { ruleID, file: workbook }]);
   assert.deepEqual(result.diagnostics.map((entry) => [entry.file, entry.line, entry.specifier]), [
     [panel, 3, "durable"],
     [panel, 4, "confirmed"],
@@ -756,6 +758,7 @@ test("frontend policy: interface text holding a system term", (t) => {
     [panel, 7, "queue unit"],
     [panel, 10, "confirmed"],
     [model, 2, "confirmed"],
+    [workbook, 1, "confirmed"],
   ]);
 });
 
@@ -774,7 +777,7 @@ test("frontend policy: a system term as a code's own word, outside the rule's ar
     "",
   ].join("\n"));
   fixture.write("apps/web/src/app/confirmed.ts", "export const phase = 1;\n");
-  fixture.write("apps/web/src/workbook/WorkbookTerms.tsx", "export const view = <p>Save confirmed.</p>;\n");
+  fixture.write("packages/grid-adapter/src/GridTerms.tsx", "export const view = <p>Save confirmed.</p>;\n");
   fixture.write("apps/web/src/app/SystemTerms.test.tsx", "export const view = <p>Save confirmed.</p>;\n");
   const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
   assert.equal(result.errorCount, 0, JSON.stringify(result.diagnostics));

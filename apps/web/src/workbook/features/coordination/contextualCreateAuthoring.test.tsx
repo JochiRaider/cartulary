@@ -191,9 +191,7 @@ describe("contextual Task and Decision authoring", () => {
       expect(navigation.getSnapshot().entries[0]?.origin).toBe(
         "Original source",
       );
-      fireEvent.click(
-        screen.getByRole("button", { name: "Resume contextual draft" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "Resume draft" }));
       expect(screen.getByText(/^Create in .* Source:/).textContent).toContain(
         "Source: Original source (Timeline)",
       );

@@ -158,7 +158,7 @@ test("Notes manage existing sources evidence and directional references with ret
     .locator(`input[value="${evidence.record_id}"]`)
     .check();
   await panel.getByRole("button", { name: "Link selected records" }).click();
-  await expect(panel).toContainText("outcome is unconfirmed");
+  await expect(panel).toContainText("outcome is unknown");
   await page
     .getByTestId(workbookInspectorCloseButtonTestId(notesViewSchemaId))
     .click();
@@ -168,10 +168,10 @@ test("Notes manage existing sources evidence and directional references with ret
     exact: true,
   });
   await recovery
-    .getByRole("button", { name: "Recover submission", exact: true })
+    .getByRole("button", { name: "Send again", exact: true })
     .click();
   await expect(recovery).toContainText(
-    "Associations saved. Reads need refresh.",
+    "Associations saved. The view still needs a refresh.",
   );
   expect(bodies).toHaveLength(2);
   expect(bodies[1]).toBe(bodies[0]);

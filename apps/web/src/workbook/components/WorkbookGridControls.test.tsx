@@ -1877,7 +1877,7 @@ describe("WorkbookGridControls", () => {
     expect(document.activeElement).toBe(grouping);
     expect(screen.getByTestId(acceptedChipId)).toBeTruthy();
     expect(document.getElementById(statusId)?.textContent).toContain(
-      "retained results grouped by Capture State",
+      "the rows shown are still grouped by Capture State",
     );
     expect(grouping.title).toBe("Has Evidence");
 
@@ -1904,7 +1904,7 @@ describe("WorkbookGridControls", () => {
     rerender(renderControls(latestAccepted, null));
     expect(grouping.value).toBe("");
     expect(document.getElementById(statusId)?.textContent).toContain(
-      "Requested None; retained results grouped by Has Unresolved Mentions",
+      "Requested None; the rows shown are still grouped by Has Unresolved Mentions",
     );
     rerender(renderControls({ ...latestAccepted }, null));
     expect(grouping.value).toBe("");

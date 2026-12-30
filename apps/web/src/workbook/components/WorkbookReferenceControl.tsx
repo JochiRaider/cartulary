@@ -440,8 +440,8 @@ function ReferencePicker(
   if (snapshot.concealed)
     return (
       <div role="status">
-        Reference access needs recovery. Your parent draft follows session
-        recovery.
+        Your access has to be checked before references load. Your draft is
+        kept.
         <Button type="button" tone="secondary" onClick={props.onCancel}>
           Close references
         </Button>
@@ -483,7 +483,7 @@ function ReferencePicker(
       {snapshot.failure ? (
         <p role="alert">
           {snapshot.failure.phase === "continuation"
-            ? "Could not load another page. The accepted page is retained. "
+            ? "Could not load another page. The page loaded before is still shown. "
             : "This source could not be loaded. "}
           {snapshot.failure.detail.message}
         </p>
@@ -603,8 +603,8 @@ function ReferencePicker(
         data-reference-focus-fallback
       >
         <p role="status">
-          Selected for this edit: {snapshot.selected.length}. Selection is
-          retained across pages and sources.
+          Selected for this edit: {snapshot.selected.length}. Your selection is
+          kept across pages and sources.
         </p>
         <ul
           style={{

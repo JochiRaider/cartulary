@@ -93,7 +93,7 @@ export function ImportUnitCard({
       ))}
       <p style={{ margin: 0 }}>
         {unit.approved_mapping
-          ? "Approved mapping retained."
+          ? "Approved mapping kept."
           : "Mapping has not been approved."}{" "}
         {draft?.dirty ? "Local mapping draft needs explicit approval." : ""}
       </p>
@@ -203,8 +203,8 @@ export function ImportUnitCard({
                   ? "Every source column must be mapped."
                   : target?.semantics.default_unknown_column_policy ===
                       "preserve_custom_attrs"
-                    ? "Unmapped columns are retained as custom attributes."
-                    : "Unmapped columns remain in the raw source capture."}
+                    ? "Unmapped columns are kept as custom attributes."
+                    : "Unmapped columns stay in the original source file."}
               </p>
               <div style={mappingStyle}>
                 {preview.columns.map((column) => {

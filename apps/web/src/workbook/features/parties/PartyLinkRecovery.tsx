@@ -23,9 +23,9 @@ export function PartyPatchFeedback({
         {entry.receipt
           ? entry.reconciliation === "complete"
             ? "Source change saved."
-            : "Source change saved; refresh is still required."
+            : "Source change saved. The view still needs a refresh."
           : entry.phase === "uncertain"
-            ? "Source change outcome is uncertain. The original request is retained."
+            ? "The outcome of the source change is unknown. Choose Send again to check it."
             : entry.phase === "conflict"
               ? "The source field changed. Resolve its conflict, then review the complete Party action again."
               : entry.phase === "preparation_failed"
@@ -45,7 +45,7 @@ export function PartyPatchFeedback({
           disabled={!owner.canSubmit()}
           onClick={() => void owner.patches.replay(entry.id)}
         >
-          Replay original source change
+          Send again
         </Button>
       ) : null}
       {entry.receipt && entry.reconciliation === "required" ? (
@@ -125,7 +125,7 @@ export function PartyLinkRecovery({
         summary: entry.receipt
           ? entry.reconciliation === "complete"
             ? "Completed"
-            : "Saved; refresh required"
+            : "Saved. The view still needs a refresh."
           : "Source change pending or needs review",
         attention:
           entry.receipt && entry.reconciliation === "complete"
@@ -151,9 +151,9 @@ export function PartyLinkRecovery({
   };
   return (
     <WorkbookRecoveryDetail source="party-link" item={selected}>
-      <section aria-label="Retained Party operations">
+      <section aria-label="Party changes">
         {snapshot.creations.map((entry) => (
-          <section key={entry.id}>
+          <section key={entry.id} aria-label="Party creation result">
             <p>
               {entry.attempt.review.sourceLabel} —{" "}
               {entry.attempt.review.pair.label}
@@ -162,7 +162,7 @@ export function PartyLinkRecovery({
               {entry.receipt
                 ? `Party saved: ${String(entry.receipt.data.row.cells["party.display_name"]?.value ?? "Party")}. ${entry.linkId ? "Source linking has its own result." : "Return to this source and pair to review linking the saved Party."}`
                 : entry.phase === "uncertain"
-                  ? "Party creation outcome is uncertain."
+                  ? "The outcome of creating the Party is unknown."
                   : (entry.failure?.message ?? "Saving Party…")}
             </p>
             {entry.failure ? (
@@ -176,7 +176,7 @@ export function PartyLinkRecovery({
                 disabled={!owner.canSubmit()}
                 onClick={() => void owner.replayCreation(entry.id)}
               >
-                Replay Party creation
+                Send again
               </Button>
             ) : null}
             {entry.receipt && entry.refresh === "required" ? (

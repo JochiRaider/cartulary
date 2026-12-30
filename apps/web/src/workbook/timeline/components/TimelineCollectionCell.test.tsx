@@ -407,7 +407,7 @@ describe("Timeline collection inspection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove tag: beta" }));
     // At its field a notice's commands name the field.
     const retry = await screen.findByRole("button", {
-      name: "Retry original change: Tags",
+      name: "Send again: Tags",
     });
     const firstRequest = f.send.mock.calls[0]?.[0];
     fireEvent.click(retry);
@@ -421,6 +421,14 @@ describe("Timeline collection inspection", () => {
     const notice = refresh.closest("[data-row-version]");
     expect(notice?.getAttribute("data-row-version")).toBe("2");
     expect(notice?.textContent).toContain("Remove tag: beta");
+    expect(
+      [...(notice?.querySelectorAll("p") ?? [])].map(
+        (part) => part.textContent,
+      ),
+    ).toEqual([
+      "Remove tag: beta",
+      "The change was saved. The view still needs a refresh.",
+    ]);
     expect(notice?.textContent).not.toMatch(/version/u);
     expect(f.send).toHaveBeenCalledTimes(2);
     fireEvent.click(refresh);
@@ -459,7 +467,7 @@ describe("Timeline collection inspection", () => {
     ).toContain("beta");
     view.rerender(<f.Surface readOnly />);
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByLabelText("Tags token draft retained")).toBeTruthy();
+    expect(screen.getByLabelText("Tags, unsaved draft")).toBeTruthy();
     expect(screen.queryByDisplayValue(draft)).toBeNull();
     expect(f.base.queueCollectionSave).not.toHaveBeenCalled();
     expect(
@@ -471,7 +479,7 @@ describe("Timeline collection inspection", () => {
     act(() => f.patches.setAuthority(taskAuthority));
     view.rerender(<f.Surface />);
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe(draft);
-    expect(screen.queryByLabelText("Tags token draft retained")).toBeNull();
+    expect(screen.queryByLabelText("Tags, unsaved draft")).toBeNull();
     expect(f.send).toHaveBeenCalledTimes(1);
   });
 
@@ -876,7 +884,7 @@ describe("Timeline collection inspection", () => {
     expect(props.editorDraftRegistry.draftValue(grid)).toBe("raw Ω 東京");
     render(<TimelineCollectionCell {...props} />);
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByLabelText("Tags token draft retained")).toBeTruthy();
+    expect(screen.getByLabelText("Tags, unsaved draft")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add tags token" }));
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe(
       "raw Ω 東京",
@@ -1237,7 +1245,7 @@ describe("Timeline collection inspection", () => {
     ]).toEqual([3, 8]);
     rerender(<Panel closed />);
     expect(inspectorInput.isConnected).toBe(false);
-    expect(screen.getByLabelText("Tags token draft retained")).toBeTruthy();
+    expect(screen.getByLabelText("Tags, unsaved draft")).toBeTruthy();
     assertFocusOnlyGroups();
     expect(
       (screen.getByRole("button", { name: "Dismiss" }) as HTMLButtonElement)
