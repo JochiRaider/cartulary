@@ -9,7 +9,7 @@
 // - A list whose items were added, removed or moved is numbered again, by
 //   one from its start. Any other list keeps its markers as they are.
 // - A caret never stands between a character and a variation selector that
-//   belongs to it and is not drawn.
+//   belongs to it and is not drawn, and no selection starts or ends there.
 //
 // Undo and content that came from the deck are left as they are: they bring
 // back or carry markers that are already right.
@@ -157,15 +157,18 @@ function number(before: EditorNode, tr: Transaction) {
   });
 }
 
-/** Moves a caret in front of a variation selector to behind it. */
+/** Moves a caret, or an end of a selection, in front of a variation selector
+ * to behind it. */
 function passSelectors(tr: Transaction) {
-  const { $from, empty } = tr.selection;
-  const after = empty ? $from.nodeAfter?.text : undefined;
-  const selectors = after ? /^\p{Variation_Selector}+/u.exec(after) : null;
-  if (selectors)
-    tr.setSelection(
-      TextSelection.create(tr.doc, $from.pos + selectors[0].length),
-    );
+  const { selection, doc } = tr;
+  if (!(selection instanceof TextSelection)) return;
+  const behind = (at: number) => {
+    const after = doc.resolve(at).nodeAfter?.text ?? "";
+    return at + (/^\p{Variation_Selector}+/u.exec(after)?.[0].length ?? 0);
+  };
+  const { anchor, head } = selection;
+  if (behind(anchor) !== anchor || behind(head) !== head)
+    tr.setSelection(TextSelection.create(doc, behind(anchor), behind(head)));
 }
 
 export const slideTextUpkeep = new Plugin({

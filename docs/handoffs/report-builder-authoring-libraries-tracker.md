@@ -74,7 +74,7 @@ of the editor in scratch space, 2026-12-29, drew every tried text where
 the slide kit draws it, and AL-7b's sentence was redrafted for the
 lines a document cannot hold (F-115 to F-118, D-90, D-91; K-73 is
 closed). WS-10 built the editor on 2026-12-29 in the worktree (F-119 to
-F-122, D-93 to D-97); it is not on `main` (section 8.3, step 5).
+F-125, D-93 to D-98); its branch is not on `main` (section 8.3, step 5).
 Q-13, which WS-15
 raised, was answered on
 2026-12-28: the server labels every file of the web build with its
@@ -2473,6 +2473,40 @@ gap.
   ribbon there was no Dim to press. Section 13.2 of Design asks for the
   text tools while text is edited and for Step and Dim on the selected
   block, and the drawing editor already shows both kinds (D-94).
+- **F-123. Beside a badge or a swatch, Home, End, Up and Down did not
+  leave it.** Class: run in Chromium, 2026-12-29, while a page for the
+  try of K-75 was made. Chromium takes each of these boxes for a line of
+  its own. Home and End stopped at one, with one character in front of
+  the caret where the badge had one, and Shift with them selected no
+  further. Down from the first of a line of badges never left it. The
+  tests of WS-10 had text between the badges and moved the caret with
+  Left and Right, so none showed it. The editor now finds the row itself
+  where the caret's row holds a badge or a swatch, from where the
+  characters are drawn, and leaves every other row to the browser
+  (`slideTextRows.ts`, D-98).
+- **F-124. Composed text went wrong in three places more.** Class: as
+  F-123.
+  - At the first place in a badge or a swatch the browser composed into
+    the text or the badge in front of it.
+  - In a block that ends in a badge, text composed before the caret was
+    moved went into the badge and not behind it.
+  - Over a selection that held an emoji with its hidden selector, the
+    first composed character stayed in the deck beside the text, and so
+    did the selector. Shift+Left over such an emoji left its selector
+    out of the selection, so typing over it left one behind as well.
+  A composition now takes a selection's place as a typed character does,
+  the placeholder of F-118 also holds the first place in a badge or a
+  swatch, and no selection starts or ends between a character and its
+  selector.
+  Proof: 34 ways to move or select, in 13 kinds of line, each typed and
+  composed into, at once and after a pause (1,768 cases). Before the
+  repair 15 of 216 places in nine kinds of line differed. Of all 442 one
+  does now: text composed within milliseconds of a second Ctrl+Left
+  between two touching swatches goes to the near side of the gap.
+- **F-125. A text block without content has no height on the canvas.**
+  Class: run in Chromium and read, 2026-12-29. It was so before WS-10:
+  the kit draws nothing for it. It is reached with Tab and not with the
+  pointer. Not changed here.
 
 ## 5. Gap register
 
@@ -3614,12 +3648,13 @@ Follows G-8.**
   the kit's lines without characters are repaired first, as this
   workstream's first part (F-117, D-91); and the caret, composed text
   and side by side runs need handling of the builder's own (F-118).
-- Built 2026-12-29 in the worktree (section 12; F-119 to F-122, D-93 to
-  D-97). Sizes, raw and gzipped, from the build of the last measurement
+- Built 2026-12-29 in the worktree (section 12; F-119 to F-125, D-93 to
+  D-98). Sizes, raw and gzipped, from the build of the last measurement
   run: the builder's chunk is 298,766 and 89,753 bytes, against 315,401
   and 94,719 in a build of `main` of the same day, because the typed
   forms and the text box left it. The editor and its library are a
-  chunk of their own of 231,533 and 71,698.
+  chunk of their own of 231,533 and 71,698. With the repair of F-123
+  and F-124 that chunk is 234,406 bytes.
 
 **G-11. The renderer's PDF library (F-12). Declined 2026-12-27 (Q-6).**
 
@@ -4946,6 +4981,14 @@ changes it.
   the text. Ctrl/Cmd+Z, Shift+Z and Y are the text's own undo while it
   is edited; after the edit they are the deck's. Ctrl/Cmd+B and I are
   bold and italic. No other form has a chord.
+- **D-98.** Home, End, Up and Down beside a badge or a swatch,
+  2026-12-29 (F-123). End goes behind a badge that ends the line, so
+  what is typed next is plain text. Home goes to the first place in a
+  badge that starts the row, as Ctrl+Home does. In a list item whose
+  badge stands in the margin, Home goes to the text behind the badge
+  first and into the badge when pressed again: the badge stands where a
+  marker would. Cmd+Left and Cmd+Right act as Home and End. Not tried on
+  a Mac.
 - **D-94.** The ribbon while text is edited holds the nine text tools,
   the menus of the caret's place, the block's Step and Dim, the changed
   records' menu where there is one, and `Done`, which ends the edit as
@@ -8030,9 +8073,9 @@ maintainer may want those settled before WS-10.
 #### Step 5, WS-10
 
 Built on 2026-12-29 on the branch
-`rb-authoring-ws10-visual-text-editing` in the worktree. The last entry
-of section 12 has what was built, its proofs and what is not verified;
-F-119 to F-122 and D-93 to D-97 its findings and choices. What follows
+`rb-authoring-ws10-visual-text-editing` in the worktree. The last entries
+of section 12 have what was built, the proofs and what is not verified;
+F-119 to F-125 and D-93 to D-98 its findings and choices. What follows
 is the brief it was built from.
 
 Read first: G-10; F-10, F-11 and F-112 to F-118; D-90 and D-91; K-1,
@@ -8223,7 +8266,7 @@ told of the move.
 
 #### Numbers
 
-Last used: F-118, D-92, K-75, Q-16, AL-15 for a unit and WS-20. AL-9
+Last used: F-125, D-98, K-75, Q-16, AL-15 for a unit and WS-20. AL-9
 is the table's unit. `RC-FIX-132` is the last scenario number, taken
 by AL-7.
 
@@ -8345,7 +8388,7 @@ by AL-7.
 | K-72. Typing beside a long code block slows, and no row shows it. | A later change to the drawing or to the reader slows typing in a long block, and no run says so. AC-693's row types into a short block, and its helper cannot time a text box taller than the slide. The figures of F-111 come from a probe that was removed. | The proportion tests bound the reader and the drawing (D-85). A measurement for a long block needs a helper that times a text box of any height. It belongs with WS-10, which changes how text is edited. Since WS-10 a probe on the real builder gives at most 29.8 ms for the longest texts a block can hold, against 100 ms (F-121). There is still no row for it. Open, and small. |
 | K-73. AL-7b's sentence on 1 CSS px is adopted before an editor has been drawn. | A Design requirement that WS-10 cannot meet for one form, and a second unit to change it. | Closed 2026-12-29: a prototype in scratch space drew the cases, and the sentence was redrafted for the one kind that fails (F-116, D-90). |
 | K-74. The typed forms end for everyone when WS-10 is built. | An analyst who types `- ` or `**` gets those characters. The builder's tests that type a form, and the analyst guide's section on typed forms, describe a product that is gone. | WS-10 changes the tests and the guide in its own commit, and the guide says how each form is made. From the adoption of AL-7a until WS-10, `main`'s product keeps the text field and is behind Composition by that unit. WS-10 is built in the worktree with both (section 12). It closes when WS-10 is on `main`. |
-| K-75. The editor was tried in one browser and without a real input method. | An analyst who writes with an input method or a dead key gets characters in the wrong place beside a badge, or loses some, and no row shows it. The prototype sent composed text through Chromium's debugging interface (F-118). | WS-10 keeps the ten places of F-118 as cases of a browser row, and someone types into them once with a real input method before it is merged. WS-10's browser row holds the ten places and more, driven through the debugging interface (F-120). No one has typed with a real input method yet. Open until someone has. |
+| K-75. The editor was tried in one browser and without a real input method. | An analyst who writes with an input method or a dead key gets characters in the wrong place beside a badge, or loses some, and no row shows it. The prototype sent composed text through Chromium's debugging interface (F-118). | WS-10 keeps the ten places of F-118 as cases of a browser row, and someone types into them once with a real input method before it is merged. WS-10's browser row holds the ten places and more, driven through the debugging interface (F-120). Making a page for the try found three more places and repaired them (F-124). The maintainer typed with an input method into the repaired editor on that page on 2026-12-29 and said it worked; which method, which browser and which of the page's places were not said. Closed 2026-12-29 for the merge of WS-10. Another browser than Chromium has not been tried by this plan's thread. |
 
 ## 11. Considered and not planned
 
@@ -10898,4 +10941,35 @@ lockfile holds 1.18.0.
   New here: F-119 to F-122, D-93 to D-97.
   Next, at the maintainer's word: merge the branch into `main`. K-75
   asks that someone types with a real input method first.
+  Checked with `make lint-markdown`.
+- **2026-12-29, WS-10: faults beside badges found and repaired.** The
+  maintainer's word was "Do step 5, then stop: WS-10: merge its branch
+  into main, once someone has typed with a real input method".
+  For the try a page was made in scratch space that holds the editor on
+  a deck in memory and shows what the deck stores. Composing into it
+  through the debugging interface showed F-123 and F-124, both in the
+  commit `47a87c077`. `main` was not moved then. The faults are
+  repaired in the commit that holds this entry, on the same branch: one
+  file added (`slideTextRows.ts`) and six changed, with nine cases more
+  in the browser row of composed text and one unit check more.
+  The try. The maintainer typed into the repaired editor on that page
+  and said: "my input method typing worked; commit the repair and merge
+  into main" (K-75).
+  Proofs, on this repair merged with `main` at `7bb3e1dc8`: the affected
+  rows of `make check` (run `ws10m2-affected`, 919 rows), the owner's
+  rows (`ws10m2-owner`, 121), the 71 rows of 15 owners that only `ci`
+  runs (`ws10m2-ci-m-*`) and the visual rows (`ws10m2-visual`, 59, no
+  capture changed). All passed. After them two cases of the browser row
+  were made stronger, and the three browser rows of the text editor ran
+  again (`ws10m4-text`) with the static checks (`ws10m4-*`): `make lint`
+  for types, frontend, scripts and frontend-boundary, `make
+  source-check` for catalog and generated, and `make
+  frontend-fallow-static`. All passed.
+  Mutants. Nine parts of the repair were taken out one at a time in
+  scratch copies, and the twenty cases of the browser row were run
+  against each in Chromium. Two were not caught at first, the arrows and
+  the end of a wrapped row, and the two stronger cases are for them. Each
+  of the nine now fails at least one case.
+  Not verified: another browser than Chromium, and the keys of a Mac.
+  New here: F-123 to F-125, D-98.
   Checked with `make lint-markdown`.

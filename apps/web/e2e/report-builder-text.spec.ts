@@ -396,6 +396,14 @@ test("text composed with an input method goes where the caret stands in every fo
   const composed = "日本";
   // A character typed next shows that the caret stands behind them.
   const typed = `${composed}x`;
+  // Text without spaces that wraps, with a badge in each of its rows.
+  const unbroken = plain("字".repeat(20));
+  const wrapping = (first: string) =>
+    paragraph([
+      badge(first, "red"),
+      unbroken,
+      ...Array.from({ length: 9 }, () => [badge("A", "red"), unbroken]).flat(),
+    ]);
   // Where the caret goes from the end of the text, by key, and what the
   // block then holds.
   const cases: Record<
@@ -432,6 +440,70 @@ test("text composed with an input method goes where the caret stands in every fo
       content: [paragraph([bold("a⚠️"), plain(" b")])],
       keys: ["ArrowLeft", "ArrowLeft"],
       result: [paragraph([bold(`a⚠️${typed}`), plain(" b")])],
+    },
+    // Beside a badge without text between, and at the edges of a line of
+    // badges, which a browser takes for lines of their own.
+    behind_badges: {
+      content: [paragraph([badge("A", "red"), badge("B", "navy")])],
+      result: [
+        paragraph([badge("A", "red"), badge("B", "navy"), plain(typed)]),
+      ],
+    },
+    second_badge: {
+      content: [paragraph([badge("A", "red"), badge("B", "navy")])],
+      keys: ["ArrowLeft", "ArrowLeft"],
+      result: [paragraph([badge("A", "red"), badge(`${typed}B`, "navy")])],
+    },
+    home: {
+      content: [paragraph([badge("A", "red"), badge("B", "navy")])],
+      keys: ["Home"],
+      result: [paragraph([badge(`${typed}A`, "red"), badge("B", "navy")])],
+    },
+    end: {
+      content: [paragraph([badge("A", "red"), badge("B", "navy")])],
+      keys: ["Home", "End"],
+      result: [
+        paragraph([badge("A", "red"), badge("B", "navy"), plain(typed)]),
+      ],
+    },
+    down: {
+      content: [
+        paragraph(
+          [badge("Tag", "red"), plain(" "), badge("Tag", "red")],
+          [badge("Tag", "navy"), plain(" "), badge("Tag", "navy")],
+        ),
+        paragraph([badge("Tag", "blue")]),
+      ],
+      keys: ["ControlOrMeta+Home", "ArrowDown", "ArrowDown"],
+      result: [
+        paragraph(
+          [badge("Tag", "red"), plain(" "), badge("Tag", "red")],
+          [badge("Tag", "navy"), plain(" "), badge("Tag", "navy")],
+        ),
+        paragraph([badge(`${typed}Tag`, "blue")]),
+      ],
+    },
+    up: {
+      content: [bullets([badge("1", "red")], [badge("2", "red")])],
+      keys: ["ArrowUp"],
+      result: [bullets([badge("1", "red"), plain(typed)], [badge("2", "red")])],
+    },
+    // Where text without spaces wraps, one place ends a row and starts the
+    // next.
+    wrapped: {
+      content: [wrapping("A")],
+      keys: ["ControlOrMeta+Home", "End", "Home"],
+      result: [wrapping(`${typed}A`)],
+    },
+    over_selection: {
+      content: [paragraph([badge("⚠️", "red"), plain(" b")])],
+      keys: ["Shift+Home"],
+      result: [paragraph([badge(typed, "red")])],
+    },
+    over_all: {
+      content: [paragraph([badge("⚠️", "red"), plain(" b")]), strip("c", "red")],
+      keys: ["ControlOrMeta+a"],
+      result: [paragraph(typed)],
     },
     margin_badge: {
       content: [bullets([badge("1", "red"), plain("x")])],

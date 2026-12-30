@@ -425,6 +425,7 @@
         "apps/web/src/reportBuilder/editor/slideText/slideTextDocument.ts",
         "apps/web/src/reportBuilder/editor/slideText/slideTextDrawing.ts",
         "apps/web/src/reportBuilder/editor/slideText/slideTextLines.ts",
+        "apps/web/src/reportBuilder/editor/slideText/slideTextRows.ts",
         "apps/web/src/reportBuilder/editor/slideText/slideTextSelection.ts",
         "apps/web/src/reportBuilder/editor/slideText/slideTextTestSupport.ts",
         "apps/web/src/reportBuilder/editor/slideText/slideTextTyping.node.test.ts",

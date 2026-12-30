@@ -78,6 +78,7 @@ builder's.
 | [slideText/slideTextLines.ts](slideText/slideTextLines.ts) | The lines of every block, and turning lines into a list, a code block, a strip or paragraphs, one line for one line. |
 | [slideText/slideTextCommands.ts](slideText/slideTextCommands.ts) | The text tools' commands, and which forms a selection has and can be given. |
 | [slideText/slideTextTyping.ts](slideText/slideTextTyping.ts) | Typed text, line ends, deleting across lines, and the caret at a badge's or swatch's edge. |
+| [slideText/slideTextRows.ts](slideText/slideTextRows.ts) | Home, End and the arrows up and down in a row that holds a badge or a swatch, which the browser takes for a line of its own. |
 | [slideText/slideTextSelection.ts](slideText/slideTextSelection.ts) | The first and last place of the text for a caret, and all of it selected, where a list's marker would stop the browser. |
 | [slideText/slideTextUpkeep.ts](slideText/slideTextUpkeep.ts) | After each change: a list whose items changed is numbered again from its start, and what holds no characters stays only while the caret is in it. |
 | [slideText/slideTextClipboard.ts](slideText/slideTextClipboard.ts) | Copying characters for other programs and forms under a type of the builder's own; anything else pasted arrives as characters. |

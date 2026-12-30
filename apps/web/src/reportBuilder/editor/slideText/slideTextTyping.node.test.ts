@@ -261,8 +261,17 @@ describe("typing slide text", () => {
       paragraph("ab"),
     ]);
     expect(stored(forward(caretBehind(sign, "a")))).toEqual([paragraph("ab")]);
-    // No caret stands between the two: the selector is not drawn.
-    expect(select(stateOf(sign), 3).selection.from).toBe(4);
+    // No caret stands between the two, and no selection starts or ends
+    // there: the selector is not drawn.
+    const open = stateOf(sign);
+    expect(select(open, 3).selection.from).toBe(4);
+    for (const [anchor, head] of [
+      [1, 3],
+      [3, 1],
+    ] as const) {
+      const { from, to } = select(open, anchor, head).selection;
+      expect([from, to]).toEqual([1, 4]);
+    }
     expect(deleteBeside(caretBefore([paragraph("ab")], "b").tr, -1)).toBeNull();
   });
 });

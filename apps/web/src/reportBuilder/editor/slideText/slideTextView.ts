@@ -7,6 +7,7 @@
 
 import {
   deckLimits,
+  drawnText,
   scalarCount,
   slideStyle,
   type TextBody,
@@ -19,6 +20,7 @@ import {
   undoNoScroll,
 } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
+import type { Node as EditorNode } from "prosemirror-model";
 import {
   type Command,
   EditorState,
@@ -50,6 +52,7 @@ import {
   slideTextDrawing,
   slideTextEditorStyle,
 } from "./slideTextDrawing";
+import { toNextRow, toRowEdge } from "./slideTextRows";
 import { textEnd, WholeText } from "./slideTextSelection";
 import {
   caretAt,
@@ -108,8 +111,10 @@ export interface SlideTextView {
 
 // A browser composes text only inside a text node. Where the caret stands
 // beside a badge, a swatch or a character that is not drawn, one character
-// without a width holds the place while a composition lasts. It is never in
-// the content the editor gives out.
+// without a width holds the place while a composition lasts. So it does at
+// the first place in a badge or a swatch, which a browser takes for the end
+// of the text in front of it. It is never in the content the editor gives
+// out.
 const placeholder = "\u2060";
 const placeholderKey = new PluginKey<number | null>("slideTextPlaceholder");
 const placeholderPlugin = new Plugin<number | null>({
@@ -131,27 +136,44 @@ const placeholderPlugin = new Plugin<number | null>({
 const endsUndrawn = (text: string | undefined) =>
   /\p{Variation_Selector}$/u.test(text ?? "");
 
+/** Puts the placeholder where a composition needs it. Over a selection it
+ * takes the selection's place, as a typed character does. */
 function holdPlace(state: EditorState): Transaction | null {
   const { $from, empty } = state.selection;
-  if (!empty) return null;
   const { nodeBefore, nodeAfter } = $from;
-  const inText = nodeBefore ? nodeBefore.isText : nodeAfter?.isText;
-  if (inText && !endsUndrawn(nodeBefore?.text)) return null;
-  return state.tr
-    .insertText(placeholder)
-    .setMeta(asIs, true)
-    .setMeta(placeholderKey, { at: $from.pos });
+  const inText = nodeBefore
+    ? nodeBefore.isText
+    : nodeAfter?.isText && !isLabel($from.parent);
+  if (empty && inText && !endsUndrawn(nodeBefore?.text)) return null;
+  const tr = state.tr.insertText(placeholder);
+  if (empty) tr.setMeta(asIs, true);
+  // In the place of a whole badge's text the caret comes to stand outside.
+  let at = tr.selection.from - 1;
+  while (at > 0 && tr.doc.textBetween(at, at + 1) !== placeholder) at -= 1;
+  return caretAt(tr, at + 1).setMeta(placeholderKey, { at });
 }
 
-/** The caret as the browser shows it: a node, and a place in it. */
-function shownCaret(view: EditorView) {
+/** The selection's two places as the browser shows them; null without any. */
+function shownSelection(view: EditorView) {
   const root = view.root as { getSelection?: Document["getSelection"] };
-  const selection = root.getSelection?.();
-  const node = selection?.isCollapsed ? selection.focusNode : null;
-  return node && view.dom.contains(node)
-    ? { node, offset: selection?.focusOffset ?? 0 }
+  const { anchorNode, anchorOffset, focusNode, focusOffset } =
+    root.getSelection?.() ?? {};
+  return view.dom.contains(anchorNode ?? null) &&
+    view.dom.contains(focusNode ?? null)
+    ? {
+        anchor: view.posAtDOM(anchorNode as Node, anchorOffset ?? 0, 1),
+        head: view.posAtDOM(focusNode as Node, focusOffset ?? 0, 1),
+      }
     : null;
 }
+
+/** Whether nothing that is drawn lies between two places, only edges of
+ * badges and swatches and hidden selectors. A browser shows the caret at any
+ * one of them for all. */
+const sameToBrowser = (doc: EditorNode, one: number, other: number) =>
+  drawnText(
+    doc.textBetween(Math.min(one, other), Math.max(one, other), "\n", "\n"),
+  ) === "";
 
 function leavePlace(state: EditorState): Transaction | null {
   const at = placeholderKey.getState(state) ?? null;
@@ -235,6 +257,11 @@ const leaveCode: Command = (state, dispatch) => {
   return true;
 };
 
+const either =
+  (first: Command, second: Command): Command =>
+  (state, dispatch, view) =>
+    first(state, dispatch, view) || second(state, dispatch, view);
+
 const goToEnd = (direction: 1 | -1) =>
   typed((tr) => caretAt(tr, textEnd(tr.doc, direction)));
 const selectToEnd = (direction: 1 | -1) =>
@@ -257,8 +284,18 @@ const editingKeys = keymap({
   Delete: typed((tr) => deleteBeside(tr, 1)),
   ArrowLeft: typed((tr) => crossLabelEdge(tr, -1)),
   ArrowRight: typed((tr) => crossLabelEdge(tr, 1)),
-  ArrowUp: pastEdge(-1),
-  ArrowDown: pastEdge(1),
+  ArrowUp: either(pastEdge(-1), toNextRow(-1)),
+  ArrowDown: either(pastEdge(1), toNextRow(1)),
+  "Shift-ArrowUp": toNextRow(-1, true),
+  "Shift-ArrowDown": toNextRow(1, true),
+  Home: toRowEdge(-1),
+  End: toRowEdge(1),
+  "Shift-Home": toRowEdge(-1, true),
+  "Shift-End": toRowEdge(1, true),
+  "Cmd-ArrowLeft": toRowEdge(-1),
+  "Cmd-ArrowRight": toRowEdge(1),
+  "Shift-Cmd-ArrowLeft": toRowEdge(-1, true),
+  "Shift-Cmd-ArrowRight": toRowEdge(1, true),
   "Mod-a": typed((tr) => tr.setSelection(new WholeText(tr.doc))),
   "Mod-Home": goToEnd(-1),
   "Mod-End": goToEnd(1),
@@ -316,8 +353,6 @@ export function createSlideTextView(
   let stored = options.content;
   let forms = "";
   let placeTimer: ReturnType<typeof setTimeout> | undefined;
-  // Where the browser showed the caret when the editor last knew its place.
-  let known: ReturnType<typeof shownCaret> = null;
 
   const showForms = (state: EditorState) => {
     const next = textFormState(state);
@@ -355,7 +390,6 @@ export function createSlideTextView(
       showContent(shown);
     }
     view.updateState(next);
-    known = shownCaret(view);
     showForms(next);
   };
   const run = (command: TextCommand) => {
@@ -455,15 +489,21 @@ export function createSlideTextView(
           clearTimeout(placeTimer);
           // The library reads a caret that a key moved a moment after the
           // key, and the browser composes where it shows the caret.
-          const caret = shownCaret(view);
+          const { doc, tr, selection } = view.state;
+          const shown = shownSelection(view);
           if (
-            caret &&
-            (caret.node !== known?.node || caret.offset !== known.offset)
-          ) {
-            const at = view.posAtDOM(caret.node, caret.offset, 1);
-            if (at !== view.state.selection.head)
-              apply(caretAt(view.state.tr, at));
-          }
+            shown &&
+            !(selection instanceof WholeText) &&
+            !(
+              sameToBrowser(doc, shown.anchor, selection.anchor) &&
+              sameToBrowser(doc, shown.head, selection.head)
+            )
+          )
+            apply(
+              tr.setSelection(
+                TextSelection.create(doc, shown.anchor, shown.head),
+              ),
+            );
           const held = holdPlace(view.state);
           if (held) apply(held);
           return false;
