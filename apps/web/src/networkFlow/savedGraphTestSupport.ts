@@ -130,6 +130,7 @@ export const savedGraphSelectorFixture = {
   source_vertex_id: `nfe_${"1".repeat(64)}`,
   endpoint_value: "192.0.2.1",
 };
+/** A saved result of one vertex, which `savedGraphSelectorFixture` names. */
 export function savedGraphResultFixture(
   graph = savedGraphFixture({
     selected_result_binding: savedGraphBindingFixture,
@@ -155,7 +156,23 @@ export function savedGraphResultFixture(
           property_keys: [],
           metadata_keys: [],
         },
-        vertices: [],
+        vertices: [
+          {
+            vertex_id: `vx_${"1".repeat(64)}`,
+            vertex_kind: "network_flow.ip_endpoint.v1",
+            vertex_family: "network_flow.ip_endpoint.v1",
+            labels: [],
+            properties: {},
+            metadata: {
+              mapping_rule_id: null,
+              aggregation_rule_id: null,
+              aggregation_source_refs: [],
+              mapped_metadata: {},
+            },
+            source_entity_ref: null,
+            sort_key: savedGraphSelectorFixture.source_vertex_id,
+          },
+        ],
         edges: [],
         validation_summary: {
           status: "passed",
@@ -176,7 +193,12 @@ export function savedGraphResultFixture(
           max_kind_filters: 0,
         },
       },
-      vertex_selectors: [],
+      vertex_selectors: [
+        {
+          projected_vertex_id: `vx_${"1".repeat(64)}`,
+          selector: savedGraphSelectorFixture,
+        },
+      ],
       edge_annotations: [],
       source_table_refs: [],
       result_limits: {

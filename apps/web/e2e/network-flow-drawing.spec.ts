@@ -1809,6 +1809,198 @@ test("Network Analysis draws a saved graph's result, selects from its drawing an
   ).toHaveCount(4);
 });
 
+test("Network Analysis ends a selection in a saved graph with its time bucket, names it with its temporal context, and reveals it on the list page that holds it", async ({
+  page,
+}) => {
+  // The first hour holds 10.0.0.1 with 500 others, which is one vertex more
+  // than a list page; the second holds no flow; the third holds 10.0.0.1 with
+  // one of them. The layout keeps every other endpoint clear of 10.0.0.1, and
+  // not of each other, so the third hour draws two circles that never touch.
+  const leaves = Array.from(
+    { length: 500 },
+    (_, index) =>
+      `10.0.${1 + Math.floor(index / 250)}.${String(1 + (index % 250))}`,
+  );
+  const [firstLeaf] = leaves;
+  if (!firstLeaf) throw new Error("Missing leaves");
+  await openGraph(page, "GNDRAWBUCKET", [
+    ...leaves.map((leaf, index) =>
+      flowBetween(0, index % 58, "10.0.0.1", leaf, 443),
+    ),
+    flowBetween(2, 0, "10.0.0.1", firstLeaf, 443),
+  ]);
+  await openGraphQueryControls(page);
+  await page.getByLabel("Time buckets", { exact: true }).check();
+  await page.getByLabel("Flow starts at or after").fill("2026-07-10T00:00:00Z");
+  await page.getByLabel("Flow starts before").fill("2026-07-10T03:00:00Z");
+  const queried = page.waitForResponse((r) => graphRoute.test(r.url()));
+  await page.getByTestId(networkAnalysisTestId("accepted-query-apply")).click();
+  expect((await queried).status()).toBe(200);
+  await expect(page.getByText("Bucket 1 of 3", { exact: true })).toBeVisible();
+
+  await page.getByTestId(networkAnalysisTestId("graph-surface-saved")).click();
+  const panel = page.getByTestId(networkAnalysisTestId("saved-graphs"));
+  await panel.getByTestId(networkAnalysisTestId("saved-graph-create")).click();
+  await page
+    .getByTestId(networkAnalysisTestId("saved-graph-name"))
+    .fill("Saved graph by hour");
+  const built = page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      savedResultRoute.test(response.url()) &&
+      response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Save graph" }).click();
+  const decoded = networkFlowDecoders.graphViewResult.decode(
+    (await (await built).json()).data,
+  );
+  if (!decoded.ok) throw new Error("Invalid real saved graph result");
+  const saved = decoded.value.result;
+  if (saved.result_variant.kind !== "time_bucket_v1")
+    throw new Error("The saved result has no time buckets");
+  const [firstBucket] = saved.result_variant.time_buckets;
+  expect(
+    saved.result_variant.time_buckets.map((bucket) => [
+      bucket.unique_vertex_count,
+      bucket.edge_count,
+    ]),
+  ).toEqual([
+    [501, 500],
+    [0, 0],
+    [2, 1],
+  ]);
+
+  const region = graphDrawingRegion(page);
+  await expect(region).toBeVisible();
+  const drawer = page.getByTestId(
+    networkAnalysisTestId("saved-graph-contributors"),
+  );
+  const announcement = page.getByTestId(
+    networkAnalysisTestId("graph-live-region"),
+  );
+  const offPage = drawer.getByText("Selected object is off-page.");
+  const reveal = drawer.getByRole("button", { name: "Reveal selected object" });
+  const next = panel.getByRole("button", { name: "Next bucket" });
+  const previous = panel.getByRole("button", { name: "Previous bucket" });
+  const vertexPages = panel.getByRole("navigation", {
+    name: "vertices navigation",
+  });
+  const vertexControl = (endpoint: string) => {
+    const entry = saved.vertex_selectors.find(
+      (each) => each.selector.endpoint_value === endpoint,
+    );
+    if (!entry) throw new Error(`Missing server vertex ${endpoint}`);
+    return panel
+      .getByTestId(
+        networkAnalysisSavedGraphVertexTestId(entry.projected_vertex_id),
+      )
+      .getByRole("button");
+  };
+  const requests: Request[] = [];
+  page.on("request", (request) => {
+    if (savedContributorRoute.test(request.url())) requests.push(request);
+  });
+
+  // The lists show their endpoints in order, 500 a page. The last of the first
+  // page stands far below the region's edge until the list is scrolled to it.
+  const lowest = [...leaves, "10.0.0.1"].sort().at(-2);
+  if (!lowest) throw new Error("Missing the first page's last endpoint");
+  await tab(page, "lists").click();
+  await expect(vertexPages).toContainText("Page 1 of 2");
+  await expect(vertexControl(lowest)).not.toBeInViewport();
+  await vertexControl(lowest).click();
+  await expect(drawer).toContainText(`Vertex ${lowest}`);
+  await expect(drawer).toContainText(
+    "Contributors across the full query range.",
+  );
+  await expect(drawer).toContainText("Row ");
+  await expect(offPage).toHaveCount(0);
+
+  // On the other page the selection stays, is said to be off-page, and is
+  // brought back by its command, in view and with focus on its Select control.
+  await vertexPages.getByRole("button", { name: "Next" }).click();
+  await expect(offPage).toBeVisible();
+  await expect(announcement).toContainText("Selected object is off-page.");
+  await expect(drawer).toContainText(`Vertex ${lowest}`);
+  await expect(vertexControl(lowest)).toHaveCount(0);
+  await reveal.click();
+  await expect(vertexPages).toContainText("Page 1 of 2");
+  await expect(vertexControl(lowest)).toBeFocused();
+  await expect(vertexControl(lowest)).toHaveAttribute("aria-pressed", "true");
+  await expect(vertexControl(lowest)).toBeInViewport();
+  await expect(offPage).toHaveCount(0);
+  expect(requests).toHaveLength(1);
+
+  // The drawing shows every vertex of the bucket, so the statement about the
+  // lists is not made there.
+  await tab(page, "drawing").click();
+  await expect(region).toBeVisible();
+  expect(await description(page)).toContain(`Selected: vertex ${lowest}.`);
+  await expect(reveal).toHaveCount(0);
+  await tab(page, "lists").click();
+
+  // An edge of a temporal result is named with its bucket.
+  const edge = saved.edge_annotations.find(
+    (entry) =>
+      entry.selector.kind === "time_bucket_edge" &&
+      entry.selector.bucket_start_utc === firstBucket.start_utc &&
+      entry.selector.destination_endpoint_value === firstLeaf,
+  );
+  if (!edge) throw new Error("Missing server edge");
+  await panel
+    .getByTestId(networkAnalysisSavedGraphEdgeTestId(edge.projected_edge_id))
+    .getByRole("button")
+    .click();
+  await expect(drawer).toContainText(`Edge 10.0.0.1 → ${firstLeaf}`);
+  await expect(drawer).toContainText(
+    `Contributors in bucket [${firstBucket.start_utc}, ${firstBucket.end_utc}).`,
+  );
+
+  // Another bucket ends the selection and its drawer, starts the lists on
+  // their first page, and leaves focus on the command.
+  await vertexPages.getByRole("button", { name: "Next" }).click();
+  await expect(vertexPages).toContainText("Page 2 of 2");
+  await next.click();
+  await expect(drawer).toHaveCount(0);
+  await expect(announcement).toHaveText("Bucket 2 of 3. Selection cleared.");
+  await expect(next).toBeFocused();
+  await expect(
+    panel.getByText("No flows start in this bucket.", { exact: true }),
+  ).toBeVisible();
+  await previous.click();
+  await expect(vertexPages).toContainText("Page 1 of 2");
+  await expect(panel.locator('[aria-pressed="true"]')).toHaveCount(0);
+  await expect(drawer).toHaveCount(0);
+
+  // The drawing of a bucket that holds the selected endpoint as well shows
+  // it unselected.
+  await vertexControl("10.0.0.1").click();
+  await expect(drawer).toContainText("Vertex 10.0.0.1");
+  await next.click();
+  await next.click();
+  await expect(panel.getByText("Bucket 3 of 3", { exact: true })).toBeVisible();
+  await tab(page, "drawing").click();
+  await expect(region).toBeVisible();
+  const third = await settledMarks(page, 2);
+  expect(allAtRest(third)).toBe(true);
+  expect(await description(page)).not.toContain("Selected:");
+  await expect(drawer).toHaveCount(0);
+
+  // A selection made in the drawing ends with its bucket in the same way.
+  const [mark] = third.vertices;
+  if (!mark) throw new Error("No vertex is drawn");
+  await pressDrawing(page, mark);
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText(
+    "Contributors across the full query range.",
+  );
+  await previous.click();
+  await expect(drawer).toHaveCount(0);
+  await next.click();
+  await expect(region).toBeVisible();
+  expect(allAtRest(await settledMarks(page, 2))).toBe(true);
+});
+
 test("Network Analysis keeps the Graph view and the saved result viewer inside the work area at every supported size, with the query controls closed to one row", async ({
   page,
 }) => {

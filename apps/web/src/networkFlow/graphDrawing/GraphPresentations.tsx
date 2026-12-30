@@ -17,6 +17,7 @@ import {
   type GraphDrawingLine,
   type GraphDrawingModel,
   graphDrawingEdgeBound,
+  graphDrawingLineLabel,
   graphDrawingOverBound,
   graphDrawingVertexBound,
 } from "./graphDrawingModel";
@@ -307,26 +308,79 @@ export function GraphPresentationPanel({
 }
 
 /**
- * States that the selected mark lies outside the shown part of the drawing
- * and offers to center it (Design §13.1). It belongs in the host's drawer.
+ * What a host's drawer says of its selection below its title (Design §13.1):
+ * the time the contributors cover, or what a line stands for; and where the
+ * selection is, when the shown presentation does not show it, with the
+ * command that brings it into view.
  */
-export function GraphSelectionOutsideView({
+export function GraphSelectionContext({
   presentations,
+  line,
+  selection,
+  offPage,
+  onReveal,
 }: {
   readonly presentations: GraphPresentations;
+  /** The line whose edges the drawer lists, while it lists them. */
+  readonly line: GraphDrawingLine | null;
+  readonly selection: NetworkFlowGraphSelector | null;
+  /** Whether the selected object is on a list page that is not shown. */
+  readonly offPage: boolean;
+  readonly onReveal: () => void;
 }) {
-  if (presentations.shown !== "drawing" || presentations.selectionInView)
-    return null;
   return (
-    <div>
-      <span>Selected object is outside the view. </span>
-      <Button
-        tone="secondary"
-        onClick={() => presentations.centerPort.current?.()}
-      >
-        Center selected object
-      </Button>
-    </div>
+    <>
+      <p style={contextStyle}>
+        {line !== null
+          ? `This line stands for ${countNoun(line.edges.length, "edge", "edges")}. Select one to see its contributors.`
+          : selection?.kind === "time_bucket_edge"
+            ? `Contributors in bucket [${selection.bucket_start_utc}, ${selection.bucket_end_utc}).`
+            : "Contributors across the full query range."}
+      </p>
+      {presentations.shown === "drawing" && !presentations.selectionInView ? (
+        <div>
+          <span>Selected object is outside the view. </span>
+          <Button
+            tone="secondary"
+            onClick={() => presentations.centerPort.current?.()}
+          >
+            Center selected object
+          </Button>
+        </div>
+      ) : null}
+      {presentations.shown === "lists" && offPage ? (
+        <div>
+          <span>Selected object is off-page. </span>
+          <Button tone="secondary" onClick={onReveal}>
+            Reveal selected object
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The host's polite announcements (Design §13.1): the edges a pressed line
+ * lists, and otherwise what the host has to say of its result.
+ */
+export function GraphAnnouncement({
+  line,
+  children,
+}: {
+  readonly line: GraphDrawingLine | null;
+  readonly children: string;
+}) {
+  return (
+    <span
+      aria-live="polite"
+      data-testid={networkAnalysisTestId("graph-live-region")}
+      style={visuallyHiddenStyle}
+    >
+      {line === null
+        ? children
+        : `${countNoun(line.edges.length, "edge", "edges")} listed for the line ${graphDrawingLineLabel(line)}.`}
+    </span>
   );
 }
 
@@ -354,4 +408,21 @@ const statementStyle = {
   alignItems: "center",
   flexWrap: "wrap",
   gap: "var(--ct-spacing-sm)",
+} satisfies CSSProperties;
+
+const contextStyle = {
+  margin: 0,
+  padding: "var(--ct-spacing-xs)",
+  overflowWrap: "anywhere",
+  fontSize: "var(--ct-typography-metadata-fontSize)",
+} satisfies CSSProperties;
+
+const visuallyHiddenStyle = {
+  blockSize: 1,
+  clip: "rect(0 0 0 0)",
+  clipPath: "inset(50%)",
+  inlineSize: 1,
+  overflow: "hidden",
+  position: "absolute",
+  whiteSpace: "nowrap",
 } satisfies CSSProperties;

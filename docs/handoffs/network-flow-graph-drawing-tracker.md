@@ -100,7 +100,8 @@ Adopted on 2026-12-29: units GD-6, GD-7 and GD-8, as Design 0.28.0 with
 `D-AC-118` to `D-AC-120`, on the maintainer's "Adopt GD-6, GD-7 and GD-8
 into Design" (sections 7.6 to 7.8). GD-6 was corrected first, by their
 answer. GD-6 is built by WS-8 and landed (section 8.13). GD-7 is built by
-WS-9 and landed (section 8.14). GD-8 is not built.
+WS-9 and landed (section 8.14). GD-8 is built by WS-10 and landed
+(section 8.15).
 
 Open:
 
@@ -111,8 +112,8 @@ Open:
   observation and failed load stand.
 - WS-9's three readings of GD-7, which the maintainer may overturn
   (section 8.14).
-- The build of GD-8: WS-10. Until it lands, the product on the main line
-  does not meet this unit of Design.
+- WS-10's five readings of GD-8, which the maintainer may overturn
+  (section 8.15).
 - G-21, which WS-8 found: a line's arrowhead answers up to 3 CSS px
   further out than Design's 4.
 - G-20, which WS-13 found: the limit a refused graph names can differ
@@ -718,7 +719,7 @@ GD-7 (section 7.7). Built by WS-9 and landed (section 8.14).**
 
 **G-16. Selection in the saved result viewer (found by WS-4, section
 8.7). Q-14 is answered (form A). Design states it since GD-8 (section
-7.8). Not built.**
+7.8). Built by WS-10 and landed (section 8.15).**
 
 - Remediation: by Q-14's answer. Design states for the viewer the three
   rules it states for unsaved exploration: a bucket change clears the
@@ -2171,7 +2172,7 @@ three units what section 7.5 describes for GD-5.
 | WS-V Closing validation | All | Every workstream above | DONE 2026-12-29 on `90e312b81` (section 8.10) |
 | WS-8 Which mark answers a press | G-14 | None; GD-6 is adopted and Q-15 is answered (form D) | DONE: built and landed 2026-12-29 (section 8.13) |
 | WS-9 A label at the edge and at the ring | G-15 | None; GD-7 is adopted and Q-12 is answered (form A); after WS-8 | DONE: built 2026-12-29, landed 2026-12-30 (section 8.14) |
-| WS-10 Selection in the saved result viewer | G-16 | None; GD-8 is adopted and Q-14 is answered (form A) | TODO (section 8.11) |
+| WS-10 Selection in the saved result viewer | G-16 | None; GD-8 is adopted and Q-14 is answered (form A) | DONE: built and landed 2026-12-30 (section 8.15) |
 | WS-11 Rows that come and go above a saved result | G-17 | Q-18; after WS-10 | TODO (section 8.11) |
 | WS-12 Room in the states not measured | G-18 | None to measure; the maintainer's word before a merge of rows | TODO (section 8.11) |
 | WS-13 The graph read's columns and sort | G-13 | None; Q-16 is answered (form A) | DONE: built and landed 2026-12-29 (section 8.12) |
@@ -4801,8 +4802,9 @@ raised, and the proofs no run reached.
   `graph_drawing_faint_lines`, `graph_drawing_labels` (since WS-9),
   `graph_drawing_layout_worker`, `graph_drawing_marks`,
   `graph_drawing_no_context`, `graph_drawing_positions`,
-  `graph_drawing_saved`, `graph_drawing_selection`,
-  `graph_drawing_stopped` and `graph_view_room`, and the row
+  `graph_drawing_saved`, `graph_drawing_saved_buckets` (since WS-10),
+  `graph_drawing_selection`, `graph_drawing_stopped` and
+  `graph_view_room`, and the row
   `accessibility.graph_drawing_keyboard`. Owner `web.networkflow` has
   the `regression` rows `graph_drawing_arrangement`,
   `graph_drawing_marks`, `graph_drawing_model`,
@@ -4876,9 +4878,9 @@ section 5, the new rows proven by mutation, and this tracker updated.
 - **WS-9. A label at the edge and at the ring (G-15).** Built and landed;
   section 8.14 has what changed, its readings, its proofs and its cost.
   No golden moved.
-- **WS-10. Selection in the saved result viewer (G-16).** GD-8 is adopted.
-  It adds the first browser row that opens a
-  saved temporal result.
+- **WS-10. Selection in the saved result viewer (G-16).** Built and
+  landed; section 8.15 has what changed, its readings and its proofs. No
+  golden moved.
 - **WS-11. Rows that come and go above a saved result (G-17).** Waits on
   Q-18. After WS-10, which changes the same panel. Under form A it is
   one browser row and no product change.
@@ -4937,9 +4939,9 @@ section 5, the new rows proven by mutation, and this tracker updated.
   its port to another session's run: run the suite again and the rest
   is reused.
 
-**A suggested order.** The three units are adopted. WS-8 and
-WS-9 have landed. WS-10, WS-11 and WS-12 follow one at a time, since they
-share files.
+**A suggested order.** The three units are adopted, and WS-8, WS-9 and
+WS-10 have landed. WS-11 and WS-12 follow one at a time, since they share
+files.
 WS-14 at any time. WS-16's first item whenever the maintainer can open a
 served page, then WS-15, and WS-V2 last.
 
@@ -5366,9 +5368,104 @@ round of checks. In that round two tests that start the packaged server,
 `TestReadyState_Process` and
 `TestFreshEnvironmentRestoreWorkbookConsistency_Integration`, timed out
 waiting for it to be ready, both in the same 16 seconds and with two other
-sessions' runs on the host. Neither reads the drawing. They ran again in
-the second round, whose checks are those listed above except the repeats
-and the measurement row; the landing was made only if all of them passed.
+sessions' runs on the host. Neither reads the drawing. Both passed in the
+second round, in which one workbook test, `gridProvenance`, reached its
+15-second limit while two other sessions' runs began. It then passed five
+of five alone, and the affected set passed whole. The other checks listed
+above passed too; the repeats and the measurement row were not run again.
+Landed as `c8f310699`. The landing script then hung at its last proof for
+5 h 43 min and held the main checkout's workspace lock meanwhile, because
+nothing was pending there and it asked for a list of nothing. Repaired in
+the session's saved scripts; the landed files were proven afterwards.
+
+**Found and not built.** Nothing new.
+
+### 8.15 WS-10 results
+
+Started 2026-12-30 on the maintainer's "Yes continue the plan". **Status:
+DONE on 2026-12-30.** Built in the worktree `nf-graph-ws1` on
+`bb40135e4`, replayed onto `d63bfd790`, and landed in the commit that adds
+this section, on the maintainer's "Do step 1, then stop: Land WS-10 on
+main: one commit, replayed onto main's tip, rechecked, fast-forwarded".
+
+**What changed.** The client only, under `apps/web/src/networkFlow/`.
+
+- `SavedGraphResultNavigation.ts` holds no page, bucket or selection rules
+  of its own any more. It moves a saved result by `transitionExploration`,
+  the pure rules unsaved exploration already follows, so a bucket change
+  ends the selection, its contributors and a read of them that is under
+  way, and starts both lists on their first page. A move between list
+  pages keeps all three. One method, `navigate`, takes the place of
+  `selectObject` and `setPage`.
+- `NetworkFlowSavedGraphPanel.tsx`: the drawer names the selected object,
+  `Vertex 10.0.0.1` or an edge's label, and says what its contributors
+  cover: the full query range, or for an edge of a temporal result its
+  bucket. In Lists, a selection on a page not shown is said to be
+  off-page, and `Reveal selected object` shows its page and puts focus on
+  its Select control.
+- `graphDrawing/GraphPresentations.tsx` holds what both hosts say of a
+  selection, `GraphSelectionContext`, and their polite announcements,
+  `GraphAnnouncement`. The exploration panel uses the same two parts and
+  shows what it showed before.
+
+**Readings.** The maintainer may overturn any of them.
+
+1. "Concise polite announcements" of a bucket or page change name no host.
+   The viewer now makes them, in the words exploration uses.
+2. The drawer's title named the saved graph, as `Contributors ·` and its
+   name. It names the object instead, as in exploration. The saved graph's
+   name stands beside the drawer, on the result's own line.
+3. The off-page statement is made in Lists alone, as in exploration. The
+   drawing shows every object of its bucket, so there it would be untrue.
+4. Closing the viewer's drawer leaves the lists where they are scrolled,
+   as before this workstream. In exploration a close scrolls to the entry.
+   Only `Reveal selected object` scrolls in the viewer.
+5. The shared rules keep their names, `Exploration…`, in some 150 places.
+   Renaming them would touch eleven files and change nothing seen.
+
+**Proof.**
+
+- New browser row `graph_drawing_saved_buckets`, the first to open a saved
+  temporal result: 501 vertices in the first of three hours, none in the
+  second, two in the third, read through the real server. It covers the
+  three rules in Lists and in the drawing.
+- Unit rows: two new tests of the viewer and one of its state. The test
+  that held a selection to survive a bucket change is replaced by one
+  that holds it to end.
+- Planted faults: 16 in the unit rows, 15 caught, with two unplanted
+  controls that pass. The sixteenth, a read's count that a selection
+  change no longer raises, makes no difference: the answer is refused by
+  its object as well, and choosing the same object again starts a new
+  read. Two in the browser row, a selection that outlives its bucket and
+  a `Reveal selected object` that does not scroll, both caught.
+
+**Checks**, all on the built tree (runs `ws10d-*`): `make lint` for
+`types`, `frontend` and `frontend-boundary`; `make source-check
+CHECK=generated`; `make frontend-fallow-static`; the affected set of
+`check`, 202 rows; 28 browser rows, which are every row that draws and
+every row that opens a saved graph, with the two Network Analysis visual
+rows, whose goldens are unchanged; and the measurement row
+`saved_graph_dom_ceiling`. All pass.
+
+**Repeats.** `graph_drawing_saved_buckets` and `graph_drawing_saved`,
+ten of ten each (`ws10d-stress`).
+
+Two rounds before it failed, by faults of this workstream and none of
+the product's behavior. The new row passed eight of ten: its third hour
+held two endpoints joined by a flow, which the layout pulls together
+until their circles touch and are read as one. It then passed ten of ten
+with `Reveal selected object` broken on purpose, since the entry it
+revealed was alone on its page and always in view. The accessibility row
+of the viewer looked for the renamed graph's name in the drawer. The
+unused-code check found an exported type that no file imports.
+
+Not run: `make check` as a whole, and the rows that `ci` alone holds for
+other owners.
+
+**Landing.** Replayed onto `d63bfd790`, a migration that drops ten
+indexes and touches no file of this change but the generated render index.
+The checks listed above ran again there, but for the repeats, the planted
+faults and the measurement row.
 
 **Found and not built.** Nothing new.
 
@@ -5858,3 +5955,17 @@ and the measurement row; the landing was made only if all of them passed.
 - **2026-12-30. WS-9 landed (section 8.14).** On the maintainer's "Yes
   continue the plan". Replayed onto `2dbe9dd8e` and checked again there.
   Next: WS-10.
+- **2026-12-30. WS-10 built, not landed (section 8.15).** On the
+  maintainer's "Yes continue the plan". The saved result viewer holds a
+  selection by the rules of unsaved exploration, through the same code: a
+  bucket change ends it, its drawer names it with its temporal context,
+  and a selection on a list page not shown is said to be off-page and can
+  be revealed. New: the browser row `graph_drawing_saved_buckets`, the
+  first to open a saved temporal result. Built in the worktree
+  `nf-graph-ws1` on `bb40135e4`. Check: section 8.15, and
+  `make lint-markdown` passed in the worktree. Next: its landing, then
+  WS-11, which waits on Q-18.
+- **2026-12-30. WS-10 landed (section 8.15).** On the maintainer's "Do step
+  1, then stop: Land WS-10 on main: one commit, replayed onto main's tip,
+  rechecked, fast-forwarded". Replayed onto `d63bfd790` and checked again
+  there. Next: WS-11, which waits on Q-18.

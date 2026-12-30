@@ -91,7 +91,7 @@ async function setup() {
   owner.setActive(true);
   await owner.loadGraphs();
   await vi.waitFor(() =>
-    expect(owner.getSnapshot().navigation.result).not.toBeNull(),
+    expect(owner.getSnapshot().navigation.view.result).not.toBeNull(),
   );
   return {
     owner,
@@ -127,7 +127,7 @@ describe("Saved graph recovery boundaries", () => {
     interrupted.resolve([a]);
     await vi.waitFor(() => expect(owner.getSnapshot().listState).toBe("ready"));
     expect(owner.getSnapshot().graphs).toEqual([]);
-    expect(owner.getSnapshot().navigation.result).toBeNull();
+    expect(owner.getSnapshot().navigation.view.result).toBeNull();
   });
 
   it("keeps a queued unsent abort definite and requires review instead of replay", async () => {
@@ -206,7 +206,7 @@ describe("Saved graph recovery boundaries", () => {
     const attempt = owner.getSnapshot().operation?.attempt;
     owner.pauseSession();
     expect(owner.getSnapshot().operation).toBeNull();
-    expect(owner.getSnapshot().navigation.result).toBeNull();
+    expect(owner.getSnapshot().navigation.view.result).toBeNull();
     expect(owner.getSnapshot().graphs).toEqual([]);
     pending.resolve(savedGraphAccepted(a));
     await writing;
@@ -230,7 +230,7 @@ describe("Saved graph recovery boundaries", () => {
     expect(await owner.submit()).toBe(false);
     setAuthority({ available: false, profileAvailable: true, open: false });
     expect(owner.getSnapshot().operation?.draft).toBe("Copyable draft");
-    expect(owner.getSnapshot().navigation.result).toBeNull();
+    expect(owner.getSnapshot().navigation.view.result).toBeNull();
     setAuthority({ available: false, profileAvailable: false });
     expect(owner.getSnapshot().operation).toBeNull();
     expect(owner.getSnapshot().graphs).toEqual([]);
@@ -243,7 +243,7 @@ describe("Saved graph recovery boundaries", () => {
     );
     await owner.loadGraphs();
     expect(owner.getSnapshot().graphs).toEqual([]);
-    expect(owner.getSnapshot().navigation.result).toBeNull();
+    expect(owner.getSnapshot().navigation.view.result).toBeNull();
   });
 
   it("publishes selection and immutable result exposure atomically to subscribers", async () => {
@@ -254,8 +254,7 @@ describe("Saved graph recovery boundaries", () => {
       notifications += 1;
       const snapshot = owner.getSnapshot();
       const resultGraph =
-        snapshot.navigation.result?.result.graph_projection_result
-          .graph_view_id;
+        snapshot.navigation.view.result?.graph_projection_result.graph_view_id;
       if (resultGraph && resultGraph !== snapshot.selectedGraphViewId)
         inconsistent.push(resultGraph);
     });
@@ -264,7 +263,7 @@ describe("Saved graph recovery boundaries", () => {
     // An empty collector proves nothing unless the selection was published.
     expect(notifications).toBeGreaterThan(0);
     expect(owner.getSnapshot().selectedGraphViewId).toBe(b.graph_view_id);
-    expect(owner.getSnapshot().navigation.result).toBeNull();
+    expect(owner.getSnapshot().navigation.view.result).toBeNull();
     expect(inconsistent).toEqual([]);
   });
 
@@ -303,8 +302,8 @@ describe("Saved graph recovery boundaries", () => {
       let notifications = 0;
       const unsubscribe = owner.subscribe(() => {
         notifications += 1;
-        if (owner.getSnapshot().navigation.result !== null)
-          exposed.push(owner.getSnapshot().navigation.result);
+        if (owner.getSnapshot().navigation.view.result !== null)
+          exposed.push(owner.getSnapshot().navigation.view.result);
       });
       await owner.onResourceChange(
         kind === "scope"
@@ -323,7 +322,7 @@ describe("Saved graph recovery boundaries", () => {
       );
       unsubscribe();
       expect(notifications).toBeGreaterThan(0);
-      expect(owner.getSnapshot().navigation.result).toBeNull();
+      expect(owner.getSnapshot().navigation.view.result).toBeNull();
       expect(exposed).toEqual([]);
     }
   });
@@ -405,7 +404,7 @@ describe("Saved graph recovery boundaries", () => {
     transport.receipt.mockRejectedValueOnce(new Error("Lost acknowledgement"));
     await owner.submit();
     await owner.loadGraphs();
-    const result = owner.getSnapshot().navigation.result;
+    const result = owner.getSnapshot().navigation.view.result;
     transport.list.mockRejectedValue(new Error("Follow-up unavailable"));
     transport.receipt.mockResolvedValueOnce(
       savedGraphAccepted({ ...a, selected_result_binding: null }),
@@ -414,7 +413,7 @@ describe("Saved graph recovery boundaries", () => {
     expect(owner.selectedGraph?.selected_result_binding).toEqual(
       savedGraphBindingFixture,
     );
-    expect(owner.getSnapshot().navigation.result).toBe(result);
+    expect(owner.getSnapshot().navigation.view.result).toBe(result);
     expect(owner.getSnapshot().operation?.phase).toBe("acknowledged");
   });
 
@@ -534,23 +533,26 @@ describe("Saved graph recovery boundaries", () => {
     const { owner, transport } = await setup();
     transport.list.mockRejectedValueOnce(failure("authorization_denied", 403));
     await owner.loadGraphs();
-    expect(owner.getSnapshot().navigation.result).toBeNull();
+    expect(owner.getSnapshot().navigation.view.result).toBeNull();
     expect(owner.getSnapshot().graphs).toEqual([]);
     await owner.loadGraphs();
     await vi.waitFor(() =>
-      expect(owner.getSnapshot().navigation.result).not.toBeNull(),
+      expect(owner.getSnapshot().navigation.view.result).not.toBeNull(),
     );
   });
 
   it("withdraws result and contributors when a contributor request reports lost read authority", async () => {
     const { owner, transport } = await setup();
-    await owner.navigation.selectObject(savedGraphSelectorFixture);
+    await owner.navigation.navigate({
+      type: "select",
+      selector: savedGraphSelectorFixture,
+    });
     transport.navigation.contributors.mockRejectedValueOnce(
       failure("authorization_denied", 403),
     );
     await owner.navigation.loadContributors(true);
-    expect(owner.getSnapshot().navigation.result).toBeNull();
-    expect(owner.getSnapshot().navigation.selection).toBeNull();
+    expect(owner.getSnapshot().navigation.view.result).toBeNull();
+    expect(owner.getSnapshot().navigation.view.selection).toBeNull();
     expect(owner.getSnapshot().navigation.contributors).toEqual([]);
   });
 
@@ -615,7 +617,7 @@ describe("Saved graph recovery boundaries", () => {
     await owner.recoverResult();
     await vi.waitFor(() =>
       expect(
-        owner.getSnapshot().navigation.result?.result.graph_projection_result
+        owner.getSnapshot().navigation.view.result?.graph_projection_result
           .projection_result_id,
       ).toBe(changed.selected_result_binding?.projection_result_id),
     );
@@ -635,25 +637,28 @@ describe("Saved graph recovery boundaries", () => {
     expect(owner.getSnapshot().navigation.resultState).toBe("loading");
     setAuthority({ role: "admin" });
     await vi.waitFor(() =>
-      expect(owner.getSnapshot().navigation.result).not.toBeNull(),
+      expect(owner.getSnapshot().navigation.view.result).not.toBeNull(),
     );
-    const current = owner.getSnapshot().navigation.result;
+    const current = owner.getSnapshot().navigation.view.result;
     late.resolve(savedGraphResultFixture({ ...a, display_name: "Historical" }));
     await Promise.resolve();
-    expect(owner.getSnapshot().navigation.result).toBe(current);
+    expect(owner.getSnapshot().navigation.view.result).toBe(current);
   });
 
   it("keeps authorized contributor context during transport failure and withdraws only its invalidated binding", async () => {
     const { owner, transport, a, b } = await setup();
-    await owner.navigation.selectObject(savedGraphSelectorFixture);
+    await owner.navigation.navigate({
+      type: "select",
+      selector: savedGraphSelectorFixture,
+    });
     const before = owner.getSnapshot().navigation;
     transport.navigation.contributors.mockRejectedValueOnce(
       new Error("Disconnected"),
     );
     await owner.navigation.loadContributors(true);
     const transient = owner.getSnapshot().navigation;
-    expect(transient.result).toBe(before.result);
-    expect(transient.selection).toBe(before.selection);
+    expect(transient.view.result).toBe(before.view.result);
+    expect(transient.view.selection).toBe(before.view.selection);
     expect(transient.nextContributorCursor).toBe(before.nextContributorCursor);
     expect(transient.contributorError?.code).toBe(
       "network_flow_transport_failed",
@@ -662,19 +667,19 @@ describe("Saved graph recovery boundaries", () => {
       failure("network_flow_graph_query_stale", 409),
     );
     await owner.navigation.loadContributors();
-    expect(owner.getSnapshot().navigation.result).toBeNull();
+    expect(owner.getSnapshot().navigation.view.result).toBeNull();
     expect(
       owner.getSnapshot().graphs.map((graph) => graph.graph_view_id),
     ).toEqual([a.graph_view_id, b.graph_view_id]);
     await owner.recoverResult();
     await vi.waitFor(() =>
-      expect(owner.getSnapshot().navigation.result).not.toBeNull(),
+      expect(owner.getSnapshot().navigation.view.result).not.toBeNull(),
     );
   });
 
   it("preserves typed job read failures without treating missing jobs as lost incident access", async () => {
     const { owner, transport, a } = await setup();
-    const result = owner.getSnapshot().navigation.result;
+    const result = owner.getSnapshot().navigation.view.result;
     transport.readJob.mockRejectedValueOnce(failure("job_not_found", 404));
     owner.resumeObservation();
     await vi.waitFor(() =>
@@ -682,13 +687,13 @@ describe("Saved graph recovery boundaries", () => {
         owner.getSnapshot().observations[a.latest_job_id ?? ""]?.failure?.code,
       ).toBe("job_not_found"),
     );
-    expect(owner.getSnapshot().navigation.result).toBe(result);
+    expect(owner.getSnapshot().navigation.view.result).toBe(result);
     transport.readJob.mockRejectedValueOnce(
       failure("authorization_denied", 403),
     );
     owner.resumeObservation();
     await vi.waitFor(() => expect(owner.getSnapshot().graphs).toEqual([]));
-    expect(owner.getSnapshot().navigation.result).toBeNull();
+    expect(owner.getSnapshot().navigation.view.result).toBeNull();
   });
 
   it("accepts a late original receipt after replay denial without installing the historical binding", async () => {

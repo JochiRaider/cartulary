@@ -260,23 +260,23 @@ describe("Saved graph captured operations", () => {
     );
     await controller.loadGraphs();
     await vi.waitFor(() =>
-      expect(controller.getSnapshot().navigation.result).not.toBeNull(),
+      expect(controller.getSnapshot().navigation.view.result).not.toBeNull(),
     );
-    const first = controller.getSnapshot().navigation.result;
+    const first = controller.getSnapshot().navigation.view.result;
     await controller.onResourceChange({
       resourceKind: "network_flow_table",
       resourceId: a.semantic_query.selected_table_ids[0] ?? "",
       changeKind: "invalidate",
       reasonCode: "renamed",
     });
-    expect(controller.getSnapshot().navigation.result).toBe(first);
+    expect(controller.getSnapshot().navigation.view.result).toBe(first);
     await controller.onResourceChange({
       resourceKind: "network_flow_table",
       resourceId: a.semantic_query.selected_table_ids[0] ?? "",
       changeKind: "remove",
       reasonCode: "soft_deleted",
     });
-    expect(controller.getSnapshot().navigation.result).toBeNull();
+    expect(controller.getSnapshot().navigation.view.result).toBeNull();
     await controller.onResourceChange({
       resourceKind: "network_flow_graph_view",
       resourceId: a.graph_view_id,

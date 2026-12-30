@@ -462,7 +462,11 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
     .getByRole("button", { name: "Rename graph", exact: true })
     .press("Enter");
   await expect(renameSaved).toBeFocused();
-  await expect(savedContributors).toContainText("Renamed accessible graph");
+  await expect(
+    page.getByTestId(networkAnalysisTestId("saved-graph-heading")),
+  ).toHaveText("Renamed accessible graph");
+  // The drawer names the selected object, which a rename leaves as it was.
+  await expect(savedContributors).toContainText("Vertex ");
   expect(
     await savedVertex.evaluate(
       (node, retained) => node === retained,

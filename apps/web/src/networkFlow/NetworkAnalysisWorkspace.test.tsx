@@ -1414,7 +1414,7 @@ describe("NetworkAnalysisWorkspace", () => {
     expect(
       screen.getByRole("complementary", { name: "Saved graph contributors" })
         .textContent,
-    ).toContain("Renamed investigation");
+    ).toContain("Vertex 192.0.2.10");
     const listReadIndexes = () =>
       fetchSpy.mock.calls.flatMap(([input, init], index) =>
         (init?.method ?? "GET") === "GET" &&

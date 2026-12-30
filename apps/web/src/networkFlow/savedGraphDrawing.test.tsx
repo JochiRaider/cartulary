@@ -21,6 +21,7 @@ import { graphDrawingLineKey } from "./graphDrawing/graphDrawingModel";
 import { useGraphPanelDrawing } from "./graphDrawing/graphDrawingSession";
 import { NetworkFlowSavedGraphPanel } from "./NetworkFlowSavedGraphPanel";
 import type { NetworkFlowGraphSelector } from "./networkFlowClient";
+import { graphResultIndex, graphSelectorId } from "./networkFlowGraphObjects";
 import { SavedGraphController } from "./SavedGraphController";
 import {
   savedGraphBindingFixture,
@@ -183,6 +184,13 @@ const pressedEntries = () =>
     .map((entry) => entry.textContent);
 const drawer = (name: "Saved graph contributors" | "Edges of the line") =>
   screen.queryByRole("complementary", { name });
+/** The Select control of an object in the lists, while its page is shown. */
+const selectControl = (selector: NetworkFlowGraphSelector) =>
+  document.querySelector<HTMLElement>(
+    `[data-graph-selector-id="${graphSelectorId(selector)}"]`,
+  );
+const announced = () =>
+  screen.getByTestId(networkAnalysisTestId("graph-live-region")).textContent;
 /** The selector of the latest contributors request. */
 const asked = () => contributors.mock.lastCall?.[1];
 
@@ -413,9 +421,12 @@ describe("Saved result presentations", () => {
       expect(drawer("Saved graph contributors")).toBeTruthy(),
     );
     close().focus();
+    // The lists stay where they are scrolled when focus comes back to them.
+    const returned = vi.spyOn(entry, "focus");
     fireEvent.keyDown(close(), { key: "Escape" });
     await waitFor(() => expect(drawer("Saved graph contributors")).toBeNull());
     expect(document.activeElement).toBe(entry);
+    expect(returned.mock.calls).toEqual([[{ preventScroll: true }]]);
 
     // A reload that brings another result clears the selection. No command
     // of the drawer closed it, so focus stays where the analyst put it.
@@ -447,37 +458,11 @@ describe("Saved result presentations", () => {
     expect(document.activeElement).toBe(reload);
   });
 
-  it("keeps a selection made in another bucket, marks nothing of the bucket shown, and states an empty bucket without a canvas", async () => {
+  it("ends a selection, its drawer and a line's list of edges when the bucket changes, and states an empty bucket without a canvas", async () => {
     surface.supported = true;
-    // Bucket one holds five edges and bucket two none. Bucket three holds
-    // the same edges but the two of the last vertex, so it lacks that vertex.
-    const whole = savedResult(4, 5, { temporal: true });
-    const projection = whole.result.graph_projection_result;
-    const lastVertex = projection.vertices[3]?.vertex_id;
-    const lacking = new Set(
-      projection.edges
-        .slice(5)
-        .filter(
-          (edge) =>
-            edge.src_vertex_id === lastVertex ||
-            edge.dst_vertex_id === lastVertex,
-        )
-        .map((edge) => edge.edge_id),
-    );
-    expect(lacking.size).toBe(2);
-    await show({
-      ...whole,
-      result: {
-        ...whole.result,
-        graph_projection_result: {
-          ...projection,
-          edges: projection.edges.filter((edge) => !lacking.has(edge.edge_id)),
-        },
-        edge_annotations: whole.result.edge_annotations.filter(
-          (entry) => !lacking.has(entry.projected_edge_id),
-        ),
-      },
-    });
+    // Buckets one and three hold flows between the same four vertices, and
+    // bucket two holds none.
+    await show(savedResult(4, 5, { temporal: true }));
     const shown = () =>
       screen.findByRole("application", { name: "Graph drawing" });
     await shown();
@@ -491,82 +476,136 @@ describe("Saved result presentations", () => {
         .map((edge) => edge.object.edge_id)
         .sort();
     expect(drawnEdges()).toEqual(resultEdges.slice(0, 5).sort());
-    const between = (first: string, second: string) =>
-      drawn().model.lines.find(
-        (line) =>
-          [line.firstLabel, line.secondLabel].sort().join() ===
-          [first, second].sort().join(),
-      );
-    // Both buckets draw these two lines: one of two edges and one of one.
-    const several = between("192.0.0.0", "192.0.0.1");
-    const single = between("192.0.0.1", "192.0.0.2");
-    const [onlyEdge] = single?.edges ?? [];
-    if (!single || !several || !onlyEdge) throw new Error("Missing lines");
-    expect(several.edges).toHaveLength(2);
-    expect(single.edges).toHaveLength(1);
+    const next = () => screen.getByRole("button", { name: "Next bucket" });
+    const previous = () =>
+      screen.getByRole("button", { name: "Previous bucket" });
+
     // The list of a line's edges belongs to the bucket it was pressed in.
+    const several = drawn().model.lines.find((line) => line.edges.length === 2);
+    if (!several) throw new Error("Missing line of several edges");
     act(() => drawn().onPressLine(several.key));
     await waitFor(() => expect(drawer("Edges of the line")).toBeTruthy());
-    const next = () =>
-      fireEvent.click(screen.getByRole("button", { name: "Next bucket" }));
-    const previous = () =>
-      fireEvent.click(screen.getByRole("button", { name: "Previous bucket" }));
-    next();
+    expect(announced()).toContain("2 edges listed for the line ");
+    fireEvent.click(next());
     expect(drawer("Edges of the line")).toBeNull();
     expect(screen.getByText("No flows start in this bucket.")).toBeTruthy();
     expect(screen.queryByRole("application")).toBeNull();
-    previous();
+    expect(announced()).toBe("Bucket 2 of 3.");
+    fireEvent.click(previous());
     await shown();
     expect(drawer("Edges of the line")).toBeNull();
     expect(drawn().selectedLine).toBeNull();
 
-    act(() => drawn().onPressLine(single.key));
+    // So does a selection, with its drawer. Focus stays on the command that
+    // changed the bucket.
+    const [vertex] = drawn().model.vertices;
+    if (!vertex) throw new Error("Missing vertex");
+    act(() => drawn().onPressVertex(vertex.object.vertex_id));
     await waitFor(() =>
       expect(drawer("Saved graph contributors")).toBeTruthy(),
     );
-    expect(asked()).toEqual(onlyEdge.selector);
-    expect(drawn().selectedLine).toBe(single.key);
-    next();
-    next();
+    expect(drawn().selectedVertex).toBe(vertex.object.vertex_id);
+    next().focus();
+    fireEvent.click(next());
+    expect(drawer("Saved graph contributors")).toBeNull();
+    expect(announced()).toBe("Bucket 2 of 3. Selection cleared.");
+    expect(document.activeElement).toBe(next());
+    fireEvent.click(next());
     await shown();
     expect(screen.getByText("Bucket 3 of 3")).toBeTruthy();
-    // The drawing holds the edges of the bucket shown and no other's.
+    // The drawing holds the edges of the bucket shown and no other's. The
+    // vertex that was selected is one of its vertices, and is not selected.
     expect(drawnEdges()).toEqual(resultEdges.slice(5).sort());
-    // The same two endpoints have a line here; the selected edge is not one
-    // of its edges, so the line is not drawn selected.
-    expect(drawn().model.lines.some((line) => line.key === single.key)).toBe(
-      true,
-    );
-    expect(drawer("Saved graph contributors")).toBeTruthy();
-    expect(drawn().selectedLine).toBeNull();
-    expect(drawn().description).not.toContain("Selected:");
-    fireEvent.click(tab("Lists"));
-    expect(pressedEntries()).toEqual([]);
-
-    // A selected vertex that the bucket shown lacks is not marked either.
-    fireEvent.click(tab("Drawing"));
-    await shown();
-    previous();
-    previous();
-    await shown();
-    const absent = drawn().model.vertices.find(
-      (vertex) => vertex.object.vertex_id === lastVertex,
-    );
-    if (!absent) throw new Error("Missing the last vertex");
-    act(() => drawn().onPressVertex(absent.object.vertex_id));
-    await waitFor(() => expect(asked()).toEqual(absent.selector));
-    expect(drawn().selectedVertex).toBe(absent.object.vertex_id);
-    next();
-    next();
-    await shown();
     expect(
-      drawn().model.vertices.map((vertex) => vertex.object.vertex_id),
-    ).not.toContain(lastVertex);
-    expect(drawer("Saved graph contributors")).toBeTruthy();
+      drawn().model.vertices.map((entry) => entry.object.vertex_id),
+    ).toContain(vertex.object.vertex_id);
+    expect(drawer("Saved graph contributors")).toBeNull();
     expect(drawn().selectedVertex).toBeNull();
     expect(drawn().description).not.toContain("Selected:");
     fireEvent.click(tab("Lists"));
     expect(pressedEntries()).toEqual([]);
+    expect(contributors).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the selected object with its temporal context, states that it is on a list page not shown, and reveals it at its Select control", async () => {
+    // Two pages of vertices and two of edges in buckets one and three.
+    await show(savedResult(501, 1_001, { temporal: true }));
+    const [bucket] = graphResultIndex(served.result).bucketObjects;
+    const vertex = bucket?.vertices[500];
+    const edge = bucket?.edges[1_000];
+    const firstVertex = bucket?.vertices[0];
+    if (!vertex || !edge || !firstVertex) throw new Error("Missing objects");
+    const paging = (kind: "vertices" | "edges") => {
+      const nav = document.querySelector<HTMLElement>(
+        `nav[aria-label="${kind} navigation"]`,
+      );
+      if (!nav) throw new Error(`Missing ${kind} navigation`);
+      return nav;
+    };
+    const go = (kind: "vertices" | "edges", to: "Previous" | "Next") =>
+      fireEvent.click(within(paging(kind)).getByText(to));
+    const words = () => {
+      const open = drawer("Saved graph contributors");
+      if (!open) throw new Error("No contributors are shown");
+      return open.textContent ?? "";
+    };
+    const offPage = "Selected object is off-page.";
+
+    for (const [kind, entry, title, context] of [
+      [
+        "vertices",
+        vertex,
+        `Vertex ${vertex.label}`,
+        "Contributors across the full query range.",
+      ],
+      [
+        "edges",
+        edge,
+        `Edge ${edge.label}`,
+        "Contributors in bucket [2026-07-10T00:00:00.000Z, 2026-07-10T01:00:00.000Z).",
+      ],
+    ] as const) {
+      expect(selectControl(entry.selector)).toBeNull();
+      go(kind, "Next");
+      const control = selectControl(entry.selector);
+      if (!control) throw new Error("The second page lacks the object");
+      fireEvent.click(control);
+      await waitFor(() => expect(asked()).toEqual(entry.selector));
+      expect(words()).toContain(title);
+      expect(words()).toContain(context);
+      expect(words()).not.toContain(offPage);
+
+      // Another page keeps the selection, says where it is and offers it.
+      go(kind, "Previous");
+      expect(selectControl(entry.selector)).toBeNull();
+      expect(words()).toContain(title);
+      expect(words()).toContain(offPage);
+      expect(announced()).toContain(offPage);
+      // Revealing brings the control into view, unlike a return of focus.
+      const focused = vi.spyOn(HTMLElement.prototype, "focus");
+      try {
+        fireEvent.click(screen.getByText("Reveal selected object"));
+        expect(focused.mock.calls).toEqual([[{ preventScroll: false }]]);
+      } finally {
+        focused.mockRestore();
+      }
+      const revealed = selectControl(entry.selector);
+      expect(revealed?.getAttribute("aria-pressed")).toBe("true");
+      expect(document.activeElement).toBe(revealed);
+      expect(words()).not.toContain(offPage);
+    }
+    // Neither paging nor revealing asked for contributors again.
+    expect(contributors).toHaveBeenCalledTimes(2);
+
+    // Another bucket starts on the first page of both lists.
+    expect(paging("vertices").textContent).toContain("Page 2 of 2");
+    expect(paging("edges").textContent).toContain("Page 2 of 2");
+    fireEvent.click(screen.getByText("Next bucket"));
+    fireEvent.click(screen.getByText("Next bucket"));
+    expect(paging("vertices").textContent).toContain("Page 1 of 2");
+    expect(paging("edges").textContent).toContain("Page 1 of 2");
+    expect(selectControl(firstVertex.selector)).not.toBeNull();
+    expect(drawer("Saved graph contributors")).toBeNull();
   });
 
   it("withholds the drawing of a saved result over its bound and states the counts and the bounds", async () => {

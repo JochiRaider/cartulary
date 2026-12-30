@@ -448,10 +448,11 @@
         "file": "apps/web/src/networkFlow/savedGraphDrawing.test.tsx",
         "titles": [
           "Graph panel drawing sessions holds one choice of presentation for both results and positions for each",
-          "Saved result presentations keeps a selection made in another bucket, marks nothing of the bucket shown, and states an empty bucket without a canvas",
+          "Saved result presentations ends a selection, its drawer and a line's list of edges when the bucket changes, and states an empty bucket without a canvas",
           "Saved result presentations keeps the saved result's positions and the panel's one choice while the viewer is away",
           "Saved result presentations lists the edges of a pressed line of several in the drawer, selects none meanwhile, and selects the one chosen",
           "Saved result presentations makes a selection in either presentation the selection of both and asks for contributors by the object's selector",
+          "Saved result presentations names the selected object with its temporal context, states that it is on a list page not shown, and reveals it at its Select control",
           "Saved result presentations returns focus from the drawer to the drawing's region under Drawing and to the selected entry under Lists, and leaves focus alone when a reload clears the selection",
           "Saved result presentations shows a saved result's drawing first where one can be made, with exactly the objects of its lists",
           "Saved result presentations shows a saved result's lists first where the browser cannot draw, states why under Drawing, and loads no drawing",
@@ -1786,6 +1787,7 @@
         "file": "apps/web/src/networkFlow/SavedGraphResultNavigation.node.test.ts",
         "titles": [
           "Saved graph semantic result continuity distinguishes initial failure from a failed reread and rejects cross-binding result labeling",
+          "Saved graph semantic result continuity ends a selection and its contributors with its bucket and keeps them across the list pages of one",
           "Saved graph semantic result continuity fences contributors by graph binding selector and request generation and keeps only one page",
           "Saved graph semantic result continuity fences deferred results across A to B to A and protected-scope replacement",
           "Saved graph semantic result continuity keeps a prior result during pending refresh and failed reads but clears removed bindings immediately",

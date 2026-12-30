@@ -12,10 +12,11 @@ import { Icon } from "../shared/controls/icons";
 import { countNoun } from "../shared/countNoun";
 import { useWorkbookSecondaryPanel } from "../shared/WorkbookRecoveryBoundary";
 import {
+  GraphAnnouncement,
   GraphDrawingFit,
   GraphPresentationPanel,
   GraphPresentationTabs,
-  GraphSelectionOutsideView,
+  GraphSelectionContext,
   useGraphPresentations,
 } from "./graphDrawing/GraphPresentations";
 import {
@@ -156,7 +157,7 @@ export function NetworkFlowExplorationPanel({
     identity: navigation.identity,
     counts: resultCounts,
   });
-  const { shown, region } = presentations;
+  const { region } = presentations;
   const emptySet =
     graph !== null &&
     objects.edges.length === 0 &&
@@ -434,25 +435,13 @@ export function NetworkFlowExplorationPanel({
             </IconButton>
           </div>
           <div style={linkActionsStyle}>
-            <p style={contextStyle}>
-              {openLine !== null
-                ? `This line stands for ${countNoun(openLine.edges.length, "edge", "edges")}. Select one to see its contributors.`
-                : navigation.selection?.kind === "time_bucket_edge"
-                  ? `Contributors in bucket [${navigation.selection.bucket_start_utc}, ${navigation.selection.bucket_end_utc}).`
-                  : "Contributors across the full query range."}
-            </p>
-            <GraphSelectionOutsideView presentations={presentations} />
-            {shown === "lists" && presentation.offPage ? (
-              <div>
-                <span>Selected object is off-page. </span>
-                <Button
-                  tone="secondary"
-                  onClick={() => onNavigate({ type: "reveal" })}
-                >
-                  Reveal selected object
-                </Button>
-              </div>
-            ) : null}
+            <GraphSelectionContext
+              presentations={presentations}
+              line={openLine}
+              selection={navigation.selection}
+              offPage={presentation.offPage}
+              onReveal={() => onNavigate({ type: "reveal" })}
+            />
             {canLink &&
             graphLoadState === "ready" &&
             networkFlowVertexLinkCandidate(graph, selectedVertex) !== null ? (
@@ -515,24 +504,18 @@ export function NetworkFlowExplorationPanel({
           )}
         </aside>
       ) : null}
-      <span
-        aria-live="polite"
-        data-testid={networkAnalysisTestId("graph-live-region")}
-        style={visuallyHiddenStyle}
-      >
-        {openLine !== null
-          ? `${countNoun(openLine.edges.length, "edge", "edges")} listed for the line ${graphDrawingLineLabel(openLine)}.`
-          : navigation.notice ||
-            (graphLoadState === "loading"
-              ? "Loading Network Flow graph."
-              : graphStale
-                ? "Graph sources changed. Recompute to continue."
-                : graphLoadState === "error"
-                  ? "Graph computation failed."
-                  : graph
-                    ? "Network Flow graph ready. Select a vertex or edge to inspect contributors."
-                    : "Network Flow graph unavailable.")}
-      </span>
+      <GraphAnnouncement line={openLine}>
+        {navigation.notice ||
+          (graphLoadState === "loading"
+            ? "Loading Network Flow graph."
+            : graphStale
+              ? "Graph sources changed. Recompute to continue."
+              : graphLoadState === "error"
+                ? "Graph computation failed."
+                : graph
+                  ? "Network Flow graph ready. Select a vertex or edge to inspect contributors."
+                  : "Network Flow graph unavailable.")}
+      </GraphAnnouncement>
     </section>
   );
 }
@@ -625,13 +608,4 @@ const contextStyle = {
   padding: "var(--ct-spacing-xs)",
   overflowWrap: "anywhere",
   fontSize: "var(--ct-typography-metadata-fontSize)",
-} satisfies CSSProperties;
-const visuallyHiddenStyle = {
-  blockSize: 1,
-  clip: "rect(0 0 0 0)",
-  clipPath: "inset(50%)",
-  inlineSize: 1,
-  overflow: "hidden",
-  position: "absolute",
-  whiteSpace: "nowrap",
 } satisfies CSSProperties;

@@ -38,8 +38,7 @@ export function useNetworkFlowSavedGraphController(options: {
     reviewCurrent: controller.reviewCurrent,
     resumeObservation: controller.resumeObservation,
     loadResult: controller.recoverResult,
-    selectObject: controller.navigation.selectObject,
     loadContributors: controller.navigation.loadContributors,
-    setPage: controller.navigation.setPage,
+    navigate: controller.navigation.navigate,
   };
 }

@@ -12,6 +12,12 @@ import {
   savedGraphBindingIdentity,
 } from "../services/networkFlowContractAdapter";
 import type { NetworkFlowRequestError } from "./networkFlowErrors";
+import {
+  type ExplorationAction,
+  type ExplorationNavigation,
+  emptyExploration,
+  transitionExploration,
+} from "./networkFlowExplorationNavigation";
 import type { SavedGraphLoadState } from "./savedGraphOperation";
 import {
   savedGraphReadDisposition,
@@ -20,19 +26,24 @@ import {
 
 export type SavedGraphResultState = {
   readonly identity: string | null;
-  readonly result: Pick<NetworkFlowSavedGraphResult, "result"> | null;
+  /**
+   * The accepted result with its bucket, its list pages and its selection,
+   * under the rules of unsaved exploration (Design §13.1).
+   */
+  readonly view: ExplorationNavigation;
   readonly resultState: SavedGraphLoadState;
   readonly resultError: NetworkFlowRequestError | null;
-  readonly selection: NetworkFlowGraphSelector | null;
   readonly contributors: readonly NetworkFlowContributor[];
   readonly contributorState: SavedGraphLoadState;
   readonly contributorError: NetworkFlowRequestError | null;
   readonly nextContributorCursor: string | null;
   readonly contributorPage: number;
-  readonly vertexPage: number;
-  readonly edgePage: number;
-  readonly bucketIndex: number;
 };
+/** What the viewer asks of its result; accepting and clearing one is the owner's. */
+type SavedGraphResultAction = Exclude<
+  ExplorationAction,
+  { readonly type: "context" | "accept" | "clear" | "active" }
+>;
 export type SavedGraphResultPort = {
   readonly result: (
     graphId: string,
@@ -45,20 +56,19 @@ export type SavedGraphResultPort = {
     signal: AbortSignal,
   ) => Promise<NetworkFlowSavedGraphContributorResult>;
 };
-export const initialSavedGraphResultState = (): SavedGraphResultState => ({
-  identity: null,
-  result: null,
-  resultState: "idle",
-  resultError: null,
-  selection: null,
+const noContributors = {
   contributors: [],
   contributorState: "idle",
   contributorError: null,
   nextContributorCursor: null,
   contributorPage: 0,
-  vertexPage: 0,
-  edgePage: 0,
-  bucketIndex: 0,
+} satisfies Partial<SavedGraphResultState>;
+export const initialSavedGraphResultState = (): SavedGraphResultState => ({
+  identity: null,
+  view: emptyExploration("", false),
+  resultState: "idle",
+  resultError: null,
+  ...noContributors,
 });
 
 /** Navigation only exposes bytes selected by the operation owner's current authority. */
@@ -70,7 +80,6 @@ export class SavedGraphResultNavigation {
   private contributorRequest: AbortController | null = null;
   private resultGeneration = 0;
   private contributorGeneration = 0;
-  private active = false;
   private valid: () => boolean = () => false;
   constructor(
     private readonly publish: (state: SavedGraphResultState) => void,
@@ -95,15 +104,15 @@ export class SavedGraphResultNavigation {
     if (identity === this.state.identity) {
       if (
         identity !== null &&
-        this.active &&
-        this.state.result === null &&
+        this.state.view.active &&
+        this.state.view.result === null &&
         this.state.resultState === "idle"
       )
         void this.loadResult();
       else if (
         identity !== null &&
-        this.active &&
-        this.state.selection !== null &&
+        this.state.view.active &&
+        this.state.view.selection !== null &&
         this.state.contributorState === "idle"
       )
         void this.loadContributors();
@@ -111,21 +120,26 @@ export class SavedGraphResultNavigation {
     }
     this.clear();
     this.update({ identity });
-    if (identity !== null && this.active) void this.loadResult();
+    if (identity !== null && this.state.view.active) void this.loadResult();
   }
   setActive(active: boolean): void {
-    this.active = active;
+    this.update({
+      view: transitionExploration(this.state.view, { type: "active", active }),
+    });
     if (!active) this.stopReads();
     else if (
       this.state.identity !== null &&
-      this.state.result === null &&
+      this.state.view.result === null &&
       this.state.resultState === "idle"
     )
       void this.loadResult();
   }
   clear(): void {
     this.stopRequests();
-    this.update(initialSavedGraphResultState());
+    this.update({
+      ...initialSavedGraphResultState(),
+      view: transitionExploration(this.state.view, { type: "clear" }),
+    });
   }
   private stopRequests(): void {
     this.resultGeneration++;
@@ -141,7 +155,7 @@ export class SavedGraphResultNavigation {
       resultState:
         this.state.resultState === "loading" ||
         this.state.resultState === "refreshing"
-          ? this.state.result === null
+          ? this.state.view.result === null
             ? "idle"
             : "ready"
           : this.state.resultState,
@@ -158,32 +172,22 @@ export class SavedGraphResultNavigation {
     this.state = { ...this.state, ...patch };
     this.publish(this.state);
   }
-  readonly setPage = (
-    kind: "vertexPage" | "edgePage" | "bucketIndex",
-    page: number,
-  ): void => {
-    if (!Number.isSafeInteger(page) || page < 0 || this.state.result === null)
+  /**
+   * Moves within the accepted result. A change that changes the selection
+   * ends the contributors of the one before it.
+   */
+  readonly navigate = async (action: SavedGraphResultAction): Promise<void> => {
+    const before = this.state.view;
+    const view = transitionExploration(before, action);
+    if (view === before) return;
+    if (view.selectionRevision === before.selectionRevision) {
+      this.update({ view });
       return;
-    const result = this.state.result.result;
-    const maximum =
-      kind === "vertexPage"
-        ? Math.max(
-            0,
-            Math.ceil(result.graph_projection_result.vertices.length / 500) - 1,
-          )
-        : kind === "edgePage"
-          ? Math.max(
-              0,
-              Math.ceil(result.graph_projection_result.edges.length / 1000) - 1,
-            )
-          : result.result_variant.kind === "time_bucket_v1"
-            ? result.result_variant.time_buckets.length - 1
-            : 0;
-    if (page > maximum) return;
-    this.update({
-      [kind]: page,
-      ...(kind === "bucketIndex" ? { vertexPage: 0, edgePage: 0 } : {}),
-    });
+    }
+    this.contributorRequest?.abort();
+    this.contributorGeneration++;
+    this.update({ view, ...noContributors });
+    if (view.selection !== null) await this.loadContributors();
   };
   readonly loadResult = async (): Promise<void> => {
     const graph = this.graph,
@@ -197,7 +201,7 @@ export class SavedGraphResultNavigation {
     this.resultRequest = request;
     const generation = ++this.resultGeneration;
     this.update({
-      resultState: this.state.result === null ? "loading" : "refreshing",
+      resultState: this.state.view.result === null ? "loading" : "refreshing",
       resultError: null,
     });
     try {
@@ -232,7 +236,13 @@ export class SavedGraphResultNavigation {
       }
       // Unchanged results keep the original object and all navigation context.
       this.update({
-        result: this.state.result ?? { result: result.result },
+        view:
+          this.state.view.result === null
+            ? transitionExploration(this.state.view, {
+                type: "accept",
+                result: result.result,
+              })
+            : this.state.view,
         resultState: "ready",
       });
     } catch (caught) {
@@ -256,27 +266,11 @@ export class SavedGraphResultNavigation {
       if (this.resultRequest === request) this.resultRequest = null;
     }
   };
-  readonly selectObject = async (
-    selector: NetworkFlowGraphSelector | null,
-  ): Promise<void> => {
-    if (equalJSONResource(selector, this.state.selection)) return;
-    this.contributorRequest?.abort();
-    this.contributorGeneration++;
-    this.update({
-      selection: selector,
-      contributors: [],
-      contributorState: "idle",
-      contributorError: null,
-      contributorPage: 0,
-      nextContributorCursor: null,
-    });
-    if (selector !== null) await this.loadContributors();
-  };
   readonly loadContributors = async (advance = false): Promise<void> => {
     const graph = this.graph,
       port = this.port,
       identity = this.state.identity,
-      selector = this.state.selection,
+      selector = this.state.view.selection,
       valid = this.valid;
     if (
       graph?.selected_result_binding == null ||
@@ -312,7 +306,7 @@ export class SavedGraphResultNavigation {
         !valid() ||
         generation !== this.contributorGeneration ||
         identity !== this.state.identity ||
-        !equalJSONResource(selector, this.state.selection)
+        !equalJSONResource(selector, this.state.view.selection)
       )
         return;
       if (
@@ -334,7 +328,7 @@ export class SavedGraphResultNavigation {
         !valid() ||
         generation !== this.contributorGeneration ||
         identity !== this.state.identity ||
-        !equalJSONResource(selector, this.state.selection)
+        !equalJSONResource(selector, this.state.view.selection)
       )
         return;
       const error = savedGraphReadFailure(
