@@ -2614,7 +2614,12 @@ gap.
   conversion refuses a line whose arrowhead is not in the drawing
   (`unsupported_svg_marker`), so the block says that the diagram is not
   drawn. REQ-RC-110 allows everything the pinned Mermaid draws within its
-  types, but for Table 9-A. Nothing is changed.
+  types, but for Table 9-A. Run again on 2026-12-31 with the arrowhead
+  named, the drawing had two more faults. A section's heading stood 30 px
+  over the end of the slot above it: with one event in each section it
+  covered the period and the event before it whole. Mermaid also sizes a
+  slot without the lines that a period's name breaks into. And the axis
+  began inside the title. Repaired by D-107.
 - **F-137. The name of a Gantt marker is cut off.** Class: run,
   2026-12-30. Mermaid writes the name of a `vert` task under the axis and
   leaves no room for it in the drawing's view box. On a slide whose block
@@ -2632,6 +2637,14 @@ gap.
   of seven days and overlap by 15 px in one of fourteen. Mermaid's
   placement; it was there before D-106, and D-106 makes it visible.
   Nothing is changed.
+- **F-139. A Reporting test can count garbage as live memory.** Class: run
+  and read, 2026-12-31. `TestReleaseListAndContentReads_Integration`
+  streams 64 MiB and asks that the live heap rise by less than 10 MiB. It
+  collects garbage and then reads the heap, two steps; what is allocated
+  between them counts. With another session's three stress runs on the
+  host it read 13.1 MiB once and failed; alone, under the same load, it
+  passed. That the load widened the gap is read, not proved. It draws no
+  diagram. Nothing is changed: the test is Reporting's.
 
 ## 5. Gap register
 
@@ -5216,6 +5229,17 @@ changes it.
   its own, so a distance measured at one size does not hold at another.
   Not chosen: a larger view box, which would make every chart with a
   marker smaller on its slide, and a hunk of the Mermaid patch.
+- **D-107.** The kit stacks a timeline drawn from top to bottom,
+  2026-12-31, before the drawing is converted (F-136). It gives the
+  arrowhead the name that the lines ask for. It moves each heading and
+  each period down until it stands clear of what is above it, by the gaps
+  Mermaid leaves elsewhere: 20 px under a heading and 30 px under a
+  period. It starts the axis under the title, and makes the axis and the
+  view box longer by the moves. A part that stands clear is not moved,
+  and a timeline from left to right is not touched. Not chosen: the name
+  alone, which would draw a timeline whose headings hide its events; and
+  a hunk of the Mermaid patch, which changes the lockfile and every
+  worktree's installation for a form that only typing gives.
 
 ## 7. Specification units
 
@@ -8894,15 +8918,18 @@ the maintainer's word:
 
 - K-69: a unit test of the builder waits one timer tick for a digest,
   at lines 1578 and 1648 of `deck/OpenDeck.test.tsx`. It should wait
-  for the block.
+  for the block. Another session said on 2026-12-31 that it is repairing
+  this, as G-74 of the other-surfaces tracker. Close K-69 when that is on
+  `main`.
 - K-68: a task surface target names the package tool's inputs without
   the contract deck. Not examined; adding the file is a catalog edit.
 - K-71 is closed: the drawing row reads the ground of every
   text of each diagram type, and the one shortfall of ordinary use, a
   Sankey's names, is repaired (section 12).
-- K-79: three faults of diagrams that are recorded and not repaired:
-  F-135, F-136 and F-138. A fourth, F-137, is repaired: commit
-  `6eceeef7a`, on `main` since 2026-12-31 (section 12).
+- K-79: two faults of diagrams that are recorded and not repaired: F-135
+  and F-138. F-137 is repaired: commit `6eceeef7a`, on `main` since
+  2026-12-31. F-136 is repaired on its branch and not on `main` yet
+  (section 12).
 - K-78 is closed: commit `7300d7950`, on `main` since 2026-12-30
   (section 12).
 - K-72 went with WS-10. K-57 stays open after the release check, which
@@ -8969,7 +8996,7 @@ told of the move.
 
 #### Numbers
 
-Last used: F-138, D-106, K-79, Q-17, AL-15 for a unit and WS-20.
+Last used: F-139, D-107, K-79, Q-17, AL-15 for a unit and WS-20.
 `RC-FIX-135` is the last scenario number, taken by AL-9.
 
 ## 9. Execution rules
@@ -9094,7 +9121,7 @@ Last used: F-138, D-106, K-79, Q-17, AL-15 for a unit and WS-20.
 | K-76. No real spreadsheet's copy was read for AL-9c (F-127). | A range from Excel, Google Sheets or LibreOffice arrives in a form the rule does not take, and pastes as lines of text, or its text gains spaces from the markup's source lines. | AL-9c was adopted without one. In WS-13, before its merge, someone copies a range out of each spreadsheet the analysts use, and the copies' markup and plain text become cases of the builder's test. Tried 2026-12-30: the maintainer pasted a spreadsheet range into the editor on a scratch page and reported that it worked. Which program it came from was not said and its markup was not kept, so no case was added, and a second program's copy may still differ. Reduced. |
 | K-77. Alt+F10 was not tried on a desktop. | A window manager or another program takes the key, and an analyst in a table has no key to the text tools but Escape or the way out through the first cell. | WS-13 tries it on the analysts' desktops with its real-input try, and the ribbon's tools stay in reach of the pointer. Tried 2026-12-30: the maintainer pressed it on their own desktop and reported that it worked. Closed for that desktop; no other was tried. |
 | K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Built 2026-12-30 on the branch `rb-authoring-k78-restored-content`: the fixture's deck has a second slide with a chart, a table and colored code, and the row checks each after the restore (section 12). Closed the same day: commit `7300d7950`, on `main` by fast-forward. |
-| K-79. Three faults of diagrams stay in the product (F-135, F-136, F-138). | An analyst who types a navy comment shape sees no label; one who types `timeline TD` gets no drawing, although Composition allows it; and the names of two Gantt markers that stand close write over each other. | Open. They were found beside K-71 and its follow-up, and none was in those steps. The first two need text that only typing gives. A repair is a change of the kit's drawing step or a hunk of the Mermaid patch. A fourth, the cut name of a Gantt marker (F-137), was repaired on 2026-12-30 (D-106): commit `6eceeef7a`, on `main` since 2026-12-31. |
+| K-79. Two faults of diagrams stay in the product (F-135, F-138). | An analyst who types a navy comment shape sees no label, and the names of two Gantt markers that stand close write over each other. | Open. They were found beside K-71 and its follow-up, and none was in those steps. The first needs text that only typing gives. A repair is a change of the kit's drawing step or a hunk of the Mermaid patch. A fourth, the cut name of a Gantt marker (F-137), was repaired on 2026-12-30 (D-106): commit `6eceeef7a`, on `main` since 2026-12-31. Another, `timeline TD` (F-136), was repaired on 2026-12-31 (D-107) on the branch `rb-authoring-k79-timeline-td`; not on `main` yet. |
 
 ## 11. Considered and not planned
 
@@ -12106,3 +12133,43 @@ lockfile holds 1.18.0.
   No test was run again: the merge's files outside `docs/` are those of
   `6eceeef7a`, on which the runs above passed.
   Checked with `make lint-markdown`.
+- **2026-12-31, `timeline TD` is drawn (F-136, of K-79).** At the
+  maintainer's word ("Repair it"). Branch
+  `rb-authoring-k79-timeline-td`, cut at `97801d69c` in the worktree.
+  Three files changed:
+  - `packages/slide-kit/src/diagram.ts`: the kit names the arrowhead and
+    stacks the parts clear of each other (D-107).
+  - `packages/slide-kit/src/drawing.test.ts`: the registered case that
+    draws each allowed type gains a timeline from top to bottom, so its
+    colors, its contrast, its edges and a second drawing are held as the
+    others' are. New for it: no box covers another, a heading stands at
+    least 30 px under what is above it, each event has its arrow, the
+    axis starts under the title and ends inside the drawing, and the
+    stated height is the view box's. No title and no catalog entry
+    changed.
+  - `packages/slide-kit/README.md`: the repair, in a few lines.
+  The check failed before the repair, with `diagram_conversion_refused`.
+  Ten planted faults, each caught: the arrowhead's name; no moves; no
+  moves of periods; the smaller gap for headings; the axis inside the
+  title; the axis at its old end; the old view box; the old height; both;
+  and arrows left behind. The old view box passed an earlier form of the
+  check, and no period in its sample had to move. The sample's first
+  period then took a longer name, which shows both.
+  Eleven timelines drawn in scratch space, with and without sections,
+  had no box on another and no text cut off.
+  Runs on the finished files:
+  - `make test-slice AFFECTED=check` over the three files: 238 of 239
+    rows passed in run `k79td-affected1`. The one that failed is
+    Reporting's (F-139). It passed alone (`k79td-release-row1`), and the
+    whole selection passed on the repeat (`k79td-affected2`), which
+    reused the rows that had passed on the same files.
+  - The two browser rows that draw every type of diagram and the chart
+    pages (run `k79td-browser1`). Neither draws `timeline TD`.
+  - `make lint` for `types`, `frontend` and `frontend-boundary`.
+  - The kit's drawing test alone, 17 of 17.
+  Not run: the other rows that `make test-affected TARGET=ci` lists for
+  the three files outside `make check`; `make check` and `make ci`. No
+  PDF of a `timeline TD` was exported.
+  New here: F-139 and D-107.
+  Committed the same day on that branch, the three files and this tracker
+  together, at the maintainer's word. Not on `main` yet.

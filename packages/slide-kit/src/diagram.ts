@@ -113,6 +113,55 @@ function placeGanttMarkers(root: SVGSVGElement) {
   }
 }
 
+// The pinned Mermaid leaves three faults in a timeline drawn from top to
+// bottom. It names the arrowhead `undefined-arrowhead`, while the lines ask
+// for `arrowhead`. It stacks the parts in slots, starts a section's heading
+// above the end of the slot before it, and sizes a slot without the lines a
+// period's name breaks into, so a heading or a period can cover the events
+// above it. And it starts the axis inside the title. Here each heading and
+// period moves down until it is clear of what is above it, by the gaps
+// Mermaid leaves elsewhere: 20 px under a heading and 30 px under a period.
+// The axis starts under the title, and it and the drawing grow by the moves.
+function stackTimeline(root: SVGSVGElement) {
+  root
+    .querySelector("marker#undefined-arrowhead")
+    ?.setAttribute("id", "arrowhead");
+  // Mermaid lowers the axis behind everything, so it is the first line.
+  const axis = root.querySelector<SVGLineElement>(":scope > .lineWrapper line");
+  if (!axis) return;
+  let lower = Number.NEGATIVE_INFINITY;
+  let gap = 0;
+  let moved = 0;
+  for (const part of root.querySelectorAll<SVGGElement>(":scope > g")) {
+    if (part.contains(axis) || !part.firstElementChild) continue;
+    const heading = !part.hasAttribute("class");
+    const period = part.classList.contains("taskWrapper");
+    const box = part.getBBox();
+    const placed = part.transform.baseVal;
+    const top =
+      box.y + (placed.numberOfItems > 0 ? placed.getItem(0).matrix.f : 0);
+    if (heading || period) {
+      moved += Math.max(0, lower + gap - (top + moved));
+      gap = heading ? 20 : 30;
+    }
+    lower = Math.max(lower, top + box.height + moved);
+    part.setAttribute(
+      "transform",
+      `translate(0 ${moved}) ${part.getAttribute("transform") ?? ""}`,
+    );
+  }
+  const title = root.querySelector<SVGTextElement>(":scope > text")?.getBBox();
+  const start = axis.y1.baseVal.value;
+  axis.setAttribute(
+    "y1",
+    `${title ? Math.max(start, title.y + title.height) : start}`,
+  );
+  axis.setAttribute("y2", `${axis.y2.baseVal.value + moved}`);
+  const { x, y, width, height } = root.viewBox.baseVal;
+  root.setAttribute("viewBox", `${x} ${y} ${width} ${height + moved}`);
+  root.setAttribute("height", `${height + moved}`);
+}
+
 // One drawer per page: it registers the placed layout and the deck icon
 // list once and draws one diagram at a time, because Mermaid's configuration
 // is global.
@@ -201,6 +250,11 @@ export function createDiagramDrawer(
       if (type === "sankey")
         for (const names of root.querySelectorAll(":scope > g.node-labels"))
           root.append(names);
+      if (
+        type === "timeline" &&
+        (parsed.db as TimelineDB).getDirection() === "TD"
+      )
+        stackTimeline(root);
       const places =
         type === "flowchart" && options.places === true
           ? flowchartPlaces(root, parsed.db, renderID)
@@ -254,6 +308,10 @@ export function createDiagramDrawer(
 
 interface SankeyDB {
   getGraph(): SankeyGraph;
+}
+
+interface TimelineDB {
+  getDirection(): string;
 }
 
 interface FlowDB {

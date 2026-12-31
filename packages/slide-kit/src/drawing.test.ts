@@ -261,7 +261,9 @@ const deckDiagramColors: ReadonlySet<string> = new Set([
 
 // One drawing of each allowed type that uses every part the type colors by
 // itself: box shapes, groups, notes, frames, each arrow head, task statuses,
-// and more timeline sections than Mermaid's scale has hues.
+// and more timeline sections than Mermaid's scale has hues. The timeline
+// from top to bottom has a long title, a period whose name breaks into more
+// lines than its event, and sections that end with their tallest period.
 const colorSamples = [
   "flowchart LR\n  A[Rect] -->|label| B(Round)\n  B --> C{Decision}\n  C -->|yes| D[(Database)]\n  C -.->|no| E([Stadium])\n  subgraph zone[Internal network]\n    B\n    D\n    subgraph inner[DMZ]\n      F{{Hexagon}}\n    end\n  end\n  F ==> G[/Slanted/]\n  G --> H((Circle))\n  H --> I>Flag]\n  I --> J[[Subroutine]]\n  J --> K(((Double)))\n  K --x L[\\Back\\]\n  L --o M[/Trap\\]\n  M <--> A",
   "stateDiagram-v2\n  [*] --> Open\n  Open --> Contained : isolate\n  state Contained {\n    [*] --> Imaging\n    Imaging --> Rebuilt\n    --\n    [*] --> Reset\n  }\n  Contained --> pick\n  state pick <<choice>>\n  pick --> Closed : clean\n  pick --> Open : reinfected\n  state split <<fork>>\n  Closed --> split\n  split --> A1\n  split --> A2\n  state merge <<join>>\n  A1 --> merge\n  A2 --> merge\n  merge --> [*]\n  note right of Open : Under watch\n  Open : description line",
@@ -269,6 +271,7 @@ const colorSamples = [
   "gantt\n  title Response plan\n  dateFormat YYYY-MM-DD\n  axisFormat %d %b\n  section VPN\n  Stolen session :crit, s1, 2026-11-03, 1d\n  Critical active :crit, active, s2, after s1, 1d\n  Critical done :crit, done, s3, after s2, 1d\n  section Response\n  Cleanup :active, c1, after s1, 2d\n  Done task :done, c2, 2026-11-03, 1d\n  Plain task :c3, after c2, 2d\n  Milestone :milestone, m1, 2026-11-06, 0d\n  section Third\n  More :t1, 2026-11-04, 2d\n  section Fourth\n  Marker :vert, v1, 2026-11-05, 0d\n  Long label that sits outside its bar :t9, 2026-11-07, 1h",
   "timeline\n  title Week one\n  section Access\n    3 Nov : Phishing : Session stolen\n    4 Nov : Hash reused\n  section Spread\n    5 Nov : Lateral movement\n  section Third\n    7 Nov : Exfil",
   "timeline\n  title Days\n  1 : a\n  2 : b\n  3 : c\n  4 : d\n  5 : e\n  6 : f\n  7 : g\n  8 : h\n  9 : i\n  10 : j\n  11 : k\n  12 : l\n  13 : m",
+  "timeline TD\n  title Intrusion at the file server\n  section Access\n    3 November, early in the morning, before the first shift of the service desk had started : Phishing\n    4 Nov : A copied sign-in page gave the session away : Hash reused\n  section Spread through the network\n    5 Nov : Lateral movement\n  section Third\n    7 Nov : Exfil",
   // Seven lines, one more than the series colors; bars beside a line with
   // both axes titled; and a pie of twelve slices, as many as Mermaid colors.
   'xychart\n  title "Outbound data by host"\n  x-axis ["00", "08", "16"]\n  y-axis "GB" 0 --> 40\n  line "WS-014" [1, 3, 36]\n  line "FS-02" [4, 6, 30]\n  line "DC-01" [2, 2, 3]\n  line "VPN" [9, 20, 25]\n  line "MAIL" [5, 9, 9]\n  line "DNS" [7, 8, 12]\n  line "WEB" [11, 14, 18]',
@@ -748,6 +751,7 @@ describe("slide kit drawing in Chromium", () => {
         "gantt",
         "timeline",
         "timeline",
+        "timeline",
         "xychart",
         "xychart",
         "pie",
@@ -786,6 +790,7 @@ describe("slide kit drawing in Chromium", () => {
         gantt = [],
         sections = [],
         days = [],
+        stacked = [],
         lines = [],
         bars = [],
         pie = [],
@@ -826,7 +831,7 @@ describe("slide kit drawing in Chromium", () => {
       // A timeline draws grey nodes, grey lines and slide text in every
       // section and for every period, past the twelve steps of Mermaid's
       // scale.
-      for (const paint of [sections, days])
+      for (const paint of [sections, days, stacked])
         expect(
           [
             ...new Set(
@@ -836,6 +841,92 @@ describe("slide kit drawing in Chromium", () => {
             ),
           ].sort(),
         ).toEqual([slideText, ink.grey, neutralFill]);
+      // A timeline from top to bottom draws an arrow for its axis and one to
+      // each event. None of its boxes covers another: events of one period
+      // stand 10 px apart, and a heading at least 30 px under what is above
+      // it, as a period does. The axis starts under the title and ends past
+      // the last event, inside the drawing.
+      expect(
+        await page.evaluate((svg) => {
+          const host = document.createElement("div");
+          host.innerHTML = svg;
+          document.body.append(host);
+          const filled = (color: string) =>
+            [...host.querySelectorAll("path")].filter(
+              (path) => getComputedStyle(path).fill === color,
+            );
+          const boxes = filled("rgb(244, 244, 245)").map((path) =>
+            path.getBoundingClientRect(),
+          );
+          const gapOver = (box: DOMRect, at: number) =>
+            Math.round(
+              box.top -
+                Math.max(
+                  ...boxes
+                    .slice(0, at)
+                    .filter(
+                      ({ left, right }) => left < box.right && box.left < right,
+                    )
+                    .map(({ bottom }) => bottom),
+                ),
+            );
+          // A heading is as wide as a period and its events together.
+          const widest = Math.max(...boxes.map(({ width }) => width));
+          const lines = [...host.querySelectorAll("line")].map((line) =>
+            line.getBoundingClientRect(),
+          );
+          const upright = lines.filter(({ width, height }) => width < height);
+          const root = host.querySelector("svg");
+          const drawing = root?.getBoundingClientRect();
+          const title = [...host.querySelectorAll("text")]
+            .find((text) => text.textContent?.startsWith("Intrusion"))
+            ?.getBoundingClientRect();
+          const last = Math.max(...boxes.map(({ bottom }) => bottom));
+          const found = {
+            arrows: filled("rgb(24, 24, 27)").length,
+            boxes: boxes.length,
+            closest: Math.min(...boxes.map(gapOver)),
+            closestHeading: Math.min(
+              ...boxes.flatMap((box, at) =>
+                box.width > widest - 1 ? [gapOver(box, at)] : [],
+              ),
+            ),
+            // An arrow ends at the middle of its event's left side.
+            reached: boxes.filter((box) =>
+              lines.some(
+                (line) =>
+                  Math.abs(line.right - box.left) < 1 &&
+                  Math.abs(line.top - (box.top + box.bottom) / 2) < 3,
+              ),
+            ).length,
+            axes: upright.length,
+            underTitle: upright.every(
+              ({ top }) => title !== undefined && top >= title.bottom - 0.5,
+            ),
+            statedHeight:
+              root?.getAttribute("height") ===
+              root?.getAttribute("viewBox")?.split(" ")[3],
+            pastTheLast: upright.every(
+              ({ bottom }) =>
+                bottom > last &&
+                drawing !== undefined &&
+                bottom < drawing.bottom,
+            ),
+          };
+          host.remove();
+          return found;
+        }, coloredSVGs[6] ?? ""),
+      ).toEqual({
+        arrows: 6,
+        boxes: 12,
+        closest: 10,
+        closestHeading: 30,
+        reached: 5,
+        axes: 1,
+        underTitle: true,
+        statedHeight: true,
+        pastTheLast: true,
+      });
       // A sequence message's line is grey as a flowchart arrow is, a
       // lifeline lighter, and a frame's line between the two.
       expect(colorsOf(sequence, "line", "stroke")).toEqual([
