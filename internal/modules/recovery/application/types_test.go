@@ -80,7 +80,7 @@ func TestTerminalEvidenceFailureOverridesPriorOperationFailureKind_Unit(t *testi
 			Operation:   OperationRestoreLatest,
 			StartedAt:   time.Date(2026, 7, 29, 5, 0, 0, 0, time.UTC),
 		},
-		Result{},
+		&Result{},
 		&operationErr,
 	)
 	kind, ok := FailureKindOf(operationErr)
@@ -102,7 +102,7 @@ func TestTerminalEvidenceFailureOverridesPriorOperationFailureKind_Unit(t *testi
 		outcome := resultForAdmittedRestore(resultForStoredBackupSet(backup), identity, backup)
 		var operationErr error
 		// The fence never committed a payload, so Complete refuses it.
-		service.finishAdmittedRestore(context.Background(), journalRoute{}, request, outcome, &operationErr, &recovery.FencedRestore{}, identity, generation)
+		service.finishAdmittedRestore(context.Background(), journalRoute{}, request, &outcome, &operationErr, &recovery.FencedRestore{}, identity, generation)
 		if len(repository.appended) != 1 || repository.appended[0].Result != ResultSucceeded {
 			t.Fatalf("terminal records %#v; want one success", repository.appended)
 		}
@@ -111,6 +111,9 @@ func TestTerminalEvidenceFailureOverridesPriorOperationFailureKind_Unit(t *testi
 		}
 		if kind, _ := FailureKindOf(operationErr); kind != FailureRestoreJournalWrite || !errors.Is(operationErr, recovery.ErrTargetIncomplete) {
 			t.Fatalf("failed target completion reported %v (kind %q); want %q keeping the cause", operationErr, kind, FailureRestoreJournalWrite)
+		}
+		if outcome.Recorded != nil {
+			t.Fatalf("failed target completion took the times %v of the succeeded record", *outcome.Recorded)
 		}
 	})
 }

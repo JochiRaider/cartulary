@@ -133,6 +133,7 @@ func (service Service) restoreBundle(ctx context.Context, request RestoreBundleR
 	}
 	result, err := service.restoreCapturedBundle(ctx, request, deployment, input, progress)
 	if err != nil {
+		stored.Recorded = result.Recorded
 		return stored, err
 	}
 	return result, nil
@@ -410,9 +411,7 @@ func (service Service) restoreNewBundle(ctx context.Context, run bundleRestore, 
 			// the process reclaims however it ends, so a failed close does not
 			// turn the restored target into a failed one.
 			_ = run.input.closeStaged()
-			completed := resultForBackupSet(result.BackupSet, "restore_operation", "cartulary.restore_operation.v1")
-			completed.restoreGeneration = result.RestoreGeneration
-			return completed, nil
+			return resultForBackupSet(result.BackupSet, "restore_operation", "cartulary.restore_operation.v1"), nil
 		},
 		settle: func(outcome *Result, failure *error, fence *recovery.FencedRestore) {
 			service.settleBundle(ctx, settlement, outcome, failure, fence)
@@ -429,11 +428,15 @@ type bundleSettlement struct {
 	generation recovery.RecoveryGenerationIdentity
 }
 
+// record is the terminal record for outcome, without its result. The admitted
+// identity gives the backup, the target's bindings and its generation, so a
+// failed record names them as a succeeded one does.
 func (settlement bundleSettlement) record(service Service, outcome Result) RecoveryCompletionRecord {
-	bindings := settlement.run.bindings
+	outcome = resultForAdmittedRestore(outcome, settlement.identity, settlement.run.input.backup)
 	return RecoveryCompletionRecord{
 		OperationID: settlement.run.request.OperationID, Operation: OperationRestoreBundle, StartedAt: settlement.startedAt, CompletedAt: service.now(),
-		BackupSetID: outcome.BackupSetID, ConsistencyPointAt: outcome.ConsistencyPointAt, ArtifactCounts: artifactCountsFor(outcome.ArtifactRefs), TargetBindings: &bindings,
+		BackupSetID: outcome.BackupSetID, ConsistencyPointAt: outcome.ConsistencyPointAt, ArtifactCounts: artifactCountsFor(outcome.ArtifactRefs),
+		RestoreGeneration: outcome.restoreGeneration, TargetBindings: outcome.targetBindings,
 	}
 }
 
@@ -467,6 +470,7 @@ func (service Service) settleBundle(ctx context.Context, settlement bundleSettle
 		return
 	}
 	*failure = recordedFailure(*failure)
+	outcome.Recorded = record.times()
 }
 
 // completeBundle writes the succeeded terminal record and completes the
@@ -475,7 +479,7 @@ func (service Service) settleBundle(ctx context.Context, settlement bundleSettle
 func (service Service) completeBundle(settlement bundleSettlement, completed Result, fence *recovery.FencedRestore) (record RecoveryCompletionRecord, written bool, err error) {
 	run, admission := settlement.run, settlement.admitted.admission
 	record = settlement.record(service, completed)
-	record.Result, record.RestoreGeneration = ResultSucceeded, completed.restoreGeneration
+	record.Result = ResultSucceeded
 	if err := writePortableCompletion(admission.Context(), run.journal, run.input.key, record); err != nil {
 		return record, false, NewFailure(FailureRestoreJournalWrite, err)
 	}
@@ -507,7 +511,7 @@ func (service Service) failedBundleCompletion(ctx context.Context, operationErr 
 func portableResult(backup recovery.BackupSet, record RecoveryCompletionRecord) Result {
 	result := resultForBackupSet(backup, "restore_operation", "cartulary.restore_operation.v1")
 	result.restoreGeneration, result.targetBindings = record.RestoreGeneration, record.TargetBindings
-	result.StartedAt, result.CompletedAt = &record.StartedAt, &record.CompletedAt
+	result.Recorded = record.times()
 	return result
 }
 func portableJournalAAD(operation uuid.UUID, kind PortableRecordKind) string {

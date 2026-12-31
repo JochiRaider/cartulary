@@ -61,7 +61,7 @@ func (service Service) backupCreate(ctx context.Context, parsed operationRequest
 	}
 	defer func() {
 		reportProgress(progress, "journal_write", 0, nil)
-		service.finishJournalAndAudit(ctx, lock.journal(), parsed, outcome, &err)
+		service.finishJournalAndAudit(ctx, lock.journal(), parsed, &outcome, &err)
 		if err == nil {
 			reportProgress(progress, "finalize", 1, intPtr(1))
 		}
@@ -151,7 +151,7 @@ func (service Service) replayBackupCreate(ctx context.Context, lock *operationLo
 		reportProgress(progress, "journal_write", 0, nil)
 		reportProgress(progress, "finalize", 1, intPtr(1))
 		result := resultForBackupSet(backupSet, "backup_attestation", "cartulary.backup_attestation.v1")
-		result.StartedAt, result.CompletedAt = &record.StartedAt, &record.CompletedAt
+		result.Recorded = record.times()
 		return result, nil
 	}
 	return Result{}, NewFailure(FailureBackupJournalWrite, fmt.Errorf("%w: its backup set is no longer published", ErrOperationIdentityUsed))

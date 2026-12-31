@@ -179,7 +179,12 @@ func (runner runner) run(ctx context.Context, args []string) (bool, int) {
 		parsed,
 		application.ProgressSinkFunc(emitter.reportProgress),
 	)
+	// The record that holds the outcome gives the result its times; without
+	// one they are this invocation's (Core 01 REQ-01-594).
 	completedAt := now().UTC()
+	if recorded := outcome.Recorded; recorded != nil {
+		startedAt, completedAt = recorded.StartedAt.UTC(), recorded.CompletedAt.UTC()
+	}
 	if err != nil {
 		kind, ok := application.FailureKindOf(err)
 		if !ok {
@@ -199,10 +204,6 @@ func (runner runner) run(ctx context.Context, args []string) (bool, int) {
 			ArtifactRefs:       sortedArtifactRefs(artifactRefs),
 			Error:              errPayload,
 		}, exitCode)
-	}
-	if outcome.StartedAt != nil && outcome.CompletedAt != nil {
-		startedAt = outcome.StartedAt.UTC()
-		completedAt = outcome.CompletedAt.UTC()
 	}
 	resultCode := string(outcome.Status)
 	if resultCode == "" {

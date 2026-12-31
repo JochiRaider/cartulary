@@ -313,7 +313,8 @@
       "selector": {
         "package": "./internal/app/operator/internal/recoverycli",
         "tests": [
-          "TestRecoveryCLIParserAndInvalidInvocationContract"
+          "TestRecoveryCLIParserAndInvalidInvocationContract",
+          "TestRunnerStatesTheTimesOfTheRecordedOutcome"
         ]
       },
       "evidence_class": "unit",

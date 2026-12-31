@@ -362,8 +362,12 @@ OS-49" of that day unit OS-49 is adopted and applied in this worktree's Core
 no other unit is drafted. On "Start the repairs" four gaps of WS-36 that
 change tests only, G-73, G-74, G-76 and G-77, are built and validated
 (§11.13). On "Commit the repairs and OS-49, then start G-75" all of this is
-one commit on `4c8916738`, on the branch `ws29-part-a`; `main` is not moved to
-it and nothing is pushed.
+one commit, now `0794a4596` on `ffabd0e77`. On the last part of that request G-75 is built
+(§11.14): a recovery result states the times of the journal record that
+holds its outcome. That work found F-131: a failed `restore_bundle` never
+wrote its terminal record. On "Fix F-131 first" it does (§11.15). On "Yes,
+commit both" the two are one commit on `0794a4596`, to which `main` is
+fast-forwarded on "Yes, rebase and land"; it is not pushed.
 
 ## 1. How the walk was done
 
@@ -18439,6 +18443,7 @@ server. Unit OS-49, adopted. Widened.**
   retried backup and the retried restore equal their first answers exactly,
   also with a delay between the clocks; a refused retry carries later times
   than the first answer; the module's operator rows pass.
+- **Built on 2026-12-31 (§11.14).**
 
 **G-76. A test reads a command's paint once it has settled (F-101). Tests
 only.**
@@ -19457,12 +19462,12 @@ to the maintainer. These are added.
 - **Planning completeness.** Complete for the 43 findings, with the eight
   traces made.
 - **Per-slice readiness.** WS-34 is done. Of WS-36, G-73, G-74, G-76 and
-  G-77 are built (§11.13). G-75 can start: its unit OS-49 is adopted. G-78
-  comes after it. No gap waits for a decision. Every later workstream follows the order of §11.5, and a
-  gap that names a unit waits for its adoption.
+  G-77 are built (§11.13), and so is G-75 (§11.14). G-78 is left. No gap
+  waits for a decision. Every later workstream follows the order of §11.5,
+  and a gap that names a unit waits for its adoption.
 - **Implementation authorization.** On 2026-12-31 the maintainer started
   WS-34 and then WS-36 with its four repairs that change tests only, G-73,
-  G-74, G-76 and G-77. This section authorizes no other change to code,
+  G-74, G-76 and G-77, and then G-75. This section authorizes no other change to code,
   specifications, tests or goldens, and no commit.
 
 ### 11.10 Execution record
@@ -19477,6 +19482,10 @@ to the maintainer. These are added.
 | 2026-12-31 | "Adopt OS-49", given here. | The three parts are applied as drafted to Core 01 REQ-01-594 and Core 04 AC-428, with the Appendix J record "Other surfaces OS-49" (§11.11). G-75 takes its wider text and is not started. `make lint-markdown` passes with the same counts. Nothing is committed. |
 | 2026-12-31 | The four repairs of WS-36 are validated. | §11.13. Each passes under the order that failed before. 60 of 60 repeats pass, the visual suite passes twice with 57 rows each, and so do the 14 other rows the changes reach. No golden changed. Nothing is committed. |
 | 2026-12-31 | "Commit the repairs and OS-49, then start G-75", and then "start g-75". | The session that wrote §11 was archived before it could commit. Its 13 changed files were carried unchanged from its worktree, on `ce4faefff`, to the worktree `ws29-part-a` on `4c8916738`. No commit between the two touches any of them. They are one commit there, with this row, the note on `ws36-g73-force` in §11.13 and the status. G-75 follows on it. |
+| 2026-12-31 | G-75 is built, on the last part of the same request. | §11.14. The comparisons failed before the change for every operation that G-75 names, and pass after it. 841 rows of `make check` that the change reaches pass, and so do five rows that only `make ci` holds. F-131 is recorded and not planned. Nothing of it is committed. |
+| 2026-12-31 | "Fix F-131 first". | §11.15. A failed `restore_bundle` reports its own reason and is recorded with its audit summary. 1,011 rows of `make check` that the change reaches pass together with G-75, and so do five rows that only `make ci` holds. Nothing is committed. |
+| 2026-12-31 | "Yes, commit both". | G-75, F-131 and this tracker are one commit on `a9015352c`, on the branch `ws29-part-a`. `main` stands at `0936b0e8f`, three commits past the branch's base, and is not moved. Nothing is pushed. |
+| 2026-12-31 | "Yes, rebase and land". | Both commits are moved from `4c8916738` onto `ffabd0e77`; `a9015352c` is now `0794a4596`. One conflict, in Appendix J, where two threads had each added a record at the same place: both stand, that of the Network Flow graph drawing first. No other line of the two commits changed, and `make generate` changes nothing. On `0936b0e8f` 31 rows pass: twelve of Recovery, all thirteen of the operator, and the six behind the four repaired tests; so do the lints and the source checks. The two commits that `main` gained after that touch the slide kit and another thread's tracker only. `main` is fast-forwarded to the second commit. Nothing is pushed. |
 
 ### 11.11 Specification units (WS-35)
 
@@ -19796,3 +19805,124 @@ run.
 
 The Report builder thread was sent a message about F-120, which is its K-69.
 The message is not confirmed as read, and its tracker is unchanged.
+
+### 11.14 WS-36, second part: one set of times (G-75), 2026-12-31
+
+On the last part of "Commit the repairs and OS-49, then start G-75". Built in
+the worktree `ws29-part-a` on the commit of the first part, `0794a4596`, and
+committed together with §11.15.
+G-78 is not part of this step.
+
+**What changed.**
+
+| Part | Change |
+| --- | --- |
+| The outcome (`types.go`) | One member, `Recorded`, replaces the two loose times. It holds the times of the terminal journal record that holds the outcome, and is nil when no record does. |
+| The step that writes a terminal record (`operation_journal.go`) | It takes the outcome by pointer and gives it the times of the record it wrote, for a success, a no-op and a failure. An outcome whose record could not be written gets none. |
+| The end of an admitted restore (`target_completion.go`) | When the target's completion fails after the succeeded record, the failure drops that record's times: the record holds another outcome. |
+| The replays (`restore_latest.go`, `backup_create.go`, `portable_restore.go`) | Each takes the times from the record it answers from. For `restore_latest` and `restore_verify_latest` this is new. |
+| The command line (`recoverycli/cli.go`) | It applies the outcome's times before it branches into success and failure, and uses its own clock only when there are none. |
+
+A `restore_verify_due` run with backups selected keeps the invocation's
+times, as OS-49 says: each of its records holds one attempt. No field, schema
+or stored record changed.
+
+**Checks.** `requireOperatorRecoveryJournalAndAudit` now compares both times
+exactly with the audit summary, and for a due batch checks that the run
+encloses its last attempt. A replay is compared with the first answer as a
+whole, for `backup_create`, `restore_latest` and `restore_verify_latest`; the
+last had no replay in the process row before. The allowance of one second is
+gone. A refused retry must state later times than the first answer. A new
+unit check covers the writing step in six cases, and another the command
+line's two sources of time with a clock that moves between readings.
+
+**Runs.**
+
+| Run | Result |
+| --- | --- |
+| `g75-red-1`, three process rows with the new checks and no product change | All three fail. The times differ for `backup_create`, `backup_export_latest`, `backup_prune` (succeeded, `no_op` and failed), `restore_latest`, `restore_verify_latest` and the `no_op` of `restore_verify_due`; so do the three replays and the reconciled restore. |
+| `g75-green-1`, the same three and the due row, with the change | Three pass. `portable_source_loss_restore` failed on a check added there, which found F-131. That check is taken out again. |
+| Four mutants: no times from the record, times kept after a failed completion, times on a success only, times never applied | Each fails its unit check |
+| `g75-affected`, `make test-slice AFFECTED=check` over the change | 841 of 841 rows pass |
+| `g75-ci-op`, `g75-ci-br`: the operator's two process rows and Recovery's three browser rows, which only `make ci` holds | 5 of 5 pass |
+| `make generate`; `make lint` with `CHECK=go` and `backend-boundary`; `make source-check` with `CHECK=catalog` and `generated` | Pass |
+
+`make check` was not run as a whole. The change also reaches 69 other rows
+that only `make ci` holds. They were not run: none runs a recovery operation
+or reads a result's times, as far as their names and a search for the two
+members show. The package's recovery smoke, which only `make release-check`
+holds, was not run either.
+
+**Finding recorded, and repaired the same day (§11.15).**
+
+- **F-131.** A `restore_bundle` that fails after its admission never writes
+  its terminal record. `bundleSettlement.record` in `portable_restore.go`
+  names the target's bindings and no restore generation, and
+  `NormalizeCompletionRecord` in `evidence.go` refuses one without the other.
+  So the result says `journal_write_failed` in place of the true reason, and
+  neither a terminal record nor an audit summary exists, against Core 04,
+  which requires both records of every admitted operation. The target stays
+  isolated. The defect is older than this iteration: the code of 2026-12-08
+  has it. `TestFailedBundleCompletionRecordsTimeout_Unit` builds the failed
+  record and never encodes it. It was seen in a process run, and confirmed
+  by encoding the record that a failed settlement builds.
+  - Recommended: `bundleSettlement.record` takes the generation from the
+    settlement's identity for both results, so the pair cannot come apart.
+  - Passes when: a bundle restored into a target whose `users` table rejects
+    the rows reports `postgres_restore_failed`, holds one failed record with
+    its audit summary, and states that record's times. A restore loads rows
+    as a replica, so the rejecting trigger must be `ENABLE ALWAYS`.
+  - Until then the two lines of G-75 that carry a failed bundle's times are
+    in place and no run reaches them. Since §11.15 the process row does.
+
+Not verified: the result under a real delay between the command line's clock
+and the service's in a process run. The unit check has one, and the process
+rows differ by the 0.2 to 0.3 seconds a start takes.
+
+### 11.15 F-131: a failed bundle restore is recorded, 2026-12-31
+
+On the maintainer's "Fix F-131 first". Built on top of §11.14 in the same
+worktree and committed together with it.
+
+**What changed.** `bundleSettlement.record` takes the backup, the target's
+bindings and the restore generation from the identity the target was admitted
+under, by the function that already gives `restore_latest` its own
+(`resultForAdmittedRestore`). A failed record therefore names the generation
+as a succeeded one does, and the encoder accepts it. A succeeded record holds
+the values it held before: the runner made its copy of the generation from the
+same verified backup and the same target.
+
+The runner's copy, `RestoreResult.RestoreGeneration`, then had no reader in
+the product and is removed. Two fixtures that read it use the identity they
+already hold, and one assertion on it is gone.
+
+**What an operator sees.** A bundle restore that fails after its admission
+reports its own reason, such as `postgres_restore_failed`, in place of
+`journal_write_failed`, with the same exit code 4. One terminal record and
+one audit summary exist for it. A retry under the same operation ID is
+refused as before, with `target_database_not_fresh`: the retry path already
+knew a failed record and answered so. The target stays isolated. No field,
+schema or migration changed.
+
+**Checks.** The process row restores the bundle into a target whose `users`
+table rejects the rows, and checks the reason, the one record, the one audit
+summary with its result and reason, the times, the isolation, and that a retry
+adds nothing. `TestFailedBundleCompletionRecordsTimeout_Unit` now takes its
+record from the settlement, encodes it and reads it back.
+
+**Runs.**
+
+| Run | Result |
+| --- | --- |
+| The unit check, and `f131-red-1`, the process row, before the change | Both fail: "restore generation and bindings must be paired", and `journal_write_failed` in place of `postgres_restore_failed` |
+| The unit check, and `f131-green-1`, after it | Both pass |
+| `f131-affected`, `make test-slice AFFECTED=check` over G-75 and F-131 together | 1,011 of 1,011 rows pass |
+| `f131-ci-op`, `f131-ci-br`: the operator's two process rows and Recovery's three browser rows, which only `make ci` holds | 5 of 5 pass |
+| `make generate`; `make lint` with `CHECK=go` and `backend-boundary`; `make source-check` with `CHECK=catalog` and `generated` | Pass |
+
+`make check` was not run as a whole. Of the rows that only `make ci` holds the
+change reaches 733 more, which were not run. 630 of them are browser rows:
+the changed Go code is compiled into the server, so any edit to it reaches
+them. The change itself touches the operator's restore path and test
+fixtures, and nothing that a page is served from. The recovery smoke of the
+deployment package, which only `make release-check` holds, was not run either.

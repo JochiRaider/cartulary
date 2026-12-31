@@ -1083,9 +1083,7 @@ func TestCanonicalOperatorRestoreLatest_Process(t *testing.T) {
 	}
 	replayPayload := decodeOperatorRecoveryResult(t, replayStdout)
 	requireOperatorRecoverySuccess(t, replayPayload, "restore_latest", backupSetID.String())
-	if replayPayload.OperationID != payload.OperationID {
-		t.Fatalf("terminal replay changed operation identity: first=%s replay=%s", payload.OperationID, replayPayload.OperationID)
-	}
+	requireOperatorReplayedResult(t, payload, replayPayload)
 	requireOperatorRecoveryProgress(t, replayStderr, payload.OperationID, []string{"preflight", "journal_write", "finalize"})
 	requireOperatorRecoverySafeOutput(t, replayStdout, replayStderr, sourceDB.DSN, targetDB.DSN, sourceConfig.path, targetConfig.path, sourceConfig.objectRoot, targetConfig.objectRoot, operatorRecoveryMasterKey)
 
@@ -1412,6 +1410,17 @@ func TestCanonicalOperatorRestoreVerifyLatest_Process(t *testing.T) {
 	requireOperatorRecoverySafeOutput(t, stdout, stderr, sourceDB.DSN, targetDB.DSN, sourceConfig.path, targetConfig.path, sourceConfig.objectRoot, targetConfig.objectRoot, operatorRecoveryMasterKey)
 	requireOperatorRecoveryJournalAndAudit(t, sourceDB.DSN, payload, "restore_verify_latest", "succeeded", sourceDB.DSN, targetDB.DSN, sourceConfig.path, targetConfig.path, sourceConfig.objectRoot, targetConfig.objectRoot, operatorRecoveryMasterKey)
 	requireOperatorBackupVerificationState(t, sourceDB.DSN, backupSetID, recovery.VerificationVerified)
+	// An exact retry answers from the terminal record.
+	replayStdout, replayStderr, replayExit := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
+		"restore-verify", "latest",
+		"--source-config-file", sourceConfig.path,
+		"--target-config-file", targetConfig.path,
+		"--operation-id", payload.OperationID,
+	)
+	if replayExit != 0 {
+		t.Fatalf("restore-verify latest replay failed: exit=%d stdout=%s stderr=%s", replayExit, replayStdout, replayStderr)
+	}
+	requireOperatorReplayedResult(t, payload, decodeOperatorRecoveryResult(t, replayStdout))
 	// The artifact's key names its run, which is the operation, and its
 	// result (Core 01 REQ-01-578).
 	matches, err := filepath.Glob(filepath.Join(
@@ -2187,6 +2196,7 @@ LIMIT 1
 	if payload.Error != nil && reasonCode != payload.Error.ReasonCode {
 		t.Fatalf("operator recovery audit reason got %q want %q", reasonCode, payload.Error.ReasonCode)
 	}
+	requireOperatorRecordedTimes(t, payload, afterJSON)
 	for _, value := range forbidden {
 		if strings.TrimSpace(value) == "" {
 			continue
@@ -2194,6 +2204,52 @@ LIMIT 1
 		if strings.Contains(afterJSON, value) {
 			t.Fatalf("operator recovery audit summary exposed forbidden value %q: %s", value, afterJSON)
 		}
+	}
+}
+
+// requireOperatorRecordedTimes checks a result's times against the audit
+// summary of its last terminal record, which commits with that record and
+// holds the same two times. A record of the whole operation gives the result
+// its times (Core 01 REQ-01-594). A record of one attempt of a due batch does
+// not hold the batch's outcome: the batch began before it and ended after it.
+func requireOperatorRecordedTimes(t testing.TB, payload operatorRecoveryResult, summaryJSON string) {
+	t.Helper()
+	var summary struct {
+		AttemptID   *string   `json:"attempt_id"`
+		StartedAt   time.Time `json:"started_at"`
+		CompletedAt time.Time `json:"completed_at"`
+	}
+	if err := json.Unmarshal([]byte(summaryJSON), &summary); err != nil {
+		t.Fatalf("decode operator recovery audit summary: %v", err)
+	}
+	if summary.StartedAt.IsZero() || summary.CompletedAt.IsZero() {
+		t.Fatalf("operator recovery audit summary has no times: %s", summaryJSON)
+	}
+	if summary.AttemptID != nil {
+		if !payload.StartedAt.Before(summary.StartedAt) || !payload.CompletedAt.After(summary.CompletedAt) {
+			t.Errorf("%s times %s..%s do not enclose its last attempt's %s..%s", payload.Operation, payload.StartedAt, payload.CompletedAt, summary.StartedAt, summary.CompletedAt)
+		}
+		return
+	}
+	if !payload.StartedAt.Equal(summary.StartedAt) || !payload.CompletedAt.Equal(summary.CompletedAt) {
+		t.Errorf("%s %s result times %s..%s differ from its terminal record's %s..%s", payload.Operation, payload.Result, payload.StartedAt, payload.CompletedAt, summary.StartedAt, summary.CompletedAt)
+	}
+}
+
+// requireOperatorReplayedResult checks that an exact retry gave the first
+// answer again, times included.
+func requireOperatorReplayedResult(t testing.TB, first operatorRecoveryResult, replayed operatorRecoveryResult) {
+	t.Helper()
+	firstJSON, err := json.Marshal(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayedJSON, err := json.Marshal(replayed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(firstJSON) != string(replayedJSON) {
+		t.Errorf("%s replay changed its result: first=%s replay=%s", first.Operation, firstJSON, replayedJSON)
 	}
 }
 
@@ -2890,15 +2946,7 @@ func requireOperationIdentityReuse(t *testing.T, operatorBin string, env map[str
 	}
 	replayed := decodeOperatorRecoveryResult(t, stdout)
 	requireOperatorRecoverySuccess(t, replayed, "backup_create", *created.BackupSetID)
-	// The replay reports the journal's timestamps, which the first run's
-	// application clock recorded; the first response used the CLI's clock.
-	recorded := func(replayed, first time.Time) bool {
-		return replayed.Before(retriedAt) && replayed.Sub(first).Abs() < time.Second
-	}
-	if replayed.OperationID != created.OperationID || !recorded(replayed.StartedAt, created.StartedAt) || !recorded(replayed.CompletedAt, created.CompletedAt) ||
-		replayed.ConsistencyPointAt == nil || !replayed.ConsistencyPointAt.Equal(*created.ConsistencyPointAt) {
-		t.Fatalf("backup create replay changed its result: first=%#v replay=%#v", created, replayed)
-	}
+	requireOperatorReplayedResult(t, created, replayed)
 	requireOperatorRecoveryArtifactKind(t, replayed, "backup_attestation", "cartulary.backup_attestation.v1", 1)
 	requireOperatorRecoveryProgress(t, stderr, created.OperationID, []string{"preflight", "journal_write", "finalize"})
 	requireOperatorJournalHistory(t, dsn, created.OperationID, "backup_create", []string{"started", "succeeded"})
@@ -2907,6 +2955,14 @@ func requireOperationIdentityReuse(t *testing.T, operatorBin string, env map[str
 	stdout, stderr, exitCode = runOperatorBinary(t, operatorBin, env,
 		"backup", "export", "latest", "--source-config-file", sourceConfigPath, "--output-directory", retryDirectory, "--operation-id", exported.OperationID)
 	requireOperatorRecoveryFailure(t, stdout, stderr, exitCode, "backup_export_latest", 4, "backup_export_failed", "journal_write_failed")
+	// A refused retry answers for itself: the record holds another outcome.
+	requireOwnTimes := func(stdout string) {
+		t.Helper()
+		if refused := decodeOperatorRecoveryResult(t, stdout); refused.StartedAt.Before(retriedAt) {
+			t.Errorf("refused %s retry of %s states %s..%s", refused.Operation, retriedAt, refused.StartedAt, refused.CompletedAt)
+		}
+	}
+	requireOwnTimes(stdout)
 	if _, err := os.Lstat(retryDirectory); !os.IsNotExist(err) {
 		t.Fatal("refused export retry touched its output directory", err)
 	}
@@ -2960,6 +3016,7 @@ func requireOperationIdentityReuse(t *testing.T, operatorBin string, env map[str
 				category = "backup_export_failed"
 			}
 			requireOperatorRecoveryFailure(t, stdout, stderr, exitCode, operation.name, 4, category, "journal_write_failed")
+			requireOwnTimes(stdout)
 			requireOperatorJournalHistory(t, dsn, operationID.String(), operation.name, want)
 		}
 	}

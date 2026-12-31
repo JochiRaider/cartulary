@@ -139,6 +139,6 @@ func (service Service) completeTarget(admitted *admittedTarget, journal journalR
 	return func(outcome *Result, failure *error, fence *recovery.FencedRestore) {
 		*outcome = resultForAdmittedRestore(*outcome, identity, backupSet)
 		reportProgress(progress, "journal_write", 0, nil)
-		service.finishAdmittedRestore(admitted.admission.Context(), journal, request, *outcome, failure, fence, identity, generation)
+		service.finishAdmittedRestore(admitted.admission.Context(), journal, request, outcome, failure, fence, identity, generation)
 	}
 }

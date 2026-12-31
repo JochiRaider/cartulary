@@ -134,7 +134,6 @@ func (target RestoreTarget) requireRestoreParticipants() error {
 type RestoreResult struct {
 	BackupSet                  BackupSet
 	ProjectionRebuildResult    restorecontract.ProjectionRebuildResult
-	RestoreGeneration          *RestoreGenerationEvidence
 	SelectedIncidentID         *string
 	WorkbookProbe              *workbookprobe.Result
 	IntegrityManifestSHA256    string
@@ -213,7 +212,6 @@ func (runner *RestoreRunner) restoreBackupSet(
 	result := RestoreResult{
 		BackupSet:                  backupSet,
 		ProjectionRebuildResult:    projectionResult,
-		RestoreGeneration:          &RestoreGenerationEvidence{TargetGenerationID: target.TargetGenerationID, RecoveryStateCatalogSHA256: verificationEvidence.GraphRestoreArtifacts.RecoveryStateCatalogSHA256, CodecRegistrySHA256: verificationEvidence.codecRegistrySHA256},
 		IntegrityManifestSHA256:    verificationEvidence.ManifestSHA256,
 		RestoredObjectCount:        verificationEvidence.RestoredObjectCount,
 		RecoveryStateCatalogSHA256: verificationEvidence.GraphRestoreArtifacts.RecoveryStateCatalogSHA256,

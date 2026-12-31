@@ -247,6 +247,7 @@ func (service Service) replaySuccessfulRestore(ctx context.Context, run latestRe
 		result.ArtifactRefs = append(result.ArtifactRefs, artifactRefFor("restore_verification", recovery.RestoreVerificationArtifactSchemaID, "restore_verification:"+request.OperationID.String(), result.BackupSetID))
 	}
 	bindings := identity.BindingDigests
+	result.Recorded = record.times()
 	result.restoreGeneration = record.RestoreGeneration
 	result.targetBindings = &bindings
 	return result, true, nil

@@ -65,8 +65,9 @@ func (service Service) admitOperation(ctx context.Context, journal journalRoute,
 // the operation's other records do. A failed record publishes nothing and
 // goes through the route's failure side. An operation that did its work and
 // then lost its lock before the succeeded record could commit has failed for
-// want of the lock, and that failure is recorded.
-func (service Service) finishJournalAndAudit(ctx context.Context, journal journalRoute, parsed operationRequest, outcome Result, operationErr *error) (RecoveryCompletionRecord, bool) {
+// want of the lock, and that failure is recorded. The record that was written
+// gives the outcome its times.
+func (service Service) finishJournalAndAudit(ctx context.Context, journal journalRoute, parsed operationRequest, outcome *Result, operationErr *error) (RecoveryCompletionRecord, bool) {
 	if *operationErr == nil {
 		record, written := service.appendTerminal(ctx, journal.records, parsed, outcome, operationErr)
 		if written || !errors.Is(*operationErr, errOperationLockLost) {
@@ -76,7 +77,7 @@ func (service Service) finishJournalAndAudit(ctx context.Context, journal journa
 	return service.appendTerminal(ctx, journal.failures, parsed, outcome, operationErr)
 }
 
-func (service Service) appendTerminal(ctx context.Context, db dbport.DB, parsed operationRequest, outcome Result, operationErr *error) (RecoveryCompletionRecord, bool) {
+func (service Service) appendTerminal(ctx context.Context, db dbport.DB, parsed operationRequest, outcome *Result, operationErr *error) (RecoveryCompletionRecord, bool) {
 	result := outcome.Status
 	if result == "" {
 		result = ResultSucceeded
@@ -125,6 +126,7 @@ func (service Service) appendTerminal(ctx context.Context, db dbport.DB, parsed 
 	if *operationErr != nil {
 		*operationErr = recordedFailure(*operationErr)
 	}
+	outcome.Recorded = record.times()
 	return record, true
 }
 

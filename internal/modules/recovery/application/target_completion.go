@@ -42,7 +42,11 @@ func sameAttemptID(a, b *string) bool {
 	return *a == *b
 }
 
-func (service Service) finishAdmittedRestore(ctx context.Context, journal journalRoute, request operationRequest, outcome Result, operationErr *error, fence *recovery.FencedRestore, identity recovery.RestoreTargetIdentity, generation recovery.RecoveryGenerationIdentity) {
+// finishAdmittedRestore writes a restore's terminal record and completes its
+// target under that record's proof. A completion that fails turns the outcome
+// into a failure the succeeded record does not hold, so the record's times are
+// not the failure's.
+func (service Service) finishAdmittedRestore(ctx context.Context, journal journalRoute, request operationRequest, outcome *Result, operationErr *error, fence *recovery.FencedRestore, identity recovery.RestoreTargetIdentity, generation recovery.RecoveryGenerationIdentity) {
 	record, written := service.finishJournalAndAudit(ctx, journal, request, outcome, operationErr)
 	if !written || *operationErr != nil {
 		return
@@ -52,6 +56,7 @@ func (service Service) finishAdmittedRestore(ctx context.Context, journal journa
 		err = fence.Complete(ctx, proof)
 	}
 	if err != nil {
+		outcome.Recorded = nil
 		replaceWithJournalFailure(operationErr, request.Operation, err)
 	}
 }

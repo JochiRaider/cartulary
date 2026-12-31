@@ -45,7 +45,7 @@ func (service Service) runRestoreVerifyDue(ctx context.Context, parsed operation
 		if _, err := service.admitOperation(ctx, journal, parsed); err != nil {
 			return Result{}, err
 		}
-		defer func() { service.finishJournalAndAudit(ctx, journal, parsed, outcome, &err) }()
+		defer func() { service.finishJournalAndAudit(ctx, journal, parsed, &outcome, &err) }()
 		reportProgress(progress, "journal_write", 0, nil)
 		reportProgress(progress, "finalize", 0, intPtr(0))
 		return outcome, nil
@@ -166,7 +166,7 @@ func (service Service) verifyDueAttempt(ctx context.Context, attempt dueAttempt,
 		settle: func(outcome *Result, failure *error, _ *recovery.FencedRestore) {
 			*outcome = resultForAdmittedRestore(*outcome, identity, backupSet)
 			reportProgress(attempt.progress, "journal_write", 0, nil)
-			service.finishJournalAndAudit(ctx, lock.journal(), request, *outcome, failure)
+			service.finishJournalAndAudit(ctx, lock.journal(), request, outcome, failure)
 			if kind, ok := FailureKindOf(*failure); ok && kind == FailureVerificationJournalWrite {
 				stop = true
 			}
@@ -251,8 +251,8 @@ func (service Service) journalDueAttemptBeforeAdmission(
 	if _, err := service.admitOperation(ctx, journal, attemptRequest); err != nil {
 		return &dueAttemptEnd{err: err, stop: true}
 	}
-	attemptErr := fail()
-	service.finishJournalAndAudit(ctx, journal, attemptRequest, resultForStoredBackupSet(backupSet), &attemptErr)
+	outcome, attemptErr := resultForStoredBackupSet(backupSet), fail()
+	service.finishJournalAndAudit(ctx, journal, attemptRequest, &outcome, &attemptErr)
 	kind, _ := FailureKindOf(attemptErr)
 	return &dueAttemptEnd{err: attemptErr, stop: kind == FailureVerificationJournalWrite}
 }

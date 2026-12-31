@@ -38,7 +38,7 @@ func (service Service) backupPrune(ctx context.Context, request BackupPruneReque
 	}
 	defer func() {
 		reportProgress(progress, "journal_write", 0, nil)
-		service.finishJournalAndAudit(ctx, lock.journal(), parsed, outcome, &operationErr)
+		service.finishJournalAndAudit(ctx, lock.journal(), parsed, &outcome, &operationErr)
 		if operationErr == nil {
 			reportProgress(progress, "finalize", 1, intPtr(1))
 		}

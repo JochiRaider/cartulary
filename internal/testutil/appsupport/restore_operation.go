@@ -73,7 +73,7 @@ func RestoreCurrentBackup(ctx context.Context, params CurrentRestoreParams) (res
 		return result, err
 	}
 	point := params.Backup.ConsistencyPointAt
-	record := application.RecoveryCompletionRecord{OperationID: identity.OperationID, Operation: application.OperationRestoreLatest, StartedAt: started, CompletedAt: time.Now().UTC(), Result: application.ResultSucceeded, BackupSetID: &identity.BackupSetID, ConsistencyPointAt: &point, ArtifactCounts: []application.ArtifactCount{}, RestoreGeneration: result.RestoreGeneration, TargetBindings: &params.Bindings}
+	record := application.RecoveryCompletionRecord{OperationID: identity.OperationID, Operation: application.OperationRestoreLatest, StartedAt: started, CompletedAt: time.Now().UTC(), Result: application.ResultSucceeded, BackupSetID: &identity.BackupSetID, ConsistencyPointAt: &point, ArtifactCounts: []application.ArtifactCount{}, RestoreGeneration: &recovery.RestoreGenerationEvidence{TargetGenerationID: identity.TargetGenerationID, RecoveryStateCatalogSHA256: identity.RecoveryStateCatalogSHA256, CodecRegistrySHA256: identity.CodecRegistrySHA256}, TargetBindings: &params.Bindings}
 	if err := targetJournal.AppendCompletion(ctx, record); err != nil {
 		return result, err
 	}

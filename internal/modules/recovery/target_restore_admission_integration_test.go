@@ -173,15 +173,14 @@ func TestRestoreControlFencesAdmissionCompletionAndReset_Integration(t *testing.
 			}
 			sealed := fence.Target()
 			sealed.Postgres = nil // Replacement on a copy cannot replace admitted resources.
-			result, err := fixture.Runner.RestoreBackupSet(ctx, sealed, fixture.BackupSet)
-			if err != nil {
+			if _, err := fixture.Runner.RestoreBackupSet(ctx, sealed, fixture.BackupSet); err != nil {
 				t.Fatal(err)
 			}
 			if read().State != recovery.TargetRestoring {
 				t.Fatal("payload alone published complete")
 			}
 			point := fixture.BackupSet.ConsistencyPointAt
-			record := application.RecoveryCompletionRecord{OperationID: identity.OperationID, Operation: application.Operation(identity.Operation), StartedAt: started, CompletedAt: time.Now().UTC(), Result: application.ResultSucceeded, BackupSetID: &identity.BackupSetID, ConsistencyPointAt: &point, ArtifactCounts: []application.ArtifactCount{}, RestoreGeneration: result.RestoreGeneration, TargetBindings: &identity.BindingDigests}
+			record := application.RecoveryCompletionRecord{OperationID: identity.OperationID, Operation: application.Operation(identity.Operation), StartedAt: started, CompletedAt: time.Now().UTC(), Result: application.ResultSucceeded, BackupSetID: &identity.BackupSetID, ConsistencyPointAt: &point, ArtifactCounts: []application.ArtifactCount{}, RestoreGeneration: &recovery.RestoreGenerationEvidence{TargetGenerationID: identity.TargetGenerationID, RecoveryStateCatalogSHA256: identity.RecoveryStateCatalogSHA256, CodecRegistrySHA256: identity.CodecRegistrySHA256}, TargetBindings: &identity.BindingDigests}
 			if err := repository.AppendCompletion(ctx, record); err != nil {
 				t.Fatal(err)
 			}

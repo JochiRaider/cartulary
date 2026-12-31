@@ -60,7 +60,7 @@ func TestFreshEnvironmentRestoreWorkbookConsistency_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("restore current process fixture: %v", err)
 	}
-	if restored.BackupSet.BackupSetID != fixture.LatestBackupSetID || restored.RestoredObjectCount != fixture.ObjectCount || restored.RestoreGeneration == nil {
+	if restored.BackupSet.BackupSetID != fixture.LatestBackupSetID || restored.RestoredObjectCount != fixture.ObjectCount {
 		t.Fatalf("incomplete current restore: %#v", restored)
 	}
 	admitted.Complete(t, restored.BackupSet)

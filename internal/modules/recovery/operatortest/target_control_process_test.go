@@ -187,6 +187,7 @@ CREATE TRIGGER reject_control_completion BEFORE UPDATE ON recovery_target_state 
 			}
 			out, diagnostic, status := runOperatorBinary(t, bin, operatorRecoveryEnv(), args...)
 			requireOperatorRecoveryFailure(t, out, diagnostic, status, "restore_latest", 4, "restore_failed", "journal_write_failed")
+			failed := decodeOperatorRecoveryResult(t, out)
 			before, err := recovery.ReadTargetControl(ctx, targetPool)
 			if err != nil || before.State != recovery.TargetRestoring || before.CompletionEvidenceSHA256 != nil {
 				t.Fatal("failed completion opened target", before, err)
@@ -200,7 +201,8 @@ CREATE TRIGGER reject_payload_replay BEFORE INSERT OR UPDATE OR DELETE ON users 
 			if status != 0 {
 				t.Fatalf("completion reconciliation failed: exit=%d stdout=%s stderr=%s", status, out, diagnostic)
 			}
-			requireOperatorRecoverySuccess(t, decodeOperatorRecoveryResult(t, out), "restore_latest", backupID.String())
+			reconciled := decodeOperatorRecoveryResult(t, out)
+			requireOperatorRecoverySuccess(t, reconciled, "restore_latest", backupID.String())
 			completed, err := recovery.ReadTargetControl(ctx, targetPool)
 			if err != nil || completed.State != recovery.TargetComplete || completed.Revision != before.Revision+1 || completed.CompletionEvidenceSHA256 == nil {
 				t.Fatal("terminal proof did not complete target", completed, err)
@@ -217,6 +219,14 @@ CREATE TRIGGER reject_payload_replay BEFORE INSERT OR UPDATE OR DELETE ON users 
 			record := evidence.Completion
 			if err != nil || record == nil {
 				t.Fatal("missing authenticated terminal", err)
+			}
+			// The succeeded record holds the retry's outcome and not the first
+			// answer's, which failed after the record committed.
+			if !reconciled.StartedAt.Equal(record.StartedAt) || !reconciled.CompletedAt.Equal(record.CompletedAt) {
+				t.Errorf("reconciled restore states %s..%s; want its record's %s..%s", reconciled.StartedAt, reconciled.CompletedAt, record.StartedAt, record.CompletedAt)
+			}
+			if !failed.StartedAt.Before(record.StartedAt) || !failed.CompletedAt.After(record.CompletedAt) {
+				t.Errorf("failed completion states %s..%s; want its own times around the record's %s..%s", failed.StartedAt, failed.CompletedAt, record.StartedAt, record.CompletedAt)
 			}
 			canonical, err := application.EncodeRecoveryCompletion(*record)
 			if err != nil {

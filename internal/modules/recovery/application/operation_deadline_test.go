@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -132,7 +133,7 @@ func TestTerminalEvidenceDecidesTheDeadlineOnce_Unit(t *testing.T) {
 				return "projected", string(kind)
 			},
 		}
-		service.finishJournalAndAudit(ctx, journalRoute{}, request, Result{}, &operationErr)
+		service.finishJournalAndAudit(ctx, journalRoute{}, request, &Result{}, &operationErr)
 		return operationErr
 	}
 	expired := expiredDeadline(t)
@@ -174,10 +175,31 @@ func TestTerminalEvidenceDecidesTheDeadlineOnce_Unit(t *testing.T) {
 }
 
 // TestFailedBundleCompletionRecordsTimeout_Unit checks the failed terminal
-// record a restore bundle writes in its own journal.
+// record a restore bundle writes in its own journal: the failure it holds, and
+// that it encodes with the restore generation and bindings its target was
+// admitted under.
 func TestFailedBundleCompletionRecordsTimeout_Unit(t *testing.T) {
-	service := Service{ProjectFailureEvidence: func(kind FailureKind) (string, string) { return "projected", string(kind) }}
-	base := RecoveryCompletionRecord{OperationID: uuid.MustParse("00000000-0000-0000-0000-000000009302"), Operation: OperationRestoreBundle}
+	startedAt := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+	service := Service{
+		Now:                    func() time.Time { return startedAt.Add(time.Minute) },
+		ProjectFailureEvidence: func(kind FailureKind) (string, string) { return "projected", string(kind) },
+	}
+	digest := strings.Repeat("a", 64)
+	bindings := recovery.TargetBindingDigests{DatabaseSHA256: digest, ObjectStoreSHA256: digest, ReferencePackStorageSHA256: digest, ExportOutputsSHA256: digest}
+	backup := recovery.BackupSet{BackupSetID: uuid.MustParse("00000000-0000-0000-0000-000000009303"), ConsistencyPointAt: startedAt.Add(-time.Hour)}
+	settlement := bundleSettlement{
+		run: bundleRestore{
+			request:  RestoreBundleRequest{OperationID: uuid.MustParse("00000000-0000-0000-0000-000000009302")},
+			input:    &bundleInput{backup: backup},
+			bindings: bindings,
+		},
+		startedAt: startedAt,
+		identity: recovery.RestoreTargetIdentity{
+			TargetGenerationID:         uuid.MustParse("00000000-0000-0000-0000-000000009304"),
+			RecoveryStateCatalogSHA256: strings.Repeat("b", 64), CodecRegistrySHA256: strings.Repeat("c", 64), BindingDigests: bindings,
+		},
+	}
+	base := settlement.record(service, resultForStoredBackupSet(backup))
 	stage := classifyRestoreFailure(&recovery.RestoreStageError{Stage: recovery.RestoreStepObjectStoreRestore, Cause: errors.New("object restore failed")}, false)
 	for _, test := range []struct {
 		name string
@@ -191,6 +213,18 @@ func TestFailedBundleCompletionRecordsTimeout_Unit(t *testing.T) {
 		kind, _ := FailureKindOf(reported)
 		if record.Result != ResultFailed || record.ErrorReason == nil || *record.ErrorReason != string(test.want) || kind != test.want {
 			t.Fatalf("%s: record %#v reported %q; want both %q", test.name, record, kind, test.want)
+		}
+		body, err := EncodeRecoveryCompletion(record)
+		if err != nil {
+			t.Fatalf("%s: failed record cannot be written: %v", test.name, err)
+		}
+		written, err := DecodeRecoveryCompletion(body)
+		if err != nil {
+			t.Fatalf("%s: failed record cannot be read back: %v", test.name, err)
+		}
+		want := recovery.RestoreGenerationEvidence{TargetGenerationID: settlement.identity.TargetGenerationID, RecoveryStateCatalogSHA256: settlement.identity.RecoveryStateCatalogSHA256, CodecRegistrySHA256: settlement.identity.CodecRegistrySHA256}
+		if written.RestoreGeneration == nil || *written.RestoreGeneration != want || written.TargetBindings == nil || *written.TargetBindings != bindings || written.BackupSetID == nil || *written.BackupSetID != backup.BackupSetID {
+			t.Fatalf("%s: failed record holds generation %v, bindings %v and backup %v", test.name, written.RestoreGeneration, written.TargetBindings, written.BackupSetID)
 		}
 	}
 }

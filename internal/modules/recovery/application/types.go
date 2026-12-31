@@ -92,9 +92,19 @@ const (
 	ResultFailed    ResultStatus = "failed"
 )
 
+// RecordedTimes are the started and completed timestamps of a terminal
+// journal record.
+type RecordedTimes struct {
+	StartedAt   time.Time
+	CompletedAt time.Time
+}
+
 type Result struct {
-	StartedAt          *time.Time
-	CompletedAt        *time.Time
+	// Recorded is the times of the terminal journal record that holds the
+	// outcome this result reports, a failure included. It is nil when no
+	// record holds it, and the operation's times are then the caller's own
+	// (Core 01 REQ-01-594).
+	Recorded           *RecordedTimes
 	BackupSetID        *uuid.UUID
 	ConsistencyPointAt *time.Time
 	ArtifactRefs       []ArtifactRef

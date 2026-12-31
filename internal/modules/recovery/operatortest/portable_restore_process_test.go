@@ -112,6 +112,7 @@ func TestCanonicalOperatorRestoreBundle_Process(t *testing.T) {
 			}
 			if scenario.age <= 24*time.Hour {
 				requirePortableTerminalFailureIsolatesTarget(t, harness, bin, args)
+				requirePortableFailureIsRecorded(t, harness, bin, args)
 				// A bundle restores only into a target at the migration
 				// position its backup records (Core 04 REQ-04-113 item 3).
 				elsewhereDB, elsewhereCfg := operatorDatabaseAtAnotherMigrationPosition(t, harness, "portable-elsewhere")
@@ -168,11 +169,8 @@ func TestCanonicalOperatorRestoreBundle_Process(t *testing.T) {
 			if err != nil || afterReplay.Revision != completed.Revision || afterReplay.State != recovery.TargetComplete {
 				t.Fatal("portable exact replay changed control", afterReplay, err)
 			}
-			firstResult, _ := json.Marshal(payload)
-			replayResult, _ := json.Marshal(replayPayload)
-			if string(firstResult) != string(replayResult) {
-				t.Fatal("terminal result replay changed admitted evidence")
-			}
+			requireOperatorReplayedResult(t, payload, replayPayload)
+			requireOperatorRecordedTimes(t, payload, readPortableAuditSummary(t, targetPool, op))
 
 			if err := targetPool.QueryRow(ctx, `SELECT count(*) FROM operator_recovery_journal WHERE operation_id=$1 AND operation='restore_bundle'`, op).Scan(&count); err != nil || count != 1 {
 				t.Fatal("portable replay duplicated terminal evidence", count, err)
@@ -314,6 +312,69 @@ CREATE TRIGGER fail_portable_audit BEFORE INSERT ON deployment_admin_audit_event
 	if after, err := recovery.ReadTargetControl(ctx, pool); err != nil || after.State != recovery.TargetRestoring || after.Revision != quarantined.Revision {
 		t.Fatal("indeterminate portable retry changed target control", after, err)
 	}
+}
+
+// requirePortableFailureIsRecorded restores the bundle into a fresh target
+// whose users table rejects the payload. The failure reports its own reason,
+// is recorded once with its audit summary and states that record's times. The
+// target stays isolated, and a retry neither restores again nor records
+// anything. A restore loads rows as a replica, which only an ALWAYS trigger
+// sees.
+func requirePortableFailureIsRecorded(t *testing.T, harness *pgtest.Harness, bin string, args []string) {
+	t.Helper()
+	ctx := context.Background()
+	target := harness.PrepareIsolatedDatabaseT(t, "portable-payload-fault")
+	cfg := operatorExplicitConfig(t, target.DSN, postgres.PurposeRecovery)
+	op := uuid.NewString()
+	args = slices.Clone(args)
+	args[5], args[9] = cfg.path, op
+	pool := mustOpenOperatorPool(t, target.DSN)
+	if _, err := pool.Exec(ctx, `CREATE FUNCTION reject_portable_payload() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected payload failure'; END $$;
+CREATE TRIGGER reject_portable_payload BEFORE INSERT ON users FOR EACH ROW EXECUTE FUNCTION reject_portable_payload();
+ALTER TABLE users ENABLE ALWAYS TRIGGER reject_portable_payload;`); err != nil {
+		t.Fatal(err)
+	}
+	requireOneRecord := func() {
+		t.Helper()
+		var completions, summaries int
+		if err := pool.QueryRow(ctx, `SELECT
+    (SELECT count(*) FROM recovery_portable_journal WHERE operation_id=$1 AND record_kind='completion'),
+    (SELECT count(*) FROM deployment_admin_audit_events WHERE request_id=$2)`, op, op).Scan(&completions, &summaries); err != nil || completions != 1 || summaries != 1 {
+			t.Fatalf("failed portable restore holds %d terminal records and %d audit summaries, err=%v; want one each", completions, summaries, err)
+		}
+		control, err := recovery.ReadTargetControl(ctx, pool)
+		if err != nil || control.State != recovery.TargetRestoring || control.CompletionEvidenceSHA256 != nil {
+			t.Fatal("failed portable restore lost quarantine", control, err)
+		}
+	}
+	stdout, stderr, status := runOperatorBinary(t, bin, operatorRecoveryEnv(), portableWithoutProgress(args)...)
+	requireOperatorRecoveryFailure(t, stdout, stderr, status, "restore_bundle", 4, "restore_failed", "postgres_restore_failed")
+	requireNoStagedTransferInput(t, cfg)
+	requireOneRecord()
+	summaryJSON := readPortableAuditSummary(t, pool, op)
+	requireOperatorRecordedTimes(t, decodeOperatorRecoveryResult(t, stdout), summaryJSON)
+	var summary struct {
+		Result      string `json:"result"`
+		ErrorReason string `json:"error_reason"`
+	}
+	if err := json.Unmarshal([]byte(summaryJSON), &summary); err != nil || summary.Result != "failed" || summary.ErrorReason != "postgres_restore_failed" {
+		t.Fatalf("failed portable restore audit summary %s, err=%v", summaryJSON, err)
+	}
+	stdout, stderr, status = runOperatorBinary(t, bin, operatorRecoveryEnv(), portableWithoutProgress(args)...)
+	requireOperatorRecoveryFailure(t, stdout, stderr, status, "restore_bundle", 3, "unsafe_restore_target", "target_database_not_fresh")
+	requireNoStagedTransferInput(t, cfg)
+	requireOneRecord()
+}
+
+// readPortableAuditSummary reads the audit summary of a portable restore's
+// terminal record.
+func readPortableAuditSummary(t *testing.T, pool *pgxpool.Pool, op string) string {
+	t.Helper()
+	var summary string
+	if err := pool.QueryRow(context.Background(), `SELECT after_json::text FROM deployment_admin_audit_events WHERE request_id=$1`, op).Scan(&summary); err != nil {
+		t.Fatalf("read portable audit summary: %v", err)
+	}
+	return summary
 }
 
 // readPortableJournalRow reads one sealed portable restore record as stored.

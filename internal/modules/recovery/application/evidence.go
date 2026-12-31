@@ -144,6 +144,11 @@ func NormalizeAdmissionRecord(record RecoveryAdmissionRecord) (RecoveryAdmission
 	return record, nil
 }
 
+// times is what the record gives the outcome it holds.
+func (record RecoveryCompletionRecord) times() *RecordedTimes {
+	return &RecordedTimes{StartedAt: record.StartedAt, CompletedAt: record.CompletedAt}
+}
+
 func NormalizeCompletionRecord(record RecoveryCompletionRecord) (RecoveryCompletionRecord, error) {
 	if record.TargetBindings != nil {
 		b := *record.TargetBindings

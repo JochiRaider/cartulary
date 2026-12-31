@@ -410,11 +410,12 @@ func (absentPresence) Defined(...string) bool { return false }
 // telemetryFacade answers every operation alike: it reports its phases, twice
 // each with growing counts, runs release and cancel, and returns status and err.
 type telemetryFacade struct {
-	phases  []string
-	status  application.ResultStatus
-	err     error
-	release func()
-	cancel  func()
+	phases   []string
+	status   application.ResultStatus
+	recorded *application.RecordedTimes
+	err      error
+	release  func()
+	cancel   func()
 }
 
 func (facade *telemetryFacade) answer(progress application.ProgressSink) (application.Result, error) {
@@ -428,7 +429,7 @@ func (facade *telemetryFacade) answer(progress application.ProgressSink) (applic
 	if facade.cancel != nil {
 		facade.cancel()
 	}
-	return application.Result{Status: facade.status}, facade.err
+	return application.Result{Status: facade.status, Recorded: facade.recorded}, facade.err
 }
 
 func (facade *telemetryFacade) RestoreBundle(_ context.Context, _ application.RestoreBundleRequest, progress application.ProgressSink) (application.Result, error) {
@@ -596,6 +597,51 @@ func (run telemetryRun) requireDurationPoint(t *testing.T, operation string, res
 	if len(run.points) != 1 || run.points[0].Name != telemetry.RecoveryOperationDurationMetricName || !run.points[0].IsFloat || run.points[0].FloatValue < 0 ||
 		!maps.Equal(run.points[0].Attributes, map[string]string{"cartulary.operation": operation, "cartulary.result": result}) {
 		t.Fatalf("duration points = %#v", run.points)
+	}
+}
+
+// TestRunnerStatesTheTimesOfTheRecordedOutcome checks both sources of a
+// result's times: the terminal record that holds the outcome, for a failure
+// as for a success, and otherwise the invocation's own clock.
+func TestRunnerStatesTheTimesOfTheRecordedOutcome(t *testing.T) {
+	began := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+	recorded := &application.RecordedTimes{StartedAt: began.Add(-48 * time.Hour), CompletedAt: began.Add(-47 * time.Hour)}
+	failure := application.NewFailure(application.FailurePruneArtifactSweep, errors.New("a leftover could not be removed"))
+	for _, test := range []struct {
+		name     string
+		facade   *telemetryFacade
+		exitCode int
+	}{
+		{"recorded success", &telemetryFacade{status: application.ResultSucceeded, recorded: recorded}, 0},
+		{"recorded no-op", &telemetryFacade{status: application.ResultNoOp, recorded: recorded}, 0},
+		{"recorded failure", &telemetryFacade{status: application.ResultNoOp, recorded: recorded, err: failure}, 4},
+		{"unrecorded success", &telemetryFacade{status: application.ResultSucceeded}, 0},
+		{"unrecorded failure", &telemetryFacade{err: failure}, 4},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			// The clock moves on a second with each reading.
+			readings := 0
+			clock := func() time.Time {
+				readings++
+				return began.Add(time.Duration(readings-1) * time.Second)
+			}
+			var stdout bytes.Buffer
+			exitCode := runnerExit(t, runner{stdout: &stdout, nowFn: clock, facade: test.facade}, []string{"backup", "prune", "--source-config-file", "/tmp/cartulary-source.toml"})
+			var stated struct {
+				StartedAt   time.Time `json:"started_at"`
+				CompletedAt time.Time `json:"completed_at"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &stated); err != nil || exitCode != test.exitCode {
+				t.Fatalf("exit=%d err=%v stdout=%s", exitCode, err, stdout.String())
+			}
+			want := application.RecordedTimes{StartedAt: began, CompletedAt: began.Add(time.Second)}
+			if test.facade.recorded != nil {
+				want = *test.facade.recorded
+			}
+			if !stated.StartedAt.Equal(want.StartedAt) || !stated.CompletedAt.Equal(want.CompletedAt) {
+				t.Fatalf("result states %s..%s; want %s..%s", stated.StartedAt, stated.CompletedAt, want.StartedAt, want.CompletedAt)
+			}
+		})
 	}
 }
 
