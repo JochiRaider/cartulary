@@ -594,14 +594,18 @@ test("Capture Default Timeline workbook shell with view-bar query controls, comp
   await investigation.verify();
 
   // The open More views menu on the layer's menu surface (Design §12.6),
-  // opened from the keyboard so that no pointer state is drawn. It is the
-  // test's last capture and shows the menu alone: focus in the status strip
-  // moves the work area by a pixel, which a later capture of the shell would
-  // show.
+  // opened from the keyboard so that no pointer state is drawn. The menu
+  // stands between whole pixels, so the picture's edges show the grid behind
+  // it. Focus leaves the grid before the scroll is set, since a grid with a
+  // focused cell may scroll to keep it in view.
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expectWideWorkbookTopBarChrome(page);
   const moreViews = page.getByTestId(systemViewSwitcherTriggerTestId());
   const moreViewsMenu = page.getByTestId(systemViewSwitcherMenuTestId());
   await moreViews.focus();
+  await normalizeWorkbookGridVisualState(page, timelineViewSchemaId, {
+    scroll: { top: 0, left: "left" },
+  });
   await page.keyboard.press("Enter");
   await expect(moreViewsMenu.getByRole("menuitemradio").first()).toBeFocused();
   await assertVisualRegression(page, "workbook-more-views-menu", moreViewsMenu);

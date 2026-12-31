@@ -1008,7 +1008,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-more-views-menu-linux.png",
-      "sha256": "0688cf1cf4e9ebf66378ee24c97c97f26b496202bf51388806d0d60902b6910f"
+      "sha256": "da700072abc8c793b7d745caa49ba7ecc20ec415a13b89fd398b2c2d5b11a851"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-preferences-comfortable-linux.png",

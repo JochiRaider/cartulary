@@ -345,7 +345,10 @@ Two findings, F-129 and F-130, are recorded and not planned. No gap of the
 iteration is left to build. On the last part of that request the iteration
 is validated on that commit (§10.45): `make check` passes, and so does every
 row of `make ci` that it reaches. Of its commits only that one is not on
-`origin/main` yet.
+`origin/main` yet. On the last part of "Yes, record and fix" the test behind
+F-130 is repaired (§10.46): its row no longer fails by chance. That change is
+one commit on `0342d69c7`, to which `main` is fast-forwarded; it is not
+pushed.
 
 ## 1. How the walk was done
 
@@ -6999,7 +7002,7 @@ three come from the reads of §10.1.
 | F-127 | **A line says twice that a record was created.** | Seen on 2026-12-30 in the pictures of §10.42. After a Task or Decision is created from a source and the refresh fails, `ContextualCreateRecovery.tsx` joins the record's own sentence and the owner's message: `Decisions created. Created. The views still need a refresh; …`. The old wording repeated it as well. The Note, Coordination and Evidence owners say it once. | The accepted string is right alone and wrong in its place. Without its first word it would read as the others do. | Wording; not planned. |
 | F-128 | **A review cannot press the key for a line break.** | Read on 2026-12-30. Core 03 REQ-03-218 and Design §8.6 give the line break of a multiline editor to `Alt+Enter` since OS-20. The review's `press` action takes a closed list of keys (the harness specification, `Key`), and `Alt+Enter` is not in it; `Shift+Enter`, the former key, is. The specification says of the list: "a key newly assigned there takes a later interface revision". | A review can check every other key of a multiline editor, and not that one. The browser rows press it. | Harness specification, then the action's next schema revision; not planned. |
 | F-129 | **Two evidence captures allow 8,000 differing pixels, and a row that moved by 187 px, and by 367 px, passed.** | Found on 2026-12-30 by the strict comparison of §10.44. `evidence-grid-timeline-evidence-badge` and `evidence-timeline-evidence-count` pass `maxDiffPixels: 8_000` in `apps/web/e2e/evidence.visual.spec.ts`, since `c18a729da`. Their goldens still drew the new row at the foot of the grid, with its hatch, where the product has drawn it after the last row since the workbook iteration. 8,284 and 7,127 pixels differed by more than three levels, 5,439 and 4,647 by more than twelve. No other capture of the suite sets an allowance. | A whole row can appear, go or move in these two captures and the suite passes. | Test: read why the two need an allowance, and drop it or bound it by a region; not planned. |
-| F-130 | **A visual row fails about half of its single runs: the page behind its last capture rests at one of two scroll positions.** | Found on 2026-12-30 while a difference of §10.44 was explained. The row is `module.workbook.visual.capture_default_timeline_workbook_shell_with_vie_c06bbcbee0`. Its last capture, `workbook-more-views-menu`, was added with G-57 (`357f795a2`). Before it the test sets the window back to 1440 by 900 px and does not set the grid's scroll, which it does before each capture of the shell. The grid then stands at 542 or at 574 px, and one pixel column of it lies inside the picture. On `633a5fcca` five single runs gave 574 four times and 542 once, and all passed. `5fba209c4` retook the golden one pixel higher; on `de1142cb7` six of ten single runs failed by 2 pixels, three with a probe that read 542 each time and three without. The same row passed in the three whole-suite runs on that base. The work area's own extra pixel, seen in the first runs, was F-96 and is repaired. | A visual pass can fail with no difference in the product. An analyst's rows can also stand 32 px apart after the same steps; why was not traced. | Test: set the grid's scroll before the capture. Then trace why the grid settles in two places after the window grows; not planned. |
+| F-130 | **After the window grows, the grid comes to rest at one of two scroll positions, 32 px apart.** A visual row failed about half of its single runs for it; that part is repaired (§10.46). | Found on 2026-12-30 while a difference of §10.44 was explained. The row is `module.workbook.visual.capture_default_timeline_workbook_shell_with_vie_c06bbcbee0`. Its last capture, `workbook-more-views-menu`, was added with G-57 (`357f795a2`). Before it the test sets the window back to 1440 by 900 px and does not set the grid's scroll, which it does before each capture of the shell. The grid then stands at 542 or at 574 px, and one pixel column of it lies inside the picture. On `633a5fcca` five single runs gave 574 four times and 542 once, and all passed. `5fba209c4` retook the golden one pixel higher; on `de1142cb7` six of ten single runs failed by 2 pixels, three with a probe that read 542 each time and three without. The same row passed in the three whole-suite runs on that base. The work area's own extra pixel, seen in the first runs, was F-96 and is repaired. | A visual pass could fail with no difference in the product, until the repair. An analyst's rows can also stand 32 px apart after the same steps; why was not traced. | The test sets the grid's scroll before the capture since §10.46. Left: trace why the grid settles in two places, one of them its end (574 px of 574) and the other one row before it; not planned. |
 
 F-66 to F-73 come from the baseline of §10.12: three from its traces, five
 from its seeded walk and its look at two goldens. On the maintainer's "Add
@@ -8875,6 +8878,8 @@ OS-18).
 | 2026-12-30 | "Yes, land and start", given to the question whether to commit G-64, replay it onto `main`'s new tip, recheck it there, fast-forward `main` without pushing and then start WS-33. | G-64 is one commit, replayed onto `87d526943`, and `main` is fast-forwarded to it; it is not pushed. `main`'s version of 17 goldens is kept. The recheck is in §10.44. F-130 proved to fail its row. |
 | 2026-12-30 | The last part of the same request. | WS-33 is done (§10.45) on `9695fe3e6`. Every `ci` row the iteration reaches passed, 2,814, and `make check` passes. No gap and no workstream of the iteration is left. Only this tracker changed. |
 | 2026-12-30 | "Yes, record and fix", given to the question whether to commit the closing record on `ws29-part-a`, fast-forward local `main` to it without pushing, and then fix the test behind F-130. | The record of WS-33 is one commit on `4e9135794`, and `main` is fast-forwarded to it; it is not pushed. |
+| 2026-12-30 | The last part of the same request. | The test behind F-130 sets the grid's scroll before the `More views` menu is captured (§10.46). One golden is retaken. Ten of ten single runs pass, where six of ten failed. It is committed by the row below. |
+| 2026-12-30 | "Yes, land the fix", given to the question whether to commit the test fix of F-130 and fast-forward local `main` to it without pushing. | The fix is one commit on `0342d69c7`, and `main` is fast-forwarded to it; it is not pushed. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -16304,7 +16309,7 @@ that were fixed or settled, are not listed.
 | F-127 | A line says twice that a record was created. | Wording. |
 | F-128 | A review cannot press `Alt+Enter`. | Harness specification, then the tool. |
 | F-129 | Two evidence captures allow 8,000 differing pixels. | Test. |
-| F-130 | A visual row fails about half of its single runs; the grid behind it rests at one of two scroll positions. | Test, then a trace; visible. |
+| F-130 | After the window grows, the grid rests at its end or one row before it. The test that failed for it is repaired (§10.46). | A trace; visible. |
 
 The items of §10.7 are not planned either, each for the reason given there.
 
@@ -18176,8 +18181,8 @@ read again.
 - **For the maintainer to confirm:** the seven decisions taken in the build
   of G-62 (§10.33), and whether `deploy/mvp/README.md` says that a restore
   target must stand at the release's migration position.
-- **The findings of §10.35** are recorded and not planned. F-130 fails a
-  visual row by chance and is the one to take first.
+- **The findings of §10.35** are recorded and not planned. F-130 failed a
+  visual row by chance; its test was repaired after this record (§10.46).
 - **Each workstream's "Not covered" stands** (§10.13 to §10.44), and so
   does the list "Not verified, carried forward" of §10.35, but for the 612
   browser rows it names. The suites above ran those that the iteration
@@ -18199,3 +18204,38 @@ read again.
 - **Guides** were checked by text search, not reread whole. 84 of the 146
   directories have none.
 - **The strict comparison** reads one image of each capture, from one run.
+
+### 10.46 The menu capture of F-130 sets the grid's scroll, 2026-12-30
+
+On the last part of "Yes, record and fix", in the session worktree on
+`0342d69c7`. A test, one golden and its manifest entry change. No product
+file does.
+
+- **Cause, confirmed.** The open `More views` menu stands between whole
+  pixels, so the edges of its picture show the grid behind it. The test did
+  not set the grid's scroll after it made the window wide again. One run with
+  a temporary probe took the picture at four places. The grid rested at
+  574 px, which is its end, and that picture equals the golden. At 542 px 187
+  pixels differ from it, and at 0 px 184.
+- **Change** (`apps/web/e2e/workbook-shell.visual.spec.ts`). The test waits
+  for the wide layout, moves focus to the menu's trigger, sets the scroll to
+  0 and opens the menu. Focus goes first, because a grid with a focused cell
+  may scroll to keep that cell in view. The golden guide asks for the same
+  order. The old comment spoke of a pixel that focus in the strip moves; that
+  was F-96, which is repaired, so the sentence is gone.
+- **Golden.** `workbook-more-views-menu-linux.png` is retaken at the new
+  place. Read beside the old one first: the menu is the same, and only the
+  outermost pixels differ. The update changed no other golden.
+
+| Check | Result |
+| --- | --- |
+| The row with the change and the old golden (`f130-red-1`) | Fails, as it should |
+| `make browser-e2e-visual-update` (`f130-update-1`) | Pass, 55 rows; one golden replaced |
+| The row with the grid forced to 542 and to 574 px before the scroll is set (`f130-force-542`, `-574`) | Pass, both. The forcing code is removed |
+| The row alone, ten times, cache off (`f130-plain-1` to `-10`) | Ten pass. Before the change six of ten failed (F-130) |
+| `make browser-e2e SUITE=visual`, twice (`f130-visual-pass-1`, `-2`) | Pass, 60 rows each |
+| `make test-slice AFFECTED=check` over the three files (`f130-affected-1`) | 29 rows passed |
+| `make lint` `types`, `frontend`, `frontend-boundary`; `make source-check` `generated`, `catalog`; `make lint-markdown` | Pass |
+
+Not covered: why the grid comes to rest in two places. F-130 stays open for
+that. `make check` did not run again; the change reaches the 29 rows above.
