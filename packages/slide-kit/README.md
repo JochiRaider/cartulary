@@ -101,9 +101,15 @@ leaves the nodes of a column of sixteen or more no height at all.
 Mermaid paints a Sankey's half-transparent links over its names. The kit
 moves the names after the links, so each stands on its white halo.
 
+Mermaid puts a Gantt marker's name, and the end of its line, past the lower
+edge of a chart with the deck's bars. The kit ends the line at the axis and
+puts the name under the dates. A long name at a side of the chart is held at
+that side.
+
 The drawing test reads the color behind every text of each diagram type from
-the drawn picture and holds 4.5:1. Give a new type, or a new way to color
-text, a sample there.
+the drawn picture and holds 4.5:1. It also holds that no text is cut off at
+an edge of its drawing. Give a new type, or a new way to color or place text,
+a sample there.
 
 The plan also refuses, as a layout failure and before Mermaid draws, a Sankey
 that Mermaid cannot lay out or color: a value that is no number, is below

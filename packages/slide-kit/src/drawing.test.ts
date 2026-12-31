@@ -375,11 +375,13 @@ function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-// What a reader sees of one text of a drawing: each color its letters show
-// with the color behind it, the most common pair first, and each pair's part
-// of the pixels the letters fill.
+// What a reader sees of one text of a drawing: how far it reaches past the
+// drawing's edges, where it is cut off, and each color its letters show with
+// the color behind it, the most common pair first, with each pair's part of
+// the pixels the letters fill.
 interface TextGround {
   readonly text: string;
+  readonly past: number;
   readonly pairs: readonly {
     readonly letter: string;
     readonly ground: string;
@@ -485,8 +487,17 @@ async function textGrounds(
       const pairs = [...(found[index] ?? [])].sort((a, b) => b[1] - a[1]);
       const filled = pairs.reduce((sum, [, count]) => sum + count, 0);
       const drawing = drawings.findIndex((one) => one.contains(element));
+      const edges = drawings[drawing]?.getBoundingClientRect();
+      if (!edges) continue;
+      const box = element.getBoundingClientRect();
       grounds[drawing]?.push({
         text: element.textContent?.replace(/\s+/g, " ").trim() ?? "",
+        past: Math.max(
+          edges.left - box.left,
+          edges.top - box.top,
+          box.right - edges.right,
+          box.bottom - edges.bottom,
+        ),
         pairs: pairs.map(([pair, count]) => ({
           letter: pair.slice(0, 7),
           ground: pair.slice(8),
@@ -955,9 +966,12 @@ describe("slide kit drawing in Chromium", () => {
       ].join("\n");
       const crossing =
         "sankey\n\nsvc-backup,FS-01,20\nsvc-backup,FS-02,10\nj.doe,FS-02,15\nj.doe,DB-01,8\nadmin,DB-01,12\nadmin,FS-01,6\nFS-01,Finance share,14\nFS-01,HR share,12\nFS-02,Finance share,10\nFS-02,Legal share,15\nDB-01,Customer table,20\nFinance share,VPN exit,24\nHR share,Cloud drive,12\nLegal share,VPN exit,15\nCustomer table,Cloud drive,20";
+      // Markers on a chart's first day, between two, and on its last.
+      const markers =
+        "gantt\n  dateFormat YYYY-MM-DD\n  axisFormat %d %b\n  section Hosts\n  Isolate :a1, 2026-11-03, 1d\n  Reimage :a2, 2026-11-04, 3d\n  First sign of the attacker in the company's network :vert, v1, 2026-11-03, 0d\n  Contained :vert, v2, 2026-11-06, 0d\n  Report to the regulator due by noon :vert, v3, 2026-11-07, 0d";
       const extra = await drawDiagrams(
         page,
-        [boxes, crossing].map((text, index) => ({
+        [boxes, crossing, markers].map((text, index) => ({
           id: `ground-${index}`,
           body: diagram(text),
         })),
@@ -975,6 +989,11 @@ describe("slide kit drawing in Chromium", () => {
       for (const [at, { type }] of read.entries()) {
         const found = grounds[at] ?? [];
         expect(found.length, type).toBeGreaterThan(0);
+        expect(
+          found
+            .filter(({ past }) => past > 0.5)
+            .map(({ text, past }) => [type, text, past]),
+        ).toEqual([]);
         expect(
           found
             .filter(
@@ -1000,6 +1019,33 @@ describe("slide kit drawing in Chromium", () => {
               .filter(({ other, ground }) => other > 0.01 || ground !== paper),
           ).toEqual([]);
       }
+      // A marker's line ends at the axis: it crosses no date and no name.
+      expect(
+        await page.evaluate((svg) => {
+          const host = document.createElement("div");
+          host.innerHTML = svg;
+          document.body.append(host);
+          const texts = [...host.querySelectorAll("text")];
+          const lines = [...host.querySelectorAll("rect")]
+            .map((rect) => rect.getBoundingClientRect())
+            .filter(({ width }) => width < 4)
+            .map((line) =>
+              texts
+                .filter((text) => {
+                  const box = text.getBoundingClientRect();
+                  return (
+                    box.left < line.right &&
+                    line.left < box.right &&
+                    box.top < line.bottom &&
+                    line.top < box.bottom
+                  );
+                })
+                .map((text) => text.textContent),
+            );
+          host.remove();
+          return lines;
+        }, read.at(-1)?.svg ?? ""),
+      ).toEqual([[], [], []]);
       // A quadrant chart's four fields are the neutral fill behind grey
       // lines and its points the first series color. Every word is slide
       // text at a chart's sizes: the title, then the axis and field names,
