@@ -79,6 +79,40 @@ const fault = (reason: DiagramFault["reason"]): DiagramResult => ({
   fault: { reason, construct: null },
 });
 
+// Mermaid puts the name of a Gantt marker 60 px under the last task and ends
+// the marker's line two bars under it. With the deck's bars both are past the
+// chart's lower edge, and a long name on the first or last day is past its
+// side. The line ends at the axis instead, where it crosses no date, and the
+// name stands under the dates, inside the chart.
+function placeGanttMarkers(root: SVGSVGElement) {
+  const axis = root.querySelector<SVGGElement>(":scope > g.grid");
+  if (!axis) return;
+  const { width, height } = root.viewBox.baseVal;
+  const margin = 4;
+  const end = axis.transform.baseVal.getItem(0).matrix.f;
+  for (const line of root.querySelectorAll<SVGRectElement>("rect.vert"))
+    line.setAttribute("height", `${end - line.y.baseVal.value}`);
+  for (const name of root.querySelectorAll<SVGTextElement>("text.vertText")) {
+    const box = name.getBBox();
+    const at = name.x.baseVal.getItem(0).value;
+    const lower = height - margin - box.height - box.y;
+    name.setAttribute("y", `${name.y.baseVal.getItem(0).value + lower}`);
+    // A browser rounds a letter's width at each size a slide is shown in, so
+    // a name can grow by some 7% from the width it has here. One that could
+    // reach a side is held at that side and grows away from it.
+    const reach = box.width * 0.55;
+    const side =
+      at - reach < margin
+        ? "start"
+        : at + reach > width - margin
+          ? "end"
+          : null;
+    if (!side) continue;
+    name.style.textAnchor = side;
+    name.setAttribute("x", `${side === "start" ? margin : width - margin}`);
+  }
+}
+
 // One drawer per page: it registers the placed layout and the deck icon
 // list once and draws one diagram at a time, because Mermaid's configuration
 // is global.
@@ -156,9 +190,11 @@ export function createDiagramDrawer(
       // A Gantt chart marks the day it is drawn on. Two drawings of the same
       // text must be the same (REQ-RC-113), so the mark is taken out; the
       // chart's view box does not depend on it.
-      if (type === "gantt")
+      if (type === "gantt") {
         for (const today of root.querySelectorAll(":scope > g.today"))
           today.remove();
+        placeGanttMarkers(root);
+      }
       // Mermaid paints a Sankey's half-transparent links over its names and
       // the names' halos. The names go after the links, so each stands on
       // its halo whatever crosses there.
