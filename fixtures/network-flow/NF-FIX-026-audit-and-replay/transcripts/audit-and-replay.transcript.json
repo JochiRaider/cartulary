@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-026-audit-and-replay",
-  "freeze_revision": 10,
+  "freeze_revision": 11,
   "outcomes": [
     {
       "case": "audit-deduplication",
@@ -4514,7 +4514,7 @@
             "data": null,
             "error": {
               "code": "network_flow_table_not_found",
-              "message": "network_flow_table_not_found",
+              "message": "Network Flow table not found",
               "status": 404,
               "retryable": false,
               "request_id": "$request-id",

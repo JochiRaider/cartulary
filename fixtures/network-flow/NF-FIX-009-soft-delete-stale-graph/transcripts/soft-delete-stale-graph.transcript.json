@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-009-soft-delete-stale-graph",
-  "freeze_revision": 9,
+  "freeze_revision": 10,
   "outcomes": [
     {
       "case": "deleted-source",
@@ -6776,7 +6776,7 @@
         "rejected_operations": {
           "initial_contributors": {
             "code": "network_flow_graph_query_stale",
-            "message": "network_flow_graph_query_stale",
+            "message": "graph or its selected object is no longer current",
             "status": 409,
             "retryable": false,
             "request_id": "$request-id",
@@ -6788,7 +6788,7 @@
           },
           "contributor_continuation": {
             "code": "network_flow_cursor_invalid",
-            "message": "network_flow_cursor_invalid",
+            "message": "cursor cannot continue this query",
             "status": 400,
             "retryable": false,
             "request_id": "$request-id",
@@ -6800,7 +6800,7 @@
           },
           "row_continuation": {
             "code": "network_flow_cursor_invalid",
-            "message": "network_flow_cursor_invalid",
+            "message": "cursor cannot continue this query",
             "status": 400,
             "retryable": false,
             "request_id": "$request-id",
@@ -6812,7 +6812,7 @@
           },
           "explicit_deleted_scope": {
             "code": "network_flow_table_not_active",
-            "message": "network_flow_table_not_active",
+            "message": "Network Flow table is not active",
             "status": 409,
             "retryable": false,
             "request_id": "$request-id",

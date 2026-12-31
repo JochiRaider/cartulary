@@ -144,51 +144,6 @@ func TestStreamingTimeBucketAggregationConservesRowsAndCounters_Unit(t *testing.
 	if bytesTotal != 10 || packetsTotal != 6 {
 		t.Fatalf("temporal counters duplicated or lost: bytes=%d packets=%d", bytesTotal, packetsTotal)
 	}
-
-	limitedBuckets, _ := graphTimeBuckets(graphTimeRange{StartUTC: &start, EndUTC: &end}, 60, 3)
-	limited := graphComposition{
-		Aggregation: graphAggregation{Mode: "time_bucket_v1", BucketWidthSeconds: 60},
-		Vertices:    map[string]*graphVertex{}, Edges: map[string]*graphEdge{}, TimeBuckets: limitedBuckets,
-		ResultLimits: graphResultLimits{MaxVertices: 2, MaxEdges: 1, MaxAggregateCounterDigits: 1, MaxContributingRows: 2, MaxTimeBuckets: 3},
-	}
-	for index, row := range rows {
-		apiErr := composeGraphRow(incidentID, row, declaredTableFixture(row), &limited)
-		if index < 2 && apiErr != nil {
-			t.Fatalf("temporal limit setup row %d: %#v", index, apiErr)
-		}
-		if index == 2 && (apiErr == nil || string(apiErr.kind) != "network_flow_graph_limit_exceeded" || apiErr.reason != "contributing_row_limit_exceeded") {
-			t.Fatalf("temporal contributing-row limit+1 = %#v", apiErr)
-		}
-	}
-	edgeLimitedBuckets, _ := graphTimeBuckets(graphTimeRange{StartUTC: &start, EndUTC: &end}, 60, 3)
-	edgeLimited := graphComposition{
-		Aggregation: graphAggregation{Mode: "time_bucket_v1", BucketWidthSeconds: 60},
-		Vertices:    map[string]*graphVertex{}, Edges: map[string]*graphEdge{}, TimeBuckets: edgeLimitedBuckets,
-		ResultLimits: graphResultLimits{MaxVertices: 2, MaxEdges: 1, MaxAggregateCounterDigits: 39, MaxContributingRows: 3, MaxTimeBuckets: 3},
-	}
-	for index, row := range rows {
-		apiErr := composeGraphRow(incidentID, row, declaredTableFixture(row), &edgeLimited)
-		if index < 2 && apiErr != nil {
-			t.Fatalf("temporal edge-limit setup row %d: %#v", index, apiErr)
-		}
-		if index == 2 && (apiErr == nil || string(apiErr.kind) != "network_flow_graph_limit_exceeded" || apiErr.reason != "edge_limit_exceeded") {
-			t.Fatalf("temporal global edge limit+1 = %#v", apiErr)
-		}
-	}
-	counterLimitedBuckets, _ := graphTimeBuckets(graphTimeRange{StartUTC: &start, EndUTC: &end}, 60, 3)
-	counterLimited := graphComposition{
-		Aggregation: graphAggregation{Mode: "time_bucket_v1", BucketWidthSeconds: 60},
-		Vertices:    map[string]*graphVertex{}, Edges: map[string]*graphEdge{}, TimeBuckets: counterLimitedBuckets,
-		ResultLimits: graphResultLimits{MaxVertices: 2, MaxEdges: 3, MaxAggregateCounterDigits: 1, MaxContributingRows: 3, MaxTimeBuckets: 3},
-	}
-	counterRow := temporalTestRow(start, 1, "9", "1", &port)
-	if apiErr := composeGraphRow(incidentID, counterRow, declaredTableFixture(counterRow), &counterLimited); apiErr != nil {
-		t.Fatal(apiErr)
-	}
-	counterRow.SourceRowNumber = 2
-	if apiErr := composeGraphRow(incidentID, counterRow, declaredTableFixture(counterRow), &counterLimited); apiErr == nil || string(apiErr.kind) != "network_flow_counter_sum_limit_exceeded" || apiErr.reason != "bytes_sum_digit_limit_exceeded" {
-		t.Fatalf("temporal counter digit limit = %#v", apiErr)
-	}
 }
 
 func TestTimeBucketIdentityProjectionAndResponseMetadata_Unit(t *testing.T) {

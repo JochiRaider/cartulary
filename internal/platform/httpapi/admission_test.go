@@ -160,6 +160,13 @@ func (fixture *admissionFixture) serve(method, target string, authenticated bool
 
 func requireAdmissionError(t *testing.T, recorder *httptest.ResponseRecorder, status int, code string, details map[string]any) {
 	t.Helper()
+	requireAdmissionErrorText(t, recorder, status, code, code, details)
+}
+
+// requireAdmissionErrorText is requireAdmissionError for a code whose owner
+// gives its text.
+func requireAdmissionErrorText(t *testing.T, recorder *httptest.ResponseRecorder, status int, code, text string, details map[string]any) {
+	t.Helper()
 	if recorder.Code != status {
 		t.Fatalf("status = %d, want %d: %s", recorder.Code, status, recorder.Body)
 	}
@@ -170,8 +177,8 @@ func requireAdmissionError(t *testing.T, recorder *httptest.ResponseRecorder, st
 	if err := json.Unmarshal(recorder.Body.Bytes(), &envelope); err != nil {
 		t.Fatalf("decode envelope %q: %v", recorder.Body, err)
 	}
-	if envelope.Error.Code != code || envelope.Error.Status != status || envelope.Error.Message != code || envelope.Error.Retryable || envelope.Error.RequestID == "" {
-		t.Fatalf("envelope = %#v, want %d %s", envelope.Error, status, code)
+	if envelope.Error.Code != code || envelope.Error.Status != status || envelope.Error.Message != text || envelope.Error.Retryable || envelope.Error.RequestID == "" {
+		t.Fatalf("envelope = %#v, want %d %s %q", envelope.Error, status, code, text)
 	}
 	if !reflect.DeepEqual(envelope.Error.Details, details) {
 		t.Fatalf("details = %#v, want %#v", envelope.Error.Details, details)

@@ -306,6 +306,13 @@ func TestNetworkFlowPortableSelectedGraphHistory(t *testing.T) {
 	if failure != nil {
 		t.Fatal(failure)
 	}
+	t.Run("a portable read ends at the contributing-row limit", func(t *testing.T) {
+		limited := semantic
+		limited.ResultLimits.MaxContributingRows = 1
+		if _, failure := composer.composeGraphSourceFromSemantic(t.Context(), invocation.IncidentID, limited); failure == nil || failure.reason != "contributing_row_limit_exceeded" || failure.details.Actual != 2 {
+			t.Fatalf("contributing-row refusal of a portable source = %#v", failure)
+		}
+	})
 	t.Run("bounded examples do not depend on input order", func(t *testing.T) {
 		var rows []flowFacts
 		if err := prepared.IterateRowsForTables(t.Context(), invocation.IncidentID, []string{tableID}, func(row flowFacts) error { rows = append(rows, row); return nil }); err != nil {

@@ -86,68 +86,6 @@ func ceilEpochBucket(value time.Time, width int64) time.Time {
 	return floor.Add(time.Duration(width) * time.Second)
 }
 
-func composeTimeBucketGraphRow(
-	incidentID uuid.UUID,
-	row flowFacts,
-	tableByID map[string]tableRecord,
-	composition *graphComposition,
-) *semanticFailure {
-	if composition == nil || len(composition.TimeBuckets) == 0 {
-		return invalidGraphAggregation("aggregation", "variant_member_conflict")
-	}
-	bucketIndex := temporalBucketIndex(composition.TimeBuckets, row.FlowStartUTC)
-	if bucketIndex < 0 {
-		return invalidTimeRange("network_flow.flow_start_utc", "invalid_bound", nil, nil)
-	}
-	composition.ContributingRows++
-	if composition.ContributingRows > composition.ResultLimits.MaxContributingRows {
-		return graphLimitExceeded(
-			"contributing_row_limit_exceeded", "network_flow.max_contributing_rows_per_graph",
-			composition.ResultLimits.MaxContributingRows, composition.ResultLimits.MaxContributingRows+1,
-		)
-	}
-	key, valid := edgeSemanticsForRow(row, tableByID[row.NetworkFlowTableID])
-	if !valid {
-		return newSemanticFailure(failureInvalidRequest, fieldDirection, "invalid_value")
-	}
-	srcID := endpointID(incidentID, "ip", key.First.IP)
-	dstID := endpointID(incidentID, "ip", key.Second.IP)
-	srcVertex := ensureGraphVertex(composition.Vertices, srcID, key.First.IP)
-	dstVertex := ensureGraphVertex(composition.Vertices, dstID, key.Second.IP)
-	if len(composition.Vertices) > composition.ResultLimits.MaxVertices {
-		return graphLimitExceeded("vertex_limit_exceeded", "network_flow.max_graph_vertices", composition.ResultLimits.MaxVertices, composition.ResultLimits.MaxVertices+1)
-	}
-	addGraphVertexRow(srcVertex, row, tableByID[row.NetworkFlowTableID])
-	if dstID != srcID {
-		addGraphVertexRow(dstVertex, row, tableByID[row.NetworkFlowTableID])
-	}
-	bucket := &composition.TimeBuckets[bucketIndex]
-	bucket.ContributingRowCount++
-	bucket.UniqueVertexIDs[srcID] = struct{}{}
-	bucket.UniqueVertexIDs[dstID] = struct{}{}
-
-	edgeID := key.identity(incidentID, &bucket.StartUTC, &bucket.EndUTC)
-	edge := composition.Edges[edgeID]
-	if edge == nil {
-		bucketStart := bucket.StartUTC
-		bucketEnd := bucket.EndUTC
-		edge = &graphEdge{Semantics: key,
-			EdgeID: edgeID, SrcEndpointID: srcID, DstEndpointID: dstID,
-			SrcEndpointValue: key.First.IP, DstEndpointValue: key.Second.IP,
-			IPProtocol: row.IPProtocol, DstPort: cloneInt32(key.Second.Port),
-			FirstFlowStartUTC: row.FlowStartUTC.UTC(), LastFlowEndUTC: row.FlowEndUTC.UTC(),
-			ContributingTableID: map[string]struct{}{}, MappingFingerprints: map[string]struct{}{},
-			BucketStartUTC: &bucketStart, BucketEndUTC: &bucketEnd,
-		}
-		composition.Edges[edgeID] = edge
-		bucket.EdgeCount++
-		if len(composition.Edges) > composition.ResultLimits.MaxEdges {
-			return graphLimitExceeded("edge_limit_exceeded", "network_flow.max_graph_edges", composition.ResultLimits.MaxEdges, composition.ResultLimits.MaxEdges+1)
-		}
-	}
-	return addGraphEdgeAggregate(row, tableByID, composition, edge)
-}
-
 func temporalBucketIndex(buckets []graphTimeBucket, value time.Time) int {
 	if len(buckets) == 0 || value.Before(buckets[0].StartUTC) || !value.Before(buckets[len(buckets)-1].EndUTC) {
 		return -1

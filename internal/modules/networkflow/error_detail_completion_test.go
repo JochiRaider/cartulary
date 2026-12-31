@@ -2,8 +2,11 @@ package networkflow
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/gen/contractnetworkflow"
@@ -218,6 +221,70 @@ func assertRouteErrorDetailsComplete(t *testing.T) {
 			}
 		}
 	})
+}
+
+// assertRouteErrorTextsReadable covers Core 01 REQ-01-229 for every error of the
+// packaged registry that a route can answer: its text is a summary to read and
+// not its code, and it is the same whatever its reason, its details or its
+// emitting path.
+func assertRouteErrorTextsReadable(t *testing.T) {
+	t.Helper()
+	var registry struct {
+		Errors []struct {
+			Code     string   `json:"code"`
+			Contexts []string `json:"contexts"`
+		} `json:"errors"`
+	}
+	if err := json.Unmarshal([]byte(contractnetworkflow.Index["contracts/network-flow/errors.v2.json"].JSON), &registry); err != nil {
+		t.Fatal(err)
+	}
+	write := func(t *testing.T, apiErr *httpapi.APIError) (string, string) {
+		t.Helper()
+		recorder := httptest.NewRecorder()
+		writeAPIError(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/incidents/x/network-flow/tables", nil), apiErr)
+		var envelope struct {
+			Error struct{ Code, Message string } `json:"error"`
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), &envelope); err != nil {
+			t.Fatal(err)
+		}
+		return envelope.Error.Code, envelope.Error.Message
+	}
+	readable := regexp.MustCompile(`^[A-Za-z]+( [A-Za-z]+)+$`)
+	codeOf, routeCodes := map[string]string{}, 0
+	for _, entry := range registry.Errors {
+		if !slices.Contains(entry.Contexts, "route") {
+			continue
+		}
+		routeCodes++
+		emitted, text := write(t, networkFlowAPIError(http.StatusBadRequest, entry.Code, "", "one_reason"))
+		if emitted != entry.Code || !readable.MatchString(text) {
+			t.Errorf("%s is sent as %s with the text %q", entry.Code, emitted, text)
+		}
+		if other, taken := codeOf[text]; taken {
+			t.Errorf("%s and %s have the same text %q", entry.Code, other, text)
+		}
+		codeOf[text] = entry.Code
+		if _, again := write(t, &httpapi.APIError{Status: http.StatusConflict, Code: entry.Code, Message: "private text of a caller", Details: map[string]any{"reason_code": "another_reason"}}); again != text {
+			t.Errorf("%s is sent with the text %q and with %q", entry.Code, text, again)
+		}
+		if made := semanticHTTPError(&semanticFailure{kind: failureKind(entry.Code), reason: "one_reason", cause: errors.New("private cause")}); made.Code == entry.Code {
+			if _, again := write(t, made); again != text {
+				t.Errorf("%s is sent with the text %q and with %q", entry.Code, text, again)
+			}
+		}
+	}
+	if len(routeErrorTexts) != routeCodes || routeCodes == 0 {
+		t.Errorf("%d texts for %d route codes", len(routeErrorTexts), routeCodes)
+	}
+	for _, kind := range []failureKind{failureTransactionConflict, failureTransactionTimeout} {
+		if emitted, text := write(t, semanticHTTPError(&semanticFailure{kind: kind, reason: "one_reason"})); emitted != string(kind) || !readable.MatchString(text) {
+			t.Errorf("%s is sent as %s with the text %q", kind, emitted, text)
+		}
+	}
+	if emitted, text := write(t, semanticHTTPError(internalSemanticFailure(errors.New("private cause")))); emitted != "internal_error" || text != "internal_error" {
+		t.Errorf("an internal failure is sent as %s with the text %q", emitted, text)
+	}
 }
 
 func fixtureHex32() string {

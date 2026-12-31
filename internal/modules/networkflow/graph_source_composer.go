@@ -121,13 +121,17 @@ func (s *graphSourceComposer) composeGraphSource(ctx context.Context, incidentID
 			compositionErr = rowErr
 			return errStopGraphIteration
 		}
+		// No limit is judged before this one, so further rows change nothing.
+		if composition.exceedsContributingRows() {
+			return errStopGraphIteration
+		}
 		return nil
 	})
 	if compositionErr != nil {
 		s.observeGraphPhase(ctx, graphTelemetryPhaseSourceScan, request.Aggregation.Mode, scanStarted, compositionErr)
 		return graphComposition{}, compositionErr
 	}
-	if err != nil {
+	if err != nil && !errors.Is(err, errStopGraphIteration) {
 		var scanErr *semanticFailure
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			scanErr = graphProjectionFailedForContext(err)

@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-010-json-admission",
-  "freeze_revision": 7,
+  "freeze_revision": 8,
   "outcomes": [
     {
       "case": "valid",
@@ -30,7 +30,7 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "request body must be one JSON object",
+          "Message": "request is not valid",
           "Details": {
             "actual_kind": null,
             "expected_contract": "cartulary.network_flow.table_query_request.v3",
@@ -51,10 +51,13 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "network_flow_invalid_request",
+          "Message": "request is not valid",
           "Details": {
+            "actual_kind": "null",
+            "expected_contract": "cartulary.network_flow.table_query_request.v3",
+            "field": "schema_id",
             "reason_code": "explicit_null",
-            "field": "schema_id"
+            "retry_action": "correct_request"
           },
           "Conflict": null,
           "Retryable": false
@@ -69,10 +72,13 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "network_flow_invalid_request",
+          "Message": "request is not valid",
           "Details": {
+            "actual_kind": null,
+            "expected_contract": "cartulary.network_flow.table_query_request.v3",
+            "field": "visible_label",
             "reason_code": "unknown_member",
-            "field": "visible_label"
+            "retry_action": "correct_request"
           },
           "Conflict": null,
           "Retryable": false
@@ -87,7 +93,7 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "request body must be one JSON object",
+          "Message": "request is not valid",
           "Details": {
             "actual_kind": null,
             "expected_contract": "cartulary.network_flow.table_query_request.v3",
@@ -108,7 +114,7 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "request body must be one JSON object",
+          "Message": "request is not valid",
           "Details": {
             "actual_kind": null,
             "expected_contract": "cartulary.network_flow.table_query_request.v3",
@@ -129,7 +135,7 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "request body must be one JSON object",
+          "Message": "request is not valid",
           "Details": {
             "actual_kind": null,
             "expected_contract": "cartulary.network_flow.table_query_request.v3",
@@ -150,7 +156,7 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "request body must be one JSON object",
+          "Message": "request is not valid",
           "Details": {
             "actual_kind": null,
             "expected_contract": "cartulary.network_flow.table_query_request.v3",
@@ -171,7 +177,7 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "request body must be one JSON object",
+          "Message": "request is not valid",
           "Details": {
             "actual_kind": null,
             "expected_contract": "cartulary.network_flow.table_query_request.v3",
@@ -192,7 +198,7 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "request body must be one JSON object",
+          "Message": "request is not valid",
           "Details": {
             "actual_kind": null,
             "expected_contract": "cartulary.network_flow.table_query_request.v3",
@@ -213,7 +219,7 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "request body must be one JSON object",
+          "Message": "request is not valid",
           "Details": {
             "actual_kind": null,
             "expected_contract": "cartulary.network_flow.table_query_request.v3",
@@ -234,10 +240,13 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "network_flow_invalid_request",
+          "Message": "request is not valid",
           "Details": {
+            "actual_kind": null,
+            "expected_contract": "cartulary.network_flow.table_query_request.v3",
+            "field": "visible_label",
             "reason_code": "unknown_member",
-            "field": "visible_label"
+            "retry_action": "correct_request"
           },
           "Conflict": null,
           "Retryable": false

@@ -148,7 +148,7 @@ func TestOrientationCorpus(t *testing.T) {
 				if row.Evidence.FirstRole == "server" {
 					reversals++
 				}
-				if failure := composeDefaultGraphRow(incident, row.facts(), map[string]tableRecord{table.TableID: table}, &composition); failure != nil {
+				if failure := composeGraphRow(incident, row.facts(), map[string]tableRecord{table.TableID: table}, &composition); failure != nil {
 					t.Fatal(failure)
 				}
 			}

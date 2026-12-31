@@ -138,7 +138,7 @@ func TestNetworkFlowGraphAdapterFixtureComparison(t *testing.T) {
 }
 
 func TestNetworkFlowAggregateBoundsFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-028-graph-aggregate-bounds", 8, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-028-graph-aggregate-bounds", 9, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return runGraphFixtureFamily(t, bundle, nil)
 	})
 }
