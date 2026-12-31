@@ -2608,6 +2608,13 @@ gap.
   The `>_` that Mermaid draws in a `console` is grey on navy, 1.99:1. The
   builder offers none of these shapes and writes no `shape:` member, so
   an analyst has to type the shape and the class. Nothing is changed.
+  Measured again on 2026-12-31 in all 53 shapes of the pinned Mermaid,
+  without a color and in the five of the palette. No other shape fell
+  short, but `bang` has the fault of `cloud`: Mermaid places both labels
+  half their width too far to the left, in every color. The comment shapes
+  have no fill in Mermaid's own drawing either: the class gives one, and
+  their outline is drawn in short strokes that enclose nothing. Repaired
+  by D-109.
 - **F-136. A timeline from top to bottom is not drawn.** Class: run,
   2026-12-30. For `timeline TD` the pinned Mermaid names its arrowhead
   `undefined-arrowhead` and its lines ask for `arrowhead`. The kit's
@@ -5252,6 +5259,17 @@ changes it.
   apart sideways, which takes a name from its marker and does not serve
   three; and a line for every name, which makes a chart longer than it
   needs to be.
+- **D-109.** The slide kit sets the labels of five typed shapes,
+  2026-12-31 (F-135). In the drawing step it moves the label of a `cloud`
+  and of a `bang` to the middle of the shape, and takes the empty strip
+  that the label leaves from the drawing's side. White text of a comment
+  shape takes the slide's text color, as the label of any other color has;
+  inside a dark group it stays white, because it can be read there. The
+  prompt of a `console` is white when its label is. An analyst's own text
+  color other than white is left alone. Every other drawing is as before,
+  to the byte. Not chosen: a fill behind a comment, which changes the shape
+  in every color; the label in navy, which no other color of the palette
+  does; and a hunk of the Mermaid patch, for D-105's reason.
 
 ## 7. Specification units
 
@@ -8928,17 +8946,15 @@ runs and what did not run.
 Small pieces that no workstream holds. Each is a step of its own, at
 the maintainer's word:
 
-- K-69: a unit test of the builder waits one timer tick for a digest,
-  at lines 1578 and 1648 of `deck/OpenDeck.test.tsx`. It should wait
-  for the block. Another session said on 2026-12-31 that it is repairing
-  this, as G-74 of the other-surfaces tracker. Close K-69 when that is on
-  `main`.
+- K-69 is closed: another session repaired both waits, as G-74 of the
+  other-surfaces tracker. Commit `0794a4596`, on `main` since 2026-12-31.
 - K-68: a task surface target names the package tool's inputs without
   the contract deck. Not examined; adding the file is a catalog edit.
 - K-71 is closed: the drawing row reads the ground of every
   text of each diagram type, and the one shortfall of ordinary use, a
   Sankey's names, is repaired (section 12).
-- K-79: one fault of diagrams that is recorded and not repaired: F-135.
+- K-79: four faults of diagrams, all repaired. F-135 is repaired on its
+  branch and not on `main` yet (section 12).
   F-137 is repaired: commit `6eceeef7a`, on `main` since 2026-12-31.
   F-136 is repaired: commit `18442aa0e`, on `main` since 2026-12-31.
   F-138 is repaired: commit `11ca0b75a`, on `main` since 2026-12-31
@@ -9009,7 +9025,7 @@ told of the move.
 
 #### Numbers
 
-Last used: F-139, D-108, K-79, Q-17, AL-15 for a unit and WS-20.
+Last used: F-139, D-109, K-79, Q-17, AL-15 for a unit and WS-20.
 `RC-FIX-135` is the last scenario number, taken by AL-9.
 
 ## 9. Execution rules
@@ -9124,7 +9140,7 @@ Last used: F-139, D-108, K-79, Q-17, AL-15 for a unit and WS-20.
 | K-66. The release smokes fail on `main` since WS-8's merge (F-99). | `make release-check` and the three smoke rows stop in the package tool's prepare step, in every session and whatever the change under test. No check or ci run meets it. | Repaired 2026-12-28 by commit `a5c1cbc95` on the branch `rb-authoring-k66-package-tool-deck`, above `3b75c0d26` (D-75): three lines in the tool and the render probe, and the three smoke rows pass on its tree (F-100). Closed 2026-12-28: on `main` by fast-forward the same day (section 12). |
 | K-67. The package tool's prepare step runs only in the release smokes (F-99, F-100). | A path, a file name or a copy that `prepare` gets wrong passes `make check` and `make ci` and stops every release smoke, as K-66 did. Section 9's rule is a search a person runs. | Answered 2026-12-28 (D-76): the tool's own test performs the copy, in the row every `make ci` runs; no catalog edit is needed (F-101). WS-19 built it the same day: commit `c309dd686`, on `main` by fast-forward (F-102, D-77). Closed for the copy. What stays: the two paths the render probe reads, in Go, meet no test before the smokes; `make check` has no such run, by the maintainer's choice. |
 | K-68. A task surface target names the package tool's inputs without the contract deck (F-102). | `credential-capacity-assessment` in `tools/task_surface_owner.json` lists the tool, the render probe and the Reporting vector as backing scripts. What the missing deck costs was not examined. | Open: not examined. Adding the file is a catalog edit. |
-| K-69. A report builder unit test waits one timer tick for a digest (F-104). | The Incident panel's insertion case in `deck/OpenDeck.test.tsx`: when the digest ends after the timer, the row fails with one block where two are expected. It failed once in 150 rows on 2026-12-28, beside two other sessions' runs, and passes alone. A failure of this row in `make check` or `make ci` may be this and not the change under test. | Open: the case should wait for the block and not for a tick, at lines 1578 and 1648. Not changed: a test edit was not among the steps, and the race is read, not forced. |
+| K-69. A report builder unit test waits one timer tick for a digest (F-104). | The Incident panel's insertion case in `deck/OpenDeck.test.tsx`: when the digest ends after the timer, the row fails with one block where two are expected. It failed once in 150 rows on 2026-12-28, beside two other sessions' runs, and passes alone. A failure of this row in `make check` or `make ci` may be this and not the change under test. | Closed on 2026-12-31: commit `0794a4596` of another session, on `main`. Both waits now wait for the number of blocks. That session forced the race by holding the digest 10 ms: the case failed before the repair and passes after it (G-74 of the other-surfaces tracker). |
 | K-70. A hostile line of code holds the builder or an export (F-107). | Under the library's shell grammar one line of 5,000 `<` takes 23.6 s to color, and the 4 MiB document bound leaves room for about 800 such lines in one deck. It can arise only once WS-9 is built, and only with a tokenizer whose work is not bounded by the text's length. | AL-6a's last sentence forbids it. Q-15 decided on 2026-12-29 how that is met: the slide kit's own readers (D-81). A reader can still be written badly, as the prototype's first form of one pattern was (F-109), so WS-9 proves each with the cases of `RC-FIX-130`. Closed 2026-12-29 for the seven languages: the proportion tests hold at the text bound for one character and for one pair repeated, in every language (D-85), and a planted reader that searches the whole text at each token fails them. A language added later needs the same tests. |
 | K-71. A text the slide kit draws on a fill fails the contrast sentence of AL-6b. | A finding against a diagram's text, after the fact. Design §13.2 now measures a slide text color against the fill under the text. Checked before adoption: the theme's four inks on the code background, white on the four badge fills, and the pairs the kit's two test files hold. Not checked: every text of every diagram type against the fill under it (F-108). | WS-9 measured the six inks and the plain text color on the code background (D-83), and its drawing row keeps each at 4.5:1 or more. The diagram texts need a list of their own, which no workstream held. Measured 2026-12-30: 62 drawings of the ten types, every text against the pixels behind it. A Sankey's names fell short where links cross (F-134) and are repaired (D-105), and so did navy on four shapes that only typed text can name (F-135). The closest pass is the white percentage on the sixth series color, 4.505:1. The kit's drawing row now reads the same from the picture for every type. Closed the same day: commit `15f56da24`, merged into `main` (section 12). |
 | K-72. Typing beside a long code block slows, and no row shows it. | A later change to the drawing or to the reader slows typing in a long block, and no run says so. AC-693's row types into a short block, and its helper cannot time a text box taller than the slide. The figures of F-111 come from a probe that was removed. | The proportion tests bound the reader and the drawing (D-85). A measurement for a long block needs a helper that times a text box of any height. It belongs with WS-10, which changes how text is edited. Since WS-10 a probe on the real builder gives at most 29.8 ms for the longest texts a block can hold, against 100 ms (F-121). There is still no row for it. Open, and small. |
@@ -9134,7 +9150,7 @@ Last used: F-139, D-108, K-79, Q-17, AL-15 for a unit and WS-20.
 | K-76. No real spreadsheet's copy was read for AL-9c (F-127). | A range from Excel, Google Sheets or LibreOffice arrives in a form the rule does not take, and pastes as lines of text, or its text gains spaces from the markup's source lines. | AL-9c was adopted without one. In WS-13, before its merge, someone copies a range out of each spreadsheet the analysts use, and the copies' markup and plain text become cases of the builder's test. Tried 2026-12-30: the maintainer pasted a spreadsheet range into the editor on a scratch page and reported that it worked. Which program it came from was not said and its markup was not kept, so no case was added, and a second program's copy may still differ. Reduced. |
 | K-77. Alt+F10 was not tried on a desktop. | A window manager or another program takes the key, and an analyst in a table has no key to the text tools but Escape or the way out through the first cell. | WS-13 tries it on the analysts' desktops with its real-input try, and the ribbon's tools stay in reach of the pointer. Tried 2026-12-30: the maintainer pressed it on their own desktop and reported that it worked. Closed for that desktop; no other was tried. |
 | K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Built 2026-12-30 on the branch `rb-authoring-k78-restored-content`: the fixture's deck has a second slide with a chart, a table and colored code, and the row checks each after the restore (section 12). Closed the same day: commit `7300d7950`, on `main` by fast-forward. |
-| K-79. One fault of diagrams stays in the product (F-135). | An analyst who types a navy comment shape sees no label. | Open. It was found beside K-71 with three others, and none was in that step. It needs text that only typing gives. A repair is a change of the kit's drawing step or a hunk of the Mermaid patch. A fourth, the cut name of a Gantt marker (F-137), was repaired on 2026-12-30 (D-106): commit `6eceeef7a`, on `main` since 2026-12-31. Another, `timeline TD` (F-136), was repaired on 2026-12-31 (D-107): commit `18442aa0e`, on `main` since that day. The last, the names of near Gantt markers (F-138), was repaired on 2026-12-31 (D-108): commit `11ca0b75a`, on `main` since that day. |
+| K-79. Four faults of diagrams that were found beside K-71 (F-135 to F-138). | An analyst who types a navy comment shape saw no label. | The first (F-135), which needs text that only typing gives, was repaired on 2026-12-31 (D-109) on the branch `rb-authoring-k79-navy-labels`; not on `main` yet. Another, the cut name of a Gantt marker (F-137), was repaired on 2026-12-30 (D-106): commit `6eceeef7a`, on `main` since 2026-12-31. The third, `timeline TD` (F-136), was repaired on 2026-12-31 (D-107): commit `18442aa0e`, on `main` since that day. The last, the names of near Gantt markers (F-138), was repaired on 2026-12-31 (D-108): commit `11ca0b75a`, on `main` since that day. |
 
 ## 11. Considered and not planned
 
@@ -12235,3 +12251,46 @@ lockfile holds 1.18.0.
   `0936b0e8f`, that changes only documents of another plan, so no test ran
   again. The three files are the tested ones. This merge also corrects the
   tracker's lines.
+- **2026-12-31, labels of typed shapes can be read (F-135, of K-79), and
+  K-69 is closed.** At the maintainer's word ("Yes, Repair the white labels
+  that disappear on some hand-typed shapes"). Branch
+  `rb-authoring-k79-navy-labels`, cut at `038b265b2` in the worktree.
+  Three files changed:
+  - `packages/slide-kit/src/diagram.ts`: the drawing step sets the labels
+    of `cloud`, `bang` and the comment shapes, and the prompt of a
+    `console` (D-109).
+  - `packages/slide-kit/src/drawing.test.ts`: the registered case that
+    draws each allowed type gains a flowchart of these shapes in navy, one
+    comment in a navy group, one in a light group, a console without a
+    color, and a comment with a text color of its own. It holds 4.5:1 for
+    each text, each label inside its cloud or bang, the drawing's margins
+    of 8 px, and the color of every text. No title and no catalog entry
+    changed.
+  - `packages/slide-kit/README.md`: the repair, in a few words.
+  Measured in scratch over all 53 shapes, without a color and in the five
+  of the palette: 12 of 834 words fell short of 4.5:1 before, all in navy,
+  and none after. Of 80 sample drawings of every type, the 13 that hold a
+  cloud, a bang or a navy comment changed, and 67 are the same to the byte.
+  The check failed before the repair. Ten planted faults, each caught: no
+  label moved; only the bang's; the prompt left grey; every group taken as
+  dark; no group taken as dark; an analyst's own color replaced; one part
+  of a label colored; and the drawing's side, its width, or its stated
+  width left as they were. The last three passed the first form of the
+  check, whose bang had a label too short to leave the drawing's side. A
+  longer label was added.
+  No reference image shows these shapes, so none changed.
+  Runs on the finished files, all passed:
+  - `make test-slice AFFECTED=check` over the three files: 239 rows (run
+    `k79nl-affected1`).
+  - The two browser rows that draw every type of diagram and the chart
+    pages (run `k79nl-browser1`). Neither draws these shapes.
+  - `make lint` for `types`, `frontend` and `frontend-boundary`.
+  - The kit's drawing test alone, 17 of 17.
+  Not run: the other rows that `make test-affected TARGET=ci` lists for
+  the three files outside `make check`; `make check` and `make ci`. No
+  PDF of these shapes was exported.
+  K-69: read on `main`, both waits of `deck/OpenDeck.test.tsx` now wait for
+  the number of blocks (`0794a4596`, another session's).
+  New here: D-109.
+  Committed the same day on that branch, the three files and this tracker
+  together, at the maintainer's word. Not on `main` yet.

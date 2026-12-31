@@ -112,6 +112,13 @@ puts the name under the dates. A long name at a side of the chart is held at
 that side. A name that would meet another goes one line lower, and the chart
 grows by the lines it needs.
 
+Some flowchart shapes that only typed text gives lose their label. Mermaid
+starts the label of a `cloud` and of a `bang` outside the shape, and the
+comment shapes (`brace`, `brace-r`, `braces`) have no fill behind the white
+text of a dark class. The kit moves the label into its shape, and gives white
+text without a dark fill the slide's text color. A `console` with a white
+label has a white prompt.
+
 The drawing test reads the color behind every text of each diagram type from
 the drawn picture and holds 4.5:1. It also holds that no text is cut off at
 an edge of its drawing. Give a new type, or a new way to color or place text,

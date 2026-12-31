@@ -4,6 +4,7 @@
 // the page that shows the slide, so text is measured with the page's fonts.
 // The host supplies the pinned Mermaid; the kit imports nothing at run time.
 
+import { slideText } from "./colors.ts";
 import { deckIconPack } from "./deck-icons.ts";
 import {
   allowedDiagramType,
@@ -181,6 +182,69 @@ function stackTimeline(root: SVGSVGElement) {
   lengthen(root, moved);
 }
 
+// The pinned Mermaid starts the label of a `cloud` and of a `bang` half its
+// width too far to the left, outside the shape. The comment shapes (`brace`,
+// `brace-r`, `braces`) have no fill behind their label, and a `console` draws
+// its prompt in the line color. A class with a dark fill gives white text,
+// which is then on the slide's paper, beside a prompt that is grey on dark.
+// The label goes to the middle of its shape. White text without a fill takes
+// the slide's text color, but not in a dark group, where it can be read. The
+// prompt is as white as its label.
+function settleFlowLabels(
+  root: SVGSVGElement,
+  db: unknown,
+  boxes: FlowParts["boxes"],
+) {
+  const white = "rgb(255, 255, 255)";
+  const before = root.getBBox();
+  const darkGroups = [
+    ...root.querySelectorAll<SVGGraphicsElement>("g.cluster > rect"),
+  ].filter((group) => {
+    const fill = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(
+      getComputedStyle(group).fill,
+    );
+    const [red = 0, green = 0, blue = 0] = fill?.slice(1).map(Number) ?? [];
+    return fill !== null && 0.299 * red + 0.587 * green + 0.114 * blue < 128;
+  });
+  for (const [name, { type }] of (db as FlowDB).getVertices()) {
+    const box = boxes.get(name);
+    const label = box?.querySelector<SVGGElement>(":scope > g.label");
+    if (!box || !label) continue;
+    if (type === "cloud" || type === "bang") {
+      const { f } = label.transform.baseVal.getItem(0).matrix;
+      label.setAttribute("transform", `translate(0, ${f})`);
+    }
+    const comment = box.querySelector(":scope > g.text");
+    const prompt = box.querySelector<SVGTextElement>("text.console-glyph");
+    const letters = label.querySelectorAll<SVGElement>("text, tspan");
+    const [first] = letters;
+    if (!(comment || prompt) || !first) continue;
+    if (getComputedStyle(first).fill !== white) continue;
+    prompt?.style.setProperty("fill", white, "important");
+    if (!comment) continue;
+    const { x, y, width, height } = label.getBoundingClientRect();
+    const inDarkGroup = darkGroups.some((group) => {
+      const { left, right, top, bottom } = group.getBoundingClientRect();
+      const [across, down] = [x + width / 2, y + height / 2];
+      return left < across && across < right && top < down && down < bottom;
+    });
+    if (inDarkGroup) continue;
+    for (const part of letters)
+      part.style.setProperty("fill", slideText, "important");
+  }
+  // A label that no longer starts outside its shape leaves the drawing's side
+  // empty.
+  const after = root.getBBox();
+  const { x, y, width, height } = root.viewBox.baseVal;
+  const narrower = before.width - after.width;
+  if (narrower === 0) return;
+  root.setAttribute(
+    "viewBox",
+    `${x + after.x - before.x} ${y} ${width - narrower} ${height}`,
+  );
+  root.setAttribute("width", `${width - narrower}`);
+}
+
 // One drawer per page: it registers the placed layout and the deck icon
 // list once and draws one diagram at a time, because Mermaid's configuration
 // is global.
@@ -274,13 +338,14 @@ export function createDiagramDrawer(
         (parsed.db as TimelineDB).getDirection() === "TD"
       )
         stackTimeline(root);
+      const parts =
+        type === "flowchart" ? flowParts(root, parsed.db, renderID) : null;
+      if (parts) settleFlowLabels(root, parsed.db, parts.boxes);
       const places =
         type === "flowchart" && options.places === true
           ? flowchartPlaces(root, parsed.db, renderID)
           : null;
       const reveals = type === "flowchart" ? body.reveals : [];
-      const parts =
-        type === "flowchart" ? flowParts(root, parsed.db, renderID) : null;
       if (parts) dimParts(document, parts, new Set(body.dimmed_boxes));
       const convert = () =>
         materializePassiveSVG({
@@ -334,7 +399,7 @@ interface TimelineDB {
 }
 
 interface FlowDB {
-  getVertices(): Map<string, { domId?: string }>;
+  getVertices(): Map<string, { domId?: string; type?: string }>;
   getEdges(): readonly {
     start: string;
     end: string;

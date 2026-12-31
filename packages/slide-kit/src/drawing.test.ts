@@ -1064,9 +1064,37 @@ describe("slide kit drawing in Chromium", () => {
       // on neighboring days, on one day, and beside a long name on the last.
       const near =
         "gantt\n  dateFormat YYYY-MM-DD\n  axisFormat %d %b\n  section Hosts\n  Isolate :a1, 2026-11-01, 4d\n  Watch :a2, 2026-11-05, 10d\n  Hosts reimaged :vert, v3, 2026-11-05, 0d\n  First sign of the attacker in the company's network :vert, v1, 2026-11-01, 0d\n  Contained :vert, v2, 2026-11-04, 0d\n  Passwords reset :vert, v4, 2026-11-06, 0d\n  Regulator told :vert, v5, 2026-11-06, 0d\n  Audit :vert, v6, 2026-11-12, 0d\n  Report to the regulator due by noon at the latest :vert, v7, 2026-11-15, 0d";
+      // Shapes that only typed text gives, whose labels Mermaid puts outside
+      // the shape or on no fill. White text stays in a dark group, and an
+      // analyst's own text color everywhere.
+      const typed = [
+        "flowchart LR",
+        ...[
+          ["bang", "Detonated in a sandbox"],
+          ["cloud", "Tenant"],
+          ["comment", "Left"],
+          ["brace-r", "Right"],
+          ["braces", "Both"],
+          ["console", "Shell"],
+        ].map(
+          ([shape, label], at) =>
+            `  t${at}:::navy@{ shape: ${shape}, label: "${label}" }`,
+        ),
+        '  plain@{ shape: console, label: "Plain" }',
+        '  own:::own@{ shape: comment, label: "Own" }',
+        "  subgraph dark [Dark group]",
+        '    inside:::navy@{ shape: braces, label: "Inside" }',
+        "  end",
+        "  class dark navy",
+        "  subgraph light [Light group]",
+        '    within:::navy@{ shape: comment, label: "Within" }',
+        "  end",
+        `  ${paletteClassDef("navy", { kind: "box", color: "navy" })}`,
+        `  classDef own color:${ink.red}`,
+      ].join("\n");
       const extra = await drawDiagrams(
         page,
-        [boxes, crossing, near, markers].map((text, index) => ({
+        [boxes, crossing, typed, near, markers].map((text, index) => ({
           id: `ground-${index}`,
           body: diagram(text),
         })),
@@ -1114,6 +1142,76 @@ describe("slide kit drawing in Chromium", () => {
               .filter(({ other, ground }) => other > 0.01 || ground !== paper),
           ).toEqual([]);
       }
+      // A label stands inside its cloud or bang, and the drawing ends 8 px
+      // past what it holds. White is left to text on a dark fill, and only
+      // a white label whitens a console's prompt.
+      expect(
+        await page.evaluate((svg) => {
+          const host = document.createElement("div");
+          host.innerHTML = svg;
+          document.body.append(host);
+          const root = host.querySelector("svg");
+          if (!root) throw new Error("no drawing");
+          const texts = [...host.querySelectorAll("text")];
+          const inside = ["Detonated in a sandbox", "Tenant"].map((name) => {
+            const text = texts.find(({ textContent }) => textContent === name);
+            const shape = text
+              ?.closest("g:has(> path)")
+              ?.querySelector(":scope > path");
+            const [label, around] = [text, shape].map((part) =>
+              part?.getBoundingClientRect(),
+            );
+            if (!label || !around) return [name, "not found"];
+            return [
+              name,
+              Math.min(label.left - around.left, around.right - label.right) >
+                label.width * 0.15,
+            ];
+          });
+          const { x, y, width, height } = root.viewBox.baseVal;
+          const held = root.getBBox();
+          const found = {
+            inside,
+            margins: [
+              held.x - x,
+              held.y - y,
+              x + width - held.x - held.width,
+              y + height - held.y - held.height,
+            ].map(Math.round),
+            stated: Number(root.getAttribute("width")) === width,
+            fills: texts.map((text) => [
+              text.textContent,
+              text.querySelector("tspan tspan")?.getAttribute("fill") ??
+                text.getAttribute("fill"),
+            ]),
+          };
+          host.remove();
+          return found;
+        }, read.at(-3)?.svg ?? ""),
+      ).toEqual({
+        inside: [
+          ["Detonated in a sandbox", true],
+          ["Tenant", true],
+        ],
+        margins: [8, 8, 8, 8],
+        stated: true,
+        fills: [
+          ["Light group", slideText],
+          ["Dark group", paper],
+          ["Detonated in a sandbox", paper],
+          ["Tenant", paper],
+          ["Left", slideText],
+          ["Right", slideText],
+          ["Both", slideText],
+          [">_", paper],
+          ["Shell", paper],
+          [">_", ink.grey],
+          ["Plain", slideText],
+          ["Own", ink.red],
+          ["Inside", paper],
+          ["Within", slideText],
+        ],
+      });
       // A marker's line ends at the axis: it crosses no date and no name.
       expect(
         await page.evaluate((svg) => {
