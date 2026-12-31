@@ -307,7 +307,6 @@ type CaptureMode =
   | {
       kind: "locator";
       locator: Locator;
-      maxDiffPixels?: number;
       prepareState?: () => Promise<void>;
     }
   | {
@@ -322,7 +321,6 @@ export async function assertVisualRegression(
   name: string,
   locator = page.getByRole("main"),
   options: CaptureOptions & {
-    maxDiffPixels?: number;
     prepareState?: () => Promise<void>;
   } = {},
 ) {
@@ -449,9 +447,6 @@ async function captureVisual(
           await expect.soft(mode.locator).toHaveScreenshot(`${name}.png`, {
             animations: "disabled",
             caret: "hide",
-            ...(mode.maxDiffPixels === undefined
-              ? {}
-              : { maxDiffPixels: mode.maxDiffPixels }),
           });
         } else {
           await expect.soft(page).toHaveScreenshot(`${name}.png`, {

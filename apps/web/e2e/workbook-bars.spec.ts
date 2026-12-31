@@ -15,6 +15,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { tokenColour } from "./support/workbook/presentationGeometry";
 import { recoveryEntry } from "./support/workbook/recovery";
 import {
   createSavedView,
@@ -527,12 +528,32 @@ test("The incident bar shows lifecycle and presence as metadata and Work, Recove
   await expect(
     page.getByRole("button", { name: "Commands", exact: true }),
   ).toBeEnabled();
-  const work = await paint(
+  // A command fades into its colours after a change of state, so each is
+  // awaited in the quiet tone before its paint is read.
+  const settledPaint = async (command: Locator, name: string) => {
+    await softly(command, `${name}: ink`).toHaveCSS(
+      "color",
+      tokenColour("--ct-component-button-quiet-textColor"),
+    );
+    await softly(command, `${name}: no fill`).toHaveCSS(
+      "background-color",
+      tokenColour("--ct-component-button-quiet-backgroundColor"),
+    );
+    return paint(command);
+  };
+  const work = await settledPaint(
     page.getByRole("button", { name: "Work", exact: true }),
+    "Work",
   );
-  softly(await paint(recoveryEntry(page)), "Recovery at zero").toEqual(work);
   softly(
-    await paint(page.getByRole("button", { name: "Commands", exact: true })),
+    await settledPaint(recoveryEntry(page), "Recovery at zero"),
+    "Recovery at zero",
+  ).toEqual(work);
+  softly(
+    await settledPaint(
+      page.getByRole("button", { name: "Commands", exact: true }),
+      "Commands",
+    ),
     "Commands",
   ).toEqual(work);
   // The count takes emphasis only above zero.

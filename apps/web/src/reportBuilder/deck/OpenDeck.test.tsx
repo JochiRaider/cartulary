@@ -1582,10 +1582,9 @@ describe("open deck Incident panel", () => {
         .recordInsertions({ ...sprayed, kind: "host" })
         .map(({ key }) => key),
     ).toEqual(["text", "box"]);
-    await act(async () => {
-      items[0]?.onSelect(noOrigin);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+    // The block is added once the digest of each copied field is ready.
+    act(() => items[0]?.onSelect(noOrigin));
+    await vi.waitFor(() => expect(added()).toHaveLength(2));
     const blocks = added();
     expect(blocks.map((block) => block.text?.content)).toEqual([[], copied]);
     expect(blocks[1]?.sources).toEqual([
@@ -1649,10 +1648,8 @@ describe("open deck Incident panel", () => {
     expect(added()).toHaveLength(2);
     fireEvent.keyDown(choices[0] as HTMLElement, { key: "End" });
     expect(document.activeElement).toBe(choices[0]);
-    await act(async () => {
-      fireEvent.click(choices[0] as HTMLElement);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+    fireEvent.click(choices[0] as HTMLElement);
+    await vi.waitFor(() => expect(added()).toHaveLength(3));
     expect(added().map((block) => block.text?.content)).toEqual([
       [],
       copied,

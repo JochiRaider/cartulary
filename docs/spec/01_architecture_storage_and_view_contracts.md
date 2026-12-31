@@ -10318,12 +10318,14 @@ The final result object schema ID MUST be exactly `cartulary.operator_recovery_r
 | `operation_id` | Stable non-secret operation identifier, retained across an exact retry when `--operation-id` is supplied. |
 | `operation` | One of `backup_inspect_latest`, `backup_create`, `backup_prune`, `restore_latest`, `restore_verify_latest`, `restore_verify_due`, `backup_export_latest`, `restore_bundle`, or `unknown`. `unknown` is valid only for unparsable invocations. |
 | `result` | One of `succeeded`, `no_op`, or `failed`. |
-| `started_at` | RFC 3339 UTC timestamp for operation start. |
-| `completed_at` | RFC 3339 UTC timestamp for terminal result emission. |
+| `started_at` | RFC 3339 UTC timestamp for the start of the operation the result reports, under the time rule below. |
+| `completed_at` | RFC 3339 UTC timestamp for the completion of the operation the result reports, under the time rule below. |
 | `backup_set_id` | `backup_set_id` string or JSON `null`. |
 | `consistency_point_at` | RFC 3339 UTC timestamp or JSON `null`. |
 | `artifact_refs` | Array of `operator_recovery_artifact_ref_v1` items. |
 | `error` | `operator_recovery_error_v1` object or JSON `null`. |
+
+`started_at` and `completed_at` describe the operation the result reports and not the writing of the result to stdout. When a terminal journal record of Core 04 REQ-04-113 holds the outcome the result reports, both members MUST equal the started and completed timestamps of that record. This applies to `succeeded`, `no_op` and `failed` alike, and to a first answer and an exact retry answered from the record alike, so every answer that reports one record's outcome carries the same two values. When no terminal journal record holds the outcome, `started_at` MUST be the time the invocation began and `completed_at` the time its outcome was decided. A record that holds another outcome than the result reports, or that holds one attempt of a `restore_verify_due` invocation, does not hold the result's outcome.
 
 For failed `backup_create` results before candidate allocation, `backup_set_id` and `consistency_point_at` MUST be JSON `null`. For failed `backup_create` results after candidate allocation and before successful publication, those fields MAY identify the allocated candidate only as diagnostic state; that candidate MUST remain non-success material and MUST NOT be selectable for restore, inspection, restore verification, or latest-successful-retained backup selection.
 

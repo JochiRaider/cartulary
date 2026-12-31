@@ -163,9 +163,6 @@ export async function assertWorkbookGridVisualRegression(
       name,
       page.getByTestId(gridShellTestId(surface)),
       {
-        ...(options.maxDiffPixels === undefined
-          ? {}
-          : { maxDiffPixels: options.maxDiffPixels }),
         ...(options.transientState === undefined
           ? {}
           : { transientState: options.transientState }),

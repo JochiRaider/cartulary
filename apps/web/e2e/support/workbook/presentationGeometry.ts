@@ -1,4 +1,5 @@
 import {
+  type CartularyDesignTokenVarName,
   cartularyDesignTokenVars,
   dataTestIdSelector,
   gridGroupingSelectTestId,
@@ -1108,19 +1109,24 @@ export async function expectTableRowsShareBaseline(table: Locator) {
     .toEqual([]);
 }
 
+/** A token's value as a browser reports a computed colour. */
+export function tokenColour(name: CartularyDesignTokenVarName) {
+  const value: string = cartularyDesignTokenVars[name];
+  if (value === "transparent") return "rgba(0, 0, 0, 0)";
+  const hex = /^#([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})$/iu.exec(value);
+  if (!hex) throw new Error(`${name} is not a colour: ${value}`);
+  return `rgb(${hex
+    .slice(1)
+    .map((part) => Number.parseInt(part, 16))
+    .join(", ")})`;
+}
+
 /**
  * Every field group on the page draws its boundary from the tokens: a side
  * of a `fieldset` either has no border or the hairline's colour.
  */
 export async function expectFieldGroupBoundariesFromTokens(page: Page) {
-  const hex = /^#([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})$/iu.exec(
-    cartularyDesignTokenVars["--ct-colors-hairline"],
-  );
-  if (!hex) throw new Error("The hairline token is not a colour.");
-  const hairline = `rgb(${hex
-    .slice(1)
-    .map((part) => Number.parseInt(part, 16))
-    .join(", ")})`;
+  const hairline = tokenColour("--ct-colors-hairline");
   const groups = await page.evaluate((allowed) => {
     const fieldsets = Array.from(document.querySelectorAll("fieldset")).filter(
       (fieldset) => fieldset.getClientRects().length > 0,

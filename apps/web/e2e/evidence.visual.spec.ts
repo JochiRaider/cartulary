@@ -453,7 +453,6 @@ test("captures blocked preview feedback and Timeline evidence badges", async ({
         rowId: timelineRow.record_id,
         top: 0,
       },
-      maxDiffPixels: 8_000,
       testInfo,
     },
   );
@@ -737,7 +736,6 @@ test("Capture evidence count, affordance, available, requested, pending, blocked
         rowId: timelineRow.record_id,
         top: 0,
       },
-      maxDiffPixels: 8_000,
       testInfo,
     },
   );

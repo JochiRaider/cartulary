@@ -965,7 +965,6 @@ export async function readWorkbookGridScroll(
 }
 
 export type GridVisualRegressionOptions = {
-  maxDiffPixels?: number;
   testInfo?: TestInfo;
   transientState?: "grid_refreshing";
 } & (

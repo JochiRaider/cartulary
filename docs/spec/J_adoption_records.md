@@ -7393,6 +7393,47 @@ The documentation lint counts 1649 requirements, 720 criteria and 11724 pairs
 with no finding, as before the units, and it changed no file. Rows of Design
 §18 and of the Network Flow NLSpec's Table 23-A are outside those counts.
 
+The maintainer's 2026-12-31 answer "Adopt OS-49", given to the question "Adopt
+unit OS-49 into Core 01 and Core 04?", adopts unit OS-49 of the other-surfaces
+third iteration, in §11.11 of the [other surfaces review findings
+tracker](../handoffs/other-surfaces-review-findings-tracker.md). The unit was
+drafted the same day from finding F-107 and gap G-75. REQ-01-594 gave
+`completed_at` as the time of "terminal result emission", while an exact retry
+is answered from a journal record that was written before that emission. The
+maintainer had the other reading, that every result states the times of the
+invocation that emits it, beside the unit.
+
+In Core 01 the unit rewords the `started_at` and `completed_at` rows of the
+result table of REQ-01-594 and adds one paragraph after that table. The two
+members describe the operation the result reports and not the writing of the
+result. When a terminal journal record of Core 04 REQ-04-113 holds the outcome,
+both equal the started and completed timestamps of that record, for
+`succeeded`, `no_op` and `failed`, in a first answer and in an exact retry
+answered from the record. When none holds it, they are the time the invocation
+began and the time its outcome was decided. A record of another outcome, or of
+one attempt of a `restore_verify_due` invocation, does not hold the result's
+outcome. In Core 04 AC-428 gains one clause, after its clause on encrypted
+journal records: conformance evidence proves the record's times for a first
+success, a failure and an exact retry answered from the record, and the
+invocation's own times for a refused reuse of an operation ID.
+
+The two rows are the only adopted words that change. They date from 2026-06-19,
+before the first record of the ledger, so no earlier row gains a later-records
+entry. No requirement, criterion, identifier, trailer, registry row or
+Appendix F row changes. `cartulary.operator_recovery_result.v2` stays: no
+member, type, token or error code changes. The documentation lint counts
+1649 requirements, 720 criteria and 11724 pairs, as before, with no finding,
+and it left Appendix F as it was.
+
+The recheck before adoption read REQ-01-593, REQ-01-594 and the start of
+REQ-01-595 again, with REQ-04-113 and AC-428. The words were applied as drafted.
+The implementation does not follow them yet. By reading, a first answer of every
+journaled operation but `restore_bundle`, a retried `restore_latest` or
+`restore_verify_latest`, and every failure state the times of the command line's
+own clock. Gap G-75 of the tracker carries that change, which the adoption does
+not start. One diagram of Appendix D, which is not normative, still names the
+first version of the result schema; it is outside the unit and stays.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -7634,6 +7675,7 @@ records are in §J.1 or in the document the row names.
 | Cross-owner residual gaps DB-2 | 2026-12-30 | Maintainer instruction "Yes, go on with WS-24" and answers "Reworded (Recommended)" and "Authorize 63 (Recommended)" | Core 01 §2.1A (DB-2): one sentence added to the foreign-key paragraph; source generation also rejects a non-unique index of the form DB-1 describes when another non-partial B-tree index of the same table, a constraint's index included, begins with the same plain key columns in the same order, each ascending with nulls last. Ten indexes of seven owners meet the sentence at head; one appended migration, number 63, that drops them is authorized. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no code changes with the adoption; the migration and the generator rule follow with the build. The record is the 2026-12-30 paragraphs of §J.1 that name DB-2. | None |
 | Cross-owner residual gaps CK-1, RV-4, RV-5 and IB-2, with Parties SP-1 | 2026-12-30 | Maintainer message "I approve all five decisions, subject to the following implementation constraints", with the constraints of each decision; the wording of the sentences is the drafter's | Core 01 REQ-01-497 (SP-1): comparison folds only `A` to `Z`; new paragraph, with the exact match of an Identity's `email` left to Core 02 REQ-02-270. Core 01 REQ-01-494 and REQ-01-495, one bullet each, and REQ-01-488, one new paragraph (CK-1): tags and aliases compare under full case folding; the server and the database derive one key; a changed key is audited for collisions first, and a collision fails the migration unchanged. Core 02 REQ-02-265, one new paragraph (RV-4): rollback of a Party, Task Request, Decision or Artifact restores a complete snapshot or refuses it. Core 01 REQ-01-108, one sentence replaced by two, and one row of the §3.3.6.2 reason table (RV-5): `entry_requires_change_set` only where the change set can be reversed. Core 01 REQ-01-666, one table row and one new paragraph (IB-2): identity order and affected-row counts belong to `entities.source_identity_admitted`. Core 04 AC-311 amended; AC-710, AC-711 and AC-712 new. Trailers of REQ-01-488, REQ-01-494, REQ-01-495, REQ-01-497, REQ-01-108 and REQ-02-265. Appendix F navigation. One appended migration for the stored keys and indexes of the comparison rules. The record is the 2026-12-30 paragraphs of §J.1 that name these units. | None |
 | Network Flow graph drawing GD-9, GD-10, GD-11 and GD-12 | 2026-12-31 | Maintainer instruction "Do step 18, then stop: WS-18: put Q-20 to Q-22 and the texts GD-9 to GD-12 to you, then apply what you adopt", and the answers "Adopt GD-9 (Recommended)", "Adopt GD-10 (Recommended)", "Adopt GD-11 (Recommended)" and "Adopt GD-12 (Recommended)", after the answers "Rows first (Recommended)", "Our own arrowhead (Recommended)" and "Yes, fix it here (Recommended)" to decisions Q-20, Q-21 and Q-22 of the tracker | Network Flow 11.6.0 (GD-9): the front matter and status paragraph; the second paragraph of NF-REQ-138, one sentence of NF-REQ-172 and two of NF-REQ-192, replaced; the Table 1-A class for an error answer brought to adopted text; NF-AC-132 (new); NF-REQ-181. The Core 00 §4.2 profile table and Extensions EXT-REQ-170 name 11.6.0; Extensions stays at 0.14.15. Design 0.30.0 front matter and version paragraph; §10.8, the new row `scope_limit_refusal` (GD-10); §13.1, one paragraph each on the words of a failure (GD-10), on four popovers (GD-11) and on the active table's tab (GD-12); §18.3, the new rows `D-AC-121`, `D-AC-122` and `D-AC-123`. A graph's six limits have one order and an answer that does not follow the order of reading. A request refused for a limit offers no retry. No route, status, error code, reason token, wire member, schema, state, limit value, token, component variant or fixture changes. The record is the 2026-12-31 paragraphs of §J.1 that name GD-9 to GD-12. | None |
+| Other surfaces OS-49 | 2026-12-31 | Maintainer answer "Adopt OS-49", given to the question "Adopt unit OS-49 into Core 01 and Core 04?" | Core 01 REQ-01-594, the `started_at` and `completed_at` rows of the result table reworded and one paragraph added after the table; Core 04 AC-428, one clause added after its clause on encrypted journal records. A recovery result whose outcome a terminal journal record holds states that record's two times, in a first answer, a failure and an exact retry alike; any other result states when its invocation began and when its outcome was decided. No requirement, criterion, identifier, trailer, schema version, error code, registry row or Appendix F row changes, and no code changes with the adoption. The record is the 2026-12-31 "Adopt OS-49" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

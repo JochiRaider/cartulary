@@ -3,6 +3,7 @@ import type {
   ViewRow,
 } from "@cartulary/protocol-ts/http";
 import {
+  dataTestIdSelector,
   gridSavedRowsSelector,
   gridShellTestId,
   rowCellTestId,
@@ -187,19 +188,32 @@ export async function verifyTimelineCaptureData(
   // rendered source cell shows its seeded value.
   const sourceCells = state.fixture.rows.flatMap((row) =>
     timelineExpectations.fields.source.map((field) => ({
-      cell: page.getByTestId(rowCellTestId(row.record_id, field)),
+      selector: dataTestIdSelector(rowCellTestId(row.record_id, field)),
       expected: normalizeCellText(String(row.cells[field]?.value)),
       label: `${row.record_id}/${field}`,
     })),
   );
+  const selectors = sourceCells.map(({ selector }) => selector);
   await expect
     .poll(
       async () => {
-        const mismatched: string[] = [];
-        for (const { cell, expected, label } of sourceCells)
-          for (const text of await cell.allTextContents())
-            if (normalizeCellText(text) !== expected) mismatched.push(label);
-        return mismatched;
+        // One call reads every cell, so the poll's limit times the page and
+        // not the calls.
+        const shown = await page.evaluate(
+          (selectors) =>
+            selectors.map((selector) =>
+              Array.from(
+                document.querySelectorAll(selector),
+                (cell) => cell.textContent ?? "",
+              ),
+            ),
+          selectors,
+        );
+        return sourceCells.flatMap(({ expected, label }, index) =>
+          (shown[index] ?? [])
+            .filter((text) => normalizeCellText(text) !== expected)
+            .map(() => label),
+        );
       },
       { message: `Capture ${name} renders its seeded Timeline cells` },
     )

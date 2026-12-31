@@ -15,21 +15,13 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { tokenColour } from "./support/workbook/presentationGeometry";
 
 type Paint = { readonly background: string; readonly color: string };
 
-/** A token's value as a browser reports a computed colour. */
-function colour(name: CartularyDesignTokenVarName | "transparent") {
-  if (name === "transparent") return "rgba(0, 0, 0, 0)";
-  const value: string = cartularyDesignTokenVars[name];
-  if (value === "transparent") return "rgba(0, 0, 0, 0)";
-  const hex = /^#([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})$/iu.exec(value);
-  if (!hex) throw new Error(`${name} is not a colour: ${value}`);
-  return `rgb(${hex
-    .slice(1)
-    .map((part) => Number.parseInt(part, 16))
-    .join(", ")})`;
-}
+/** The computed colour of a token, or of no paint at all. */
+const colour = (name: CartularyDesignTokenVarName | "transparent") =>
+  name === "transparent" ? "rgba(0, 0, 0, 0)" : tokenColour(name);
 
 const paint = (
   background: CartularyDesignTokenVarName | "transparent",
