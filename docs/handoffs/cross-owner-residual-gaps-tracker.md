@@ -1514,6 +1514,7 @@ By risk if left, the order is R-1, R-7, R-12, R-8, R-2, R-5, R-4, R-3, R-6, R-10
 | 2026-12-30 | `make ci` on the finished plan | On the owner's word "commit the fix, then run make ci". Run on `main@8a767cbd1` with a clean tree before and after (`main-ci-1`, 1,338 s): 547 units and 2,979 rows, all passed; 401 units were reused from the exact cache. It covers the repairs of F-76, F-81 and F-82 that landed after WS-26, except for rows no gate selects, such as the visual suite and the row of F-82. The accessibility row of F-81 ran in the whole suite and passes. Not run: `make release-check`. |
 | 2026-12-30 | The owner's five decisions | Units SP-1, CK-1, RV-4, RV-5 and IB-2 adopted and built, with migration 64; fifteen catalog rows moved to `fast`. §20 has the words, the build, the runs and what stays open. Committed the same day on the owner's word "Check and commit". |
 | 2026-12-30 | `make ci` on the five decisions | On the owner's word "Run make ci". Run on `main@6f6190b1a` with a clean tree before and after (`main-ci-2`, 1,352 s): 547 units and 2,980 rows, all passed; 400 units were reused from the exact cache. It holds every row that §20.7 counts as affected, those that had not run before the commit included. No row met a full test database (F-83). Not in it: the visual suite and `make release-check`. |
+| 2026-12-30 | `make release-check` on `main` | On the owner's word "Run make release-check". Run on `main@4e9135794` with a clean tree before and after (`main-release-1`, 525 s): 27 units and 7 rows, all passed; no unit came from the exact cache. The host was otherwise quiet and had been up for a day. The three package smokes took 282 s (package), 335 s (operational recovery) and 394 s (reference pack), against a limit of 600 s each. All 40 cleanup steps completed, and the scan of the retained files for secrets passes. `4e9135794` is a change of the Network Flow Graph view by another thread; it landed after `main-ci-2`, so no `make ci` of this thread holds it. `0342d69c7`, which landed next, changes one tracker only. Not run by this thread: the visual suite on this code. |
 
 ### 17.11 Considered and not planned
 
@@ -1571,7 +1572,7 @@ The framework of `cartulary_modular_refactor_planning_framework.md` §11 is writ
 
 **What the owner decides.**
 
-- Whether to push what `origin/main` lacks, and whether to run `make release-check`. `make ci` passes on `8a767cbd1` and on `6f6190b1a` (§17.10).
+- Nothing for the push and the release check. On 2026-12-30 the owner had `main` pushed at `a1ef8c6ae`, which holds all of this work, and `make release-check` run, which passes on `4e9135794` (§17.10). `make ci` passes on `8a767cbd1` and on `6f6190b1a`.
 - Nothing for F-81, which is repaired and committed with its 77 goldens (§17.10). 17 of them are also pending in the other-surfaces thread, which must refresh those again when it lands.
 - Nothing for F-82, which is repaired in `924dbadb1` (§17.3). `make ci` passes on a later commit, `8a767cbd1`; no gate runs the row itself.
 - Nothing for the two containers that the failed run of F-80 left: Docker no longer lists them (run 2026-12-30, after `main-ci-2`; this thread did not remove them). Whether the reservation beside them is gone too was not rechecked. It blocks nothing (§17.10).
@@ -2159,12 +2160,7 @@ Each brief names what is decided, what to do before the adoption question, the b
 
 ### 19.5 What the owner still decides
 
-| Item | Where | When |
-| --- | --- | --- |
-| Whether the fifteen product unit rows of F-53 follow the evidence panel row to `fast` | F-53 | Any time; no decision covers them |
-| Whether R-3 extends to the Parties, Task, Decision and Artifacts providers; which answer a creation's entry beside an alias gives | F-57, F-58 | Any time |
-| Whether a Core sentence should place the two Entities import answers that none places | §18.4 | Any time |
-| Whether to push; whether to run `make release-check` | §17.13 | Any time |
+Nothing of this list is open. The owner decided F-53, F-57, F-58 and the two answers of §18.4 on 2026-12-30 (§20). `main` was pushed and `make release-check` run the same day (§17.10).
 
 ### 19.6 Scratch scripts
 
@@ -2296,7 +2292,7 @@ The owner's message begins "I approve all five decisions, subject to the followi
 - **`citext` stays.** `identities.email` and `identity_grid_projection.email` are still `citext`, so the extension is still required. REQ-02-270 gives an Identity's identifiers a normalizer of their own, and no comparison of accounts, tags or aliases reads those columns. Changing them needs a further authorization.
 - **The shared test database is at its limit (F-83).** See the finding in §17.10.
 - **Read, not run.** No client path sends an incomplete Party, Task, Decision or Artifact source; the refusals were proved with planted history rows.
-- **Not run:** `make release-check` and the visual suite. `make ci` passes on the commit (`main-ci-2`, §17.10) and holds every affected row.
+- **Not run by this thread:** the visual suite. `make ci` passes on the commit (`main-ci-2`) and holds every affected row; `make release-check` passes on `main@4e9135794` (`main-release-1`), which holds the commit (§17.10).
 
 ## 21. An item from the Network Flow graph drawing plan (received 2026-12-30, not planned)
 
