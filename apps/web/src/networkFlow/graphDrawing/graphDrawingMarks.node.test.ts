@@ -20,6 +20,10 @@ import {
   graphDrawingLabels,
   graphDrawingRingReach,
 } from "./graphDrawingLabels";
+import {
+  type GraphDrawingLoop,
+  graphDrawingLoops,
+} from "./graphDrawingLineShapes";
 import { graphDrawingModel } from "./graphDrawingModel";
 import {
   type GraphDrawingCircle,
@@ -464,6 +468,55 @@ describe("Graph drawing marks", () => {
     expect(ringed(30 - 8 - 71, -8 - 8)).toEqual([]);
   });
 
+  it("lays a vertex's loops side by side towards the middle of the drawing, as far as their lines need and clear of its other lines", () => {
+    const degrees = (radians: number) =>
+      Math.round((((radians * 180) / Math.PI) % 360) + 360) % 360;
+    const middle = { x: 0, y: 0 };
+    const corner = (x: number, y: number) => ({ x, y, diameter: 20 });
+    const angles = (
+      x: number,
+      y: number,
+      widths: readonly number[],
+      others: readonly number[] = [],
+    ) =>
+      graphDrawingLoops(
+        corner(x, y),
+        middle,
+        widths,
+        others.map((angle) => (angle * Math.PI) / 180),
+      ).map(({ angle }) => degrees(angle));
+
+    // A loop reaches 11 widths of its line beyond the vertex's edge, and one
+    // that shares its vertex is narrower. `y` runs upwards.
+    const [alone] = graphDrawingLoops(corner(50, 50), middle, [4], []);
+    expect(alone?.reach).toBe(10 + 44);
+    expect(degrees(alone?.opening ?? 0)).toBe(50);
+    const shared = graphDrawingLoops(corner(50, 50), middle, [4, 8, 1], []);
+    expect(shared.map(({ reach }) => reach)).toEqual([54, 98, 21]);
+    for (const { opening } of shared) expect(degrees(opening)).toBe(30);
+
+    // From each quarter of the drawing the loops lie towards its middle: first
+    // below or above the vertex, then towards the middle's side. Two beside
+    // each other are farther apart than they are wide.
+    expect(angles(50, 50, [4, 4, 4])).toEqual([270, 220, 170]);
+    expect(angles(-50, 50, [4, 4, 4])).toEqual([270, 320, 10]);
+    expect(angles(50, -50, [4, 4, 4])).toEqual([90, 140, 190]);
+    expect(angles(-50, -50, [4, 4, 4])).toEqual([90, 40, 350]);
+
+    // A loop turns to where it lies farthest from its vertex's other lines, by
+    // 50 degrees at most: its near side is then 15 degrees from the middle of
+    // a label.
+    expect(angles(50, 50, [4], [0])).toEqual([220]);
+    expect(angles(50, 50, [4], [270])).toEqual([220]);
+    expect(angles(50, 50, [4], [280])).toEqual([220]);
+    expect(angles(50, 50, [4], [225])).toEqual([270]);
+    expect(angles(50, 50, [4], [270, 180])).toEqual([230]);
+    expect(angles(-50, -50, [4], [90])).toEqual([40]);
+    // Two turn by 10 at most, and three have no room to turn.
+    expect(angles(50, 50, [4, 4], [270])).toEqual([260, 210]);
+    expect(angles(50, 50, [4, 4, 4], [270])).toEqual([270, 220, 170]);
+  });
+
   describe("as the library evaluates them", () => {
     // The library reads constants of the browser's graphics class as its
     // modules load. No graphics are used here.
@@ -510,10 +563,11 @@ describe("Graph drawing marks", () => {
       state: Partial<typeof graphDrawingLineState & typeof atRest>,
       selection: boolean,
       directed = true,
+      loop: GraphDrawingLoop | null = null,
     ) =>
       library.evaluateEdgeStyle(
         graphDrawingStyles(scale, 1).edges,
-        { width: 4, directed },
+        { width: 4, directed, loop },
         {
           ...graphDrawingLineState,
           ...atRest,
@@ -594,6 +648,15 @@ describe("Graph drawing marks", () => {
         depth: "edges",
         head: "arrow",
       });
+      // A loop reaches as far in every state, in the library's sizes.
+      const loop = { reach: 54, angle: 2, opening: 0.5 };
+      for (const state of [{}, { selected: true }, { pointed: true }])
+        for (const selection of flags)
+          expect(line(few, state, selection, true, loop)).toMatchObject({
+            loopReach: 108,
+            loopAngle: 2,
+            loopOpening: 0.5,
+          });
       // A line of unknown direction has no arrowhead at either end.
       expect(line(few, {}, false, false)).toMatchObject({
         head: "none",

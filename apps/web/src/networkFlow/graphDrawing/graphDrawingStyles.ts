@@ -6,6 +6,7 @@ import {
   graphDrawingLabelTextSize,
   graphDrawingRingReach,
 } from "./graphDrawingLabels";
+import type { GraphDrawingLoop } from "./graphDrawingLineShapes";
 import type { GraphDrawingScale } from "./graphDrawingScale";
 
 const token = cartularyDesignTokenVars;
@@ -23,6 +24,8 @@ export type GraphDrawingLineMark = {
   /** The width its row count gives it, in CSS px. */
   width: number;
   directed: boolean;
+  /** Where it lies when its two endpoints are one vertex, otherwise null. */
+  loop: GraphDrawingLoop | null;
 };
 /** How a vertex's label is shown: not at all, or above the other labels. */
 export type GraphDrawingLabelState = "none" | "placed" | "pointed";
@@ -63,7 +66,8 @@ export const graphDrawingLayers = [
   "topNodes",
 ] as const;
 
-const selectedLineExtra = 2;
+/** How much wider a selected line is drawn, in CSS px. */
+export const graphDrawingSelectedLineExtra = 2;
 const ringWidth = 2;
 /** How far inside its size the library draws a vertex's edge, in CSS px. */
 const smoothing = 0.5;
@@ -106,7 +110,8 @@ export function graphDrawingVertexShown(
 }
 
 /**
- * The library's sizes are not drawn sizes. It draws a line at half its size
+ * The library's sizes are not drawn sizes. It draws a line at half its size,
+ * and so every length measured in that size, such as a loop's reach,
  * and a vertex one CSS px short of twice its size, on every screen; it places
  * a ring and a label from the vertex's size, not from its drawn edge. It
  * takes a ring's reach in pixels of the screen, where every other size here
@@ -115,7 +120,7 @@ export function graphDrawingVertexShown(
  */
 export function graphDrawingSizes(pixelRatio: number) {
   return {
-    line: (width: number) => 2 * width,
+    line: (length: number) => 2 * length,
     vertex: (diameter: number) => diameter / 2 + smoothing,
     ringReach: pixelRatio * (graphDrawingRingReach - smoothing),
     ringWidth: ringWidth + 0.25 / pixelRatio,
@@ -206,7 +211,7 @@ export function graphDrawingStyles(
         sizes.line(
           muted(state, view.selection)
             ? scale.lineLeast
-            : mark.width + (state.selected ? selectedLineExtra : 0),
+            : mark.width + (state.selected ? graphDrawingSelectedLineExtra : 0),
         ),
       color: (_: GraphDrawingLineMark, state: LineState, view: ViewState) =>
         raised(state)
@@ -227,6 +232,10 @@ export function graphDrawingStyles(
       labelColor: ink,
       parallelPath: "curved",
       selfLoopPath: "loop",
+      loopReach: (mark: GraphDrawingLineMark) =>
+        sizes.line(mark.loop?.reach ?? 0),
+      loopAngle: (mark: GraphDrawingLineMark) => mark.loop?.angle ?? 0,
+      loopOpening: (mark: GraphDrawingLineMark) => mark.loop?.opening ?? 0,
       depth: (_: GraphDrawingLineMark, state: LineState, view: ViewState) =>
         raised(state)
           ? ("topEdges" as const)

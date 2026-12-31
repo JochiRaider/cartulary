@@ -357,6 +357,7 @@
           "Graph drawing marks as the library evaluates them paints every state of a vertex and a line from the tokens, with every color-bearing default replaced",
           "Graph drawing marks gives the pointer to the vertex whose circle holds it, the uppermost first, then to the one whose drawn edge is nearest within its hit area",
           "Graph drawing marks lays a label to the right of its vertex, to the left where the region cuts it on the right and holds it on the left, and off the selected vertex's ring",
+          "Graph drawing marks lays a vertex's loops side by side towards the middle of the drawing, as far as their lines need and clear of its other lines",
           "Graph drawing marks offers labels in descending flow count and draws each only where it covers no label already drawn and no vertex of at least its own flow count",
           "Graph drawing marks picks out a selected vertex's lines and the vertices at their other ends, and a selected line's two endpoints",
           "Graph drawing marks sizes a vertex and a line by the square root of its count's share of the result's greatest",

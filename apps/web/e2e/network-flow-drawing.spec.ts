@@ -18,7 +18,10 @@ import {
   type DrawnPoint,
   type DrawnVertex,
   drawingMiddle,
+  drawnChange,
+  drawnLinePixels,
   drawnMarks,
+  drawnPicture,
   drawnRaisedAt,
   graphDrawingRegion,
   pointAtDrawing,
@@ -101,6 +104,7 @@ async function openGraph(
   prefix: string,
   rows: readonly string[],
   displayName = "drawing-source",
+  source: { readonly header: string; readonly profileId?: string } = { header },
 ) {
   // One size for every drawing row, which gives the region a block size well
   // above the ordinary window's.
@@ -117,8 +121,9 @@ async function openGraph(
     file: {
       name: "drawing.csv",
       mimeType: "text/csv",
-      buffer: Buffer.from(`${[header, ...rows].join("\n")}\n`),
+      buffer: Buffer.from(`${[source.header, ...rows].join("\n")}\n`),
     },
+    ...(source.profileId ? { sourceProfileId: source.profileId } : {}),
   });
   // The drawing's code is a part of its own: nothing has asked for it yet.
   expect(assets).toEqual([]);
@@ -1012,6 +1017,438 @@ test("Network Analysis answers the pointer and a press in a crowded drawing with
   expect(await drawnRaisedAt(page, [leaf])).toEqual([false]);
   await page.keyboard.press("0");
   await expect.poll(async () => drawnRaisedAt(page, [leaf])).toEqual([true]);
+});
+
+/**
+ * Flows that name their client and server, in the columns of a Flow Search
+ * export. A flow that names neither is of unknown direction.
+ */
+const flowSearch = {
+  header:
+    "firstActiveTime,lastActiveTime,searchSubject.ipAddress,peer.ipAddress,searchSubject.portProtocol.port,peer.portProtocol.port,searchSubject.portProtocol.protocol,connection.transferBytes,connection.transferPackets,searchSubject.orientation,peer.orientation",
+  profileId: "cisco_sna_flow_search_csv_v2",
+};
+const searched = (
+  rows: number,
+  from: number,
+  to: number,
+  named: "client and server" | "neither" = "client and server",
+) =>
+  Array.from({ length: rows }, (_, minute) => {
+    const time = `2026-07-10T00:${String(minute).padStart(2, "0")}:00+0000`;
+    const roles = named === "neither" ? "," : "client,server";
+    return `${time},${time},10.0.0.${from},10.0.0.${to},50000,443,TCP,10,1,${roles}`;
+  });
+/**
+ * Three addresses in a chain that also reach themselves: the first in two kinds
+ * of direction, the second in one flow only. Every other line has the greatest
+ * width, 6 CSS px.
+ */
+const loopRows = 16;
+const looped = [
+  ...searched(loopRows, 1, 1),
+  ...searched(loopRows, 1, 1, "neither"),
+  ...searched(loopRows, 1, 2),
+  ...searched(loopRows, 2, 1),
+  ...searched(1, 2, 2),
+  ...searched(loopRows, 2, 3),
+  ...searched(loopRows, 3, 3),
+];
+
+/** A line as it is painted: its pixels, and the vertices it runs to. */
+type PaintedLine = {
+  readonly pixels: readonly DrawnPoint[];
+  readonly ends: readonly DrawnVertex[];
+};
+const pixelKey = ({ x, y }: DrawnPoint) => `${x} ${y}`;
+/** How far from a vertex an arrowhead's tip is too thin to be read, at most. */
+const tipReach = 8;
+/** From a pixel's middle to a circle's edge: less than zero inside it. */
+const beyondEdge = (pixel: DrawnPoint, vertex: DrawnVertex) =>
+  Math.hypot(pixel.x + 0.5 - vertex.x, pixel.y + 0.5 - vertex.y) -
+  vertex.diameter / 2;
+/**
+ * Whether a point lies within `by` of where the label of one of the addresses
+ * above is drawn. A label hides what lies under it.
+ */
+const byLabel = (
+  { x, y }: DrawnPoint,
+  vertices: readonly DrawnVertex[],
+  by: number,
+) =>
+  vertices.some((vertex) => {
+    if (vertex.label === null) return false;
+    const along = (x - vertex.x) * (vertex.label === "right" ? 1 : -1);
+    return along > 0 && along < 80 + by && Math.abs(y - vertex.y) < 10 + by;
+  });
+
+/** Waits until the drawing is still: until two pictures in a row are equal. */
+async function stillPicture(page: Page) {
+  let shown = "";
+  await expect
+    .poll(async () => {
+      const previous = shown;
+      shown = await drawnPicture(page);
+      return shown === previous;
+    })
+    .toBe(true);
+}
+
+/**
+ * The line that answers the pointer at a point, by what is then drawn raised.
+ * The drawing answers some frames after the pointer comes to rest, so ask only
+ * about a point that a line answers. `rest` is a picture taken with the
+ * pointer on no mark.
+ */
+async function lineRaisedAt(
+  page: Page,
+  rest: string,
+  vertices: readonly DrawnVertex[],
+  point: DrawnPoint,
+): Promise<PaintedLine> {
+  await restPointer(page);
+  await expect.poll(async () => (await drawnPicture(page)) === rest).toBe(true);
+  await pointAtDrawing(page, point);
+  let shown = rest;
+  await expect
+    .poll(
+      async () => {
+        const previous = shown;
+        shown = await drawnPicture(page);
+        return shown !== rest && shown === previous;
+      },
+      { message: `No line answers ${JSON.stringify(point)}` },
+    )
+    .toBe(true);
+  const { pixels } = await drawnChange(page, rest, shown);
+  const ends = vertices.filter((vertex) =>
+    pixels.some((pixel) => beyondEdge(pixel, vertex) < tipReach),
+  );
+  return { pixels, ends };
+}
+
+/**
+ * Every line of a drawing at rest. The pointer goes to a pixel that no line
+ * found so far covers, until there is none left.
+ */
+async function paintedLines(
+  page: Page,
+  rest: string,
+  vertices: readonly DrawnVertex[],
+): Promise<PaintedLine[]> {
+  const { pixels } = await drawnLinePixels(page, rest, "resting");
+  const lines: PaintedLine[] = [];
+  const covered = new Set<string>();
+  let open = pixels.filter((pixel) =>
+    vertices.every((vertex) => beyondEdge(pixel, vertex) > 2 * hitReach),
+  );
+  for (let step = 0; step < 60; step += 1) {
+    const asked = open[Math.floor(open.length / 2)];
+    if (!asked) return lines;
+    const found = await lineRaisedAt(page, rest, vertices, asked);
+    // Where two lines run close, the pointer can raise one found before.
+    if (
+      found.pixels.filter((pixel) => covered.has(pixelKey(pixel))).length <
+      found.pixels.length / 2
+    ) {
+      lines.push(found);
+      for (const { x, y } of found.pixels)
+        for (const dx of [-1, 0, 1])
+          for (const dy of [-1, 0, 1])
+            covered.add(pixelKey({ x: x + dx, y: y + dy }));
+    }
+    open = open.filter(
+      (pixel) => !near(pixel, asked, 3) && !covered.has(pixelKey(pixel)),
+    );
+  }
+  throw new Error("The drawing's lines were not all found");
+}
+
+/**
+ * How many pixels a loop and its vertex enclose without covering them. An
+ * arrowhead's tip is too thin to read, so the vertex counts as reaching over
+ * the ground where a tip ends, and a label counts as covering what it hides.
+ */
+function enclosedBy(
+  { pixels, ends: [vertex] }: PaintedLine,
+  vertices: readonly DrawnVertex[],
+): number {
+  if (!vertex) return 0;
+  const painted = new Set(pixels.map(pixelKey));
+  const extent = (axis: "x" | "y") => {
+    const values = pixels.map((pixel) => pixel[axis]);
+    const reach = vertex.diameter / 2 + tipReach;
+    return [
+      Math.floor(Math.min(...values, vertex[axis] - reach)) - 1,
+      Math.ceil(Math.max(...values, vertex[axis] + reach)) + 1,
+    ] as const;
+  };
+  const [left, right] = extent("x");
+  const [top, bottom] = extent("y");
+  const isOpen = (pixel: DrawnPoint) =>
+    !painted.has(pixelKey(pixel)) &&
+    beyondEdge(pixel, vertex) > tipReach &&
+    !byLabel(pixel, vertices, 0);
+  let free = 0;
+  // What can be reached from the border is not enclosed.
+  const reached = new Set<string>();
+  const next: DrawnPoint[] = [];
+  const reach = (pixel: DrawnPoint) => {
+    if (reached.has(pixelKey(pixel)) || !isOpen(pixel)) return;
+    reached.add(pixelKey(pixel));
+    next.push(pixel);
+  };
+  for (let x = left; x <= right; x += 1)
+    for (let y = top; y <= bottom; y += 1) {
+      if (isOpen({ x, y })) free += 1;
+      if (x === left || x === right || y === top || y === bottom)
+        reach({ x, y });
+    }
+  for (let from = next.pop(); from; from = next.pop()) {
+    if (from.x > left) reach({ x: from.x - 1, y: from.y });
+    if (from.x < right) reach({ x: from.x + 1, y: from.y });
+    if (from.y > top) reach({ x: from.x, y: from.y - 1 });
+    if (from.y < bottom) reach({ x: from.x, y: from.y + 1 });
+  }
+  return free - reached.size;
+}
+
+/** The pixel of a line that lies farthest from a vertex: a loop's far point. */
+function farthestFrom(line: PaintedLine, vertex: DrawnPoint): DrawnPoint {
+  const [first, ...others] = line.pixels;
+  if (!first) throw new Error("No line is painted");
+  const from = (pixel: DrawnPoint) =>
+    Math.hypot(pixel.x - vertex.x, pixel.y - vertex.y);
+  return others.reduce((far, at) => (from(at) > from(far) ? at : far), first);
+}
+
+/** An arrowhead: its middle, and points to both sides of its whole length. */
+type PaintedArrowhead = {
+  readonly line: PaintedLine;
+  readonly middle: DrawnPoint;
+  readonly beside: readonly {
+    readonly point: DrawnPoint;
+    /** The point's distance to the line as it is painted. */
+    readonly by: number;
+    /** Its side of the head, and the third of the head's length it lies at. */
+    readonly place: string;
+  }[];
+};
+/** The arrowhead of a line of the greatest width, or null for another line. */
+function arrowheadOf(line: PaintedLine): PaintedArrowhead | null {
+  const painted = new Set(line.pixels.map(pixelKey));
+  // Only such an arrowhead is wide enough to hold a circle 9 CSS px across.
+  const body = line.pixels.filter((pixel) =>
+    pixelsAround(pixel, 0, 4.5).every((at) => painted.has(pixelKey(at))),
+  );
+  const mean = (values: number[]) =>
+    values.reduce((sum, value) => sum + value, 0) / values.length;
+  const middle = {
+    x: mean(body.map(({ x }) => x)),
+    y: mean(body.map(({ y }) => y)),
+  };
+  const tipVertex = [...line.ends].sort(
+    (a, b) => beyondEdge(middle, a) - beyondEdge(middle, b),
+  )[0];
+  if (body.length === 0 || !tipVertex) return null;
+  const length = Math.hypot(tipVertex.x - middle.x, tipVertex.y - middle.y);
+  const axis = {
+    x: (tipVertex.x - middle.x) / length,
+    y: (tipVertex.y - middle.y) / length,
+  };
+  const beside = pixelsAround(middle, 0, 30).flatMap((point) => {
+    let least = Number.POSITIVE_INFINITY;
+    let nearest: DrawnPoint | null = null;
+    for (const pixel of line.pixels) {
+      const far = Math.hypot(pixel.x - point.x, pixel.y - point.y);
+      if (far < least) [least, nearest] = [far, pixel];
+    }
+    if (!nearest) return [];
+    const along =
+      (nearest.x - middle.x) * axis.x + (nearest.y - middle.y) * axis.y;
+    const off = { x: point.x - nearest.x, y: point.y - nearest.y };
+    // Beside the head, neither behind its base nor past its tip, whose last
+    // pixels are too thin to read.
+    const forward = (off.x * axis.x + off.y * axis.y) / least;
+    if (forward < 0 || forward > 0.7 || along > 12) return [];
+    const third = along < -3 ? "base" : along < 6 ? "middle" : "tip";
+    const side = off.x * axis.y - off.y * axis.x > 0 ? "left" : "right";
+    // A painted pixel's middle lies half a pixel inside the line's edge.
+    return [{ point, by: least - 0.5, place: `${side} ${third}` }];
+  });
+  return { line, middle, beside };
+}
+
+test("Network Analysis draws a line from an address to itself as a whole loop inside the view, apart from the other loops of its address, and answers 4 pixels about every arrowhead", async ({
+  page,
+}) => {
+  await openGraph(page, "GNDRAWLOOP", looped, "loop-source", flowSearch);
+  const region = graphDrawingRegion(page);
+  await expect(region).toBeVisible();
+  await restPointer(page);
+  const marks = await settledMarks(page, 3);
+  const { vertices, width, height } = marks;
+  const rest = await drawnPicture(page);
+  const lines = await paintedLines(page, rest, vertices);
+  expect(lines).toHaveLength(7);
+
+  // A loop runs to one vertex, and every other line of the chain to two.
+  const loops = lines.filter(({ ends }) => ends.length === 1);
+  expect(loops).toHaveLength(4);
+  expect(lines.filter(({ ends }) => ends.length === 2)).toHaveLength(3);
+  for (const loop of loops) {
+    // It is closed at its vertex about bare ground, and lies inside the view.
+    expect(enclosedBy(loop, vertices)).toBeGreaterThan(100);
+    expect(
+      loop.pixels.filter(
+        ({ x, y }) => x < 3 || y < 3 || x > width - 4 || y > height - 4,
+      ),
+    ).toEqual([]);
+  }
+  const loopsAt = vertices.map((vertex) =>
+    loops.filter(({ ends }) => ends[0] === vertex),
+  );
+  expect(loopsAt.map((own) => own.length).sort()).toEqual([1, 1, 2]);
+  // Two loops at one vertex part beside it and do not meet again.
+  const [one, other] = loopsAt.find((own) => own.length === 2) ?? [];
+  const shared = one?.ends[0];
+  if (!one || !other || !shared) throw new Error("No vertex has two loops");
+  const under = new Set(other.pixels.map(pixelKey));
+  expect(
+    one.pixels.filter(
+      (pixel) => under.has(pixelKey(pixel)) && beyondEdge(pixel, shared) > 40,
+    ),
+  ).toEqual([]);
+
+  // Beside an arrowhead a line answers within its hit area and not beyond it,
+  // wherever no other mark is near. A picture gives a line's edge to half a
+  // pixel, and the library reads the pointer up to a pixel beside where it is,
+  // so the points asked about clear the bound by as much.
+  const heads = lines.flatMap((line) => arrowheadOf(line) ?? []);
+  const asked = heads.flatMap(({ line, middle, beside }) => {
+    const kind = line.ends.length === 1 ? "loop" : "line";
+    const others = lines.flatMap((each) => (each === line ? [] : each.pixels));
+    const clear = beside.filter(
+      ({ point }) =>
+        vertices.every((vertex) => beyondEdge(point, vertex) > 7) &&
+        !byLabel(point, vertices, 8) &&
+        others.every((pixel) => !near(pixel, point, 8)),
+    );
+    return [...new Set(clear.map(({ place }) => place))].flatMap((place) => {
+      const between = (least: number, most: number) =>
+        clear.find(
+          (each) => each.place === place && each.by >= least && each.by <= most,
+        )?.point;
+      const inside = between(hitReach - 3, hitReach - 2);
+      const outside = between(hitReach + 1, hitReach + 2);
+      return inside && outside
+        ? [{ said: `${kind}, ${place}`, middle, inside, outside }]
+        : [];
+    });
+  });
+  // The layout differs from run to run, and with it what lies clear.
+  const places = (kind: string) =>
+    asked.filter(({ said }) => said.startsWith(kind)).length;
+  expect(places("loop")).toBeGreaterThanOrEqual(3);
+  expect(places("line")).toBeGreaterThanOrEqual(1);
+  for (const { said, middle, inside } of asked) {
+    await restPointer(page);
+    await expect
+      .poll(async () => drawnRaisedAt(page, [middle]), { message: said })
+      .toEqual([false]);
+    await pointAtDrawing(page, inside);
+    await expect
+      .poll(async () => drawnRaisedAt(page, [middle]), {
+        message: `${said} ${JSON.stringify(inside)}`,
+      })
+      .toEqual([true]);
+  }
+  for (const { said, outside } of asked)
+    expect(
+      await pressAndName(page, outside),
+      `${said} ${JSON.stringify(outside)}`,
+    ).not.toContain("Selected");
+
+  // A loop is selected at its far point.
+  const [thin, wide] = loopsAt
+    .flatMap((own) => (own.length === 1 ? own : []))
+    .sort((a, b) => a.pixels.length - b.pixels.length);
+  if (!thin || !wide) throw new Error("Two addresses have one loop each");
+  const drawer = page.getByTestId(networkAnalysisTestId("contributor-drawer"));
+  const select = async (loop: PaintedLine, address: string) => {
+    const [vertex] = loop.ends;
+    if (!vertex) throw new Error("The loop has no vertex");
+    const far = farthestFrom(loop, vertex);
+    await pressDrawing(page, far);
+    await expect
+      .poll(async () => description(page))
+      .toContain(`Selected: edge ${address} → ${address}`);
+    await expect(drawer).toBeVisible();
+    await restPointer(page);
+    await stillPicture(page);
+    const shown = await drawnMarks(page);
+    // Every vertex but the loop's own is muted.
+    const [at] = shown.vertices.filter(({ paint }) => paint === "resting");
+    if (!at) throw new Error("The loop's vertex is not drawn");
+    return {
+      at,
+      vertices: shown.vertices,
+      height: shown.height,
+      off: { x: far.x - vertex.x, y: far.y - vertex.y },
+    };
+  };
+
+  // A selected line is wider and its arrowhead with it, which takes the most
+  // of a thin line: the loop still has room for it and is as whole as it was.
+  // This one lies clear of the shadow that the drawer casts on the drawing.
+  const middle = await select(thin, "10.0.0.2");
+  const raised = await drawnLinePixels(
+    page,
+    await drawnPicture(page),
+    "raised",
+  );
+  // The labels' text has the color of a selected line.
+  const reach = Math.hypot(middle.off.x, middle.off.y) + 4;
+  expect(
+    enclosedBy(
+      {
+        pixels: raised.pixels.filter((pixel) => near(pixel, middle.at, reach)),
+        ends: [middle.at],
+      },
+      middle.vertices,
+    ),
+  ).toBeGreaterThan(100);
+  await page.getByTestId(networkAnalysisTestId("contributor-close")).click();
+  await expect(drawer).toHaveCount(0);
+  await restPointer(page);
+  await expect
+    .poll(async () => sameMarks(await drawnMarks(page), marks))
+    .toBe(true);
+
+  // A selected loop is in view for as long as its far point is, whether its
+  // vertex still is or not. The view is dragged at the region's left edge,
+  // where no mark lies. The last step is one pixel, so that the view stops
+  // where the pointer does.
+  const { at, height: tall, off } = await select(wide, "10.0.0.3");
+  const outsideView = drawer.getByText("Selected object is outside the view.");
+  const drag = async (by: number) => {
+    const from = by > 0 ? 20 : tall - 20;
+    await pointAtDrawing(page, { x: 6, y: from });
+    await page.mouse.down();
+    await pointAtDrawing(page, { x: 6, y: from + by / 2 });
+    await pointAtDrawing(page, { x: 6, y: from + by - Math.sign(by) });
+    await pointAtDrawing(page, { x: 6, y: from + by });
+    await page.mouse.up();
+    await restPointer(page);
+    await stillPicture(page);
+  };
+  await expect(outsideView).toHaveCount(0);
+  const half = Math.abs(off.y) / 2;
+  expect(half).toBeGreaterThan(20);
+  await drag(off.y < 0 ? tall - at.y + half : -at.y - half);
+  await expect(outsideView).toHaveCount(0);
+  await drag(-Math.sign(off.y) * (half + 20));
+  await expect(outsideView).toBeVisible();
 });
 
 /**

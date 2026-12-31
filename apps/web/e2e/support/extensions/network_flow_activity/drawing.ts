@@ -773,6 +773,108 @@ export async function drawnRaisedAt(
   );
 }
 
+/** A picture of the drawing, to be read or compared with a later one. */
+export async function drawnPicture(page: Page): Promise<string> {
+  return (await captureDrawing(page)).toString("base64");
+}
+
+/** Some whole CSS px of a capture, each named by its upper left corner. */
+export type DrawnPixels = {
+  readonly width: number;
+  readonly height: number;
+  readonly pixels: readonly DrawnPoint[];
+};
+
+/**
+ * What two pictures of one drawing differ in: the pixels whose color changed
+ * by at least half of the greatest change. Where a mark at rest came to be
+ * drawn raised and nothing else changed, those are the pixels the mark
+ * covers by half or more, whatever its shape and wherever other marks lie
+ * under it. A label over the mark is left out.
+ */
+export async function drawnChange(
+  page: Page,
+  before: string,
+  after: string,
+): Promise<DrawnPixels> {
+  return await readPixels(page, [before, after], null);
+}
+
+/**
+ * The pixels of a picture that lines cover whole: lines at rest, or the ones
+ * drawn raised because they are selected or pointed at.
+ */
+export async function drawnLinePixels(
+  page: Page,
+  picture: string,
+  state: "resting" | "raised",
+): Promise<DrawnPixels> {
+  return await readPixels(
+    page,
+    [picture],
+    state === "raised"
+      ? cartularyDesignTokenVars["--ct-colors-ink"]
+      : cartularyDesignTokenVars["--ct-colors-ink-subtle"],
+  );
+}
+
+async function readPixels(
+  page: Page,
+  pictures: readonly string[],
+  color: string | null,
+): Promise<DrawnPixels> {
+  const frame = await captureFrame(page);
+  return await page.evaluate(
+    async ({ pictures, color, width, height }) => {
+      const read = await Promise.all(
+        pictures.map(async (encoded) => {
+          const picture = new Image();
+          picture.src = `data:image/png;base64,${encoded}`;
+          await picture.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("No 2D context to read the capture");
+          context.imageSmoothingEnabled = false;
+          context.drawImage(picture, 0, 0, width, height);
+          return context.getImageData(0, 0, width, height).data;
+        }),
+      );
+      const [first, second] = read;
+      if (!first) throw new Error("No picture to read");
+      const asked = color
+        ? [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16))
+        : null;
+      const far = new Float32Array(width * height);
+      let greatest = 0;
+      for (let at = 0; at < far.length; at += 1) {
+        const channel = (index: number) =>
+          Math.abs(
+            (first[4 * at + index] ?? 0) -
+              (asked?.[index] ?? second?.[4 * at + index] ?? 0),
+          );
+        far[at] = Math.max(channel(0), channel(1), channel(2));
+        greatest = Math.max(greatest, far[at] ?? 0);
+      }
+      const pixels: { x: number; y: number }[] = [];
+      for (let at = 0; at < far.length; at += 1) {
+        const by = far[at] ?? 0;
+        // Two captures of one picture are equal to the last bit.
+        if (asked ? by <= 4 : greatest > 8 && by >= greatest / 2)
+          pixels.push({ x: at % width, y: Math.floor(at / width) });
+      }
+      return { width, height, pixels };
+    },
+    {
+      pictures: [...pictures],
+      color,
+      width: frame.width,
+      height: frame.height,
+    },
+  );
+}
+
 /**
  * The point of a capture that zooming with the keys keeps in place: the
  * middle of the region.

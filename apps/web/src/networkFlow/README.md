@@ -65,6 +65,7 @@ shown.
 | [graphDrawing/graphDrawingLayout.ts](graphDrawing/graphDrawingLayout.ts) | Starts the layout worker for one arrangement and ends it on completion, failure or stop. |
 | [graphDrawing/graphDrawingLayout.worker.ts](graphDrawing/graphDrawingLayout.worker.ts) | Module worker that runs the layout steps off the page's thread. |
 | [graphDrawing/graphDrawingLayoutSteps.ts](graphDrawing/graphDrawingLayoutSteps.ts) | The layout's settings by size and its fixed run of iterations over matrices it builds itself. |
+| [graphDrawing/graphDrawingLineShapes.ts](graphDrawing/graphDrawingLineShapes.ts) | The two line shapes the library does not draw as Design has them: an arrowhead with its own hit area, and a loop with its reach and its place at its vertex. |
 | [graphDrawing/graphDrawingMarks.node.test.ts](graphDrawing/graphDrawingMarks.node.test.ts) | Tests sizes by count, the row of sizes for a large drawing, selection emphasis, label choice, and that the library is given token colors alone for every state of a mark. |
 | [graphDrawing/graphDrawingModel.node.test.ts](graphDrawing/graphDrawingModel.node.test.ts) | Tests the grouping of edges into lines, a line's row count, line labels, and the drawing's bound. |
 | [graphDrawing/graphDrawingModel.ts](graphDrawing/graphDrawingModel.ts) | Pure drawing model of one object set: its vertices, its lines with the edges and the row count each stands for, and the bound. |

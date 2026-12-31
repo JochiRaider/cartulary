@@ -253,6 +253,7 @@
         "apps/web/src/networkFlow/graphDrawing/graphDrawingLayout.ts",
         "apps/web/src/networkFlow/graphDrawing/graphDrawingLayout.worker.ts",
         "apps/web/src/networkFlow/graphDrawing/graphDrawingLayoutSteps.ts",
+        "apps/web/src/networkFlow/graphDrawing/graphDrawingLineShapes.ts",
         "apps/web/src/networkFlow/graphDrawing/graphDrawingMarks.node.test.ts",
         "apps/web/src/networkFlow/graphDrawing/graphDrawingModel.node.test.ts",
         "apps/web/src/networkFlow/graphDrawing/graphDrawingModel.ts",

@@ -120,7 +120,8 @@ to WS-24 and a closing WS-V3. WS-17, its baseline and probes, ran the same
 day (section 8.23): every cause is confirmed, Q-20 has its figures, and one
 more gap was found, G-27. WS-18 followed: the maintainer answered Q-20 to
 Q-22 and adopted GD-9 to GD-12, as Network Flow 11.6.0 and Design 0.30.0
-(sections 7.9 to 7.12). Nothing of the plan is built.
+(sections 7.9 to 7.12). WS-24 is built and landed (section 8.24): it
+repairs G-21 and G-27, and found G-28.
 
 Open:
 
@@ -129,9 +130,13 @@ Open:
   view as well as the Graph view.
 - The readings and choices of the merge of rows that Q-19 decided
   (section 8.18), which the maintainer may overturn.
-- G-20 to G-27, each found and not built, with a plan in section 8.22. Its
-  decisions are made and its text is adopted, so WS-19 to WS-24 wait only
-  for the maintainer's word to start.
+- G-20 and G-22 to G-26, each found and not built, with a plan in section
+  8.22. Its decisions are made and its text is adopted, so WS-19 to WS-23
+  wait only for the maintainer's word to start.
+- G-28, found by WS-24 and in no plan: a line's hit area can lie 1 px
+  beside its picture.
+- WS-24's choices of where a loop lies (section 8.24), which the
+  maintainer may overturn.
 - WS-9's three readings of GD-7, which the maintainer may overturn
   (section 8.14).
 - WS-10's five readings of GD-8, which the maintainer may overturn
@@ -884,7 +889,8 @@ WS-19, under GD-9.**
   edges before vertices, or a partial sum, fails.
 
 **G-21. A line's arrowhead answers too far out (found by WS-8, section
-8.13; cause found 2026-12-31). Not built. Planned as WS-24.**
+8.13; cause found 2026-12-31). Closed: built by WS-24 and landed (section
+8.24).**
 
 - Remediation: give the library an arrowhead of the drawing's own. The
   library takes a head as a value with its shape's distance function, so
@@ -1070,8 +1076,9 @@ planning G-23, by reading). Not built. Planned as WS-22, under GD-11.**
   a mutation that drops the handler fails.
 
 **G-27. A line from a vertex to itself is not drawn when it has an
-arrowhead (found by WS-17, section 8.23). Not built. Planned as part of
-WS-24.**
+arrowhead (found by WS-17, section 8.23). Closed: built by WS-24 and
+landed (section 8.24), with a path of the drawing's own in place of the
+remediation below.**
 
 - Remediation: the drawing gives each such line its own reach, from the
   line's width and the vertex's size, so that the arrowhead has room. The
@@ -1102,6 +1109,24 @@ WS-24.**
   both rows of Design's table of sizes; two loops at one vertex do not
   cover each other; a loop at the edge of a fitted drawing lies inside the
   region; and the library's own reach fails the first of these.
+
+**G-28. A line's hit area can lie 1 px beside its picture (found by WS-24,
+section 8.24). Not built, and in no plan.**
+
+- Finding: the browser paints the drawing on whole pixels of the screen,
+  and the region may begin between two. The library measures the pointer
+  from the region's edge and then drops the fraction, so it can look up the
+  pixel beside the one under the pointer. On the scratch page a line's hit
+  area then reached about 2.5 CSS px on one side and 4.5 on the other,
+  where Design §13.1 says 4. The drawing corrects this for vertices, which
+  it finds itself (WS-8), and not for lines, which the library finds.
+- Not known: how often the region of the real page begins so. It depends on
+  the window's width and the heights of the rows above.
+- Remediation, not worked out: have the region begin on a whole pixel, or
+  correct the pointer before the library takes it. The first needs no
+  knowledge of the library.
+- Risk if left: small. A press misses or finds a line by at most 1 px more
+  than it should, on one side.
 
 ## 6. Decisions for the maintainer
 
@@ -2717,7 +2742,7 @@ free number:
 | WS-21 Words and commands of a refusal | G-24 | GD-10 | PLANNED (section 8.22) |
 | WS-22 One popover part | G-23, G-26 | GD-11, WS-21 | PLANNED (section 8.22) |
 | WS-23 The active tab in view | G-22 | GD-12, WS-21 | PLANNED (section 8.22) |
-| WS-24 The arrowhead's hit area and the loop's reach | G-21, G-27 | Q-21 for G-21; nothing for G-27 | PLANNED (section 8.22) |
+| WS-24 The arrowhead's hit area and the loop's reach | G-21, G-27 | Q-21 for G-21; nothing for G-27 | DONE: built and landed 2026-12-31 (section 8.24) |
 | WS-V3 Closing validation and handoff | G-20 to G-27 | Every one of WS-17 to WS-24 that is built | PLANNED (section 8.22) |
 
 WS-1 is one step and not several, for two reasons. A package with no
@@ -6697,7 +6722,7 @@ maintainer's word.
 | G-24 Words of a failure | GD-10, Design minor | Browser: one module of words, commands by action | Every code has words; the first and a later refusal | The design projection gains a family |
 | G-25 Server's error text | None of its own; GD-9's version class | Server: one table of sentences | Every code's text is not the code | 10 fixtures frozen again, 3 of them G-20's |
 | G-26 Escape | GD-11 | With G-23 | Escape and focus on four lists | None |
-| G-27 The loop with an arrowhead | None; Design has the rule | Browser: a reach for each loop | Loops at both ends of width and size | None |
+| G-27 The loop with an arrowhead | None; Design has the rule | Browser: a loop path of the drawing's own | Loops at both ends of width and size | None |
 
 **Order.**
 
@@ -6923,9 +6948,9 @@ workstream. No module boundary moves: the words, the popover and the head
 stay in Network Flow's folders. No generated file is edited by hand, and
 no workstream's name reaches the product.
 
-**To take it up.** WS-17 and WS-18 are done, and nothing in WS-19 to WS-24
-waits on a decision. WS-19, WS-21 and WS-24 can start at any time and
-share no file. WS-24's loop is the smallest.
+**To take it up.** WS-17, WS-18 and WS-24 are done. Nothing in
+WS-19 to WS-23 waits on a decision. WS-19 and WS-21 can start at any time
+and share no file.
 
 ### 8.23 WS-17 results
 
@@ -7028,6 +7053,118 @@ checks, which end in a failure by design; one more run ended before any
 test, on a scratch file that did not parse. Two scratch Go tests by an
 overlay. The scratch page's Playwright cases. Not run: `make check` and
 every other row, since no product file changed.
+
+### 8.24 WS-24 results
+
+Started 2026-12-31 on the maintainer's "Do step 2, then stop: WS-24: draw a
+line from an address to itself whole, and our own arrowhead". **Status:
+DONE on 2026-12-31.** Built in the worktree `nf-graph-ws1` on `038b265b2`,
+replayed onto `79cee451b`, and landed in the commit that adds this section,
+on the maintainer's "Do step 1, then stop: Land WS-24 on main: one commit,
+replayed onto main's tip and rechecked".
+
+**The plan's remedy for the loop was replaced.** G-27 proposed a reach for
+the library's own loop, a multiple of the vertex's size chosen for each
+line. That multiple is of the size the vertex is *drawn* at, which a
+selection elsewhere shrinks to its least, so the loop of a muted vertex
+would shrink with it and be lost again. The drawing now has a loop path of
+its own, which reaches a length in CSS px that no state changes.
+
+**What changed.**
+
+- `graphDrawingLineShapes.ts`, new: the arrowhead, the loop's path, and
+  where the loops of one vertex lie. It is the one file that names the
+  library's shader.
+- `GraphDrawingSurface.tsx` hands both shapes to the library and places the
+  loops. A selected loop counts as in view while the segment from its
+  vertex to its far point is, where only its vertex counted before.
+- `graphDrawingStyles.ts` gives a line its loop.
+
+**The arrowhead (G-21).** The library's shape with one change, in the
+lookup picture alone: the distance to the head's side is taken from the
+pointer's distance to the line's axis. On four layouts of ten lines the
+painted picture is the same in all 3,042,624 channels. With the library's
+head all 40 lines answered more than 5.2 px out, by up to 8.0. With the
+drawing's own, 5 did, by one or two pixels each, all of them 1 px from a
+vertex, which answers first in the product.
+
+**The loop (G-27).** Design §13.1 says only that such a line "is a loop at
+that vertex". The rest is this build's choice:
+
+- It reaches 11 widths of its line beyond the vertex's edge, for the width
+  it has when selected, so selecting it does not move it. The library
+  straightens a line where its head takes too much of it, by hand
+  arithmetic from 10.5 widths down for the widest opening used. In the
+  layouts tried, loops were still whole at 8 widths and lost at 6, so 11
+  has a margin.
+- It stands above or below its vertex, whichever is towards the drawing's
+  middle, so it stays inside the fitted view. From there it turns towards
+  the middle's side, by 50 degrees at most, to where it lies farthest from
+  the vertex's other lines, and stops short of the vertex's label. The
+  first build had no such turn. Its loops often lay on the vertex's other
+  lines, which mostly run towards the middle too.
+- Loops that share a vertex are narrower and lie 50 degrees apart. There
+  can be three, one for each kind of direction. Two have room to turn by 10
+  degrees and three have none, so these can still lie over another line. A
+  third can also reach the label.
+
+**Proof.** New browser row `graph_drawing_loops`. It imports three
+addresses that also talk to themselves, one of them in two kinds of
+direction. It finds every line by what the pointer raises, and holds that
+there are seven, that each loop closes about bare ground inside the view,
+and that the two at one address do not meet again beyond it. Beside every
+arrowhead that lies clear it asks for an answer at 1 to 2 px and for none
+at 5 to 6 px, on both sides and at three places. It then selects the
+thinnest loop, whose arrowhead grows the most, and holds that it is still
+whole. Last it selects a thick one and drags the view until the loop's
+vertex has left it, where the loop still counts as in view, and then until
+the loop has left it too. New unit checks hold where loops lie, and that no
+state changes a loop's reach.
+
+The row's bounds are not quite those of G-21, which names 3 px and 5 px.
+The answer at 3 px fails on one side of some lines, by G-28.
+
+The straight, the curved and the looped line of G-21 are all in the row's
+data, and which heads lie clear differs by layout: at least three places
+beside a loop's head and one beside another's are required.
+
+Faults planted, each caught. By the browser row, on the scratch page with
+the product's own component, in every layout tried: the library's head, the
+library's loop, a reach of 6 widths, a reach without the selected width, a
+loop on the side away from the middle, loops at one vertex 8 degrees apart,
+and a view test that looks at the vertex alone. By the unit checks: no turn,
+a turn as far as the label, and a reach in the wrong size.
+
+The row's own faults, repaired while it was built. Twice it failed on a
+drawing that was right: the open drawer casts its shadow over the last 50 px
+or so of the drawing, so no color is read there now, and on a screen of
+twice the pixels an arrow's tip can be read only to 2.25 px from its vertex.
+And its count of enclosed ground could begin under a label, which let one
+planted fault through in some layouts.
+
+**Checks**, on the built tree before the replay: `make lint` for `types`,
+`frontend` and `frontend-boundary`; `make source-check` for `generated`,
+`catalog` and `schema`; `make frontend-fallow-static`; the affected set of
+`check`, 202 rows; and 53 rows by name, all but one of them Network Flow's,
+with both Network Analysis visual rows and the 18 rows of the drawing among
+them. The new row passed ten repeats of ten, and six of six at two device
+pixels to a CSS pixel, where the 13 other rows of the drawing's set for
+that screen pass too. All pass. Of the ten Network Analysis goldens nine
+are the same to the pixel, and `saved-graph-result` differs by the two
+pixels that section 8.21 records, so none is retaken. The rows outside the
+drawing ran before the last repairs of the new row, which touch nothing
+else.
+
+**After the replay.** The main line had changed how the browser rows set the
+window's size, which merged without a conflict. The static checks, the
+affected set of `check` and the same 53 rows ran again on the replayed tree
+and pass. The repeats, the runs at two device pixels, the planted faults and
+the comparison of goldens by pixel were not repeated.
+
+**Not run.** `make check` as a whole, the whole visual suite, the measurement
+rows, which would show what a loop's three values for every line cost a
+drawing at the caps, and the rows that only `ci` runs for other owners.
+WS-V3 has them.
 
 ## 9. Risks
 
@@ -7643,3 +7780,9 @@ every other row, since no product file changed.
   `make lint-markdown` in the worktree, and a script that undoes the
   adoption and finds the earlier text. Next: WS-24's loop, WS-19 or WS-21,
   on the maintainer's word.
+- **2026-12-31. WS-24 built and landed (section 8.24).** On the maintainer's "Do step
+  2, then stop". A line from an address to itself is drawn whole, by a path
+  of the drawing's own, and an arrowhead answers 4 px about its drawn edge
+  (G-27, G-21). Found on the way: a line's hit area can lie 1 px beside its
+  picture (G-28). Check: section 8.24. Next: WS-19 or WS-21, on
+  the maintainer's word.

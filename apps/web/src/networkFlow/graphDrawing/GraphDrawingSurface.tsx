@@ -13,12 +13,10 @@ import {
 } from "react";
 import Sigma from "sigma";
 import {
-  extremityArrow,
   layerFill,
   layerPlain,
   pathCurved,
   pathLine,
-  pathLoop,
   sdfCircle,
 } from "sigma/rendering";
 import type { CameraState } from "sigma/types";
@@ -41,7 +39,17 @@ import {
   graphDrawingLabelTextSize,
 } from "./graphDrawingLabels";
 import { arrangeGraphDrawing } from "./graphDrawingLayout";
-import { type GraphDrawingModel, graphDrawingCount } from "./graphDrawingModel";
+import {
+  type GraphDrawingLoop,
+  graphDrawingArrowhead,
+  graphDrawingLoopPath,
+  graphDrawingLoops,
+} from "./graphDrawingLineShapes";
+import {
+  type GraphDrawingLine,
+  type GraphDrawingModel,
+  graphDrawingCount,
+} from "./graphDrawingModel";
 import {
   graphDrawingCanvasOffset,
   graphDrawingHitReach,
@@ -61,6 +69,7 @@ import {
   graphDrawingLabelFont,
   graphDrawingLayers,
   graphDrawingLineState,
+  graphDrawingSelectedLineExtra,
   graphDrawingSizes,
   graphDrawingStyles,
   graphDrawingVertexShown,
@@ -179,10 +188,8 @@ function createDrawing(
         label: { margin: graphDrawingLabelMargin },
       },
       edges: {
-        paths: [pathLine(), pathCurved(), pathLoop()],
-        // An arrowhead is five times as long and four times as wide as its
-        // line, the library's own proportions.
-        extremities: [extremityArrow()],
+        paths: [pathLine(), pathCurved(), graphDrawingLoopPath()],
+        extremities: [graphDrawingArrowhead()],
         layers: [layerPlain()],
         defaultHead: "none",
         defaultTail: "none",
@@ -267,11 +274,14 @@ function drawnGraph(
       label: vertex.label,
     });
   }
-  for (const line of model.lines) {
+  for (const line of model.lines)
     if (!graph.hasNode(line.first) || !graph.hasNode(line.second)) return null;
+  const loops = drawnLoops(model.lines, graph, positions, scale);
+  for (const line of model.lines) {
     const mark = {
       width: graphDrawingWidth(scale, line.rowCount),
       directed: line.directed,
+      loop: loops.get(line.key) ?? null,
     };
     if (line.directed)
       graph.addDirectedEdgeWithKey(line.key, line.first, line.second, mark);
@@ -279,6 +289,59 @@ function drawnGraph(
       graph.addUndirectedEdgeWithKey(line.key, line.first, line.second, mark);
   }
   return graph;
+}
+
+/**
+ * Where each loop of the drawing lies, by its line's key. A loop is placed for
+ * the greatest width it is drawn at, so that selecting it does not move it.
+ */
+function drawnLoops(
+  lines: GraphDrawingModel["lines"],
+  graph: DrawnGraph,
+  positions: GraphDrawingPositions,
+  scale: GraphDrawingScale,
+): ReadonlyMap<string, GraphDrawingLoop> {
+  const atVertex = new Map<
+    string,
+    { readonly own: GraphDrawingLine[]; readonly others: number[] }
+  >();
+  for (const line of lines) {
+    if (line.first !== line.second) continue;
+    const held = atVertex.get(line.first);
+    if (held) held.own.push(line);
+    else atVertex.set(line.first, { own: [line], others: [] });
+  }
+  for (const { first, second } of lines) {
+    if (first === second) continue;
+    for (const [near, far] of [
+      [first, second],
+      [second, first],
+    ] as const) {
+      const from = positions.get(near);
+      const to = positions.get(far);
+      if (from && to)
+        atVertex
+          .get(near)
+          ?.others.push(Math.atan2(to.y - from.y, to.x - from.x));
+    }
+  }
+  const { x, y } = positionsBox(positions);
+  const middle = { x: (x[0] + x[1]) / 2, y: (y[0] + y[1]) / 2 };
+  const loops = new Map<string, GraphDrawingLoop>();
+  for (const [vertex, { own, others }] of atVertex)
+    graphDrawingLoops(
+      graph.getNodeAttributes(vertex),
+      middle,
+      own.map(
+        ({ rowCount }) =>
+          graphDrawingWidth(scale, rowCount) + graphDrawingSelectedLineExtra,
+      ),
+      others,
+    ).forEach((loop, index) => {
+      const line = own[index];
+      if (line) loops.set(line.key, loop);
+    });
+  return loops;
 }
 
 /** The size and layer a vertex is drawn at, by what the drawing now shows. */
@@ -472,17 +535,23 @@ function GraphDrawingCanvas({
       const { x, y } = graph.getNodeAttributes(key);
       return sigma.graphToViewport({ x, y });
     };
+    /** A line's other end from its first; a loop's is its far point. */
+    const farEnd = (key: string) => {
+      const { loop } = graph.getEdgeAttributes(key);
+      const end = at(graph.target(key));
+      return loop === null
+        ? end
+        : {
+            x: end.x + loop.reach * Math.cos(loop.angle),
+            y: end.y - loop.reach * Math.sin(loop.angle),
+          };
+    };
     const { width, height } = sigma.getDimensions();
     const inView =
       vertex !== null && graph.hasNode(vertex)
         ? segmentInBox(at(vertex), at(vertex), width, height)
         : line !== null && graph.hasEdge(line)
-          ? segmentInBox(
-              at(graph.source(line)),
-              at(graph.target(line)),
-              width,
-              height,
-            )
+          ? segmentInBox(at(graph.source(line)), farEnd(line), width, height)
           : true;
     if (held.inView !== inView) {
       held.inView = inView;
