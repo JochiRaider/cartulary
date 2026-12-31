@@ -2654,6 +2654,27 @@ gap.
   host it read 13.1 MiB once and failed; alone, under the same load, it
   passed. That the load widened the gap is read, not proved. It draws no
   diagram. Nothing is changed: the test is Reporting's.
+- **F-140. The packaging task's list decides no run (K-68).** Class: read,
+  planned and tried in memory, 2026-12-31, at `ac0553fd6`.
+  - The list is `backing_scripts` of `credential-capacity-assessment` in
+    `tools/task_surface_owner.json`. The harness specification asks it for
+    scripts only (TH-HARNESS-REQ-069: "each target-level repo-local
+    script referenced by its rendered Make binding"). The deck is no
+    script, and neither is the Reporting vector, which is listed.
+  - Four things read the lists: the check that each listed file exists,
+    the check that a recipe's own script is listed, Fallow's reachability,
+    which takes script endings only, and the drift check, which copies the
+    listed files to its scratch tree. None selects a run or keys a cache.
+  - The task cannot answer from the cache: its operation names no cache
+    profile. Each run stages the deck as it is.
+  - `make test-affected TARGET=ci` with the deck as the change lists
+    `harness.release.behavior.package_readiness_contract`, the row that
+    stages it, by the reads directive of F-102.
+  - What listing it would give: `make check` runs the check of
+    existence, and that check fails with the deck's former name in the
+    list. So a rename would be seen there and not first in `make ci`.
+  - What it would cost: one line and its generated copy, after which 37
+    rows of `check` and 709 of `ci` run again once.
 
 ## 5. Gap register
 
@@ -5270,6 +5291,10 @@ changes it.
   to the byte. Not chosen: a fill behind a comment, which changes the shape
   in every color; the label in navy, which no other color of the palette
   does; and a hunk of the Mermaid patch, for D-105's reason.
+- **D-110.** The packaging task's list stays as it is, 2026-12-31 (F-140,
+  K-68). The maintainer's answer was "Close it". The missing deck can give
+  no stale or wrong result, and `make ci` runs the copy of the deck since
+  F-102. Not chosen: listing the deck, for an earlier notice of a rename.
 
 ## 7. Specification units
 
@@ -8948,8 +8973,8 @@ the maintainer's word:
 
 - K-69 is closed: another session repaired both waits, as G-74 of the
   other-surfaces tracker. Commit `0794a4596`, on `main` since 2026-12-31.
-- K-68: a task surface target names the package tool's inputs without
-  the contract deck. Not examined; adding the file is a catalog edit.
+- K-68 is closed without a change: the list that leaves the deck out
+  decides no run and no cache (F-140, D-110).
 - K-71 is closed: the drawing row reads the ground of every
   text of each diagram type, and the one shortfall of ordinary use, a
   Sankey's names, is repaired (section 12).
@@ -9025,7 +9050,7 @@ told of the move.
 
 #### Numbers
 
-Last used: F-139, D-109, K-79, Q-17, AL-15 for a unit and WS-20.
+Last used: F-140, D-110, K-79, Q-17, AL-15 for a unit and WS-20.
 `RC-FIX-135` is the last scenario number, taken by AL-9.
 
 ## 9. Execution rules
@@ -9139,7 +9164,7 @@ Last used: F-139, D-109, K-79, Q-17, AL-15 for a unit and WS-20.
 | K-65. The case that proves the WebSocket answer over HTTP/2 runs outside `make check`. | The wrapper's one row is placed `full`, so `make ci` and an owner's slice run it and `make check` does not (F-98). A change to the wrapper or to the WebSocket library that brings the forbidden field back passes `make check`. | Answered 2026-12-28 (D-78): the row moves into `make check`, as WS-20. Closed 2026-12-29: built 2026-12-28, committed as `a09138b64` and on `main` (F-105). One sentence of TH-HARNESS-REQ-066 can be read to ask for a specification unit first (F-103); the plan reads it as binding a test that moves. |
 | K-66. The release smokes fail on `main` since WS-8's merge (F-99). | `make release-check` and the three smoke rows stop in the package tool's prepare step, in every session and whatever the change under test. No check or ci run meets it. | Repaired 2026-12-28 by commit `a5c1cbc95` on the branch `rb-authoring-k66-package-tool-deck`, above `3b75c0d26` (D-75): three lines in the tool and the render probe, and the three smoke rows pass on its tree (F-100). Closed 2026-12-28: on `main` by fast-forward the same day (section 12). |
 | K-67. The package tool's prepare step runs only in the release smokes (F-99, F-100). | A path, a file name or a copy that `prepare` gets wrong passes `make check` and `make ci` and stops every release smoke, as K-66 did. Section 9's rule is a search a person runs. | Answered 2026-12-28 (D-76): the tool's own test performs the copy, in the row every `make ci` runs; no catalog edit is needed (F-101). WS-19 built it the same day: commit `c309dd686`, on `main` by fast-forward (F-102, D-77). Closed for the copy. What stays: the two paths the render probe reads, in Go, meet no test before the smokes; `make check` has no such run, by the maintainer's choice. |
-| K-68. A task surface target names the package tool's inputs without the contract deck (F-102). | `credential-capacity-assessment` in `tools/task_surface_owner.json` lists the tool, the render probe and the Reporting vector as backing scripts. What the missing deck costs was not examined. | Open: not examined. Adding the file is a catalog edit. |
+| K-68. A task surface target names the package tool's inputs without the contract deck (F-102). | `credential-capacity-assessment` in `tools/task_surface_owner.json` lists the tool, the render probe and the Reporting vector as backing scripts. Examined on 2026-12-31: the missing deck costs an earlier notice of a rename, and nothing else (F-140). | Closed on 2026-12-31 without a change, at the maintainer's word (D-110). |
 | K-69. A report builder unit test waits one timer tick for a digest (F-104). | The Incident panel's insertion case in `deck/OpenDeck.test.tsx`: when the digest ends after the timer, the row fails with one block where two are expected. It failed once in 150 rows on 2026-12-28, beside two other sessions' runs, and passes alone. A failure of this row in `make check` or `make ci` may be this and not the change under test. | Closed on 2026-12-31: commit `0794a4596` of another session, on `main`. Both waits now wait for the number of blocks. That session forced the race by holding the digest 10 ms: the case failed before the repair and passes after it (G-74 of the other-surfaces tracker). |
 | K-70. A hostile line of code holds the builder or an export (F-107). | Under the library's shell grammar one line of 5,000 `<` takes 23.6 s to color, and the 4 MiB document bound leaves room for about 800 such lines in one deck. It can arise only once WS-9 is built, and only with a tokenizer whose work is not bounded by the text's length. | AL-6a's last sentence forbids it. Q-15 decided on 2026-12-29 how that is met: the slide kit's own readers (D-81). A reader can still be written badly, as the prototype's first form of one pattern was (F-109), so WS-9 proves each with the cases of `RC-FIX-130`. Closed 2026-12-29 for the seven languages: the proportion tests hold at the text bound for one character and for one pair repeated, in every language (D-85), and a planted reader that searches the whole text at each token fails them. A language added later needs the same tests. |
 | K-71. A text the slide kit draws on a fill fails the contrast sentence of AL-6b. | A finding against a diagram's text, after the fact. Design §13.2 now measures a slide text color against the fill under the text. Checked before adoption: the theme's four inks on the code background, white on the four badge fills, and the pairs the kit's two test files hold. Not checked: every text of every diagram type against the fill under it (F-108). | WS-9 measured the six inks and the plain text color on the code background (D-83), and its drawing row keeps each at 4.5:1 or more. The diagram texts need a list of their own, which no workstream held. Measured 2026-12-30: 62 drawings of the ten types, every text against the pixels behind it. A Sankey's names fell short where links cross (F-134) and are repaired (D-105), and so did navy on four shapes that only typed text can name (F-135). The closest pass is the white percentage on the sixth series color, 4.505:1. The kit's drawing row now reads the same from the picture for every type. Closed the same day: commit `15f56da24`, merged into `main` (section 12). |
@@ -12297,3 +12322,12 @@ lockfile holds 1.18.0.
   day, at the maintainer's word, by a fast-forward. No test ran again: the
   three files are the tested ones. The commit after it corrects the
   tracker's lines. K-79 is closed.
+- **2026-12-31, K-68 is examined and closed.** At the maintainer's word
+  ("Look into it", then "Close it"). The packaging task's list of files
+  leaves the contract deck out, and nothing goes wrong by it: the list
+  decides no run and no cache. No code changed. F-140 has what was read,
+  planned and tried; the tries were in memory, and no test ran.
+  New here: F-140, D-110.
+  Committed the same day on `rb-authoring-k68-record`, cut at `753c37df9`,
+  this tracker alone, and on `main` by a fast-forward, at the maintainer's
+  word.
