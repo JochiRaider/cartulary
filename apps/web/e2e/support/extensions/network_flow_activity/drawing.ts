@@ -1,5 +1,5 @@
 import { cartularyDesignTokenVars } from "@cartulary/ui-contracts";
-import type { Locator, Page } from "@playwright/test";
+import type { CDPSession, Locator, Page } from "@playwright/test";
 
 export type DrawnPoint = { readonly x: number; readonly y: number };
 /**
@@ -65,6 +65,30 @@ export function graphDrawingRegion(page: Page): Locator {
   return page.getByRole("application", { name: "Graph drawing" });
 }
 
+const captureSessions = new WeakMap<Page, CDPSession>();
+
+/**
+ * Has every reader below capture this page's drawing through `session`. A
+ * Playwright screenshot puts the page back to its context's pixel ratio, so a
+ * test that changes the ratio captures through the session that changed it.
+ */
+export function captureDrawingThrough(page: Page, session: CDPSession): void {
+  captureSessions.set(page, session);
+}
+
+async function captureDrawing(page: Page): Promise<Buffer> {
+  const session = captureSessions.get(page);
+  if (!session)
+    return await graphDrawingRegion(page).screenshot({
+      animations: "disabled",
+    });
+  const { data } = await session.send("Page.captureScreenshot", {
+    format: "png",
+    clip: { ...(await captureFrame(page)), scale: 1 },
+  });
+  return Buffer.from(data, "base64");
+}
+
 /**
  * Reads the drawing as an analyst sees it. A mark on the canvas is not an
  * element, so the marks are found by the token colors they are painted in.
@@ -93,8 +117,7 @@ export async function drawnMarks(
    */
   about: (DrawnPoint & { readonly reach: number }) | null = null,
 ): Promise<DrawnMarks> {
-  const region = graphDrawingRegion(page);
-  const image = await region.screenshot({ animations: "disabled" });
+  const image = await captureDrawing(page);
   const frame = await captureFrame(page);
   return await page.evaluate(
     async ({ encoded, colors, cssWidth, segments, least, about }) => {
@@ -712,9 +735,7 @@ export async function drawnRaisedAt(
   page: Page,
   points: readonly DrawnPoint[],
 ): Promise<readonly boolean[]> {
-  const image = await graphDrawingRegion(page).screenshot({
-    animations: "disabled",
-  });
+  const image = await captureDrawing(page);
   const frame = await captureFrame(page);
   return await page.evaluate(
     async ({ encoded, raised, cssWidth, points }) => {
@@ -779,7 +800,12 @@ async function captureFrame(page: Page) {
   // Playwright takes a corner within a thousandth of a whole pixel as on it.
   const x = Math.floor(box.x + 1e-3);
   const y = Math.floor(box.y + 1e-3);
-  return { x, y, width: Math.ceil(box.x + box.width - 1e-3) - x };
+  return {
+    x,
+    y,
+    width: Math.ceil(box.x + box.width - 1e-3) - x,
+    height: Math.ceil(box.y + box.height - 1e-3) - y,
+  };
 }
 
 /**

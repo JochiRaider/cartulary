@@ -578,8 +578,8 @@ describe("Graph drawing marks", () => {
     });
 
     it("mutes the marks not joined to a selection, raises the selected and the pointed-at, and keeps a faint line whole while it is either or joined", () => {
-      // At rest: the diameter and width the counts give, one smoothing
-      // pixel and a doubling away from the library's sizes.
+      // At rest: the diameter and width the counts give, half a CSS px of
+      // smoothing and a doubling away from the library's sizes.
       expect(vertex(few, {}, false)).toMatchObject({
         size: 10.5,
         color: inkMuted,

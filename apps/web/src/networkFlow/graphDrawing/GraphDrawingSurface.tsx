@@ -371,6 +371,25 @@ function segmentInBox(a: Point, b: Point, width: number, height: number) {
   );
 }
 
+/**
+ * Runs `change` whenever the screen's pixels per CSS px change, as they do
+ * when the window moves to another screen, until `ended`.
+ */
+function followPixelRatio(ended: AbortSignal, change: () => void) {
+  // A query holds for one ratio, so each change needs the next query.
+  const ratio = window.matchMedia(
+    `(resolution: ${window.devicePixelRatio}dppx)`,
+  );
+  ratio.addEventListener(
+    "change",
+    () => {
+      followPixelRatio(ended, change);
+      change();
+    },
+    { once: true, signal: ended },
+  );
+}
+
 function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -769,7 +788,7 @@ function GraphDrawingCanvas({
       if (held.lineUnder === edge) held.lineUnder = null;
       followPointer();
     });
-    const pointing = new AbortController();
+    const listening = new AbortController();
     const pointer = (at: Point | null) => {
       held.pointer = at;
       followPointer();
@@ -778,11 +797,11 @@ function GraphDrawingCanvas({
       element.addEventListener(
         type,
         ({ clientX, clientY }) => pointer({ x: clientX, y: clientY }),
-        { signal: pointing.signal },
+        { signal: listening.signal },
       );
     for (const type of ["pointerleave", "pointercancel"] as const)
       element.addEventListener(type, () => pointer(null), {
-        signal: pointing.signal,
+        signal: listening.signal,
       });
     sigma.on("afterRender", () => {
       followPointer();
@@ -795,6 +814,12 @@ function GraphDrawingCanvas({
     // when the drawer opens beside it.
     const resized = new ResizeObserver(() => sigma.scheduleRender());
     resized.observe(element);
+    // It gives its canvas new pixels only when the region's CSS size changes,
+    // and the sizes its styles hold are for one ratio.
+    followPixelRatio(listening.signal, () => {
+      sigma.resize(true);
+      sigma.setStyles(graphDrawingStyles(scale, window.devicePixelRatio));
+    });
     centerPort.current = () => {
       const held = drawing.current;
       if (held === null) return;
@@ -818,7 +843,7 @@ function GraphDrawingCanvas({
     return () => {
       centerPort.current = null;
       fitPort.current = null;
-      pointing.abort();
+      listening.abort();
       resized.disconnect();
       drawing.current = null;
       sigma.kill();

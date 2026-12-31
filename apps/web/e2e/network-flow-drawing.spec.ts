@@ -11,7 +11,9 @@ import {
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { expectVisibleFocus } from "./support/accessibility/keyboard";
+import { csrfHeaders } from "./support/auth/browserSession";
 import {
+  captureDrawingThrough,
   type DrawnMarks,
   type DrawnPoint,
   type DrawnVertex,
@@ -29,6 +31,7 @@ import {
   openClaimedNetworkAnalysis,
   openGraphQueryControls,
 } from "./support/extensions/network_flow_activity/workspace";
+import { uniqueTxn } from "./support/runtime/fixtureIdentity";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import { expectNetworkAnalysisGraphRoom } from "./support/workbook/presentationGeometry";
 
@@ -193,6 +196,35 @@ function sizesOf(graph: Awaited<ReturnType<typeof openGraph>>["graph"]) {
       1 + 5 * Math.sqrt((rows.get(`${from} ${to}`) ?? 0) / greatestRows),
   };
 }
+
+/** Saves the shown graph and opens its result in the saved result viewer. */
+async function saveGraph(page: Page, name: string): Promise<Locator> {
+  await page.getByTestId(networkAnalysisTestId("graph-surface-saved")).click();
+  const panel = page.getByTestId(networkAnalysisTestId("saved-graphs"));
+  await panel.getByTestId(networkAnalysisTestId("saved-graph-create")).click();
+  await page.getByTestId(networkAnalysisTestId("saved-graph-name")).fill(name);
+  await page.getByRole("button", { name: "Save graph" }).click();
+  await expect(
+    panel.getByTestId(networkAnalysisTestId("saved-graph-result")),
+  ).toBeVisible({ timeout: 15_000 });
+  return panel;
+}
+
+/** Loses the drawing's graphics context and keeps the means to restore it. */
+type HeldContext = Window & { heldContext?: WEBGL_lose_context };
+const loseContext = (page: Page) =>
+  graphDrawingRegion(page).evaluate((element) => {
+    for (const canvas of element.querySelectorAll("canvas")) {
+      const extension = canvas
+        .getContext("webgl2")
+        ?.getExtension("WEBGL_lose_context");
+      if (!extension) continue;
+      (window as HeldContext).heldContext = extension;
+      extension.loseContext();
+    }
+  });
+const restoreContext = (page: Page) =>
+  page.evaluate(() => (window as HeldContext).heldContext?.restoreContext());
 
 /**
  * The drawing once it shows `count` vertices and has stopped moving. With
@@ -2377,6 +2409,24 @@ test("Network Analysis shows the lists and states why where the browser cannot d
   await expect(
     page.getByTestId(networkAnalysisTestId("contributor-drawer")),
   ).toBeVisible();
+
+  // The saved result viewer says the same of a saved result. The choice of
+  // presentation is the Graph panel's one choice, so its lists come first.
+  const saved = await saveGraph(page, "Saved where nothing draws");
+  const savedControls = saved
+    .getByRole("list", { name: "Saved graph vertices" })
+    .getByRole("button");
+  await expect(tab(page, "lists")).toHaveAttribute("aria-selected", "true");
+  await expect(savedControls).toHaveCount(4);
+  await tab(page, "drawing").click();
+  await expect(saved.getByText(cannotDraw, { exact: true })).toBeVisible();
+  await expect(graphDrawingRegion(page)).toHaveCount(0);
+  await expect(savedControls).toHaveCount(0);
+  await tab(page, "lists").click();
+  await savedControls.first().click();
+  await expect(
+    page.getByTestId(networkAnalysisTestId("saved-graph-contributors")),
+  ).toBeVisible();
   // No drawing was made, so none of its code was asked for.
   expect(assets).toEqual([]);
 });
@@ -2388,22 +2438,10 @@ test("Network Analysis states a stopped drawing, returns to it when restored, an
   const region = graphDrawingRegion(page);
   await expect(region).toBeVisible();
   const before = await settledMarks(page, 4);
-  type Held = Window & { heldContext?: WEBGL_lose_context };
-  const lose = () =>
-    region.evaluate((element) => {
-      for (const canvas of element.querySelectorAll("canvas")) {
-        const extension = canvas
-          .getContext("webgl2")
-          ?.getExtension("WEBGL_lose_context");
-        if (!extension) continue;
-        (window as Held).heldContext = extension;
-        extension.loseContext();
-      }
-    });
   const statement = page.getByText(stopped, { exact: true });
   const again = page.getByRole("button", { name: "Draw again" });
 
-  await lose();
+  await loseContext(page);
   await expect(statement).toBeVisible();
   await expect(again).toBeVisible();
   await expect(region).toBeHidden();
@@ -2418,20 +2456,182 @@ test("Network Analysis states a stopped drawing, returns to it when restored, an
   expect(sameMarks(await settledMarks(page, 4), before)).toBe(true);
 
   // A context the browser restores brings the same drawing back.
-  await lose();
+  await loseContext(page);
   await expect(statement).toBeVisible();
-  await page.evaluate(() => (window as Held).heldContext?.restoreContext());
+  await restoreContext(page);
   await expect(statement).toHaveCount(0);
   await expect(region).toBeVisible();
   expect(sameMarks(await settledMarks(page, 4), before)).toBe(true);
 
   // A context that stays lost is drawn again on command.
-  await lose();
+  await loseContext(page);
   await expect(statement).toBeVisible();
   await again.click();
   await expect(statement).toHaveCount(0);
   await expect(region).toBeVisible();
   expect(sameMarks(await settledMarks(page, 4), before)).toBe(true);
+
+  // The saved result viewer keeps a saved result's drawing by the same three
+  // ways, with its selection.
+  const saved = await saveGraph(page, "Saved and stopped");
+  await expect(region).toBeVisible();
+  const [mark] = (await settledMarks(page, 4)).vertices;
+  if (!mark) throw new Error("No vertex is drawn");
+  await pressDrawing(page, mark);
+  const drawer = page.getByTestId(
+    networkAnalysisTestId("saved-graph-contributors"),
+  );
+  await expect(drawer).toBeVisible();
+  const selected = await settledMarks(page, 4);
+  expect(ringed(selected)).toBeDefined();
+  const savedControls = saved
+    .getByRole("list", { name: "Saved graph vertices" })
+    .getByRole("button");
+  for (const way of ["lists", "restored", "command"] as const) {
+    await loseContext(page);
+    await expect(statement, way).toBeVisible();
+    await expect(region, way).toBeHidden();
+    if (way === "lists") {
+      await tab(page, "lists").click();
+      await expect(savedControls).toHaveCount(4);
+      await tab(page, "drawing").click();
+    } else if (way === "restored") await restoreContext(page);
+    else await again.click();
+    await expect(statement, way).toHaveCount(0);
+    await expect(region, way).toBeVisible();
+    await expect(drawer, way).toBeVisible();
+    expect(sameMarks(await settledMarks(page, 4), selected), way).toBe(true);
+  }
+});
+
+test("Network Analysis refuses a selection made in the drawing of a table deleted since, and draws the recomputed graph with nothing selected", async ({
+  page,
+}) => {
+  // The table left behind has two endpoints and the drawn one four, so the
+  // two drawings cannot be taken for one another.
+  await page.setViewportSize(drawingSize);
+  await openClaimedNetworkAnalysis(page, "GNDRAWGONE");
+  for (const [displayName, rows] of [
+    ["kept-source", [flow(0, 0, 8, 9, 443)]],
+    ["deleted-source", chain],
+  ] as const)
+    await importNetworkFlowCSV(page, {
+      displayName,
+      file: {
+        name: `${displayName}.csv`,
+        mimeType: "text/csv",
+        buffer: Buffer.from(`${[header, ...rows].join("\n")}\n`),
+      },
+    });
+  const answered = page.waitForResponse((r) => graphRoute.test(r.url()));
+  await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
+  const { data } = await (await answered).json();
+  const [source] = data.source_table_refs;
+  const [mark] = (await settledMarks(page, 4)).vertices;
+  if (!mark) throw new Error("No vertex is drawn");
+
+  // The table goes after the press and before the server reads its request,
+  // so the selection was made in a drawing that shows it no longer.
+  await installOwnedRoute(page, contributorRoute, async (route) => {
+    const incident = new URL(route.request().url()).pathname.split(
+      "/network-flow/",
+    )[0];
+    const deleted = await page.request.delete(
+      `${new URL(route.request().url()).origin}${incident}/network-flow/tables/${source.network_flow_table_id}`,
+      {
+        headers: await csrfHeaders(page),
+        data: {
+          client_txn_id: uniqueTxn("table-gone"),
+          base_table_version: source.table_version,
+        },
+      },
+    );
+    expect(deleted.ok()).toBe(true);
+    await route.continue();
+  });
+  // The drawing goes with its result, so the pointer is not rested in it.
+  await pressDrawingAt(page, mark);
+  const region = graphDrawingRegion(page);
+  await expect(region).toHaveCount(0);
+  const drawer = page.getByTestId(networkAnalysisTestId("contributor-drawer"));
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByTestId(networkAnalysisTestId("status"))).toContainText(
+    "graph stale",
+  );
+
+  await page.getByRole("button", { name: "Recompute graph" }).click();
+  await expect(region).toBeVisible();
+  await restPointer(page);
+  expect(allAtRest(await settledMarks(page, 2))).toBe(true);
+  await expect(drawer).toHaveCount(0);
+  expect(await description(page)).not.toContain("Selected");
+});
+
+test("Network Analysis draws the same marks at two device pixels to a CSS pixel, after the window moves to such a screen and in a drawing opened there", async ({
+  page,
+}) => {
+  await openGraph(page, "GNDRAWRATIO", chain);
+  const region = graphDrawingRegion(page);
+  const session = await page.context().newCDPSession(page);
+  captureDrawingThrough(page, session);
+  /** The window keeps its size in CSS px, as it can between two screens. */
+  const moveToScreen = async (ratio: number) => {
+    await session.send("Emulation.setDeviceMetricsOverride", {
+      ...drawingSize,
+      deviceScaleFactor: ratio,
+      mobile: false,
+    });
+    // The browser takes an emulated ratio without telling the page. A change
+    // of an emulated preference has it compare every media query again, as a
+    // change of screen does.
+    await page.emulateMedia({
+      reducedMotion: ratio === 1 ? "no-preference" : "reduce",
+    });
+  };
+  const positions = await endpointPositions(page, 4, "closed");
+  const chosen = at(positions, "10.0.0.2");
+  await pressVertex(page, chosen);
+  const before = await settledMarks(page, 4);
+  /** Design's sizes are in CSS px, whatever the screen. */
+  const expectSame = async (ratio: number, where: string) => {
+    const marks = await settledMarks(page, 4);
+    expect(await page.evaluate(() => window.devicePixelRatio)).toBe(ratio);
+    for (const vertex of before.vertices) {
+      const now = vertexAt(marks, vertex);
+      const said = `${where}: ${JSON.stringify({ vertex, now })}`;
+      expect(near(now, vertex, 0.75), said).toBe(true);
+      expect(Math.abs(now.diameter - vertex.diameter), said).toBeLessThan(0.3);
+      expect(now.paint, said).toBe(vertex.paint);
+      expect(now.label, said).toBe(vertex.label);
+    }
+    const ring = ringed(marks)?.ring;
+    const said = `${where}: ${JSON.stringify(ring)}`;
+    expect(Math.abs((ring?.gap ?? 0) - 2), said).toBeLessThan(0.3);
+    expect(Math.abs((ring?.width ?? 0) - 2), said).toBeLessThan(0.3);
+  };
+  await expectSame(1, "one pixel");
+
+  await moveToScreen(2);
+  // Zooming in and out has the library draw anew at the new ratio.
+  await region.press("+");
+  await region.press("0");
+  await expectSame(2, "moved to two pixels");
+  // A press finds the mark that is seen there.
+  expect(await pressVertex(page, at(positions, "10.0.0.4"))).toBe("10.0.0.4");
+  await pressVertex(page, chosen);
+
+  await moveToScreen(1);
+  await region.press("+");
+  await region.press("0");
+  await expectSame(1, "moved back to one pixel");
+
+  // A drawing opened on such a screen, of the same selection and positions.
+  await moveToScreen(2);
+  await tab(page, "lists").click();
+  await expect(region).toHaveCount(0);
+  await tab(page, "drawing").click();
+  await expect(region).toBeVisible();
+  await expectSame(2, "opened at two pixels");
 });
 
 test("Network Analysis arranges a drawing in a worker that leaves typing free and ends with the view", async ({

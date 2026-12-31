@@ -123,9 +123,11 @@ Open:
 - WS-4's six readings of the adopted text (section 8.7), any of which
   the maintainer may overturn.
 - What no proof has reached: how fast a drawing at the caps moves in an
-  accelerated browser, and a real result seen there. WS-1 drew the
-  repository's Cisco example and WS-5 a regular graph at the caps, both
-  in software.
+  accelerated browser. The page for it is made and waits for the
+  maintainer's own browser (section 8.20). Everything else WS-16 listed
+  has been run.
+- G-24, which WS-16 found: a graph refused for its size names an error
+  code and not what to do.
 
 Section 3 records what was read and how. Section 4 holds the findings and
 section 5 one entry per gap, each with its remediation, the areas it
@@ -905,6 +907,31 @@ section 8.17). Not built.**
 - Risk if left: 92 px of a drawing are left at 768 by 640 with buckets.
 - Passes when: opening the list changes no box below the row, at every
   supported size.
+
+**G-24. A graph refused for its size names a code, not what to do (found
+by WS-16, section 8.20). Not built.**
+
+- Remediation: say in the workbook's words which limit the graph passed,
+  what the limit is, and that a filter, a time window or fewer tables
+  makes the graph smaller; and say that an earlier query remains applied
+  only where one does.
+- Area: `networkFlowErrors.ts`, `NetworkFlowQueryControls.tsx` and
+  `NetworkAnalysisWorkspace.tsx` under `apps/web/src/networkFlow/`.
+- Rationale: the first graph an analyst asks of a large table can be over
+  the limit. The band then reads "Query failed. The last successful query
+  remains applied.", though none has succeeded, and
+  `network_flow_graph_limit_exceeded (vertex limit exceeded).` The status
+  strip repeats the code. The one command offered, `Retry graph`, fails
+  again. Design's rule on interface text forbids a raw identifier where
+  neither Core nor Design fixes the string, and no text was found that
+  fixes this one. The wording is older than this plan.
+- Long-term benefit: the analyst knows how to get a graph.
+- Compatibility and migration: text only. Error codes are unchanged.
+- Risk if left: an analyst with a large capture meets a dead end whose
+  way out, a filter, is not named.
+- Passes when: a refused first graph names the limit and a way under it,
+  shows no code, and claims no earlier query; and a refused later graph
+  says the earlier one still applies.
 
 ## 6. Decisions for the maintainer
 
@@ -2245,7 +2272,7 @@ three units what section 7.5 describes for GD-5.
 | WS-13 The graph read's columns and sort | G-13 | None; Q-16 is answered (form A) | DONE: built and landed 2026-12-29 (section 8.12) |
 | WS-14 The answer's size, to the platform's owner | Q-17 | None; Q-17 is answered (form A) | DONE: written up 2026-12-30, nothing built (section 8.19) |
 | WS-15 Fewer pictures for a selection | G-19 | None; better after WS-16's first item | TODO (section 8.11) |
-| WS-16 Proofs no run has reached | G-10's remainder | The maintainer's browser, for its first item | TODO (section 8.11) |
+| WS-16 Proofs no run has reached | G-10's remainder | The maintainer's browser, for its first item | PARTLY DONE: every item but the first is run, and the three faults it found are repaired and landed (section 8.20). The first item's page waits for the maintainer's browser |
 | WS-V2 Closing validation | All of WS-8 to WS-16 | Every one of them that was built | TODO (section 8.11) |
 
 WS-1 is one step and not several, for two reasons. A package with no
@@ -2853,7 +2880,10 @@ direct dependencies of the web client, and `events` 3.3.0 and
   result: a vertex 5.9 CSS px across, a line 1.00, the selected line
   3.01, the ring 2 px wide at a 2 px gap, and a hit area of 4 px beyond a
   vertex and about 4 px beyond a line. The vertex and ring conversions
-  were measured at device scale 1 only. Corrected on 2026-12-28: the
+  were measured at device scale 1 only, and both were wrong at any other:
+  a vertex is one CSS px short of twice its `size` on every screen, not
+  one device pixel, and a ring's reach is in device pixels. Repaired on
+  2026-12-30 (section 8.20). Corrected on 2026-12-28: the
   row's first check of a hit area pressed single points and could not
   find its edge to the pixel. Section 8.5 has the repaired check and its
   figures.
@@ -2954,7 +2984,8 @@ strict comparison of goldens that pass belongs to WS-V too.
 
 - No accelerated browser has shown the drawing. Every picture and every
   measurement here is from software drawing.
-- The vertex and ring conversions at a device scale other than 1.
+- The vertex and ring conversions at a device scale other than 1. Run
+  since, and repaired, on 2026-12-30 (section 8.20).
 - A result over the bound in a browser, since the default caps equal the
   bound.
 - G-7's last criterion for the drawing, that a bucket change clears the
@@ -4958,44 +4989,21 @@ section 5, the new rows proven by mutation, and this tracker updated.
 - **WS-13. The graph read's columns and sort (G-13).** Built; section
   8.12 has what changed, the figures and what it found. The sort stays,
   since a refused graph's reason depends on the order of the rows. Left
-  over: two graph queries at the limit at once, which no run has made
-  and which WS-16 may take. The test database's data directory is 1 GiB.
+  over: two graph queries at the limit at once, which WS-16 has since run,
+  and four (section 8.20).
 - **WS-14. The answer's size, to the platform's owner (Q-17).** Done
   (section 8.19). It builds nothing: the figures of section 8.8 and the
   reason the decision is not this plan's stand in section 21 of the
   cross-owner tracker.
 - **WS-15. Fewer pictures for a selection (G-19).** No decision. Better
   after WS-16's first item, which may show it is not worth doing.
-- **WS-16. Proofs no run has reached (the remainder of G-10).** None
-  changes the product unless it finds a fault.
-  - An accelerated browser: how a drawing at the caps moves, and what
-    it looks like there. Every picture and figure of this plan is from
-    software drawing. The browsers of the host this plan ran on cannot
-    be given the graphics device, and one attempt reset that host
-    (2026-12-27), so the figure needs the maintainer's own browser on a
-    served page.
-  - Real traffic. The measurement's graph is regular; a capture has a
-    few vertices with most of the edges. Q-9's form A asked for a look
-    at the widths, sizes, labels and faint lines on an analyst's data,
-    and only two test results and the repository's Cisco example were
-    looked at.
-  - 400,000 rows through the browser, from the press to the picture, as
-    one run. The two rows of section 8.8 measure the halves.
-  - A temporal graph at the caps, a filtered one, one over several
-    tables, and a saved result at the caps.
-  - Two device pixels to a CSS pixel: the drawing rows, the vertex and
-    ring conversions, and the cell size the repaired selection row
-    assumes. Also a larger region, since a software picture's cost
-    grows with the pixels drawn.
-  - A result over the drawing's bound, in a browser. The default caps
-    equal the bound, so it needs raised caps.
-  - In the saved result viewer, a lost graphics context and a browser
-    that cannot draw. The exploration rows prove both for the shared
-    component.
-  - A row of its own for a selection made in a superseded result. A
-    unit test and the stale-result tests cover the parts.
-  - What the graphics context holds at the caps, and memory at raised
-    caps (K-10).
+- **WS-16. Proofs no run has reached (the remainder of G-10).** Run on
+  2026-12-30, all but the first: how a drawing at the caps moves in an
+  accelerated browser. Section 8.20 has the figures, the three faults the
+  proofs found and repaired, and how to open the page for the first item.
+  Every picture and figure of this plan is still from software drawing.
+  The browsers of the host this plan ran on cannot be given the graphics
+  device, and one attempt reset that host (2026-12-27).
 - **WS-V2. Closing validation.** After the workstreams that were built.
   The recipe is section 8.10: size the paths with `make test-affected`
   for `check` and for `ci`, run the `beyond-check` suite, run by owner
@@ -5007,8 +5015,8 @@ section 5, the new rows proven by mutation, and this tracker updated.
 **A suggested order.** The three units are adopted, and WS-8 to WS-11 have
 landed. WS-12 has measured, and the merge of rows that Q-19 decided has
 landed. WS-14 is written up.
-WS-16's first item whenever the maintainer can open a served page, then
-WS-15, and WS-V2 last.
+WS-16 has run but for its first item, which comes whenever the maintainer
+can open the served page; then WS-15, and WS-V2 last.
 
 **What this plan met that the next thread will meet.**
 
@@ -5908,6 +5916,187 @@ with no recommendation among the answers.
 **Not measured.** What compressing would cost the server, a real network,
 and any other route's answers.
 
+### 8.20 WS-16 results
+
+Started 2026-12-30 on the maintainer's "Do step 1, then stop: WS-16: the
+proofs no run has reached, the first one in your own browser", in the
+worktree `nf-graph-ws1` on `ce4faefff`. **Status: every item but the first
+is run. The proofs found three faults in the drawing this plan built. The
+repairs are built and landed on 2026-12-31**, replayed onto `99f88d6f1`,
+in the commit that adds this section, on the maintainer's "Land the three
+screen repairs on main". The first item waits for the maintainer's
+browser.
+
+**The three faults.** All were in how the drawing meets a screen whose
+pixels are not one to a CSS pixel, which is most laptops' screens. No row
+drew at another ratio.
+
+1. *The selected vertex's ring closed on its vertex.* Design §13.1 gives
+   the ring a gap of 2 CSS px. It was about 0.2 at two device pixels to a
+   CSS pixel, and there was none at three. The library takes every size in
+   CSS px but the ring's reach, which it takes in device pixels.
+2. *A window moved to another screen drew the graph at the wrong scale.*
+   The library gives its canvas new pixels only when the region's CSS size
+   changes. Where only the ratio changed, the next picture had part of the
+   graph at twice its size, or the whole shrunk into a corner. The surface
+   now follows the ratio, has the canvas made again and gives the styles
+   the new ratio.
+3. *Every vertex was half a CSS px too small at two device pixels.* The
+   conversion took the library's softened edge for one device pixel. It is
+   one CSS px on every screen. Section 8.3 said the former, from a
+   measurement at one pixel only.
+
+At one device pixel to a CSS pixel every size is what it was, so no golden
+changes.
+
+**What changed.** `graphDrawingStyles.ts` (faults 1 and 3) and
+`GraphDrawingSurface.tsx` (fault 2). Tests: a new row,
+`module.networkflow.browser_stateful.graph_drawing_pixel_ratio`; a new row
+`graph_drawing_superseded`; and the rows `graph_drawing_no_context` and
+`graph_drawing_stopped` extended to the saved result viewer.
+
+**Measured with the repair.** The new row moves a window from one device
+pixel to two and back, and opens a drawing at two:
+
+| Read, in CSS px | One device pixel | Two |
+| --- | --- | --- |
+| Diameters of the four vertices | 5.97, 21.48, 24.97, 27.97 | 5.99, 21.56, 24.97, 27.99 |
+| The ring's gap and width | 2.03, 1.98 | 2.00, 2.00 |
+
+The ring's outer edge stands 3.8 to 3.9 CSS px from the vertex at the
+ratios 1, 1.25, 1.5, 2 and 3, read from a scratch page.
+
+**The large graphs, from the press to the picture.** One run each, in the
+measurement row's browser at 1440 by 900 with a temporary body, drawn in
+software. The files have nine columns, not the 116 of the export-width
+file of section 8.8.
+
+| Graph | Rows | Import | Answer awaited and received | Layout | Press to finished picture | JavaScript heap |
+| --- | --- | --- | --- | --- | --- | --- |
+| The repository's Cisco example, 173 vertices and 875 edges | 1,200 | 2.8 s | 0.2 s | 0.02 s | 1.1 s | 26 MB |
+| At the caps, one table | 400,000 | 14.9 s | 3.1 s | 2.1 s | 7.1 s | 64 MB |
+| At the caps, a few vertices with most edges and flows | 395,101 | 16.6 s | 3.3 s | 2.2 s | 7.3 s | 64 MB |
+| At the caps, four tables | 10,000 | 7.5 s, four files | 2.0 s | 2.1 s | 5.8 s | 66 MB |
+| At the caps, after a time window | 15,000 | 2.0 s | 2.0 s | 2.1 s | 6.2 s | 64 MB |
+| At the caps, three time buckets | 10,000 | 2.0 s | 2.0 s | 2.1 s, once for all | 5.1 s | 53 MB |
+
+- A step to another bucket draws in 0.3 to 0.4 s, with no new layout.
+- The graph with the time window was refused before it: 10,000 vertices
+  passed the limit, the server answered 413, and the window brought it to
+  the caps.
+- The page's own thread was held for at most 0.16 s at a time by the
+  product. The first picture took up to 1.0 s more in software, which the
+  measurement waited out.
+
+**What the pictures show (Q-9, form A).** In the Cisco example the busy
+servers stand in the middle, the smaller groups at the side, and two heavy
+flows to outside addresses stand out. At the caps the graph with a few
+busy vertices reads far better than the regular one of section 8.8: the
+hubs are told by size at the fitted view, and zoomed in, a hub's lines and
+the heaviest flow are plain while the faint lines stay behind the labels.
+The regular graph is still one disc (K-11). Nothing in them asks for
+another width, size or opacity.
+
+**Over the drawing's bound.** With the server's limits raised by
+configuration, `Lists` is shown first, and `Drawing` states "This result
+has 20,000 vertices and 40,000 edges. A drawing holds at most 5,000
+vertices and 10,000 edges. Lists shows the whole result." No region is
+made and no layout runs.
+
+| Result | Answer | Awaited and received | JavaScript heap |
+| --- | --- | --- | --- |
+| 5,100 vertices, 10,200 edges | 28.9 MB | 2.1 s | 18 to 45 MB |
+| 20,000 vertices, 40,000 edges | 113 MB | 8.0 s | 18 to 129 MB |
+
+**What the graphics context holds at the caps (K-10).** The buffers and
+textures the library asks for, summed while they live, and the canvas,
+taken as two color buffers and one of depth. A browser may hold more.
+
+| Window, device pixels to a CSS pixel | Library | Canvas | Together |
+| --- | --- | --- | --- |
+| 1440 by 900, one | 10 MB | 12 MB | 22 MB |
+| 1440 by 900, two | 34 MB | 47 MB | 80 MB |
+| 1920 by 1080, one | 16 MB | 20 MB | 36 MB |
+| 1920 by 1080, two | 55 MB | 79 MB | 134 MB |
+
+The graph itself is under 3 MB of each. The rest is the picture's pixels.
+
+**Several graph queries at once.** The server's measurement row of section
+8.8, over 400,000 rows of 116 columns, with a temporary addition. The
+server had one processor (`GOMAXPROCS` 1).
+
+| Queries at once | Each answered in | Server's peak memory |
+| --- | --- | --- |
+| 1 | 3.4 to 3.5 s | 0.6 GB |
+| 2 | 6.8 to 6.9 s | 0.8 GB |
+| 4 | 13.7 to 13.8 s | 1.4 GB |
+
+Every answer was whole. The time grows with the number of queries, so on
+one processor about eight at once would reach the route's 30 seconds; that
+is a calculation and was not run.
+
+**The saved result viewer and a superseded result.** The viewer states a
+browser that cannot draw and shows its lists. It returns from a lost
+context by each of the three ways, with its selection and its drawer. A
+selection made in the drawing of a table deleted since is refused: the
+drawing and drawer go, the graph is stale, and `Recompute graph` draws the
+tables that are left with nothing selected.
+
+**What the tests are worth.** Seven faults were planted, each proven in the
+file before its run counted.
+
+| Planted fault | Row that failed |
+| --- | --- |
+| The ring's reach not scaled | `pixel_ratio` |
+| The vertex's softened edge scaled | `pixel_ratio` |
+| The ratio not followed | `pixel_ratio` |
+| Followed, but only its first change | `pixel_ratio` |
+| Followed, the canvas not made again | `pixel_ratio` |
+| Followed, the styles not given the ratio | `pixel_ratio` |
+| The viewer told that all is well, and a stale graph kept | `no_context`, `stopped` and `superseded` |
+
+The row's first form passed and proved nothing. A Playwright screenshot
+puts the page back to its context's own ratio, so it read the same picture
+twice, equal to the last digit. The reader now captures through the
+session that changed the ratio, and the row asserts the ratio after each
+reading. Its second form missed the fourth fault, because it opened a new
+drawing between the two moves.
+
+**Checks.** On the final tree, in the worktree.
+
+| Check | Result |
+| --- | --- |
+| `make format`; `make lint` with `CHECK=types`, `frontend` and `frontend-boundary`; `make source-check` with `CHECK=generated`, `schema` and `catalog`; `make frontend-fallow-static` | Pass |
+| `make test-slice AFFECTED=check` over the eight paths | 143 rows pass (run `ws16-affected-230703`) |
+| The Network Flow browser and visual rows, by `ROWS=` | 52 pass: 35 in `ws16-nfrest-230929`, two of them visual, and the 17 of the drawing in `ws16-nfdraw-231119`. No golden changed |
+| 13 rows of the drawing at two device pixels to a CSS pixel, by a temporary line in the spec file | 13 pass (run `ws16-dpr2-final-231258`). Four passed before the repairs, and 11 with faults 1 and 2 repaired |
+| The four new or extended rows, `make test-stress` with `REPEAT=10 LOAD=none` | 10 of 10 repeats pass (run `ws16-stress-231516`) |
+
+Not run: `make check`, the whole visual suite, the measurement rows on the
+final tree, and the rows that only `ci` selects for other owners.
+
+**Found and not built.**
+
+- G-24 of section 5: a graph refused for its size names an error code and
+  not what to do.
+- An import that fills the database is reported as a failed validation,
+  "Import apply failed. Sending the same request again will not work."
+  The browser tests' database holds 512 MB, and 400,000 rows did not fit;
+  the same file went in once it held 3 GB. The cause is taken from that
+  contrast and not from PostgreSQL's log. It is the Imports owner's.
+
+**The first item, still to do.** Scratch copies of the page are kept
+outside the repository, in this session's kept scripts, as `ws16-page`. It
+shows the product's own drawing component with two made-up graphs at the
+caps, moves, zooms and selects by itself for about 30 seconds, and says
+whether the browser drew in software. Any later thread can do the same
+with the measurement row's steps. Its figure decides whether WS-15 (G-19)
+is worth doing.
+
+**Not proven.** A real change of screen: the row and the scratch pages
+change the ratio by the browser's emulation. A capture larger than the
+Cisco example from a real network. More than four queries at once.
+
 ## 9. Risks
 
 | Risk | Effect | Handling |
@@ -5921,7 +6110,7 @@ and any other route's answers.
 | K-7. The response takes most of the 30-second bound. | No result, so no drawing. | G-11 halves it. The server's cost per query is out of scope (section 1). WS-5 measured 5.6 s at the caps over 400,000 rows on this host, and 0.7 s to receive the answer on one host (section 8.8). |
 | K-8. CommonJS packages in a worker bundle. | The worker fails to build or to load. | Closed by WS-0 items 4 and 5: both worker forms built and ran. |
 | K-9. Network Analysis's chunk grows. | The workspace opens more slowly for every analyst. | The drawing is a chunk of its own, loaded when first shown: about 450 KB raw and 113 KB gzip, with a worker of 5.5 KB (WS-0 item 5). |
-| K-10. Memory at the caps. | A parsed 55 MB response, a second copy as a graph and the graphics buffers. | G-11. WS-0 items 3 and 9: about 40 MB of JavaScript heap at the default caps without references. WS-5 measured 45 MB in the product (section 8.8). Graphics memory and raised caps unmeasured. |
+| K-10. Memory at the caps. | A parsed 55 MB response, a second copy as a graph and the graphics buffers. | G-11. WS-0 items 3 and 9: about 40 MB of JavaScript heap at the default caps without references. WS-5 measured 45 MB in the product (section 8.8). WS-16 measured about 65 MB at the default caps over 400,000 rows, 129 MB for a result of 20,000 vertices and 40,000 edges, which is listed and not drawn, and 22 to 134 MB of graphics memory by window and screen (section 8.20). |
 | K-11. A drawing of 5,000 vertices is a tangle however fast it is. | The picture tells little. | Neighbor emphasis and labels by size (G-4). WS-0 item 12 confirmed the tangle and found one variant that reads; Q-8 took it, and GD-2 states it. The real answer is reduction on the server, which is out of scope. WS-5's first pictures of the product's drawing at the caps show one disc of vertices at the fitted view (section 8.8). |
 | K-12. A content security policy is added to the application later. | Sigma's injected `style` element or a worker address is refused. | The worker is a module of the application's own origin. D-8 removes the gesture hint; WS-0 item 5 checks what remains. |
 
@@ -6449,3 +6638,20 @@ and any other route's answers.
   Section 21 of the cross-owner tracker holds the figures, the reason and
   the open questions. No code changed. Check: `make lint-markdown` in the
   worktree. Next: WS-16, whose first item needs the maintainer's browser.
+- **2026-12-30. WS-16 run but for its first item, and three faults
+  repaired (section 8.20).** On the maintainer's "Do step 1, then stop:
+  WS-16: the proofs no run has reached, the first one in your own
+  browser". 400,000 rows go through the browser in one run, 7.1 s from the
+  press to the picture in software. On a screen of two device pixels to a
+  CSS pixel the selected ring closed on its vertex, vertices were half a
+  pixel small, and a window moved to such a screen drew at the wrong
+  scale; all three are repaired in the worktree `nf-graph-ws1` on
+  `ce4faefff`, uncommitted. Raised: G-24. New rows:
+  `graph_drawing_pixel_ratio` and `graph_drawing_superseded`. Check:
+  section 8.20, and `make lint-markdown` in the worktree. Next: the
+  maintainer opens the page of the first item, and the landing.
+- **2026-12-31. WS-16's three repairs landed (section 8.20).** On the
+  maintainer's "Land the three screen repairs on main". Replayed onto
+  `99f88d6f1` and checked again there. Next: the first item, when the
+  maintainer opens the page; then WS-15 if its figure calls for it, and
+  WS-V2.

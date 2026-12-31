@@ -65,6 +65,8 @@ export const graphDrawingLayers = [
 
 const selectedLineExtra = 2;
 const ringWidth = 2;
+/** How far inside its size the library draws a vertex's edge, in CSS px. */
+const smoothing = 0.5;
 
 /** What the drawing's selection and the pointer make of one mark. */
 type MarkState = Pick<
@@ -105,18 +107,18 @@ export function graphDrawingVertexShown(
 
 /**
  * The library's sizes are not drawn sizes. It draws a line at half its size
- * and a vertex one smoothing pixel of the screen short of twice its size; it
- * places a ring and a label from the vertex's size, not from its drawn edge,
- * and draws the ring a quarter pixel thinner than its border width. The
- * browser rows measure what is drawn.
+ * and a vertex one CSS px short of twice its size, on every screen; it places
+ * a ring and a label from the vertex's size, not from its drawn edge. It
+ * takes a ring's reach in pixels of the screen, where every other size here
+ * is in CSS px, and draws the ring a quarter pixel of the screen thinner than
+ * its border width. The browser rows measure what is drawn.
  */
 export function graphDrawingSizes(pixelRatio: number) {
-  const smoothing = 0.5 / pixelRatio;
   return {
     line: (width: number) => 2 * width,
     vertex: (diameter: number) => diameter / 2 + smoothing,
-    ringReach: graphDrawingRingReach - smoothing,
-    ringWidth: ringWidth + 0.25,
+    ringReach: pixelRatio * (graphDrawingRingReach - smoothing),
+    ringWidth: ringWidth + 0.25 / pixelRatio,
   };
 }
 
