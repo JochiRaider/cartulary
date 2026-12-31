@@ -15,20 +15,12 @@ import (
 func TestSchemaBootstrap_Integration(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
 	t.Run("Current Imports session source is stored once and uncompressed", func(t *testing.T) {
-		db := postgresHarness.MigrationDatabaseThroughT(t, canonicalRepositoryHead(t)).SQL()
+		db := postgresHarness.MigrationDatabaseT(t).SQL()
 		assertCurrentImportSourceStorage(t, db)
 	})
-	for _, boundary := range []int64{0, canonicalRepositoryHead(t) - 1} {
-		t.Run(fmt.Sprintf("from_%d", boundary), func(t *testing.T) {
-			var database *pgtest.MigrationDatabase
-			if boundary == 0 {
-				database = emptyMigrationDatabase(t, postgresHarness)
-			} else {
-				database = postgresHarness.MigrationDatabaseThroughT(t, boundary)
-			}
-			assertSchemaBootstrap(t, database.SQL())
-		})
-	}
+	t.Run("from_0", func(t *testing.T) {
+		assertSchemaBootstrap(t, postgresHarness.EmptyMigrationDatabaseT(t).SQL())
+	})
 }
 
 func assertCurrentImportSourceStorage(t *testing.T, db *sql.DB) {
@@ -130,7 +122,7 @@ func assertSchemaBootstrap(t *testing.T, db *sql.DB) {
 	if err := database_migrations.Apply(context.Background(), db, source); err != nil {
 		t.Fatalf("repeat canonical head apply: %v", err)
 	}
-	assertCount(t, db, `SELECT COUNT(*) FROM schema_migration_lineage WHERE lineage_id = 'cartulary.prod_ddl_rebaseline.v5'`, 1)
+	assertCount(t, db, `SELECT COUNT(*) FROM schema_migration_lineage WHERE lineage_id = 'cartulary.prod_ddl_rebaseline.v6'`, 1)
 
 	if err := db.PingContext(context.Background()); err != nil {
 		t.Fatalf("borrowed database handle was closed by migration apply: %v", err)

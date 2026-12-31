@@ -2790,7 +2790,7 @@ func writeInvalidRestoreVerificationTargetMarker(t testing.TB, cfg configassembl
 }
 
 // operatorDatabaseAtAnotherMigrationPosition prepares a fresh database whose
-// migration ledger stands one version behind this release's head, and a
+// migration ledger stands one version past this release's head, and a
 // deployment configuration for it.
 func operatorDatabaseAtAnotherMigrationPosition(t testing.TB, harness *pgtest.Harness, prefix string) (*pgtest.TestDatabase, operatorExplicitConfigFixture) {
 	t.Helper()
@@ -2800,12 +2800,12 @@ func operatorDatabaseAtAnotherMigrationPosition(t testing.TB, harness *pgtest.Ha
 		t.Fatalf("open database to move its migration ledger: %v", err)
 	}
 	defer db.Close()
-	moved, err := db.ExecContext(context.Background(), `DELETE FROM goose_db_version WHERE version_id = (SELECT max(version_id) FROM goose_db_version)`)
+	moved, err := db.ExecContext(context.Background(), `INSERT INTO goose_db_version (version_id, is_applied) SELECT max(version_id) + 1, true FROM goose_db_version`)
 	if err != nil {
-		t.Fatalf("move migration ledger back: %v", err)
+		t.Fatalf("move migration ledger on: %v", err)
 	}
 	if rows, err := moved.RowsAffected(); err != nil || rows != 1 {
-		t.Fatalf("moved %d migration ledger rows (%v); want the head's 1", rows, err)
+		t.Fatalf("added %d migration ledger rows (%v); want 1", rows, err)
 	}
 	return database, operatorExplicitConfig(t, database.DSN, postgres.PurposeRecovery)
 }

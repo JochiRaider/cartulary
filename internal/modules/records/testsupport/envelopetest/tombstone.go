@@ -43,7 +43,7 @@ SELECT CASE WHEN $2::boolean THEN updated_at
 
 // Envelope clock and version columns are written only when they change, so a
 // tombstone at the last update leaves every mirror-checked column untouched.
-// One statement writes both: the deferred 00011 trigger compares the source row
+// One statement writes both: the deferred Entities trigger compares the source row
 // with the envelope as each update left it, not only as the last one did.
 var advanceTombstoneStatement = sqlshape.Command(`
 UPDATE records
@@ -60,8 +60,8 @@ UPDATE records
  WHERE record_id = $1
 `)
 
-// The Host and Identity source rows mirror their Records envelope; the 00011
-// triggers reject any committed difference.
+// The Host and Identity source rows mirror their Records envelope; the
+// deferred Entities triggers reject any committed difference.
 var envelopeMirrorStatements = []sqlshape.Statement{
 	sqlshape.Command(`
 UPDATE hosts AS source

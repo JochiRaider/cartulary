@@ -179,7 +179,7 @@ or typed-nil participant and names it.
 | Invariant | Owner clause | Where |
 | --- | --- | --- |
 | A judgment is appended and never edited. Three statements update a stored row: the delete state, the restore of a retained value, and the subject repoint of a merge. | Core 02 REQ-02-090; Core 01 REQ-01-335 | [`deleterestore/provider.go`](internal/providers/deleterestore/provider.go), [`rollback/provider.go`](internal/providers/rollback/provider.go), [`merge_effects.go`](merge_effects.go) |
-| A removed assessment is tombstoned and kept. No statement of the module deletes a row, and the serving role holds no `DELETE` on the table. | Core 04 REQ-04-153 | [`00061_assessments_runtime_delete_grant.sql`](../../../db/migrations/00061_assessments_runtime_delete_grant.sql) |
+| A removed assessment is tombstoned and kept. No statement of the module deletes a row, and the serving role holds no `DELETE` on the table. | Core 04 REQ-04-153 | the grants of `assessments` in [`00001_initial_schema.sql`](../../../db/migrations/00001_initial_schema.sql) |
 | References are admitted before the assessor is validated and before any write. | Core 02 REQ-02-083 | [`create_service.go`](create_service.go) |
 | A create and all of its effects commit together or not at all. | Core 01 REQ-01-334 | [`facade.go`](facade.go) |
 | The projection row changes in the transaction of the source write. | Core 01 REQ-01-351 | `servedRowTx` in [`create_service.go`](create_service.go) |
@@ -249,7 +249,7 @@ refused with `protected_set_changed` and writes nothing.
 
 Neither statement filters on deletion, so neither can use
 `assessments_active_subject_lookup_idx`, which covers only rows that are not
-deleted ([`00013_assessments.sql`](../../../db/migrations/00013_assessments.sql)).
+deleted ([`00001_initial_schema.sql`](../../../db/migrations/00001_initial_schema.sql)).
 
 ### Add SQL that names the table
 

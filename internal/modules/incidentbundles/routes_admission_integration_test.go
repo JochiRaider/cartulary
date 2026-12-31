@@ -186,7 +186,7 @@ SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relname
 			t.Fatalf("descriptor read back %#v, want bundle %s of incident %s", descriptor, describedBundle, incidentID)
 		}
 	})
-	// Migration 00049: each export and payload constraint refuses the row it
+	// Each export and payload constraint of the schema refuses the row it
 	// names. Every statement edits this export's own rows inside a transaction
 	// that is rolled back.
 	t.Run("each export and payload constraint refuses its bad row", func(t *testing.T) {

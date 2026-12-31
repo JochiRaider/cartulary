@@ -60,7 +60,7 @@ make db-migrate
 make dev
 ```
 
-`make services-up` starts PostgreSQL and SeaweedFS object storage and initializes the development bucket. `make db-migrate` applies the database schema. `make dev` starts the backend and browser development server; leave that terminal running.
+`make services-up` starts PostgreSQL and SeaweedFS object storage and initializes the development bucket. `make db-migrate` applies the database schema. It refuses a database of an earlier schema lineage and does not convert it; [start over](#start-over-after-a-schema-lineage-change) in that case. `make dev` starts the backend and browser development server; leave that terminal running.
 
 Open **<http://localhost:5173>**. In another terminal, check backend readiness:
 
@@ -69,6 +69,24 @@ curl -fsS http://127.0.0.1:8080/readyz
 ```
 
 HTTP 200 indicates that the active backend dependencies are ready. Startup logs are in `tmp/dev-stack/server.log` and `tmp/dev-stack/web.log`. If a port is occupied or startup fails, inspect the logs and `make doctor` output before retrying; do not reset existing data to troubleshoot a fresh setup.
+
+#### Start over after a schema lineage change
+
+`make db-migrate` reports `historical_migration_lineage` for a database that an earlier lineage created. The database, the objects and the four local folders belong together, so all of them must be empty before the new schema is applied. A new database beside old objects or files is refused with `cryptographic_state_incompatible`.
+
+Stop `make dev` first, because a connected server keeps `make db-reset` from dropping the database. The commands below delete local development data. Look at what each one would remove:
+
+```bash
+make object-store-reset CARTULARY_CLEANUP_DRY_RUN=1
+make db-reset CARTULARY_CLEANUP_DRY_RUN=1
+```
+
+Then empty the four folders you exported above, and run both commands with their confirmation, the object store first. `make db-reset` creates the database again and applies the schema.
+
+```bash
+make object-store-reset CARTULARY_DESTRUCTIVE_CONFIRM=object-store-reset
+make db-reset CARTULARY_DESTRUCTIVE_CONFIRM=db-reset
+```
 
 **Keep this environment local.** Its database, object-store credentials, and initial account are development examples, and the database port is published beyond loopback by the development Compose file. Do not expose this configuration on an untrusted network or reuse its credentials for deployment.
 

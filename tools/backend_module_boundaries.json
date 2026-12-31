@@ -48,8 +48,7 @@
           "tools/**"
         ],
         "allowed_paths": [
-          "internal/modules/database_migrations/**",
-          "internal/testutil/pgtest/**"
+          "internal/modules/database_migrations/**"
         ],
         "production_only": false
       },
@@ -182,12 +181,10 @@
         "production_only": true
       },
       {
-        "id": "targeted-migrations-remain-pgtest-only",
+        "id": "scratch-migration-databases-remain-pgtest-only",
         "symbols": [
-          "ApplyThrough",
-          "MigrationDatabaseT",
-          "MigrationDatabaseThroughT",
-          "RollbackThrough"
+          "EmptyMigrationDatabaseT",
+          "MigrationDatabaseT"
         ],
         "scan_paths": [
           "cmd/**",
@@ -3850,7 +3847,6 @@
         "internal/testutil/**"
       ],
       "allowed_paths": [
-        "internal/modules/database_migrations/member_preference_backfill_test.go",
         "internal/modules/incidents/testsupport/storetest/**"
       ],
       "production_only": false,

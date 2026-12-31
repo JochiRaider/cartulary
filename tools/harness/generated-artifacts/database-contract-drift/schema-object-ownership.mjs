@@ -1,7 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { ownersByVersion as ownerByVersion } from "../../../database-migrations/owner-allocation.mjs";
-import { catalogDDLSource } from "../../../database-migrations/catalog-ddl-source.mjs";
+import { collectCatalogObjects } from "../../../database-migrations/catalog-objects.mjs";
+import { requireCatalogPolicy } from "../../../database-migrations/catalog-policy.mjs";
+import { allocateOwnership } from "../../../database-migrations/owner-allocation.mjs";
 import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoRedundantIndex } from "../../../database-migrations/foreign-key-coverage.mjs";
 import {
   assertObjectKeys,
@@ -51,10 +52,7 @@ const ownershipSchema = JSON.parse(readFileSync(
 ));
 const runtimeClasses = new Set(ownershipSchema.$defs.runtime_access_class.enum);
 const recoveryAccessClasses = new Set(ownershipSchema.$defs.recovery_access_class.enum);
-const profileIDs = new Set([
-  "enterprise_authentication", "import", "incident_portability", "network_flow_activity",
-  "reference_pack", "snapshot_reporting",
-]);
+const profileIDs = new Set(ownershipSchema.$defs.profile_id.enum);
 const recoveryClasses = new Set([
   "authoritative_required", "excluded_rebuildable", "excluded_security_state",
   "excluded_recovery_metadata", "excluded_transient", "not_applicable",
@@ -90,12 +88,13 @@ export function validateSchemaObjectOwnership(root) {
       .filter((entry) => entry.management_class === "cartulary_authored")
       .map((entry) => [`${entry.object_kind}:${entry.qualified_name}`, entry]),
   );
-  const observed = collectFinalAuthoredObjects(migrationDir, actualFiles);
-  const migrationSources = actualFiles.map((filename) => ({
-    filename, source: readFileSync(path.join(migrationDir, filename), "utf8"),
+  const migrationSources = actualFiles.map((filename, index) => ({
+    version: index + 1, filename, source: readFileSync(path.join(migrationDir, filename), "utf8"),
   }));
+  requireCatalogPolicy(migrationSources);
   requireForeignKeyCoverage(collectForeignKeyCoverage(migrationSources), manifest.entries);
   requireNoRedundantIndex(migrationSources);
+  const observed = collectCatalogObjects(migrationSources);
   const missing = [...observed.keys()].filter((identity) => !authoredByIdentity.has(identity));
   const stale = [...authoredByIdentity.keys()].filter((identity) => !observed.has(identity));
   if (missing.length > 0 || stale.length > 0) {
@@ -104,11 +103,19 @@ export function validateSchemaObjectOwnership(root) {
     );
   }
 
-  for (const [identity, allocation] of observed) {
+  const recoveryCatalog = JSON.parse(
+    readFileSync(path.join(root, "contracts/recovery/fixtures/recovery-state-catalog.v3.json"), "utf8"),
+  );
+  const ownership = allocateOwnership(observed, recoveryCatalog);
+  for (const [identity, object] of observed) {
     const entry = authoredByIdentity.get(identity);
-    if (entry.migration_version !== allocation.version || entry.migration_file !== allocation.filename) {
+    const { owner, profile } = ownership.get(identity);
+    if (entry.migration_version !== object.version || entry.migration_file !== object.filename) {
+      throw new Error(`${manifestFile} allocates ${identity} to ${entry.migration_file}, expected ${object.filename}`);
+    }
+    if (entry.source_owner !== owner || entry.extension_profile_id !== profile) {
       throw new Error(
-        `${manifestFile} allocates ${identity} to ${entry.migration_file}, expected ${allocation.filename}`,
+        `${manifestFile} gives ${identity} owner ${entry.source_owner} and profile ${entry.extension_profile_id}, expected ${owner} and ${profile}`,
       );
     }
   }
@@ -192,10 +199,6 @@ function validateEntry(entry, label, ownerSet, migrationAllocation) {
     if (entry.migration_file !== migrationAllocation.get(version)) {
       throw new Error(`${label} must use the canonical migration version/file allocation`);
     }
-    const allocatedOwner = ownerByVersion.get(version);
-    if (sourceOwner !== allocatedOwner && !["table", "constraint", "index", "trigger"].includes(entry.object_kind)) {
-      throw new Error(`${label}.source_owner must be ${allocatedOwner} for migration ${version}`);
-    }
   } else if (entry.migration_version !== null || entry.migration_file !== null) {
     throw new Error(`${label} non-authored objects must not have a migration allocation`);
   }
@@ -241,134 +244,4 @@ function validateApproval(rawApproval, label, sourceOwner) {
   requireString(approval.rationale, `${label}.rationale`);
   requireString(approval.expected_access_pattern, `${label}.expected_access_pattern`);
   requireString(approval.approved_by_requirement, `${label}.approved_by_requirement`, { pattern: requirementPattern });
-}
-
-function collectFinalAuthoredObjects(migrationDir, filenames) {
-  const objects = new Map();
-  for (const [index, filename] of filenames.entries()) {
-    const source = catalogDDLSource(readFileSync(path.join(migrationDir, filename), "utf8").split(/^-- \+goose Down\s*$/mu, 1)[0]);
-    collectEvents(source, index + 1, filename, objects);
-  }
-  return objects;
-}
-
-function collectEvents(source, version, filename, objects) {
-  const events = [];
-  scanRelationEvents(source, /\b(CREATE|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:ONLY\s+)?([A-Za-z_][A-Za-z0-9_.]*)/giu, "table", version, filename, events);
-  scanEvents(source, /\b(CREATE(?:\s+OR\s+REPLACE)?|DROP)\s+(?:MATERIALIZED\s+)?VIEW\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_.]*)/giu, "view", version, filename, events);
-  scanEvents(source, /\b(CREATE|DROP)\s+SEQUENCE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([A-Za-z_][A-Za-z0-9_.]*)/giu, "sequence", version, filename, events);
-  scanIndexEvents(source, version, filename, events);
-  scanEvents(source, /\b(CREATE(?:\s+OR\s+REPLACE)?|DROP)\s+FUNCTION\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_.]*)\s*\(/giu, "routine", version, filename, events);
-  scanTriggerEvents(source, version, filename, events);
-  scanConstraintEvents(source, version, filename, events);
-  for (const event of events.sort((left, right) => left.position - right.position)) {
-    event.apply(objects);
-  }
-}
-
-function scanRelationEvents(source, regex, kind, version, filename, events) {
-  for (const match of source.matchAll(regex)) {
-    events.push({
-      position: match.index ?? 0,
-      apply(objects) {
-        const name = qualify(match[2]);
-        const identity = `${kind}:${name}`;
-        if (match[1].toUpperCase() === "DROP") {
-          objects.delete(identity);
-          for (const [candidate, allocation] of objects) {
-            if (
-              allocation.relation === name ||
-              candidate.startsWith(`constraint:${name}.`) ||
-              candidate.startsWith(`trigger:${name}.`)
-            ) {
-              objects.delete(candidate);
-            }
-          }
-        } else {
-          objects.set(identity, { version, filename });
-        }
-      },
-    });
-  }
-}
-
-function scanIndexEvents(source, version, filename, events) {
-  const regex = /\b(CREATE(?:\s+UNIQUE)?|DROP)\s+INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([A-Za-z_][A-Za-z0-9_.]*)(?:\s+ON\s+(?:ONLY\s+)?([A-Za-z_][A-Za-z0-9_.]*))?/giu;
-  for (const match of source.matchAll(regex)) {
-    events.push({
-      position: match.index ?? 0,
-      apply(objects) {
-        const identity = `index:${qualify(match[2])}`;
-        if (match[1].toUpperCase() === "DROP") {
-          objects.delete(identity);
-        } else {
-          objects.set(identity, { version, filename, relation: qualify(match[3]) });
-        }
-      },
-    });
-  }
-}
-
-function scanEvents(source, regex, kind, version, filename, events) {
-  for (const match of source.matchAll(regex)) {
-    events.push({
-      position: match.index ?? 0,
-      apply(objects) {
-        const name = qualify(match[2]);
-        const identity = `${kind}:${name}`;
-        if (match[1].toUpperCase() === "DROP") objects.delete(identity);
-        else objects.set(identity, { version, filename });
-      },
-    });
-  }
-}
-
-function scanTriggerEvents(source, version, filename, events) {
-  const regex = /\b(CREATE|DROP)\s+(CONSTRAINT\s+)?TRIGGER\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)[\s\S]{0,500}?\s+ON\s+([A-Za-z_][A-Za-z0-9_.]*)/giu;
-  for (const match of source.matchAll(regex)) {
-    events.push({
-      position: match.index ?? 0,
-      apply(objects) {
-        const relation = qualify(match[4]);
-        const identity = `trigger:${relation}.${match[3]}`;
-        const constraintIdentity = `constraint:${relation}.${match[3]}`;
-        if (match[1].toUpperCase() === "DROP") {
-          objects.delete(identity);
-          if (match[2]) objects.delete(constraintIdentity);
-        } else {
-          objects.set(identity, { version, filename, relation });
-          if (match[2]) objects.set(constraintIdentity, { version, filename, relation });
-        }
-      },
-    });
-  }
-}
-
-function scanConstraintEvents(source, version, filename, events) {
-  const regex = /\b(ADD|DROP)?\s*CONSTRAINT\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(PRIMARY\s+KEY|UNIQUE))?/giu;
-  for (const match of source.matchAll(regex)) {
-    if (!match[1] && match[2].toUpperCase() === "TRIGGER") continue;
-    events.push({
-      position: match.index ?? 0,
-      apply(objects) {
-        const prefix = source.slice(0, match.index ?? 0);
-        const tableMatches = [...prefix.matchAll(/\b(?:ALTER\s+TABLE(?:\s+ONLY)?|CREATE\s+TABLE)\s+([A-Za-z_][A-Za-z0-9_.]*)/giu)];
-        const table = tableMatches.length > 0 ? qualify(tableMatches.at(-1)[1]) : "public.unknown";
-        const identity = `constraint:${table}.${match[2]}`;
-        const indexIdentity = `index:${qualify(match[2])}`;
-        if ((match[1] ?? "").toUpperCase() === "DROP") {
-          objects.delete(identity);
-          objects.delete(indexIdentity);
-        } else {
-          objects.set(identity, { version, filename, relation: table });
-          if (match[3]) objects.set(indexIdentity, { version, filename, relation: table });
-        }
-      },
-    });
-  }
-}
-
-function qualify(value) {
-  const normalized = value.replaceAll('"', "").trim().toLowerCase();
-  return normalized.includes(".") ? normalized : `public.${normalized}`;
 }

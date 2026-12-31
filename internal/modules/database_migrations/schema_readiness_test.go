@@ -24,10 +24,7 @@ func TestEnsureSchemaReadyAllowsCurrentHead(t *testing.T) {
 
 func TestEnsureSchemaReadyRejectsEmptyDatabase(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
-	migrationDB := postgresHarness.MigrationDatabaseThroughT(t, 1)
-	if err := migrationDB.RollbackThrough(context.Background(), 0); err != nil {
-		t.Fatalf("rollback empty schema fixture: %v", err)
-	}
+	migrationDB := postgresHarness.EmptyMigrationDatabaseT(t)
 	databaseName := migrationScratchDatabaseName(t, migrationDB.SQL())
 	pool := openSchemaReadinessPoolForDatabase(t, postgresHarness.AdminDSN(), databaseName)
 
@@ -36,9 +33,9 @@ func TestEnsureSchemaReadyRejectsEmptyDatabase(t *testing.T) {
 }
 
 func TestEnsureSchemaReadyRejectsBehindCurrentLine(t *testing.T) {
-	_, pool := migratedSchemaReadinessDatabase(t, "schema-ready-behind", 1)
+	_, pool := ledgerDatabase(t, 1)
 
-	err := postgres.EnsureSchemaReady(context.Background(), pool, canonicalMigrationSource(t))
+	err := postgres.EnsureSchemaReady(context.Background(), pool, ledgerCatalog(t, 2))
 	requireSchemaReadinessDiagnostic(t, err, "schema_migration_required")
 }
 
@@ -60,7 +57,7 @@ func TestEnsureSchemaReadyRejectsAheadCurrentLine(t *testing.T) {
 func TestEnsureSchemaReadyRejectsHistoricalLineAboveHead(t *testing.T) {
 	repositoryHead := canonicalRepositoryHead(t)
 	aheadVersion := repositoryHead + 1
-	db, pool := migratedSchemaReadinessDatabase(t, "schema-ready-historical-above-head", 0)
+	db, pool := ledgerDatabase(t, 0)
 	if _, err := db.ExecContext(context.Background(), `DROP TABLE schema_migration_lineage`); err != nil {
 		t.Fatalf("remove current migration lineage: %v", err)
 	}
@@ -79,7 +76,7 @@ func TestEnsureSchemaReadyRejectsHistoricalLineAboveHead(t *testing.T) {
 }
 
 func TestEnsureSchemaReadyReportsWrongLineage(t *testing.T) {
-	db, pool := migratedSchemaReadinessDatabase(t, "schema-ready-wrong-lineage", 1)
+	db, pool := ledgerDatabase(t, 0)
 	if _, err := db.ExecContext(context.Background(), `
 DELETE FROM schema_migration_lineage;
 INSERT INTO schema_migration_lineage (lineage_id, description)
@@ -99,7 +96,7 @@ VALUES ('cartulary.legacy_line.v1', 'legacy test line');
 }
 
 func TestEnsureSchemaReadyRejectsZeroOnlyHistory(t *testing.T) {
-	db, pool := migratedSchemaReadinessDatabase(t, "schema-ready-zero-only", 1)
+	db, pool := ledgerDatabase(t, 0)
 	if _, err := db.ExecContext(context.Background(), `
 DELETE FROM goose_db_version WHERE version_id <> 0;
 DROP TABLE schema_migration_lineage;
@@ -114,9 +111,10 @@ DROP TABLE schema_migration_lineage;
 }
 
 func TestEnsureSchemaReadyRejectsInvalidHistoryMatrix(t *testing.T) {
+	source := ledgerCatalog(t, 3)
 	tests := []struct {
 		name    string
-		through int64
+		through int
 		mutate  string
 	}{
 		{name: "duplicate", through: 2, mutate: `INSERT INTO goose_db_version (version_id, is_applied) VALUES (2, true)`},
@@ -134,13 +132,13 @@ VALUES ('cartulary.legacy_line.v1', 'legacy test line');
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			db, pool := migratedSchemaReadinessDatabase(t, "schema-ready-invalid-"+test.name, test.through)
+			db, pool := ledgerDatabase(t, test.through)
 			if _, err := db.ExecContext(context.Background(), test.mutate); err != nil {
 				t.Fatalf("seed invalid migration history: %v", err)
 			}
 			requireSchemaReadinessDiagnostic(
 				t,
-				postgres.EnsureSchemaReady(context.Background(), pool, canonicalMigrationSource(t)),
+				postgres.EnsureSchemaReady(context.Background(), pool, source),
 				"schema_migration_history_invalid",
 			)
 		})
@@ -148,7 +146,7 @@ VALUES ('cartulary.legacy_line.v1', 'legacy test line');
 }
 
 func TestEnsureSchemaReadyRejectsMixedLineage(t *testing.T) {
-	db, pool := migratedSchemaReadinessDatabase(t, "schema-ready-mixed-lineage", 1)
+	db, pool := ledgerDatabase(t, 0)
 	if _, err := db.ExecContext(context.Background(), `
 INSERT INTO schema_migration_lineage (lineage_id, description)
 VALUES ('cartulary.legacy_line.v1', 'legacy test line');
@@ -162,19 +160,20 @@ VALUES ('cartulary.legacy_line.v1', 'legacy test line');
 	}
 }
 
-func migratedSchemaReadinessDatabase(t testing.TB, prefix string, throughVersion int64) (*sql.DB, *pgxpool.Pool) {
+// ledgerDatabase returns a database that a number of versions of ledgerCatalog
+// made. Zero versions stands for the canonical schema.
+func ledgerDatabase(t testing.TB, versions int) (*sql.DB, *pgxpool.Pool) {
 	t.Helper()
 
 	postgresHarness := pgtest.Start(t)
-	var migrationDB *pgtest.MigrationDatabase
-	if throughVersion == 0 {
-		migrationDB = postgresHarness.MigrationDatabaseT(t)
+	var db *sql.DB
+	if versions == 0 {
+		db = postgresHarness.MigrationDatabaseT(t).SQL()
 	} else {
-		migrationDB = postgresHarness.MigrationDatabaseThroughT(t, throughVersion)
+		db = postgresHarness.EmptyMigrationDatabaseT(t).SQL()
+		applySource(t, db, ledgerCatalog(t, versions))
 	}
-	db := migrationDB.SQL()
-	databaseName := migrationScratchDatabaseName(t, db)
-	return db, openSchemaReadinessPoolForDatabase(t, postgresHarness.AdminDSN(), databaseName)
+	return db, openSchemaReadinessPoolForDatabase(t, postgresHarness.AdminDSN(), migrationScratchDatabaseName(t, db))
 }
 
 func migrationScratchDatabaseName(t testing.TB, db *sql.DB) string {

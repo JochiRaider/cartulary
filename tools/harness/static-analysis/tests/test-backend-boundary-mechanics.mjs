@@ -145,7 +145,7 @@ export function registerBoundariesTests() {
     const approved = [
       { relative: "db/migrations/source.go", content: "package migrations\nfunc Source() { database_migrations.BuildCanonicalEmbedded(files, embeddedPath) }" },
       { relative: "internal/modules/database_migrations/migrations.go", content: 'package migrations\nimport "github.com/JochiRaider/cartulary/internal/modules/database_migrations/sourcecatalog"\nfunc BuildCanonicalEmbedded() {}' },
-      { relative: "internal/testutil/pgtest/pgtest.go", content: 'package pgtest\nimport "github.com/JochiRaider/cartulary/internal/modules/database_migrations/sourcecatalog"\nfunc (m *MigrationDatabase) ApplyThrough() {}\nfunc (m *MigrationDatabase) RollbackThrough() {}' },
+      { relative: "internal/testutil/pgtest/pgtest.go", content: 'package pgtest\nfunc (h *Harness) MigrationDatabaseT() {}' },
       { relative: "internal/app/server/runtime_test.go", content: 'package server\nimport "github.com/JochiRaider/cartulary/internal/testutil/pgtest"' },
     ];
     const policy = { ...prepareBoundaryPolicy(emptyPolicy()), migrationSourceBoundary: boundary };
@@ -160,7 +160,8 @@ export function registerBoundariesTests() {
       ["internal/modules/database_migrations/forbidden.go", "const migrationAdvisoryLockID = 1", "forbidden_go_declaration", "database-migrations-single-lock-policy-owner"],
       ["internal/modules/database_migrations/migrationevidence/forbidden.go", "type ManifestFailure struct{}", "forbidden_go_declaration", "migration-evidence-no-exported-manifest-failure"],
       ["internal/testutil/pgtest/forbidden.go", "func NewMigrationDatabase() {}", "forbidden_go_declaration", "pgtest-no-raw-migration-scratch-surface"],
-      ["internal/app/server/forbidden.go", "func ApplyThrough() {}", "forbidden_go_declaration", "targeted-migrations-remain-pgtest-only"],
+      ["internal/app/server/forbidden.go", "func MigrationDatabaseT() {}", "forbidden_go_declaration", "scratch-migration-databases-remain-pgtest-only"],
+      ["internal/testutil/pgtest/forbidden.go", 'import "github.com/JochiRaider/cartulary/internal/modules/database_migrations/sourcecatalog"', "forbidden_go_import", "database-migrations-sourcecatalog-import"],
       ["internal/app/server/forbidden.go", "func build() { database_migrations.BuildCanonicalEmbedded() }", "forbidden_go_call", "canonical-migration-source-single-adapter-construction"],
     ]) {
       const violations = evaluateBoundaryPolicy(policy, { migrationBoundaryFiles: [...approved, { relative, content: `package fixture\n${content}` }] }).violations;

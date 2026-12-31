@@ -10,7 +10,7 @@ func RecoveryStateContribution() recoverystate.Contribution {
 }
 
 // DeploymentAdminRecoveryStateContribution classifies the four tables of
-// migration owner deployment_admin (migration 00005), which has no Go module.
+// migration owner deployment_admin, which has no Go module.
 // Recovery is the only Go writer of backup_sets and restore_verification_runs,
 // and recovery assembly already composes the frozen catalog from this package,
 // so the declaration lives here rather than in a one-declaration module or in

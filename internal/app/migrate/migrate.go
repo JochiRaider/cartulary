@@ -11,8 +11,6 @@ import (
 	dbmigrations "github.com/JochiRaider/cartulary/db/migrations"
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
 	database_migrations "github.com/JochiRaider/cartulary/internal/modules/database_migrations"
-	"github.com/JochiRaider/cartulary/internal/modules/networkflow"
-	reportingmigration "github.com/JochiRaider/cartulary/internal/modules/reporting/migrationadmission"
 	"github.com/JochiRaider/cartulary/internal/platform/cryptography"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 )
@@ -40,10 +38,8 @@ func newMigrateRunner(stderr io.Writer) migrateRunner {
 			return loaded, nil
 		},
 		openSQL: postgres.OpenSQL,
-		apply: func(ctx context.Context, db, guard *sql.DB, source *database_migrations.Source, inspect func(context.Context) error) error {
-			return database_migrations.ApplyWithCryptoAdmission(ctx, db, guard, source, inspect, networkflow.ValidateMigrationAdmission, reportingmigration.Validate)
-		},
-		source: dbmigrations.Source,
+		apply:   database_migrations.ApplyWithCryptoAdmission,
+		source:  dbmigrations.Source,
 	}
 }
 
@@ -70,8 +66,8 @@ func (runner migrateRunner) runCLI(ctx context.Context, args []string) int {
 // failureLine is the one standard-error line Core 04 REQ-04-176 allows for a
 // failed run: the remediation report, or one code of the closed set. Resolver
 // reasons are closed where they are built. A migration reason its owner does
-// not list, such as a ReasonCode of another module's error, becomes
-// migration_operation_failed, so no cause text reaches the line.
+// not list becomes migration_operation_failed, so no cause text reaches the
+// line.
 func failureLine(err error) string {
 	switch {
 	case errors.Is(err, cryptography.ErrExecutionPolicy):

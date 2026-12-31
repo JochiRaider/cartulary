@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:52a5b9ffa0329502ef4f7afd354195c2eabafde41e34ae21a02f89aceaa4317a",
+  "input_digest": "sha256:cfae7218469f041da066839c80f313b64f2d168ebf12efe82ae993e4f28f419a",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -1092,7 +1092,7 @@
     {
       "path": "tools/harness/generated-artifacts/database-contract-drift/schema-object-ownership.mjs",
       "role": "renderer_source",
-      "hash": "sha256:3e3b7e7f014274885db08414c2aaf86d2a630b1e59bbaf23dc09efffafbec8de"
+      "hash": "sha256:281a1e4fef3f5ee63eda6086aa104e702b91304bba9298cb11146caf21a898c1"
     },
     {
       "path": "tools/harness/generated-artifacts/design-presentation/design-presentation-cli.mjs",
@@ -1492,7 +1492,7 @@
     {
       "path": "tools/test_families/module.database_migrations.json",
       "role": "test_family_manifest",
-      "hash": "sha256:cabb0a5ad1393bc6bed4fb2af6c32ce92bcfdb341d1bd31023ba786adc0e826d"
+      "hash": "sha256:3072477c8c2528294532ca44bda8ee8d8aca94cb6594a4f558c58a2a43902da5"
     },
     {
       "path": "tools/test_families/module.entities.json",

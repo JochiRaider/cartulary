@@ -249,7 +249,8 @@ curl --cacert "$work_dir/tls/ca.pem" --tlsv1.3 -fsS "${public_origin}${asset_pat
 compose run --rm --no-deps object-store-init >"$work_dir/repeated-object-init.json"
 jq -e '.already_exists == true and .created == false' "$work_dir/repeated-object-init.json" >/dev/null
 
-migration_count="$(compose exec -T --user postgres postgres psql -U postgres -d cartulary -Atc "SELECT COUNT(*) FROM goose_db_version WHERE is_applied = true;" | tr -d '[:space:]')"
+# Row 0 is the ledger's own and exists before any migration has run.
+migration_count="$(compose exec -T --user postgres postgres psql -U postgres -d cartulary -Atc "SELECT COUNT(*) FROM goose_db_version WHERE is_applied = true AND version_id > 0;" | tr -d '[:space:]')"
 [[ "$migration_count" =~ ^[0-9]+$ ]] || fail "migration count was not numeric"
 ((migration_count > 0)) || fail "migrate did not apply migrations"
 

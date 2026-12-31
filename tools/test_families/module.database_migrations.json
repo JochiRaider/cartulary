@@ -56,6 +56,7 @@
           "TestCryptoAdmissionExternalStateRecheck_Integration",
           "TestCryptoAdmissionFreshConcurrentAndReadOnly_Integration",
           "TestCryptoAdmissionInterruptedInitializationRejectsRetry_Integration",
+          "TestCryptoAdmissionOfAdmittedDatabase_Integration",
           "TestCryptoAdmissionRejectsRetainedState_Integration"
         ]
       },
@@ -117,18 +118,18 @@
       "selector": {
         "package": "./internal/modules/database_migrations",
         "tests": [
-          "TestComparisonKeyAudit_Integration",
+          "TestBaselineDownRefuses_Integration",
+          "TestCatalogComparisonReportsEachPlantedDifference_Integration",
           "TestConsolidatedBaselineIntegrity_Integration",
           "TestForeignKeyCoverageUsesInstalledIndexKeys_Integration",
-          "TestHistoricalProductionDDLRollbackThroughZeroResidue_Integration",
           "TestImportSourceIndexPreservesAssociationsAndPrivileges_Integration",
-          "TestLinksTagKeyRepair_Integration",
-          "TestMemberPreferenceObjectBackfill_Integration",
+          "TestInstalledTextKeys_Integration",
+          "TestInstalledTimelineTagLabels_Integration",
+          "TestLaterMigrationOnPopulatedBaseline_Integration",
           "TestProductionDDLCatalogManifestParity_Integration",
           "TestProductionDDLContaminationFailsBeforeMutation_Integration",
           "TestProductionDDLExtensionPrerequisiteMatrix_Integration",
-          "TestReferencePackGenericIndexStorageBound_Integration",
-          "TestTimelineTagLabelRepair_Integration"
+          "TestReferencePackGenericIndexStorageBound_Integration"
         ]
       },
       "evidence_class": "integration",
@@ -163,7 +164,6 @@
           "TestMigrationLineagePreflightAllowsCurrentLine",
           "TestMigrationLineagePreflightRejectsPreviousLineages",
           "TestMigrationLineagePreflightRejectsUnmarkedNonzeroDatabase",
-          "TestMigrationLineagePreflightReportsApplyHeadTarget",
           "TestProductionPreflightStateMatrix",
           "TestScratchRollbackPreservesCompletedSteps_Integration"
         ]
@@ -225,7 +225,6 @@
       "selector": {
         "package": "./internal/modules/database_migrations",
         "tests": [
-          "TestIncidentMembershipBaseline_Integration",
           "TestSchemaBootstrap_Integration"
         ]
       },
@@ -414,9 +413,6 @@
       "selector": {
         "package": "./internal/modules/database_migrations",
         "tests": [
-          "TestProductionDDLCatalogSQLStandardRoutineGrantBoundary",
-          "TestProductionDDLCatalogStructuralPolicy",
-          "TestProductionDDLCatalogStructuralPolicyRejectsRepresentativeViolations",
           "TestProductionDDLObjectManifestContract"
         ]
       },
@@ -494,32 +490,7 @@
       "postgres_isolation": "none"
     },
     {
-      "row_id": "module.database_migrations.unit.schema_bootstrap_guard",
-      "owner_id": "module.database_migrations",
-      "family_id": "module.database_migrations.unit",
-      "collaborator_ids": [],
-      "verification_ids": [
-        "module.database_migrations.verification.migration_mechanics"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/modules/database_migrations",
-        "tests": [
-          "TestSchemaBootstrapMigrationGuard"
-        ]
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "full",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
-      "row_id": "module.database_migrations.unit.test_harness_targeted_operation_validation",
+      "row_id": "module.database_migrations.unit.test_harness_scratch_database_issuance",
       "owner_id": "module.database_migrations",
       "family_id": "module.database_migrations.unit",
       "collaborator_ids": [],
@@ -535,7 +506,7 @@
           "TestDatabaseCleanupRetainsFailedRecoveryAuthority",
           "TestDatabaseCleanupUsesSingleDropOnlyForOwnedDatabase",
           "TestDatabaseFixtureCleanup",
-          "TestMigrationDatabaseTargetedOperationValidation"
+          "TestMigrationDatabaseIssuance"
         ]
       },
       "evidence_class": "unit",

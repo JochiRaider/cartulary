@@ -28,7 +28,7 @@ func TestServerReferencePackRetainedAdmission_Integration(t *testing.T) {
 			}
 			defer db.Close()
 			switch kind {
-			case "crypto state", "schema behind", "schema ahead", "schema lineage":
+			case "crypto state", "schema unapplied", "schema ahead", "schema lineage":
 				admissionfixture.SeedSchemaFailure(t, db, kind)
 			case "binding query failure":
 				admissionfixture.SeedBindingQueryFailure(t, db)

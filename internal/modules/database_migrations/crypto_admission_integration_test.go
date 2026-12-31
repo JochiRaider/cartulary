@@ -2,6 +2,7 @@ package database_migrations_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sync"
@@ -205,57 +206,138 @@ func TestCryptoAdmissionCanceledEmptyRetry_Integration(t *testing.T) {
 	}
 }
 
+// The database of every earlier release is cryptographically admitted, so this
+// is the state in which the migrate command meets one.
+func TestCryptoAdmissionOfAdmittedDatabase_Integration(t *testing.T) {
+	h := pgtest.Start(t)
+	canonical := canonicalMigrationSource(t)
+	later := laterCatalog(t, reversibleLaterMigration)
+	head := canonicalRepositoryHead(t)
+	const earlier = `UPDATE public.schema_migration_lineage SET lineage_id = 'cartulary.prod_ddl_rebaseline.v5';`
+	for _, test := range []struct {
+		name, change string
+		refusedFrom  int64
+	}{
+		{name: "current lineage", change: `SELECT 1`},
+		{name: "earlier lineage at the baseline version", change: earlier, refusedFrom: head},
+		{name: "earlier lineage above the head", change: earlier + `
+INSERT INTO public.goose_db_version (version_id, is_applied) SELECT version, true FROM generate_series((SELECT max(version_id) + 1 FROM public.goose_db_version), 65) AS version;`, refusedFrom: 65},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			target := h.NewDatabaseT(t, "crypto-admitted")
+			db, err := pgtest.OpenPurposeDatabase(t.Context(), target.DSN, postgres.PurposeMigration)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			guard, err := pgtest.OpenPurposeDatabase(t.Context(), target.DSN, postgres.PurposeMigration)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer guard.Close()
+			migrate := func(source *migrations.Source) error {
+				return migrations.ApplyWithCryptoAdmission(t.Context(), db, guard, source, emptyCryptoDependencies)
+			}
+			if err := migrate(canonical); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.ExecContext(t.Context(), test.change); err != nil {
+				t.Fatal(err)
+			}
+			if test.refusedFrom != 0 {
+				report := requireRefusedUnchanged(t, db, func() error { return migrate(later) })
+				if report.FromVersion != test.refusedFrom || report.ToVersion != head+1 {
+					t.Fatalf("unexpected remediation range: %#v", report)
+				}
+				return
+			}
+			if err := migrate(later); err != nil {
+				t.Fatalf("pending migration refused: %v", err)
+			}
+			assertMigrationHead(t, db, head+1)
+			assertCount(t, db, `SELECT count(*) FROM public.application_crypto_format`, 1)
+			requireNoMigrationAdvisoryLocks(t, db)
+		})
+	}
+}
+
 func TestCryptoAdmissionInterruptedInitializationRejectsRetry_Integration(t *testing.T) {
 	h := pgtest.Start(t)
-	target := h.NewDatabaseT(t, "crypto-interrupted")
-	db, err := pgtest.OpenPurposeDatabase(t.Context(), target.DSN, postgres.PurposeMigration)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	guard, err := pgtest.OpenPurposeDatabase(t.Context(), target.DSN, postgres.PurposeMigration)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer guard.Close()
-	source := testMigrationSource(t, `-- +goose Up
+	for name, failing := range map[string]*migrations.Source{
+		"first statement": testMigrationSource(t, `-- +goose Up
 SELECT 1 / 0;
 -- +goose Down
 SELECT 1;
-`)
-	ctx := context.Background()
-	if err := migrations.ApplyWithCryptoAdmission(ctx, db, guard, source, emptyCryptoDependencies); err == nil {
-		t.Fatal("failed migration admitted")
+`),
+		"after the whole schema": baselineFailingAtItsEnd(t),
+	} {
+		t.Run(name, func(t *testing.T) {
+			target := h.NewDatabaseT(t, "crypto-interrupted")
+			db, err := pgtest.OpenPurposeDatabase(t.Context(), target.DSN, postgres.PurposeMigration)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			guard, err := pgtest.OpenPurposeDatabase(t.Context(), target.DSN, postgres.PurposeMigration)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer guard.Close()
+			ctx := context.Background()
+			if err := migrations.ApplyWithCryptoAdmission(ctx, db, guard, failing, emptyCryptoDependencies); err == nil {
+				t.Fatal("failed migration admitted")
+			}
+			requireLedgerAlone(t, db)
+			canonical, err := dbmigrations.Source()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := migrations.ApplyWithCryptoAdmission(ctx, db, guard, canonical, emptyCryptoDependencies); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
+				t.Fatalf("interrupted retry = %v", err)
+			}
+			requireLedgerAlone(t, db)
+			probe, err := guard.Conn(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer probe.Close()
+			var unlocked bool
+			if err := probe.QueryRowContext(ctx, `SELECT pg_try_advisory_lock(4097083627::bigint)`).Scan(&unlocked); err != nil || !unlocked {
+				t.Fatalf("lock not released: %v", err)
+			}
+			unlock := migrationFixtureUnlock(probe, 4097083627)
+			defer func() {
+				if err := unlock(); err != nil {
+					t.Errorf("settle admission lock probe: %v", err)
+				}
+			}()
+		})
 	}
-	var ledger, identity bool
-	if err := db.QueryRowContext(ctx, `SELECT to_regclass('public.goose_db_version') IS NOT NULL,to_regclass('public.application_crypto_format') IS NOT NULL`).Scan(&ledger, &identity); err != nil {
+}
+
+// requireLedgerAlone fails unless the public schema holds the empty migration
+// ledger and nothing that a migration made. The ledger stays on purpose: it is
+// what tells a later attempt that this database is not fresh.
+func requireLedgerAlone(t *testing.T, db *sql.DB) {
+	t.Helper()
+	var ledger bool
+	var applied, others int
+	if err := db.QueryRowContext(t.Context(), `
+SELECT to_regclass('public.goose_db_version') IS NOT NULL,
+       (SELECT count(*) FROM pg_catalog.pg_class AS relation
+         WHERE relation.relnamespace = 'public'::regnamespace AND relation.relname NOT LIKE 'goose_db_version%')
+     + (SELECT count(*) FROM pg_catalog.pg_proc AS routine
+         WHERE routine.pronamespace = 'public'::regnamespace
+           AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend AS member
+                            WHERE member.classid = 'pg_catalog.pg_proc'::regclass AND member.objid = routine.oid AND member.deptype = 'e'))`).Scan(&ledger, &others); err != nil {
 		t.Fatal(err)
 	}
-	if !ledger || identity {
-		t.Fatalf("interrupted state ledger=%t identity=%t", ledger, identity)
+	if !ledger || others != 0 {
+		t.Fatalf("interrupted state ledger=%t, other objects=%d", ledger, others)
 	}
-	canonical, err := dbmigrations.Source()
-	if err != nil {
-		t.Fatal(err)
+	if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM public.goose_db_version WHERE version_id > 0`).Scan(&applied); err != nil || applied != 0 {
+		t.Fatalf("interrupted ledger records %d versions: %v", applied, err)
 	}
-	if err := migrations.ApplyWithCryptoAdmission(ctx, db, guard, canonical, emptyCryptoDependencies); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
-		t.Fatalf("interrupted retry = %v", err)
-	}
-	probe, err := guard.Conn(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer probe.Close()
-	var unlocked bool
-	if err := probe.QueryRowContext(ctx, `SELECT pg_try_advisory_lock(4097083627::bigint)`).Scan(&unlocked); err != nil || !unlocked {
-		t.Fatalf("lock not released: %v", err)
-	}
-	unlock := migrationFixtureUnlock(probe, 4097083627)
-	defer func() {
-		if err := unlock(); err != nil {
-			t.Errorf("settle admission lock probe: %v", err)
-		}
-	}()
 }
 
 func TestCryptoAdmissionConnectionLossNeverPublishesIdentity_Integration(t *testing.T) {

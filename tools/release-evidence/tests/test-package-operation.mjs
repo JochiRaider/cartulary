@@ -303,8 +303,8 @@ test("package operations hold host exclusion and settle cleanup and restart", as
 const recoveryFailure = (reason, schemaID = "cartulary.operator_recovery_result.v2") =>
   JSON.stringify({ schema_id: schemaID, result: "failed", error: { code: "operation_failed", reason_code: reason, message: "fixture failure" } });
 const remediationReport = (reasons) =>
-  JSON.stringify({ schema_id: "cartulary.migration_remediation_report.v1", boundary: "prod_ddl_rebaseline_v5", from_version: 30, to_version: 29,
-    findings: reasons.map(reason => ({ field: "schema_migration_lineage", raw_value: "cartulary.prod_ddl_rebaseline.v1", reason_code: reason, remediation_hint: "Recreate the database." })) });
+  JSON.stringify({ schema_id: "cartulary.migration_remediation_report.v1", boundary: "prod_ddl_rebaseline_v6", from_version: 65, to_version: 1,
+    findings: reasons.map(reason => ({ field: "schema_migration_lineage", raw_value: "cartulary.prod_ddl_rebaseline.v5", reason_code: reason, remediation_hint: "Recreate the database." })) });
 const secret = "postgres://cartulary:fixture-secret-7f3a@postgres:5432/cartulary";
 // Calls that only cleanup may make after a step fails.
 const cleanupCalls = [

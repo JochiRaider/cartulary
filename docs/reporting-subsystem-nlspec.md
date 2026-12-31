@@ -4,12 +4,14 @@ status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
 schema_id: cartulary.reporting_subsystem_nlspec.v1
-document_version: 2.0.1
+document_version: 2.0.2
 ---
 
 # 1. Status, scope, and authority
 
-Version `2.0.1` adopts FU-2 and FU-3 on 2026-12-18 for retained downloads
+Version `2.0.2` is an editorial patch with the Production DDL Rebaseline v6
+record of Appendix J: it states the refusal of earlier databases by reference to
+Core 01 §2.1A and names no deletion step. Version `2.0.1` adopts FU-2 and FU-3 on 2026-12-18 for retained downloads
 and the release layout profile. Version `2.0.0` was adopted by the maintainer’s adoption of report
 builder unit SU-2, recorded in Appendix J: Reporting renders generated reports
 only, accepts no report composition input, and decks leave the release flow
@@ -289,12 +291,12 @@ release identity and prepared digests. Recovery accepts these distinct states
 only with their exact retained evidence.
 
 Release/preview v2 and v3 Jobs and their full-model input formats are retired.
-The pre-production cutover rejects incompatible history before mutation; it
-provides no legacy reader, inferred provenance or in-place downgrade. Release v4
-Jobs are superseded under REQ-RPT-039b. Composition preview v4 Jobs are
-retired: the cutover deletes every retained composition preview Job, preview
-failure record, preview output and preview reveal map, and Reporting keeps no
-reader for any of them.
+Incompatible history exists only in databases that Core 01 §2.1A refuses, and
+Reporting provides no legacy reader, inferred provenance or in-place downgrade
+for it. Release v4 Jobs are superseded under REQ-RPT-039b. Composition preview
+Jobs, preview failure records, preview outputs and preview reveal maps are
+retired: the current schema holds none, and Reporting keeps no reader for any
+of them.
 
 Reporting admits only the immutable frozen model and its original digest before
 redaction and rendering. Release creation requires the
@@ -3387,8 +3389,8 @@ separate admission digest for these private inputs. The private codec is
 empty result array. Publication timestamps are operational state and MUST NOT enter the render-input digest. These private
 source contributions MUST NOT become shareable bundle members.
 
-The coordinated Network Flow major 9 cutover MUST reject historical Reporting
-render-job inputs before migration writes. The current database constraint and
+Historical Reporting render-job inputs exist only in databases that Core 01
+§2.1A refuses before migration writes. The current database constraint and
 restore codec admit only retained graph input v2 for render jobs, including an
 empty selection. Historical inputs MUST remain in their original compatible
 environment; migration MUST NOT convert, delete or relabel them. Snapshot jobs

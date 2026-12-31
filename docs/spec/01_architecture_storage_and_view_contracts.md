@@ -176,14 +176,19 @@ Verified by: AC-529, AC-539, AC-552, AC-558, AC-560, AC-564, AC-568
 
 The authored migrations are schema-evolution and database-contract infrastructure for the modular monolith. They are not a domain module and MUST NOT become a second source of product behavior outside the owning Core or adopted subsystem specification.
 
-The current project is pre-production. Transition from another DDL lineage to Production DDL Rebaseline v5 is reset-only. Within the current v5 lineage, owner-authorized changes MUST append contiguous migrations with explicit machine-owned allocation under REQ-01-661, preserving the baseline and previously authored increments. Catalog projections MUST be regenerated from those inputs. The migration-history manifest MUST declare `immutable_through_version=0`: this pre-production catalog does not establish a protected deployed-production history boundary. Disposable databases MAY be recreated. An explicitly adopted current-line owner contract MAY require preservation and transformation of retained current-line data; it does not authorize conversion from another DDL lineage. Once a production migration baseline is established, applied history remains append-only unless the relevant owner authorizes a separate reset or rebaseline contract.
+The current project is pre-production. Transition from another DDL lineage to the current one is reset-only. Within the current lineage, owner-authorized changes MUST append contiguous migrations under REQ-01-661, preserving the baseline and previously authored increments. Catalog projections MUST be regenerated from those inputs. The migration-history manifest MUST declare `immutable_through_version=0`: this pre-production catalog does not establish a protected deployed-production history boundary, and the value gives no permission to rewrite an accepted migration. Disposable databases MAY be recreated. An explicitly adopted current-line owner contract MAY require preservation and transformation of retained current-line data; it does not authorize conversion from another DDL lineage. Once a production migration baseline is established, applied history remains append-only unless the relevant owner authorizes a separate reset or rebaseline contract.
 
-When an owner-authorized production DDL rebaseline is adopted, the runnable migration line MUST identify its lineage in the database and repository migration source. The current production DDL lineage is `cartulary.prod_ddl_rebaseline.v5`; its pre-production immutable boundary is `0`, and its baseline contains versions `1..29`, which fold the final effect of v4 versions `1..62`. The authored migration catalog determines the current repository head, including owner-authorized increments. A database with v1, v2, v3 or v4 lineage, another lineage, unmarked nonzero Goose history, or pre-existing Cartulary application objects is not a v5 upgrade source. After cryptographic-state admission under REQ-04-164, repository migration tooling MUST reject it before executing v5 DDL with boundary `prod_ddl_rebaseline_v5`, reason code `historical_migration_lineage`, and the exact remediation hint `Destroy and recreate this database, then apply the Production DDL Rebaseline v5 catalog from version 1.`
+When an owner-authorized production DDL rebaseline is adopted, the runnable migration line MUST identify its lineage in the database and repository migration source. The current production DDL lineage is `cartulary.prod_ddl_rebaseline.v6`; its pre-production immutable boundary is `0`, and its baseline is version `1`. The authored migration catalog determines the current repository head, including owner-authorized increments. A database with an earlier Cartulary lineage, another lineage, unmarked nonzero Goose history, or pre-existing Cartulary application objects is not an upgrade source, whatever version it records. After cryptographic-state admission under REQ-04-164, repository migration tooling MUST reject it before executing authored DDL with boundary `prod_ddl_rebaseline_v6`, reason code `historical_migration_lineage`, and the exact remediation hint `Destroy and recreate this database, then apply the Production DDL Rebaseline v6 catalog from version 1.` The hint is diagnostic text for an operator, and no component acts on it.
 
-The transition from a previous lineage to v5 is pre-production and reset-only. It defines no export/import transition, row transformation, data bridge, compatibility view, dual catalog, downgrade, automatic remediation, or retained executable previous-lineage source. A requirement to preserve previous-lineage database content blocks that transition and requires a separately adopted data-migration contract. Current-line owner-authorized increments follow REQ-01-661 and their adopted data-preservation obligations.
+The transition from a previous lineage is pre-production and reset-only. It defines no export/import transition, row transformation, data bridge, compatibility view, dual catalog, downgrade, automatic remediation, or retained executable previous-lineage source. A requirement to preserve previous-lineage database content blocks that transition and requires a separately adopted data-migration contract. Current-line owner-authorized increments follow REQ-01-661 and their adopted data-preservation obligations.
+
+Data written under a previous lineage therefore never reaches the current schema. Where an owner or subsystem document has such data rejected, deleted or converted before or during a migration, this refusal is the whole of that duty: migration tooling MUST NOT run an owner-specific check, deletion or conversion for it, and no migration carries one. Data that the current lineage can hold keeps the owner's full duty, which a later increment that makes such data invalid discharges under REQ-01-661.
+
+An upgrade of the database is a later increment applied to a database of the current lineage. A requirement or criterion that names a valid upgrade, or invalid rows that block a migration, applies to each increment that touches its subject. It has no case while the baseline is the only version.
+
 After read-only cryptographic-state admission under REQ-04-164, server startup MUST verify the configured database is on the current production DDL lineage and at the repository migration head before object-store setup, bootstrap mutation, WebSocket setup, background-job runner setup, HTTP handler construction, or readiness. A current-line database behind the repository head MUST fail startup with `invalid_deployment_config` and reason code `schema_migration_required`; a current-line database ahead of the repository head MUST fail startup with reason code `schema_version_ahead`; a database from an unmarked or different migration line MUST surface the same `cartulary.migration_remediation_report.v1` remediation report used by repository migration tooling.
 
-Migration `Down` sections document goose reversibility only. A `Down` section MUST NOT be represented as a production rollback, restore, or data-recovery guarantee unless the applicable recovery owner separately defines that operator workflow and its validation evidence.
+The baseline's `Down` section MUST refuse. It raises one fixed error that names no data, executes no other statement, and leaves the schema, its rows and the migration ledger unchanged. A later increment's `Down` section serves disposable Testing Harness databases only. A `Down` section MUST NOT be represented as a production rollback, restore, or data-recovery guarantee unless the applicable recovery owner separately defines that operator workflow and its validation evidence.
 
 Foreign-key coverage MUST be derived from the complete authored Up catalog at
 its current head, not asserted solely because a foreign key exists. Coverage
@@ -201,11 +206,13 @@ B-tree index of the same table, the index of a unique or primary-key constraint
 included, begins with the same plain key columns in the same declared order,
 each in ascending order with nulls last.
 Current authored coverage has no unindexed exceptions. Ownership-manifest v2
-retains its wire shape; exact version/file membership comes from canonical
-migration allocation, not a second filename enumeration or frozen version ceiling.
-Schema validation and allocation validation MUST both accept every emitted manifest.
+retains its wire shape. The migration version and file it records for an object
+come from the authored catalog, not from a second filename enumeration or a
+frozen version ceiling. Schema validation and allocation validation MUST both accept every emitted manifest.
 
 Every schema object family created or mutated by authored migrations MUST have one repository schema owner recorded in the repository's schema-owner manifest. The owner manifest is implementation-support evidence: it maps physical tables, views, functions, indexes, constraints, extension objects, and migration bookkeeping to the logical module owner, but it does not make extension-profile schema part of the Base Profile.
+
+An object's logical owner MUST NOT be derived from the migration version, file, section or position that defines it. A table's owner is the one its owner catalog names. A constraint, index or trigger has the owner of its table, and for a foreign key that is the referencing table. A routine, view or sequence has an explicitly authored owner. The manifest's extension-profile label of an object is that of its owner, and a trigger's is that of the owner of the function it executes. An object without a resolvable owner fails generation; it is never given a default.
 
 Migration filenames and production schema names SHOULD describe the durable owner behavior rather than an implementation phase. The migration-history evidence reports a phase-shaped filename above the immutable-through version as the warning `future_phase_shaped_filename` (Table 2.1A-B).
 
@@ -371,18 +378,15 @@ Profiles: base
 Verified by: AC-599
 
 **REQ-01-661**
-The current pre-production Production DDL Rebaseline v5 baseline MUST contain exactly 29
-contiguous authored SQL migrations, versions `1..29`, one per allocated owner,
-folding the final effect of v4 versions `1..62`. Its schema MUST equal the v4
-head's except for differences a fold cannot avoid: compacted column positions
-where v4 dropped columns, PostgreSQL-assigned names of NOT NULL constraints on
-renamed columns, and the lineage row. The Recovery catalog and generation are
-therefore unchanged. A backup taken on the v4 head does not restore into a v5
-database: §2.1A defines no transition from another lineage, and a backup
-restores only at the migration position it records (REQ-01-648). Those
-baseline files remain unchanged. Later owner-authorized
-incremental migrations MUST append contiguous versions with explicit
-machine-owned allocation. The baseline has no irreversible section.
+The current pre-production baseline MUST be one authored SQL migration,
+version `1`, that creates the complete application schema in one transaction.
+It creates final definitions directly and MUST NOT replay a superseded
+definition, cutover, repair, conversion or backfill. Once accepted it remains
+unchanged. Later owner-authorized incremental migrations MUST append contiguous
+versions, and every object they create MUST have a resolvable logical owner
+under §2.1A. A backup taken under another lineage does not restore into a
+database of the current one: §2.1A defines no transition from another lineage,
+and a backup restores only at the migration position it records (REQ-01-648).
 
 The baseline creates `public.recovery_target_state`, owned by
 `module.recovery`. This table has
@@ -391,16 +395,15 @@ state class `recovery_metadata`, backup inclusion
 codec and restore-algorithm identities. It is installation-local admission
 authority, never restored source content.
 
-The baseline creates owner definitions directly without replaying superseded cutovers or backfills. It MUST use the application schema
-`public`, Goose ledger `public.goose_db_version`, and lineage relation
+The catalog MUST use the application schema `public`, Goose ledger `public.goose_db_version`, and lineage relation
 `public.schema_migration_lineage` on exact PostgreSQL 18.6, identified by
 `server_version_num=180006`, with data checksums enabled. The exact filenames,
 bytes, hashes, order, physical object allocation, dependencies, FK coverage,
 routine classes, and per-purpose access classes MUST be authored machine
 contracts downstream of the applicable logical owners; Core 02 MUST NOT own
-that physical topology. Constraints, indexes and triggers retain the logical owner
-of their table even when dependency ordering places their definition in another
-owner file; migration-file allocation records execution order separately.
+that physical topology. Dependency order alone decides where a definition
+stands; the recorded migration version and file state execution order and carry
+no ownership.
 
 The migration source MUST validate administrator-provisioned `pgcrypto` 1.3
 and `citext` 1.6 in `public` before creating an authored object. It MUST NOT
@@ -409,11 +412,11 @@ object-creation or object-alteration DDL, use a Goose `NO TRANSACTION` directive
 or accept a pre-existing Cartulary object. Procedural `IF NOT EXISTS (SELECT …)`
 consistency guards do not create or alter an object and are permitted.
 Every Up section MUST be transactional and every authored or ledger reference
-MUST be schema-qualified. Down sections are disposable Testing Harness cleanup
-only. Reversible historical sections MUST reverse owner objects explicitly without
-`CASCADE`; rollback of that reversible lineage through zero MUST leave only
-administrator-provisioned roles/logins/extensions and Goose's exact version-zero
-metadata residue. Irreversible owner cutovers MUST reject their own Down step.
+MUST be schema-qualified. The baseline's Down section is the refusal of §2.1A.
+A later increment's Down section MUST reverse its own objects explicitly
+without `CASCADE`, or refuse in the same way when its change cannot be
+reversed. A disposable database is disposed of by dropping it, never by
+rolling it back.
 A multi-step scratch rollback commits each successful step independently; rejection
 of a later step MUST NOT be described as restoring the starting head.
 
@@ -7342,20 +7345,12 @@ Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198
 - `tag_name` in `add_tag` MUST use `string_contract_id=tag_label_v1`.
 - The server MUST normalize and compare `tag_name` using `tag_label_v1`, including trimmed Unicode NFC normalization and case-insensitive dedupe canonicalization, so that a record holds at most one active tag binding per normalized label. Empty tag names after normalization MUST be rejected with `400 Bad Request` and `error.code = invalid_mutation_payload`. Duplicate adds MUST coalesce to one surviving active binding.
 
-Current-line Timeline tag repair applies to existing active and tombstoned
-Timeline tag bindings whose stored label differs from its valid NFC spelling
-only by Unicode composition and whose comparison key already matches that
-spelling under `tag_label_v1`. Before changing source, the upgrade MUST audit
-these bindings and abort on any other invalid Timeline tag. The Links-owned
-increment MUST recheck under write protection, correct only the display label,
-and bring affected Timeline projection cells into agreement before serving.
-IDs, keys, timestamps, attribution, deletion state, historical mutation values,
-committed receipts and published artifacts MUST retain their original values.
-A newly exported bundle
-reflects the corrected source. A logical restore into an already upgraded
-target MUST validate the restored Timeline bindings before committing them.
-A backup containing affected labels can be restored using its original
-release and then upgraded through the protected repair.
+Every stored Timeline tag binding, active or deleted, MUST hold a label that
+`tag_label_v1` accepts in its NFC spelling, together with the comparison key
+that contract gives the label. A logical restore MUST validate the restored
+Timeline bindings against this rule before committing them, and MUST NOT
+correct one. Historical mutation values, committed receipts and published
+artifacts retain their original values.
 Profiles: base
 Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198
 
@@ -11043,11 +11038,10 @@ preparation. Version selection MUST never depend on row content. Version 3
 archives fail before source preparation, target mutation or publication; no
 version-3 schema binding, reverse layout conversion or compatibility codec is in
 the active catalog. Released schemas and archives of other versions are
-evidence, not acceptance paths. The coordinated cutover MUST reject retained
-legacy jobs and historical bundle artifacts during preflight before schema
-mutation. The operator MUST preserve historical receipts, bundles, and full
-backups with their matching historical application before an explicit
-development reset. No Job codec for another version, automatic job rewrite, or
+evidence, not acceptance paths. Jobs and bundle artifacts of another version
+exist only in databases that §2.1A refuses. The operator MUST preserve
+historical receipts, bundles, and full backups with their matching historical
+application before an explicit development reset. No Job codec for another version, automatic job rewrite, or
 compatibility bundle reader is admitted.
 
 
@@ -12315,12 +12309,9 @@ are derived only for ordinary live revisions from explicit live-change input;
 import MUST NOT infer or synthesize them from canonical snapshots, source
 shape, or projection data.
 
-The first migration that requires these facts MUST succeed on a fresh current-
-line database. If pre-existing `change_set_mutations` rows are present without
-the canonical facts, it MUST fail before schema mutation with a stable reset-
-required diagnostic. Database reset is the only remediation; the profile defines
-no backfill, dual reader, shadow write,
-feature flag, or historical-shape inference.
+Every stored `change_set_mutations` row MUST carry the canonical facts, which
+the current schema requires. The profile defines no backfill, dual reader,
+shadow write, feature flag, or historical-shape inference.
 Profiles: incident_portability
 Verified by: AC-529
 

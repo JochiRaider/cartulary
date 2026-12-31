@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -21,7 +20,7 @@ import (
 
 func TestApplyCancelsLongRunningMigration(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
-	db := emptyMigrationDatabase(t, postgresHarness).SQL()
+	db := postgresHarness.EmptyMigrationDatabaseT(t).SQL()
 
 	migrationDir := t.TempDir()
 	migrationPath := filepath.Join(migrationDir, "00001_sleep.sql")
@@ -54,7 +53,7 @@ func TestConcurrentApplyLocking(t *testing.T) {
 	for iteration := 0; iteration < 3; iteration++ {
 		t.Run(fmt.Sprintf("iteration-%d", iteration+1), func(t *testing.T) {
 			postgresHarness := pgtest.Start(t)
-			db := emptyMigrationDatabase(t, postgresHarness).SQL()
+			db := postgresHarness.EmptyMigrationDatabaseT(t).SQL()
 
 			source := testMigrationSource(t, `-- +goose Up
 -- +goose StatementBegin
@@ -114,7 +113,7 @@ DROP TABLE migration_lock_probe;
 
 func TestApplyCancellationWhileWaitingForLock(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
-	db := emptyMigrationDatabase(t, postgresHarness).SQL()
+	db := postgresHarness.EmptyMigrationDatabaseT(t).SQL()
 	holder, err := db.Conn(context.Background())
 	if err != nil {
 		t.Fatalf("open lock holder: %v", err)
@@ -148,7 +147,7 @@ func TestApplyCancellationWhileWaitingForLock(t *testing.T) {
 
 func TestApplyExecutionFailureIsSafeAndReleasesLock(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
-	db := emptyMigrationDatabase(t, postgresHarness).SQL()
+	db := postgresHarness.EmptyMigrationDatabaseT(t).SQL()
 	source := testMigrationSource(t, `-- +goose Up
 SELECT secret_bind_payload FROM deliberately_missing_sensitive_relation;
 -- +goose Down
@@ -167,8 +166,7 @@ SELECT 1;
 
 func TestApplyPreflightFailureReleasesLock(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
-	migrationDB := postgresHarness.MigrationDatabaseThroughT(t, 1)
-	db := migrationDB.SQL()
+	db := postgresHarness.MigrationDatabaseT(t).SQL()
 	if _, err := db.ExecContext(context.Background(), `UPDATE schema_migration_lineage SET lineage_id = 'historical.private.v1'`); err != nil {
 		t.Fatalf("seed historical lineage: %v", err)
 	}
@@ -190,7 +188,7 @@ func TestApplyPreflightFailureReleasesLock(t *testing.T) {
 
 func TestApplyFailedPostconditionReleasesLock(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
-	db := emptyMigrationDatabase(t, postgresHarness).SQL()
+	db := postgresHarness.EmptyMigrationDatabaseT(t).SQL()
 	source, err := postgres.BuildCanonicalEmbedded(fstest.MapFS{
 		"00001_lineage.sql": &fstest.MapFile{Data: []byte(`-- +goose Up
 CREATE TABLE schema_migration_lineage (
@@ -199,7 +197,7 @@ CREATE TABLE schema_migration_lineage (
     description text NOT NULL
 );
 INSERT INTO schema_migration_lineage (lineage_id, description)
-VALUES ('cartulary.prod_ddl_rebaseline.v5', 'Migration locking integration test.');
+VALUES ('cartulary.prod_ddl_rebaseline.v6', 'Migration locking integration test.');
 -- +goose Down
 DROP TABLE schema_migration_lineage;
 `)},
@@ -239,7 +237,7 @@ CREATE TABLE IF NOT EXISTS schema_migration_lineage (
     description text NOT NULL
 );
 INSERT INTO schema_migration_lineage (lineage_id, description)
-VALUES ('cartulary.prod_ddl_rebaseline.v5', 'Migration locking integration test.')
+VALUES ('cartulary.prod_ddl_rebaseline.v6', 'Migration locking integration test.')
 ON CONFLICT (lineage_id) DO NOTHING;
 `, 1)
 	source, err := postgres.BuildCanonicalEmbedded(
@@ -250,15 +248,6 @@ ON CONFLICT (lineage_id) DO NOTHING;
 		t.Fatalf("construct test source: %v", err)
 	}
 	return source
-}
-
-func emptyMigrationDatabase(t testing.TB, harness *pgtest.Harness) *pgtest.MigrationDatabase {
-	t.Helper()
-	database := harness.MigrationDatabaseThroughT(t, 1)
-	if err := database.RollbackThrough(context.Background(), 0); err != nil {
-		t.Fatalf("rollback canonical migration scratch to zero: %v", err)
-	}
-	return database
 }
 
 func TestReferencePackGenericIndexStorageBound_Integration(t *testing.T) {
@@ -282,63 +271,6 @@ func TestReferencePackGenericIndexStorageBound_Integration(t *testing.T) {
 		if err != nil && !strings.Contains(err.Error(), "rp_indexes_ck3") {
 			t.Fatalf("wrong constraint for %d bytes: %v", size, err)
 		}
-	}
-}
-
-// TestScratchRollbackPreservesCompletedSteps_Integration covers Core 04 AC-542:
-// a multi-step scratch rollback commits each successful step independently, so
-// a later step's failure leaves the earlier successful Down applied. A probe
-// view depending on a table from the version below head makes that version's
-// Down fail after the head's own Down has succeeded.
-func TestScratchRollbackPreservesCompletedSteps_Integration(t *testing.T) {
-	const baselineHead = int64(29)
-	database := pgtest.Start(t).MigrationDatabaseThroughT(t, baselineHead)
-	db := database.SQL()
-	head := baselineHead
-	if _, err := db.ExecContext(t.Context(), `CREATE VIEW public.rollback_step_probe AS SELECT count(*) AS audited FROM public.administrative_audit_projections`); err != nil {
-		t.Fatal(err)
-	}
-	if err := database.RollbackThrough(t.Context(), head-2); err == nil {
-		t.Fatalf("migration %d Down succeeded beneath a dependent view", head-1)
-	}
-	assertMigrationHead(t, db, head-1)
-	state, ledger := semanticCatalogState(t, db), migrationLedger(t, db)
-	if err := database.RollbackThrough(t.Context(), head-2); err == nil {
-		t.Fatal("repeated rollback succeeded beneath a dependent view")
-	}
-	if ledger != migrationLedger(t, db) || !reflect.DeepEqual(state, semanticCatalogState(t, db)) {
-		t.Fatalf("failing migration %d Down changed committed state", head-1)
-	}
-}
-
-func TestCatalogRollbackAndForwardTraversal_Integration(t *testing.T) {
-	const reversibleHead = int64(29)
-	database := pgtest.Start(t).MigrationDatabaseThroughT(t, reversibleHead)
-	head := canonicalRepositoryHead(t)
-	for version := reversibleHead - 1; version >= 0; version-- {
-		if err := database.RollbackThrough(t.Context(), version); err != nil {
-			t.Fatalf("rollback canonical catalog through version %d: %v", version, err)
-		}
-		assertMigrationHead(t, database.SQL(), version)
-	}
-	for version := int64(1); version <= head; version++ {
-		// Every migration from here on has a Down that restores the catalog.
-		if version >= 57 {
-			before := semanticCatalogState(t, database.SQL())
-			if err := database.ApplyThrough(t.Context(), version); err != nil {
-				t.Fatal(err)
-			}
-			if err := database.RollbackThrough(t.Context(), version-1); err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(before, semanticCatalogState(t, database.SQL())) {
-				t.Fatalf("migration %d left catalog residue", version)
-			}
-		}
-		if err := database.ApplyThrough(t.Context(), version); err != nil {
-			t.Fatalf("apply canonical catalog through version %d: %v", version, err)
-		}
-		assertMigrationHead(t, database.SQL(), version)
 	}
 }
 

@@ -330,7 +330,7 @@ func TestDatabaseCleanupRetainsFailedRecoveryAuthority(t *testing.T) {
 		{"clone", func(tb testing.TB) { harness.PrepareIsolatedDatabaseT(tb, "rejected") }},
 		{"open_clone", func(tb testing.TB) { harness.OpenIsolatedDatabaseT(tb, "rejected", postgres.PurposeRuntime) }},
 		{"migration", func(tb testing.TB) { harness.MigrationDatabaseT(tb) }},
-		{"migration_through", func(tb testing.TB) { harness.MigrationDatabaseThroughT(tb, 1) }},
+		{"migration_empty", func(tb testing.TB) { harness.EmptyMigrationDatabaseT(tb) }},
 		{"rollback", func(tb testing.TB) { harness.BeginRollbackDBT(tb, "rejected") }},
 	} {
 		t.Run(entry.name, func(t *testing.T) {

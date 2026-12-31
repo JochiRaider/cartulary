@@ -50,7 +50,6 @@ func assertProductionSurface(t *testing.T) {
 		"func ParseKeyRingsWithRegistry":                                       false,
 		"func RecoveryStateContribution":                                       false,
 		"func ValidateExtensionState":                                          false,
-		"func ValidateMigrationAdmission":                                      false,
 		"func ValidateRestoredGraphJobsTx":                                     false,
 		"func ValidateRetainedExtensionState":                                  false,
 		"func ValidateSavedGraphAdmission":                                     false,

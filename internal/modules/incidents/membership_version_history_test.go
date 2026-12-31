@@ -96,6 +96,22 @@ func TestMembershipVersionHistorySurvivesDeletionAndRollback_Integration(t *test
 	if got := storetest.GetMembership(t, pool, id, target.ID); got.MembershipVersion != 3 || got.Role != "viewer" {
 		t.Fatalf("failed allocation changed membership: %#v", got)
 	}
+	// The schema holds both rules without the application: a membership keeps
+	// its version history, and its version stays a safe integer.
+	for constraint, statement := range map[string]string{
+		"incident_memberships_version_history_fkey": `DELETE FROM incident_membership_versions WHERE incident_id=$1 AND user_id=$2`,
+		"incident_memberships_version_safe_ck":      `UPDATE incident_memberships SET membership_version=9007199254740992 WHERE incident_id=$1 AND user_id=$2`,
+	} {
+		var refusal *pgconn.PgError
+		if _, err := pool.Exec(ctx, statement, id, target.ID); !errors.As(err, &refusal) || refusal.ConstraintName != constraint {
+			t.Fatalf("got %v, want a refusal by %s", err, constraint)
+		}
+	}
+	// The member list reads one incident in the order of joining.
+	var index string
+	if err := pool.QueryRow(ctx, `SELECT pg_get_indexdef('incident_memberships_incident_lookup_idx'::regclass)`).Scan(&index); err != nil || !strings.HasSuffix(index, " (incident_id, joined_at, user_id)") {
+		t.Fatalf("member list index %q: %v", index, err)
+	}
 }
 
 var errAuditUnavailable = errors.New("test: audit storage unavailable")

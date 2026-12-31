@@ -15,7 +15,7 @@ import (
 // Cleanup guarantees vary by resource kind and borrowing context.
 func TestDatabaseFixtureCleanup(t *testing.T) {
 	for _, ownership := range []string{"standalone", "attached", "persistent_borrower", "unit_generation", "lane_generation"} {
-		for _, kind := range []string{"clone", "scratch_head", "scratch_target"} {
+		for _, kind := range []string{"clone", "scratch_empty", "scratch_head"} {
 			t.Run(ownership+"/"+kind, func(t *testing.T) {
 				authorizePGSuite(t)
 				t.Setenv(suiteservices.SuiteIDEnv, "")
@@ -75,13 +75,6 @@ func TestDatabaseFixtureCleanup(t *testing.T) {
 					}
 					return nil
 				}
-				ops.applyThrough = func(_ context.Context, db *sql.DB, source *database_migrations.Source, version int64) error {
-					migrations++
-					if kind != "scratch_target" || db != opened || source == nil || version != 1 {
-						t.Fatal("wrong targeted migration")
-					}
-					return nil
-				}
 				ops.drop = func(ctx context.Context, dsn, name string, _ func(postgrescleanup.DropAttempt)) error {
 					drops++
 					dropped = name
@@ -101,18 +94,18 @@ func TestDatabaseFixtureCleanup(t *testing.T) {
 						if db := h.PrepareIsolatedDatabaseT(t, "cleanup"); db.Name != created {
 							t.Fatal("wrong clone")
 						}
+					case "scratch_empty":
+						if db := h.EmptyMigrationDatabaseT(t); !db.valid() || db.SQL() != opened {
+							t.Fatal("empty capability not issued")
+						}
 					case "scratch_head":
 						if db := h.MigrationDatabaseT(t); !db.valid() || db.SQL() != opened {
 							t.Fatal("scratch capability not issued")
 						}
-					case "scratch_target":
-						if db := h.MigrationDatabaseThroughT(t, 1); !db.valid() || db.SQL() != opened {
-							t.Fatal("targeted capability not issued")
-						}
 					}
 				})
 				wantMigrations := 1
-				if kind == "clone" {
+				if kind == "clone" || kind == "scratch_empty" {
 					wantMigrations = 0
 				}
 				wantDrops := 1

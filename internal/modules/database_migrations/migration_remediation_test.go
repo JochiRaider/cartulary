@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 
 	dbmigrations "github.com/JochiRaider/cartulary/db/migrations"
@@ -13,31 +14,27 @@ import (
 )
 
 func TestMigrationLineagePreflightAllowsCurrentLine(t *testing.T) {
-	postgresHarness := pgtest.Start(t)
-	migrationDB := postgresHarness.MigrationDatabaseThroughT(t, canonicalRepositoryHead(t)-1)
-	db := migrationDB.SQL()
-
-	if err := postgres.Apply(context.Background(), db, canonicalMigrationSource(t)); err != nil {
-		t.Fatalf("current-line partial database should migrate to head: %v", err)
-	}
+	db := pgtest.Start(t).EmptyMigrationDatabaseT(t).SQL()
+	applySource(t, db, ledgerCatalog(t, 2))
+	applySource(t, db, ledgerCatalog(t, 3))
+	assertMigrationHead(t, db, 3)
 }
 
+// Both refusals below have a migration pending, so a check that came after it
+// would show in the catalog.
 func TestMigrationLineagePreflightRejectsUnmarkedNonzeroDatabase(t *testing.T) {
-	repositoryHead := canonicalRepositoryHead(t)
-	postgresHarness := pgtest.Start(t)
-	migrationDB := postgresHarness.MigrationDatabaseThroughT(t, 1)
-	db := migrationDB.SQL()
-	if _, err := db.ExecContext(context.Background(), `DROP TABLE schema_migration_lineage`); err != nil {
+	db := pgtest.Start(t).EmptyMigrationDatabaseT(t).SQL()
+	applySource(t, db, ledgerCatalog(t, 1))
+	if _, err := db.ExecContext(t.Context(), `DROP TABLE schema_migration_lineage`); err != nil {
 		t.Fatalf("simulate historical migration line: %v", err)
 	}
 
-	err := postgres.Apply(context.Background(), db, canonicalMigrationSource(t))
-	report := requireMigrationRemediation(t, err)
+	report := requireRefusedUnchanged(t, db, func() error {
+		return postgres.Apply(t.Context(), db, ledgerCatalog(t, 2))
+	})
 	if report.SchemaID != "cartulary.migration_remediation_report.v1" ||
 		report.Boundary != expectedCanonicalLineageBoundary ||
-		report.FromVersion != 1 ||
-		report.ToVersion != repositoryHead ||
-		len(report.Findings) != 1 {
+		report.FromVersion != 1 || report.ToVersion != 2 {
 		t.Fatalf("unexpected remediation report: %#v", report)
 	}
 	finding := report.Findings[0]
@@ -54,19 +51,17 @@ func TestMigrationLineagePreflightRejectsUnmarkedNonzeroDatabase(t *testing.T) {
 }
 
 func TestMigrationLineagePreflightRejectsPreviousLineages(t *testing.T) {
-	for _, lineage := range []string{"cartulary.prod_ddl_rebaseline.v2", "cartulary.prod_ddl_rebaseline.v3", "cartulary.prod_ddl_rebaseline.v4"} {
+	for generation := 1; generation <= 5; generation++ {
+		lineage := fmt.Sprintf("cartulary.prod_ddl_rebaseline.v%d", generation)
 		t.Run(lineage, func(t *testing.T) {
-			postgresHarness := pgtest.Start(t)
-			migrationDB := postgresHarness.MigrationDatabaseThroughT(t, 1)
-			db := migrationDB.SQL()
-			if _, err := db.ExecContext(t.Context(), `DELETE FROM schema_migration_lineage`); err != nil {
+			db := pgtest.Start(t).EmptyMigrationDatabaseT(t).SQL()
+			applySource(t, db, ledgerCatalog(t, 1))
+			if _, err := db.ExecContext(t.Context(), `UPDATE schema_migration_lineage SET lineage_id = $1`, lineage); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.ExecContext(t.Context(), `INSERT INTO schema_migration_lineage (lineage_id, description) VALUES ($1, 'previous production lineage')`, lineage); err != nil {
-				t.Fatal(err)
-			}
-			err := postgres.Apply(t.Context(), db, canonicalMigrationSource(t))
-			finding := requireMigrationRemediation(t, err).Findings[0]
+			finding := requireRefusedUnchanged(t, db, func() error {
+				return postgres.Apply(t.Context(), db, ledgerCatalog(t, 2))
+			}).Findings[0]
 			if finding.RawValue == nil || *finding.RawValue != lineage {
 				t.Fatalf("unexpected observed lineage: %#v", finding)
 			}
@@ -76,45 +71,34 @@ func TestMigrationLineagePreflightRejectsPreviousLineages(t *testing.T) {
 			if finding.RawValuePair.ExpectedLineageID != expectedCanonicalLineageID || !finding.RawValuePair.LineageTablePresent {
 				t.Fatalf("unexpected remediation facts: %#v", finding.RawValuePair)
 			}
-			var head int64
-			var retained string
-			var recordsPresent bool
-			if err := db.QueryRowContext(t.Context(), `SELECT (SELECT max(version_id) FROM goose_db_version WHERE is_applied), lineage_id, to_regclass('public.records') IS NOT NULL FROM schema_migration_lineage`).Scan(&head, &retained, &recordsPresent); err != nil {
-				t.Fatal(err)
-			}
-			if head != 1 || retained != lineage || recordsPresent {
-				t.Fatal("incompatible lineage changed before rejection")
-			}
 		})
 	}
 }
 
-func TestMigrationLineagePreflightReportsApplyHeadTarget(t *testing.T) {
-	repositoryHead := canonicalRepositoryHead(t)
-	postgresHarness := pgtest.Start(t)
-	migrationDB := postgresHarness.MigrationDatabaseThroughT(t, 2)
-	db := migrationDB.SQL()
-	if _, err := db.ExecContext(context.Background(), `DROP TABLE schema_migration_lineage`); err != nil {
-		t.Fatalf("simulate historical migration line: %v", err)
+// requireRefusedUnchanged runs a migration that must be refused for its lineage
+// and must leave every object, row and ledger entry as it found them.
+func requireRefusedUnchanged(t *testing.T, db *sql.DB, migrate func() error) remediationReportView {
+	t.Helper()
+	state, ledger := semanticCatalogState(t, db), migrationLedger(t, db)
+	report := requireMigrationRemediation(t, migrate())
+	requireSameCatalog(t, state, semanticCatalogState(t, db))
+	if after := migrationLedger(t, db); after != ledger {
+		t.Fatalf("the refusal changed the ledger:\n%s\n%s", ledger, after)
 	}
-
-	err := postgres.Apply(context.Background(), db, canonicalMigrationSource(t))
-	report := requireMigrationRemediation(t, err)
-	if report.FromVersion != 2 || report.ToVersion != repositoryHead {
-		t.Fatalf("unexpected apply-head remediation target: %#v", report)
-	}
+	requireNoMigrationAdvisoryLocks(t, db)
+	return report
 }
 
 func TestProductionPreflightStateMatrix(t *testing.T) {
-	repositoryHead := canonicalRepositoryHead(t)
-	aheadVersion := repositoryHead + 1
+	const head = 3
+	source := ledgerCatalog(t, head)
 	tests := []struct {
 		name       string
-		through    int64
+		through    int
 		mutate     func(testing.TB, *sql.DB)
 		wantReason string
 	}{
-		{name: "ahead", through: repositoryHead, mutate: execMigrationMutation(`INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, true)`, aheadVersion), wantReason: "schema_version_ahead"},
+		{name: "ahead", through: head, mutate: execMigrationMutation(`INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, true)`, head+1), wantReason: "schema_version_ahead"},
 		{name: "duplicate", through: 2, mutate: execMigrationMutation(`INSERT INTO goose_db_version (version_id, is_applied) VALUES (2, true)`), wantReason: "schema_migration_history_invalid"},
 		{name: "false", through: 1, mutate: execMigrationMutation(`UPDATE goose_db_version SET is_applied = false WHERE version_id = 1`), wantReason: "schema_migration_history_invalid"},
 		{name: "gap", through: 3, mutate: execMigrationMutation(`DELETE FROM goose_db_version WHERE version_id = 2`), wantReason: "schema_migration_history_invalid"},
@@ -129,16 +113,15 @@ VALUES ('cartulary.legacy_line.v1', 'legacy test line');
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			postgresHarness := pgtest.Start(t)
-			migrationDB := postgresHarness.MigrationDatabaseThroughT(t, test.through)
-			db := migrationDB.SQL()
+			db := pgtest.Start(t).EmptyMigrationDatabaseT(t).SQL()
+			applySource(t, db, ledgerCatalog(t, test.through))
 			test.mutate(t, db)
 
 			var beforeCount int
 			if err := db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM goose_db_version`).Scan(&beforeCount); err != nil {
 				t.Fatalf("count preflight ledger before apply: %v", err)
 			}
-			err := postgres.Apply(context.Background(), db, canonicalMigrationSource(t))
+			err := postgres.Apply(context.Background(), db, source)
 			requireExternalMigrationFailureReason(t, err, test.wantReason)
 			var afterCount int
 			if err := db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM goose_db_version`).Scan(&afterCount); err != nil {

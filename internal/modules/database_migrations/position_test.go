@@ -60,7 +60,7 @@ func TestReadPositionReadsTheLedgerOfADatabase(t *testing.T) {
 
 	for _, test := range []struct {
 		name    string
-		through int64
+		through int
 		mutate  string
 		want    postgres.Position
 		reason  string
@@ -83,7 +83,7 @@ func TestReadPositionReadsTheLedgerOfADatabase(t *testing.T) {
 		{name: "no lineage table", through: 1, mutate: `DROP TABLE schema_migration_lineage`, reason: "schema_migration_history_invalid"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			db, pool := migratedSchemaReadinessDatabase(t, "read-position", test.through)
+			db, pool := ledgerDatabase(t, test.through)
 			if test.mutate != "" {
 				if _, err := db.ExecContext(ctx, replaceHead(test.mutate, head)); err != nil {
 					t.Fatalf("prepare ledger: %v", err)

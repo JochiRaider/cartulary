@@ -54,11 +54,13 @@ The roots file uses `cartulary.release_evidence_roots.v1` with a `run_roots` arr
 Closure reads retained evidence and launches no tests; missing or incompatible
 evidence fails.
 
-The current fresh-install lineage is `cartulary.prod_ddl_rebaseline.v5` and the
-current incident-bundle version is 7. Previous databases, backups and bundles
-remain artifacts for their matching releases. This release provides no converter,
-historical reader, downgrade or automatic reset. Preserve the old release and
-keys; deliberately reimporting raw source files creates new provenance.
+The current fresh-install lineage is `cartulary.prod_ddl_rebaseline.v6`, which
+starts at migration version 1. The current incident-bundle version is 8. Previous
+databases, backups and bundles remain artifacts for their matching releases. This
+release provides no converter, historical reader, downgrade or automatic reset.
+Preserve the old release and keys; deliberately reimporting raw source files
+creates new provenance. [Replace an installation of an earlier
+lineage](#replace-an-installation-of-an-earlier-lineage) has the steps.
 
 ## Configure one deployment
 
@@ -350,6 +352,68 @@ Replacing lost infrastructure with the same release is a fresh installation foll
 by admitted restore. Moving to a different release requires an explicit future
 owner-defined migration and renewed qualification; editing tags or receipts is not
 an upgrade mechanism.
+
+### Replace an installation of an earlier lineage
+
+A database lineage is not converted, so a new lineage starts with a new
+installation. The database, the object store, the backup, Reference Pack,
+temporary-work and export roots, the keys and the release archive of one
+installation belong together. Keep all of them or retire all of them.
+
+1. Stop and disable the maintenance timers of the old installation,
+   `cartulary-backup.timer` and `cartulary-restore-verify.timer`. Then run its
+   own `package.sh stop`, which stops the application and nothing else.
+2. Stop the old database and object store. Put the old installation's Compose
+   project name in place of `cartulary-mvp`:
+
+   ```sh
+   docker ps -q --filter label=com.docker.compose.project=cartulary-mvp | xargs -r docker stop
+   ```
+
+   The same `docker ps` command then lists nothing. The containers and volumes
+   stay. Do not use `docker compose down -v`, which deletes the volumes.
+3. Install this release into an unoccupied path. Set
+   `CARTULARY_MVP_COMPOSE_PROJECT_NAME` to a name that no other installation
+   uses. The example file sets `cartulary-mvp`, and two installations with one
+   name share their containers and volumes. Provision new certificates, keys and
+   namespaces.
+4. Run the new installation's `package.sh start`. Its result reports gate
+   `complete`.
+5. Before you admit users, sign in, create an incident, stop the installation
+   and start it again. The second start applies no migration and keeps the
+   incident.
+6. Set the path of the new installation in both service units. The shipped units
+   name `/opt/cartulary`, so unchanged units would back up the old installation
+   and leave the new one without a scheduled backup. Reload systemd and enable
+   the timers.
+
+If the `migration` gate refuses the target, or the first migration is
+interrupted, provision another fresh target. Keep the failed one isolated until
+you know the cause, and do not clear parts of it to try again. When another gate
+fails because of an input, such as the example bootstrap password, correct the
+input and run `package.sh start` again.
+
+You can return to the old installation as long as you kept it whole and no user
+wrote to the new one. Never point an old release at the new database, and never
+restore an old backup into it.
+
+The migration refuses a target that is not fresh, and leaves its database as it
+was:
+
+| Situation | `migration` gate reports |
+| --- | --- |
+| The database belongs to an earlier lineage | `historical_migration_lineage` |
+| The database is new, but the object store or one of the storage roots is not empty | `cryptographic_state_incompatible` |
+| The first migration of the database was interrupted | `cryptographic_state_incompatible` |
+
+The first refusal carries the hint to destroy and recreate the database. **Do not
+follow it for an installation that you want to keep.** In a new installation it
+usually means that the project name is still the old one. The refused start has
+then stopped the old application and recreated its database and object-store
+containers with the new settings. Choose another project name, and run the old
+installation's `package.sh start` if you need that installation back.
+
+The second row is why it is not enough to clear only the PostgreSQL volume.
 
 Inventories scan actual shipped image archives with the pinned Syft tool. Notice
 files are included when discoverable; unknown license metadata and unresolved

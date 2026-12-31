@@ -19,13 +19,13 @@
   "source_audit": [
     {
       "version": 1,
-      "filename": "00001_database_infrastructure.sql",
+      "filename": "00001_initial_schema.sql",
       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
       "has_goose_up": true,
       "has_goose_down": true,
       "phase_shaped_name": false,
       "immutability_class": "protected",
-      "manifest_filename": "00001_database_infrastructure.sql",
+      "manifest_filename": "00001_initial_schema.sql",
       "manifest_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
       "manifest_hash_matches": true
     }

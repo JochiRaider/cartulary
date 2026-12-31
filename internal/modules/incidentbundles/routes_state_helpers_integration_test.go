@@ -192,8 +192,7 @@ func assertImportFailureLeavesState(t testing.TB, harness *appsupport.ServerHarn
 	}
 	awaitImportInputCleanup(t, harness, job["job_id"].(string))
 	reclaimAbandonedBundleMembers(t, harness)
-	// The payload keeps the upload digest and, since migration 00049, no copy
-	// of the import request.
+	// The payload keeps the upload digest and no copy of the import request.
 	var fileSHA string
 	var requestCopy bool
 	if err := harness.DB.QueryRow(`SELECT uploaded_sha256, request_json IS NOT NULL FROM incident_bundle_job_payloads WHERE job_id = $1`, job["job_id"].(string)).Scan(&fileSHA, &requestCopy); err != nil {

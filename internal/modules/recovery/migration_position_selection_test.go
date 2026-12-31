@@ -27,13 +27,11 @@ func TestCatalogSelectsOnlyBackupsAtTheReleaseMigrationPosition_Integration(t *t
 	}
 	t.Cleanup(pool.Close)
 	capture := newCurrentMetadataCapture(t, pool)
-	release := currentMigrationPosition(t)
+	// The release is one with a version before it and one after it.
+	release := recovery.MigrationPosition{LineageID: currentMigrationPosition(t).LineageID, Version: 2}
 	earlierRelease := recovery.MigrationPosition{LineageID: release.LineageID, Version: release.Version - 1}
 	otherLineage := recovery.MigrationPosition{LineageID: "cartulary.other_lineage.v1", Version: release.Version}
 	laterRelease := recovery.MigrationPosition{LineageID: release.LineageID, Version: release.Version + 1}
-	if !earlierRelease.Valid() {
-		t.Fatalf("release position %s leaves no earlier version to capture at", release)
-	}
 
 	asOf := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	publish := func(fixture currentMetadataCaptureFixture, id string, age time.Duration) recovery.BackupSet {
@@ -51,7 +49,7 @@ func TestCatalogSelectsOnlyBackupsAtTheReleaseMigrationPosition_Integration(t *t
 	}
 	// The two newest sets are at other positions; only the oldest is the
 	// release's own.
-	own := publish(capture, "00000000-0000-0000-0000-000000620001", 3*time.Hour)
+	own := publish(capture.At(t, release), "00000000-0000-0000-0000-000000620001", 3*time.Hour)
 	earlier := publish(capture.At(t, earlierRelease), "00000000-0000-0000-0000-000000620002", 2*time.Hour)
 	foreign := publish(capture.At(t, otherLineage), "00000000-0000-0000-0000-000000620003", time.Hour)
 

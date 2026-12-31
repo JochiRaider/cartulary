@@ -3,7 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 2.14.0
+document_version: 2.14.1
 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
@@ -25,8 +25,7 @@ for their ends (REQ-RC-116), and `file_sha256`, which ties an image block's
 crop, covers and marks to the file they were set on (REQ-RC-120,
 REQ-RC-123). A block holds up to 200 sources. The v2 document and contract
 major `3` had not been released, so the new members are part of them under
-a pre-release cutover: a deck stored before 2.3.0 is not a supported input,
-and migration 00056 removes every such deck and its exports.
+a pre-release cutover: a deck stored before 2.3.0 is not a supported input.
 Version 2.3.1 offers `Update` only where it changes a block (REQ-RC-106);
 it changes no member or route.
 Version 2.3.2 refuses a Gantt chart's `excludes` statement (Table 9-A) and
@@ -85,6 +84,9 @@ strip. Contract major `3` had still not been released, so the new kind of node
 joins the deck document `cartulary.report_composition.v3`. Every document that
 was valid stays valid. It changes no route or error code. Cells copied from the
 workbook or from a spreadsheet paste as a table (REQ-RC-109).
+Version 2.14.1 is an editorial patch: the sentence on version 2.3.0 no longer
+names a migration, because Core 01 §2.1A refuses every database that could hold
+an older deck.
 
 **REQ-RC-001**
 This NLSpec owns:

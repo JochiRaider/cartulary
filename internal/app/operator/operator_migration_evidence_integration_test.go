@@ -74,19 +74,23 @@ func TestMigrationEvidenceSemantics_Integration(t *testing.T) {
 	assertMigrationLedgerFindings(t, payload.Findings, map[string]int64{"db_version_not_in_manifest": dbOnlyVersion})
 
 	insertState(1, false, later)
-	insertState(dbOnlyVersion, false, later)
 	wantStates[1] = migrationevidence.GooseState{Version: 1, IsApplied: false, TStamp: later}
-	wantStates[dbOnlyVersion].IsApplied = false
 	payload = runMigrationEvidenceCaptureForDatabase(t, testDB.DSN).payload
-	assertMigrationLedgerProjection(t, payload, head, head+4, wantStates)
+	assertMigrationLedgerProjection(t, payload, dbOnlyVersion, head+3, wantStates)
 	assertMigrationLedgerFindings(t, payload.Findings, map[string]int64{"db_version_not_in_manifest": dbOnlyVersion, "db_applied_version_gap": 1})
 
 	// A later ledger ID wins even with an earlier timestamp. These are evidence
 	// fixtures on a disposable database, not an authorized production repair.
 	insertState(1, true, earlier)
-	insertState(dbOnlyVersion, true, earlier)
+	insertState(dbOnlyVersion, false, earlier)
 	wantStates[1] = migrationevidence.GooseState{Version: 1, IsApplied: true, TStamp: earlier}
-	wantStates[dbOnlyVersion] = migrationevidence.GooseState{Version: dbOnlyVersion, IsApplied: true, TStamp: earlier}
+	wantStates[dbOnlyVersion] = migrationevidence.GooseState{Version: dbOnlyVersion, IsApplied: false, TStamp: earlier}
+	payload = runMigrationEvidenceCaptureForDatabase(t, testDB.DSN).payload
+	assertMigrationLedgerProjection(t, payload, head, head+5, wantStates)
+	assertMigrationLedgerFindings(t, payload.Findings, map[string]int64{"db_version_not_in_manifest": dbOnlyVersion})
+
+	insertState(dbOnlyVersion, true, earlier)
+	wantStates[dbOnlyVersion].IsApplied = true
 	payload = runMigrationEvidenceCaptureForDatabase(t, testDB.DSN).payload
 	assertMigrationLedgerProjection(t, payload, dbOnlyVersion, head+6, wantStates)
 	assertMigrationLedgerFindings(t, payload.Findings, map[string]int64{"db_version_not_in_manifest": dbOnlyVersion})

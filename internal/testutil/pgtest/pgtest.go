@@ -18,11 +18,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/pressly/goose/v3"
 
 	dbmigrations "github.com/JochiRaider/cartulary/db/migrations"
-	database_migrations "github.com/JochiRaider/cartulary/internal/modules/database_migrations"
-	"github.com/JochiRaider/cartulary/internal/modules/database_migrations/sourcecatalog"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgcontract"
@@ -82,10 +79,9 @@ type TestDatabase struct {
 // history in a disposable scratch database. Its unexported identity prevents
 // callers from wrapping an arbitrary database handle.
 type MigrationDatabase struct {
-	db         *sql.DB
-	database   TestDatabase
-	identity   *migrationDatabaseIdentity
-	operations databaseOperations
+	db       *sql.DB
+	database TestDatabase
+	identity *migrationDatabaseIdentity
 }
 
 // Nonzero size ensures distinct issuer tokens cannot share an address.
@@ -341,24 +337,39 @@ func (h *Harness) RetiresWithGeneration() bool {
 		strings.HasPrefix(h.binding.inputs[suiteservices.PGAllocationRefEnv], "postgres:unit:")
 }
 
-func (h *Harness) MigrationDatabaseT(t testing.TB) *MigrationDatabase {
-	return h.migrationDatabaseT(t, func(ctx context.Context, db *MigrationDatabase) error {
-		source, err := dbmigrations.Source()
-		if err != nil {
-			return err
-		}
-		return h.databaseOperations().migrate(ctx, db.SQL(), source)
-	})
+// EmptyMigrationDatabaseT issues a scratch database to which no migration has
+// been applied. The canonical baseline refuses its Down, so this is the way to
+// an empty target.
+func (h *Harness) EmptyMigrationDatabaseT(t testing.TB) *MigrationDatabase {
+	t.Helper()
+	return h.issueMigrationDatabaseT(t)
 }
 
-func (h *Harness) MigrationDatabaseThroughT(t testing.TB, version int64) *MigrationDatabase {
+// MigrationDatabaseT issues a scratch database at the head of the canonical
+// catalog. A test that needs another version starts from an empty database and
+// moves it with the Database Migrations owner's own test helper.
+func (h *Harness) MigrationDatabaseT(t testing.TB) *MigrationDatabase {
 	t.Helper()
-	if err := validateApplyThroughVersion(version); err != nil {
+
+	source, err := dbmigrations.Source()
+	if err != nil {
+		t.Fatalf("load canonical migrations: %v", err)
+	}
+	migrationDB := h.issueMigrationDatabaseT(t)
+	migrationDuration, err := suiteservices.MeasureMigration(t.Context(), h.binding.environment(), func() error {
+		return h.databaseOperations().migrate(t.Context(), migrationDB.SQL(), source)
+	})
+	if err != nil {
 		t.Fatalf("migrate scratch database: %v", err)
 	}
-	return h.migrationDatabaseT(t, func(ctx context.Context, db *MigrationDatabase) error {
-		return db.ApplyThrough(ctx, version)
+	_ = h.recordEvent(suiteservices.Event{
+		Type:    suiteservices.EventPostgresDBMigrated,
+		Name:    migrationDB.database.Name,
+		Kind:    "scratch",
+		Details: h.postgresPreparationDetails(suiteservices.PostgresPreparationFreshMigration, "", suiteservices.FixtureReuseMigrationScratch, fixtureAttributionFor(t, "pgtest"), migrationDuration),
 	})
+
+	return migrationDB
 }
 
 func (h *Harness) admitMigration() error {
@@ -371,18 +382,17 @@ func (h *Harness) admitMigration() error {
 	return nil
 }
 
-func (h *Harness) migrationDatabaseT(t testing.TB, apply func(context.Context, *MigrationDatabase) error) *MigrationDatabase {
+func (h *Harness) issueMigrationDatabaseT(t testing.TB) *MigrationDatabase {
 	t.Helper()
 
 	if err := h.admitMigration(); err != nil {
 		failDatabasePreparation(t, "migration fixture admission", err)
 	}
 
-	// MigrationDatabaseT always creates a fresh scratch database and replays the
-	// requested migration path. Use PrepareIsolatedDatabaseT or an explicit
-	// group/reset/transaction helper
-	// for current-head schema assertions; keep MigrationDatabaseT for tests that
-	// prove migration runner behavior, boundary upgrades, or backfills.
+	// A migration capability always owns a fresh scratch database. Use
+	// PrepareIsolatedDatabaseT or an explicit group/reset/transaction helper for
+	// assertions about the current head. Keep this capability for tests that prove
+	// the migration runner, the installed catalog or a later migration.
 	testDB := h.newMigrationDatabaseT(t)
 
 	var db *sql.DB
@@ -397,20 +407,7 @@ func (h *Harness) migrationDatabaseT(t testing.TB, apply func(context.Context, *
 		t.Fatalf("open migration scratch database: %v", err)
 	}
 	db = openedDB
-	migrationDB := &MigrationDatabase{db: db, database: *testDB, identity: issuedMigrationDatabaseIdentity, operations: h.databaseOperations()}
-
-	migrationDuration, err := suiteservices.MeasureMigration(t.Context(), h.binding.environment(), func() error { return apply(t.Context(), migrationDB) })
-	if err != nil {
-		t.Fatalf("migrate scratch database: %v", err)
-	}
-	_ = h.recordEvent(suiteservices.Event{
-		Type:    suiteservices.EventPostgresDBMigrated,
-		Name:    testDB.Name,
-		Kind:    "scratch",
-		Details: h.postgresPreparationDetails(suiteservices.PostgresPreparationFreshMigration, "", suiteservices.FixtureReuseMigrationScratch, fixtureAttributionFor(t, "pgtest"), migrationDuration),
-	})
-
-	return migrationDB
+	return &MigrationDatabase{db: db, database: *testDB, identity: issuedMigrationDatabaseIdentity}
 }
 
 // SQL returns the database handle owned by this disposable migration-scratch
@@ -436,37 +433,6 @@ func (db *MigrationDatabase) RuntimeDatabase() (*TestDatabase, error) {
 	return &copy, nil
 }
 
-// ApplyThrough advances this scratch database through a positive target.
-func (db *MigrationDatabase) ApplyThrough(ctx context.Context, version int64) error {
-	if err := validateApplyThroughVersion(version); err != nil {
-		return err
-	}
-	if !db.valid() {
-		return errMigrationCapabilityNotIssued
-	}
-	source, err := db.operations.source()
-	if err != nil {
-		return err
-	}
-	return db.operations.applyThrough(ctx, db.db, source, version)
-}
-
-// RollbackThrough rolls this scratch database back through a non-negative target.
-// Successful steps commit individually; a later error does not undo them.
-func (db *MigrationDatabase) RollbackThrough(ctx context.Context, version int64) error {
-	if err := validateRollbackThroughVersion(version); err != nil {
-		return err
-	}
-	if !db.valid() {
-		return errMigrationCapabilityNotIssued
-	}
-	source, err := db.operations.source()
-	if err != nil {
-		return err
-	}
-	return db.operations.rollbackThrough(ctx, db.db, source, version)
-}
-
 var (
 	errMigrationCapabilityNotIssued    = errors.New("migration database capability is not harness-issued")
 	errMigrationScratchIdentityMissing = errors.New("migration database capability has no scratch identity")
@@ -474,46 +440,6 @@ var (
 
 func (db *MigrationDatabase) valid() bool {
 	return db != nil && db.identity == issuedMigrationDatabaseIdentity && db.db != nil
-}
-
-func validateApplyThroughVersion(version int64) error {
-	if version <= 0 {
-		return errors.New("migration apply-through version must be positive")
-	}
-	return nil
-}
-
-func validateRollbackThroughVersion(version int64) error {
-	if version < 0 {
-		return errors.New("migration rollback-through version must be non-negative")
-	}
-	return nil
-}
-
-func applyCanonicalMigrationsThrough(ctx context.Context, db *sql.DB, source *database_migrations.Source, version int64) error {
-	provider, err := newMigrationProvider(db, source)
-	if err != nil {
-		return err
-	}
-	_, err = provider.UpTo(ctx, version)
-	return err
-}
-
-func rollbackCanonicalMigrationsThrough(ctx context.Context, db *sql.DB, source *database_migrations.Source, version int64) error {
-	provider, err := newMigrationProvider(db, source)
-	if err != nil {
-		return err
-	}
-	_, err = provider.DownTo(ctx, version)
-	return err
-}
-
-func newMigrationProvider(db *sql.DB, source *database_migrations.Source) (*goose.Provider, error) {
-	locker, err := sourcecatalog.NewSessionLocker()
-	if err != nil {
-		return nil, fmt.Errorf("construct canonical migration locker: %w", err)
-	}
-	return sourcecatalog.NewProvider(db, source, locker)
 }
 
 func (h *Harness) BeginRollbackDBT(t testing.TB, prefix string) *RollbackDB {

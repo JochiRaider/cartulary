@@ -25,8 +25,8 @@ type migrationHistoryManifestEntry struct {
 }
 
 const (
-	expectedCanonicalLineageID       = "cartulary.prod_ddl_rebaseline.v5"
-	expectedCanonicalLineageBoundary = "prod_ddl_rebaseline_v5"
+	expectedCanonicalLineageID       = "cartulary.prod_ddl_rebaseline.v6"
+	expectedCanonicalLineageBoundary = "prod_ddl_rebaseline_v6"
 )
 
 func TestCanonicalEmbeddedMigrationCatalogCharacterization(t *testing.T) {
@@ -37,8 +37,8 @@ func TestCanonicalEmbeddedMigrationCatalogCharacterization(t *testing.T) {
 	if manifest.ImmutableThroughVersion != 0 {
 		t.Fatalf("pre-production baseline must have no immutable historical boundary: %d", manifest.ImmutableThroughVersion)
 	}
-	if len(manifest.Entries) < 29 {
-		t.Fatalf("migration manifest entry count = %d, want at least the 29-file consolidated baseline", len(manifest.Entries))
+	if len(manifest.Entries) == 0 {
+		t.Fatal("canonical migration manifest is empty")
 	}
 
 	first, err := dbmigrations.Source()

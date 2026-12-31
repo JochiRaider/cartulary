@@ -2703,7 +2703,7 @@ The timed or fixture-sensitive criteria below define observable implementation o
 - **AC-532**: The six Indicator observation and lifecycle route families, comprising eight HTTP operations, implement their exact read, create, resolve, dismiss, restore, and append contracts. Independent fixtures cover authenticated hidden-resource ordering, viewer denial, editor success, cookie CSRF, exact and divergent replay, stale base versions, every legal and illegal observation transition, source/view/field validation, ASCII and multibyte UTF-8 spans, mid-code-point and out-of-range spans, server-derived text/locator/manual origin, canonical candidate derivation, same-incident targets/support UUIDs, the four exact lifecycle tokens, canonical times, affected-record lock/version order, row-centric history, projection refresh, ordinary Collaboration publication, and failure atomicity. Source-record failures use `indicator_source_record_not_found`; requested resolution-target failures use `resolved_indicator_not_found`; addressed Indicator failures use `indicator_not_found`; unavailable prior observation dependencies remain concealed as `indicator_observation_not_found`; invalid support references remain invalid mutation input; and storage failures use the safe internal path without being rewritten as semantic 404 or 400 responses. Every such failure commits no source, envelope, history, projection, idempotency-success, or Collaboration effect and discloses no SQL, relation, constraint, driver value, or hidden identifier. Observation and interval pages are stable, actor/record-bound, tombstone-free, newest-first, OFFSET-free, and reject cursor replay under another actor, record, route, or limit. Discovery emits the four Core 01 Indicator feature keys exactly as their key-table rows state, and the client admits each by its complete semantic tuple. Indicator and Timeline Inspector handlers call the real routes, never generic record patch, preserve selection, expose accessible pending/empty/error/retry/paging states, and omit unsupported actions instead of rendering inert controls.
   - Claim: `base`
 
-- **AC-533**: After a clean install, and after an upgrade of a database that holds valid Indicator rows, exactly one `indicator_active_identities` claim exists per Records-authoritative active canonical identity. Concurrent create converges on one claim; delete releases it; restore fails atomically on conflict; rollback rekeys it; Incident Bundle import maintains it; recovery rebuild produces the same claims; and claims never appear in portable or backup-domain content. Indicator source persistence holds no envelope mirror and no mirror foreign key; every source read obtains envelope state from Records. The schema enforces exact lifecycle tokens and unique canonical support-reference UUIDs for every writer. Empty install, valid upgrade, upgrade of malformed rows, Down/Up reconstruction, direct insert and update, delete/restore, rollback, recovery, and valid current-format Incident Bundle imports and round trips all pass. Unknown lifecycle state, duplicate support reference, envelope drift, malformed child tuple, incompatible idempotency payload, or duplicate Records-active identity blocks the applicable migration or write atomically without guessing, silent data repair, or partial schema change.
+- **AC-533**: After a clean install, and after an upgrade of a database that holds valid Indicator rows, exactly one `indicator_active_identities` claim exists per Records-authoritative active canonical identity. Concurrent create converges on one claim; delete releases it; restore fails atomically on conflict; rollback rekeys it; Incident Bundle import maintains it; recovery rebuild produces the same claims; and claims never appear in portable or backup-domain content. Indicator source persistence holds no envelope mirror and no mirror foreign key; every source read obtains envelope state from Records. The schema enforces exact lifecycle tokens and unique canonical support-reference UUIDs for every writer. Empty install, valid upgrade, upgrade of malformed rows, direct insert and update, delete/restore, rollback, recovery, and valid current-format Incident Bundle imports and round trips all pass. Unknown lifecycle state, duplicate support reference, envelope drift, malformed child tuple, incompatible idempotency payload, or duplicate Records-active identity blocks the applicable migration or write atomically without guessing, silent data repair, or partial schema change.
   - Claim: `base`
 - **AC-016**: Evidence processing and any implemented background job start without blocking grid editing, and the UI shows progress and cancellation within 1 second of job start.
   - Claim: `base`
@@ -2863,14 +2863,17 @@ These criteria provide direct runtime-family verification for substantive base-p
   surface or writable field through only one projection fails closed rather
   than partially registering behavior.
   - Claim: `base`
-- **AC-542**: Production DDL Rebaseline v5 evidence proves that one pristine
+- **AC-542**: Production DDL Rebaseline evidence proves that one pristine
   exact PostgreSQL 18.6 database with `server_version_num=180006` and data
-  checksums enabled applies the complete contiguous authored catalog through its current head under lineage
-  `cartulary.prod_ddl_rebaseline.v5`; v1, v2, v3, v4, foreign, unmarked-nonzero, and
-  contaminated cryptographically admitted states fail before v5 DDL with remediation-report schema v1,
-  boundary `prod_ddl_rebaseline_v5`, reason `historical_migration_lineage`, and
-  the exact reset-only hint; and no previous-lineage SQL, data bridge,
-  export/import transition, compatibility object, dual lineage, or downgrade
+  checksums enabled applies the complete contiguous authored catalog through its
+  current head under the lineage Core 01 §2.1A names; that cryptographically
+  admitted databases of an earlier Cartulary lineage, including one at a version
+  equal to or above the current head, and foreign, unmarked-nonzero and
+  contaminated ones fail before authored DDL with the exact
+  `cartulary.migration_remediation_report.v1` report of Core 01 §2.1A and stay
+  unchanged; and that no previous-lineage SQL, data bridge, export/import
+  transition, compatibility object, dual lineage, owner-specific check of
+  previous-lineage data, or downgrade
   remains. Manifest and catalog evidence proves that the applied catalog equals
   the authored machine contracts in its migration filenames, bytes, hashes and
   order, its physical object allocation and logical owners, its dependencies,
@@ -2879,11 +2882,9 @@ These criteria provide direct runtime-family verification for substantive base-p
   has no unexplained generated difference. Prerequisite matrices prove exact
   administrator-owned
   `pgcrypto` 1.3 and `citext` 1.6 state, contamination rejection, qualified
-  DDL, transactional Up sections, exact rollback-through-zero residue from the
-  baseline head, and independently committed successful steps before a later
-  scratch rollback failure. Semantic catalog evidence proves the v5 baseline's
-  schema equals the final v4 head's except for the differences REQ-01-661
-  declares.
+  DDL, transactional Up sections, a baseline Down section that refuses and leaves
+  the schema, its rows and the ledger unchanged, and independently committed
+  successful steps before a later scratch rollback failure.
   Resolver, connection, and PostgreSQL catalog matrices prove three-purpose
   credential isolation, closed failure precedence and redaction, no-follow
   bounded files, fixed role attributes and memberships, per-connection

@@ -1,8 +1,8 @@
 # Cartulary PostgreSQL single-baseline build tracker
 
-**Plan recorded 2026-12-31 on main at `79cee451b35feb1ede4818ef1f827c808790808b`.** Planning is complete. Specification adoption, implementation, installation, reset and release validation are open.
+**Plan recorded 2026-12-31 on main at `79cee451b35feb1ede4818ef1f827c808790808b`.** The gap remediation plan was added the same day and execution started on branch `pg-single-baseline`. The [work board](#2-work-board-and-execution-order) states what is open.
 
-[Work board](#2-work-board-and-execution-order) · [SQL sections](#section-review-checklist) · [Migration inventory](#increment-review) · [Failure cases](#admission-and-interruption-matrix) · [Verification](#13-verification-routing-and-evidence) · [Handoff](#release-decision) · [Session log](#15-session-history-and-evidence-register)
+[Work board](#2-work-board-and-execution-order) · [Gap plan](#gap-remediation-plan) · [SQL sections](#section-review-checklist) · [Migration inventory](#increment-review) · [Failure cases](#admission-and-interruption-matrix) · [Verification](#13-verification-routing-and-evidence) · [Handoff](#release-decision) · [Session log](#15-session-history-and-evidence-register)
 
 ## 1. Outcome and scope
 
@@ -19,11 +19,10 @@ automatic database deletion or cross-lineage backup restore is in scope. This
 tracker authorizes no live reset. Code and data cleanup belong to the separate
 execution and operator steps below.
 
-**First action for the next session** — Start WS-01 in an isolated checkout.
-Verify the input hashes in section 3 before replacing any SQL. Preserve the
-reference capture outside both runnable catalogs. If the branch already
-includes version 66 or a changed input, reconcile it in the decision log.
-Never lose another contributor's migration by replacing the directory.
+**First action for the next session** — All eleven workstreams and the repairs
+of the audit are done. Read the [handoff](#handoff), take the decisions of section 14 and land the branch.
+If `main` has gained a migration 66 by then, fold it into the baseline and
+repeat WS-08 before landing. Never lose another contributor's migration.
 
 ### Decisions and limits
 
@@ -34,7 +33,7 @@ Never lose another contributor's migration by replacing the directory.
 | Keep one source of executable SQL | Author the final definitions directly. No permanent fragment compiler, second schema snapshot, compatibility views or parallel migration engine. |
 | Change lineage explicitly | Old databases must fail admission. A v5 database at version 1 must never pass as v6.1. Recovery continues to require an exact position. |
 | Keep the baseline immutable after acceptance | Later changes append in order. Preserve the current pre-production manifest boundary of zero unless a separate production-history decision changes it. Zero does not grant rewrite permission. |
-| Refuse baseline Down | Proposed policy for adoption in WS-02. Keep the Goose marker and fail without mutating schema or ledger. Dispose of harness-owned databases through the harness. Test reversible mechanics on synthetic inputs. |
+| Refuse baseline Down | Adopted with the clauses of section 4. Keep the Goose marker and fail without mutating schema or ledger. Dispose of harness-owned databases through the harness. Test reversible mechanics on synthetic inputs. |
 | Keep the engine constant | Use exact PostgreSQL 18.6 on both sides. Qualify later minor releases and reassess the LZ4 build requirement separately. |
 | Keep production authority narrow | Production applies the embedded source to head. Targeted versions, synthetic catalogs, failure injection and scratch rollback remain test capabilities only. |
 
@@ -53,23 +52,243 @@ has a named lead area, prerequisites, a principal risk and an exit test.
 
 | ID | Lead and work | Requires | Principal risk | Exit evidence | State |
 | --- | --- | --- | --- | --- | --- |
-| WS-01 | Database Migrations and PostgreSQL harness · freeze v5.65 | None | Moving target or reused template | Verified inputs, fresh reference and reproducible capture | Open |
-| WS-02 | Core, Testing Harness and domain owners · adopt the boundary | WS-01 | Contradictory active requirements | Reviewed clauses, decision record and requirement-to-test mapping | Open |
-| WS-03 | Tooling and schema owners · detach metadata from version | WS-01, WS-02 | Silent profile or ownership reassignment | Old 65-file projection remains equivalent, negative tests fail correctly | Open |
-| WS-04 | PostgreSQL harness · build the independent comparator | WS-01, WS-02 | Snapshot hides material differences | Reference self-comparison and deliberately altered controls | Open |
-| WS-05 | Database Migrations, app and Recovery · prepare v6 lifecycle | WS-02, WS-03 | Incomplete initialization or stale identities | Staged runtime changes and failure tests ready for the atomic switch | Open |
-| WS-06 | SQL and domain owners · author the single baseline | WS-03, WS-04, WS-05 | Missing effects or replayed history | Runnable v6.1, reviewed fold inventory and clean projections | Open |
-| WS-07 | Harness and test owners · replace version-specific tests | WS-02, WS-04, WS-05 | Accidental test deletion or false passes | Reviewed suite changes, one-file and future-increment coverage | Open |
-| WS-08 | PostgreSQL and security owners · prove equivalence | WS-06, WS-07 | Semantically different but valid SQL | Independent old/new diff, negative probes and privilege matrix | Open |
-| WS-09 | Application, Recovery and harness · prove operation | WS-08 | Fault, performance or restore regression | Fault matrix, populated restore, cache isolation and measurements | Open |
-| WS-10 | Deployment and operators · rehearse the reset | WS-09 | Wrong target or retained external state | Isolated rehearsal, refusal cases and reset record | Open |
-| WS-11 | Maintainer and release owners · close and hand off | WS-10 | Unreviewed leftovers or unverifiable acceptance | Reviewed change set, evidence index and operator instructions | Open |
+| WS-01 | Database Migrations and PostgreSQL harness · freeze v5.65 | None | Moving target or reused template | Verified inputs, fresh reference and reproducible capture | Done |
+| WS-02 | Core, Testing Harness and domain owners · adopt the boundary | WS-01 | Contradictory active requirements | Reviewed clauses, decision record and requirement-to-test mapping | Done |
+| WS-03 | Tooling and schema owners · detach metadata from version | WS-01, WS-02 | Silent profile or ownership reassignment | Old 65-file projection remains equivalent, negative tests fail correctly | Done |
+| WS-04 | PostgreSQL harness · build the independent comparator | WS-01, WS-02 | Snapshot hides material differences | Reference self-comparison and deliberately altered controls | Done |
+| WS-05 | Database Migrations, app and Recovery · prepare v6 lifecycle | WS-02, WS-03 | Incomplete initialization or stale identities | Staged runtime changes and failure tests ready for the atomic switch | Done |
+| WS-06 | SQL and domain owners · author the single baseline | WS-03, WS-04, WS-05 | Missing effects or replayed history | Runnable v6.1, reviewed fold inventory and clean projections | Done |
+| WS-07 | Harness and test owners · replace version-specific tests | WS-02, WS-04, WS-05 | Accidental test deletion or false passes | Reviewed suite changes, one-file and future-increment coverage | Done |
+| WS-08 | PostgreSQL and security owners · prove equivalence | WS-06, WS-07 | Semantically different but valid SQL | Independent old/new diff, negative probes and privilege matrix | Done |
+| WS-09 | Application, Recovery and harness · prove operation | WS-08 | Fault, performance or restore regression | Fault matrix, populated restore, cache isolation and measurements | Done |
+| WS-10 | Deployment and operators · rehearse the reset | WS-09 | Wrong target or retained external state | Isolated rehearsal, refusal cases and reset record | Done |
+| WS-11 | Maintainer and release owners · close and hand off | WS-10 | Unreviewed leftovers or unverifiable acceptance | Reviewed change set, evidence index and operator instructions | Done |
 
 WS-03 and WS-04 may proceed independently once specifications settle. Prepare
 WS-07 tests before switching over. Land the canonical source swap, runtime
 identity, affected tests and their matching generated artifacts together.
 Do not release a commit in which the provider expects one lineage and the
 embedded SQL creates another. Keep the metadata-only proof separately reviewable.
+
+## Gap remediation plan
+
+**Recorded 2026-12-31 at `459715b93`, branch `pg-single-baseline`.** This
+section is the reasoned plan behind the slices below. Each gap names one
+remediation. The slices keep the task detail and the evidence.
+
+### Rules used to choose a fix
+
+1. State a durable rule once, at its owner. Derive every other copy from it.
+2. Delete a transition once no supported database can need it.
+3. Carry a feature forward only if a fresh installation uses it.
+4. Test the final state and the general mechanism, never a past step.
+5. Prove the endpoint is unchanged separately from any intended change.
+
+### Gap index
+
+| Gap | Finding | Belongs in | Workstream |
+| --- | --- | --- | --- |
+| G-01 | The specification fixes a 29-file v5 baseline and its v4 ancestry | Specification | WS-02 |
+| G-02 | The specification requires the real baseline to roll back to zero | Specification, SQL, tests | WS-02, WS-06, WS-07 |
+| G-03 | Migration numbers decide which owner and profile an object has | Tooling, specification, tests | WS-03 |
+| G-04 | 59 objects lost their profile label because a version was not listed | Tooling | WS-03 |
+| G-05 | Subsystem documents still order one-time cutovers | Specification | WS-02 |
+| G-06 | Two owner hooks inspect databases that can no longer be admitted | Implementation, specification, tests | WS-02, WS-05 |
+| G-07 | A fresh install replays 65 steps, repairs and backfills | SQL, generated artifacts | WS-06 |
+| G-08 | The lineage name cannot tell a v5 database at 1 from the new baseline | Implementation, contracts, specification | WS-02, WS-05 |
+| G-09 | No independent proof compares two installed schemas | Tests | WS-01, WS-04, WS-08 |
+| G-10 | SQL policy is written twice and lists old lineages by hand | Tooling, tests | WS-05 |
+| G-11 | Tests depend on version 29, head minus one and historical repairs | Tests | WS-07 |
+| G-12 | Fixtures reach an empty database only by rolling the baseline back | Test support, specification | WS-05, WS-07 |
+| G-13 | The generator rescans the whole file for each constraint | Tooling | WS-03 |
+| G-14 | A Recovery example and several guides name old positions and files | Contracts, documentation | WS-05, WS-07 |
+| G-15 | One large transaction has no measured lock, WAL or time cost | Tests, evidence | WS-09 |
+| G-16 | The reset has no rehearsal at the new position | Operations, documentation | WS-10 |
+
+### G-01 · The specification fixes the size and ancestry of the baseline
+
+- **Remediation** — Core 01 §2.1A and REQ-01-661 define one baseline file at version 1, contiguous later versions and an exact lineage. Remove the 29-file count, the v4 equality sentence and the per-owner file rule. Keep the equality claim for this cutover in the adoption record. Core 02 §18 and Core 04 AC-542 refer to the rule and stop repeating its history.
+- **Where** — Specification.
+- **Rationale** — A count and an ancestor describe one past event. The durable rule is that version 1 creates the schema and later versions append.
+- **Benefit** — Adding version 2 changes no baseline clause.
+- **Compatibility and migration** — Every v5 database becomes historical and needs a fresh installation. The maintainer accepted this in D-01.
+- **Risk if left** — One-file source would violate two adopted requirements, and tests would keep enforcing them.
+- **Validation** — No active clause requires both behaviors. `make lint-markdown` passes with requirement and criteria counts explained. Appendix J holds the record.
+
+### G-02 · The specification requires a destructive baseline Down
+
+- **Remediation** — Version 1 has one Down section that raises a fixed, non-sensitive refusal. The harness disposes of its databases by dropping them. A later version may still define a reversible Down for scratch use.
+- **Where** — Core 01 REQ-01-661, Core 04 AC-542, harness NLSpec REQ-810 and AC-095, the SQL file and the migration tests.
+- **Rationale** — A Down that drops 166 tables serves no operator and has one user, the test that runs it. A silent Down would remove the ledger row and leave the tables, which is worse than either.
+- **Benefit** — No maintained reverse copy of the schema, and no path from the ledger to data loss.
+- **Compatibility and migration** — None in production, where no Down command exists.
+- **Risk if left** — The 697 lines of reverse SQL in versions 1–29 must be rewritten, kept correct and secured.
+- **Validation** — A scratch Down attempt fails with the exact message. The ledger, the objects and the seeded rows are equal before and after.
+
+### G-03 · Physical allocation decides logical ownership
+
+- **Remediation** — Replace the two version maps with one authority in `owner-allocation.mjs`. A table's owner comes from the Recovery catalog. A constraint, index or trigger takes its table's owner. Routines, views and the sequence have explicit entries keyed by qualified name. A profile follows the owner, and a trigger takes the profile of the function it runs. The drift validator uses the same parser and the same authority. PostgreSQL's installed catalog is the independent witness, through `integration.production_ddl_recurrence`.
+- **Where** — `tools/database-migrations`, the drift validator, its tests, and Core 01 §2.1A allocation text.
+- **Rationale** — Ownership is a fact about the object. File order is a fact about dependencies. Tying them together would clear 860 labels and move 62 objects when the files are folded.
+- **Benefit** — SQL can be reordered, split or appended without touching ownership.
+- **Compatibility and migration** — No database change. The manifest keeps its v2 shape.
+- **Risk if left** — The fold silently reassigns ownership, and each later migration needs an edit in two maps.
+- **Validation** — With the 65 files byte-identical, all 2,088 entries match the old projection except the reviewed G-04 rows. Regrouped synthetic SQL gives equal logical fields. A removed binding and a changed owner both fail.
+
+### G-04 · Missing profile labels
+
+- **Remediation** — Accept the label the owner rule gives to 59 objects. They are 8 from version 31, 6 from 53, 10 from 54, 33 from 55, 1 from 64 and 1 from 65. Prove parity first with the 59 listed, then remove the list in the same slice.
+- **Where** — Tooling and the generated ownership manifest.
+- **Rationale** — Each object belongs to an owner whose other objects all carry the label. The blank came from an unlisted version, not from a decision. An exception list would preserve an omission.
+- **Benefit** — The profile rule has no exceptions to maintain.
+- **Compatibility and migration** — Evidence metadata only. No grant, query or runtime path reads the field.
+- **Risk if left** — A reader cannot tell a missing label from a deliberate one.
+- **Validation** — The manifest diff contains exactly these 59 objects and one changed field each.
+
+### G-05 · One-time cutovers remain active requirements
+
+- **Remediation** — For each numbered cutover, keep the lasting invariant and delete the step. This covers the Timeline tag repair (REQ-01-322), the first-migration clause for revision facts (AC-529), Report Composition's version 2.3.0 deletion, and the Reporting and Network Flow pre-migration checks.
+- **Where** — Specification.
+- **Rationale** — No supported database can hold the old rows. The lineage gate already refuses every database that could.
+- **Benefit** — The documents describe the system that exists.
+- **Compatibility and migration** — None beyond G-01.
+- **Risk if left** — Active text requires SQL that no longer exists, so review cannot tell a violation from history.
+- **Validation** — No active clause orders a numbered migration. Some owner clauses still speak of rows that block a migration or of adoption into an existing database, among them REQ-02-271, NF-AC-126, AC-559 and AC-561. The two general rules of §2.1A give them their meaning: earlier data is refused, and an upgrade is a later increment. Appendix J and version history keep the past.
+
+### G-06 · Owner hooks for unsupported databases
+
+- **Remediation** — Remove `networkflow.ValidateMigrationAdmission`, the `reporting/migrationadmission` package, their three support functions in Imports, Auth and Jobs, and the variadic hook parameter of `ApplyWithCryptoAdmission`.
+- **Where** — Implementation, tests and the clauses named in G-05.
+- **Rationale** — Both hooks look for rows that current constraints forbid. They can only fire on a database the lineage gate refuses, and they run before that gate, so they replace the documented refusal with a different one.
+- **Benefit** — Migration no longer calls five product owners, and one refusal covers every old database.
+- **Compatibility and migration** — A v5 database reports `historical_migration_lineage` in every case. Two undocumented reasons disappear.
+- **Risk if left** — Dead code with table access in four owners, and an inconsistent operator message.
+- **Validation** — No caller remains. A v5 database that holds old Network Flow and Reporting rows gets the lineage report and is unchanged. Boundary lint passes without the retired grants.
+
+### G-07 · Sixty-five executable steps for one schema
+
+- **Remediation** — One transactional `00001_initial_schema.sql` that creates final definitions directly, in dependency order, with grants beside each object. No repair, backfill, conversion, scan or lock survives.
+- **Where** — `db/migrations` and the generated projections.
+- **Rationale** — A reader should find each definition once. Superseded columns, tables and functions are cost without use.
+- **Benefit** — Smaller review surface, one place for each rule, faster template builds.
+- **Compatibility and migration** — Reset only. Generated query code must stay byte-identical unless a listed cause changes it.
+- **Risk if left** — Every install and every test template runs dead DDL, and the current definition of an object needs a search through history.
+- **Validation** — The WS-08 comparison shows no unapproved difference, and each of versions 30–65 has a checked row in the increment table.
+
+### G-08 · Position and identity
+
+- **Remediation** — Lineage `cartulary.prod_ddl_rebaseline.v6`, boundary `prod_ddl_rebaseline_v6`, head 1. Keep the evidence and remediation schema versions, because their shapes do not change.
+- **Where** — `migrations.go`, contract fixtures, facades, and Core 01, 02 and 04.
+- **Rationale** — A v5 database at version 1 exists in principle. Only a new lineage separates it from the new baseline.
+- **Benefit** — Recovery's exact-position rule keeps working without a special case.
+- **Compatibility and migration** — A v5 backup restores only with its matching release.
+- **Risk if left** — An old, partly migrated database could pass as current.
+- **Validation** — v1–v5, foreign and unmarked databases get the exact report and hint and stay unchanged. A v5 backup is refused before publication.
+
+### G-09 · No independent equivalence proof
+
+- **Remediation** — Extend the existing catalog capture to every WS-04 dimension. Install both schemas in separate databases, then compare with a keyed differ that needs a named approval for each difference.
+- **Where** — Migration owner tests, and evidence outside the runnable catalogs.
+- **Rationale** — The current test compares the database with a manifest generated from the same SQL. A fold that loses a predicate changes both sides together.
+- **Benefit** — The capture remains useful for each later migration.
+- **Compatibility and migration** — Test only. The v5 capture is evidence and never a build input.
+- **Risk if left** — A lost grant, predicate or trigger mode would ship unseen.
+- **Validation** — Two v5 installations compare equal. Every planted change in WS-04 is reported at the right object.
+
+### G-10 · Duplicate and hand-listed SQL policy
+
+- **Remediation** — One policy per concern. The generator owns SQL text policy, and installed-catalog tests own what PostgreSQL reports. Remove the second text parser's copied lists. The catalog may name only one lineage, which replaces the `V[1-4]` pattern and needs no copy of the current name. The runner refuses a catalog whose one name is not the current one. The security-definer set stays in two places on purpose, the generator policy and the installed-catalog expectation, because one must not derive from the other. The third copy goes.
+- **Where** — Generator, Go policy tests.
+- **Rationale** — The current pattern would accept a v5 literal after the change, and two of the three definer lists still name two retired functions.
+- **Benefit** — The next rebaseline changes the runner's constant and the seed, and no tool.
+- **Compatibility and migration** — None.
+- **Risk if left** — Stale lineage text can enter the baseline and pass.
+- **Validation** — A v5 literal beside the v6 one and an unlisted definer each fail generation. A catalog with only a v5 literal fails the runner's postcondition.
+
+### G-11 · Tests bound to history
+
+- **Remediation** — Replace repair tests with final-state behavior tests. Exercise behind, ahead, partial-failure and traversal cases on a catalog made of the real baseline plus synthetic later versions.
+- **Where** — Tests and test-family selectors.
+- **Rationale** — The durable subject is the rule and the runner, not the step that introduced them.
+- **Benefit** — The tests keep working for version 2 and later.
+- **Compatibility and migration** — None.
+- **Risk if left** — Tests either fail or pass for the wrong reason, because version 1 becomes head.
+- **Validation** — The WS-07 disposition table is complete. Each new test fails under its planted defect.
+
+### G-12 · No direct way to an empty scratch database
+
+- **Remediation** — The harness capability gains an empty-database constructor. Its rollback rejects targets below 1 before it touches the database. It still accepts no caller-selected source. Owner tests that need a synthetic later version build a validated source and use the owner's provider.
+- **Where** — `internal/testutil/pgtest`, harness NLSpec REQ-810.
+- **Rationale** — Tests migrate to 1 and roll back to reach an empty state, so each one depends on the baseline Down by accident.
+- **Benefit** — The fixture says what it provides.
+- **Compatibility and migration** — None outside tests.
+- **Risk if left** — Each empty-state test depends on a destructive Down.
+- **Validation** — Capability tests cover the constructor, foreign handles and rejected targets.
+
+### G-13 · Generator cost on one large file
+
+- **Remediation** — Attribute each constraint to its statement from the lexer's statement list. Remove the backward search through the file prefix.
+- **Where** — `generate-catalog-projections.mjs` and the validator.
+- **Rationale** — The search is quadratic in file size, and text position is a weak guess about the parent table.
+- **Benefit** — Linear cost and exact attribution.
+- **Compatibility and migration** — None.
+- **Risk if left** — The wrong parent table is a silent result, because the search takes the nearest earlier table name. The time cost turned out to be small, 0.23 s against 0.02 s on one folded file.
+- **Validation** — Equal output on the 65 files, and generation time recorded before and after the fold.
+
+### G-14 · Stale positions in contracts, guides and comments
+
+- **Remediation** — Move the current Recovery manifest example to v6.1. Rewrite links and comments that name a deleted file to name the durable object. Keep historical handoff records unchanged.
+- **Where** — Contracts, READMEs, code comments and operator guidance.
+- **Rationale** — A comment that names a migration number stops being true at the fold.
+- **Benefit** — No active text points to a file that does not exist.
+- **Compatibility and migration** — None. Backup format version 5 is a separate identifier and stays.
+- **Risk if left** — Dead links and wrong recovery advice.
+- **Validation** — A classified search for old lineage names, file names and version thresholds in active files.
+
+### G-15 · Unmeasured operating cost
+
+- **Remediation** — Measure both catalogs under equal conditions, including peak locks, WAL, elapsed time and template cost. Change no server setting to make the result fit.
+- **Where** — Evidence in WS-01 and WS-09.
+- **Rationale** — One transaction holds every object lock until commit. The default lock table may or may not hold them.
+- **Benefit** — A known margin before the first deployment.
+- **Compatibility and migration** — None expected. A failed limit returns to WS-06.
+- **Risk if left** — A supported installation could fail at first start.
+- **Validation** — The WS-09 measurement table has values, repetitions and a decision per row.
+
+### G-16 · Unrehearsed reset
+
+- **Remediation** — Preview each profile with the existing dry run, rehearse on an isolated synthetic installation and correct the operator guide. No live reset is performed.
+- **Where** — `deploy/mvp`, the reset procedure and evidence.
+- **Rationale** — The database is only part of the state. Object storage, backup roots and Recovery state must move with it.
+- **Benefit** — A second operator can repeat the cutover.
+- **Compatibility and migration** — Old deployments stay whole or are retired whole.
+- **Risk if left** — A database-only reset leaves incompatible retained state, which admission refuses.
+- **Validation** — The WS-10 exit criteria.
+
+### Sequence, dependencies and phase gates
+
+| Phase | Workstreams | Starts when | Main risk | Gate to continue |
+| --- | --- | --- | --- | --- |
+| A · Reference | WS-01 | Input hashes match section 3 | A cloned template mistaken for a migration run | A fresh v5.65 capture with provenance and timings |
+| B · Rules | WS-02 | Phase A passed | Two owners state different behavior | One active rule per subject, adoption record written |
+| C · Proof tools | WS-03, WS-04 | Phase B passed | A tool change hides a schema change | Zero drift on the unchanged 65 files, planted defects caught |
+| D · Switch | WS-05, WS-06, WS-07 | Phase C passed | Runtime and SQL disagree about lineage | One change set in which source, runtime, tests and artifacts agree |
+| E · Proof | WS-08, WS-09 | Phase D passed | A difference is approved by count, not by object | Every difference named, every fault case observed |
+| F · Handoff | WS-10, WS-11 | Phase E passed | A gap in guidance or an unreviewed leftover | Rehearsal, evidence index and release decision recorded |
+
+WS-05 and WS-07 are prepared first and land with WS-06, because the provider
+and the embedded SQL must agree at every reviewable point. Each workstream
+updates this tracker before the next one starts.
+
+### Cross-cutting risks
+
+| Risk | Control |
+| --- | --- |
+| `main` gains migration 66 during the work | Compare `db/migrations` with `main` before WS-06 and before landing. Fold a new version explicitly and repeat WS-01 for it. |
+| Another session holds uncommitted edits to the same documents | Work in the isolated worktree. Landing is a separate step that needs the maintainer's word. |
+| Regenerated expectations hide a loss | Freeze the reference first. Compare installed catalogs, not generated files. |
+| A retired test removes coverage | Write the replacement and prove it with a planted defect before removing the original. |
+| Shared host load distorts timing | Record load and repetitions. Compare matched trials only. |
 
 ## 3. WS-01 · Establish the reference
 
@@ -113,11 +332,41 @@ and definitions. Never use counts alone as a permanent schema contract.
 
 ### Tasks
 
-- [ ] **01.1** Record the source revision, worktree state, full ordered source audit, byte hashes, owner allocation, tool pins, provisioning identity, test selection and current Recovery position. Re-read applicable repository instructions and check for concurrent changes. Compare the local branch and the release target before integration.
-- [ ] **01.2** Preserve a reference checkout at the pinned revision. Use the normal harness to fresh-install v5 through 65 on a new database. Prove that the reference exercised migration execution rather than cloning an already migrated template. Record exact image digest, server facts, effective role, locale and provisioning digest.
-- [ ] **01.3** Save the semantic capture from `TestProductionDDLCatalogManifestParity_Integration`, plus the supplemental evidence in WS-04, the ledger, initialization facts, generated sqlc tree, ownership projection and non-sensitive role evidence. Take the empty-state snapshot before adding behavioral fixtures.
-- [ ] **01.4** Capture representative populated behavior, restore outcomes and cold/warm timing on the same host class to be used for v6. Use synthetic inputs. Record workload, parallelism, cache mode, run IDs and command exits.
-- [ ] **01.5** Preserve the comparison artifacts in the approved evidence location with their provenance and retention. Keep old executable SQL in source history only. No new build dependency on a historical worktree, personal file, Markdown document or retained run.
+- [x] **01.1** Record the source revision, worktree state, full ordered source audit, byte hashes, owner allocation, tool pins, provisioning identity, test selection and current Recovery position. Re-read applicable repository instructions and check for concurrent changes. Compare the local branch and the release target before integration.
+- [x] **01.2** Preserve a reference checkout at the pinned revision. Use the normal harness to fresh-install v5 through 65 on a new database. Prove that the reference exercised migration execution rather than cloning an already migrated template. Record exact image digest, server facts, effective role, locale and provisioning digest.
+- [x] **01.3** Save the semantic capture from `TestProductionDDLCatalogManifestParity_Integration`, plus the supplemental evidence in WS-04, the ledger, initialization facts, generated sqlc tree, ownership projection and non-sensitive role evidence. Take the empty-state snapshot before adding behavioral fixtures.
+- [x] **01.4** Capture representative populated behavior, restore outcomes and cold/warm timing on the same host class to be used for v6. Use synthetic inputs. Record workload, parallelism, cache mode, run IDs and command exits.
+- [x] **01.5** Preserve the comparison artifacts in the approved evidence location with their provenance and retention. Keep old executable SQL in source history only. No new build dependency on a historical worktree, personal file, Markdown document or retained run.
+
+### Accepted reference, 2026-12-31
+
+The reference is two fresh installations of v5.65 on separate PostgreSQL
+clusters, made by the product runner. The harness capture is a clone. Its
+file hash equals the retained `ws21-dm4` hash, lineage timestamp included, so
+both came from one sealed template. It confirms the end state but never proved
+a migration run. WS-04 moves the capture to a freshly migrated database.
+
+| Fact | Value |
+| --- | --- |
+| Source revision | `459715b93`, with only this tracker changed in the worktree |
+| Ordered digest of the 65 SQL file digests | `877615dab87e1495b1241ebcf1631f755c3ce1f2420db4f5a5c2d540f60f92c1` |
+| `deploy/mvp/postgres-provision.sql` | `7c8613f321166d969b9ac417aa956b92432465d20dd84876d7d49ba8ea91cc61` |
+| Image | `postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42` |
+| Server | `180006`, checksums on, builtin `C.UTF-8`, effective role `cartulary_schema_owner` |
+| Capture digest, both installations, without `applied_at` | `6e4d2aa77e6e6ebe2c802efffc15c21ce9a17058a33b5b7070356a5df4c7b198` |
+| `pg_dump -s`, equal on both installations | `708195caa53400426c20e84356178fecada5d8edbdbb3755a4884d6e662a3cfb` |
+| Difference from the harness clone | Lineage timestamp, and the administrator role name on two extensions and one type |
+| Fresh apply, 7 trials on one server | 731 ms median, 704 to 792 ms |
+| WAL | 10.23 MB median |
+| Peak object locks | 530 of 6,400 slots |
+| Second apply | 3.9 to 4.9 ms |
+
+The evidence is in `.cartulary/rebaseline-v6/reference-v5.65/` of the
+execution worktree, which Git ignores. It holds the captures, the schema dump,
+83 source digests, the timing records and the probe source. The digests above
+let a reviewer rebuild it from the source revision with no retained run. That
+folder disappears with the worktree. Section 10 holds what a sign-off needs and
+a script that repeats the comparison from the repository alone.
 
 **Exit** — A second reviewer can identify the exact input catalog, reproduce
 the comparison and distinguish installation facts from seeded test behavior.
@@ -140,12 +389,50 @@ generators and release checks must never parse it.
 | Other adopted subsystem owners | Find numbered cutovers, one-time audits and preservation clauses for imports, Network Flow, entities, parties, links, workbook, bundles and reference packs. Distinguish active invariants from past transitions. | Each affected requirement has a retained behavior test or a documented historical disposition. |
 | Documentation and operator guidance | Align current startup, reset, restore, recovery and contributor guidance. Keep historical session records accurate. Update generated documentation via the documentation workflow. | No active instructions to replay v5, stamp a ledger, restore across lineages or downgrade the baseline. |
 
-- [ ] **02.1** Record the accepted lineage, exact current position, explicit Down refusal, permitted comparison exceptions and future change policy in the owner documents. Avoid embedding physical placement rules in the domain model.
-- [ ] **02.2** Preserve `cartulary.migration_history_evidence.v2` and `cartulary.migration_remediation_report.v1` wherever their wire meanings still fit. Keep evidence read-only with `rewrite_authorized=false`. Do not bump unrelated versioned artifacts by search-and-replace.
-- [ ] **02.3** Specify the migration and startup response to a cryptographically admitted historical database. Use boundary `prod_ddl_rebaseline_v6`, field `schema_migration_lineage`, reason `historical_migration_lineage` and the existing derived hint pattern shown below. Preserve any higher-priority incompatible-state refusal.
-- [ ] **02.4** Record an adoption and traceability review, including requirement IDs, affected machine owners, test rows, deliberately retired clauses and unresolved discrepancies.
+- [x] **02.1** Record the accepted lineage, exact current position, explicit Down refusal, permitted comparison exceptions and future change policy in the owner documents. Avoid embedding physical placement rules in the domain model.
+- [x] **02.2** Preserve `cartulary.migration_history_evidence.v2` and `cartulary.migration_remediation_report.v1` wherever their wire meanings still fit. Keep evidence read-only with `rewrite_authorized=false`. Do not bump unrelated versioned artifacts by search-and-replace.
+- [x] **02.3** Specify the migration and startup response to a cryptographically admitted historical database. Use boundary `prod_ddl_rebaseline_v6`, field `schema_migration_lineage`, reason `historical_migration_lineage` and the existing derived hint pattern shown below. Preserve any higher-priority incompatible-state refusal.
+- [x] **02.4** Record an adoption and traceability review, including requirement IDs, affected machine owners, test rows, deliberately retired clauses and unresolved discrepancies.
 
 > Destroy and recreate this database, then apply the Production DDL Rebaseline v6 catalog from version 1.
+
+### Clauses and their proof
+
+The record is the "Production DDL Rebaseline v6" row and paragraphs of
+`docs/spec/J_adoption_records.md`. The maintainer directed one fresh baseline and
+a reset, and adopted these clauses on 2026-12-31 with the answer "Adopt all ten".
+The record quotes it. The clauses take effect for other work when the branch
+lands.
+
+| Requirement | What changed | Proof |
+| --- | --- | --- |
+| Core 01 §2.1A | Names v6 at version 1, one refusal for every earlier lineage, a refusing baseline Down, ownership independent of migration numbers | `integration.production_preflight_state_matrix`, `unit.fail_closed_source_and_remediation_contract`, generator self-tests of WS-03 |
+| Core 01 REQ-01-661 | One transactional baseline of final definitions. No file count, no ancestry | `unit.production_ddl_recurrence`, `integration.production_ddl_recurrence`, WS-08 comparison |
+| Core 01 REQ-01-322 | Rule for every stored Timeline tag binding, in place of the version 30 repair | `integration.production_ddl_recurrence` (final-state tag test), Recovery integrity rows |
+| Core 01, AC-529 paragraph | Every row carries canonical facts, in place of the first-migration step | Column constraints compared in WS-08 |
+| Core 02 after REQ-02-254 | Refers to Core 01 §2.1A for the refusal | Same rows as §2.1A |
+| Core 04 AC-542 | Refusal at any version, no owner check of earlier data, Down that changes nothing | WS-07 Down test, WS-09 admission matrix |
+| Core 01 §2.1A on upgrades, Core 04 AC-533 | An upgrade is a later increment on the current lineage. No Down/Up reconstruction of the baseline. | `TestLaterMigrationOnPopulatedBaseline_Integration`, `TestBaselineDownRefuses_Integration` |
+| Testing Harness REQ-810, REQ-811 text, AC-094, AC-095, two table rows | A scratch database is empty or at the head. The owner's tests move it. No penultimate migration. | `unit.test_harness_scratch_database_issuance`, `integration.production_preflight_state_matrix` |
+| Reporting 2.0.2, Report Composition 2.14.1 | No active text orders a deletion or names version 56 | WS-08 digest and export rows |
+
+Row names are short for `module.database_migrations.<name>`.
+
+**Retired on purpose** — the v4 equality sentence, the 29-file count, the
+per-owner file rule, rollback through zero and its residue, the Timeline label
+repair, and the bundle and Reporting preflight steps.
+
+**Left unchanged on purpose** — Core 01 REQ-01-648 and REQ-01-575 already bind
+a backup to an exact position. Core 04 REQ-04-153 and REQ-04-164 and AC-599
+hold no lineage or size claim. Network Flow NF-REQ-209, NF-REQ-220 and
+NF-AC-126 and Core 02 REQ-02-271 keep their words, because the new §2.1A rule
+states how a duty at migration time is met. That avoids a Network Flow version
+change while another session edits that document.
+
+**Discrepancy recorded, not resolved** — Reporting REQ-RPT-039b still describes
+releases recorded before its step, and the SQL still accepts their recipe form.
+No v6 database can hold one. Section 6 of this plan keeps the accepted shapes,
+so the removal is a follow-up for the Reporting owner (11.6).
 
 **Exit** — No active owner requires both the old and new behaviors. The hint
 is a diagnostic string. It must never trigger automatic destruction.
@@ -169,17 +456,37 @@ observed data loss. Preserve the current logical results during this work.
 | `snapshot_reporting` | 114 |
 | Explicitly unassigned | 1,228 |
 
-- [ ] **03.1** Inventory all consumers of `tools/database-migrations/owner-allocation.mjs` and `generate-catalog-projections.mjs`. Separate file ordering and source provenance from logical object resolution. Keep one allocation authority. Do not add a second list of filenames.
-- [ ] **03.2** Use the existing table owner contributions where authoritative, including the table identities represented by `contracts/recovery/fixtures/recovery-state-catalog.v3.json`. Check the dependency direction before reusing a generated input. Maintain explicit stable mappings for the 59 routines, three views and sequence. Include routine signatures for identity resolution and reject ambiguous names.
-- [ ] **03.3** Derive an index, trigger or constraint's owner from its own table. For FKs that is the referencing table. Preserve the distinct Workbook owner of preference tables physically introduced in version 3. Never infer ownership from section headings, a file number, the first sorted dependency or a name prefix.
-- [ ] **03.4** Resolve profiles from authoritative bindings and explicit exceptions. Model an explicit null separately from a missing decision. Reconcile the 36 observed table-child differences against their owners, including 20 allocated in 25, four in 31, ten in 54 and one each in 64 and 65. Keep the approved values under stable object keys. Use the numbers here only to locate prior declarations.
-- [ ] **03.5** Preserve source coverage and rejection semantics in `catalog-ddl-source.mjs` and `foreign-key-coverage.mjs`. Test comments, quoted bodies, dollar quotes, late FK creation, constraint-backed indexes, partial and expression indexes, and multiple logical owners in one file. Reject duplicate resolution, missing declarations, orphan overrides, unsupported key syntax and dangling dependencies.
-- [ ] **03.6** Add a metamorphic test that regroups equivalent synthetic DDL. Compare all logical fields while deliberately varying version and filename. Remove one binding and change one explicit null to prove that the test detects both defects.
-- [ ] **03.7** Regenerate against v5.65 before moving any SQL. Require identical ordered history hashes and zero logical manifest drift across all 2,088 entries. Explain any ordering or serialization changes. Preserve the three administrator-managed identities and Goose metadata separately. Review generation cost on a large input and avoid repeatedly scanning the whole SQL prefix if measured costs are excessive.
+- [x] **03.1** Inventory all consumers of `tools/database-migrations/owner-allocation.mjs` and `generate-catalog-projections.mjs`. Separate file ordering and source provenance from logical object resolution. Keep one allocation authority. Do not add a second list of filenames.
+- [x] **03.2** Use the existing table owner contributions where authoritative, including the table identities represented by `contracts/recovery/fixtures/recovery-state-catalog.v3.json`. Check the dependency direction before reusing a generated input. Maintain explicit stable mappings for the 59 routines, three views and sequence. Include routine signatures for identity resolution and reject ambiguous names.
+- [x] **03.3** Derive an index, trigger or constraint's owner from its own table. For FKs that is the referencing table. Preserve the distinct Workbook owner of preference tables physically introduced in version 3. Never infer ownership from section headings, a file number, the first sorted dependency or a name prefix.
+- [x] **03.4** Resolve profiles from authoritative bindings and explicit exceptions. Model an explicit null separately from a missing decision. Reconcile the 36 observed table-child differences against their owners, including 20 allocated in 25, four in 31, ten in 54 and one each in 64 and 65. Keep the approved values under stable object keys. Use the numbers here only to locate prior declarations.
+- [x] **03.5** Preserve source coverage and rejection semantics in `catalog-ddl-source.mjs` and `foreign-key-coverage.mjs`. Test comments, quoted bodies, dollar quotes, late FK creation, constraint-backed indexes, partial and expression indexes, and multiple logical owners in one file. Reject duplicate resolution, missing declarations, orphan overrides, unsupported key syntax and dangling dependencies.
+- [x] **03.6** Add a metamorphic test that regroups equivalent synthetic DDL. Compare all logical fields while deliberately varying version and filename. Remove one binding and change one explicit null to prove that the test detects both defects.
+- [x] **03.7** Regenerate against v5.65 before moving any SQL. Require identical ordered history hashes and zero logical manifest drift across all 2,088 entries. Explain any ordering or serialization changes. Preserve the three administrator-managed identities and Goose metadata separately. Review generation cost on a large input and avoid repeatedly scanning the whole SQL prefix if measured costs are excessive.
 
 **Exit** — The unchanged v5 input still passes. A grouped synthetic input
 produces the same logical ownership and profile metadata. No generator
 needs migration numbers to decide which product owner an object belongs to.
+
+### Result, 2026-12-31
+
+| Question | Finding |
+| --- | --- |
+| Consumers | The generator and the drift validator were the only importers of the version map. No runtime, grant or query code reads owner or profile |
+| Authority | `owner-allocation.mjs` names 63 standalone objects by owner and seven owner profiles. Tables come from the Recovery state catalog. It holds no version or filename |
+| Parser | `catalog-objects.mjs` reads one statement at a time. It replaced two copies of a pattern scanner. A declaration it cannot read is an error |
+| Drift on the unchanged 65 files | 2,092 entries in the same order, history manifest byte-identical. 59 fields differ, all `extension_profile_id`, exactly the G-04 set |
+| Regrouping the real catalog | All 65 Up sections joined into one file give equal owner, profile, table and dependencies for all 2,088 objects |
+| Generator time | 0.19 s before the fold, five runs |
+| Planted manifest defects | Wrong routine owner, lost profile, added profile and missing view, all four caught |
+
+**Change of plan** — G-03 first kept a second parser in the validator as an
+independent check. The two scanners were copies of the same patterns, so they
+would fail together. The installed-catalog test already compares every table,
+view, sequence, routine, trigger, constraint and index in both directions.
+
+**Reviewable state** — tree `8abe8b5ba2a4fe43775a1f564c462273ddea8812`, metadata only, with the 65
+SQL files unchanged.
 
 ## 6. WS-04 · Build the comparison before the replacement
 
@@ -189,11 +496,11 @@ existing test and evidence path. Never copy a dump into the application and
 call it a baseline. Compare two independently provisioned endpoints through
 a common semantic projection. A schema-only dump is useful human context.
 
-- [ ] **04.1** Freeze the reference before inspecting candidate output. If the existing capture needs extra fields, run the same test-only capture revision against each source. Prove that the reference SQL, runner, engine and provisioning inputs remain unchanged. Version the capture format and record both source identities.
-- [ ] **04.2** Collect the dimensions below using schema-qualified catalog queries. Preserve exact integers, including the bigint sequence maximum. Use stable qualified identities and ordered ACL sets. Preserve column, index-key, operator, argument, trigger and FK order wherever meaningful. Do not globally sort semantic lists.
-- [ ] **04.3** Capture facts omitted by the existing test, including database locale provider, role membership paths, schema and database ACLs, extension-object permissions, sequence state and the full Goose ledger. Record dropped attributes, constraint-to-index links and dependency edges. Test actual calls for routines whose string bodies do not expose all dependencies.
-- [ ] **04.4** Emit a deterministic comparison grouped by owner, kind and object, with added, missing, changed and approved rows. Include both values, a reason and a reviewer for every approved difference. Exclude secrets, customer data and volatile environment identifiers from shared evidence.
-- [ ] **04.5** Compare two independently created v5 endpoints first. Deliberately mutate disposable fixtures or copied comparison inputs one fact at a time. Detect a removed FK, lost predicate, reversed multi-column key, mismatched profile, missing execute revoke, altered trigger mode, unexpected seed, missing digest check and changed visible column order.
+- [x] **04.1** Freeze the reference before inspecting candidate output. If the existing capture needs extra fields, run the same test-only capture revision against each source. Prove that the reference SQL, runner, engine and provisioning inputs remain unchanged. Version the capture format and record both source identities.
+- [x] **04.2** Collect the dimensions below using schema-qualified catalog queries. Preserve exact integers, including the bigint sequence maximum. Use stable qualified identities and ordered ACL sets. Preserve column, index-key, operator, argument, trigger and FK order wherever meaningful. Do not globally sort semantic lists.
+- [x] **04.3** Capture facts omitted by the existing test, including database locale provider, role membership paths, schema and database ACLs, extension-object permissions, sequence state and the full Goose ledger. Record dropped attributes, constraint-to-index links and dependency edges. Test actual calls for routines whose string bodies do not expose all dependencies.
+- [x] **04.4** Emit a deterministic comparison grouped by owner, kind and object, with added, missing, changed and approved rows. Include both values, a reason and a reviewer for every approved difference. Exclude secrets, customer data and volatile environment identifiers from shared evidence.
+- [x] **04.5** Compare two independently created v5 endpoints first. Deliberately mutate disposable fixtures or copied comparison inputs one fact at a time. Detect a removed FK, lost predicate, reversed multi-column key, mismatched profile, missing execute revoke, altered trigger mode, unexpected seed, missing digest check and changed visible column order.
 
 | Dimension | Facts that must survive |
 | --- | --- |
@@ -220,30 +527,78 @@ function bodies, types, data classifications or selected schema semantics.
 **Exit** — The comparator accepts the reference twice, catches every planted
 difference and has a narrowly reviewed exception policy.
 
+### Result, 2026-12-31
+
+`catalog_state_test.go` holds the capture and the comparison. Its format is
+`cartulary.test.postgres_catalog_state.v2`. It reads 24 dimensions, takes
+0.29 s on the full schema, and gives each object one identity. It fails if two
+objects share an identity. `integration.production_ddl_recurrence` now captures
+a database that the runner has just migrated, not a template copy.
+
+| Check | Result |
+| --- | --- |
+| Two v5.65 installations on separate clusters | One difference, the lineage timestamp |
+| Harness installation against the probe installation | Lineage timestamp, and the administrator's role name on objects it owns |
+| `pg_dump -s` against the WS-01 dump | Equal, apart from the random restrict token |
+| 41 single defects planted on the real v5.65 schema | 41 reported at the expected object and field |
+| 29 single defects on a small fixture, kept as `TestCatalogComparisonReportsEachPlantedDifference_Integration` | 29 reported |
+| Reference capture, first installation | SHA-256 `b752391b55d864be00c250b46a59af4424a02289bf67200388e44fa33811dfbd` |
+
+**Found by the new facts** — The old round-trip test ignored two effects of a
+Down. Goose keeps counting ledger rows, and version 57's Down leaves the slot
+of a dropped column. Both describe how a database got here. The comparison
+keeps them in the dimensions `ledger` and `altered_columns`, and only a
+round-trip check may leave these two out. The v5 to v6 comparison may not.
+
+**Exceptions** — An approval names the dimension, object, field and both exact
+values, with a category, a reason and a reviewer. An approval that matches
+nothing is an error, and so is a difference without one. The approval file is
+evidence for WS-08 and is not part of the repository.
+
+**Reviewable state** — tree `ef23e2908707e820486d54ad78543423218160e7`.
+
 ## 7. WS-05 · Prepare lineage and runtime changes
 
-- [ ] **05.1** Update the canonical lineage and boundary in `internal/modules/database_migrations/migrations.go`. Preserve the derived hint in `migration_remediation.go`. Exercise `migration_state.go`, `schema_readiness.go`, `position.go`, `recovery_state.go` and `migrationevidence/`. Check the exact embedded source, source digest, position and report contracts across all readers.
-- [ ] **05.2** Keep `db/migrations/source.go` embedding only the canonical SQL. Retain `sourcecatalog` validation for contiguous positive five-digit names, immutable snapshots, marker order, supported directives and balanced statement blocks. Preserve typed failures, safe error details, redaction, existing runner identity and no caller-selected production source.
-- [ ] **05.3** Inspect both generator policy and Go structural tests for hard-coded v5 text, historical v1–v4 regexes, minimum 29, frozen maximums and implicit version-2 steps. Reject stale lineage strings in current DDL. Accept a one-entry source and later valid increments. The current history schema already permits one entry.
-- [ ] **05.4** Preserve `ApplyWithCryptoAdmission`, independent pools bound to the same target and role, initialization exclusion, provider locking, freshness rechecks, postconditions and final crypto identity commit. Preserve cancellation, unlock and bad-session retirement behavior. No production target-version or Down command.
-- [ ] **05.5** Update facade projections and error expectations in `internal/app/migrate` and `internal/app/server`, plus operator and Recovery consumers. Check exact bytes in `migrate_test.go` and `server_test.go`. Keep the server's schema gate before object-store setup, mutations, jobs, handlers and readiness.
-- [ ] **05.6** Audit `contracts/database-migrations/`, Recovery fixtures and all generated projections. `backup-integrity-manifest.v5.json` currently contains a v5 lineage example at migration 62. Explicitly classify the example as historical or update its position and dependent digests if current. Its format version 5 is independent of migration lineage 5.
-- [ ] **05.7** Prove that `internal/testutil/pgschema` computes a distinct schema hash for the new input. Review `pgcontract`, `pgservice`, `pgtest`, migration fixture policy, cache closures, template clones, package smoke and any hard-coded head expectations. Reuse neither a v5 database template nor prior results keyed only on the engine.
+- [x] **05.1** Update the canonical lineage and boundary in `internal/modules/database_migrations/migrations.go`. Preserve the derived hint in `migration_remediation.go`. Exercise `migration_state.go`, `schema_readiness.go`, `position.go`, `recovery_state.go` and `migrationevidence/`. Check the exact embedded source, source digest, position and report contracts across all readers.
+- [x] **05.2** Keep `db/migrations/source.go` embedding only the canonical SQL. Retain `sourcecatalog` validation for contiguous positive five-digit names, immutable snapshots, marker order, supported directives and balanced statement blocks. Preserve typed failures, safe error details, redaction, existing runner identity and no caller-selected production source.
+- [x] **05.3** Inspect both generator policy and Go structural tests for hard-coded v5 text, historical v1–v4 regexes, minimum 29, frozen maximums and implicit version-2 steps. Reject stale lineage strings in current DDL. Accept a one-entry source and later valid increments. The current history schema already permits one entry.
+- [x] **05.4** Preserve `ApplyWithCryptoAdmission`, independent pools bound to the same target and role, initialization exclusion, provider locking, freshness rechecks, postconditions and final crypto identity commit. Preserve cancellation, unlock and bad-session retirement behavior. No production target-version or Down command.
+- [x] **05.5** Update facade projections and error expectations in `internal/app/migrate` and `internal/app/server`, plus operator and Recovery consumers. Check exact bytes in `migrate_test.go` and `server_test.go`. Keep the server's schema gate before object-store setup, mutations, jobs, handlers and readiness.
+- [x] **05.6** Audit `contracts/database-migrations/`, Recovery fixtures and all generated projections. `backup-integrity-manifest.v5.json` currently contains a v5 lineage example at migration 62. Explicitly classify the example as historical or update its position and dependent digests if current. Its format version 5 is independent of migration lineage 5.
+- [x] **05.7** Prove that `internal/testutil/pgschema` computes a distinct schema hash for the new input. Review `pgcontract`, `pgservice`, `pgtest`, migration fixture policy, cache closures, template clones, package smoke and any hard-coded head expectations. Reuse neither a v5 database template nor prior results keyed only on the engine.
 
 **Exit** — Both the one-file and synthetic multi-file scenarios have test
 coverage. All active consumers identify the same proposed position. The
 provider and SQL changes are ready for coordinated integration in WS-06.
 
+### Result, 2026-12-31
+
+| Task | What changed |
+| --- | --- |
+| 05.1, 05.5 | `migrations.go` names lineage `cartulary.prod_ddl_rebaseline.v6` and boundary `prod_ddl_rebaseline_v6`. The hint is still derived. `app.migrate`, the server and the package smoke print a report of a v5 database at 65 against target 1 byte for byte. Their reports are written by the tests. The refusal itself is proved by `TestCryptoAdmissionOfAdmittedDatabase_Integration`. |
+| 05.2 | `source.go` and `sourcecatalog` are unchanged. |
+| 05.3 | `catalog-policy.mjs` is the one text policy. The generator and the manifest validator both call it. The Go copy, `rebaseline_policy_test.go`, is gone, and its cases run in `migration_catalog_policy`. Every rule has a rejected example, including four that the Go table lacked. The two retired definer names are gone. |
+| 05.3 | `schema_bootstrap_guard_test.go` is gone. It searched the SQL text for its own prerequisite check. The prerequisite test proves the behavior for `pgcrypto` as well as `citext`, in the runner and in the first migration itself. |
+| 05.4 | `ApplyWithCryptoAdmission` lost only the owner hooks of D-06. Four hook files are gone. |
+| 05.6 | Both fixtures that held a v5 position are current examples, so they now show v6 at version 1. No digest depends on them. |
+| 05.7 | `pgschema.Hash` covers the runner identity, every file name and every byte, so v6 gets a new template and new results. |
+
+**Checks** — Pass: seven unit rows of `module.database_migrations`
+(`20261231T201311Z-p2531961`), `app.migrate.unit.migrate_facade_contract`
+(`…p2531962`), `lint CHECK=backend-boundary` (`…p2531960`),
+`lint CHECK=scripts` (`…p2531959`), `harness-contract SUITE=contract`
+(`20261231T201127Z-p2484940`). Synthetic multi-file coverage lands in WS-07.
+
 ## 8. WS-06 · Build the single SQL migration
 
 ### Authoring order
 
-- [ ] **06.1** Confirm the source tree still matches WS-01. Reconcile any concurrent migration before deleting superseded inputs. Stage one reviewed `db/migrations/00001_initial_schema.sql` and remove exactly the 65 historical SQL files from the active path. Preserve the Go embed source and authored queries. Keep history available through Git.
-- [ ] **06.2** Write one transactional `-- +goose Up`. Check exact administrator prerequisites before the first application object. Establish default-deny grants and protect the ledger. Create `application_crypto_format` without inserting its identity. Create and seed the single v6 lineage row. Preserve the initialization protocol described in WS-09.
-- [ ] **06.3** Order helper functions before checks and expression indexes, sequences before defaults, parent keys before references and views after their inputs. For cycles, create both tables and then add named constraints in the same transaction. Add grants with grantable objects. Use `StatementBegin` and `StatementEnd` only where the Goose parser needs them.
-- [ ] **06.4** Keep one `-- +goose Down` that raises a stable, non-sensitive refusal without executing a destructive statement. Prove the scratch attempt fails and leaves v6.1 unchanged. Do not use a silent no-op that removes the ledger entry.
-- [ ] **06.5** Retain schema qualification, explicit FK actions, final validated checks, ordinary indexes, revocations and strict creation. Exclude extension or role installation, broad grants, permissive object creation, replacement DDL, cascade drops, concurrent indexing, disabled transactions, unvalidated constraints and historical repair locks.
-- [ ] **06.6** Regenerate through Make from the authored sources. Review `tools/migration_history_manifest.json`, `tools/schema_object_ownership_manifest.json`, `sqlc.yaml` consumers and `internal/gen/sql`. Preserve public types, query behavior and field order. Resolve every generated change at its owner. No manual edits to generated artifacts.
+- [x] **06.1** Confirm the source tree still matches WS-01. Reconcile any concurrent migration before deleting superseded inputs. Stage one reviewed `db/migrations/00001_initial_schema.sql` and remove exactly the 65 historical SQL files from the active path. Preserve the Go embed source and authored queries. Keep history available through Git.
+- [x] **06.2** Write one transactional `-- +goose Up`. Check exact administrator prerequisites before the first application object. Establish default-deny grants and protect the ledger. Create `application_crypto_format` without inserting its identity. Create and seed the single v6 lineage row. Preserve the initialization protocol described in WS-09.
+- [x] **06.3** Order helper functions before checks and expression indexes, sequences before defaults, parent keys before references and views after their inputs. For cycles, create both tables and then add named constraints in the same transaction. Add grants with grantable objects. Use `StatementBegin` and `StatementEnd` only where the Goose parser needs them.
+- [x] **06.4** Keep one `-- +goose Down` that raises a stable, non-sensitive refusal without executing a destructive statement. Prove the scratch attempt fails and leaves v6.1 unchanged. Do not use a silent no-op that removes the ledger entry.
+- [x] **06.5** Retain schema qualification, explicit FK actions, final validated checks, ordinary indexes, revocations and strict creation. Exclude extension or role installation, broad grants, permissive object creation, replacement DDL, cascade drops, concurrent indexing, disabled transactions, unvalidated constraints and historical repair locks.
+- [x] **06.6** Regenerate through Make from the authored sources. Review `tools/migration_history_manifest.json`, `tools/schema_object_ownership_manifest.json`, `sqlc.yaml` consumers and `internal/gen/sql`. Preserve public types, query behavior and field order. Resolve every generated change at its owner. No manual edits to generated artifacts.
 
 ### Section review checklist
 
@@ -253,18 +608,18 @@ Move prerequisites earlier when necessary without changing logical ownership.
 
 | Review | Prior foundation | Suggested section | Tables | Objects | Dependency to prove |
 | --- | --- | --- | ---: | ---: | --- |
-| [ ] S01 | 01–03 | Foundation, authentication and incidents | 16 | 150 | Crypto table, lineage, shared text helper, user identity and membership. |
-| [ ] S02 | 04–06 | Recovery, administration and jobs | 10 | 133 | Candidate register before published backup FK. Preserve both recovery singletons. |
-| [ ] S03 | 07–08 | Records and revision history | 7 | 77 | Record envelope, history order allocator, sequence default and ownership. |
-| [ ] S04 | 09–11 | Parties, timeline and entities | 16 | 228 | Record discriminators, claims, aliases and input-specific triggers. |
-| [ ] S05 | 12–15 | Indicators, assessments, links, tasks and decisions | 13 | 180 | Active keys, link views, tag checks and statement ordering. |
-| [ ] S06 | 16–18 | Artifacts, evidence and saved views | 13 | 193 | Confidence helpers, blob custody, existing uniqueness and scope. |
-| [ ] S07 | 19–20 | Imports and Network Flow | 18 | 296 | Jobs, revisions, indicators and committed source references. |
-| [ ] S08 | 21–22 | Grid and graph projections | 13 | 160 | Source record families, FQDN and rebuild classifications. |
-| [ ] S09 | 23–24 | Reporting and deck exports | 15 | 164 | Job and release scope, document digest, freeze and chunks. |
-| [ ] S10 | 25 | Incident bundles | 4 | 68 | Late constraints on earlier owners, global and composite job keys. |
-| [ ] S11 | 26 | Reference data | 30 | 300 | Deferred root and envelope edges, pin and lookup permissions. |
-| [ ] S12 | 27–29 | Extensions, audit and collaboration | 11 | 139 | Jobs, administrative audit and collaboration ordering. |
+| [x] S01 | 01–03 | Foundation, authentication and incidents | 16 | 150 | Crypto table, lineage, shared text helper, user identity and membership. |
+| [x] S02 | 04–06 | Recovery, administration and jobs | 10 | 133 | Candidate register before published backup FK. Preserve both recovery singletons. |
+| [x] S03 | 07–08 | Records and revision history | 7 | 77 | Record envelope, history order allocator, sequence default and ownership. |
+| [x] S04 | 09–11 | Parties, timeline and entities | 16 | 228 | Record discriminators, claims, aliases and input-specific triggers. |
+| [x] S05 | 12–15 | Indicators, assessments, links, tasks and decisions | 13 | 180 | Active keys, link views, tag checks and statement ordering. |
+| [x] S06 | 16–18 | Artifacts, evidence and saved views | 13 | 193 | Confidence helpers, blob custody, existing uniqueness and scope. |
+| [x] S07 | 19–20 | Imports and Network Flow | 18 | 296 | Jobs, revisions, indicators and committed source references. |
+| [x] S08 | 21–22 | Grid and graph projections | 13 | 160 | Source record families, FQDN and rebuild classifications. |
+| [x] S09 | 23–24 | Reporting and deck exports | 15 | 164 | Job and release scope, document digest, freeze and chunks. |
+| [x] S10 | 25 | Incident bundles | 4 | 68 | Late constraints on earlier owners, global and composite job keys. |
+| [x] S11 | 26 | Reference data | 30 | 300 | Deferred root and envelope edges, pin and lookup permissions. |
+| [x] S12 | 27–29 | Extensions, audit and collaboration | 11 | 139 | Jobs, administrative audit and collaboration ordering. |
 | | | **Total** | **166** | **2,088** | Reconcile each identity in WS-08. |
 
 ### Increment review
@@ -276,46 +631,77 @@ alone cannot account for these effects.
 
 | Done | v5 | Apply in | Final effect and historical work to retire |
 | --- | ---: | --- | --- |
-| [ ] | 30 | S05, S08 | Keep the security-invoker timeline tag view. Retire the temporary NFC routine, repair audit and grid backfill. |
-| [ ] | 31 | S07 | Preserve statement-level row admission, parent delete, key update and truncate guards, concurrency protection and the restore predicate. Omit the superseded per-row creator FK and index. |
-| [ ] | 32 | S11 | Keep the nine defined operation kinds. Reject the obsolete renewal value. |
-| [ ] | 33 | S11 | Keep the narrowed reference owners, lookup and pin ACLs, envelope-container index and open-operation predicate. Leave obsolete copies, counts and links absent. |
-| [ ] | 34 | S11 | Keep runtime DELETE denied on the nine retained reference tables. Verify Recovery separately. |
-| [ ] | 35 | S02 | Leave redundant verification digests and change-set measurement fields absent. |
-| [ ] | 36 | S07 | Store each import session's source metadata once. Preserve association keys. Omit repeated stream byte copies. |
-| [ ] | 37 | S07 | Use ordered 64 KiB session source chunks and the final source length checks. Omit the intermediate whole-source column. |
-| [ ] | 38 | S07 | Keep table-level direction inputs, compact row values, orientation checks and `unmapped_values`. Omit conversion scans, temporarily disabled triggers and old evidence columns. |
-| [ ] | 39 | S02 | Preserve the target-local marker singleton, portable journal, valid operations, grants and exclusions. |
-| [ ] | 40 | S02 | Create the candidate register with both ID constraints and append-only Recovery access. |
-| [ ] | 41 | S02 | Keep final verification-run columns without unused restored row and blob measurements. |
-| [ ] | 42 | S02 | Retain SELECT and INSERT only for Recovery on the operator journal. Omit historical candidate synthesis. |
-| [ ] | 43 | S02 | Keep the restrictive FK from published backup sets to registered candidates. |
-| [ ] | 44 | S04 | Keep Entity set-based expected, release and refresh helpers alongside surviving single-record calls, validation and rebuild paths. |
-| [ ] | 45 | S04 | Keep corresponding Party key claim functions, caller-specific execution rights and rebuild behavior. |
-| [ ] | 46 | S04 | Preserve separate insert/delete and input-sensitive update triggers with their always-enabled modes. Check case-only email edits. |
-| [ ] | 47 | S10 | Preserve the plain actor FK index. Omit the old time-based index, five unused payload columns and the obsolete manifest digest check. |
-| [ ] | 48 | S10 | Leave obsolete manifest-file state and unused attribution fields absent. Match effective runtime grants. |
-| [ ] | 49 | S10 | Preserve intent-supplied bundle IDs, nonempty archive checks, capabilities, sections, unique storage reference and job-kind-specific payload rules. |
-| [ ] | 50 | S09 | Keep the single-copy principle. The version and preview tables modified here are subsequently removed. |
-| [ ] | 51 | S09 | Apply only surviving keys, ACLs and invariants after the later deck cutover. Do not recreate version or preview pins. |
-| [ ] | 52 | S09 | Use the final deck representation and index set after 54. Omit intermediate draft and obsolete binding shapes. |
-| [ ] | 53 | S09 | Preserve release-file chunks, ordinals, bounds and external storage. Omit inline-file conversion. |
-| [ ] | 54 | S09 | Keep generated reporting independent from deck composition. Preserve surviving recipe and manifest acceptance rules. Omit previews, retained versions, release bindings, obsolete jobs and cleanup DML. |
-| [ ] | 55 | S09 | Keep export jobs, frozen document bytes, exports and ordered PDF chunks with final ACLs and cascade behavior. |
-| [ ] | 56 | S09 | Keep the current deck document contract. No old decks exist on fresh install. Omit deletion of rows, exports and route receipts. |
-| [ ] | 57 | S08 | Include nullable `host_grid_projection.fqdn`. Test normal refresh without a historical backfill. |
-| [ ] | 58 | S05 | Keep the final normalized tag constraint and active uniqueness. Omit the temporary tag-only function superseded by 64. |
-| [ ] | 59 | S05 | Deny runtime physical deletion of links and tags. Verify tombstone updates still work. |
-| [ ] | 60 | S01 | Preserve membership-created preference objects. Do not insert synthetic memberships or preferences into an empty database. |
-| [ ] | 61 | S05 | Deny runtime physical deletion of assessments. Preserve authorized updates. |
-| [ ] | 62 | S04–S06 | Keep exact constraint-backed record identity coverage. Do not recreate the nine redundant indexes. |
-| [ ] | 63 | Across owners | Keep surviving longer B-tree prefixes. Confirm all ten redundant shorter indexes remain absent. |
-| [ ] | 64 | S01, S04, S05 | Keep shared Unicode folding, distinct email and alias rules, tag validation, partial predicates and lookup indexes. Retire historical collision scans and old column conversions. |
-| [ ] | 65 | S09 | Preserve `report_compositions_document_digest_ck` by exact name and predicate. Update either document bytes or digest alone and require a check violation. |
+| [x] | 30 | S05, S08 | Keep the security-invoker timeline tag view. Retire the temporary NFC routine, repair audit and grid backfill. |
+| [x] | 31 | S07 | Preserve statement-level row admission, parent delete, key update and truncate guards, concurrency protection and the restore predicate. Omit the superseded per-row creator FK and index. |
+| [x] | 32 | S11 | Keep the nine defined operation kinds. Reject the obsolete renewal value. |
+| [x] | 33 | S11 | Keep the narrowed reference owners, lookup and pin ACLs, envelope-container index and open-operation predicate. Leave obsolete copies, counts and links absent. |
+| [x] | 34 | S11 | Keep runtime DELETE denied on the nine retained reference tables. Verify Recovery separately. |
+| [x] | 35 | S02 | Leave redundant verification digests and change-set measurement fields absent. |
+| [x] | 36 | S07 | Store each import session's source metadata once. Preserve association keys. Omit repeated stream byte copies. |
+| [x] | 37 | S07 | Use ordered 64 KiB session source chunks and the final source length checks. Omit the intermediate whole-source column. |
+| [x] | 38 | S07 | Keep table-level direction inputs, compact row values, orientation checks and `unmapped_values`. Omit conversion scans, temporarily disabled triggers and old evidence columns. |
+| [x] | 39 | S02 | Preserve the target-local marker singleton, portable journal, valid operations, grants and exclusions. |
+| [x] | 40 | S02 | Create the candidate register with both ID constraints and append-only Recovery access. |
+| [x] | 41 | S02 | Keep final verification-run columns without unused restored row and blob measurements. |
+| [x] | 42 | S02 | Retain SELECT and INSERT only for Recovery on the operator journal. Omit historical candidate synthesis. |
+| [x] | 43 | S02 | Keep the restrictive FK from published backup sets to registered candidates. |
+| [x] | 44 | S04 | Keep Entity set-based expected, release and refresh helpers alongside surviving single-record calls, validation and rebuild paths. |
+| [x] | 45 | S04 | Keep corresponding Party key claim functions, caller-specific execution rights and rebuild behavior. |
+| [x] | 46 | S04 | Preserve separate insert/delete and input-sensitive update triggers with their always-enabled modes. Check case-only email edits. |
+| [x] | 47 | S10 | Preserve the plain actor FK index. Omit the old time-based index, five unused payload columns and the obsolete manifest digest check. |
+| [x] | 48 | S10 | Leave obsolete manifest-file state and unused attribution fields absent. Match effective runtime grants. |
+| [x] | 49 | S10 | Preserve intent-supplied bundle IDs, nonempty archive checks, capabilities, sections, unique storage reference and job-kind-specific payload rules. |
+| [x] | 50 | S09 | Keep the single-copy principle. The version and preview tables modified here are subsequently removed. |
+| [x] | 51 | S09 | Apply only surviving keys, ACLs and invariants after the later deck cutover. Do not recreate version or preview pins. |
+| [x] | 52 | S09 | Use the final deck representation and index set after 54. Omit intermediate draft and obsolete binding shapes. |
+| [x] | 53 | S09 | Preserve release-file chunks, ordinals, bounds and external storage. Omit inline-file conversion. |
+| [x] | 54 | S09 | Keep generated reporting independent from deck composition. Preserve surviving recipe and manifest acceptance rules. Omit previews, retained versions, release bindings, obsolete jobs and cleanup DML. |
+| [x] | 55 | S09 | Keep export jobs, frozen document bytes, exports and ordered PDF chunks with final ACLs and cascade behavior. |
+| [x] | 56 | S09 | Keep the current deck document contract. No old decks exist on fresh install. Omit deletion of rows, exports and route receipts. |
+| [x] | 57 | S08 | Include nullable `host_grid_projection.fqdn`. Test normal refresh without a historical backfill. |
+| [x] | 58 | S05 | Keep the final normalized tag constraint and active uniqueness. Omit the temporary tag-only function superseded by 64. |
+| [x] | 59 | S05 | Deny runtime physical deletion of links and tags. Verify tombstone updates still work. |
+| [x] | 60 | S01 | Preserve membership-created preference objects. Do not insert synthetic memberships or preferences into an empty database. |
+| [x] | 61 | S05 | Deny runtime physical deletion of assessments. Preserve authorized updates. |
+| [x] | 62 | S04–S06 | Keep exact constraint-backed record identity coverage. Do not recreate the nine redundant indexes. |
+| [x] | 63 | Across owners | Keep surviving longer B-tree prefixes. Confirm all ten redundant shorter indexes remain absent. |
+| [x] | 64 | S01, S04, S05 | Keep shared Unicode folding, distinct email and alias rules, tag validation, partial predicates and lookup indexes. Retire historical collision scans and old column conversions. |
+| [x] | 65 | S09 | Preserve `report_compositions_document_digest_ck` by exact name and predicate. Update either document bytes or digest alone and require a check violation. |
 
 **Exit** — All 65 inputs are accounted for. A clean SQL source audit sees one
 canonical file. The end-state comparison and tests can run without any v5
 SQL in the candidate checkout.
+
+### Result, 2026-12-31
+
+`db/migrations/00001_initial_schema.sql` has 7,050 lines and 12 sections. It
+replaces 65 files. The draft came from a scratch program that applied all 65
+Up sections to one model, stopped on any statement it did not know, and wrote
+the end state. The program is not part of the repository. The SQL was then read
+section by section, and its comments were rewritten as reasons that hold today.
+
+| Fact | Result |
+| --- | --- |
+| Statements of versions 30–65 that left nothing behind | 33 historical statements: locks, audits, repairs, backfills, deletions, and one trigger switched off and on. All are omitted. |
+| Foreign keys | 336 stand inside their table. Two close real cycles in Reference data and follow it. |
+| Order | No foreign key points to a later section. |
+| Objects | 166 tables and 2,088 objects. Each section matches the table above. The constraint trigger `entities_assert_entity_envelope_update` stands in S04 and guards `records` of S03. |
+| Generated SQL code | `internal/gen/sql` is byte-identical. |
+| Ownership manifest | Every logical field is equal to v5.65. |
+| Seeds | One lineage row and the two Recovery singletons |
+| Down | Fails with `schema_baseline_down_refused`, SQLSTATE `0A000` |
+| First comparison with v5.65 | 85 differences, all expected: 64 ledger rows, 16 tables without column history, the lineage row, and the constraint of D-10 in two dimensions (removed and added). WS-08 closes them. |
+
+**Lock budget** — One transaction now holds 2,611 locks at its peak, against
+about 530 for the largest v5 step. A default server has 6,400 nominal slots.
+Six full installations at the same time on one default server all succeeded, so
+no server setting changes. WS-09 records the cost.
+
+**Known failure at this point** — `migration-drift` fails in
+`TestSchemaBootstrap_Integration`, because its fixture still rolls version 1
+back to zero (`20261231T201311Z-p2531958`). WS-07 replaces the fixture.
+
+**Reviewable state** — tree `86772ff7add6852b5f948befc4fe1cbfb7281558`.
 
 ## 9. WS-07 · Replace historical tests without losing coverage
 
@@ -337,10 +723,54 @@ second runnable product catalog merely to generate old test fixtures.
 | `internal/app/migrate/migrate_test.go` and `internal/app/server/server_test.go` | Update exact response bytes, target positions and safe hints. Verify refusal before startup side effects. |
 | Recovery and reporting owner tests | Verify same-lineage position mismatch, historical backup rejection, absent data publication and exact constraint-name handling. Keep `TestCompositionSaveVerifiesPersistedDocument_Integration`. |
 
-- [ ] **07.1** Locate all hard-coded source lengths, position constants, filename scans, schema hashes, checkpoint fixtures and versioned assumptions beyond the table. Include `tools/test_families`, `contracts/verification`, fixture policies, retained change inventories, smoke and generated inputs.
-- [ ] **07.2** Keep no-op apply, concurrency, invalid history, missing prerequisites, cleanup ownership, FK coverage, source association, bootstrap and reference-pack bounds coverage. Do not relax a test merely because its old starting version disappeared.
-- [ ] **07.3** Update authored selectors, owners, suite membership and verification contracts. Record intentional row retirements through the existing routing process. Ensure package-local guards and affected harness tests run. Exercise the negative controls before accepting new expected outputs.
-- [ ] **07.4** Add a disposable synthetic forward change on populated baseline-shaped test data. Verify ordered apply, failed step isolation, retry under the appropriate contract, ledger integrity and reader compatibility. Do not ship a dummy migration 2. Require populated upgrade coverage when the first real increment is authored.
+- [x] **07.1** Locate all hard-coded source lengths, position constants, filename scans, schema hashes, checkpoint fixtures and versioned assumptions beyond the table. Include `tools/test_families`, `contracts/verification`, fixture policies, retained change inventories, smoke and generated inputs.
+- [x] **07.2** Keep no-op apply, concurrency, invalid history, missing prerequisites, cleanup ownership, FK coverage, source association, bootstrap and reference-pack bounds coverage. Do not relax a test merely because its old starting version disappeared.
+- [x] **07.3** Update authored selectors, owners, suite membership and verification contracts. Record intentional row retirements through the existing routing process. Ensure package-local guards and affected harness tests run. Exercise the negative controls before accepting new expected outputs.
+- [x] **07.4** Add a disposable synthetic forward change on populated baseline-shaped test data. Verify ordered apply, failed step isolation, retry under the appropriate contract, ledger integrity and reader compatibility. Do not ship a dummy migration 2. Require populated upgrade coverage when the first real increment is authored.
+
+### Disposition of each test, 2026-12-31
+
+Row names omit the owner prefix. The verification IDs `behavior_contract` and
+`migration_mechanics` belong to `module.database_migrations` unless a row names
+another owner. Every row below passes.
+
+| Original test | Durable invariant | Replacement or reason for retirement | Row and verification |
+| --- | --- | --- | --- |
+| `TestProductionDDLCatalogStructuralPolicy`, its negative cases and `…SQLStandardRoutineGrantBoundary` | Authored DDL follows the SQL policy | Retired. They were a second copy of the generator's policy. The policy module runs in generation and drift, so `check` still applies it to the authored SQL. Its self-test covers every code (WS-05) and moved from `check` to `ci`, where the self-tests of the other generators run. | `harness-contract SUITE=contract` |
+| `TestSchemaBootstrapMigrationGuard` | The first migration refuses missing, wrong or misplaced extensions | Retired. It searched one deleted file for text. The prerequisite test runs six real failures, for both extensions, against the runner and against the first migration alone. | `integration.production_ddl_recurrence`, both IDs |
+| `TestIncidentMembershipBaseline_Integration` | A membership keeps its version history, and versions stay safe integers | The Incidents owner's version-history test now tries both violations and keeps the check of the member list index. The old test read constraint and index definitions. | `module.incidents.store.membership_version_history_survives_deletion_rol_04ee9f151d`, `behavior_contract` of Incidents |
+| `TestTimelineTagLabelRepair_Integration` and `TestLinksTagKeyRepair_Integration` | One label has one key. Restored labels are canonical, deleted ones included. | `TestInstalledTextKeys_Integration` and `TestInstalledTimelineTagLabels_Integration`. The repair steps themselves have no subject any more. | `integration.production_ddl_recurrence`, both IDs |
+| `TestMemberPreferenceObjectBackfill_Integration` | Each member has one preference object, and it is never overwritten | Retired. Existing Incidents tests prove creation, retention over removal and return, and rollback when the write fails. | `module.incidents.store.managed_service_assertions_for_store_create_inci_a391a222d4`, `behavior_contract` of Incidents |
+| `TestComparisonKeyAudit_Integration` | Which two addresses, aliases or labels are one | `TestInstalledTextKeys_Integration` covers insert, delete and reactivation. The Entities owner keeps its alias test. | `integration.production_ddl_recurrence`, both IDs |
+| `TestHistoricalProductionDDLRollbackThroughZeroResidue_Integration` | What a rollback to zero leaves | `TestBaselineDownRefuses_Integration`. The requirement changed with G-02. | `integration.production_ddl_recurrence`, both IDs |
+| `TestCatalogRollbackAndForwardTraversal_Integration` | A Down restores the schema that its Up found | Kept. It runs every version after the first, and two synthetic ones. | `integration.production_preflight_state_matrix`, `behavior_contract` |
+| `TestScratchRollbackPreservesCompletedSteps_Integration` | Each rollback step commits alone | Kept on synthetic versions, for a failing and for a refusing Down | Same row |
+| Readiness, remediation and position tests | Behind, ahead, invalid and foreign histories | Kept. They use a three-step synthetic history of the current lineage. Every refusal of a lineage, v1 to v5 and unmarked, has a migration pending and compares the whole catalog and ledger before and after. | `integration.schema_readiness_matrix`, `integration.production_preflight_state_matrix`, `behavior_contract` |
+| `TestMigrationDatabaseTargetedOperationValidation` and the cleanup, quarantine and policy contracts | Only the harness issues a scratch database | `TestMigrationDatabaseIssuance`. The capability issues an empty database or one at the head. Its version-targeted operations are gone (D-11). | `unit.test_harness_scratch_database_issuance`, both IDs |
+| New | The migrate path on an admitted database of an earlier lineage, and on one with a migration pending | `TestCryptoAdmissionOfAdmittedDatabase_Integration` | `integration.cryptographic_state_admission`, `behavior_contract` |
+| New | A later migration on a database with data | `TestLaterMigrationOnPopulatedBaseline_Integration` | `integration.production_ddl_recurrence`, both IDs |
+
+### Result, 2026-12-31
+
+- **A later version.** The synthetic version 2 changes `users` while it holds rows, and version 3 fails on one of them. The failed step leaves nothing, version 2 stays, and the lock is free. The current release then reports the database as ahead, and the later one reports it as behind. After the row is corrected the same command completes, and a repeat changes no ledger row.
+- **Fixtures outside the owner.** Four fixtures assumed a version before the head: the evidence capture test, the Recovery target at another position, the Recovery selection test and the reference-pack admission fixture. Each now works for any number of versions. The Recovery target stands one version past the head.
+- **Boundary policy.** The rule that only the Incidents owner inserts a membership lost its exception for the deleted backfill test.
+- **Negative controls.** Nine defects were planted in the baseline, in four runs. The intended test failed for each: a Down that succeeds, an address index without `COLLATE "C"`, a label view without deleted tags, a label view without the record type, a removed history key, a relaxed version check, an alias index without its predicate, a tag index without its predicate and a relaxed key check. The file was restored and its hash checked.
+
+| Check | Result |
+| --- | --- |
+| `generate`, `source-check` generated and catalog, `lint` go and backend-boundary | Pass, `20261231T202815Z` and `20261231T202834Z` |
+| `source-check` schema and migration-input, `lint CHECK=scripts`, `migration-drift`, `harness-contract SUITE=contract` | Pass, `20261231T202618Z` |
+| Eight integration rows and eight unit rows of the owner | Pass, `20261231T202157Z-p2574870`, `20261231T201955Z-p2566323` and `…p2566324` |
+| Recovery process and selection rows | Pass, `20261231T202157Z-p2574869` |
+| `app.operator` and `app.server` admission rows | Pass, `20261231T202157Z-p2574871` and `…p2574872` |
+| Everything in `check` that the change affects | Pass, 296 units with 1,132 rows, `20261231T202858Z-p2683292` |
+
+The last selection is wide for one reason. Every PostgreSQL test installs this
+schema, and four fixtures outside the owner had already turned out to depend on
+the old history.
+
+**Reviewable state** — tree `e6ae60d28fadbe2d8c9fb45ede6330a632810503`.
 
 **Exit** — Every removed assertion has a traceable disposition. No passing
 test relies on version 1 being behind, a silent Down or an obsolete schema.
@@ -352,16 +782,106 @@ facts, using independent databases. Compare each WS-04 dimension, then run the
 behavior probes under the correct purpose identities. Inspect the actual
 constraint, SQLSTATE and data outcome wherever available.
 
-- [ ] **08.1 · Platform.** Require `server_version_num=180006`, checksums on, UTF-8, builtin `C.UTF-8`, LZ4-capable build, verified TLS client certificates and administrator-provisioned `pgcrypto` 1.3 and `citext` 1.6 in `public`. Test missing, wrong-version and wrong-schema prerequisites, contamination and denied DDL. Keep provisioning separate from migrations.
-- [ ] **08.2 · Installed identities.** Reconcile the 2,088-object set and 1,223 additional nullability entries. Check all constraints validated and enforced, all indexes ready and valid, all triggers enabled as intended and all default privileges. Enforce exact logical owner, profile, Recovery, dependency and access metadata.
-- [ ] **08.3 · Indexes and scope.** Independently derive ordered FK coverage from `pg_constraint` and `pg_index`. Require non-partial valid ready B-trees with matching plain leading key attributes. Exclude INCLUDE columns and expressions from the required prefix. Test wrong order and partial alternatives. Keep both null-safe unique cases, `record_links_active_identity_idx` and `rp_versions_uq1`. Preserve the GIN history lookup. Check the 19 removals explicitly.
-- [ ] **08.4 · Relational behavior.** Reject cross-incident writes, type-discriminator mismatch, duplicate active links with null field keys and dangling bundle jobs when the nullable composite key is bypassed. Verify global job references, correct cascades and restrictive candidate deletion. Exercise deferred failures at commit and verify the rejected transaction leaves no rows.
-- [ ] **08.5 · Comparison contracts.** Preserve `users.email` as text with `lower(email COLLATE "C")`. Keep the exact `cartulary_text_fold_key_v1` normalization and Unicode translation, active alias uniqueness and lookup, and normalized tag check. Test ASCII case, non-ASCII distinctions, NFC equivalents, full folding, tombstones and reactivation against application vectors. Retain `citext` for `identities.email` and `identity_grid_projection.email`.
-- [ ] **08.6 · Generated and stored values.** Spell out `STORED` for `indicator_active_identities.dedupe_sha256`, `reference_pack_attempt_members.validation_summary_id` and `reference_pack_lookup_keys.lookup_sha256`. Compare all eight external-storage settings. Preserve `record_revisions_revision_id_seq` and its defaults, dependencies and privileges. Do not restore compression flags belonging to columns removed in 38.
-- [ ] **08.7 · Domain writes.** Exercise bulk Network Flow insert and parent update/delete/truncate with contention, restore validation, Entity and Party set refresh, indicator claims, immutable evidence, custody, preference creation, timeline tags, FQDN and projection rebuild. Test exact 64 KiB, multi-chunk and final partial chunk paths for import, release and PDF payloads.
-- [ ] **08.8 · Deck digest.** Preserve `document_sha256 = encode(sha256(document_bytes), 'hex'::text)`. Confirm an accepted pair, valid-looking digest for different bytes, changed bytes alone and changed digest alone. The bad pair must fail with `23514` and the exact constraint name consumed by `internal/modules/reportcomposition/store_mutations.go`. Confirm normal save, export and replay.
-- [ ] **08.9 · Effective privileges.** Test fresh and recycled logins for `session_user` and `current_user`. Check memberships, database and schema grants, extension and type privileges, routine paths, ledger and sequence restrictions. Verify runtime cannot assume Recovery, create objects, bypass triggers or mutate protected tables. Test denied public execution and actual allowed calls for all definer classes. Prove append-only journal and candidate behavior.
-- [ ] **08.10 · Difference review.** Attach the machine-readable object diff, ACL diff, sqlc diff, raw capture identities, behavioral results and exception signoff. Do not accept regenerated expectations alone as evidence.
+- [x] **08.1 · Platform.** Require `server_version_num=180006`, checksums on, UTF-8, builtin `C.UTF-8`, LZ4-capable build, verified TLS client certificates and administrator-provisioned `pgcrypto` 1.3 and `citext` 1.6 in `public`. Test missing, wrong-version and wrong-schema prerequisites, contamination and denied DDL. Keep provisioning separate from migrations.
+- [x] **08.2 · Installed identities.** Reconcile the 2,088-object set and 1,223 additional nullability entries. Check all constraints validated and enforced, all indexes ready and valid, all triggers enabled as intended and all default privileges. Enforce exact logical owner, profile, Recovery, dependency and access metadata.
+- [x] **08.3 · Indexes and scope.** Independently derive ordered FK coverage from `pg_constraint` and `pg_index`. Require non-partial valid ready B-trees with matching plain leading key attributes. Exclude INCLUDE columns and expressions from the required prefix. Test wrong order and partial alternatives. Keep both null-safe unique cases, `record_links_active_identity_idx` and `rp_versions_uq1`. Preserve the GIN history lookup. Check the 19 removals explicitly.
+- [x] **08.4 · Relational behavior.** Reject cross-incident writes, type-discriminator mismatch, duplicate active links with null field keys and dangling bundle jobs when the nullable composite key is bypassed. Verify global job references, correct cascades and restrictive candidate deletion. Exercise deferred failures at commit and verify the rejected transaction leaves no rows.
+- [x] **08.5 · Comparison contracts.** Preserve `users.email` as text with `lower(email COLLATE "C")`. Keep the exact `cartulary_text_fold_key_v1` normalization and Unicode translation, active alias uniqueness and lookup, and normalized tag check. Test ASCII case, non-ASCII distinctions, NFC equivalents, full folding, tombstones and reactivation against application vectors. Retain `citext` for `identities.email` and `identity_grid_projection.email`.
+- [x] **08.6 · Generated and stored values.** Spell out `STORED` for `indicator_active_identities.dedupe_sha256`, `reference_pack_attempt_members.validation_summary_id` and `reference_pack_lookup_keys.lookup_sha256`. Compare all eight external-storage settings. Preserve `record_revisions_revision_id_seq` and its defaults, dependencies and privileges. Do not restore compression flags belonging to columns removed in 38.
+- [x] **08.7 · Domain writes.** Exercise bulk Network Flow insert and parent update/delete/truncate with contention, restore validation, Entity and Party set refresh, indicator claims, immutable evidence, custody, preference creation, timeline tags, FQDN and projection rebuild. Test exact 64 KiB, multi-chunk and final partial chunk paths for import, release and PDF payloads.
+- [x] **08.8 · Deck digest.** Preserve `document_sha256 = encode(sha256(document_bytes), 'hex'::text)`. Confirm an accepted pair, valid-looking digest for different bytes, changed bytes alone and changed digest alone. The bad pair must fail with `23514` and the exact constraint name consumed by `internal/modules/reportcomposition/store_mutations.go`. Confirm normal save, export and replay.
+- [x] **08.9 · Effective privileges.** Test fresh and recycled logins for `session_user` and `current_user`. Check memberships, database and schema grants, extension and type privileges, routine paths, ledger and sequence restrictions. Verify runtime cannot assume Recovery, create objects, bypass triggers or mutate protected tables. Test denied public execution and actual allowed calls for all definer classes. Prove append-only journal and candidate behavior.
+- [x] **08.10 · Difference review.** Attach the machine-readable object diff, ACL diff, sqlc diff, raw capture identities, behavioral results and exception signoff. Do not accept regenerated expectations alone as evidence.
+
+### Result, 2026-12-31
+
+Both schemas were installed by the product runner on two clusters of the same
+pinned image, with the same provisioning. The captures were compared object by
+object. Then one script ran the same statements on both and the outputs were
+compared.
+
+| Comparison | Result |
+| --- | --- |
+| Catalog capture, all dimensions of WS-04 | 85 differences, each with its own exact entry, none open |
+| Behavior probe, 35 results | Equal |
+| Privilege probe, 28 results | Equal |
+| Installed index names | 603 and 603, equal |
+| `sqlc` output in `internal/gen/sql` | Byte-identical |
+| Planted defects on the new schema | 41 of 41 reported |
+| An approval that differs from the fact in one value | Refused, exit 3 |
+
+**The 85 reviewed differences.**
+
+| Entries | Object | Old value | New value | Reason |
+| --- | --- | --- | --- | --- |
+| 64 | Ledger rows of versions 2–65 | Present | Absent | One file replaces 65 |
+| 16 | Column history of the 16 tables below | Dropped positions or stored defaults | None | A table created in its final form has no such history. Live columns keep their order. |
+| 4 | Constraint of D-10 and its dependency | `network_flow_rows_unmapped_raw_not_null` | `network_flow_rows_unmapped_values_not_null` | PostgreSQL's own name for the constraint. Column, definition, validation and enforcement are equal. |
+| 1 | Lineage row | v5, `PostgreSQL 18.6 consolidated owner catalog.` | v6, `PostgreSQL 18.6 initial schema.` | The recorded lineage |
+
+The 16 tables are `import_session_sources`, `import_source_streams`,
+`incident_bundle_exports`, `incident_bundle_imported_actors`,
+`incident_bundle_job_payloads`, `network_flow_rows`, `network_flow_tables`,
+`reference_pack_current_set`, `reference_pack_index_generations`,
+`reference_pack_indexes`, `reference_pack_objects`, `reference_pack_sets`,
+`report_compositions`, `reporting_releases`, `reporting_render_bundle_files` and
+`restore_verification_runs`. `network_flow_tables` had stored defaults, and the
+others had dropped columns.
+
+The implementing session reviewed each entry. The maintainer accepted the 85
+differences on 2026-12-31 (section 14).
+
+**Repeat the comparison.** This script needs Docker and this repository, and no
+retained file. It loads both catalogs with `psql` and compares them with
+`pg_dump`, so it shares no code with the capture above. Run it with `bash` from
+the repository root. It prints two differences, the constraint of D-10 and the
+lineage row. `pg_dump` shows no dropped column and no ledger step here.
+
+```sh
+image=docker.io/library/postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+work=$(mktemp -d)
+git archive 459715b93 db/migrations | tar -x -C "$work"
+install() { # install <name> <migration files...>
+  name=$1; shift
+  docker run -d --rm --name "compare-$name" --tmpfs /var/lib/postgresql \
+    -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=cartulary \
+    -e POSTGRES_INITDB_ARGS='--data-checksums --locale-provider=builtin --locale=C.UTF-8' "$image" >/dev/null
+  sql() { docker exec -i "compare-$name" "$@" -h 127.0.0.1 -U postgres -d cartulary; }
+  until sql pg_isready -q; do sleep 0.3; done
+  sql psql -Xq < deploy/mvp/postgres-provision.sql >/dev/null 2>&1
+  { echo 'SET ROLE cartulary_schema_owner; CREATE TABLE public.goose_db_version (id integer);'
+    for file in "$@"; do echo 'BEGIN;'; sed '/^-- +goose Down/,$d' "$file"; echo 'COMMIT;'; done
+  } | sql psql -Xq -v ON_ERROR_STOP=1 >/dev/null
+  sql pg_dump --schema-only | grep -Ev '^.(un)?restrict ' > "$work/$name.sql"
+  sql pg_dump --data-only --inserts 2>/dev/null | grep -Ev '^.(un)?restrict ' > "$work/$name.data"
+  docker rm -f "compare-$name" >/dev/null
+}
+install old "$work"/db/migrations/*.sql
+install new db/migrations/00001_initial_schema.sql
+diff "$work/old.sql" "$work/new.sql"; diff "$work/old.data" "$work/new.data"
+```
+
+**Installed facts.** All 2,401 constraints are validated and enforced, and all
+603 indexes are valid and ready. Each of the 338 foreign keys has a plain,
+complete B-tree whose leading keys match it in order. The two null-safe unique
+keys, three `STORED` columns and eight external-storage columns are the named
+ones. 32 index names that the old files dropped are absent, among them the 19 of
+versions 62 and 63. No routine is executable by `PUBLIC`, 14 are definers, and
+every routine fixes its search path.
+
+| Task | Evidence |
+| --- | --- |
+| 08.1 | `TestProductionDDLExtensionPrerequisiteMatrix_Integration` for both extensions, the contaminated-target test and the `platform.postgres` admission rows |
+| 08.2, 08.3 | Capture, catalog queries, `TestProductionDDLCatalogManifestParity_Integration`, `TestForeignKeyCoverageUsesInstalledIndexKeys_Integration` |
+| 08.4 | Behavior probe: a link to another incident, a link to itself, a duplicate link with a null field key, a Host row on an event record, a bundle payload whose job does not exist |
+| 08.5 | Behavior probe: ASCII and non-ASCII address case, fold vectors, and a digest over the fold of planes 0 and 1. `TestInstalledTextKeys_Integration` compares the fold with the Go one. |
+| 08.6 | Capture and catalog queries. A write to a generated column fails with `428C9`. |
+| 08.7 | Owner rows for Network Flow, Entities, Parties, Indicators, Evidence, Imports, Reporting, Report Composition, Links, Incidents and Projections. Chunk sizes 0, 1, 65,536 and 65,537 in the probe. |
+| 08.8 | Behavior probe: the pair is accepted, and a digest of other bytes, changed bytes alone and a changed digest alone each fail with `23514` and `report_compositions_document_digest_ck`. `TestCompositionSaveVerifiesPersistedDocument_Integration`. |
+| 08.9 | Privilege probe: every table statement as each purpose login agrees with the grant, for 167 tables. Runtime cannot create objects, assume a role, bypass a trigger or write the ledger. Recovery cannot either, except for the trigger bypass that Core 04 §12.3.1A grants it. A role without grants reaches nothing. |
+| 08.10 | `.cartulary/rebaseline-v6/v6.1-review/` holds the captures, approvals, scripts and outputs |
+
+Owner rows ran in `20261231T202858Z-p2683292`.
 
 **Exit** — No unapproved difference or missing probe. Record each allowed
 exception with exact old and new values and a named owner.
@@ -390,12 +910,12 @@ Those separate boundaries determine which interrupted targets are safe.
 | Baseline Down in a scratch database | Explicit refusal. Version 1 and all application facts remain intact. Dispose only the owned database. |
 | Failure during unlock or cleanup | Preserve safe primary error, bounded cleanup and session retirement. Verify a later independent migrator can obtain the lock. |
 
-- [ ] **09.1** Record every case with its starting ledger and identity facts, operation, expected diagnostic, observed side effects, post-state and applicable retry rule. Verify startup stops before bucket creation, server bootstrap, workers and request handling on refusal.
-- [ ] **09.2** After a successful fresh initialization and before domain fixtures, expect exactly four populated application tables. Check `schema_migration_lineage` once, `recovery_target_state` initialized at revision 1, `recovery_target_marker` as an empty marker singleton and `application_crypto_format` as the single admitted `cartulary.application_crypto_format.v1` identity. Distinguish SQL-only capture from completed application admission.
-- [ ] **09.3** Back up populated synthetic v6.1 data and restore through the supported Recovery path to a matching fresh v6.1 position. Compare all required units, codec and catalog digests, extension proofs, object bytes, revision order and allocator monotonicity. Preserve installation-local state, exclude security and transient state, rebuild derivations and verify readiness.
-- [ ] **09.4** Inject invalid links after bypass loading, claim mismatches, bad history ordering and malformed required bytes. Confirm owner validation scans and publication refusal. Exercise Network Flow parent ownership and extension/profile validators. Re-enabling triggers or seeing valid constraint flags alone does not prove restored rows.
-- [ ] **09.5** Exercise a v5.65 backup against v6.1, v5.1 against v6.1 and same-lineage different positions. Prove rejection without target publication. Use synthetic authenticated evidence through existing fixture helpers. No prior migration SQL in the v6 runtime or tests.
-- [ ] **09.6** Prove a cold v6 installation, fresh template generation, subsequent clone and no-op startup. Compare the old and new schema keys and ensure the previous template cannot be selected. Verify one isolated run at the supported parallel fixture load. Preserve service cleanup and retained-secret checks.
+- [x] **09.1** Record every case with its starting ledger and identity facts, operation, expected diagnostic, observed side effects, post-state and applicable retry rule. Verify startup stops before bucket creation, server bootstrap, workers and request handling on refusal.
+- [x] **09.2** After a successful fresh initialization and before domain fixtures, expect exactly four populated application tables. Check `schema_migration_lineage` once, `recovery_target_state` initialized at revision 1, `recovery_target_marker` as an empty marker singleton and `application_crypto_format` as the single admitted `cartulary.application_crypto_format.v1` identity. Distinguish SQL-only capture from completed application admission.
+- [x] **09.3** Back up populated synthetic v6.1 data and restore through the supported Recovery path to a matching fresh v6.1 position. Compare all required units, codec and catalog digests, extension proofs, object bytes, revision order and allocator monotonicity. Preserve installation-local state, exclude security and transient state, rebuild derivations and verify readiness.
+- [x] **09.4** Inject invalid links after bypass loading, claim mismatches, bad history ordering and malformed required bytes. Confirm owner validation scans and publication refusal. Exercise Network Flow parent ownership and extension/profile validators. Re-enabling triggers or seeing valid constraint flags alone does not prove restored rows.
+- [x] **09.5** Exercise a v5.65 backup against v6.1, v5.1 against v6.1 and same-lineage different positions. Prove rejection without target publication. Use synthetic authenticated evidence through existing fixture helpers. No prior migration SQL in the v6 runtime or tests.
+- [x] **09.6** Prove a cold v6 installation, fresh template generation, subsequent clone and no-op startup. Compare the old and new schema keys and ensure the previous template cannot be selected. Verify one isolated run at the supported parallel fixture load. Preserve service cleanup and retained-secret checks.
 
 ### Measurement record
 
@@ -406,16 +926,70 @@ Measure the transaction's resource use before changing PostgreSQL settings.
 
 | Measurement | v5.65 | v6.1 | Decision and evidence |
 | --- | --- | --- | --- |
-| Empty database through full admission, elapsed time | Pending | Pending | Pending |
-| DDL transaction duration, peak object locks and lock waits | Pending | Pending | Pending |
-| WAL generated on an isolated target and peak resource use | Pending | Pending | Pending |
-| Source validation, manifest generation and sqlc time | Pending | Pending | Pending |
-| Test-template creation and warm clone | Pending | Pending | Pending |
-| Second apply and warm startup | Pending | Pending | Pending |
-| Concurrent fixture setup, failures and cleanup | Pending | Pending | Pending |
-| Representative import, report export and populated restore | Pending | Pending | Pending |
+| Empty database through full admission, elapsed time | 868 ms, 802 to 971 | 612 ms, 547 to 694 | Seven installations each, in turn, through the product runner. About 30% faster. No budget depends on it. |
+| DDL transaction duration, peak object locks and lock waits | 530 locks, 65 transactions | 2,612 locks, one transaction of about the time above | No lock wait: the target is empty. The peak is 41% of the 6,400 slots of an unchanged server. Six installations at once on one server passed. |
+| WAL generated on an isolated target and peak resource use | 10.23 MB | 9.25 MB | Server memory after all probes: 180 and 250 MiB. No setting changes. |
+| Source validation, manifest generation and sqlc time | 3 ms, sqlc 1,041 ms | 1 ms, sqlc 1,024 ms | Median of 7 and of 3. The generated Go is identical. |
+| Test-template creation and warm clone | Clone 135 ms, 20.4 MB | Clone 132 ms, 20.0 MB | Median of nine clones each on one server. The first trials put the two on separate servers and showed 136 and 169 ms, which was the server and not the schema. |
+| Second apply and warm startup | 5 ms | 5 ms | Median of 7. The second start of the rehearsal applies nothing. |
+| Concurrent fixture setup, failures and cleanup | Not measured | 296 units at a load average of 25 to 40 | No failure. Cleanup and the scan for retained secrets pass. |
+| Representative import, report export and populated restore | 7,420, 56,860 and 1,650 ms | 7,710, 57,040 and 1,530 ms | Twelve matched rows, all within about 10% in both directions, with another session on the host both times. No regression. |
 
-- [ ] **09.7** Reconcile results with current repository budgets. Check shared lock capacity, failure cleanup, statement duration and fixture contention. Capture the failure and isolate its cause if one transaction exceeds a supported envelope. Do not silently split the migration, raise global limits, relax budgets or claim a speedup without measurements.
+- [x] **09.7** Reconcile results with current repository budgets. Check shared lock capacity, failure cleanup, statement duration and fixture contention. Capture the failure and isolate its cause if one transaction exceeds a supported envelope. Do not silently split the migration, raise global limits, relax budgets or claim a speedup without measurements.
+
+### Result, 2026-12-31
+
+**Admission and interruption.** The post-state is what the test or probe read
+back. Rows belong to `module.database_migrations.integration` unless named.
+
+| Case | Diagnostic and post-state | Proof |
+| --- | --- | --- |
+| Pristine target | Version 1, one lineage, one identity | `cryptographic_state_admission`, `app.migrate.integration.fresh_state_admission` |
+| Second apply | No change. Ledger, lineage and files hash equal. | Same rows, and the rehearsal of WS-10 |
+| Two initializers | Both succeed, one identity, with a work pool of one connection | `cryptographic_state_admission`, `concurrent_apply_locking` |
+| Cancelled before any write | Nothing written, and a new attempt succeeds | `cryptographic_state_admission` |
+| Baseline fails, first or last statement | Only an empty ledger stays. A retry is refused with `cryptographic_state_incompatible`, and the lock is free. | `cryptographic_state_admission`. The case after the whole schema is new. |
+| Session or process killed midway | The same: 0 application objects of an attempt that held more than 1,000 locks | Two probes, one ended the backend, one killed the shipped binary |
+| Storage check fails after the DDL, or the admission session is lost | No identity. A retry is refused. | `cryptographic_state_admission` |
+| Identity missing or foreign with retained state | Refused before any write | `cryptographic_state_admission`, `app.migrate.integration.fresh_state_admission` |
+| Earlier lineage, also at version 65 | `historical_migration_lineage`, nothing written | `cryptographic_state_admission` on the path of the migrate command, `production_preflight_state_matrix` for every earlier name, and the rehearsal against a real v5.65 database |
+| Behind, ahead, invalid, contradictory | Their own codes, nothing written | `schema_readiness_matrix`, `production_preflight_state_matrix` |
+| Baseline Down | `schema_baseline_down_refused`, version 1 stays | `production_ddl_recurrence` |
+| Unlock or cleanup fails | The first error is kept, and the unlock has its own time limit | `module.database_migrations.unit.provider_source_and_safe_error_isolation` |
+| Startup on a refused schema | Stops before object store, bootstrap, jobs, sockets and handlers | `app.server` unit rows, and the rehearsal |
+
+**The new negative control.** The baseline now also fails after all of its
+statements. A planted `COMMIT` before the failing statement made exactly that
+case fail.
+
+**After initialization** the four populated application tables are
+`schema_migration_lineage`, `recovery_target_state` at revision 1,
+`recovery_target_marker` and `application_crypto_format`. The SQL alone fills
+the first three.
+
+**Recovery.**
+
+| Task | Rows of `module.recovery` |
+| --- | --- |
+| 09.3 | `process.canonical_operator_process_evidence_maps_the_imp_9808fdd4e9`, `process.portable_source_loss_restore`, `integration.structural_restore_completes_with_independent_co_1bd8029ccb`, `browser.ir_restored_investigation`, and the Network Flow and Report Composition restore rows |
+| 09.4 | `integration.reset_preserves_crypto_format_identity`: references bypassed while loading, history order, tag labels, Network Flow parents and inactive metadata. `integration.selected_backup_restore_fails_before_readiness_w_3a6ccb7d7a`: malformed keys and extension evidence. |
+| 09.5 | `integration.a_retained_backup_set_at_another_migration_posit_5551565132` and `unit.a_restore_target_at_another_migration_position_t_c6db6b1355`: earlier, later and foreign position. The foreign one has the version of the release, so the lineage alone decides, as for v5.1 against v6.1. |
+
+**Fixtures.** The schema key changed from `66beaea20105…` to `deb74f4b7690…`,
+so no old template can be selected.
+
+**Coverage.** Every affected row outside the browser group passes: 1,259 rows
+in 34 runs, `20261231T202858Z-p2683292` for `check`, 31 runs from
+`20261231T204907Z-p2902658` to `20261231T205503Z-p3019500` for the rows that
+only `ci` selects, and two of `20261231T205733Z`. Of the 31 affected browser
+cohorts, seven rows on four full paths ran and pass: restored investigation,
+import with Network Flow, report building and history editing
+(`20261231T205733Z-p3092647`, `20261231T205926Z-p3150575`, `…576`, `…578`). No
+cohort ran in full here. The audit ran all 31 in full (section 14).
+
+**09.7** No budget, server setting or migration split changed.
+
+**Reviewable state** — tree `bfb46d924acb08395b85115ec629c31d4b1f832b`.
 
 **Exit** — Admission and recovery pass under positive and negative conditions.
 No unexplained operational regression or unsupported resource change remains.
@@ -429,9 +1003,9 @@ no conversion mechanism.
 
 ### Before the maintenance window
 
-- [ ] **10.1** Inventory every environment, deployment revision, database identifier, object-store binding, backup root, external state directory, service account, test template and operator runbook. Record ownership and disposable scope. Never record credentials or incident contents.
-- [ ] **10.2** Prefer a separately provisioned empty target with fresh compatible external bindings. For reuse of a dev or MVP stack inspect `tools/harness/readiness/postgres-baseline-reset.sh` and the exact Compose configuration. Review current and retired volume keys. An apparently database-only reset can still leave incompatible external state.
-- [ ] **10.3** Preview only the selected profile with the appropriate command below. Verify every reported project, volume and service. Stop on an ambiguous label, unexpected retired volume, unrelated binding or shared environment. The executable reset has its own destructive confirmation gate. Keep that gate intact.
+- [x] **10.1** Inventory every environment, deployment revision, database identifier, object-store binding, backup root, external state directory, service account, test template and operator runbook. Record ownership and disposable scope. Never record credentials or incident contents.
+- [x] **10.2** Prefer a separately provisioned empty target with fresh compatible external bindings. For reuse of a dev or MVP stack inspect `tools/harness/readiness/postgres-baseline-reset.sh` and the exact Compose configuration. Review current and retired volume keys. An apparently database-only reset can still leave incompatible external state.
+- [x] **10.3** Preview only the selected profile with the appropriate command below. Verify every reported project, volume and service. Stop on an ambiguous label, unexpected retired volume, unrelated binding or shared environment. The executable reset has its own destructive confirmation gate. Keep that gate intact.
 
 ```sh
 CARTULARY_CLEANUP_DRY_RUN=1 POSTGRES_BASELINE_PROFILE=dev make postgres-baseline-reset
@@ -442,11 +1016,53 @@ CARTULARY_CLEANUP_DRY_RUN=1 POSTGRES_BASELINE_PROFILE=mvp make postgres-baseline
 
 ### Execution and failure handling
 
-- [ ] **10.5** Quiesce application writers, workers, scheduled jobs and old migrators. Check active sessions and outstanding work. Keep old and new releases isolated. Use the supported operator workflow on the approved target only. No raw ledger edits or blanket volume removal.
-- [ ] **10.6** Verify exact engine and prerequisite facts. The reset wrapper already invokes the selected profile's initialization path. Inspect its result before any additional action. Confirm the canonical v6.1 position, compatible identity, fresh seeds and no unexpected retained content. Record one controlled no-op reapply.
-- [ ] **10.7** Exercise authentication, incident and member creation, workbook state, record history, import and Network Flow visibility, evidence, report and deck export, job processing, and matching-position Recovery on an isolated rehearsal copy. Verify service restarts and permissions with the deployed binaries.
-- [ ] **10.8** If failure occurs before opening writes, hold service traffic. Recreate the failed disposable target with corrected inputs. Return to a retained prior deployment only as a whole with its own database and external bindings. If destroyed, that deployment is unavailable. After new writes, stop and preserve evidence before remediation. Never point the old binary at v6 or restore a v5 backup into v6.
-- [ ] **10.9** Record rehearsal results per supported profile. Separate build readiness, deployment approval and actual deployment status. Retire only explicitly in-scope old resources after acceptance. No inactive v5 runner ships with the release.
+- [x] **10.5** Quiesce application writers, workers, scheduled jobs and old migrators. Check active sessions and outstanding work. Keep old and new releases isolated. Use the supported operator workflow on the approved target only. No raw ledger edits or blanket volume removal.
+- [x] **10.6** Verify exact engine and prerequisite facts. The reset wrapper already invokes the selected profile's initialization path. Inspect its result before any additional action. Confirm the canonical v6.1 position, compatible identity, fresh seeds and no unexpected retained content. Record one controlled no-op reapply.
+- [x] **10.7** Exercise authentication, incident and member creation, workbook state, record history, import and Network Flow visibility, evidence, report and deck export, job processing, and matching-position Recovery on an isolated rehearsal copy. Verify service restarts and permissions with the deployed binaries.
+- [x] **10.8** If failure occurs before opening writes, hold service traffic. Recreate the failed disposable target with corrected inputs. Return to a retained prior deployment only as a whole with its own database and external bindings. If destroyed, that deployment is unavailable. After new writes, stop and preserve evidence before remediation. Never point the old binary at v6 or restore a v5 backup into v6.
+- [x] **10.9** Record rehearsal results per supported profile. Separate build readiness, deployment approval and actual deployment status. Retire only explicitly in-scope old resources after acceptance. No inactive v5 runner ships with the release.
+
+### Result, 2026-12-31
+
+No environment is deployed, and no live target was reset. The rehearsal used
+the real binaries of both releases on two scratch clusters. It had the shipped
+provisioning and access rules, verified mutual TLS and purpose logins. The
+report renderer was off, because it needs the container image. The packaged
+start covers it.
+
+| Step | Observed |
+| --- | --- |
+| The old release installs and serves | Version 65, ready, first administrator created |
+| The new `migrate` and server meet that database | Both refuse with `historical_migration_lineage`. Ledger, lineage, users and files hash equal before and after. |
+| New database, storage of the old installation | `cryptographic_state_incompatible`, and no ledger is created |
+| New database, new storage | Version 1. A second apply changes nothing. The server becomes ready, stops cleanly and starts again. |
+| The old `migrate` and server meet the new database | Both refuse with the same code. The new database keeps version 1. |
+| The old release returns to its own installation | Ready, state as before. A return works while the old installation stays whole. |
+| The first migration is killed midway | 0 application objects. A retry is refused with `cryptographic_state_incompatible`. A new database is the remedy, and it works. |
+
+**Finding.** `make postgres-baseline-reset` replaces only the PostgreSQL volume,
+as the Testing Harness specification requires. The new release then refuses
+while objects, backups, packs, temporary files or exports remain. The command is
+therefore one step of a cutover and not the cutover. The operator guide in
+`deploy/mvp/README.md` now treats an installation as one unit, and the
+repository README has the order of steps for a development environment.
+
+**Second finding.** The package smoke accepted any ledger row, and Goose writes
+row 0 before the first migration. The check could not fail. It now counts
+versions above 0 (one ledger with only row 0 and one at version 1 prove it).
+
+| Task | Outcome |
+| --- | --- |
+| 10.1 | No deployed environment exists. This host has three volumes of the development project `cartulary`: two PostgreSQL volumes and one object store. They stay until the maintainer says otherwise. Containers and templates of test runs belong to their runs. |
+| 10.2 | The guide prescribes a new installation beside the old one. |
+| 10.3 | Both previews pass and name no volume of this worktree: `20261231T205425Z-p3003390` for `dev`, `20261231T205447Z-p3015981` for `mvp` with placeholder settings. Two earlier `mvp` previews stopped on missing settings. |
+| 10.4 | Open. Owner, window and notice exist only for a scheduled environment. |
+| 10.5, 10.6, 10.8 | The table above. The confirmation of the destructive command was never given. |
+| 10.7 | The shipped image starts from nothing: `package-release` `20261231T210123Z-p3166158`, startup check `20261231T210429Z-p3201447`. Sign-in, incidents, members, workbook, history, import, Network Flow, evidence, reports, jobs and Recovery ran through the process, integration and browser rows of WS-09 with binaries of the same source. |
+| 10.9 | Build readiness is proven. Approval and deployment are separate decisions in section 14. |
+
+Package archive: `1fea1949be5a5d83b78701f1d393310943b0e2a69ed32cd57a79c6940ee67183.tar, sha256 94954e0b4eadc3ef8150526b6b751477e84dd94576d36265215586e5d11a4241`. The script and its output are in
+`.cartulary/rebaseline-v6/rehearsal/`.
 
 **Exit** — A second operator can rehearse the documented cutover, distinguish
 partial initialization from an empty installation and follow the failure path
@@ -514,24 +1130,130 @@ weakened guard for a passing build.
 
 ## 14. WS-11 · Release and handoff checklist
 
-- [ ] **11.1** Review the final diff by responsibility. The only active SQL file at the cutover is `db/migrations/00001_initial_schema.sql`. Embedded bytes, history, ownership, profiles, sqlc outputs, positions and evidence agree. No temporary generator, copied old SQL, dual reader or alternate production apply path remains.
-- [ ] **11.2** Search active source, fixture, documentation and release surfaces for previous lineage literals, file names, version thresholds, obsolete rollback language and old cache assumptions. Classify valid negative examples and historical records. Keep unrelated backup-format identifiers intact.
-- [ ] **11.3** Review every specification change against executable projections and behavior. Confirm specification and tracker text are absent from runtime and test inputs. Verify no unrelated change, secret, retained local path or service artifact enters the commit.
-- [ ] **11.4** Attach the old and new provenance, per-object semantic diff, approved exceptions, ACL and failure matrices, routing changes, recovery proof, timing results, resource review and profile-specific rehearsal outcomes. Distinguish observed evidence from planned checks.
-- [ ] **11.5** Publish operator and contributor guidance. The first future migration is `00002_<durable_change>.sql`. Use an ordered, transactional, forward change with populated upgrade and interruption tests. Do not edit the accepted baseline or tie ownership to file order.
-- [ ] **11.6** Record out-of-scope follow-ups separately. Examples include engine patch qualification, the continuing rationale for LZ4 support, new online-migration capabilities and intentional index or privilege redesign. No compatibility scaffolding for speculative requirements.
+- [x] **11.1** Review the final diff by responsibility. The only active SQL file at the cutover is `db/migrations/00001_initial_schema.sql`. Embedded bytes, history, ownership, profiles, sqlc outputs, positions and evidence agree. No temporary generator, copied old SQL, dual reader or alternate production apply path remains.
+- [x] **11.2** Search active source, fixture, documentation and release surfaces for previous lineage literals, file names, version thresholds, obsolete rollback language and old cache assumptions. Classify valid negative examples and historical records. Keep unrelated backup-format identifiers intact.
+- [x] **11.3** Review every specification change against executable projections and behavior. Confirm specification and tracker text are absent from runtime and test inputs. Verify no unrelated change, secret, retained local path or service artifact enters the commit.
+- [x] **11.4** Attach the old and new provenance, per-object semantic diff, approved exceptions, ACL and failure matrices, routing changes, recovery proof, timing results, resource review and profile-specific rehearsal outcomes. Distinguish observed evidence from planned checks.
+- [x] **11.5** Publish operator and contributor guidance. The first future migration is `00002_<durable_change>.sql`. Use an ordered, transactional, forward change with populated upgrade and interruption tests. Do not edit the accepted baseline or tie ownership to file order.
+- [x] **11.6** Record out-of-scope follow-ups separately. Examples include engine patch qualification, the continuing rationale for LZ4 support, new online-migration capabilities and intentional index or privilege redesign. No compatibility scaffolding for speculative requirements.
 - [ ] **11.7** Obtain the relevant owner reviews, list outstanding risks, record the release decision and identify the first supported deployment artifact. Close the tracker only when the evidence below is populated and all required workstreams pass.
 
 ### Release decision
 
 | Decision | Initial status | Required record |
 | --- | --- | --- |
-| Specification adoption | Open | Owner, revision, changed clauses and downstream coverage |
-| Build accepted | Open | Candidate revision, hashes, generated diff and test results |
-| Equivalence accepted | Open | Comparison run pair, exceptions and reviewer |
-| Recovery and performance accepted | Open | Matched restore and refusal results, operating measurements |
-| Deployment ready | Open | Reset rehearsal, scope, cutover owner and fallback |
+| Specification adoption | Adopted by the maintainer, 2026-12-31 | Core 01, 02 and 04, Testing Harness, Reporting 2.0.2, Report Composition 2.14.1 and their records in Appendix J (section 4). Every clause has a projection and a test. |
+| Build accepted | Evidence complete, maintainer decides | Tree `caf47c278246ed628b6c0b0c4e317044379b1e1a` on base `459715b93`, with this tracker as in the base. Later commits of the branch add documents and the merge. `make check` `20261231T215349Z-p3824042` passes. |
+| Equivalence accepted | Accepted by the maintainer, 2026-12-31 | Section 10. 85 exact exceptions. The maintainer answered "Accept and merge" to the question "Commit this branch and merge it into your local main, accepting the 85 schema differences?". |
+| Recovery and performance accepted | Evidence complete, maintainer decides | Section 11. |
+| Deployment ready | Rehearsed. Cutover owner open. | Section 12. The fallback is the old installation, kept whole. |
 | Environment deployed | Unscheduled | Separate per-environment record, activation time and smoke results |
+
+### Gap closure
+
+| Gap | State | Closing evidence |
+| --- | --- | --- |
+| G-01, G-02, G-05 | Closed | Clauses adopted on 2026-12-31 (section 4), projections and tests follow them |
+| G-03, G-04, G-13 | Closed | Metadata parity and negative tests of WS-03 (section 5) |
+| G-06, G-08, G-10 | Closed | Lineage v6, hooks removed, one SQL policy with a self-test (WS-05, section 7) |
+| G-07 | Closed | One file, 32 removed index names absent, equal behavior (sections 8 and 10) |
+| G-09 | Closed | Two independent installations compared, 41 planted defects reported (section 10) |
+| G-11, G-12 | Closed | Disposition table, synthetic catalogs, empty scratch database (section 9) |
+| G-14 | Closed | Examples and guides corrected, leftovers classified (WS-05, WS-07, WS-11) |
+| G-15 | Closed | Measurement record (section 11) |
+| G-16 | Closed for the build | Rehearsal and operator steps (section 12). A deployment needs 10.4. |
+
+### Final review, 2026-12-31
+
+**Scope of the diff.** One new SQL file replaces 65. Outside migrations and
+documents the change removes more lines than it adds. It holds no temporary
+generator, old SQL, second reader or second way to apply. The scratch probes
+and the previous release's source were never in the worktree.
+
+**Leftovers.** A search of the whole repository found the previous lineage in
+three tests and one package test, each as a refused example. Higher migration
+numbers occur only in synthetic catalogs. The row
+`module.entities.support_integration.entity_alias_migration_31` and the file
+`entity_alias_migration_test.go` keep their historical names on purpose. A new
+name would change the identity of their evidence for no gain. The diff holds no
+local path, credential or service artifact.
+
+**Independence from prose.** No test, generator or runtime source reads `docs/`
+or this tracker. The contributor rules are in `internal/AGENTS.md`, the
+developer steps in `README.md` and the operator steps in `deploy/mvp/README.md`.
+
+**Final checks.**
+
+| Check | Result |
+| --- | --- |
+| `make check` before the audit | Pass, `20261231T211150Z-p3294180`. The audit repeated it on the repaired tree. |
+| Repaired package check: the shipped image installs, starts and restarts from nothing | Pass, `20261231T211529Z-p3359673` |
+| Everything in `ci` that the change affects, with all 31 browser cohorts in full | Pass, 521 units with 2,957 rows, `20261231T212540Z-p3509748`, on the tree before the audit's fixes |
+| `frontend-fallow-static`, `go-gosec-audit` and `go-gosec-targeted`, which hold no test rows | Pass, `20261231T212456Z-p3495867`, `…868` and `…869`, on the same tree |
+| `lint` for Go, shell, scripts and the backend boundary, `source-check` generated and catalog | Pass, `20261231T205733Z` and `20261231T211115Z` |
+
+**Not run.** `make ci` and `release-check` as whole targets.
+
+### Audit before landing, 2026-12-31
+
+Three independent reviews read the change: runtime and security, tests, and
+tooling with specifications. The schema held up. A second comparison that shares
+no code with the first gave the same result (section 10). Seven findings had to
+be repaired before a landing.
+
+| Finding | Repair |
+| --- | --- |
+| The test that refuses an older database could not fail, and no test took the path of the migrate command | Every refusal now has a migration pending and compares the whole catalog and ledger. `TestCryptoAdmissionOfAdmittedDatabase_Integration` takes the command's path. |
+| The shared harness kept version-targeted operations that only stubs called | Removed (D-11) |
+| AC-533 asked for a Down/Up reconstruction, and the Testing Harness spoke of a penultimate migration | Both removed. Core 01 §2.1A says what an upgrade is. |
+| Appendix J claimed an adoption that the maintainer had not given | The record was corrected to undecided. The maintainer then adopted the clauses, and it quotes the answer. |
+| The 85 differences were listed only in a folder that Git ignores | Section 10 names them and holds a script that repeats the comparison |
+| The cutover guide left old containers and timers running, and did not warn about a destructive hint | Rewritten in `deploy/mvp/README.md` |
+| The ownership tool could miss an object of a later migration without a word | It rejects each statement that it cannot read in full (D-12) |
+
+Smaller repairs: the first migration's own extension check has a test, the index
+of the member list is asserted again, each dimension of the catalog capture must
+prove that it sees something, and four dead links in two older trackers are
+plain names. The SQL file did not change, and neither did the two manifests.
+
+**The new tests can fail.** Three defects were planted at once: a preflight that
+passes over a failed classification, a first migration that accepts a wrong
+`pgcrypto`, and a member list index in another order. The intended tests failed
+for each (`20261231T215256Z-p3821135` and `…136`), and the files were restored by
+hash. Five loosened rules of the ownership and policy tools each fail one
+self-test.
+
+| Check of the repaired tree | Result |
+| --- | --- |
+| `generate` | Pass, `20261231T215009Z-p3748378` |
+| Six rows of `module.database_migrations`, the Incidents history row | Pass, `20261231T215028Z-p3751180` and `…181` |
+| `lint` backend-boundary, go and scripts, `source-check` catalog, generated, schema and migration-input, `migration-drift`, `harness-contract SUITE=contract` | Pass, `20261231T215028Z` and `20261231T215121Z` |
+| `make check` | Pass, 409 units with 2,138 rows, `20261231T215349Z-p3824042` |
+
+The rows that only `ci` selects ran before these repairs and not again, apart
+from `harness-contract`. The repairs change no product code but one comment.
+
+### Follow-ups outside this effort
+
+| Follow-up | Why it is separate |
+| --- | --- |
+| Drop the acceptance of releases recorded before the font-role step of REQ-RPT-039b, in the Reporting rules and in SQL | After the reset no such release exists. It changes a Reporting contract, so it needs its own decision. |
+| Classify the image and extension patch policy, LZ4 support, online migrations and further index or privilege changes | None is needed for the baseline. |
+| Remove the three development volumes of the project `cartulary` on this host | Destructive. It needs the word of the maintainer. |
+
+### Handoff
+
+- **Landing.** The work is committed on the branch `pg-single-baseline`.
+  `main` has gained `da5d6a288` and `e14b006b2` since the base. They change no
+  migration, and the only shared file is the generated `tools/execution_topology_render_index.json`.
+  Merge, run `make generate`, then `make check`.
+- **After landing.** No branch or worktree here carries a migration above 65 today. One that adds its own
+  must take the next number after 1. Existing development databases are
+  refused until they are reset.
+- **Next schema change.** `00002_<durable_change>.sql`. Its Down is tested on
+  every version after the first without an entry in a list.
+- **11.7** stays open. The maintainer signs the decisions above and names the
+  first supported deployment artifact.
 
 **Stop release** for unexplained schema or access drift, unresolved owner or
 profile changes, a missing negative control, unverified crypto/ledger ordering,
@@ -548,15 +1270,37 @@ command exits, cache status and cleanup outcome. Do not include credentials.
 | Date | Session | Work and finding | Evidence | Next action |
 | --- | --- | --- | --- | --- |
 | 2026-12-31 | Planning | Maintainer chose one baseline and accepted a pre-production reset. Reviewed current 65-file end state, projection dependencies and harness assumptions. No implementation or reset performed. | Section 3 and retained `ws21-dm4` research capture | WS-01, establish a new independent reference |
+| 2026-12-31 | Gap plan | Verified the section 3 hashes. `main` has no migration change after the recorded base. Added the gap remediation plan with 16 gaps, phase gates and D-05 to D-09. New findings are G-04, G-06, G-10, G-12 and G-13. | Manifest analysis against the 65 files. The owner rule reproduces 2,029 of 2,088 profile labels, and the other 59 are omissions. | WS-01 |
+| 2026-12-31 | WS-01 | Froze v5.65 from two independent fresh installations. Found that the harness capture is a template clone. Timed populated Recovery, Network Flow, Imports, Report Composition and `app.migrate` rows for the later comparison. | Uncached rows `production_ddl_recurrence` and `production_preflight_state_matrix`, pass, run `20261231T193754Z-p2080781`. Populated runs `20261231T194147Z-p2121340`, `…p2121342`, `20261231T194237Z-p2133551`, `…p2133552` and `20261231T194347Z-p2146593`, all pass. Scratch containers removed. | WS-02 |
+| 2026-12-31 | WS-02 | Amended Core 01, 02 and 04, the Testing Harness, Reporting and Report Composition documents, and wrote the adoption record. One rule in Core 01 §2.1A now covers every migration-time duty toward earlier data. | `make lint-markdown`, pass. 1649 requirements, 720 criteria, 11724 pairs and 0 findings, equal to the counts before the change. | WS-03 |
+| 2026-12-31 | WS-03 | Ownership and profiles now follow the object, not the migration number. One statement parser serves the generator and the validator. | Pass: `harness-contract SUITE=contract`, `source-check` schema, generated and migration-input, `migration-drift`, `lint CHECK=scripts` (runs `20261231T195017Z`), both `production_ddl_recurrence` rows (`20261231T195129Z-p2260571`). | WS-04 |
+| 2026-12-31 | WS-04 | The catalog capture covers every planned dimension and compares object by object. The extended v5.65 reference is frozen. | Pass: `production_ddl_recurrence` (`20261231T200033Z-p2374451`), `production_preflight_state_matrix` (`20261231T195940Z-p2348731`), `lint` backend-boundary and go, `source-check CHECK=catalog`. One Go lint run failed first because another target was building the web assets that it read. It passed alone. | WS-05 |
+| 2026-12-31 | WS-05, WS-06 | Switched the lineage, moved the SQL policy to one module and replaced 65 files with one. | Pass: `generate`, `source-check` schema, generated, migration-input and catalog (`20261231T201127Z`), lints and unit rows (`20261231T201311Z`). Fail, expected: `migration-drift`, see section 8. | WS-07 |
+| 2026-12-31 | WS-07 | Replaced the tests bound to history, added the empty scratch database and proved a later migration on data. Four fixtures outside the owner also assumed a version before the head. | Pass: the affected `check` selection (`20261231T202858Z-p2683292`) and the runs in section 9. Failures on the way: one evidence row (`20261231T201955Z-p2566322`) and two lints (`20261231T202618Z-p2590314`, `…p2590315`), all repaired. | WS-08 |
+| 2026-12-31 | WS-08 | The new schema equals v5.65 apart from 85 reviewed facts. The same probes give the same answers on both. | `v6.1-review` captures and probe outputs, owner rows in `20261231T202858Z-p2683292` | WS-09 |
+| 2026-12-31 | WS-09 | Mapped every admission and interruption case to a proof. Added one missing case: the baseline fails after its whole schema. Measured both schemas on the same host. | 1,259 rows pass, and seven browser rows. Installation 612 against 868 ms. No setting changed. | WS-10 |
+| 2026-12-31 | WS-10 | Rehearsed the cutover with the binaries of both releases and started the shipped package from nothing. Wrote the operator and developer steps. Repaired a package check that could not fail. | Rehearsal output, `20261231T210429Z-p3201447`, both previews. 10.4 waits for a scheduled environment. | WS-11 |
+| 2026-12-31 | WS-11 | Reviewed the final diff, searched for leftovers, ran the final check and wrote the handoff. | `20261231T211150Z-p3294180` | Maintainer: section 14 decisions and landing |
+| 2026-12-31 | Audit and repairs | Reviewed the whole change again before a landing, found seven faults in tests, tools, records and the cutover guide, and repaired them. The schema did not change. | Section 14. `20261231T212540Z-p3509748` before the repairs, `20261231T215349Z-p3824042` after them. | Maintainer: decide on the clauses, then the other decisions of section 14 and the landing |
+| 2026-12-31 | Specification adoption | The maintainer adopted all ten changes of the clauses. Appendix J quotes the answer. Only documents changed. | `make lint-markdown`, pass | Maintainer: the equivalence sign-off and the landing |
+| 2026-12-31 | Sign-off and landing | The maintainer accepted the 85 differences and asked for the merge into the local `main`. | Section 14 | Commit, merge `main` into the branch, regenerate, `make check`, then move `main` |
 
 ### Decision and exception log
 
 | ID | Scope | Decision or unresolved issue | Authority and status |
 | --- | --- | --- | --- |
 | D-01 | Installation | One fresh baseline from versions 1–65. A pre-production reset is acceptable. | Maintainer direction, 2026-12-31 |
-| D-02 | Implementation | Use v6 at version 1, preserve the Go runner, reject baseline Down and isolate synthetic history. | Proposed, adopt in WS-02 |
-| D-03 | Metadata | Require logical parity independent of filenames and sequence. Review explicit null profiles separately from unknown bindings. | Proposed, prove in WS-03 |
-| D-04 | Physical comparison | Review name and position differences individually. No blanket exclusion by object family. | Proposed, close in WS-08 |
+| D-02 | Implementation | Use v6 at version 1, preserve the Go runner, reject baseline Down and isolate synthetic history. | Adopted by the maintainer, 2026-12-31 |
+| D-03 | Metadata | Require logical parity independent of filenames and sequence. Review explicit null profiles separately from unknown bindings. | Proved in WS-03, 2026-12-31 |
+| D-04 | Physical comparison | Review name and position differences individually. No blanket exclusion by object family. | Closed in WS-08, 2026-12-31. 85 exact entries, none open. |
+| D-05 | Profiles | A profile follows the object's owner, and a trigger takes the profile of the function it runs. Accept the 59 labels this adds. See G-04. | Proved in WS-03, 2026-12-31 |
+| D-06 | Admission | Remove the owner hooks that run before the lineage gate. One refusal covers every old database. See G-06. | Adopted by the maintainer, 2026-12-31 |
+| D-07 | Test support | Add an empty scratch database. Synthetic later versions stay in owner tests. See G-12. | Proved in WS-07, 2026-12-31. D-11 replaces the limit on rollback targets. |
+| D-08 | SQL policy | A catalog names exactly one lineage, and the runner proves that it is the current one. Tooling holds no lineage name. See G-10. | Proved in WS-05, 2026-12-31 |
+| D-10 | Constraint name | `network_flow_rows_unmapped_raw_not_null` becomes `network_flow_rows_unmapped_values_not_null`, the name PostgreSQL gives the column's constraint. Preserving the old name would write a dropped column's name into new SQL. No Go, SQL, test, contract or tool file contains the old name. | Decided in WS-06, 2026-12-31, reviewed entry in WS-08 |
+| D-11 | Test support | Remove `MigrationDatabaseThroughT`, `ApplyThrough` and `RollbackThrough` from the shared harness. With one version nothing calls them, and every former caller was a test of the Database Migrations owner. Its helper `moveTo` moves any catalog to any version, so a first `00002` needs nothing else. | Audit, 2026-12-31. Adopted by the maintainer the same day. |
+| D-12 | Catalog tooling | The object reader accepts only table statements that it can read in full. A constraint, index or sequence that PostgreSQL would name fails generation, and so does an owner without a profile entry. The policy also refuses `ALTER FUNCTION` and DDL inside an anonymous block. | Audit, 2026-12-31 |
+| D-09 | Review units | Work stays in the isolated worktree. Each slice leaves a separate tree snapshot, so the metadata-only proof stays reviewable apart from the switch. Landing needs the maintainer's word. | Execution rule, 2026-12-31 |
 
 Append new entries with the affected owner, source fact, proposed alternative,
 risk, resulting test or exception, reviewer, decision date and superseded ID.

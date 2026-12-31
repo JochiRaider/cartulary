@@ -78,8 +78,11 @@ func testMigrationIssuanceAdmission(t *testing.T) {
 			if capability == "postgres_migration" && scope == "exclusive" {
 				continue
 			}
-			for _, targeted := range []bool{false, true} {
-				t.Run(capability+"_"+scope+map[bool]string{false: "_head", true: "_targeted"}[targeted], func(t *testing.T) {
+			for kind, issue := range map[string]func(*Harness, testing.TB){
+				"empty": func(h *Harness, t testing.TB) { h.EmptyMigrationDatabaseT(t) },
+				"head":  func(h *Harness, t testing.TB) { h.MigrationDatabaseT(t) },
+			} {
+				t.Run(capability+"_"+scope+"_"+kind, func(t *testing.T) {
 					inputs := map[string]string{
 						"CARTULARY_FIXTURE_CAPABILITY":              capability,
 						suiteservices.PGIsolationEnv:                scope,
@@ -102,11 +105,7 @@ func testMigrationIssuanceAdmission(t *testing.T) {
 								rejected = true
 							}
 						}()
-						if targeted {
-							h.MigrationDatabaseThroughT(preparationFailureProbe{t}, 1)
-						} else {
-							h.MigrationDatabaseT(preparationFailureProbe{t})
-						}
+						issue(h, preparationFailureProbe{t})
 					}()
 					if !rejected {
 						t.Error("undeclared migration did not reject preparation")

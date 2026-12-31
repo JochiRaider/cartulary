@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -121,13 +122,9 @@ func TestProductionDDLObjectManifestContract(t *testing.T) {
 }
 
 func TestProductionDDLCatalogManifestParity_Integration(t *testing.T) {
-	harness := pgtest.Start(t)
-	testDB := harness.PrepareIsolatedDatabaseT(t, "ddl-manifest-parity")
-	db, err := pgtest.OpenPurposeDatabase(t.Context(), testDB.DSN, platformpostgres.PurposeMigration)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	// A prepared database is a copy of a template. Only a database that the
+	// runner has just migrated shows what the SQL sources produce.
+	db := pgtest.Start(t).MigrationDatabaseT(t).SQL()
 
 	manifest := loadSchemaObjectManifest(t)
 	want := make(map[string]bool)
@@ -140,7 +137,7 @@ func TestProductionDDLCatalogManifestParity_Integration(t *testing.T) {
 	got := queryManagedCatalogObjects(t, db)
 	assertExactStringSet(t, got, want)
 	assertCatalogStructuralFacts(t, db, manifest)
-	captureCatalogState(t, db)
+	writeCatalogState(t, db)
 }
 
 func assertManifestAccessClass(t testing.TB, entry schemaObjectManifestEntry) {
@@ -158,7 +155,7 @@ func assertManifestAccessClass(t testing.TB, entry schemaObjectManifestEntry) {
 		"index":              {{"not_applicable"}, {"not_applicable"}},
 	}
 	classes, ok := allowed[entry.ObjectKind]
-	if !ok || !containsString(classes[0], entry.RuntimeAccessClass) || !containsString(classes[1], entry.RecoveryAccessClass) {
+	if !ok || !slices.Contains(classes[0], entry.RuntimeAccessClass) || !slices.Contains(classes[1], entry.RecoveryAccessClass) {
 		t.Fatalf("object %s has invalid access classes %q/%q", entry.ObjectID, entry.RuntimeAccessClass, entry.RecoveryAccessClass)
 	}
 	if entry.ForeignKeyIndexStatus == "intentionally_unindexed" && entry.Approval == nil {

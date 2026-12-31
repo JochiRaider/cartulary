@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ownersByVersion } from "./owner-allocation.mjs";
-import { catalogDDLSource } from "./catalog-ddl-source.mjs";
+import { collectCatalogObjects } from "./catalog-objects.mjs";
+import { requireCatalogPolicy } from "./catalog-policy.mjs";
+import { allocateOwnership } from "./owner-allocation.mjs";
 import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoRedundantIndex } from "./foreign-key-coverage.mjs";
 import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
 
@@ -12,19 +13,13 @@ const migrationFiles = readdirSync(migrationRoot)
   .filter((name) => /^\d{5}_.+\.sql$/u.test(name))
   .sort((left, right) => left.localeCompare(right));
 
-const allocatedVersionCount = ownersByVersion.size;
-if (migrationFiles.length !== allocatedVersionCount) {
-  throw new Error(
-    `The authored migration owner allocation requires exactly ${allocatedVersionCount} migrations; found ${migrationFiles.length}`,
-  );
-}
 for (const [index, filename] of migrationFiles.entries()) {
   const version = Number.parseInt(filename.slice(0, 5), 10);
   if (version !== index + 1) {
     throw new Error(`migration catalog must be contiguous at version ${index + 1}; found ${filename}`);
   }
-  validateCatalogPolicy(filename, readFileSync(path.join(migrationRoot, filename), "utf8"));
 }
+if (migrationFiles.length === 0) throw new Error("migration catalog is empty");
 
 const history = {
   schema_id: "cartulary.migration_history_manifest.v1",
@@ -41,33 +36,6 @@ const history = {
   }),
 };
 
-for (const [index, filename] of migrationFiles.entries()) {
-  const version = index + 1;
-  if (!ownersByVersion.has(version)) {
-    throw new Error(`migration ${filename} has no source-owner assignment`);
-  }
-}
-const profileByVersion = new Map([
-  [2, "enterprise_authentication"],
-  [19, "import"],
-  [20, "network_flow_activity"],
-  [23, "snapshot_reporting"],
-  [24, "snapshot_reporting"],
-  [25, "incident_portability"],
-  [26, "reference_pack"],
-  [32, "reference_pack"],
-  [33, "reference_pack"],
-  [34, "reference_pack"],
-  [36, "import"],
-  [37, "import"],
-  [38, "network_flow_activity"],
-  [47, "incident_portability"],
-  [48, "incident_portability"],
-  [49, "incident_portability"],
-  [50, "snapshot_reporting"],
-  [51, "snapshot_reporting"],
-  [52, "snapshot_reporting"],
-]);
 const recoveryCatalog = JSON.parse(
   readFileSync(path.join(root, "contracts/recovery/fixtures/recovery-state-catalog.v3.json"), "utf8"),
 );
@@ -79,27 +47,12 @@ const queryText = readdirSync(path.join(root, "db/queries"), { recursive: true }
   .map((entry) => readFileSync(path.join(root, "db/queries", entry), "utf8"))
   .join("\n");
 
-const objects = new Map();
-let objectEvents = [];
-for (const [index, filename] of migrationFiles.entries()) {
-  const version = index + 1;
-  const source = catalogDDLSource(readFileSync(path.join(migrationRoot, filename), "utf8").split(/^-- \+goose Down\s*$/mu, 1)[0]);
-  objectEvents = [];
-  collectRelationEvents(source, version, filename);
-  collectIndexEvents(source, version, filename);
-  collectRoutineEvents(source, version, filename);
-  collectTriggerEvents(source, version, filename);
-  collectConstraintEvents(source, version, filename);
-  // Definitions and drops form one ordered DDL stream. Grouping by object
-  // kind would recreate dependents after a table was dropped in the same file.
-  for (const event of objectEvents.sort((left, right) => left.position - right.position)) {
-    event.apply();
-  }
-}
-
-const migrationSources = migrationFiles.map((filename) => ({
-  filename, source: readFileSync(path.join(migrationRoot, filename), "utf8"),
+const migrationSources = migrationFiles.map((filename, index) => ({
+  version: index + 1, filename, source: readFileSync(path.join(migrationRoot, filename), "utf8"),
 }));
+requireCatalogPolicy(migrationSources);
+const objects = collectCatalogObjects(migrationSources);
+const ownership = allocateOwnership(objects, recoveryCatalog);
 const coverage = collectForeignKeyCoverage(migrationSources);
 requireForeignKeyCoverage(coverage);
 requireNoRedundantIndex(migrationSources);
@@ -125,9 +78,9 @@ const entries = [
     foreign_key_index_status: "not_applicable",
     approval: null,
   },
-  ...[...objects.values()]
-    .sort((left, right) => left.object_id.localeCompare(right.object_id))
-    .map(toManifestEntry),
+  ...[...objects]
+    .map(([key, object]) => toManifestEntry(object, ownership.get(key)))
+    .sort((left, right) => left.object_id.localeCompare(right.object_id)),
 ];
 
 const manifest = {
@@ -137,10 +90,7 @@ const manifest = {
   application_schemas: ["public"],
   goose_ledger: "public.goose_db_version",
   lineage_relation: "public.schema_migration_lineage",
-  allowed_owners: [...new Set([
-    ...ownersByVersion.values(),
-    ...entries.map((entry) => entry.source_owner),
-  ])].sort(),
+  allowed_owners: [...new Set(entries.map((entry) => entry.source_owner))].sort(),
   entries,
 };
 requireForeignKeyCoverage(coverage, entries);
@@ -150,220 +100,9 @@ validateSchemaSync(manifest.schema_id, manifest);
 writeJSON("tools/migration_history_manifest.json", history);
 writeJSON("tools/schema_object_ownership_manifest.json", manifest);
 
-function collectRelationEvents(source, version, filename) {
-  const patterns = [
-    ["table", /\b(CREATE|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:ONLY\s+)?([A-Za-z_][A-Za-z0-9_.]*)/giu],
-    ["view", /\b(CREATE(?:\s+OR\s+REPLACE)?|DROP)\s+(?:MATERIALIZED\s+)?VIEW\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_.]*)/giu],
-    ["sequence", /\b(CREATE|DROP)\s+SEQUENCE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([A-Za-z_][A-Za-z0-9_.]*)/giu],
-  ];
-  for (const [kind, regex] of patterns) {
-    for (const match of source.matchAll(regex)) {
-      const operation = match[1].toUpperCase();
-      const name = qualify(match[2]);
-      const key = `${kind}:${name}`;
-      if (operation === "DROP") dropObject(key, match.index ?? 0);
-      else setObject(key, kind, name, version, filename, match.index ?? 0, source);
-    }
-  }
-}
-
-function dropObject(key, position) {
-  objectEvents.push({ position, apply: () => removeObjectAndDependents(key) });
-}
-
-function removeObjectAndDependents(key) {
-  const removed = new Set([key]);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const [candidateKey, candidate] of objects) {
-      if (!removed.has(candidateKey) && candidate.dependencies.some((dependency) => removed.has(dependency))) {
-        removed.add(candidateKey);
-        changed = true;
-      }
-    }
-  }
-  for (const removedKey of removed) objects.delete(removedKey);
-}
-
-function collectIndexEvents(source, version, filename) {
-  const regex = /\b(CREATE(?:\s+UNIQUE)?|DROP)\s+INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([A-Za-z_][A-Za-z0-9_.]*)(?:\s+ON\s+(?:ONLY\s+)?([A-Za-z_][A-Za-z0-9_.]*))?/giu;
-  for (const match of source.matchAll(regex)) {
-    const name = qualify(match[2]);
-    const key = `index:${name}`;
-    if (match[1].toUpperCase() === "DROP") {
-      dropObject(key, match.index ?? 0);
-      continue;
-    }
-    const dependency = match[3] ? `table:${qualify(match[3])}` : null;
-    setObject(key, "index", name, version, filename, match.index ?? 0, source, dependency ? [dependency] : []);
-  }
-}
-
-function collectRoutineEvents(source, version, filename) {
-  const regex = /\b(CREATE(?:\s+OR\s+REPLACE)?|DROP)\s+FUNCTION\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_.]*)\s*\(/giu;
-  for (const match of source.matchAll(regex)) {
-    const name = qualify(match[2]);
-    const key = `routine:${name}`;
-    if (match[1].toUpperCase() === "DROP") dropObject(key, match.index ?? 0);
-    else setObject(key, "routine", name, version, filename, match.index ?? 0, source);
-  }
-}
-
-function collectTriggerEvents(source, version, filename) {
-  const regex = /\b(CREATE|DROP)\s+(CONSTRAINT\s+)?TRIGGER\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)[\s\S]{0,500}?\s+ON\s+([A-Za-z_][A-Za-z0-9_.]*)/giu;
-  for (const match of source.matchAll(regex)) {
-    const table = match[4] ? qualify(match[4]) : "public.unknown";
-    const name = `${table}.${match[3]}`;
-    const key = `trigger:${name}`;
-    const constraintKey = `constraint:${name}`;
-    if (match[1].toUpperCase() === "DROP") {
-      dropObject(key, match.index ?? 0);
-      if (match[2]) dropObject(constraintKey, match.index ?? 0);
-    } else {
-      setObject(key, "trigger", name, version, filename, match.index ?? 0, source, [`table:${table}`]);
-      if (match[2]) {
-        setObject(constraintKey, "constraint", name, version, filename, match.index ?? 0, source, [`table:${table}`]);
-      }
-    }
-  }
-}
-
-function collectConstraintEvents(source, version, filename) {
-  const regex = /\b(ADD|DROP)?\s*CONSTRAINT\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)/giu;
-  for (const match of source.matchAll(regex)) {
-    const definition = source.slice((match.index ?? 0) + match[0].length, (match.index ?? 0) + match[0].length + 1200);
-    if (!match[1] && match[2].toUpperCase() === "TRIGGER") continue;
-    const prefix = source.slice(0, match.index ?? 0);
-    const tableMatches = [...prefix.matchAll(/\b(?:ALTER\s+TABLE(?:\s+ONLY)?|CREATE\s+TABLE)\s+([A-Za-z_][A-Za-z0-9_.]*)/giu)];
-    const table = tableMatches.length > 0 ? qualify(tableMatches.at(-1)[1]) : "public.unknown";
-    const name = `${table}.${match[2]}`;
-    const key = `constraint:${name}`;
-    if ((match[1] ?? "").toUpperCase() === "DROP") {
-      dropObject(key, match.index ?? 0);
-      continue;
-    }
-    const tableForeignKey = /^\s+FOREIGN\s+KEY\s*\(([^)]+)\)\s+REFERENCES\s+([A-Za-z_][A-Za-z0-9_.]*)/iu.exec(definition);
-    const columnForeignKey = /^\s+REFERENCES\s+([A-Za-z_][A-Za-z0-9_.]*)/iu.exec(definition);
-    const referencedTable = tableForeignKey?.[2] ?? columnForeignKey?.[1];
-    const foreignKey = Boolean(referencedTable);
-    const dependencies = [`table:${table}`];
-    if (referencedTable) dependencies.push(`table:${qualify(referencedTable)}`);
-    setObject(key, "constraint", name, version, filename, match.index ?? 0, source, dependencies, foreignKey);
-    if (/^\s+(?:PRIMARY\s+KEY|UNIQUE)\b/iu.test(definition)) {
-      setObject(
-        `index:${qualify(match[2])}`,
-        "index",
-        qualify(match[2]),
-        version,
-        filename,
-        match.index ?? 0,
-        source,
-        [`table:${table}`, key],
-      );
-    }
-  }
-}
-
-function validateCatalogPolicy(filename, body) {
-  const violations = [];
-  const upMarkers = body.match(/^-- \+goose Up\s*$/gmu) ?? [];
-  const downMarkers = body.match(/^-- \+goose Down\s*$/gmu) ?? [];
-  if (upMarkers.length !== 1 || downMarkers.length !== 1 || body.indexOf("-- +goose Up") > body.indexOf("-- +goose Down")) {
-    violations.push("marker_pair");
-  }
-  const upper = body.toUpperCase();
-  for (const [code, pattern] of [
-    ["no_transaction", /--\s*\+GOOSE\s+NO\s+TRANSACTION/u],
-    ["permissive_create", /\b(?:CREATE|ADD)\s+(?:[A-Z_]+\s+){0,3}IF\s+NOT\s+EXISTS\b/u],
-    ["extension_install", /\bCREATE\s+EXTENSION\b/u],
-    ["replacement_ddl", /\bCREATE\s+OR\s+REPLACE\b/u],
-    ["unvalidated_constraint", /\bNOT\s+VALID\b/u],
-    ["unenforced_constraint", /\bNOT\s+ENFORCED\b/u],
-    ["concurrent_index", /\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\b/u],
-    ["cascade_drop", /\bDROP\b[^;]*\bCASCADE\b/u],
-    ["historical_lineage", /CARTULARY\.PROD_DDL_REBASELINE\.V[1-4]\b/u],
-  ]) {
-    if (pattern.test(upper)) violations.push(code);
-  }
-
-  const up = body.split(/^-- \+goose Down\s*$/mu, 1)[0];
-  for (const match of up.matchAll(/\b(?:CREATE|ALTER|DROP)\s+(?:MATERIALIZED\s+)?(?:TABLE|VIEW|SEQUENCE|FUNCTION)\s+(?:ONLY\s+)?(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_.]*)/giu)) {
-    if (!match[1].includes(".")) violations.push("unqualified_object");
-  }
-  for (const match of up.matchAll(/\bREFERENCES\s+([A-Za-z_][A-Za-z0-9_.]*)\s*\([^)]*\)([\s\S]{0,160})/giu)) {
-    if (!match[1].includes(".")) violations.push("unqualified_reference");
-    const actionText = match[2].split(/[,;]/u, 1)[0].toUpperCase();
-    if (!actionText.includes("ON UPDATE ") || !actionText.includes("ON DELETE ")) violations.push("foreign_key_actions");
-  }
-  const lines = up.split(/\r?\n/u);
-  for (const [index, line] of lines.entries()) {
-    if (line.trimStart().startsWith("--")) continue;
-    if (!/\b(?:PRIMARY\s+KEY|UNIQUE)\b/iu.test(line) || /CREATE\s+UNIQUE\s+INDEX/iu.test(line)) continue;
-    const previous = index > 0 ? lines[index - 1] : "";
-    if (!/\bCONSTRAINT\s+[A-Za-z_][A-Za-z0-9_]*\b/iu.test(`${previous}\n${line}`)) violations.push("unnamed_constraint");
-  }
-
-  const routinePattern = /CREATE\s+FUNCTION\s+(public\.([A-Za-z_][A-Za-z0-9_]*))\s*\((?:(?!-- \+goose StatementEnd)[\s\S])*?(?:\$\$;|;\n-- \+goose StatementEnd)/giu;
-  for (const routine of up.matchAll(routinePattern)) {
-    const definition = routine[0];
-    const routineName = routine[2];
-    if (!/SET\s+search_path\s*=\s*pg_catalog\s*,\s*public/iu.test(definition)) violations.push("routine_search_path");
-    if (!new RegExp(`REVOKE\\s+(?:ALL|EXECUTE)\\s+ON\\s+FUNCTION\\s+public\\.${escapeRegExp(routineName)}\\s*\\(`, "iu").test(up)) {
-      violations.push("routine_public_execute");
-    }
-    if (/\bSECURITY\s+DEFINER\b/iu.test(definition) && !new Set([
-      "revisions_incident_bundle_sequence_begin_v1",
-      "revisions_incident_bundle_sequence_finish_v1",
-      "entities_refresh_active_identifier_claims_v1",
-      "entities_refresh_active_identifier_claims_v2",
-      "entities_release_active_identifier_claims_v1",
-      "entities_release_active_identifier_claims_v2",
-      "entities_sync_active_identifier_claims_v1",
-      "entities_rebuild_active_identifier_claims_v1",
-      "entities_active_identifier_claims_are_valid_v1",
-      "parties_refresh_active_key_claims_v1",
-      "parties_refresh_active_key_claims_v2",
-      "parties_release_active_key_claims_v1",
-      "parties_release_active_key_claims_v2",
-      "parties_sync_active_key_claims_v1",
-      "parties_rebuild_active_key_claims_v1",
-      "parties_active_key_claims_are_valid_v1",
-    ]).has(routineName)) {
-      violations.push("routine_security_class");
-    }
-    if (/\bEXECUTE\b/iu.test(definition) && (!/\bSECURITY\s+DEFINER\b/iu.test(definition) || !/EXECUTE\s+pg_catalog\.format\s*\(/iu.test(definition))) {
-      violations.push("routine_dynamic_sql");
-    }
-  }
-  if (violations.length > 0) {
-    throw new Error(`${filename} violates Production DDL Rebaseline v5 policy: ${[...new Set(violations)].sort().join(", ")}`);
-  }
-}
-
-function setObject(key, kind, name, version, filename, position, source, dependencies = [], foreignKey = false) {
-  const owner = ownersByVersion.get(version);
-  objectEvents.push({ position, apply: () => objects.set(key, {
-    object_id: objectID(kind, name),
-    object_kind: kind,
-    qualified_name: name,
-    version,
-    filename,
-    owner,
-    profile: profileByVersion.get(version) ?? null,
-    dependencies,
-    foreignKey,
-    sourceFragment: source.slice(position, position + 1500),
-  }) });
-}
-
-function toManifestEntry(object) {
-  const bareName = object.qualified_name.split(".").at(-1);
-  const tableRecovery = object.object_kind === "table" ? recoveryByTable.get(bareName) : null;
-  const recoveryClass = tableRecovery?.backup_inclusion ?? "not_applicable";
-  const dependencyTable = object.dependencies.find((dependency) => dependency.startsWith("table:"));
-  const dependencyRecovery = dependencyTable ? recoveryByTable.get(dependencyTable.slice("table:public.".length)) : null;
-  const logicalOwner = (tableRecovery ?? dependencyRecovery)?.owner_id?.replace(/^module\./u, "") ?? object.owner;
+function toManifestEntry(object, { owner, profile }) {
+  const bareName = object.name.split(".").at(-1);
+  const recoveryClass = (object.kind === "table" ? recoveryByTable.get(bareName) : null)?.backup_inclusion ?? "not_applicable";
   const runtimeNoAccessTables = new Set([
     "backup_sets",
     "operator_recovery_journal",
@@ -500,7 +239,7 @@ function toManifestEntry(object) {
     view: "view_read_only",
     sequence: "sequence_use",
     routine: runtimeApplicationRoutines.has(bareName) ? "routine_application" : "routine_private",
-  }[object.object_kind] ?? "not_applicable";
+  }[object.kind] ?? "not_applicable";
   const recoveryAccessClass = {
     table: ["schema_migration_lineage", "application_crypto_format"].includes(bareName)
       ? "migration_ledger_read"
@@ -514,27 +253,27 @@ function toManifestEntry(object) {
     view: "view_read_only",
     sequence: "sequence_restore",
     routine: recoveryRoutines.has(bareName) ? "routine_recovery" : "routine_private",
-  }[object.object_kind] ?? "not_applicable";
-  const dependencyIDs = [...new Set(
-    object.dependencies
-      .map((dependency) => objects.get(dependency)?.object_id)
-      .filter((dependency) => dependency && dependency !== object.object_id),
-  )].sort();
+  }[object.kind] ?? "not_applicable";
+  const dependencyIDs = [...new Set(object.dependencies.map((key) => {
+    const dependency = objects.get(key);
+    if (!dependency) throw new Error(`${object.filename}: ${object.name} depends on ${key}, which no migration declares`);
+    return objectID(dependency.kind, dependency.name);
+  }))].sort();
   return {
-    object_id: object.object_id,
-    object_kind: object.object_kind,
-    qualified_name: object.qualified_name,
+    object_id: objectID(object.kind, object.name),
+    object_kind: object.kind,
+    qualified_name: object.name,
     management_class: "cartulary_authored",
-    source_owner: logicalOwner,
+    source_owner: owner,
     migration_version: object.version,
     migration_file: object.filename,
     dependency_object_ids: dependencyIDs,
     runtime_access_class: runtimeClass,
     recovery_access_class: recoveryAccessClass,
-    extension_profile_id: object.profile,
+    extension_profile_id: profile,
     recovery_classification: normalizeRecoveryClass(recoveryClass),
     sqlc_input: new RegExp(`\\b${escapeRegExp(bareName)}\\b`, "u").test(queryText),
-    foreign_key_index_status: object.object_kind === "constraint" && coveredNames.has(object.qualified_name) ? "covered" : "not_applicable",
+    foreign_key_index_status: object.kind === "constraint" && coveredNames.has(object.name) ? "covered" : "not_applicable",
     approval: null,
   };
 }
@@ -562,11 +301,6 @@ function externalObject(id, kind, name, management, runtimeClass, recoveryClass)
 function normalizeRecoveryClass(value) {
   if (["authoritative_required", "excluded_rebuildable", "excluded_security_state", "excluded_recovery_metadata"].includes(value)) return value;
   return "not_applicable";
-}
-
-function qualify(value) {
-  const normalized = value.replaceAll('"', "").trim();
-  return normalized.includes(".") ? normalized : `public.${normalized}`;
 }
 
 function objectID(kind, name) {

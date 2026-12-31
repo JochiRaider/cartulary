@@ -1,84 +1,55 @@
 package database_migrations_test
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtureartifacts"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
-// captureCatalogState preserves semantic endpoint evidence from a harness-owned
-// fresh database. It excludes physical OIDs and never reads documentation.
-// ACLs are order-normalized, and column storage, compression and options and
-// relation persistence and replica identity are captured, so an equivalent
-// catalog compares equal however its grants were sequenced.
-func semanticCatalogState(t testing.TB, db *sql.DB) map[string]json.RawMessage {
+func semanticCatalogState(t testing.TB, db catalogQuerier) catalogState {
 	t.Helper()
-	queries := map[string]string{
-		"engine":      `SELECT current_setting('server_version_num') AS version, current_setting('data_checksums') AS checksums, current_user AS owner`,
-		"relations":   `SELECT c.relname AS name, c.relkind, pg_get_userbyid(c.relowner) AS owner, (SELECT array_agg(item::text ORDER BY item::text) FROM unnest(c.relacl) item) AS relacl, c.reloptions, c.relrowsecurity, c.relforcerowsecurity, c.relpersistence, c.relreplident FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S') AND c.relname NOT LIKE 'goose_db_version%' ORDER BY c.relname`,
-		"columns":     `SELECT c.relname AS relation, a.attname AS name, a.attnum AS position, format_type(a.atttypid,a.atttypmod) AS type, a.attnotnull, a.attidentity, a.attgenerated, pg_get_expr(d.adbin,d.adrelid) AS expression, col.collname AS collation, (SELECT array_agg(item::text ORDER BY item::text) FROM unnest(a.attacl) item) AS attacl, a.attstorage, a.attcompression, a.attoptions FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum LEFT JOIN pg_collation col ON col.oid=a.attcollation WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m') AND c.relname<>'goose_db_version' AND a.attnum>0 AND NOT a.attisdropped ORDER BY c.relname,a.attnum`,
-		"constraints": `SELECT c.relname AS relation, k.conname AS name, k.contype, pg_get_constraintdef(k.oid,true) AS definition, k.convalidated, k.conenforced, k.condeferrable, k.condeferred FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname<>'goose_db_version' ORDER BY c.relname,k.conname`,
-		"indexes":     `SELECT c.relname AS relation, i.relname AS name, pg_get_indexdef(x.indexrelid) AS definition, x.indisvalid, x.indisready, x.indisunique, x.indisprimary, x.indnullsnotdistinct FROM pg_index x JOIN pg_class c ON c.oid=x.indrelid JOIN pg_class i ON i.oid=x.indexrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname<>'goose_db_version' ORDER BY i.relname`,
-		"routines":    `SELECT p.proname AS name, pg_get_function_identity_arguments(p.oid) AS arguments, pg_get_functiondef(p.oid) AS definition, pg_get_userbyid(p.proowner) AS owner, (SELECT array_agg(item::text ORDER BY item::text) FROM unnest(p.proacl) item) AS proacl, p.proconfig, p.prosecdef, p.provolatile FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e') ORDER BY p.proname`,
-		"triggers":    `SELECT c.relname AS relation, g.tgname AS name, pg_get_triggerdef(g.oid,true) AS definition, g.tgenabled FROM pg_trigger g JOIN pg_class c ON c.oid=g.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT g.tgisinternal ORDER BY c.relname,g.tgname`,
-		"views":       `SELECT c.relname AS name, pg_get_viewdef(c.oid,true) AS definition FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('v','m') ORDER BY c.relname`,
-		"sequences":   `SELECT c.relname AS name, format_type(s.seqtypid,NULL) AS type, s.seqstart, s.seqincrement, s.seqmax, s.seqmin, s.seqcache, s.seqcycle, t.relname AS owned_table, a.attname AS owned_column FROM pg_sequence s JOIN pg_class c ON c.oid=s.seqrelid JOIN pg_namespace n ON n.oid=c.relnamespace LEFT JOIN pg_depend d ON d.classid='pg_class'::regclass AND d.objid=c.oid AND d.deptype IN ('a','i') LEFT JOIN pg_class t ON t.oid=d.refobjid LEFT JOIN pg_attribute a ON a.attrelid=t.oid AND a.attnum=d.refobjsubid WHERE n.nspname='public' AND c.relname<>'goose_db_version_id_seq' ORDER BY c.relname`,
-		"types":       `SELECT t.typname AS name, pg_get_userbyid(t.typowner) AS owner, (SELECT array_agg(item::text ORDER BY item::text) FROM unnest(t.typacl) item) AS typacl FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typelem=0 ORDER BY t.typname`,
-		"defaults":    `SELECT pg_get_userbyid(d.defaclrole) AS owner, n.nspname AS namespace, d.defaclobjtype, (SELECT array_agg(item::text ORDER BY item::text) FROM unnest(d.defaclacl) item) AS defaclacl FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace ORDER BY owner,namespace,d.defaclobjtype`,
-		"extensions":  `SELECT e.extname, e.extversion, n.nspname, pg_get_userbyid(e.extowner) AS owner FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace ORDER BY e.extname`,
-		"policies":    `SELECT * FROM pg_policies WHERE schemaname='public' ORDER BY tablename,policyname`,
-		"roles":       `SELECT rolname, rolsuper, rolinherit, rolcreaterole, rolcreatedb, rolcanlogin, rolreplication, rolbypassrls FROM pg_roles WHERE rolname LIKE 'cartulary_%' ORDER BY rolname`,
-	}
-	state := make(map[string]json.RawMessage, len(queries)+1)
-	for key, query := range queries {
-		var value []byte
-		if err := db.QueryRowContext(t.Context(), "SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM ("+query+") q").Scan(&value); err != nil {
-			t.Fatalf("capture catalog %s: %v", key, err)
-		}
-		state[key] = value
-	}
-	var relations []struct {
-		Name string `json:"name"`
-		Kind string `json:"relkind"`
-	}
-	if err := json.Unmarshal(state["relations"], &relations); err != nil {
-		t.Fatal(err)
-	}
-	seeds := map[string]json.RawMessage{}
-	for _, relation := range relations {
-		if relation.Kind != "r" {
-			continue
-		}
-		var value []byte
-		// Names come only from the controlled authored catalog, quoted by PostgreSQL.
-		var qualified string
-		if err := db.QueryRowContext(t.Context(), `SELECT format('%I.%I', 'public', $1::text)`, relation.Name).Scan(&qualified); err != nil {
-			t.Fatal(err)
-		}
-		if err := db.QueryRowContext(t.Context(), "SELECT COALESCE(jsonb_agg(row ORDER BY row::text), '[]'::jsonb) FROM (SELECT to_jsonb(t) AS row FROM "+qualified+" t) q").Scan(&value); err != nil {
-			t.Fatal(err)
-		}
-		if string(value) != "[]" {
-			seeds[relation.Name] = value
-		}
-	}
-	value, err := json.Marshal(seeds)
+	state, err := captureCatalog(t.Context(), db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	state["seeds"] = value
 	return state
 }
 
-func captureCatalogState(t *testing.T, db *sql.DB) {
+func requireSameCatalog(t testing.TB, reference, candidate catalogState) {
 	t.Helper()
-	state := semanticCatalogState(t, db)
-	encoded, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
+	for _, difference := range compareCatalogs(reference, candidate) {
+		t.Errorf("catalog changed: %s", difference)
+	}
+}
+
+// requireSameSchema compares everything except how the database got there.
+func requireSameSchema(t testing.TB, reference, candidate catalogState) {
+	t.Helper()
+	reference, candidate = maps.Clone(reference), maps.Clone(candidate)
+	for _, dimension := range catalogHistoryDimensions {
+		delete(reference, dimension)
+		delete(candidate, dimension)
+	}
+	requireSameCatalog(t, reference, candidate)
+}
+
+// writeCatalogState keeps the endpoint as evidence of the run. Two such files
+// from different sources can be compared object by object.
+func writeCatalogState(t *testing.T, db *sql.DB) {
+	t.Helper()
+	var encoded bytes.Buffer
+	encoder := json.NewEncoder(&encoded)
+	encoder.SetEscapeHTML(false)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(map[string]any{"format": catalogStateFormat, "state": semanticCatalogState(t, db)}); err != nil {
 		t.Fatal(err)
 	}
 	unit, err := fixtureartifacts.SelectedUnitRoot()
@@ -86,8 +57,95 @@ func captureCatalogState(t *testing.T, db *sql.DB) {
 		t.Fatal("catalog evidence requires the Make harness unit directory: ", err)
 	}
 	path := filepath.Join(unit, "postgres-catalog-state.json")
-	if err := os.WriteFile(path, append(encoded, '\n'), 0o600); err != nil {
+	if err := os.WriteFile(path, encoded.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("semantic catalog evidence: %s", path)
+}
+
+// TestCatalogComparisonReportsEachPlantedDifference_Integration covers the
+// proof tool itself: a fact of each kind that a migration can change is changed
+// once, and the comparison must name the object and the field. A kind without a
+// planted change must at least have been captured.
+func TestCatalogComparisonReportsEachPlantedDifference_Integration(t *testing.T) {
+	db := pgtest.Start(t).EmptyMigrationDatabaseT(t).SQL()
+	fixture := `
+CREATE TABLE public.probe_parent (a integer, b integer, CONSTRAINT probe_parent_pk PRIMARY KEY (a, b));
+CREATE TABLE public.probe_child (
+    id integer NOT NULL, a integer, b integer, note text DEFAULT 'n' NOT NULL,
+    CONSTRAINT probe_child_ck CHECK (id > 0),
+    CONSTRAINT probe_child_fk FOREIGN KEY (a, b) REFERENCES public.probe_parent (a, b) ON DELETE CASCADE
+);
+CREATE INDEX probe_child_idx ON public.probe_child (a, b DESC) WHERE note IS NOT NULL;
+CREATE SEQUENCE public.probe_seq OWNED BY public.probe_child.id;
+CREATE VIEW public.probe_view AS SELECT id FROM public.probe_child WHERE id > 1;
+CREATE FUNCTION public.probe_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$ BEGIN RETURN NEW; END $$;
+CREATE TRIGGER probe_guard BEFORE INSERT ON public.probe_child FOR EACH ROW EXECUTE FUNCTION public.probe_guard();
+`
+	if _, err := db.ExecContext(t.Context(), fixture); err != nil {
+		t.Fatal(err)
+	}
+	reference := semanticCatalogState(t, db)
+	requireSameCatalog(t, reference, semanticCatalogState(t, db))
+	proved := map[string]bool{}
+	for _, planted := range []struct{ change, want string }{
+		{`ALTER TABLE public.probe_child DROP CONSTRAINT probe_child_fk`, "constraints probe_child.probe_child_fk :"},
+		{`ALTER TABLE public.probe_child DROP CONSTRAINT probe_child_ck`, "constraints probe_child.probe_child_ck :"},
+		{`ALTER TABLE public.probe_child DROP CONSTRAINT probe_child_fk, ADD CONSTRAINT probe_child_fk FOREIGN KEY (a, b) REFERENCES public.probe_parent (a, b)`, "constraints probe_child.probe_child_fk definition:"},
+		{`ALTER TABLE public.probe_child DROP CONSTRAINT probe_child_ck, ADD CONSTRAINT probe_child_ck CHECK (id > 0) NOT VALID`, "constraints probe_child.probe_child_ck convalidated:"},
+		{`DROP INDEX public.probe_child_idx; CREATE INDEX probe_child_idx ON public.probe_child (a, b DESC)`, "indexes probe_child_idx definition:"},
+		{`DROP INDEX public.probe_child_idx; CREATE INDEX probe_child_idx ON public.probe_child (b DESC, a) WHERE note IS NOT NULL`, "indexes probe_child_idx key_options:"},
+		{`ALTER TABLE public.probe_child ALTER COLUMN note DROP NOT NULL`, "columns probe_child.note attnotnull:"},
+		{`ALTER TABLE public.probe_child ALTER COLUMN note SET DEFAULT 'm'`, "columns probe_child.note expression:"},
+		{`ALTER TABLE public.probe_child ALTER COLUMN note SET STORAGE EXTERNAL`, "columns probe_child.note attstorage:"},
+		{`ALTER TABLE public.probe_child DROP COLUMN a, ADD COLUMN a integer`, "columns probe_child.a position:"},
+		{`ALTER TABLE public.probe_child ADD COLUMN later integer; ALTER TABLE public.probe_child DROP COLUMN later`, "altered_columns probe_child :"},
+		{`GRANT UPDATE (note) ON public.probe_child TO cartulary_runtime`, "columns probe_child.note acl:"},
+		{`GRANT DELETE ON public.probe_child TO cartulary_runtime`, "effective_privileges cartulary_runtime on table probe_child privileges:"},
+		{`ALTER TABLE public.probe_child ENABLE ROW LEVEL SECURITY`, "relations probe_child relrowsecurity:"},
+		{`ALTER TABLE public.probe_child SET (fillfactor = 70)`, "relations probe_child reloptions:"},
+		{`ALTER TABLE public.probe_child DISABLE TRIGGER probe_guard`, "triggers probe_child.probe_guard tgenabled:"},
+		{`GRANT EXECUTE ON FUNCTION public.probe_guard() TO PUBLIC`, "routines probe_guard() acl:"},
+		{`ALTER FUNCTION public.probe_guard() SECURITY DEFINER`, "routines probe_guard() prosecdef:"},
+		{`ALTER FUNCTION public.probe_guard() RESET search_path`, "routines probe_guard() proconfig:"},
+		{`CREATE FUNCTION public.probe_guard(integer) RETURNS integer LANGUAGE sql AS 'SELECT 1'`, "routines probe_guard(integer) :"},
+		{`ALTER SEQUENCE public.probe_seq MAXVALUE 9223372036854775806`, "sequences probe_seq seqmax: 9223372036854775807 -> 9223372036854775806"},
+		{`ALTER SEQUENCE public.probe_seq OWNED BY NONE`, "sequences probe_seq owned_by:"},
+		{`CREATE OR REPLACE VIEW public.probe_view AS SELECT id FROM public.probe_child WHERE id > 2`, "rules probe_view._RETURN definition:"},
+		{`ALTER VIEW public.probe_view SET (security_invoker = true)`, "relations probe_view reloptions:"},
+		{`INSERT INTO public.probe_parent VALUES (1, 1)`, "seeds probe_parent :"},
+		{`COMMENT ON TABLE public.probe_child IS 'x'`, "comments table public.probe_child :"},
+		{`CREATE TYPE public.probe_kind AS ENUM ('a')`, "types probe_kind :"},
+		{`CREATE STATISTICS public.probe_stats ON a, b FROM public.probe_child`, "unexpected_kinds statistics object public.probe_stats :"},
+		{`ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO cartulary_runtime`, "default_privileges cartulary_schema_owner * r :"},
+		{`CREATE POLICY probe_policy ON public.probe_child USING (id > 0)`, "policies probe_child.probe_policy :"},
+		{`ALTER SEQUENCE public.probe_seq OWNED BY NONE`, "dependencies sequence public.probe_seq "},
+		{`CREATE TABLE public.goose_db_version AS SELECT 1 AS id, 1 AS version_id, true AS is_applied`, "ledger 1 :"},
+	} {
+		tx, err := db.BeginTx(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.ExecContext(t.Context(), planted.change); err != nil {
+			t.Fatalf("%s: %v", planted.change, err)
+		}
+		differences := compareCatalogs(reference, semanticCatalogState(t, tx))
+		if err := tx.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, difference := range differences {
+			found = found || strings.HasPrefix(difference.String(), planted.want)
+		}
+		proved[strings.Fields(planted.want)[0]] = true
+		if !found {
+			t.Errorf("%s: want a difference %q, got %v", planted.change, planted.want, differences)
+		}
+	}
+	requireSameCatalog(t, reference, semanticCatalogState(t, db))
+	for dimension, objects := range reference {
+		if !proved[dimension] && len(objects) == 0 {
+			t.Errorf("no planted change and no captured object proves %q", dimension)
+		}
+	}
 }
