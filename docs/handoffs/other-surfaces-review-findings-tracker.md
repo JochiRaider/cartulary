@@ -342,7 +342,10 @@ visual update takes the names of goldens to replace although they pass, and
 goldens that no longer showed the product are replaced once. It is one
 commit on `87d526943`, to which `main` is fast-forwarded; it is not pushed.
 Two findings, F-129 and F-130, are recorded and not planned. No gap of the
-iteration is left to build.
+iteration is left to build. On the last part of that request the iteration
+is validated on that commit (§10.45): `make check` passes, and so does every
+row of `make ci` that it reaches. Of its commits only that one is not on
+`origin/main` yet.
 
 ## 1. How the walk was done
 
@@ -6964,7 +6967,7 @@ three come from the reads of §10.1.
 | F-95 | **A flag of the Timeline's saves is false at every producer.** | Found on 2026-12-28 while G-59's "by inference only" site was read (§10.25). `promoteToCommittedRowInspect` is set from one expression, `surface === "inspector" && snapshot.recordId === null`, in `queueCollectionSave` of `useTimelineMutationCommands.ts` (line 706). Every other producer passes `false`. The inspector's collection inputs are rendered only for a live subject, and a live subject has a record, so the expression is false there too. It is read in `timelineAcceptedMutationEffects.ts` and carried there through the mutation driver, the mutation owner, the row mutation coordinator and the controller ports. By reading; the inference that no draft row reaches the inspector's collection inputs was not tested. | A second way to open the inspector after a save that no path takes, carried through six files, and passed as `false` by five test files. | Removal, if the inference is proved at the build. Not planned. |
 | F-96 | **Focus in the status strip scrolls the workbook's work area by a pixel.** | Found on 2026-12-28 by a probe while G-57's new capture was placed (§10.26). The status strip is 32 px high with `box-sizing: border-box` and a top hairline, so its content box is 31 px. A child of it is 32 px high: the surface tabs take the strip's height as their least (`surfaceTabLayoutStyle`). The strip centres it, so it lies half a pixel outside the strip at both edges (868.5 to 900.5 in a strip of 868 to 900, at 1440 by 900). The work-area section that holds the strip, `timeline-mutation-substrate-ready`, clips its overflow and has a scroll height of 861 px in a box of 860 px (681 in 680 at 1024 by 720). `focus()` on the `More views` control, with its menu closed, sets the section's `scrollTop` to 1. It stays 1 after the menu closes and through a change of the window's size. Part B changes none of the strip's layout files. By probe on the Timeline (`ws29b-probe-1`, `-2`); the cause by reading. A Tab key press and the other surfaces were not probed. | The view bar and the grid move up 1 px when a control of the status strip takes focus, and stay there. A capture taken after such a focus differs by that pixel. | Structure: a strip whose children fit its content box. Done on 2026-12-30 by the cross-owner gaps thread: the tabs and `More views` take the 31 px the hairline leaves. Its record, with the 77 goldens it changes, is in §17.10 of the [cross-owner tracker](cross-owner-residual-gaps-tracker.md). |
 | F-97 | **Seven overlays of the view bar are 16.4 px wider than the token that sizes them.** | Read on 2026-12-28 while the Sort menu moved to the layer's menu surface (§10.26). `menuStyle` in `workbookGridControlStyles.ts` states `inlineSize: min(var(--ct-layout-viewBarOverlayMaxInlineSize), 92vw)` with a padding of 0.45rem, a hairline border and no `box-sizing`, so its box is the token's 28rem and 16.4 px more. Seven files spread it whole: `SavedViewBrowser.tsx`, `WorkbookAuthoringReferenceControl.tsx`, `WorkbookColumnsControl.tsx`, `WorkbookFiltersControl.tsx`, `WorkbookIncidentIdentityDisclosure.tsx`, `WorkbookReferenceControl.tsx` and `WorkbookWorkPanel.tsx`. The Sort menu, on the layer's surface, has the token's size. By reading and by the Sort menu's golden; the seven were not measured. | Overlays of one bar in two widths, and a token named a maximum that seven of its users exceed. | Structure: one box model for the bar's overlays. Not planned. |
-| F-98 | **The dead-code gate fails on `main` for an export this part does not touch.** | Found on 2026-12-28 when the gate ran for G-56 (§10.27). `make frontend-fallow-static` exits 2 with one blocking finding, `unused_exports: apps/web/src/reportBuilder/model/deckEdits.ts (textLimit)` (`20261228T144235Z-p171770`). The function is exported at line 900 of that file and called only at its line 920. The export came with `8a5920047`, "Store slide text as a tree of characters", a commit of the Report builder's thread. The gate fails the same way on `47703a6f0` (`20261228T154051Z-p603442`). Part B changes no line of the file. The gate is a `ci` row (TH-HARNESS-REQ-070), so `make check` does not show it. | `make ci` fails on `main` until the function loses its `export` or gains a reader. Any part that runs the gate meets this finding first. | Dead code: one keyword, in the Report builder thread's file. Not fixed here; not planned. |
+| F-98 | **The dead-code gate fails on `main` for an export this part does not touch.** | Found on 2026-12-28 when the gate ran for G-56 (§10.27). `make frontend-fallow-static` exits 2 with one blocking finding, `unused_exports: apps/web/src/reportBuilder/model/deckEdits.ts (textLimit)` (`20261228T144235Z-p171770`). The function is exported at line 900 of that file and called only at its line 920. The export came with `8a5920047`, "Store slide text as a tree of characters", a commit of the Report builder's thread. The gate fails the same way on `47703a6f0` (`20261228T154051Z-p603442`). Part B changes no line of the file. The gate is a `ci` row (TH-HARNESS-REQ-070), so `make check` does not show it. | `make ci` fails on `main` until the function loses its `export` or gains a reader. Any part that runs the gate meets this finding first. | Dead code: one keyword, in the Report builder thread's file. Not fixed here; not planned. Settled: `cfe4d69c0` removed the export, and the gate passes on 2026-12-30 (§10.45). |
 | F-99 | **The name of a reference field in an authoring form is plain text beside compact labels.** | Seen on 2026-12-28 in the captures reviewed for G-56 (§10.27): `Review Owner` and `Blocked Tasks` in `coordination-status-review-authoring`, `Incoming Owner` in `ordinary-reference-authoring`. `WorkbookAuthoringReferenceControl.tsx` draws the name as a `span` inside a `FieldGroup` that an `aria-label` names. It is 14 px at weight 400 in the primary ink. The labels of the text fields and the selects of the same form take the compact role since G-56. Design §12.5 states the type of the label of a text field or a select and of the legend of a group of fields; this name is neither element, so no sentence covers it. By reading and by the two captures. | One form names its fields in two types, and the larger falls on the fields that hold references. | Structure: the name is the group's `legend`, which the layer types. Not planned. |
 | F-100 | **The names of a menu's groups are drawn three ways.** | Read on 2026-12-28 while the Sort menu's capture was reviewed for G-56 (§10.27). Design §6.2 gives the section heading role to "Inspector sections, dialog headings, grouped menus". `More views` draws its group names as legends with an inline style: the metadata role in uppercase in the subtle ink (`systemViewSwitcherGroupLabelStyle`). The Sort menu's `Applied sorts` and `Add sort` are legends with no style. They drew the menu's 14 px text; since G-56 made their field sets `FieldGroup`, they take the layer's legend type, the compact role in the muted ink. The Filters overlay, a dialog, heads `Applied filters` and `More applied query` with `strong`. The browser check of G-56 compares no legend inside a menu. By reading and by the capture `workbook-view-bar-ordered-maximum-sort`. | Two menus of the workbook name their groups differently, and neither as Design's table states. G-56 changed how the Sort menu's two names look without a rule that names them. | Design and structure: one rule in the layer for a group's name in a menu, once the maintainer says which type it is. Not planned. |
 | F-101 | **The bars row reads a command's colour while it changes.** | Found on 2026-12-28 in the functional suite run for G-72 (§10.28, `ws29c-suite-functional-1`). `workbook-bars.spec.ts`, in "The incident bar shows lifecycle and presence as metadata and Work, Recovery and Commands in one quiet tone", waits for `Commands` to be enabled and reads its computed colour at once. A command of the layer goes from the disabled ink to its rest ink over `{motion.duration-fast}`. The run read `rgb(193, 204, 217)`, four fifths of the way from the subtle ink `rgb(148, 163, 184)` to the muted ink `rgb(203, 213, 225)`. The row passes alone (`ws29c-bars-tone-1`). The test is WS-H's; part C changes no command's paint. | A functional row of the workbook fails some runs for a reason of its own. | Test defect, timing. Not planned: the read waits for the paint to settle, or compares with motion off. |
@@ -6979,13 +6982,13 @@ three come from the reads of §10.1.
 | F-110 | **A field of one line is 4 px higher than the compact commands beside it.** | Read on 2026-12-28 in the captures of §10.29. A compact command and a quiet command take 28 px from `{components.button-quiet.minBlockSize}`. The view bar's `Group` select and the Report builder ribbon's `Row height` select stand in rows of such commands and are 32 px. Each row centres its controls. The layer has one size of field and Design names none. | In those two rows a select is higher than the commands around it, as the ribbon's was before part C. | Design question. Not planned: a compact field would be a second size of the family, for the maintainer to want or not. |
 | F-111 | **The dead-code gate reports a second unused export on `main`.** | Found on 2026-12-28 on `main`'s tip, `8f0d08aa6`, when the gate ran on the replayed commit of part C (§10.31). `apps/web/src/networkFlow/graphDrawing/graphDrawingScale.ts` exports `graphDrawingFaintAbove`, which only that file reads; the export came with `c6d2a6e34`. With `textLimit` (F-98) the gate's summary lists two findings there (`20261228T221458Z-p3887602`). This plan changes neither file. | The gate, which `ci` runs, fails on `main` for a second reason. | The Network Flow graph drawing thread's, and its tracker owns it. By its message of 2026-12-28 the export is removed in its worktree with its WS-4, built and not committed. Not changed here. **Settled on `main` by `394d40aa2`**, that thread's WS-4, which landed at 00:00 UTC on 2026-12-29 by its notice: in `main`'s copy of the file the constant is no longer exported. The gate was not run again here; by the notice its one web finding on `main` is now `textLimit` (F-98). |
 | F-112 | **The cause of a workbook `500` is dropped.** | Read on 2026-12-28 while building G-60 (§10.32). `internalAPIError` in `internal/modules/workbook/routes_common.go` (line 77) discards its error (`_ = err`) and returns the fixed envelope of REQ-01-229. The envelope is right; nothing in that function records which read failed. Whether the shared boundary logs the cause elsewhere was not traced. | A missing preference object now answers `500` on five routes, and an operator may have no record of which object or why. | Outside G-60's slice. Recorded, not planned. |
-| F-113 | **Most test incidents made by SQL have no incident-wide preference object.** | Counted on 2026-12-28 (§10.32). 50 Go files under `internal` and `cmd` insert an incident by SQL (`INTO incidents (`), 47 of them tests, and such an incident has no `incident_workbook_preferences` row unless the test adds one. The composed `storesupport.SeedIncidentMembershipSQL` writes it since G-61; the other sites do not. No file both inserts an incident by SQL and names a preference or startup route. | A test that later opens the workbook on such an incident gets `500` since G-60, and the cause is the fixture. REQ-01-151 says every incident has the object. | The incident analogue of F-37. Recorded, not planned. The rule of G-61 covers memberships only. |
+| F-113 | **Most test incidents made by SQL have no incident-wide preference object.** | Counted on 2026-12-28 (§10.32). 50 Go files under `internal` and `cmd` insert an incident by SQL (`INTO incidents (`), 47 of them tests, and such an incident has no `incident_workbook_preferences` row unless the test adds one. The composed `storesupport.SeedIncidentMembershipSQL` writes it since G-61; the other sites do not. No file both inserts an incident by SQL and names a preference or startup route. | A test that later opens the workbook on such an incident gets `500` since G-60, and the cause is the fixture. REQ-01-151 says every incident has the object. | The incident analogue of F-37. Recorded, not planned. The rule of G-61 covers memberships only. Counted again on 2026-12-30: 28 files, 25 of them tests, since `5085944d8` moved test seeding into the owners' packages. |
 | F-114 | **The package migrates the restore-verification database only when it creates it.** After an upgrade that adds a migration, a deployment that has verified before keeps a verification database at the earlier schema, and `restore-verify due` restores into it. | `deploy/mvp/scripts/package-verification.sh` lines 9 to 17: `createdb`, the provision script and `restore-verify-migrate up` all sit inside the branch taken when the database count is 0. Read from the script on 2026-12-28 while rechecking unit OS-27; no upgrade was run. | After a migration that changes a captured table, verification restores rows into the older table shape and fails or, for a data-only migration, passes on a target without that migration's rows. No check names the cause. | A defect of the deployment package, outside WS-30. Recorded, not planned. It becomes part of G-62's build if unit OS-27 is adopted, since part d of that unit refuses such a target by name. **Built with G-62 on 2026-12-28 (§10.33):** the script migrates the verification database on every verification. Run in a package on 2026-12-29: the release smokes pass (§10.34). |
 | F-115 | **History names no person.** | Read on 2026-12-29 (§10.36). `WorkbookRecordHistoryPresentation.tsx` line 420 passes no actor label, so `workbookHistoryPresentationModel.ts` shows every actor as `Identifier` and the identifier. A change of an owner field shows identifiers before and after, because Core REQ-01-052A closes a History value to retained public facts. | An analyst cannot read from History who made a change or whom a task was given to. | A change of the closed History representation, so it starts in Core. Recorded, not planned. |
 | F-116 | **The filter form takes an identifier for a member field.** | Read on 2026-12-29. The view schemas give the member fields `eq` and `prefix`, and the form draws a text operand. | With OS-24 the cell shows a name, and the filter still needs an identifier the page no longer shows. | Follows from OS-24. A choice of members by name in the form needs no change to the stored filter. Recorded, not planned. |
 | F-117 | **The conflict comparison shows identifiers for references.** | Read on 2026-12-29. `LineComparison` in `WorkbookSameFieldConflictResolver.tsx` prints the raw base, saved and unsaved values; a conflict fact holds the `value` only (REQ-01-615a). | An analyst who resolves a conflict on an owner or a linked record compares identifiers. | It holds for record references today and for member references after OS-24. Recorded, not planned. |
 | F-118 | **The other surfaces' cell editor has a second Enter handler that no key reaches.** | Read on 2026-12-29 while G-44 was built (§10.37). `commitOnEnter` in `WorkbookGridEditorControl.tsx` commits on Enter as the event bubbles. The grid adapter handles Enter in the capture phase around every editor and stops the event, so it never arrives there. The adapter's test version handles Enter only for spreadsheet grids, so in unit tests of the other surfaces this handler does the work. Not run: no probe counted its calls. | A reader keeps two owners of one key in step, and the unit tests of those surfaces commit through a path that analysts do not use. | The test adapter handles Enter as the production one does, and the Enter half of the handler goes. Its Escape half is read first: an open native list hands Escape on. Recorded, not planned. |
-| F-119 | **A Party unit test races its candidates' read.** | "Party socket invalidation retains loaded candidates as stale until an authorized reload" in `partyLinkControls.test.tsx` failed in two of two direct runs of all 160 workbook and adapter files on 2026-12-29, and passed in nine of nine runs of its file alone or with fewer files. It waits until the group of controls is enabled and then reads a candidate that has not arrived. It uses none of G-44's product files, but it loads the shared unit setup that G-44 extends; it was not run in that full selection without G-44. | A failure of `make check` under load that a rerun hides. | The test waits for the candidate it clicks. Recorded, not planned. |
+| F-119 | **A Party unit test races its candidates' read.** | "Party socket invalidation retains loaded candidates as stale until an authorized reload" in `partyLinkControls.test.tsx` failed in two of two direct runs of all 160 workbook and adapter files on 2026-12-29, and passed in nine of nine runs of its file alone or with fewer files. It waits until the group of controls is enabled and then reads a candidate that has not arrived. It uses none of G-44's product files, but it loads the shared unit setup that G-44 extends; it was not run in that full selection without G-44. | A failure of `make check` under load that a rerun hides. | The test waits for the candidate it clicks. Recorded, not planned. Settled on 2026-12-30 by `8a767cbd1`: the wait asked a property the shared field group never sets. |
 | F-120 | **A Report builder unit test allows a digest one timer turn.** | "inserts a record as a text block with a sources entry per copied field, and lists the drawing insertions as unavailable" in `OpenDeck.test.tsx` failed once on 2026-12-29 in a direct run of every workbook, Network Flow and Report builder unit file, beside other sessions' runs: the added block was not there yet. Its file passed alone, 46 of 46. The insertion waits for the browser's asynchronous SHA-256 of each copied field, and the test waits for one `setTimeout` of 0 ms. The cause is by reading; the order was not forced. It failed a second time on 2026-12-30, in the first run of G-49's affected rows on `c8f310699` (`g49-affected-3`), with the same missing block, and passed in the next (`g49-affected-4`). | A unit row that can fail under load for a reason that is not the product's. | Wait for the block instead of a timer. It uses none of G-48's files. Recorded, not planned. |
 | F-121 | **A visual capture reads its seeded cells one browser call at a time, within a fixed 10 seconds.** | `verifyTimelineCaptureData` in `apps/web/e2e/support/visual/timelineVisualFixture.ts` polls all rows and ten fields of the investigation fixture, each cell by its own `allTextContents` call. On 2026-12-29 the pass `g48-visual-3` failed there on the default workbook shell capture: by the trace 468 calls had run in the 10 seconds and the first reading had not ended. The run shared the host with other sessions and with a slice of this one, and took twice its usual time. The same capture passed in the five other visual runs of the day. It failed a second time that evening, in `g57-visual-1` on the narrow workbook shell capture, with nothing of this session beside it; other sessions' runs kept the host's load near 27. It failed a third time on 2026-12-30, in `g64-visual-pass-1` on the same capture, at a load near 24. | An ordinary visual pass can fail on a loaded host with no difference in the product. | Read all cells in one call. Test support, outside G-48. Recorded, not planned. |
 | F-122 | **A compact cell cuts the focus ring of a chip above and below.** | Seen on 2026-12-29 in the pictures of §10.39. The ring of a chip in a compact row is 28.4 px high (20.4 px of chip, twice 2 px of offset and 2 px of ring), and the cell shows 23 px, because the grid's content box hides what overflows it. The ring's two sides show. At the default and comfortable densities it shows whole. By reading, it holds for every chip in a compact cell, the relationship and tag chips included; only the conflict mark was drawn. The former conflict mark was cut the same way: 18 px and 8 px of ring. | Keyboard focus on a chip is marked by two short arcs at the densest setting. Design §12.5 asks a visible focus indicator for correction controls, and §3.9 has the active cell and the grid's editor draw theirs inside the cell's box. | A Design question first: whether a control in a grid cell draws its ring inside its box, as the editor does. Recorded, not planned. |
@@ -8870,6 +8873,8 @@ OS-18).
 | 2026-12-30 | "Yes, land and start", given to the question whether to commit G-65, replay it onto `main`'s new tip, recheck it there, fast-forward `main` without pushing and then start G-64. | G-65 is one commit, replayed onto `ebf8431dc`, which shares only the generated render index with it, and rechecked there (§10.43). `main` is fast-forwarded to it. Nothing is pushed. |
 | 2026-12-30 | The last part of the same request. | G-64 is built (§10.44) in the session worktree, on `633a5fcca`. `make browser-e2e-visual-update REPLACE=<file>` replaces the goldens the file names although they pass. 44 were reviewed and named, and 43 replaced; the other was drawn equal to its golden. F-129 and F-130 are new. It is committed by the row below. |
 | 2026-12-30 | "Yes, land and start", given to the question whether to commit G-64, replay it onto `main`'s new tip, recheck it there, fast-forward `main` without pushing and then start WS-33. | G-64 is one commit, replayed onto `87d526943`, and `main` is fast-forwarded to it; it is not pushed. `main`'s version of 17 goldens is kept. The recheck is in §10.44. F-130 proved to fail its row. |
+| 2026-12-30 | The last part of the same request. | WS-33 is done (§10.45) on `9695fe3e6`. Every `ci` row the iteration reaches passed, 2,814, and `make check` passes. No gap and no workstream of the iteration is left. Only this tracker changed. |
+| 2026-12-30 | "Yes, record and fix", given to the question whether to commit the closing record on `ws29-part-a`, fast-forward local `main` to it without pushing, and then fix the test behind F-130. | The record of WS-33 is one commit on `4e9135794`, and `main` is fast-forwarded to it; it is not pushed. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -16166,9 +16171,9 @@ workstream's state, this section is the later one.
 | WS-30 Server and data | Done (§10.32 to §10.34). | Nothing built. Its unverified points are below. |
 | WS-31 Wording | Done (§10.41 and §10.42). | Nothing. |
 | WS-32 Goldens and the review tool | Done (§10.43 and §10.44). | Nothing. |
-| WS-33 Validation and handoff | Not started. | All of it. |
+| WS-33 Validation and handoff | Done (§10.45). | Nothing. |
 
-No gap is left to build. WS-33 is what remains.
+No gap is left to build and no workstream is left to run.
 
 #### What is left, in the order it can start
 
@@ -16216,7 +16221,7 @@ region were 31 on 2026-12-26, 49 on 2026-12-28 (§10.29) and 45 on
 2026-12-30. None is left: 26 are replaced by G-64, 17 by it and by
 `5fba209c4` alike, and two vary from run to run.
 
-**8. WS-33, validation and handoff.** The recipe of §9.32: the scans and
+**8. WS-33, validation and handoff.** Done on 2026-12-30 (§10.45). The recipe of §9.32: the scans and
 both guards, `make test-slice SUITE=beyond-check`, the reached rows that
 only `make ci` holds, its operation rows by owner, one `make check`, the
 strict golden comparison, the source guides of every changed directory,
@@ -16273,9 +16278,7 @@ that were fixed or settled, are not listed.
 | F-93 | The compact type role is applied in part. | Structure, visible. |
 | F-94 | The scalar key model's navigation half is reached by no key. | Removal; read before G-44. |
 | F-95 | A flag of the Timeline's saves is false at every producer. | Removal, if proved. |
-| F-96 | Focus in the status strip scrolls the work area by a pixel. | Structure. Repaired on 2026-12-30. |
 | F-97 | Seven overlays of the view bar are 16.4 px wider than their token. | Structure. |
-| F-98 | The dead-code gate failed on `main` for another thread's export. | Another thread's; its commit `cfe4d69c0` removes the export, and the gate was not rerun. |
 | F-99 | A reference field's name in an authoring form is plain text beside compact labels. | Structure. |
 | F-100 | The names of a menu's groups are drawn three ways. | Design, then structure. |
 | F-101 | The bars row reads a command's colour while it changes. | Test defect, timing. |
@@ -16291,7 +16294,6 @@ that were fixed or settled, are not listed.
 | F-116 | The filter form takes an identifier for a member field. | Follows from OS-24. |
 | F-117 | The conflict comparison shows identifiers for references. | Structure, visible. |
 | F-118 | The other surfaces' cell editor has a second Enter handler that no key reaches. | Removal, with the test adapter. |
-| F-119 | A Party unit test races its candidates' read. | Test. |
 | F-120 | A Report builder unit test allows a digest one timer turn. It has failed two runs. | Test. |
 | F-121 | A visual capture reads its seeded cells one browser call at a time, in a fixed 10 s. It has failed three runs. | Test support. |
 | F-122 | A compact cell cuts the focus ring of a chip above and below. | Design question. |
@@ -18000,3 +18002,200 @@ goldens for the status strip, 17 of them among the 43 here.
   above comes from a temporary probe, as each time before.
 - F-129 and F-130, new.
 - `make check` was not run; WS-33 runs it.
+
+### 10.45 WS-33: validation and handoff of the second iteration, 2026-12-30
+
+On the last part of "Yes, land and start". The row of §10.5 asks for the
+recipe of §9.32. Everything ran in the session worktree on `9695fe3e6`,
+which local `main` also held. No product file changed in this workstream,
+and this tracker is the only file it changed.
+
+#### What the iteration holds
+
+28 commits, from `e36ebde4d` to `9695fe3e6`, among the commits of other
+threads. Together they touch 1,097 paths, of which 1,094 still exist.
+
+| Area | Paths |
+| --- | --- |
+| Workbook (`apps/web/src/workbook`) | 349 |
+| Visual goldens | 255 |
+| Browser tests and their support (`apps/web/e2e`) | 144 |
+| Server (`internal`), with one query file under `db` | 114 |
+| Application shell (`apps/web/src/app`) | 43 |
+| Report builder | 32 |
+| Contracts | 23 |
+| Network Analysis | 22 |
+| Tools, without the harness and the catalog | 22 |
+| Shared parts (`apps/web/src/shared`) | 17 |
+| Test catalog (`tools/test_families`) | 16 |
+| Other parts of the web client, Imports among them | 20 |
+| Packages: grid adapter 10, `ui-contracts` 5, others 7 | 22 |
+| Documents | 11 |
+| Harness tools (`tools/harness`) | 5 |
+| `biome.json` and one file under `deploy` | 2 |
+
+| Gap | State | Commit | Record |
+| --- | --- | --- | --- |
+| G-37 to G-40 | Done | `c113eaef6` | §10.13 |
+| G-41, G-42 | Done | `c0eec4e16` | §10.14 to §10.16 |
+| G-43, G-45 | Done | `b0b11c835` | §10.17 |
+| G-44 | Done | `43e8ca6f9` | §10.37 |
+| G-46, G-47, G-68 | Done | `9f7c428b5` | §10.18 |
+| G-48 | Done | `b61ad84ec` | §10.38 |
+| G-49 | Done | `bb40135e4` | §10.40 |
+| G-50 to G-52, G-69 to G-71 | Done | `d799e59d6` | §10.19 |
+| G-53 to G-55 | Done | `0f365248c` | §10.20 to §10.22 |
+| G-56, G-57 | Done | `357f795a2`, `9ad73a019` | §10.26, §10.27, §10.39 |
+| G-58 | Closed unbuilt under D-18 | None | §10.7, §10.12 |
+| G-59, G-67 | Done | `63934c67e` | §10.25 |
+| G-60 to G-62 | Done | `97e2e928b` | §10.32 to §10.34 |
+| G-63 | Done | `1dc561689` | §10.41, §10.42 |
+| G-64 | Done | `9695fe3e6` | §10.44 |
+| G-65 | Done | `633a5fcca` | §10.43 |
+| G-66 | Done, as criteria of the units | The units' commits | §10.11 |
+| G-72 | Done | `d8ecb0f3f` | §10.28 to §10.31 |
+
+#### Scans and guards
+
+The scripts of §9.32 did not outlive a restart of the host. One new script
+reads every production file of `apps/web/src` with the TypeScript parser.
+It ran on the iteration's starting tree, `dbc05f8d8`, and on this one, so
+the two columns are counted alike. Its figures are not those of §9.32.
+
+| Count | At `dbc05f8d8` | Now |
+| --- | --- | --- |
+| Production files | 979 | 1,036 |
+| Native `input`, `select`, `textarea`, `fieldset`, `summary` and `button` elements | 272 | 9, all in `apps/web/src/shared` |
+| `!important` in source | 2 | 0 |
+| `style` attributes | 1,798 | 1,792 |
+| Lint suppressions | 26 | 28 |
+| Legacy, deprecated or to-do markers | 1, a comment | The same one |
+| `as any`, `@ts-expect-error`, `console` calls | None | None |
+
+- **Suppressions.** Two of `noRestrictedElements` and one of
+  `noStaticElementInteractions` are gone. Five are new: four in the Report
+  builder and one in Network Analysis, both built by other threads.
+- **`style` attributes** fell in the shell and the workbook, by 31, and rose
+  in Network Analysis by 24, where the graph view is new.
+
+| Check | Result |
+| --- | --- |
+| `make frontend-fallow-static` | Pass |
+| `make lint CHECK=frontend-boundary`, which holds the selector rule and the rule on interface text | Pass |
+
+#### Static checks
+
+| Command | Result |
+| --- | --- |
+| `make format`, `make generate` | Pass; the tree is unchanged by both |
+| `make lint CHECK=types`, `frontend`, `scripts`, `shell`, `go`, `backend-boundary` | Pass |
+| `make source-check CHECK=schema`, `generated`, `catalog`, `migration-input` | Pass |
+| `make migration-drift` | Pass |
+| `make lint-markdown` | Pass, after this record |
+
+#### Rows
+
+| Run | Result |
+| --- | --- |
+| `make test-affected TARGET=check` and `TARGET=ci` over the 1,094 paths | `check` reaches 313 of 409 units and 2,000 rows. `ci` reaches 414 of 547 units and 2,814 rows. 814 rows are reached by `ci` alone |
+| `make test-slice AFFECTED=check CHANGES=<file>` (`ws33-affected-1`) | 2,000 rows passed: 330 units, 64 from the exact cache |
+| `make test-slice SUITE=beyond-check` (`ws33-beyond-1`), beside the run above | 823 rows passed: 147 units, 40 from the cache. They hold 786 of the 814 |
+| One `make test-slice OWNER=… ROWS=…` for each owner of the other 28 (`ws33-left-…`) | 28 rows passed: `harness.command_surface` 12, `harness.browser` 6, `harness.release` 5, `web.architecture` 2, `harness.evidence_accounting`, `harness.generated_artifacts` and `harness.test_catalog` 1 each. 19 of them are the operations that every `ci` run starts |
+| `make check` (`ws33-check-1`) | Pass: 409 units and 2,123 rows in 25.7 s. 301 units came from the exact cache and 108 ran |
+
+2,000, 786 and 28 make the 2,814: every row of `make ci` that the
+iteration reaches passed on this commit. The first two runs took an hour
+each, because other sessions' runs held the lanes for heavy database tests.
+A cache hit is a recorded pass of that unit on exactly these inputs.
+
+#### Goldens compared strictly
+
+`g64-probe-3` (§10.44) compared all 279 captures on `de1142cb7`, and no
+capture differs in a region. After it `main` gained one commit without a
+product file, and no golden changed.
+
+#### Source guides
+
+146 directories hold a changed path and 61 of them have a guide. By text
+search:
+
+- no guide has a dead relative link;
+- each of the 28 files the iteration added is named by the guide of its
+  directory, where there is one, and no file it deleted is still named;
+- none of the 18 exported names it removed is in a guide or in a document
+  outside `docs/handoffs`, `docs/archive` and Appendix J;
+- of the 506 strings that §10.41 replaced, one is still in a document:
+  `Refresh job status` in Design §16.5, a proposed companion (§10.42).
+
+No guide needed an edit.
+
+#### Open findings read again
+
+F-96, F-98 and F-119 are settled by other threads' commits and are off the
+list of §10.35. F-113 stands with 28 files where it had 50. F-107, F-112,
+F-118 and F-120 were looked up in source and stand. The others were not
+read again.
+
+#### Exit criteria of the workstream
+
+| Criterion | Met |
+| --- | --- |
+| Every gap is done or closed with a reason | Yes: 35 done, G-58 closed |
+| The record is written | Yes |
+
+#### Handoff record
+
+| Field | Record |
+| --- | --- |
+| Date and time | 2026-12-30 19:02 EST, read from `date` |
+| Branch and commit | `ws29-part-a` in `.claude/worktrees/ws29-part-a`, at `9695fe3e6`, equal to local `main` when the runs started. `main` stood there when they ended too. By the local record of the remote, `origin/main` is at `be6340f8c`, 7 commits behind, and holds every commit of this iteration but `9695fe3e6`. This record is a commit of its own on `4e9135794`, three commits of other threads later. Those three are not covered by the runs above |
+| Target module or seam | What a surface of the web client takes from shared parts (§10, Target). WS-30, server and data, and WS-32, goldens and the review tool, stand outside it by the answer A14 |
+| Current workflow | WS-33, which is the framework's WF-10 to WF-13. Complete with this record |
+| Completed workflows | WS-20 to WS-33 |
+| Changed files | The tables under "What the iteration holds". Each workstream's section names its own |
+| Commands run | The tables of this section. Those of earlier workstreams are in their sections |
+| Passing validation | Every command in the tables of this section |
+| Failing validation | None in the runs above. Known: the visual row of F-130 fails about half of its single runs. The visual suite is in no aggregate |
+| Decisions made | None in this workstream. The iteration's are in §10.4 and in the maintainer's answers in §10.10; its units are OS-11 to OS-37 (§10.11, Appendix J) |
+| Open questions | The list under "Open questions and residual debt" |
+| Blockers | None |
+| Next recommended workflow | F-130, a test repair that keeps the visual suite from failing by chance. After it, the findings of §10.35 are the input of the next plan |
+| Safe restart command | `git rev-parse --short main`; then `make lint CHECK=frontend-boundary`, `make frontend-fallow-static` and `make check` |
+
+- **Planning completeness.** The plan is complete. Every gap is built but
+  G-58, which is closed with its reason.
+- **Per-slice readiness.** Each workstream met its exit criteria, with the
+  limits its section states.
+- **Implementation authorization.** None is outstanding. No push, `make ci`
+  or `make release-check` is authorized.
+- **Generated files.** None needs regeneration.
+- **Against the start of this workstream.** Only this tracker differs.
+
+#### Open questions and residual debt
+
+- **For the maintainer to confirm:** the seven decisions taken in the build
+  of G-62 (§10.33), and whether `deploy/mvp/README.md` says that a restore
+  target must stand at the release's migration position.
+- **The findings of §10.35** are recorded and not planned. F-130 fails a
+  visual row by chance and is the one to take first.
+- **Each workstream's "Not covered" stands** (§10.13 to §10.44), and so
+  does the list "Not verified, carried forward" of §10.35, but for the 612
+  browser rows it names. The suites above ran those that the iteration
+  reaches.
+- **The two aggregates on this commit.** `make ci` and `make release-check`
+  did not run on `9695fe3e6`. The cross-owner thread records a passing
+  `make ci` on `8a767cbd1`, 547 units and 2,979 rows, and the Report builder
+  thread a passing `make release-check` on `8bfda7936`. Both commits hold
+  every commit of this iteration but the last, G-64. I read their records
+  and did not open their artifacts.
+- **No seeded review since WS-20,** but for the one of §10.43. What the
+  iteration changed on screen was seen in captures and in browser rows.
+- **Forced colours and right-to-left were not checked.**
+
+#### Not covered
+
+- **Scope by path.** The 1,097 paths were not read one by one here. Each
+  workstream reviewed its own diff.
+- **Guides** were checked by text search, not reread whole. 84 of the 146
+  directories have none.
+- **The strict comparison** reads one image of each capture, from one run.
