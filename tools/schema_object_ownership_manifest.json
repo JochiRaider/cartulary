@@ -19753,6 +19753,25 @@
       "approval": null
     },
     {
+      "object_id": "constraint.public.report-compositions.report-compositions-document-digest-ck",
+      "object_kind": "constraint",
+      "qualified_name": "public.report_compositions.report_compositions_document_digest_ck",
+      "management_class": "cartulary_authored",
+      "source_owner": "reportcomposition",
+      "migration_version": 65,
+      "migration_file": "00065_report_composition_document_digest.sql",
+      "dependency_object_ids": [
+        "table.public.report-compositions"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
       "object_id": "constraint.public.report-compositions.report-compositions-document-sha256-ck",
       "object_kind": "constraint",
       "qualified_name": "public.report_compositions.report_compositions_document_sha256_ck",

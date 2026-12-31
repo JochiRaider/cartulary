@@ -3,10 +3,12 @@ package reportcomposition
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // createDeck stores a new deck with its title and document (Table 6-A1).
@@ -14,7 +16,7 @@ func (s *compositionStore) createDeck(ctx context.Context, incidentID uuid.UUID,
 	return s.mutate(ctx, incidentID, actorUserID, mutation{
 		routeKey: routeKeyCreate, clientTxnID: request.ClientTxnID, normalized: request.Normalized,
 		step: func(ctx context.Context, fresh freshMutation) (mutationResult, error) {
-			created, err := scanResource(fresh.tx.QueryRow(ctx, `
+			created, err := scanWritten(fresh.tx.QueryRow(ctx, `
 INSERT INTO report_compositions (
     incident_id, created_by_user_id, updated_by_user_id, title, draft_version,
     document_bytes, document_sha256, created_at, updated_at
@@ -49,7 +51,7 @@ func (s *compositionStore) saveDeck(ctx context.Context, incidentID uuid.UUID, c
 				document = *request.Document
 				documentBytes, documentSHA256 = document.canonical, &document.sha256
 			}
-			saved, err := scanResource(fresh.tx.QueryRow(ctx, `
+			saved, err := scanWritten(fresh.tx.QueryRow(ctx, `
 UPDATE report_compositions
    SET draft_version = draft_version + 1,
        title = COALESCE($3, title),
@@ -109,6 +111,21 @@ func (s *compositionStore) announced(ctx context.Context, fresh freshMutation, r
 		return mutationResult{}, err
 	}
 	return mutationResult{payload: view, status: status}, nil
+}
+
+// documentDigestConstraint is storage's own check that a deck's digest is the
+// digest of its stored bytes.
+const documentDigestConstraint = "report_compositions_document_digest_ck"
+
+// scanWritten scans the deck a create or a save wrote. Storage refuses a
+// write whose bytes and digest disagree, which is REQ-RC-042's mismatch.
+func scanWritten(row scanner) (resourceRecord, error) {
+	written, err := scanResource(row)
+	var refused *pgconn.PgError
+	if errors.As(err, &refused) && refused.Code == "23514" && refused.ConstraintName == documentDigestConstraint {
+		return resourceRecord{}, errDigestMismatch
+	}
+	return written, err
 }
 
 // verifyStoredDocument is REQ-RC-042's check inside the transaction that

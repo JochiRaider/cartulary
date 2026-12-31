@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
@@ -212,9 +213,10 @@ SELECT jsonb_build_object(
 
 // REQ-RC-042: a create or save acknowledges the document storage holds, not
 // the bytes it computed. A trigger stands in for any storage-layer
-// alteration of the persisted bytes or digest; either one fails the request
-// with composition_digest_mismatch and nothing is kept: no deck, no change,
-// no receipt and no event.
+// alteration of the persisted bytes, the digest or both; each one fails the
+// request with composition_digest_mismatch and nothing is kept: no deck, no
+// change, no receipt and no event. Storage refuses the first two itself, and
+// refuses them from any other writer too.
 func TestCompositionSaveVerifiesPersistedDocument_Integration(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-save-persisted")
 	ctx := context.Background()
@@ -259,6 +261,8 @@ SELECT jsonb_build_object(
 	for _, alteration := range []struct{ name, assignment string }{
 		{"persisted bytes", `NEW.document_bytes := NEW.document_bytes || '\x20'::bytea;`},
 		{"persisted digest", `NEW.document_sha256 := repeat('0', 64);`},
+		{"persisted bytes and digest", `NEW.document_bytes := NEW.document_bytes || '\x20'::bytea;
+    NEW.document_sha256 := encode(sha256(NEW.document_bytes), 'hex');`},
 	} {
 		if _, err := db.Exec(ctx, `
 CREATE FUNCTION alter_persisted_deck() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -300,6 +304,23 @@ DROP FUNCTION alter_persisted_deck();`); err != nil {
 	}
 	if string(stored) != `{"schema_id":"cartulary.report_composition.v3","slides":[]}` || digest != documentDigest(stored) {
 		t.Fatalf("stored %s with digest %s", stored, digest)
+	}
+	for _, change := range []struct{ name, statement string }{
+		{"bytes", `UPDATE report_compositions SET document_bytes = document_bytes || '\x20'::bytea WHERE composition_id = $1`},
+		{"digest", `UPDATE report_compositions SET document_sha256 = repeat('0', 64) WHERE composition_id = $1`},
+	} {
+		tx, err := db.BeginTx(ctx, pgx.TxOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = tx.Exec(ctx, change.statement, compositionID)
+		var refused *pgconn.PgError
+		if !errors.As(err, &refused) || refused.Code != "23514" || refused.ConstraintName != "report_compositions_document_digest_ck" {
+			t.Fatalf("changing the stored %s alone: error = %v, want report_compositions_document_digest_ck", change.name, err)
+		}
+		if err := tx.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
