@@ -8953,8 +8953,8 @@ the maintainer's word:
 - K-71 is closed: the drawing row reads the ground of every
   text of each diagram type, and the one shortfall of ordinary use, a
   Sankey's names, is repaired (section 12).
-- K-79: four faults of diagrams, all repaired. F-135 is repaired on its
-  branch and not on `main` yet (section 12).
+- K-79 is closed: four faults of diagrams, all repaired.
+  F-135 is repaired: commit `c0881686b`, on `main` since 2026-12-31.
   F-137 is repaired: commit `6eceeef7a`, on `main` since 2026-12-31.
   F-136 is repaired: commit `18442aa0e`, on `main` since 2026-12-31.
   F-138 is repaired: commit `11ca0b75a`, on `main` since 2026-12-31
@@ -9150,7 +9150,7 @@ Last used: F-139, D-109, K-79, Q-17, AL-15 for a unit and WS-20.
 | K-76. No real spreadsheet's copy was read for AL-9c (F-127). | A range from Excel, Google Sheets or LibreOffice arrives in a form the rule does not take, and pastes as lines of text, or its text gains spaces from the markup's source lines. | AL-9c was adopted without one. In WS-13, before its merge, someone copies a range out of each spreadsheet the analysts use, and the copies' markup and plain text become cases of the builder's test. Tried 2026-12-30: the maintainer pasted a spreadsheet range into the editor on a scratch page and reported that it worked. Which program it came from was not said and its markup was not kept, so no case was added, and a second program's copy may still differ. Reduced. |
 | K-77. Alt+F10 was not tried on a desktop. | A window manager or another program takes the key, and an analyst in a table has no key to the text tools but Escape or the way out through the first cell. | WS-13 tries it on the analysts' desktops with its real-input try, and the ribbon's tools stay in reach of the pointer. Tried 2026-12-30: the maintainer pressed it on their own desktop and reported that it worked. Closed for that desktop; no other was tried. |
 | K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Built 2026-12-30 on the branch `rb-authoring-k78-restored-content`: the fixture's deck has a second slide with a chart, a table and colored code, and the row checks each after the restore (section 12). Closed the same day: commit `7300d7950`, on `main` by fast-forward. |
-| K-79. Four faults of diagrams that were found beside K-71 (F-135 to F-138). | An analyst who types a navy comment shape saw no label. | The first (F-135), which needs text that only typing gives, was repaired on 2026-12-31 (D-109) on the branch `rb-authoring-k79-navy-labels`; not on `main` yet. Another, the cut name of a Gantt marker (F-137), was repaired on 2026-12-30 (D-106): commit `6eceeef7a`, on `main` since 2026-12-31. The third, `timeline TD` (F-136), was repaired on 2026-12-31 (D-107): commit `18442aa0e`, on `main` since that day. The last, the names of near Gantt markers (F-138), was repaired on 2026-12-31 (D-108): commit `11ca0b75a`, on `main` since that day. |
+| K-79. Four faults of diagrams that were found beside K-71 (F-135 to F-138). | An analyst who types a navy comment shape saw no label. | The first (F-135), which needs text that only typing gives, was repaired on 2026-12-31 (D-109): commit `c0881686b`, on `main` since that day. Another, the cut name of a Gantt marker (F-137), was repaired on 2026-12-30 (D-106): commit `6eceeef7a`, on `main` since 2026-12-31. The third, `timeline TD` (F-136), was repaired on 2026-12-31 (D-107): commit `18442aa0e`, on `main` since that day. The last, the names of near Gantt markers (F-138), was repaired on 2026-12-31 (D-108): commit `11ca0b75a`, on `main` since that day. |
 
 ## 11. Considered and not planned
 
@@ -12293,4 +12293,7 @@ lockfile holds 1.18.0.
   the number of blocks (`0794a4596`, another session's).
   New here: D-109.
   Committed the same day on that branch, the three files and this tracker
-  together, at the maintainer's word. Not on `main` yet.
+  together, at the maintainer's word: `c0881686b`. On `main` since the same
+  day, at the maintainer's word, by a fast-forward. No test ran again: the
+  three files are the tested ones. The commit after it corrects the
+  tracker's lines. K-79 is closed.
