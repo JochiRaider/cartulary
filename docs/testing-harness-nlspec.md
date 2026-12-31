@@ -2206,7 +2206,7 @@ generation never holds more memory than admission charged for it; a
 generation whose allocation names no resident claim, such as a persistent
 session's, takes 4 GiB, which the topology's `postgres` claim covers. The
 execution topology's PostgreSQL profiles carry the claims: `postgres_shared`
-(1,792 MB) for the shared generation, `postgres_browser_stack` (768 MB) for a
+(3,072 MB) for the shared generation, `postgres_browser_stack` (768 MB) for a
 browser stack's and `postgres_measurement` (4,352 MB) for a measurement
 fixture's. A unit generation's claim is sized from its rows' observed
 footprints under TH-HARNESS-REQ-865, with the `postgres` claim (4,352 MB) as
@@ -2219,7 +2219,8 @@ records nothing and never fails cleanup. A seed builder and a test that owns
 its cluster directly keep a disk volume, which Docker fills from the image when
 the container is created. Neither writes through copy-on-write image layers,
 and the medium does not enter the template digest: the seed is the same on
-both (amended 2026-11-27, G62; sizing amended 2026-11-27, G65). A host-wide seed lock
+both (amended 2026-11-27, G62; sizing amended 2026-11-27, G65; shared claim
+amended 2026-12-31, F-83). A host-wide seed lock
 serializes builds: holders of the shared lock pin the seeds they are about to
 use until their container exists, and only the exclusive holder builds, prunes
 or removes seed-builder containers, which that exclusion proves orphaned. A

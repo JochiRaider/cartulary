@@ -643,7 +643,7 @@
       "process": 8
     },
     "postgres_shared": {
-      "memory_mb": 1792,
+      "memory_mb": 3072,
       "port_lane": 1,
       "postgres_generation": 1,
       "process": 8

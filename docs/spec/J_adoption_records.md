@@ -7434,6 +7434,27 @@ own clock. Gap G-75 of the tracker carries that change, which the adoption does
 not start. One diagram of Appendix D, which is not normative, still names the
 first version of the result schema; it is outside the unit and stays.
 
+The maintainer's 2026-12-31 answer "3,072 MB (Recommended)", given to the
+question whether to adopt a new memory limit for the shared test database,
+adopts one changed figure in the Testing Harness NLSpec, which carries no
+document version. It follows the instruction "Raise the limit" of the same day
+and closes finding F-83 of the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md), §17.3.
+
+In TH-HARNESS-REQ-811 the resident claim that the execution topology's
+`postgres_shared` profile carries becomes 3,072 MB in place of 1,792 MB, and
+the amendment mark of that paragraph names the date and F-83. TH-HARNESS-REQ-865
+has the shared generation's footprints size its profile by review; this is such
+a review. The former figure was reviewed on 2026-11-27, when a run that executed
+every shared unit peaked near 1,260 MB. On 2026-12-30 two runs filled the
+1,536 MB that the former claim leaves for data. The new figure is half as much
+again as that data and the server's own memory together, rounded up to 256 MB,
+which is the margin that TH-HARNESS-REQ-865 gives a unit generation.
+
+No other figure, requirement, criterion, identifier, trailer or schema changes,
+and Appendix F stays as it is. The execution topology carries the new claim in
+the same change.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -7676,6 +7697,7 @@ records are in §J.1 or in the document the row names.
 | Cross-owner residual gaps CK-1, RV-4, RV-5 and IB-2, with Parties SP-1 | 2026-12-30 | Maintainer message "I approve all five decisions, subject to the following implementation constraints", with the constraints of each decision; the wording of the sentences is the drafter's | Core 01 REQ-01-497 (SP-1): comparison folds only `A` to `Z`; new paragraph, with the exact match of an Identity's `email` left to Core 02 REQ-02-270. Core 01 REQ-01-494 and REQ-01-495, one bullet each, and REQ-01-488, one new paragraph (CK-1): tags and aliases compare under full case folding; the server and the database derive one key; a changed key is audited for collisions first, and a collision fails the migration unchanged. Core 02 REQ-02-265, one new paragraph (RV-4): rollback of a Party, Task Request, Decision or Artifact restores a complete snapshot or refuses it. Core 01 REQ-01-108, one sentence replaced by two, and one row of the §3.3.6.2 reason table (RV-5): `entry_requires_change_set` only where the change set can be reversed. Core 01 REQ-01-666, one table row and one new paragraph (IB-2): identity order and affected-row counts belong to `entities.source_identity_admitted`. Core 04 AC-311 amended; AC-710, AC-711 and AC-712 new. Trailers of REQ-01-488, REQ-01-494, REQ-01-495, REQ-01-497, REQ-01-108 and REQ-02-265. Appendix F navigation. One appended migration for the stored keys and indexes of the comparison rules. The record is the 2026-12-30 paragraphs of §J.1 that name these units. | None |
 | Network Flow graph drawing GD-9, GD-10, GD-11 and GD-12 | 2026-12-31 | Maintainer instruction "Do step 18, then stop: WS-18: put Q-20 to Q-22 and the texts GD-9 to GD-12 to you, then apply what you adopt", and the answers "Adopt GD-9 (Recommended)", "Adopt GD-10 (Recommended)", "Adopt GD-11 (Recommended)" and "Adopt GD-12 (Recommended)", after the answers "Rows first (Recommended)", "Our own arrowhead (Recommended)" and "Yes, fix it here (Recommended)" to decisions Q-20, Q-21 and Q-22 of the tracker | Network Flow 11.6.0 (GD-9): the front matter and status paragraph; the second paragraph of NF-REQ-138, one sentence of NF-REQ-172 and two of NF-REQ-192, replaced; the Table 1-A class for an error answer brought to adopted text; NF-AC-132 (new); NF-REQ-181. The Core 00 §4.2 profile table and Extensions EXT-REQ-170 name 11.6.0; Extensions stays at 0.14.15. Design 0.30.0 front matter and version paragraph; §10.8, the new row `scope_limit_refusal` (GD-10); §13.1, one paragraph each on the words of a failure (GD-10), on four popovers (GD-11) and on the active table's tab (GD-12); §18.3, the new rows `D-AC-121`, `D-AC-122` and `D-AC-123`. A graph's six limits have one order and an answer that does not follow the order of reading. A request refused for a limit offers no retry. No route, status, error code, reason token, wire member, schema, state, limit value, token, component variant or fixture changes. The record is the 2026-12-31 paragraphs of §J.1 that name GD-9 to GD-12. | None |
 | Other surfaces OS-49 | 2026-12-31 | Maintainer answer "Adopt OS-49", given to the question "Adopt unit OS-49 into Core 01 and Core 04?" | Core 01 REQ-01-594, the `started_at` and `completed_at` rows of the result table reworded and one paragraph added after the table; Core 04 AC-428, one clause added after its clause on encrypted journal records. A recovery result whose outcome a terminal journal record holds states that record's two times, in a first answer, a failure and an exact retry alike; any other result states when its invocation began and when its outcome was decided. No requirement, criterion, identifier, trailer, schema version, error code, registry row or Appendix F row changes, and no code changes with the adoption. The record is the 2026-12-31 "Adopt OS-49" paragraphs of §J.1. | None |
+| Cross-owner residual gaps F-83 | 2026-12-31 | Maintainer instruction "Raise the limit" and answer "3,072 MB (Recommended)" to the question whether to adopt the new figure | Testing Harness NLSpec, which carries no document version: TH-HARNESS-REQ-811, the claim of the `postgres_shared` profile, 3,072 MB in place of 1,792 MB, and the date and F-83 in the amendment mark of that paragraph. No other figure, requirement, criterion, identifier, trailer or schema changes; the execution topology carries the claim in the same change. The record is the 2026-12-31 "3,072 MB" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 
