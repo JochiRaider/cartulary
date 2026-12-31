@@ -98,6 +98,13 @@ profile gives each node of the fullest column 40 px of height and each column
 it, and each link the color of the node it leaves. Mermaid's own height
 leaves the nodes of a column of sixteen or more no height at all.
 
+Mermaid paints a Sankey's half-transparent links over its names. The kit
+moves the names after the links, so each stands on its white halo.
+
+The drawing test reads the color behind every text of each diagram type from
+the drawn picture and holds 4.5:1. Give a new type, or a new way to color
+text, a sample there.
+
 The plan also refuses, as a layout failure and before Mermaid draws, a Sankey
 that Mermaid cannot lay out or color: a value that is no number, is below
 zero or lies beyond 1e-290 to 1e290, no value above zero, links that run in a

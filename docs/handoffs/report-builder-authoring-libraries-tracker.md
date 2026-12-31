@@ -2591,6 +2591,35 @@ gap.
   compares digests alone does not show that content is equal. No
   adopted sentence was searched for a rule on this, and nothing is
   changed.
+- **F-134. A Sankey's links are painted over its names.** Class: run,
+  2026-12-30. Mermaid appends the names, each with a halo of the slide's
+  paper, and then the links at half opacity. So no halo showed, and a
+  name took the color of what crossed it. Under one link a name had a
+  contrast of 4.7 to 5.1:1, and where two links cross 2.1 to 2.4:1 by
+  calculation, 2.2:1 in the pixels of a drawing of thirteen nodes. That
+  is under the 4.5:1 of Design §13.2 (AL-6b). D-18 and a comment of the
+  kit's test said that a name stands on its halo; it did not until the
+  repair of D-105.
+- **F-135. A navy box is white on white in Mermaid's comment shapes.**
+  Class: run, 2026-12-30. The palette's navy class gives white text for a
+  navy fill. The shapes `brace`, `brace-r` and `braces` draw no fill, so
+  the label cannot be seen. Half of the label of a `cloud` stands
+  outside its shape, in any color, and in navy that half cannot be seen.
+  The `>_` that Mermaid draws in a `console` is grey on navy, 1.99:1. The
+  builder offers none of these shapes and writes no `shape:` member, so
+  an analyst has to type the shape and the class. Nothing is changed.
+- **F-136. A timeline from top to bottom is not drawn.** Class: run,
+  2026-12-30. For `timeline TD` the pinned Mermaid names its arrowhead
+  `undefined-arrowhead` and its lines ask for `arrowhead`. The kit's
+  conversion refuses a line whose arrowhead is not in the drawing
+  (`unsupported_svg_marker`), so the block says that the diagram is not
+  drawn. REQ-RC-110 allows everything the pinned Mermaid draws within its
+  types, but for Table 9-A. Nothing is changed.
+- **F-137. The name of a Gantt marker is cut off.** Class: run,
+  2026-12-30. Mermaid writes the name of a `vert` task under the axis and
+  leaves no room for it in the drawing's view box. On a slide whose block
+  fits its content the drawing ended 10 px above the bottom of the 17 px
+  name, with three tasks and with twelve. Nothing is changed.
 
 ## 5. Gap register
 
@@ -5158,6 +5187,12 @@ changes it.
   of a column heading, 2026-12-30. The slide draws a heading element. One
   element for both kinds lets `Header row` change without replacing the
   cells of the row, and assistive technology gets the same role from both.
+- **D-105.** The kit moves a Sankey's names after its links, 2026-12-30,
+  before the drawing is converted. Each name then stands on its halo
+  whatever crosses there, 17.7:1, and the links keep their colors and
+  their opacity (F-134). The alternatives were weaker: paler links would
+  lower the contrast of the links themselves, and a name moved out of the
+  links has no free place in a middle column.
 
 ## 7. Specification units
 
@@ -8839,8 +8874,11 @@ the maintainer's word:
   for the block.
 - K-68: a task surface target names the package tool's inputs without
   the contract deck. Not examined; adding the file is a catalog edit.
-- K-71: the texts of the diagram types are not checked against the
-  fills under them for the contrast sentence of AL-6b.
+- K-71 is closed on its branch: the drawing row reads the ground of every
+  text of each diagram type, and the one shortfall of ordinary use, a
+  Sankey's names, is repaired (section 12).
+- K-79: three things that K-71's measurement found and did not repair:
+  F-135, F-136 and F-137.
 - K-78 is closed: commit `7300d7950`, on `main` since 2026-12-30
   (section 12).
 - K-72 went with WS-10. K-57 stays open after the release check, which
@@ -8907,7 +8945,7 @@ told of the move.
 
 #### Numbers
 
-Last used: F-133, D-104, K-78, Q-17, AL-15 for a unit and WS-20.
+Last used: F-137, D-105, K-79, Q-17, AL-15 for a unit and WS-20.
 `RC-FIX-135` is the last scenario number, taken by AL-9.
 
 ## 9. Execution rules
@@ -9024,7 +9062,7 @@ Last used: F-133, D-104, K-78, Q-17, AL-15 for a unit and WS-20.
 | K-68. A task surface target names the package tool's inputs without the contract deck (F-102). | `credential-capacity-assessment` in `tools/task_surface_owner.json` lists the tool, the render probe and the Reporting vector as backing scripts. What the missing deck costs was not examined. | Open: not examined. Adding the file is a catalog edit. |
 | K-69. A report builder unit test waits one timer tick for a digest (F-104). | The Incident panel's insertion case in `deck/OpenDeck.test.tsx`: when the digest ends after the timer, the row fails with one block where two are expected. It failed once in 150 rows on 2026-12-28, beside two other sessions' runs, and passes alone. A failure of this row in `make check` or `make ci` may be this and not the change under test. | Open: the case should wait for the block and not for a tick, at lines 1578 and 1648. Not changed: a test edit was not among the steps, and the race is read, not forced. |
 | K-70. A hostile line of code holds the builder or an export (F-107). | Under the library's shell grammar one line of 5,000 `<` takes 23.6 s to color, and the 4 MiB document bound leaves room for about 800 such lines in one deck. It can arise only once WS-9 is built, and only with a tokenizer whose work is not bounded by the text's length. | AL-6a's last sentence forbids it. Q-15 decided on 2026-12-29 how that is met: the slide kit's own readers (D-81). A reader can still be written badly, as the prototype's first form of one pattern was (F-109), so WS-9 proves each with the cases of `RC-FIX-130`. Closed 2026-12-29 for the seven languages: the proportion tests hold at the text bound for one character and for one pair repeated, in every language (D-85), and a planted reader that searches the whole text at each token fails them. A language added later needs the same tests. |
-| K-71. A text the slide kit draws on a fill fails the contrast sentence of AL-6b. | A finding against a diagram's text, after the fact. Design §13.2 now measures a slide text color against the fill under the text. Checked before adoption: the theme's four inks on the code background, white on the four badge fills, and the pairs the kit's two test files hold. Not checked: every text of every diagram type against the fill under it (F-108). | WS-9 measured the six inks and the plain text color on the code background (D-83), and its drawing row keeps each at 4.5:1 or more. The diagram texts need a list of their own, which no workstream holds yet. Open. |
+| K-71. A text the slide kit draws on a fill fails the contrast sentence of AL-6b. | A finding against a diagram's text, after the fact. Design §13.2 now measures a slide text color against the fill under the text. Checked before adoption: the theme's four inks on the code background, white on the four badge fills, and the pairs the kit's two test files hold. Not checked: every text of every diagram type against the fill under it (F-108). | WS-9 measured the six inks and the plain text color on the code background (D-83), and its drawing row keeps each at 4.5:1 or more. The diagram texts need a list of their own, which no workstream held. Measured 2026-12-30: 62 drawings of the ten types, every text against the pixels behind it. A Sankey's names fell short where links cross (F-134) and are repaired (D-105), and so did navy on four shapes that only typed text can name (F-135). The closest pass is the white percentage on the sixth series color, 4.505:1. The kit's drawing row now reads the same from the picture for every type. Closed on the branch `rb-authoring-k71-sankey-names`; not on `main` yet. |
 | K-72. Typing beside a long code block slows, and no row shows it. | A later change to the drawing or to the reader slows typing in a long block, and no run says so. AC-693's row types into a short block, and its helper cannot time a text box taller than the slide. The figures of F-111 come from a probe that was removed. | The proportion tests bound the reader and the drawing (D-85). A measurement for a long block needs a helper that times a text box of any height. It belongs with WS-10, which changes how text is edited. Since WS-10 a probe on the real builder gives at most 29.8 ms for the longest texts a block can hold, against 100 ms (F-121). There is still no row for it. Open, and small. |
 | K-73. AL-7b's sentence on 1 CSS px is adopted before an editor has been drawn. | A Design requirement that WS-10 cannot meet for one form, and a second unit to change it. | Closed 2026-12-29: a prototype in scratch space drew the cases, and the sentence was redrafted for the one kind that fails (F-116, D-90). |
 | K-74. The typed forms end for everyone when WS-10 is built. | An analyst who types `- ` or `**` gets those characters. The builder's tests that type a form, and the analyst guide's section on typed forms, describe a product that is gone. | WS-10 changes the tests and the guide in its own commit, and the guide says how each form is made. From the adoption of AL-7a until WS-10, `main`'s product keeps the text field and is behind Composition by that unit. WS-10 is built with both. Closed 2026-12-29, when WS-10 merged (section 12). |
@@ -9032,6 +9070,7 @@ Last used: F-133, D-104, K-78, Q-17, AL-15 for a unit and WS-20.
 | K-76. No real spreadsheet's copy was read for AL-9c (F-127). | A range from Excel, Google Sheets or LibreOffice arrives in a form the rule does not take, and pastes as lines of text, or its text gains spaces from the markup's source lines. | AL-9c was adopted without one. In WS-13, before its merge, someone copies a range out of each spreadsheet the analysts use, and the copies' markup and plain text become cases of the builder's test. Tried 2026-12-30: the maintainer pasted a spreadsheet range into the editor on a scratch page and reported that it worked. Which program it came from was not said and its markup was not kept, so no case was added, and a second program's copy may still differ. Reduced. |
 | K-77. Alt+F10 was not tried on a desktop. | A window manager or another program takes the key, and an analyst in a table has no key to the text tools but Escape or the way out through the first cell. | WS-13 tries it on the analysts' desktops with its real-input try, and the ribbon's tools stay in reach of the pointer. Tried 2026-12-30: the maintainer pressed it on their own desktop and reported that it worked. Closed for that desktop; no other was tried. |
 | K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Built 2026-12-30 on the branch `rb-authoring-k78-restored-content`: the fixture's deck has a second slide with a chart, a table and colored code, and the row checks each after the restore (section 12). Closed the same day: commit `7300d7950`, on `main` by fast-forward. |
+| K-79. Three faults of diagrams that K-71's measurement found stay in the product (F-135, F-136, F-137). | An analyst who types a navy comment shape sees no label; one who types `timeline TD` gets no drawing, although Composition allows it; and the name of a Gantt marker is cut off at the bottom of the drawing. | Open. None was in the step that found it. The last is the likeliest to be met, since the analyst has only to type a marker. Two come from the pinned Mermaid, so a repair is a change of the kit's drawing step or a hunk of the Mermaid patch. |
 
 ## 11. Considered and not planned
 
@@ -11942,4 +11981,49 @@ lockfile holds 1.18.0.
   equal the commit's.
   These lines, and the two others on K-78 that said it was not on
   `main`, were corrected the same day in a commit of this file alone.
+  Checked with `make lint-markdown`.
+- **2026-12-30, diagram text is measured against what is behind it, and a
+  Sankey's names are repaired (K-71).** At the maintainer's word ("Measure
+  it", then "Repair it"). Branch `rb-authoring-k71-sankey-names`, cut at
+  `a1ef8c6ae` in the worktree. The measurement ran in scratch and changed
+  no file: 62 drawings of the ten types, among them each box shape of the
+  pinned Mermaid without a color and in the five deck colors, every Gantt
+  status, each kind of participant, and both state headers. For each
+  text it compared the pixels of the letters with the pixels behind them.
+  A thin line that crosses a letter was not counted, since the rule is on
+  fills. Results: F-134 to F-137.
+  Three files changed:
+  - `packages/slide-kit/src/diagram.ts`: a Sankey's names go after its
+    links before the conversion (D-105).
+  - `packages/slide-kit/src/drawing.test.ts`: in the registered case that
+    draws each allowed type, a check reads the ground of every text from
+    pictures of the drawings. It holds each type's sample, a box of each
+    shape the builder offers and an icon box of each deck color, and a
+    Sankey whose links cross where names stand. No title and no catalog
+    entry changed. The case takes 5 s where it took 2.
+  - `packages/slide-kit/README.md`: both, in a few lines.
+  Planted faults, each caught by the new check and by nothing before it in
+  the case: the repair taken out; a Sankey without halos; navy boxes with
+  dark text; a grey fill under dark text; and dark numbers on a sequence's
+  grey circles.
+  No reference image shows a Sankey, so none changed.
+  Runs on the finished files, all passed:
+  - `make test-slice AFFECTED=check` over the three files: 228 rows and
+    the operations they need (run `k71-affected2`). The run before it
+    failed in the type check alone: the test called `toSpliced`, which
+    the compiler's target does not hold (run `k71-affected1`).
+  - The two browser rows that draw a Sankey: the frame that draws each
+    type, and the chart pages, whose PDF pages are compared with their
+    slides (run `k71-browser1`). They ran before that one line of the
+    test file changed; the product file is the same.
+  - `make lint` for `types`, `frontend` and `frontend-boundary`.
+  - The kit's drawing test alone, 17 of 17, with the repair; and again
+    red without it.
+  Not run: the other rows that `make test-affected TARGET=ci` lists for
+  the three files outside `make check`; `make check` and `make ci`.
+  New here: F-134 to F-137, D-105 and K-79.
+  Committed the same day, at the maintainer's word ("K-71: commit the
+  Sankey repair, its check and the record on its branch in the
+  worktree"), in the commit that holds this entry: the three files and
+  this tracker. Not on `main` yet.
   Checked with `make lint-markdown`.
