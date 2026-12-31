@@ -12649,3 +12649,14 @@ lockfile holds 1.18.0.
   the merged tree with the cache off, all passed: the 17 server rows of
   this owner and `module.database_migrations` whole; and `make
   source-check` for `schema` and `generated`.
+- **2026-12-31, `make check` as a whole passed on `main`.** At the
+  maintainer's word ("Run make check", then "Record it"). Run once in the
+  worktree at `79cee451b`, `main`'s newest commit then: 2,138 rows, all
+  passed, in 512 seconds (run `ws21-check1`). Of its 409 units 292 ran
+  and 117 were answered from the cache. Another session ran one stress
+  run on the host. It covers the four repairs of K-79, the repair of
+  K-71 and WS-21, for which the entries above say that this plan had not
+  run it.
+  Not run: `make ci`, which holds most of the builder's browser rows.
+  Committed the same day, this tracker alone, and on `main` by a
+  fast-forward, at the maintainer's word.
