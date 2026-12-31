@@ -278,6 +278,7 @@
           "ReferencePackAdminPanel exposes exact verified source digests and dependencies in version details",
           "ReferencePackAdminPanel identifies active Base safety fallback without labelling its content unhealthy",
           "ReferencePackAdminPanel keeps uncertain refresh recovery beside the exact captured request",
+          "ReferencePackAdminPanel leaves focus where a press on a blank place puts it while the pressed command is unavailable",
           "ReferencePackAdminPanel offers observation recovery after a failed job read",
           "ReferencePackAdminPanel rejects malformed successful Reference Pack responses",
           "ReferencePackAdminPanel retains a selected upload across panel remount without native validation blocking import",

@@ -15,7 +15,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { type ReactNode, useId } from "react";
 import { FieldGroup, FieldLabel, Select } from "../../shared/controls/controls";
-import { MenuButton, type MenuItem } from "../MenuButton";
+import { MenuButton, type MenuEntry } from "../../shared/controls/MenuButton";
 import type { BlockPlace } from "../model/deckEdits";
 import {
   type BlockMove,
@@ -149,7 +149,7 @@ export function CanvasTools({
     reportBuilderRowTestId(slide.slide_id, rowNumber, action);
   const columnId = (action: ColumnAction) =>
     reportBuilderColumnTestId(slide.slide_id, rowNumber, columnNumber, action);
-  const blockItems: MenuItem[] =
+  const blockItems: MenuEntry[] =
     block && selected
       ? [
           ...(Object.keys(blockMoveLabels) as BlockMove[]).map((move) => ({
@@ -167,7 +167,7 @@ export function CanvasTools({
           },
         ]
       : [];
-  const columnItems: MenuItem[] = [
+  const columnItems: MenuEntry[] = [
     {
       key: "shrink",
       label: "Narrower",
@@ -209,7 +209,7 @@ export function CanvasTools({
       onSelect: () => onColumn("delete"),
     },
   ];
-  const rowItems: MenuItem[] = [
+  const rowItems: MenuEntry[] = [
     {
       key: "move-earlier",
       label: "Move up",

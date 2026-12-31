@@ -127,9 +127,11 @@ async function returnToOrigin(page: Page, inspect = false) {
     "View options",
   );
   if (inspect) {
-    await page.getByLabel("Return options", { exact: true }).click();
     await page
-      .getByRole("button", { name: "Return and inspect", exact: true })
+      .getByRole("button", { name: "Return options", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Return and inspect", exact: true })
       .press("Enter");
   } else await returnButton.press("Enter");
 }
@@ -1080,3 +1082,72 @@ test("Viewer Work pins disclose identity remove locally and close with Escape.",
   await expect(page.getByTestId(draftCellTestId(dateField))).toHaveCount(0);
   expect(writes).toEqual([]);
 });
+
+for (const [band, viewport] of [
+  ["base", { height: 900, width: 1440 }],
+  ["compact", { height: 720, width: 900 }],
+] as const)
+  test(`Return options is a menu in the ${band} band with its keys, a press outside and Return and inspect`, async ({
+    page,
+  }) => {
+    const { incidentId, recordId } = await seed(page);
+    await viewportSettlesAt(page, viewport);
+    await enter(page, incidentId);
+    const options = page.getByRole("button", {
+      exact: true,
+      name: "Return options",
+    });
+    const menu = page.getByRole("menu", {
+      exact: true,
+      name: "Return options",
+    });
+    const inspect = menu.getByRole("menuitem", {
+      exact: true,
+      name: "Return and inspect",
+    });
+    // Below the base band the control is in the View options group.
+    const reveal = () => revealViewBarControl(page, options, "View options");
+    const expectClosedBy = async (key: string) => {
+      await page.keyboard.press(key);
+      await expect(menu).toHaveCount(0);
+      await expect(options).toBeFocused();
+      await expect(options).toHaveAttribute("aria-expanded", "false");
+    };
+
+    // Without a trail the one item is listed and cannot act. The menu still
+    // has its keys.
+    await reveal();
+    await expect(options).toHaveAttribute("aria-haspopup", "menu");
+    await options.press("Enter");
+    await expect(options).toHaveAttribute("aria-expanded", "true");
+    await expect(inspect).toBeDisabled();
+    await expectClosedBy("Escape");
+
+    await activateCommittedGridCell(cell(page, recordId));
+    await openTaskRequestsFromWork(page);
+    await reveal();
+    for (const key of ["Enter", "ArrowDown"]) {
+      await options.press(key);
+      await expect(inspect).toBeFocused();
+      const [item, size] = [await inspect.boundingBox(), page.viewportSize()];
+      if (item === null || size === null)
+        throw new Error("The item has no box");
+      expect(item.x).toBeGreaterThanOrEqual(0);
+      expect(item.x + item.width).toBeLessThanOrEqual(size.width);
+      expect(item.y + item.height).toBeLessThanOrEqual(size.height);
+      await expectClosedBy("Escape");
+    }
+
+    await options.click();
+    await expect(inspect).toBeFocused();
+    await page.getByTestId(gridShellTestId(taskRequestsViewSchemaId)).click();
+    await expect(menu).toHaveCount(0);
+
+    await reveal();
+    await options.click();
+    await inspect.press("Enter");
+    await expect(menu).toHaveCount(0);
+    const inspector = page.getByTestId(timelineInspectorTestId());
+    await expect(inspector).toBeVisible();
+    await expect(inspector).toContainText(title);
+  });

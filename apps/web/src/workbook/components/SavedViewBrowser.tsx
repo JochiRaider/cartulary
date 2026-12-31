@@ -147,7 +147,8 @@ export function SavedViewBrowser({
     )
       return;
     const source = actions.current.get(settledAction);
-    if (source?.isConnected && !source.disabled) return;
+    // Focus is moved only for an action that has left the panel.
+    if (source?.isConnected) return;
     if (
       document.activeElement !== document.body &&
       document.activeElement !== source

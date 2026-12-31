@@ -16,7 +16,6 @@ import {
   type WorkbookInspectorFeedback,
   workbookInspectorMessageFeedback,
 } from "../../inspector/workbookInspectorErrorModel";
-import type { WorkbookRecordHistoryState } from "../../inspector/workbookRecordHistoryModel";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { TimelineInspectorElementRegistry } from "../focus/timelineInspectorElementRegistry";
 import type {
@@ -44,44 +43,32 @@ type QueueCollectionSave = TimelineQueueCollectionSave;
 
 function executeScalarEditorIntent({
   anchor,
-  closeInspector,
   focusField,
   intent,
   navigate,
-  priorGridAnchor,
   queueSave,
   recordTiming,
-  restoreFocus,
   rowKey,
   surface,
   value,
 }: {
   readonly anchor: GridCellAnchor | null;
-  readonly closeInspector: (anchor: GridCellAnchor | null) => boolean;
   readonly focusField: keyof RowValues;
   readonly intent: TimelineEditorKeyboardIntent;
   readonly navigate: (
     anchor: GridCellAnchor,
     intent: GridNavigationIntent,
   ) => void;
-  readonly priorGridAnchor: WorkbookContinuityAnchor | null;
   readonly queueSave: QueueScalarSave;
   readonly recordTiming: (
     name: string,
     details?: Record<string, unknown>,
   ) => void;
-  readonly restoreFocus: (anchor: WorkbookContinuityAnchor) => unknown;
   readonly rowKey: string;
   readonly surface: TimelineScalarEditorSurface;
   readonly value: string;
 }) {
   switch (intent.kind) {
-    case "restore_prior_grid_focus":
-      if (priorGridAnchor !== null) restoreFocus(priorGridAnchor);
-      return;
-    case "close_inspector":
-      closeInspector(anchor);
-      return;
     case "navigate":
       if (anchor !== null) navigate(anchor, intent.navigation);
       return;
@@ -158,7 +145,6 @@ function executeScalarSaveIntent({
 export function useTimelineKeyboardController({
   prepareTimelineCollectionNavigation,
   navigateTimelineDraftFocus,
-  clearRowHistory,
   currentTimelineAnchorFor,
   elementRegistry,
   onSpaceEvidence,
@@ -169,14 +155,11 @@ export function useTimelineKeyboardController({
   queueScalarSave,
   recordTiming,
   restoreTimelineFocusAnchor,
-  rowHistory,
-  selectedRowId,
   setInspectorMessage,
   setIsInspectorOpen,
   setSelectedMentionRef,
   setSelectedRowId,
   timelineRowForEventTarget,
-  workbookFocusAnchorRef,
 }: {
   readonly prepareTimelineCollectionNavigation: (
     rowKey: string,
@@ -188,7 +171,6 @@ export function useTimelineKeyboardController({
     fieldKey: string,
     intent: GridNavigationIntent,
   ) => void;
-  readonly clearRowHistory: () => void;
   readonly currentTimelineAnchorFor: (
     rowKey: string,
     fieldKey: string,
@@ -216,8 +198,6 @@ export function useTimelineKeyboardController({
     anchor: GridCellAnchor | WorkbookContinuityAnchor,
     options?: { readonly presentation: "cell" },
   ) => unknown;
-  readonly rowHistory: WorkbookRecordHistoryState;
-  readonly selectedRowId: string | null;
   readonly setInspectorMessage: (
     message: WorkbookInspectorFeedback | null,
   ) => void;
@@ -225,9 +205,6 @@ export function useTimelineKeyboardController({
   readonly setSelectedMentionRef: (itemRef: string | null) => void;
   readonly setSelectedRowId: (recordId: string | null) => void;
   readonly timelineRowForEventTarget: (target: Element) => WorkbookRow | null;
-  readonly workbookFocusAnchorRef: {
-    readonly current: WorkbookContinuityAnchor | null;
-  };
 }) {
   useLayoutEffect(() => {
     const advance = () => {
@@ -243,25 +220,6 @@ export function useTimelineKeyboardController({
       document.removeEventListener("wheel", advance, true);
     };
   }, [elementRegistry]);
-  const closeInspectorFromEditor = useCallback(
-    (anchor: GridCellAnchor | null) => {
-      if (anchor === null) return false;
-      setSelectedRowId(null);
-      setSelectedMentionRef(null);
-      setInspectorMessage(null);
-      clearRowHistory();
-      restoreTimelineFocusAnchor(anchor);
-      return true;
-    },
-    [
-      clearRowHistory,
-      restoreTimelineFocusAnchor,
-      setInspectorMessage,
-      setSelectedMentionRef,
-      setSelectedRowId,
-    ],
-  );
-
   const onScalarEditorKeyDown = useCallback(
     (
       event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -280,7 +238,6 @@ export function useTimelineKeyboardController({
         event.stopPropagation();
         return;
       }
-      const priorGridAnchor = workbookFocusAnchorRef.current;
       const binding = timelineScalarBindings.find(
         (candidate) => candidate.key === focusField,
       );
@@ -323,44 +280,31 @@ export function useTimelineKeyboardController({
         event,
         focusField,
         hasCommittedAnchor: anchor !== null,
-        inspectorCanClose:
-          selectedRowId !== null ||
-          rowHistory.subject !== null ||
-          rowHistory.phase !== "idle",
       });
       if (intent.preventDefault) event.preventDefault();
       if (intent.stopPropagation) event.stopPropagation();
       const original = event.currentTarget;
       executeScalarEditorIntent({
         anchor,
-        closeInspector: closeInspectorFromEditor,
         focusField,
         intent,
         navigate: (target, navigation) => {
           if (!original.readOnly)
             navigateTimelineFocusAnchor(target, navigation);
         },
-        priorGridAnchor,
         queueSave: queueScalarSave,
         recordTiming,
-        restoreFocus: restoreTimelineFocusAnchor,
         rowKey,
         surface,
         value,
       });
     },
     [
-      closeInspectorFromEditor,
       currentTimelineAnchorFor,
       navigateTimelineFocusAnchor,
       navigateTimelineDraftFocus,
       queueScalarSave,
       recordTiming,
-      restoreTimelineFocusAnchor,
-      rowHistory.phase,
-      rowHistory.subject,
-      selectedRowId,
-      workbookFocusAnchorRef,
     ],
   );
 

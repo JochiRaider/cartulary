@@ -1,13 +1,19 @@
-// The builder's menus (Design §13.2): a menu button in the ribbon, and the
-// same items as a context menu at the pointer or under a focused element.
-// Keyboard behavior comes from the shell's overlay navigation: arrows, Home
-// and End move, Escape closes and returns focus (Design §8.5), Tab leaves.
-// An item that cannot act now stays listed and is announced as unavailable
-// (Design §13.2); the arrows pass over it, as over any unavailable control
-// that does not hold focus (Design §12.2).
+// A button that opens a menu under itself, and the same entries as a context
+// menu at the pointer or under a focused element (Design §12.6). Keyboard
+// behavior comes from the shell's overlay navigation: arrows, Home and End
+// move, Escape closes and returns focus (Design §8.5), Tab leaves. An entry
+// that cannot act now stays listed and is announced as unavailable; the
+// arrows pass over it, as over any unavailable control that does not hold
+// focus (Design §12.2). The layer's stylesheet lays both forms out.
 
-import type { StableTestId } from "@cartulary/ui-contracts";
 import {
+  cartularyMenuButtonAttribute,
+  cartularyMenuListAttribute,
+  type StableTestId,
+} from "@cartulary/ui-contracts";
+import {
+  type ComponentProps,
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -17,19 +23,12 @@ import {
   useRef,
   useState,
 } from "react";
-
-import {
-  Button,
-  Menu,
-  MenuItem as MenuItemControl,
-  type MenuSurfaceStyle,
-  PicturePart,
-} from "../shared/controls/controls";
-import { Icon, type IconId } from "../shared/controls/icons";
 import {
   type RegisteredOverlayNavigation,
   useRegisteredOverlayNavigation,
-} from "../shared/useRegisteredOverlayNavigation";
+} from "../useRegisteredOverlayNavigation";
+import { Button, Menu, MenuItem, type MenuSurfaceStyle } from "./controls";
+import { Icon, type IconId } from "./icons";
 
 /**
  * Where a chosen item's menu was, for a menu that follows it: the point it
@@ -40,7 +39,7 @@ export interface MenuOrigin {
   readonly returnFocus: HTMLElement | null;
 }
 
-export interface MenuItem {
+export interface MenuEntry {
   readonly key: string;
   readonly label: string;
   /**
@@ -70,6 +69,24 @@ export interface MenuItem {
   readonly onSelect: (origin: MenuOrigin) => void;
 }
 
+/** What a menu's trigger says and does, whatever draws it. */
+type MenuTriggerProps = Pick<
+  ComponentProps<"button">,
+  "aria-label" | "disabled" | "onClick" | "onKeyDown"
+> & {
+  readonly "aria-controls": string | undefined;
+  readonly "aria-expanded": boolean;
+  readonly "aria-haspopup": "menu";
+  readonly "data-testid": StableTestId | undefined;
+  readonly ref: RefObject<HTMLButtonElement | null>;
+};
+
+// The menu lies under this box, which is as large as its trigger.
+const menuAnchorStyle = {
+  position: "relative",
+  display: "inline-flex",
+} satisfies CSSProperties;
+
 /** Where an open menu shows: under its trigger, or at a point. */
 type MenuPlace =
   | { readonly kind: "trigger" }
@@ -79,7 +96,7 @@ type Navigation = RegisteredOverlayNavigation<string>;
 
 function useMenuNavigation(
   id: string,
-  items: readonly MenuItem[],
+  items: readonly MenuEntry[],
   isOpen: boolean,
   onClose: () => void,
   triggerRef: RefObject<HTMLElement | null>,
@@ -105,7 +122,7 @@ function MenuList({
 }: {
   readonly id: string;
   readonly label: string;
-  readonly items: readonly MenuItem[];
+  readonly items: readonly MenuEntry[];
   readonly place: MenuPlace;
   readonly testId?: StableTestId | undefined;
   readonly navigation: Navigation;
@@ -115,9 +132,7 @@ function MenuList({
   const listRef = useRef<HTMLDivElement>(null);
   // A menu at the pointer stays inside the window.
   const [style, setStyle] = useState<MenuSurfaceStyle | undefined>(
-    place.kind === "point"
-      ? { position: "fixed", left: place.x, top: place.y }
-      : undefined,
+    place.kind === "point" ? { left: place.x, top: place.y } : undefined,
   );
   useLayoutEffect(() => {
     if (place.kind !== "point") return;
@@ -125,12 +140,17 @@ function MenuList({
     if (!list) return;
     const { width, height } = list.getBoundingClientRect();
     setStyle({
-      position: "fixed",
       left: Math.max(0, Math.min(place.x, innerWidth - width)),
       top: Math.max(0, Math.min(place.y, innerHeight - height)),
     });
   }, [place]);
-  const choose = (item: MenuItem) => {
+  // A menu whose entries all are unavailable has none to focus. It takes
+  // focus itself, so its keys and a departure still close it.
+  const inert = items.every((item) => item.enabled === false);
+  useLayoutEffect(() => {
+    if (inert) listRef.current?.focus({ preventScroll: true });
+  }, [inert]);
+  const choose = (item: MenuEntry) => {
     const box = listRef.current?.getBoundingClientRect();
     const origin: MenuOrigin = {
       at: { x: box?.left ?? 0, y: box?.top ?? 0 },
@@ -143,7 +163,7 @@ function MenuList({
   return (
     <Menu
       aria-label={label}
-      className={`rb-menu${place.kind === "point" ? " rb-menu--point" : ""}`}
+      {...{ [cartularyMenuListAttribute]: place.kind }}
       data-testid={testId}
       id={id}
       ref={listRef}
@@ -167,7 +187,6 @@ function MenuList({
           "aria-describedby":
             item.description === undefined ? undefined : descriptionId,
           disabled: item.enabled === false,
-          className: "rb-menu-item",
           "data-testid": item.testId,
           ref: navigation.registerItem(item.key),
           tabIndex: navigation.tabIndexFor(item.key),
@@ -176,12 +195,12 @@ function MenuList({
         } as const;
         const marked = item.checked ?? item.on;
         return marked === undefined ? (
-          <MenuItemControl key={item.key} role="menuitem" {...shared}>
+          <MenuItem key={item.key} role="menuitem" {...shared}>
             {item.glyph}
             {item.label}
-          </MenuItemControl>
+          </MenuItem>
         ) : (
-          <MenuItemControl
+          <MenuItem
             aria-checked={marked}
             key={item.key}
             role={item.on === undefined ? "menuitemradio" : "menuitemcheckbox"}
@@ -189,7 +208,7 @@ function MenuList({
           >
             {item.glyph}
             {item.label}
-          </MenuItemControl>
+          </MenuItem>
         );
       })}
       {/* Outside the items, so an item's text is its label alone. */}
@@ -204,10 +223,11 @@ function MenuList({
   );
 }
 
-/** A ribbon button that opens a menu under itself. */
+/** A quiet button that opens a menu under itself. */
 export function MenuButton({
   icon,
   label,
+  hideLabel = false,
   ariaLabel,
   menuLabel,
   items,
@@ -215,26 +235,31 @@ export function MenuButton({
   menuTestId,
   enabled = true,
   className,
-  markerClassName,
+  renderTrigger,
 }: {
-  /** A ribbon button's icon, drawn before its label. A marker has none. */
+  /** The button's icon, drawn before its label. */
   readonly icon?: IconId;
   readonly label: string;
+  /**
+   * The button shows its menu mark alone. The label is then its accessible
+   * name and its tooltip, as an icon-only control's is.
+   */
+  readonly hideLabel?: boolean;
   /** The button's accessible name when its label alone is ambiguous. */
   readonly ariaLabel?: string;
   /** The menu's accessible name; defaults to the button's label. */
   readonly menuLabel?: string;
-  readonly items: readonly MenuItem[];
+  readonly items: readonly MenuEntry[];
   readonly testId?: StableTestId;
   readonly menuTestId?: StableTestId;
   readonly enabled?: boolean;
-  /** A layout or status class for the ribbon button. */
+  /** A layout or status class for the button. */
   readonly className?: string;
   /**
-   * The class of a trigger that is not a ribbon button, such as a marker on
-   * the slide. It is a plain button and not on the control layer.
+   * Draws a trigger that is no command of a bar, such as a mark on a picture:
+   * a native button that takes these properties.
    */
-  readonly markerClassName?: string;
+  readonly renderTrigger?: (trigger: MenuTriggerProps) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -252,12 +277,12 @@ export function MenuButton({
     navigation.prepareOpen(items[0]?.key ?? null);
     setOpen(true);
   };
-  const trigger = {
+  const trigger: MenuTriggerProps = {
     "aria-controls": shown ? id : undefined,
     disabled: !usable,
     "aria-expanded": shown,
     "aria-haspopup": "menu",
-    "aria-label": ariaLabel,
+    "aria-label": ariaLabel ?? (hideLabel ? label : undefined),
     "data-testid": testId,
     ref: triggerRef,
     onClick: () => {
@@ -269,24 +294,22 @@ export function MenuButton({
       event.preventDefault();
       show();
     },
-  } as const;
+  };
   return (
-    <span className="rb-menu-anchor">
-      {markerClassName === undefined ? (
+    <span style={menuAnchorStyle}>
+      {renderTrigger === undefined ? (
         <Button
           tone="quiet"
-          className={
-            className ? `rb-menu-button ${className}` : "rb-menu-button"
-          }
+          className={className}
+          title={hideLabel ? label : undefined}
+          {...{ [cartularyMenuButtonAttribute]: "" }}
           {...trigger}
         >
           {icon === undefined ? null : <Icon id={icon} />}
-          {label}
+          {hideLabel ? null : label}
         </Button>
       ) : (
-        <PicturePart className={markerClassName} kind="marker" {...trigger}>
-          {label}
-        </PicturePart>
+        renderTrigger(trigger)
       )}
       {shown ? (
         <MenuList
@@ -309,7 +332,7 @@ export function MenuButton({
  */
 export function useContextMenu(
   label: string,
-  items: readonly MenuItem[],
+  items: readonly MenuEntry[],
   testId?: StableTestId,
 ): {
   readonly open: (

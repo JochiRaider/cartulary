@@ -20,7 +20,7 @@ import {
   listViewContracts,
   requireViewContract,
 } from "@cartulary/view-contracts";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { WorkbookGridControls } from "./components/WorkbookGridControls";
 import { workbookGridEditorKind } from "./components/WorkbookGridEditorControl";
@@ -669,14 +669,21 @@ describe("workbook query controls", () => {
     expect(
       narrowQueryControls.getAttribute("data-hidden-query-chip-count"),
     ).toBe("9");
-    expect(
+    // The strip's chips are in the page in every band. A rule of style shows
+    // the band's share of them, and only those take the arrow keys; what
+    // shows at each width is the browser row's.
+    const drawnChips = () =>
       Array.from(
         screen
           .getByRole("toolbar", { name: "Active query chips" })
           .querySelectorAll<HTMLButtonElement>("button[data-query-entry-key]"),
-        (button) => button.getAttribute("aria-label"),
-      ),
-    ).toEqual(expectedOrderedLabels.slice(0, 2));
+      );
+    expect(
+      drawnChips().map((button) => button.getAttribute("aria-label")),
+    ).toEqual(expectedOrderedLabels.slice(0, 3));
+    act(() => drawnChips()[0]?.focus());
+    fireEvent.keyDown(drawnChips()[0] as HTMLElement, { key: "End" });
+    expect(document.activeElement).toBe(drawnChips()[1]);
 
     rerender(
       <WorkbookGridControls
@@ -718,15 +725,13 @@ describe("workbook query controls", () => {
         .getByTestId(workbookFilterPopoverTriggerTestId(timelineViewSchemaId))
         .getAttribute("aria-label"),
     ).toBe("Filters, 2 active filters, 11 hidden query entries");
-    expect(
-      screen.queryByTestId(
-        workbookQueryEntryTestId(
-          timelineViewSchemaId,
-          "group",
-          "timeline.capture_state",
-        ),
+    expect(drawnChips().map((button) => button.tabIndex)).toEqual([-1, -1, -1]);
+    // The chip that held focus handed it to the control that lists it now.
+    expect(document.activeElement).toBe(
+      screen.getByTestId(
+        workbookFilterPopoverTriggerTestId(timelineViewSchemaId),
       ),
-    ).toBeNull();
+    );
     fireEvent.click(
       screen.getByTestId(
         workbookFilterPopoverTriggerTestId(timelineViewSchemaId),

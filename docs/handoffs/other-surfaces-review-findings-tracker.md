@@ -371,7 +371,11 @@ fast-forwarded on "Yes, rebase and land"; it is not pushed. On "Start G-78"
 the last gap of WS-36 is built (§11.16): a size change in a browser test ends
 when the page has laid out for it, and the boundary lint refuses any other
 way to change the size. On "Yes, commit and land" it is one commit on
-`96be2f1c3`, to which `main` is fast-forwarded; it is not pushed.
+`96be2f1c3`, to which `main` is fast-forwarded; it is not pushed. On "Start
+WS-37" the five gaps of focus and keys, G-79 to G-83, are built (§11.17). Unit
+OS-50 is drafted for the words of Core 03 on `Esc` and not adopted. On "Yes,
+commit and land" WS-37 is one commit on `459715b93`, to which `main` is
+fast-forwarded; it is not pushed.
 
 ## 1. How the walk was done
 
@@ -18526,7 +18530,7 @@ only.**
 #### Focus and keys (WS-37)
 
 **G-79. A command in a grid row keeps focus when an inspector opens (F-79).
-Traced (§11.12): confirmed. Visible. D-35.**
+Traced (§11.12): confirmed. Visible. D-35. Built (§11.17).**
 
 - Remediation: a cell whose control holds focus counts as in use for the
   grid. When focus enters a control of the commands column, the adapter
@@ -18564,7 +18568,7 @@ Traced (§11.12): confirmed. Visible. D-35.**
   the commands column is marked selected.
 
 **G-80. The query strip is laid out with its band (F-130). Traced (§11.12):
-rewritten. Structure, visible.**
+rewritten. Structure, visible. Built (§11.17).**
 
 - What the trace found: a change of size is laid out twice. The browser
   first lays the page out for the new size with the strips of the old band.
@@ -18605,7 +18609,7 @@ rewritten. Structure, visible.**
   on rest there too.
 
 **G-81. One rule closes an adjacent inspector on `Esc` (F-80). Visible on
-Timeline. D-36.**
+Timeline. D-36. Built (§11.17).**
 
 - Remediation: Timeline's listener on the document,
   `useTimelineInspectorEscape`, is deleted. The layout's handler, which
@@ -18634,7 +18638,7 @@ Timeline. D-36.**
   passes after it with the inspector open and focus in the cell on both.
 
 **G-82. A press on a blank place leaves focus where it fell (F-78, F-105).
-Removal. D-37.**
+Removal. D-37. Built (§11.17).**
 
 - Remediation: the arms that ask whether the followed control is natively
   disabled go: one in `SavedViewBrowser.tsx`, one in
@@ -18655,7 +18659,7 @@ Removal. D-37.**
   it; the rows that remove the control pass unchanged.
 
 **G-83. The Return control's options are a menu (F-92). Structure,
-visible.**
+visible. Built (§11.17).**
 
 - Remediation: `Return options` becomes a button with a menu of the layer.
   The Report builder's `MenuButton` is that part; with a second user it
@@ -19466,12 +19470,13 @@ to the maintainer. These are added.
 - **Planning completeness.** Complete for the 43 findings, with the eight
   traces made.
 - **Per-slice readiness.** WS-34 is done. Of WS-36, G-73, G-74, G-76 and
-  G-77 are built (§11.13), and so are G-75 (§11.14) and G-78 (§11.16). No gap
+  G-77 are built (§11.13), and so are G-75 (§11.14) and G-78 (§11.16). WS-37
+  is built whole, G-79 to G-83 (§11.17). No gap
   waits for a decision. Every later workstream follows the order of §11.5,
   and a gap that names a unit waits for its adoption.
 - **Implementation authorization.** On 2026-12-31 the maintainer started
   WS-34 and then WS-36 with its four repairs that change tests only, G-73,
-  G-74, G-76 and G-77, then G-75 and then G-78. This section authorizes no
+  G-74, G-76 and G-77, then G-75 and then G-78, and then WS-37. This section authorizes no
   other change to code, specifications, tests or goldens, and no commit.
 
 ### 11.10 Execution record
@@ -19492,10 +19497,13 @@ to the maintainer. These are added.
 | 2026-12-31 | "Yes, rebase and land". | Both commits are moved from `4c8916738` onto `ffabd0e77`; `a9015352c` is now `0794a4596`. One conflict, in Appendix J, where two threads had each added a record at the same place: both stand, that of the Network Flow graph drawing first. No other line of the two commits changed, and `make generate` changes nothing. On `0936b0e8f` 31 rows pass: twelve of Recovery, all thirteen of the operator, and the six behind the four repaired tests; so do the lints and the source checks. The two commits that `main` gained after that touch the slide kit and another thread's tracker only. `main` is fast-forwarded to the second commit. Nothing is pushed. |
 | 2026-12-31 | "Start G-78". | §11.16. All 551 direct size changes go through one helper, and the lint refuses a new one. The new row fails through the old call and through the old helper, and passes now. The four browser suites that `make ci` holds pass whole, 634 rows, and so do the visual suite with no golden changed, the 57 other rows that the change reaches in `make ci`, and the measurement rows named there. WS-36 has no gap left. Nothing of it is committed. |
 | 2026-12-31 | "Yes, commit and land". | G-78 is one commit, moved from `038b265b2` onto `96be2f1c3`. The four commits between the two touch none of its files, `make generate` changes nothing, and the patch is the same. There the lints and the source checks pass, and so do the 35 rows of `make test-slice AFFECTED=check`, the new row with the two others that prove the helper, and `web.design.accessibility.metadata_editing`, whose test `main` had repaired in between and which changes the size too. The browser suites were not repeated there. `main` is fast-forwarded to the commit. Nothing is pushed. |
+| 2026-12-31 | "Start WS-37". | §11.17. G-79 to G-83 are built, each with a check that failed first. A row's command keeps focus beside an inspector, the grid rests at its end when the window grows, `Esc` closes an inspector beside the grid only from inside, a press on a blank place moves no focus, and the options of Return are a menu. The four browser suites, the affected rows of `make check` and the 34 further rows of `make ci` that the change reaches pass; three browser tests changed with the rule for `Esc`. 81 goldens are replaced once, each for the new mark of the Return options. F-132 is recorded and not planned. Unit OS-50 is drafted and not adopted. Nothing is committed. |
+| 2026-12-31 | "Yes, commit and land". | WS-37 is one commit, moved from `0e750373c` onto `459715b93`. Of the files it changes, the seven commits between the two touch three lists only: the browser batches, the source ownership and the render index. The first two joined without a conflict, `make generate` wrote the third, and the rest of the patch is the same. There the lints, the dead-code gate and the source checks pass, and so do the 795 rows of `make test-slice AFFECTED=check`, the six new browser rows, the row of the view bar and the three rows whose tests changed with `Esc`. The browser suites and the visual suite were not repeated there; no golden differs between the two bases. `main` is fast-forwarded to the commit. Nothing is pushed. |
 
 ### 11.11 Specification units (WS-35)
 
-OS-49 is drafted below, adopted and applied. No other unit is drafted. Each is
+OS-49 is drafted below, adopted and applied. OS-50 is drafted below and waits
+for its approval. No other unit is drafted. Each is
 drafted as proposed text when its workstream is next, with every passage it
 changes read whole, and is adopted on the maintainer's approval of that unit.
 
@@ -19513,9 +19521,10 @@ changes read whole, and is adopted on the maintainer's approval of that unit.
 | OS-47 | D-51, G-108 | The telemetry specification §11.1 (OTEL-REQ-086), the fields of a local log record, with the request's identifier and its form; Core 04, that an internal error is recorded once | Not drafted. |
 | OS-48 | G-110 | Harness specification, the `Key` list of the review action | Not drafted. |
 | OS-49 | G-75 | Core 01 REQ-01-594: what `started_at` and `completed_at` state, for a first answer, a retry and a failure; Core 04 AC-428, one clause | Drafted 2026-12-31, below. **Adopted and applied 2026-12-31** on "Adopt OS-49", as drafted, under the Appendix J record "Other surfaces OS-49". Added by WS-34. |
+| OS-50 | D-36, G-81 | Core 03 REQ-03-220: where `Esc` closes the inspector | Drafted 2026-12-31, below. **Not adopted.** Added by WS-37. |
 
-One gap may need a unit that its first read decides: G-81, for the `Esc`
-line of Core 03 REQ-03-220.
+One gap could need a unit that its first read decides: G-81, for the `Esc`
+line of Core 03 REQ-03-220. It does, and OS-50 is that unit.
 
 #### OS-49. Core 01 REQ-01-594 and Core 04 AC-428: the times of an operator recovery result
 
@@ -19653,6 +19662,55 @@ Read whole, and no change needed:
 
 **What became of G-75.** The gap widens from one operation to the seven that
 write a journal. §11.3 holds its new text since the adoption.
+
+#### OS-50. Core 03 REQ-03-220: where `Esc` closes the inspector
+
+Drafted 2026-12-31 while G-81 was built. **Not adopted.** Core 03 is
+unchanged. Source: D-36, G-81, finding F-80.
+
+The question. REQ-03-220 lists the required keyboard actions, most of them
+keys of the grid, and one of them is `Esc` "to close the inspector …, after
+higher-priority local cancellation and §13.4's grid-owned range collapse". It
+does not say where the key is pressed. A reader can take the last words to
+say that a second `Esc` in the grid closes the inspector. Design §8.5 gives
+the key to the dock when "Dock owns focus or its declared close action is
+admitted", and Design's keyboard matrix gives it to the inspector's own row.
+D-36 decided for Design's reading, and since G-81 the product follows it on
+every surface.
+
+**One part, Core 03 REQ-03-220, the last list item.** Current text:
+
+> - `Esc` to close the inspector and return focus to the row or control it was opened from, after higher-priority local cancellation and §13.4's grid-owned range collapse.
+
+Proposed text:
+
+> - `Esc` pressed inside the inspector to close it and return focus to the row or control it was opened from, after higher-priority local cancellation. `Esc` pressed in the grid MUST NOT close an inspector beside it.
+
+**Recommendation: adopt it.** Without it the adopted words allow both
+readings, and a later change could bring the second listener back in good
+faith. The other way is to drop D-36 and have every surface close the
+inspector from the grid. That is not recommended: an analyst who presses
+`Esc` once too often in a cell would lose the inspector and be moved to
+another row.
+
+Read whole, and no change needed:
+
+| Place | Why it stands |
+| --- | --- |
+| Core 03 §13.4, "Subsequent Escape follows the existing Inspector/shell hierarchy" | That hierarchy is Design §8.5, where grid navigation without a range has no layer to dismiss. |
+| Core 03 REQ-03-317 and the sentence on ordinary Details, "a subsequent Escape follows the inspector-close contract" | After the editor detaches, focus is on the field's Edit action, which is inside the inspector. |
+| Core 03 REQ-03-219, on collection entry | It forbids closing the inspector in the action that cancels a token draft, and names no other place for the key. |
+| Design §8.4, the inspector's row; §8.5, priorities 7, 9 and 15; §8.6, the three `Escape` rows | They are the reading this unit adopts. |
+| Core 04 AC-005, AC-485 and AC-600 | None names `Esc`. |
+| Appendices D and G, "`Esc` closes the inspector and returns focus to the previous cell" | Both are extracts of older sources and carry no requirement. |
+
+- **Criteria and index.** No number, trailer or count changes. The browser
+  row `module.workbook.browser.inspector_escape_from_inside_only` proves it.
+- **At adoption.** One Appendix J record and one ledger row. The ledger row
+  of the twelve units of 2026-12-26 gains an entry, since OS-12 worded this
+  item.
+- **Checked when drafted.** The current text occurs once in Core 03 of this
+  worktree.
 
 ### 11.12 WS-34: the baseline and the traces, 2026-12-31
 
@@ -20004,3 +20062,103 @@ had always applied it when the call returned, so the row passes without that
 check. A change of size that stays inside one band and one mode changes
 nothing the shell states, and only the frames cover it. After the suites the
 helper changed in its comment alone. `make check` was not run as a whole.
+
+### 11.17 WS-37: focus and keys (G-79 to G-83), 2026-12-31
+
+On the maintainer's "Start WS-37". Built and run in the worktree
+`ws29-part-a` on `0e750373c`, in the order of §11.5. No specification, schema
+or migration changes.
+
+**G-79, a row's command keeps focus.** While a command of a grid row holds
+focus, the adapter gives the vendor that command's cell as its selected cell
+(`commandCellHold.ts`). The vendor then keeps the column drawn when an
+inspector opens beside the grid, and the rule that shows a focused cell again
+covers the command too. The analyst's active cell, selection and range stay
+as they were, and nothing is published. The hold ends when the command gives
+focus up; a Tab key ends it before the browser looks for the next stop. At
+the close, focus goes back to the command. Where the inspector follows the
+active cell and that cell has moved, it goes to the cell. The two things the
+trace left open are both done: the commands cell shows no
+`aria-selected="true"`, and the close no longer ends at the row's first cell.
+
+**G-80, one layout for a new width.** The strip renders the chips of every
+band, and container rules show those of the current one. The strip's slot is
+the container, so the strip and the grid take their room in one layout. The
+container's widths come from `workbookLayoutMetrics` and `queryEntryCapacity`
+and are written once. The first idea was that `queryEntryCapacity` could go;
+it stays, because Design §7.5 asks for the count of the hidden entries. A
+chip that a band hides hands its focus on, as before.
+
+**G-81, `Esc` closes the inspector from inside.** `useTimelineInspectorEscape`
+is deleted, and with it the two intents of the key model, `close_inspector`
+and `restore_prior_grid_focus`, that only repeated it. Nothing had to move to
+the close path: it already clears what the listener cleared. The conflict
+resolver answers its own `Esc`. What an analyst sees on Timeline: with the
+inspector beside the grid, `Esc` closes it only from inside, as on every other
+surface. That holds for the toggle too: right after opening the inspector with
+it, `Esc` does nothing, and a second press of the toggle closes. While the
+inspector covers the grid, `Esc` in the view bar still closes it, and in the
+footer no longer does. Three browser tests
+had pressed the key from the toggle or the footer and now press it inside the
+inspector. The words of Core 03 allow both readings;
+unit OS-50 (§11.11) is drafted for them and not adopted.
+
+**G-82, a blank press leaves focus.** The arms are gone from the three files:
+one each in `SavedViewBrowser.tsx` and `useReferencePackAdmin.ts`, and those
+of `useRegisteredOverlayNavigation.ts`. What each does for a control that has
+left the page stays.
+
+**G-83, Return options is a menu.** The Report builder's `MenuButton` moved to
+`shared/controls`, and the layer's stylesheet draws its mark and its list, so
+the builder's own menu rules are deleted. Return uses it with the mark alone.
+Its accessible name stays `Return options`. The builder's corner mark on a
+slide is its own trigger for the same menu. One defect was found and fixed in
+the move: a menu whose entries all are unavailable took no focus, so neither
+`Esc` nor the arrows reached it. It takes focus itself now. A trigger that shows its mark
+alone is 24 px wide, the least that Design §8.3A allows a dense target. That
+is the width the "▾" had by chance, so the view bar stays where it was.
+
+**What the build found.**
+
+- **F-132.** On Hosts, and by its cause on every surface but Timeline, `F2` in
+  an editable cell opens no editor and drops keyboard focus to the page.
+  `Enter` works. Design §8.6 gives `F2` to Timeline only, so opening no editor
+  is right; losing focus is not. The same happens with `main`'s adapter
+  (`g81-probe-1` to `-3`), so this workstream did not cause it. Recorded and
+  not fixed.
+- G-84 is smaller by two intents. Its remaining text stands.
+
+**Checks.** Each new check failed first.
+
+| Run | Result |
+| --- | --- |
+| `g79-red-1`; `g79-green-6` | The command leaves the page, on Hosts, Identities and one generic surface; it keeps focus and stays in view |
+| `g80-red-1`; `g80-green-1` | With scroll anchoring off the grid rests 32 px short of its end; it rests at the end |
+| `g81-red-6`; `g81-green-5` | `Esc` in another row's cell closes the inspector on Timeline; it stays open, with focus in the cell, on both surfaces |
+| `g83-red-2`; `g83-green-1` | There is no menu button; the menu answers its keys, a press outside and `Return and inspect`, in the base and the compact band |
+| Unit cases of G-82, one for each file | Fail before the change, pass after it |
+| Parts switched off one by one: six of G-79, three of G-80, six of G-82, one of G-83 | Each is caught |
+| `ws37-functional-1`, `ws37-stateful-1`, `ws37-accessibility-1`, `ws37-support-1` | 486 of 487, 75 of 76, 60 of 61 and 16 of 16 rows pass. The three failures are the three tests named under G-81 |
+| `ws37-esc-1`, `ws37-esc-2`: those three rows after their change | 3 of 3 pass |
+| `ws37-check-1`, `make test-slice AFFECTED=check` | 655 of 655 rows pass |
+| `ws37-left-*`: the rows that only `make ci` holds and the change reaches, by owner | 34 of 34 pass |
+| `ws37-stress-strip`: the row of G-80, which grows the window three times with scroll anchoring off and three times with it on, repeated 20 times | 20 of 20 pass |
+| `ws37-visual-1`, `ws37-visual-2`, without an update | The first showed the view bar 2 px to the right, which the 24 px of the trigger put back. In the second 81 captures differ, each by the new mark |
+| `ws37-visual-update`; `ws37-visual-3`, `ws37-visual-4` | 81 goldens replaced; two ordinary passes, 60 of 60 rows each |
+| On the finished tree, after the 24 px: `ws37-accessibility-2`, `ws37-bars-2`, `ws37-check-2` | The accessibility suite, 61 of 61; the view bar's, the hand-off's and G-80's rows, 7 of 7; `make test-slice AFFECTED=check`, 795 of 795 |
+| `make generate`; `make lint` with `CHECK=types`, `frontend` and `frontend-boundary`; `make source-check` with `CHECK=catalog`, `generated` and `schema`; `make frontend-fallow-static` | Pass on the finished tree. `make lint CHECK=scripts` passed before the 24 px, which touch no script |
+
+**The goldens.** 74 of the 81 differ from the committed ones in the 8 by 6 px
+of the mark and nowhere else. Five more differ in one or two pixels on the
+corner of another control, which come and go between two runs of the same
+code. The last two are the captures with text spacing: the "▾" was text and
+grew with the spacing, the mark is none, and the bar closes up by less than
+2 px.
+
+**Limits.** The hold of G-79 is a position and not a record: rows that move
+under a focused command that is scrolled out of view can still cost it its
+focus, as today. 19 rows that `make ci` lists for every
+change, because their inputs cannot be stated, were not run; none of them
+reads what changed here. The functional and the stateful suite were not
+repeated whole after the 24 px of the trigger and the three test changes; the
+rows named above were. `make check` and `make ci` were not run as a whole.

@@ -35,8 +35,8 @@ import {
   type IncidentRecordKind,
   offeredRecordKinds,
 } from "../../services/incidentRecordCatalog";
+import { MenuButton, type MenuEntry } from "../../shared/controls/MenuButton";
 import { useBuilder } from "../builderContext";
-import { MenuButton, type MenuItem } from "../MenuButton";
 import { DrawerStyles } from "./drawerStyles";
 import { eventMapLimits } from "./eventMap";
 import {
@@ -60,7 +60,7 @@ export type RecordDrag =
 export interface IncidentPanelProps {
   readonly initialKind?: PanelKind;
   /** The insertions the current selection allows for a record. */
-  readonly recordInsertions: (record: IncidentRecord) => readonly MenuItem[];
+  readonly recordInsertions: (record: IncidentRecord) => readonly MenuEntry[];
   /** Inserts a screenshot as an image where the canvas adds a block. */
   readonly onInsertScreenshot: (recordId: string) => void;
   /** A drag from the panel starts, or ends with null. */
@@ -312,7 +312,7 @@ function RecordResults({
 }: {
   readonly kind: IncidentRecordKind;
   readonly search: string;
-  readonly recordInsertions: (record: IncidentRecord) => readonly MenuItem[];
+  readonly recordInsertions: (record: IncidentRecord) => readonly MenuEntry[];
   /** The Events view's map selection; null in other views. */
   readonly selection: MapSelection | null;
   readonly onDragRecord: (drag: RecordDrag | null) => void;
@@ -512,7 +512,7 @@ function RecordRow({
   onDragRecord,
 }: {
   readonly record: IncidentRecord;
-  readonly recordInsertions: (record: IncidentRecord) => readonly MenuItem[];
+  readonly recordInsertions: (record: IncidentRecord) => readonly MenuEntry[];
   readonly selection: MapSelection | null;
   readonly onDragRecord: (drag: RecordDrag | null) => void;
 }) {

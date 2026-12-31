@@ -26,7 +26,6 @@ import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { WorkbookReadScope } from "../../query/WorkbookQueryRow";
 import type { MentionSubject } from "../actions/timelineMentionOperationModel";
 import type { TimelineInspectorElementRegistry } from "../focus/timelineInspectorElementRegistry";
-import type { LocalConflictState } from "../models/timelineConflictState";
 import type {
   DisclosureReviewNavigationScope,
   TimelineCommittedInspectorRecords,
@@ -552,69 +551,4 @@ export function useTimelineInspectorLifecycle({
   ]);
 
   return { closeInspector };
-}
-
-export function useTimelineInspectorEscape({
-  activeConflict,
-  clearRowHistory,
-  dismissed,
-  isInspectorOpen,
-  setInspectorMessage,
-  setIsInspectorOpen,
-  setSelectedMentionRef,
-  setSelectedRowId,
-}: {
-  readonly activeConflict: LocalConflictState | null;
-  readonly clearRowHistory: () => void;
-  /** Tells the owner of the focus return that the key dismissed it. */
-  readonly dismissed: () => void;
-  readonly isInspectorOpen: boolean;
-  readonly setInspectorMessage: (
-    message: WorkbookInspectorFeedback | null,
-  ) => void;
-  readonly setIsInspectorOpen: Dispatch<SetStateAction<boolean>>;
-  readonly setSelectedMentionRef: Dispatch<SetStateAction<string | null>>;
-  readonly setSelectedRowId: Dispatch<SetStateAction<string | null>>;
-}) {
-  useEffect(() => {
-    if (!isInspectorOpen) {
-      return;
-    }
-    // Focus is not this handler's. The key is a dismissal: the close returns
-    // focus to what the Inspector was opened from, wherever the key was
-    // pressed (Core 03 REQ-03-220).
-    const handleTimelineInspectorEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || activeConflict !== null) {
-        return;
-      }
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement
-      ) {
-        return;
-      }
-      event.preventDefault();
-      dismissed();
-      setIsInspectorOpen(false);
-      setSelectedRowId(null);
-      setSelectedMentionRef(null);
-      setInspectorMessage(null);
-      clearRowHistory();
-    };
-    document.addEventListener("keydown", handleTimelineInspectorEscape);
-    return () => {
-      document.removeEventListener("keydown", handleTimelineInspectorEscape);
-    };
-  }, [
-    activeConflict,
-    clearRowHistory,
-    dismissed,
-    isInspectorOpen,
-    setInspectorMessage,
-    setIsInspectorOpen,
-    setSelectedMentionRef,
-    setSelectedRowId,
-  ]);
 }

@@ -284,7 +284,6 @@ export function useWorkbookFind(input: WorkbookFindInput) {
       const decision = decideWorkbookApplicationShortcut(event, {
         capabilities: {
           find: true,
-          closeInspector: false,
           history: false,
           linkedEvidence: false,
           quickLink: false,

@@ -66,14 +66,10 @@ type TimelineInteractionCompositionInput = {
       recordId: string | null,
       fieldKey: string,
     ) => void;
-    readonly workbookFocusAnchorRef: KeyboardInput["workbookFocusAnchorRef"];
   };
   readonly inspector: {
-    readonly clearRowHistory: KeyboardInput["clearRowHistory"];
     readonly elementRegistry: KeyboardInput["elementRegistry"];
     readonly publishFeedback: KeyboardInput["setInspectorMessage"];
-    readonly rowHistory: KeyboardInput["rowHistory"];
-    readonly selectedRowId: KeyboardInput["selectedRowId"];
     readonly selectRow: KeyboardInput["setSelectedRowId"];
     readonly setOpen: KeyboardInput["setIsInspectorOpen"];
   };
@@ -158,7 +154,6 @@ export function useTimelineInteractionComposition({
     prepareTimelineCollectionNavigation:
       grid.prepareTimelineCollectionNavigation,
     navigateTimelineDraftFocus: grid.navigateTimelineDraftFocus,
-    clearRowHistory: inspector.clearRowHistory,
     currentTimelineAnchorFor: grid.currentTimelineAnchorFor,
     elementRegistry: inspector.elementRegistry,
     handleTimelineGridContextKeyDown: workflow.handleTimelineGridContextKeyDown,
@@ -169,14 +164,11 @@ export function useTimelineInteractionComposition({
     queueScalarSave: mutation.queueScalarSave,
     recordTiming: foundation.recordTiming,
     restoreTimelineFocusAnchor: grid.restoreTimelineFocusAnchor,
-    rowHistory: inspector.rowHistory,
-    selectedRowId: inspector.selectedRowId,
     setInspectorMessage: inspector.publishFeedback,
     setIsInspectorOpen: inspector.setOpen,
     setSelectedMentionRef: foundation.setSelectedMentionRef,
     setSelectedRowId: inspector.selectRow,
     timelineRowForEventTarget: workflow.timelineRowForEventTarget,
-    workbookFocusAnchorRef: grid.workbookFocusAnchorRef,
   });
   const setPasteError = useCallback(
     (message: string | null) =>

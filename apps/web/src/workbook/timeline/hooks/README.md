@@ -110,9 +110,9 @@ the Inspector returns focus there through the shared grid return, down its
 ladder (design §8.5), whichever cell is active. A capture action that cannot
 start dismisses the menu to its invoking cell.
 
-`useTimelineInspectorEscape` closes the Inspector on `Esc` pressed anywhere in
-the document outside a text control. It moves no focus: it declares the
-dismissal to the return owner, which returns focus to the invoker.
+Timeline has no `Esc` rule of its own for the Inspector. The shared layout
+closes it on `Esc` pressed inside it, on every surface (design §8.5), and in
+the grid the key belongs to the cell.
 
 Deferred continuity yields document-wide to pointer, key, wheel, native input and
 external focus. Only the current exact input or semantic navigation target is

@@ -9,7 +9,6 @@ export type WorkbookApplicationShortcutEvent = {
 export type WorkbookApplicationShortcutContext = {
   readonly capabilities: {
     readonly find?: boolean;
-    readonly closeInspector: boolean;
     readonly history: boolean;
     readonly linkedEvidence: boolean;
     readonly quickLink: boolean;
@@ -35,7 +34,6 @@ export type WorkbookApplicationShortcutDecision =
   | ({ readonly kind: "quick_link" } & ConsumedApplicationShortcut)
   | ({ readonly kind: "preview_linked_evidence" } & ConsumedApplicationShortcut)
   | ({ readonly kind: "open_history" } & ConsumedApplicationShortcut)
-  | ({ readonly kind: "close_inspector" } & ConsumedApplicationShortcut)
   | {
       readonly kind: "none";
       readonly preventDefault: false;
@@ -68,19 +66,6 @@ export function decideWorkbookApplicationShortcut(
     context.rowKind === "committed" &&
     context.selectionIdentity !== null &&
     context.selectionIdentity.length > 0;
-
-  if (
-    event.key === "Escape" &&
-    context.capabilities.closeInspector &&
-    context.focusOwner !== "menu" &&
-    context.focusOwner !== "overlay"
-  ) {
-    return {
-      kind: "close_inspector",
-      preventDefault: true,
-      stopPropagation: true,
-    };
-  }
 
   if (
     hasCommandModifier &&

@@ -14,6 +14,7 @@ import {
 } from ".";
 
 const css = cartularyControlLayerCssText;
+const menuListEntry = '[data-ct-menu-list] > [data-ct-control="menu_item"]';
 const controls = (
   Object.keys(cartularyControlTones) as CartularyControlFamily[]
 ).flatMap((family) =>
@@ -592,6 +593,28 @@ describe("Cartulary control layer", () => {
       expect(shadow.match(/inset /gu) ?? [], edges).toHaveLength(bands);
       expect(shadow, edges).toMatch(/, var\(--ct-elevation-popover\);$/u);
     }
+    // The mark alone is as wide as a dense target has to be, and no wider.
+    expect(declared(":where([data-ct-menu-button]:empty)")).toEqual([
+      "inline-size: 24px;",
+      "padding-inline: 0;",
+    ]);
+    // A menu button's menu lies under it, one at a point has the window, and
+    // the ring of what holds focus lies inside, where the menu cuts nothing.
+    expect(declared(':where([data-ct-menu-list="trigger"])')).toContain(
+      "position: absolute;",
+    );
+    expect(declared(':where([data-ct-menu-list="point"])')).toEqual([
+      "position: fixed;",
+      "max-block-size: 100dvh;",
+    ]);
+    expect(
+      declared(
+        `${menuListEntry}:focus-visible, [data-ct-menu-list]:focus-visible`,
+      ),
+    ).toEqual([
+      "outline: var(--ct-component-focus-ring-border);",
+      "outline-offset: -2px;",
+    ]);
   });
 
   it("holds a one-line field and a padded button to the default control's block size", () => {
@@ -634,6 +657,8 @@ describe("Cartulary control layer", () => {
         oneLine,
         ...padded,
         ":where([data-ct-file-chooser])::file-selector-button",
+        // A menu lists its entries as rows of that height.
+        `:where(${menuListEntry})`,
       ].sort(),
     );
   });

@@ -28,6 +28,12 @@ import {
   type IncidentRecord,
   recordReadLimit,
 } from "../../services/incidentRecordCatalog";
+import {
+  MenuButton,
+  type MenuEntry,
+  type MenuOrigin,
+  useContextMenu,
+} from "../../shared/controls/MenuButton";
 import { everyDeck, useBuilder } from "../builderContext";
 import { ExportPanel } from "../drawer/ExportPanel";
 import {
@@ -55,12 +61,6 @@ import {
   SlideEditor,
 } from "../editor/SlideEditor";
 import { findFocusTarget, focusKey, focusTarget } from "../focusTargets";
-import {
-  MenuButton,
-  type MenuItem,
-  type MenuOrigin,
-  useContextMenu,
-} from "../MenuButton";
 import type {
   DeckController,
   DeckEdit,
@@ -954,7 +954,7 @@ export function OpenDeck({ compositionId, decks, onClose }: OpenDeckProps) {
   const [arrowEnds, setArrowEnds] = useState<{
     readonly origin: MenuOrigin;
     readonly label: string;
-    readonly items: readonly MenuItem[];
+    readonly items: readonly MenuEntry[];
   } | null>(null);
   const arrowMenu = useContextMenu(
     arrowEnds?.label ?? "",
@@ -1001,18 +1001,18 @@ export function OpenDeck({ compositionId, decks, onClose }: OpenDeckProps) {
       record: IncidentRecord,
       at: () => CanvasInsertion | null,
       onDrawingFirst = false,
-    ): MenuItem[] => {
+    ): MenuEntry[] => {
       const writable = state.current.writable;
       const text = writable && recordCopy(record).content !== null;
       const labelled = writable && recordLabel(record) !== null;
       const drawn = labelled && drawing !== null;
-      const textItem: MenuItem = {
+      const textItem: MenuEntry = {
         key: "text",
         label: "Add as text",
         enabled: text,
         onSelect: () => void insertText(record, at()),
       };
-      const boxItem: MenuItem = {
+      const boxItem: MenuEntry = {
         key: "box",
         label: "Add as box in the drawing",
         enabled: drawn,
@@ -1037,7 +1037,7 @@ export function OpenDeck({ compositionId, decks, onClose }: OpenDeckProps) {
         key: string,
         label: string,
         as: "numbered_arrow" | "labelled_arrow",
-      ): MenuItem => ({
+      ): MenuEntry => ({
         key,
         label,
         enabled: between || fromBox !== null,
@@ -1079,7 +1079,7 @@ export function OpenDeck({ compositionId, decks, onClose }: OpenDeckProps) {
   // A drop on the canvas offers the same insertions at the drop point.
   const [drop, setDrop] = useState<{
     readonly at: { readonly x: number; readonly y: number };
-    readonly items: readonly MenuItem[];
+    readonly items: readonly MenuEntry[];
   } | null>(null);
   const dropMenu = useContextMenu(
     "Insert",

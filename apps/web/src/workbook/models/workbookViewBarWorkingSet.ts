@@ -138,11 +138,18 @@ export function projectWorkbookQueryEntries(
   return entries;
 }
 
+const queryChipCapacities =
+  cartularyDesignPresentation.workbookChrome.queryChipCapacities;
+
+/** How many entries the query strip shows in a band (Design §7.5). */
 export function queryEntryCapacity(chromeMode: WorkbookChromeMode): number {
-  return cartularyDesignPresentation.workbookChrome.queryChipCapacities[
-    chromeMode
-  ];
+  return queryChipCapacities[chromeMode];
 }
+
+/** The most entries the strip shows in any band. */
+export const queryStripSlotCount = Math.max(
+  ...Object.values(queryChipCapacities),
+);
 
 function describeFilter(filter: WorkbookFilter): string {
   const value = describeFilterArgument(filter);

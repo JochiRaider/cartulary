@@ -26,7 +26,7 @@ import { reportBuilderTestId } from "@cartulary/ui-contracts";
 
 import type { ReactNode } from "react";
 import { FieldGroup } from "../../shared/controls/controls";
-import { MenuButton, type MenuItem } from "../MenuButton";
+import { MenuButton, type MenuEntry } from "../../shared/controls/MenuButton";
 import { DeckIconGlyph } from "./DeckIconGlyph";
 import type { DrawingAction } from "./drawingEdits";
 import type { DrawingPart } from "./drawingGeometry";
@@ -130,7 +130,7 @@ function groupFor(chart: Flowchart, part: DrawingPart | null): string | null {
 function lineItems(
   arrow: FlowArrow | undefined,
   act: (action: DrawingAction) => void,
-): MenuItem[] {
+): MenuEntry[] {
   const style = (
     key: string,
     label: string,
@@ -138,7 +138,7 @@ function lineItems(
     head: FlowHead,
     bothEnds: boolean,
     reverse = false,
-  ): MenuItem => ({
+  ): MenuEntry => ({
     key,
     label,
     enabled: arrow !== undefined,
@@ -201,7 +201,7 @@ export function DrawingTools({
       ? chart.arrows.find((item) => item.index === part.index)
       : undefined;
   const [first, second] = selectedBoxes;
-  const selectionItems: MenuItem[] =
+  const selectionItems: MenuEntry[] =
     first !== undefined && second !== undefined
       ? [
           {
@@ -218,7 +218,7 @@ export function DrawingTools({
           },
         ]
       : [];
-  const connectItems: MenuItem[] = chart.boxes
+  const connectItems: MenuEntry[] = chart.boxes
     .filter((other) => other.id !== box)
     .map((other) => ({
       key: other.id,
@@ -239,7 +239,7 @@ export function DrawingTools({
     box !== null &&
     chart.boxes.some((found) => found.id === box && found.icon !== null);
   // The shapes, then the deck icon list in its own order, then No icon.
-  const shapeItems: MenuItem[] = [
+  const shapeItems: MenuEntry[] = [
     ...entries(shapeNames).map(([shape, label]) => ({
       key: shape,
       label,
@@ -267,7 +267,7 @@ export function DrawingTools({
       },
     },
   ];
-  const colorItems: MenuItem[] =
+  const colorItems: MenuEntry[] =
     arrow !== undefined
       ? [
           ...entries(arrowColorNames).map(([color, label]) => ({

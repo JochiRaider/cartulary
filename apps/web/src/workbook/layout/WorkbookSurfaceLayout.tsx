@@ -18,7 +18,10 @@ import {
   type WorkbookInspectorReturn,
 } from "../inspector/useWorkbookInspectorReturn";
 import { useWorkbookAuxiliaryDock } from "./WorkbookAuxiliaryDock";
-import { WorkbookQuerySummaryHost } from "./WorkbookQuerySummarySlot";
+import {
+  WorkbookQuerySummaryHost,
+  workbookQuerySummaryHostStyle,
+} from "./WorkbookQuerySummarySlot";
 import {
   WorkbookInspectorNavigationContext,
   type WorkbookInspectorNavigationSelection,
@@ -347,7 +350,7 @@ export function WorkbookSurfaceLayout({
           ref={setQuerySummaryHost}
           className="workbook-query-summary"
           aria-label="Active query summary"
-          style={{ gridRow: 2, minWidth: 0, position: "relative", zIndex: 8 }}
+          style={workbookQuerySummaryHostStyle}
         />
         <div
           style={{

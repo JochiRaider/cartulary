@@ -401,9 +401,11 @@ test("IR corpus source history reopens the exact committed Timeline source for a
     page.getByRole("button", { name: "Return", exact: true }),
     "View options",
   );
-  await page.getByLabel("Return options", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Return and inspect", exact: true })
+    .getByRole("button", { name: "Return options", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Return and inspect", exact: true })
     .press("Enter");
   await expect(page.getByTestId(timelineInspectorTestId())).toBeVisible();
   await attachIRFixtureAdmission(info, corpus);
@@ -446,9 +448,11 @@ test("The import source of a record that was never imported shows the owner's em
     page.getByRole("button", { name: "Return", exact: true }),
     "View options",
   );
-  await page.getByLabel("Return options", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Return and inspect", exact: true })
+    .getByRole("button", { name: "Return options", exact: true })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Return and inspect", exact: true })
     .press("Enter");
   await expect(inspector).toBeVisible();
   await expect(inspector).toHaveAttribute("data-record-id", typed.record_id);

@@ -332,7 +332,6 @@
     {
       "owner_id": "web.report_builder",
       "paths": [
-        "apps/web/src/reportBuilder/MenuButton.tsx",
         "apps/web/src/reportBuilder/ReportBuilderWorkspace.tsx",
         "apps/web/src/reportBuilder/blockNames.ts",
         "apps/web/src/reportBuilder/builderContext.test.tsx",
@@ -572,6 +571,8 @@
         "apps/web/src/shared/WorkspaceStatusLine.test.tsx",
         "apps/web/src/shared/WorkspaceStatusLine.tsx",
         "apps/web/src/shared/auditReadValues.ts",
+        "apps/web/src/shared/controls/MenuButton.test.tsx",
+        "apps/web/src/shared/controls/MenuButton.tsx",
         "apps/web/src/shared/controls/controls.test.tsx",
         "apps/web/src/shared/controls/controls.tsx",
         "apps/web/src/shared/controls/icons.test.tsx",

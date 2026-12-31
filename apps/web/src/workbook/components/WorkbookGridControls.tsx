@@ -436,7 +436,6 @@ export function WorkbookGridControls({
       <WorkbookQuerySummarySlot>
         <WorkbookActiveQueryChips
           activeKey={surfaceState.rovingEntryKey}
-          condensed={chromeMode !== "base"}
           entryRefs={queryEntryRefs}
           onActivate={activateQueryChip}
           onCommand={onCommand}

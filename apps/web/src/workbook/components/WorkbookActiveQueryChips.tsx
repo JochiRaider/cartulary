@@ -1,4 +1,7 @@
-import { workbookQueryEntryTestId } from "@cartulary/ui-contracts";
+import {
+  workbookLayoutMetrics,
+  workbookQueryEntryTestId,
+} from "@cartulary/ui-contracts";
 import {
   type KeyboardEvent,
   type RefObject,
@@ -8,16 +11,24 @@ import {
   useState,
 } from "react";
 import { Chip } from "../../shared/controls/controls";
+import { workbookQuerySummaryContainer } from "../layout/WorkbookQuerySummarySlot";
+import type { WorkbookChromeMode } from "../layout/workbookResponsiveLayout";
 import type {
   WorkbookGridQueryCommand,
   WorkbookGridQueryControlProjection,
   WorkbookQueryChip,
 } from "../models/workbookGridQueryControls";
+import { queryEntryCapacity } from "../models/workbookViewBarWorkingSet";
 import { visuallyHiddenStyle } from "../utils/workbookStyles";
 
+/**
+ * The active entries of the query, in a strip of their own. The strip's chips
+ * are in the page in every band; how many show is a rule of style. The size
+ * of the window and the strip are then one layout, and the grid below keeps
+ * its scroll position through a change of band.
+ */
 export function WorkbookActiveQueryChips({
   activeKey,
-  condensed,
   entryRefs,
   onActivate,
   onCommand,
@@ -27,7 +38,6 @@ export function WorkbookActiveQueryChips({
   surface,
 }: {
   readonly activeKey: string | null;
-  readonly condensed: boolean;
   readonly entryRefs: RefObject<Map<string, HTMLButtonElement>>;
   readonly onActivate: (
     chip: WorkbookQueryChip,
@@ -109,19 +119,17 @@ export function WorkbookActiveQueryChips({
     }
   };
 
-  if (chips.length === 0 || projection.visibleChipCapacity === 0) return null;
+  if (projection.stripChips.length === 0) return null;
   return (
     <div
       aria-label="Active query chips"
-      hidden={projection.visibleChipCapacity === 0 || chips.length === 0}
+      data-query-strip=""
       role="toolbar"
-      style={{
-        ...chipRailStyle,
-        ...(condensed ? condensedChipRailStyle : null),
-      }}
+      style={chipRailStyle}
     >
+      <style>{chipStripRules}</style>
       <span style={visuallyHiddenStyle}>Active query chips</span>
-      {chips.map((chip) => {
+      {projection.stripChips.map((chip) => {
         const testId = workbookQueryEntryTestId(
           surface,
           chip.identity.kind,
@@ -129,7 +137,7 @@ export function WorkbookActiveQueryChips({
         );
         const tooltipId = `${testId}-description`;
         return (
-          <span key={chip.key} style={chipFrameStyle}>
+          <span data-query-strip-chip="" key={chip.key} style={chipFrameStyle}>
             <Chip
               ref={(element) => {
                 if (element === null) entryRefs.current.delete(chip.key);
@@ -141,8 +149,11 @@ export function WorkbookActiveQueryChips({
               data-testid={testId}
               style={chipButtonStyle}
               tabIndex={chip.key === resolvedActiveKey ? 0 : -1}
-              onBlur={() => {
-                focusedChip.current = null;
+              onBlur={(event) => {
+                // A chip that a narrower band hides loses focus before the
+                // shell knows the band: it hands its focus on after that.
+                if (event.currentTarget.checkVisibility?.() !== false)
+                  focusedChip.current = null;
                 setDescribedKey(null);
               }}
               onClick={(event) => onActivate(chip, event.currentTarget)}
@@ -182,11 +193,34 @@ export function WorkbookActiveQueryChips({
   );
 }
 
+/** What a band shows of the strip, below the width where the next one starts. */
+function chipBandRules(band: WorkbookChromeMode, belowCssPx: number): string {
+  const capacity = queryEntryCapacity(band);
+  return `
+@container ${workbookQuerySummaryContainer} (width < ${belowCssPx}px) {
+  [data-query-strip] { gap: var(--ct-spacing-xxs); }
+  ${
+    capacity === 0
+      ? "[data-query-strip]"
+      : `[data-query-strip-chip]:nth-child(n + ${capacity + 1} of [data-query-strip-chip])`
+  } { display: none; }
+}`;
+}
+
+const bandWidths = workbookLayoutMetrics(0);
+const chipStripRules = `
+[data-query-strip] { display: flex; gap: var(--ct-spacing-xs); }
+[data-query-strip-chip] { display: inline-flex; }
+${chipBandRules("narrow_desktop", bandWidths.baseMinWidthCssPx)}
+${chipBandRules("compact_desktop", bandWidths.narrowMinWidthCssPx)}
+${chipBandRules("below_supported_minimum", bandWidths.compactMinWidthCssPx)}
+`;
+
+// `display` and `gap` are the rules' above: a rule cannot change an inline
+// style.
 const chipRailStyle = {
   boxSizing: "border-box" as const,
-  display: "flex",
   alignItems: "center",
-  gap: "var(--ct-spacing-xs)",
   border: 0,
   padding: "0 var(--ct-spacing-sm)",
   minBlockSize: "var(--ct-layout-querySummaryHeight)",
@@ -200,10 +234,8 @@ const chipRailStyle = {
   flex: "1 1 auto",
   overflow: "visible",
 };
-const condensedChipRailStyle = { gap: "var(--ct-spacing-xxs)" };
 const chipFrameStyle = {
   position: "relative" as const,
-  display: "inline-flex",
   flex: "1 1 var(--ct-layout-querySummaryChipMaxInlineSize)",
   minInlineSize: "var(--ct-layout-viewBarQueryChipMinInlineSize)",
   maxInlineSize: "var(--ct-layout-querySummaryChipMaxInlineSize)",

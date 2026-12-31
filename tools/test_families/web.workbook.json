@@ -212,6 +212,7 @@
           "ActiveSurfaceSavedViewSelector dispatches base and saved selections only through the required navigation capability",
           "ActiveSurfaceSavedViewSelector falls back only after an unavailable addressed resource and current access classification",
           "ActiveSurfaceSavedViewSelector keeps write confirmation local when resource refresh fails",
+          "ActiveSurfaceSavedViewSelector leaves focus where a press on a blank place puts it when the page command settles unavailable",
           "ActiveSurfaceSavedViewSelector preserves system immutability and rechecks permission changes",
           "ActiveSurfaceSavedViewSelector requires explicit duplicate-risk confirmation before a new uncertain create attempt",
           "ActiveSurfaceSavedViewSelector retains accepted choices through continuation failure with a local exact retry",

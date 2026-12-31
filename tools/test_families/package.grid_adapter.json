@@ -243,6 +243,33 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "package.grid_adapter.regression.command_cell_hold",
+      "owner_id": "package.grid_adapter",
+      "family_id": "package.grid_adapter.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "package.grid_adapter.verification.adapter_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "packages/grid-adapter/src/commandCellHold.test.ts",
+        "titles": [
+          "command cell hold leaves an open editor and a position it does not hold alone",
+          "command cell hold moves the vendor's position for a focused command and returns it"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "package.grid_adapter.regression.core_builds_one_group_bucket_per_normalized_comm_ba814e2f02",
       "owner_id": "package.grid_adapter",
       "family_id": "package.grid_adapter.regression",
@@ -982,6 +1009,7 @@
       "selector": {
         "file": "packages/grid-adapter/src/focusedCellRetention.test.ts",
         "titles": [
+          "focused cell retention keeps a focused control in view where its cell is wider than the scrollport shows",
           "focused cell retention leaves the grid alone unless the focused cell was in view and lost it",
           "focused cell retention scrolls by the least amount when a shrinking scrollport would hide the focused cell"
         ],

@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:52a5b9ffa0329502ef4f7afd354195c2eabafde41e34ae21a02f89aceaa4317a",
+  "input_digest": "sha256:a0d35457d9be9e8b948b97bc14b514a3e76e754d7c2251a5522203accb067a95",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -1572,7 +1572,7 @@
     {
       "path": "tools/test_families/module.reference_data.json",
       "role": "test_family_manifest",
-      "hash": "sha256:204e2118554999be11f0e75a3f1e658c0d8eb28250e66e1e15f77f34f35c67ae"
+      "hash": "sha256:ebb17cf12691be3914e0baf6acb951db6dd3443f503825162aae100878793212"
     },
     {
       "path": "tools/test_families/module.reportcomposition.json",
@@ -1617,12 +1617,12 @@
     {
       "path": "tools/test_families/module.workbook.json",
       "role": "test_family_manifest",
-      "hash": "sha256:bc3339e3bef0bf77b04982e75ab52a9cb0f796631ec8b0c6b5d01eca1b80e11a"
+      "hash": "sha256:550f438810987842baa81f3169e8e9d1465714811aaeec73d3500e8d9d9e92c6"
     },
     {
       "path": "tools/test_families/package.grid_adapter.json",
       "role": "test_family_manifest",
-      "hash": "sha256:df1de42f3f14ab948792e8ce29f20f5d4c072f9bba7f6af9ea32d6a8c932dfc5"
+      "hash": "sha256:2c75daf3928fac35907c5d637b6f4dc08ba30872dee3fe947d4a11acbf69605f"
     },
     {
       "path": "tools/test_families/package.protocol_ts.json",
@@ -1727,7 +1727,7 @@
     {
       "path": "tools/test_families/web.application.json",
       "role": "test_family_manifest",
-      "hash": "sha256:24c7235a803ea75e3dd31a8faac745ee6b06f95f939c63687742a452a53ac886"
+      "hash": "sha256:0fc06a22758d58a4145ad9aeb255d2346cf57eca67a0878cfb42dd9d3d866729"
     },
     {
       "path": "tools/test_families/web.architecture.json",
@@ -1752,7 +1752,7 @@
     {
       "path": "tools/test_families/web.workbook.json",
       "role": "test_family_manifest",
-      "hash": "sha256:ac0609c44330c0f7a4d084c4100504115a3fc75a0015783db23a3f705bbe8121"
+      "hash": "sha256:b2d8d0ea7a8028bfad6c0240bc9ef46354b67fe1672808743ceaae04d9e1bd5d"
     },
     {
       "path": "tools/test_runner_registry.json",
@@ -1771,7 +1771,7 @@
     }
   ],
   "outputs": {
-    "tools/browser_e2e_batch_manifest.json": "sha256:ed4ed2518939d9f89a03791ab1175ca51c4215f6c305c9c4ea8882c91c9cd070",
+    "tools/browser_e2e_batch_manifest.json": "sha256:7ee00db7f0b6023446ce514c1d250c54814a5b983fedcc35c00b9e075fa1ab58",
     "tools/scheduler_manifest.json": "sha256:e0a6b0776d9b0a783d99264afa25a10636cec566aeb8d44f52580b6131eb5e4d",
     "tools/task_surface_manifest.json": "sha256:0ed6942e7aa3c0cde96a0634327cc085407e40ea8e15c28d3394d80402bf2039",
     "tools/task_surface.generated.mk": "sha256:5049f6bd42bdf5d27acbb3a961461e90cb19c9e4f37254a5ac2a253c6ed2d961",

@@ -19,7 +19,7 @@ owns account/incident concealment and retirement (REQ-04-169–170).
 | [WorkbookWorkbenchContext.tsx](WorkbookWorkbenchContext.tsx) | Semantic navigation actions and optional workbench presentation context. |
 | [useWorkbookWorkbench.ts](useWorkbookWorkbench.ts) | Staged query/locator admission, saved-view observation, Return and inspector handoff. |
 | [WorkbookSessionNavigation.ts](WorkbookSessionNavigation.ts) | Memory-local pins, bounded Return origins and cancellable attempt identity. |
-| [WorkbookWorkPanel.tsx](WorkbookWorkPanel.tsx) | Work, Return and stable footer navigation feedback. |
+| [WorkbookWorkPanel.tsx](WorkbookWorkPanel.tsx) | Work, Return with its menu of options, and stable footer navigation feedback. |
 | [WorkbookWorkspaceSeedHandOff.ts](WorkbookWorkspaceSeedHandOff.ts) | In-memory field-value seed slot from a record-context entry to the extension workspace it opens, bound to incident and workspace and consumed once. |
 
 A record-context entry that opens an extension workspace offers its seed to

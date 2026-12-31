@@ -84,7 +84,8 @@ export function useReferencePackAdminPresentation(
       originRef.current = null;
       return;
     }
-    if (!origin.isConnected || origin.matches(":disabled")) {
+    // Focus is moved only for a command that has left the page.
+    if (!origin.isConnected) {
       const recovery = rootRef.current?.querySelector<HTMLButtonElement>(
         "[data-rp-recovery]:not(:disabled)",
       );

@@ -21,6 +21,7 @@ import type {
   DeckSaveResult,
   ReportCompositionClient,
 } from "../../services/reportCompositionClient";
+import type { MenuEntry, MenuOrigin } from "../../shared/controls/MenuButton";
 import { operationRejection } from "../../testing/fetchMockTestSupport";
 import {
   BuilderContext,
@@ -35,7 +36,6 @@ import type {
   DrawingState,
 } from "../editor/SlideEditor";
 import { focusKey, focusTarget } from "../focusTargets";
-import type { MenuItem, MenuOrigin } from "../MenuButton";
 import type { DeckEdit } from "../model/DeckController";
 import { deleteBlock, setSlideTitle } from "../model/deckEdits";
 import {
@@ -374,7 +374,7 @@ const incident = () =>
   regions.incident as unknown as {
     initialKind: string;
     slideEvents: readonly string[];
-    recordInsertions: (record: IncidentRecord) => readonly MenuItem[];
+    recordInsertions: (record: IncidentRecord) => readonly MenuEntry[];
     onInsertScreenshot: (recordId: string) => void;
     onDragRecord: (drag: unknown) => void;
     writable: boolean;

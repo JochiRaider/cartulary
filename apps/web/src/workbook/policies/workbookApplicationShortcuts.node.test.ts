@@ -6,7 +6,6 @@ import {
 
 const eligibleContext: WorkbookApplicationShortcutContext = {
   capabilities: {
-    closeInspector: false,
     history: true,
     linkedEvidence: true,
     quickLink: true,
@@ -81,23 +80,6 @@ describe("Workbook application shortcuts", () => {
         stopPropagation: true,
       });
     }
-    expect(
-      decideWorkbookApplicationShortcut(
-        { key: "Escape" },
-        {
-          ...eligibleContext,
-          capabilities: {
-            ...eligibleContext.capabilities,
-            closeInspector: true,
-          },
-          focusOwner: "editor",
-        },
-      ),
-    ).toEqual({
-      kind: "close_inspector",
-      preventDefault: true,
-      stopPropagation: true,
-    });
   });
 
   it("does not consume an unavailable command", () => {
