@@ -103,6 +103,12 @@ answer. GD-6 is built by WS-8 and landed (section 8.13). GD-7 is built by
 WS-9 and landed (section 8.14). GD-8 is built by WS-10 and landed
 (section 8.15).
 
+Closed on 2026-12-31: WS-V2, the closing validation of WS-8 to WS-16
+(section 8.21), on the main line's `97801d69c`. Every row of `ci` that
+the work reaches has run there and passes, and so does one `make check`.
+WS-15 is the one workstream not built. It waits for the figure of WS-16's
+first item.
+
 Open:
 
 - WS-7's readings and choices (section 8.9), any of which the maintainer
@@ -2271,9 +2277,9 @@ three units what section 7.5 describes for GD-5.
 | WS-12 Room in the states not measured | G-18 | None; Q-19 is answered (form A) | DONE: measured and its browser row landed 2026-12-30 (section 8.17); the merge of rows built and landed 2026-12-30 (section 8.18) |
 | WS-13 The graph read's columns and sort | G-13 | None; Q-16 is answered (form A) | DONE: built and landed 2026-12-29 (section 8.12) |
 | WS-14 The answer's size, to the platform's owner | Q-17 | None; Q-17 is answered (form A) | DONE: written up 2026-12-30, nothing built (section 8.19) |
-| WS-15 Fewer pictures for a selection | G-19 | None; better after WS-16's first item | TODO (section 8.11) |
+| WS-15 Fewer pictures for a selection | G-19 | The figure of WS-16's first item, which may show it is not worth doing | WAITING (sections 8.11 and 8.20) |
 | WS-16 Proofs no run has reached | G-10's remainder | The maintainer's browser, for its first item | PARTLY DONE: every item but the first is run, and the three faults it found are repaired and landed (section 8.20). The first item's page waits for the maintainer's browser |
-| WS-V2 Closing validation | All of WS-8 to WS-16 | Every one of them that was built | TODO (section 8.11) |
+| WS-V2 Closing validation | All of WS-8 to WS-16 | Every one of them that was built | DONE 2026-12-31 on `97801d69c`, without WS-15 (section 8.21) |
 
 WS-1 is one step and not several, for two reasons. A package with no
 importer and a module that only tests reach both fail the dead-code pass,
@@ -5004,19 +5010,15 @@ section 5, the new rows proven by mutation, and this tracker updated.
   Every picture and figure of this plan is still from software drawing.
   The browsers of the host this plan ran on cannot be given the graphics
   device, and one attempt reset that host (2026-12-27).
-- **WS-V2. Closing validation.** After the workstreams that were built.
-  The recipe is section 8.10: size the paths with `make test-affected`
-  for `check` and for `ci`, run the `beyond-check` suite, run by owner
-  the rows neither holds, compare the goldens strictly, and end with
-  one `make check`. A browser group that ends `resource_conflict` lost
-  its port to another session's run: run the suite again and the rest
-  is reused.
+- **WS-V2. Closing validation.** Done, section 8.21, without WS-15. If
+  WS-15 is built, its own checks close it.
 
 **A suggested order.** The three units are adopted, and WS-8 to WS-11 have
 landed. WS-12 has measured, and the merge of rows that Q-19 decided has
 landed. WS-14 is written up.
 WS-16 has run but for its first item, which comes whenever the maintainer
-can open the served page; then WS-15, and WS-V2 last.
+can open the served page. WS-V2 has run. WS-15 follows the first item's
+figure, if that calls for it.
 
 **What this plan met that the next thread will meet.**
 
@@ -6072,8 +6074,10 @@ drawing between the two moves.
 | 13 rows of the drawing at two device pixels to a CSS pixel, by a temporary line in the spec file | 13 pass (run `ws16-dpr2-final-231258`). Four passed before the repairs, and 11 with faults 1 and 2 repaired |
 | The four new or extended rows, `make test-stress` with `REPEAT=10 LOAD=none` | 10 of 10 repeats pass (run `ws16-stress-231516`) |
 
-Not run: `make check`, the whole visual suite, the measurement rows on the
-final tree, and the rows that only `ci` selects for other owners.
+Not run by WS-16: `make check`, the whole visual suite, the measurement
+rows on the final tree, and the rows that only `ci` selects for other
+owners. The landing ran the visual suite, and WS-V2 the rest (section
+8.21).
 
 **Found and not built.**
 
@@ -6096,6 +6100,90 @@ is worth doing.
 **Not proven.** A real change of screen: the row and the scratch pages
 change the ratio by the browser's emulation. A capture larger than the
 Cisco example from a real network. More than four queries at once.
+
+### 8.21 WS-V2 results
+
+The maintainer's instruction was "Once it lands, continue the plan with
+WS-V2", given on 2026-12-31 while WS-16's repairs were being landed.
+**Status: DONE on 2026-12-31.** No product file changed.
+
+**What was validated.** The main line's `97801d69c`, in the worktree
+`nf-graph-ws1` with nothing uncommitted. It was the main line's tip from
+the first run to the last. The work since WS-V is eight commits that
+change more than documents: `58c803239`, `357127ae1`, `c8f310699`,
+`a3bf3fe90`, `8b60aabac`, `87d526943`, `4e9135794` and `97801d69c`.
+Together they change 67 such paths. WS-15 is not among them.
+
+**Sizing.** `make test-affected` over the 67 paths: 1,095 rows of `check`
+and 1,836 of `ci`. Of the 741 that only `ci` holds, 633 are browser rows,
+most of them other owners', which the work reaches through the shared web
+build.
+
+| Run | Result |
+| --- | --- |
+| `make test-slice SUITE=beyond-check` (`wsv2-beyond`) | 810 of 810 rows pass, in 34 minutes. It holds 715 of the 741 |
+| `make test-slice AFFECTED=check` over the 67 paths, beside it (`wsv2-affected`) | 1,095 of 1,095 rows pass, in 23 minutes |
+| The other 26 rows, one slice per owner, `harness.browser` last (`wsv2-left-*`, seven owners) | 26 pass |
+| `make browser-e2e SUITE=visual` with the probe below (`wsv2-probe`) | 60 of 60 rows pass |
+| `make check` (`wsv2-check`), on the clean tree | Pass: 2,138 rows, in 194 s, 253 units from the cache |
+| The six measurement rows of Network Flow and the server's graph query row, alone and in turn (`wsv2-m-*`) | 7 pass |
+| `make go-gosec-audit`, and `make test-slice OPERATION=harness.release_inventory_artifacts` | Pass |
+
+Nothing failed, and nothing was run a second time.
+
+**Strict comparison of the goldens.** The probe of section 8.10, fitted to
+the helper as it is now and removed after the run, with the file's digest
+what it was before. All 279 captures were compared with their goldens.
+
+- 227 are pixel for pixel the captures, where WS-V found 169 of 275.
+- 48 differ nowhere by more than 12 of 255 levels.
+- Four differ by more, each in one to three pixels:
+  `incident-create-pending`, `contextual-decision-authoring`,
+  `linked-note-authoring`, and one of this plan's,
+  `network-flow-analysis-saved-graph-result`.
+- The other nine Network Analysis goldens are pixel for pixel the
+  captures.
+- The one of this plan holds a faint red speck of two pixels on empty
+  ground, right of "Graph built.". The capture is clean there. It looks
+  like the remnant of a repaint, caught when the golden was taken (section
+  8.18); its cause was not looked into. The golden was not replaced: the
+  product is right, and the comparison passes.
+
+**The measurements.** One run each, beside the earlier figures.
+
+| Figure | First measured (section 8.8) | Now |
+| --- | --- | --- |
+| A graph of 400,000 rows, asked of the server | 5.5 to 5.7 s | 3.4 to 3.9 s |
+| The same with example row references | 6.9 s, 1.6 GB at the peak | 5.0 s, 0.8 GB |
+| Press to the finished drawing at the caps | 5.9 s | 6.4 s |
+| The same for a saved result | 8.5 s | 8.8 s |
+| One drag step | 276 ms | 341 ms |
+| One wheel step | 806 ms | 1,204 ms |
+| Press to the selection drawn | 1,238 ms, five pictures | 1,069 ms, four |
+
+The server is faster since WS-13. The drawing's steps cost more than in
+section 8.8 because its region is taller since WS-7, and software pays by
+the pixel. Neither is slower than the runs since then: 354 to 398 ms for a
+drag step and 1,014 to 1,372 ms for a wheel step (sections 8.13 and 8.14).
+
+**Not run, and why.**
+
+- `make ci` as one command: each of its rows that the work reaches ran as
+  above, and the maintainer limits that command.
+- The operation `harness.deployable_shape`. Only `make ci` and
+  `make package-release` run it.
+- `make release-check`. Another session ran it on `4e9135794`, which holds
+  all of this work but WS-16's repairs, and it passed (cross-owner
+  tracker).
+- The planted faults of each workstream again. Each is recorded with its
+  workstream.
+
+**What the plan leaves open.** WS-16's first item, how a drawing at the
+caps moves in an accelerated browser, and WS-15, which waits for it. G-20
+to G-24 of section 5, which are found and not built. Section 21 of the
+cross-owner tracker, the size of a large graph answer, which waits for the
+platform's owner. The readings listed under "Open" at the head of this
+document.
 
 ## 9. Risks
 
@@ -6655,3 +6743,10 @@ Cisco example from a real network. More than four queries at once.
   `99f88d6f1` and checked again there. Next: the first item, when the
   maintainer opens the page; then WS-15 if its figure calls for it, and
   WS-V2.
+- **2026-12-31. WS-V2, the closing validation (section 8.21).** On the
+  maintainer's "Once it lands, continue the plan with WS-V2". On
+  `97801d69c`: 1,836 rows of `ci` that the work reaches, one `make check`
+  and seven measurement rows pass, with nothing run twice. One golden of
+  this plan holds a stray speck of two pixels. Check: section 8.21, and
+  `make lint-markdown` in the worktree. Next: the maintainer opens the page
+  of WS-16's first item, whose figure decides WS-15.
