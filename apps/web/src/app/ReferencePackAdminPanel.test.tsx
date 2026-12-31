@@ -468,6 +468,35 @@ describe("ReferencePackAdminPanel", () => {
     admission.resolve(errorResponse("invalid_reference_pack_request", 400));
   });
 
+  it("leaves focus where a press on a blank place puts it while the pressed command is unavailable", async () => {
+    const jobRead = deferred<Response>();
+    fetchMock.mockImplementation((input, init) =>
+      init?.method === "POST"
+        ? Promise.resolve(
+            jsonResponse(
+              {
+                data: referencePackJobFixture(),
+                meta: { request_id: "admission" },
+              },
+              202,
+            ),
+          )
+        : String(input).startsWith("/api/v1/jobs/")
+          ? jobRead.promise
+          : Promise.resolve(jsonResponse(packListEnvelope([packResource()]))),
+    );
+    render(<ReferencePackAdminPanel session={session(true)} />);
+    await screen.findByTestId(
+      referencePackRowTestId("type_registry.host", "1"),
+    );
+    const refresh = screen.getByTestId(referencePackRefreshAllButtonTestId());
+    act(() => refresh.focus());
+    fireEvent.click(refresh);
+    act(() => refresh.blur());
+    await waitFor(() => expect(refresh).toHaveProperty("disabled", true));
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("keeps uncertain refresh recovery beside the exact captured request", async () => {
     fetchMock.mockImplementation((_input, init) =>
       init?.method === "POST"

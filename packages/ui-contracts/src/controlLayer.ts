@@ -188,6 +188,14 @@ export function cartularyMenuSurfaceAttributes(cut: {
   };
 }
 
+/**
+ * A button that opens a menu under itself shows a mark after its label. The
+ * menu it opens, and a context menu, lists its entries as rows of one height:
+ * under the button (`trigger`) or at a point of the window (`point`).
+ */
+export const cartularyMenuButtonAttribute = "data-ct-menu-button";
+export const cartularyMenuListAttribute = "data-ct-menu-list";
+
 /** What a state changes: the three properties the layer owns. */
 /**
  * A picture part is a native button that is a part of a picture and not a
@@ -694,6 +702,8 @@ function padded(tone: "primary" | "secondary" | "danger") {
  * The layout a control has when its component sets none. These rules have no
  * specificity, so any rule or inline style of the component replaces them.
  */
+const menuListEntry = `[${cartularyMenuListAttribute}] > [data-ct-control="menu_item"]`;
+
 const layoutRules = `:where([data-ct-control]) {
   box-sizing: border-box;
   margin: 0;
@@ -846,6 +856,56 @@ ${padded("secondary")}
   overflow-y: auto;
   overscroll-behavior: contain;
   color: inherit;
+}
+/* A menu button's mark, and the menu it opens. */
+[${cartularyMenuButtonAttribute}]::after {
+  content: "";
+  inline-size: 0;
+  block-size: 0;
+  margin-inline-start: ${token("--ct-spacing-xxs")};
+  border-inline: 4px solid transparent;
+  border-block-start: 4px solid currentColor;
+}
+[${cartularyMenuButtonAttribute}]:empty::after {
+  margin-inline-start: 0;
+}
+/* The mark alone stands beside the button it belongs to. It takes the least
+   width a dense target has (Design §8.3A), with the mark in its middle. */
+:where([${cartularyMenuButtonAttribute}]:empty) {
+  inline-size: 24px;
+  padding-inline: 0;
+}
+:where([${cartularyMenuListAttribute}]) {
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 12rem;
+  padding: ${token("--ct-spacing-xxs")};
+}
+:where([${cartularyMenuListAttribute}="trigger"]) {
+  position: absolute;
+  inset-block-start: calc(100% + 2px);
+  inset-inline-start: 0;
+}
+/* A menu at a point has the window for its room. */
+:where([${cartularyMenuListAttribute}="point"]) {
+  position: fixed;
+  max-block-size: 100dvh;
+}
+:where(${menuListEntry}) {
+  min-block-size: 32px;
+  padding: ${token("--ct-spacing-xxs")} ${token("--ct-spacing-sm")};
+  white-space: nowrap;
+}
+/* A choice among several shows a check mark on the current one, and an entry
+   that turns something on and off shows one while it is on. */
+${menuListEntry}[aria-checked]::before {
+  content: "";
+  flex: none;
+  inline-size: 1.25rem;
+}
+${menuListEntry}[aria-checked="true"]::before {
+  content: "\\2713";
 }
 /* The command of a disclosure keeps the browser's marker, which is drawn on
    a list item only. Its box is as wide as its label, its label wraps, and a
@@ -1118,6 +1178,12 @@ const stateRules = [
   `[data-ct-control]:focus-visible, ${fileChooser}:focus-visible, [${cartularyChoiceAttribute}]:focus-visible {
   outline: ${token("--ct-component-focus-ring-border")};
   outline-offset: ${token("--ct-component-focus-ring-offset")};
+}`,
+  // The ring of a menu's entry sits inside the entry, and the ring of a menu
+  // that has none to focus inside the menu, where the menu does not clip it.
+  `${menuListEntry}:focus-visible, [${cartularyMenuListAttribute}]:focus-visible {
+  outline: ${token("--ct-component-focus-ring-border")};
+  outline-offset: -2px;
 }`,
   `@media (prefers-reduced-motion: reduce) {
   [data-ct-control], [${cartularyPicturePartAttribute}], ${fileChooserButton()} {

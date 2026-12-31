@@ -53,7 +53,7 @@ func CaptureFixtureGraph(t testing.TB, db dbport.DB, limits EffectiveLimits, inc
 	}
 	var rejected any
 	if failure != nil {
-		presented := semanticHTTPError(failure)
+		presented := completeRouteError(semanticHTTPError(failure), "nf.graphs.query")
 		rejected = map[string]any{"status": presented.Status, "code": presented.Code, "message": presented.Message, "retryable": presented.Retryable, "details": presented.Details}
 	}
 	return map[string]any{"projection_invocations": invocations, "visited_rows": reader.visited, "result": result, "failure": rejected}

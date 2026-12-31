@@ -260,7 +260,7 @@ func TestNetworkFlowIndicatorLinkingFixtureComparison(t *testing.T) {
 }
 
 func TestNetworkFlowIndicatorMismatchFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-017-indicator-link-mismatch", 8, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-017-indicator-link-mismatch", 9, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return runLinkFixtureFamily(t, bundle, nil)
 	})
 }

@@ -520,6 +520,7 @@ func AssertErrorDetailShape(t *testing.T) {
 		t.Fatalf("unexpected API error details: %#v", details)
 	}
 	assertRouteErrorDetailsComplete(t)
+	assertRouteErrorTextsReadable(t)
 	assertEmittedReasonCodesRegistered(t)
 }
 

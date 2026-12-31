@@ -10,12 +10,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  Button,
-  DisclosureSummary,
-  MenuItem,
-} from "../../shared/controls/controls";
+import { Button, DisclosureSummary } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
+import { MenuButton } from "../../shared/controls/MenuButton";
 import { useWorkbookSecondaryPanel } from "../../shared/WorkbookRecoveryBoundary";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
 import {
@@ -529,39 +526,21 @@ export function WorkbookReturnControl() {
         <Icon id="return" />
         Return
       </Button>
-      <details style={{ position: "relative" }}>
-        {/* These options are a menu drawn as a disclosure. Until they are a
-            menu of the layer they keep their own glyph and show no marker. */}
-        <DisclosureSummary
-          style={{ listStyle: "none" }}
-          aria-label="Return options"
-        >
-          ▾
-        </DisclosureSummary>
-        <MenuItem
-          style={returnAndInspectLayoutStyle}
-          disabled={
-            !state.readable || !state.trail.at(-1)?.recordId || state.pending
-          }
-          data-workbook-navigation="true"
-          onClick={(event) => {
-            event.currentTarget.closest("details")?.removeAttribute("open");
-            workbench.returnToOrigin(true);
-          }}
-        >
-          Return and inspect
-        </MenuItem>
-      </details>
+      <MenuButton
+        hideLabel
+        label="Return options"
+        items={[
+          {
+            key: "return_and_inspect",
+            label: "Return and inspect",
+            enabled:
+              state.readable &&
+              Boolean(state.trail.at(-1)?.recordId) &&
+              !state.pending,
+            onSelect: () => workbench.returnToOrigin(true),
+          },
+        ]}
+      />
     </div>
   );
 }
-
-// Layout only: the one item of the Return control's menu, below its summary.
-const returnAndInspectLayoutStyle = {
-  position: "absolute",
-  insetBlockStart: "100%",
-  insetInlineStart: 0,
-  zIndex: 30,
-  inlineSize: "max-content",
-  whiteSpace: "nowrap",
-} satisfies CSSProperties;

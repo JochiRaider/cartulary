@@ -2612,6 +2612,33 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.application.regression.menu_button",
+      "owner_id": "web.application",
+      "family_id": "web.application.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.application.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/shared/controls/MenuButton.test.tsx",
+        "titles": [
+          "MenuButton holds focus on a menu whose entries all are unavailable, so its key and a press outside close it",
+          "MenuButton shows its mark alone with its label as name and tooltip, and opens, chooses and returns focus by keyboard"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.application.regression.metadata_departure",
       "owner_id": "web.application",
       "family_id": "web.application.regression",
@@ -2904,12 +2931,12 @@
           "registered overlay navigation closes without restoring when focus leaves the registered surface",
           "registered overlay navigation focuses on open, wraps, skips disabled items, and restores on Escape",
           "registered overlay navigation keeps a programmatically focused overlay root inside the focus boundary",
-          "registered overlay navigation keeps form control keys native, wraps only boundary Tab, and reconciles disabled focus",
+          "registered overlay navigation keeps form control keys native, wraps only boundary Tab, and reconciles removed focus",
+          "registered overlay navigation leaves focus where a press on a blank place puts it while the focused item is unavailable",
           "registered overlay navigation passes over an unavailable item by arrow keys, natively disabled or marked aria-disabled",
           "registered overlay navigation preserves aria-disabled focus and ordinary navigation through asynchronous settlement",
           "registered overlay navigation reconciles a removed focused item without using its detached element",
           "registered overlay navigation restores through the fallback when closing unmounts the navigation owner",
-          "registered overlay navigation retains a form through native disabled blur without swallowing deliberate focus departure",
           "registered overlay navigation returns to the trigger when the last registered item disappears",
           "registered overlay navigation validates a semantic replacement and never reclaims an outside destination"
         ],

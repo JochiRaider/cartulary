@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-028-graph-aggregate-bounds",
-  "freeze_revision": 8,
+  "freeze_revision": 9,
   "outcomes": [
     {
       "case": "exact-twenty-digit-sum",
@@ -6064,7 +6064,7 @@
           },
           "response": {
             "code": "network_flow_counter_sum_limit_exceeded",
-            "message": "network_flow_counter_sum_limit_exceeded",
+            "message": "a sum of the graph has too many digits",
             "status": 413,
             "retryable": false,
             "request_id": "$request-id",
@@ -6079,11 +6079,11 @@
           },
           "composition": {
             "projection_invocations": [],
-            "visited_rows": 2,
+            "visited_rows": 3,
             "result": null,
             "failure": {
               "code": "network_flow_counter_sum_limit_exceeded",
-              "message": "network_flow_counter_sum_limit_exceeded",
+              "message": "a sum of the graph has too many digits",
               "status": 413,
               "retryable": false,
               "details": {
@@ -8428,7 +8428,7 @@
           },
           "response": {
             "code": "network_flow_counter_sum_limit_exceeded",
-            "message": "network_flow_counter_sum_limit_exceeded",
+            "message": "a sum of the graph has too many digits",
             "status": 413,
             "retryable": false,
             "request_id": "$request-id",
@@ -8443,11 +8443,11 @@
           },
           "composition": {
             "projection_invocations": [],
-            "visited_rows": 2,
+            "visited_rows": 3,
             "result": null,
             "failure": {
               "code": "network_flow_counter_sum_limit_exceeded",
-              "message": "network_flow_counter_sum_limit_exceeded",
+              "message": "a sum of the graph has too many digits",
               "status": 413,
               "retryable": false,
               "details": {
@@ -10542,7 +10542,7 @@
           },
           "response": {
             "code": "network_flow_graph_limit_exceeded",
-            "message": "network_flow_graph_limit_exceeded",
+            "message": "graph exceeds one of its limits",
             "status": 413,
             "retryable": false,
             "request_id": "$request-id",
@@ -10557,11 +10557,11 @@
           },
           "composition": {
             "projection_invocations": [],
-            "visited_rows": 1,
+            "visited_rows": 2,
             "result": null,
             "failure": {
               "code": "network_flow_graph_limit_exceeded",
-              "message": "network_flow_graph_limit_exceeded",
+              "message": "graph exceeds one of its limits",
               "status": 413,
               "retryable": false,
               "details": {
@@ -12622,7 +12622,7 @@
           },
           "response": {
             "code": "network_flow_graph_limit_exceeded",
-            "message": "network_flow_graph_limit_exceeded",
+            "message": "graph exceeds one of its limits",
             "status": 413,
             "retryable": false,
             "request_id": "$request-id",
@@ -12637,11 +12637,11 @@
           },
           "composition": {
             "projection_invocations": [],
-            "visited_rows": 1,
+            "visited_rows": 2,
             "result": null,
             "failure": {
               "code": "network_flow_graph_limit_exceeded",
-              "message": "network_flow_graph_limit_exceeded",
+              "message": "graph exceeds one of its limits",
               "status": 413,
               "retryable": false,
               "details": {
@@ -14701,7 +14701,7 @@
           },
           "response": {
             "code": "network_flow_counter_sum_limit_exceeded",
-            "message": "network_flow_counter_sum_limit_exceeded",
+            "message": "a sum of the graph has too many digits",
             "status": 413,
             "retryable": false,
             "request_id": "$request-id",
@@ -14716,11 +14716,11 @@
           },
           "composition": {
             "projection_invocations": [],
-            "visited_rows": 1,
+            "visited_rows": 2,
             "result": null,
             "failure": {
               "code": "network_flow_counter_sum_limit_exceeded",
-              "message": "network_flow_counter_sum_limit_exceeded",
+              "message": "a sum of the graph has too many digits",
               "status": 413,
               "retryable": false,
               "details": {

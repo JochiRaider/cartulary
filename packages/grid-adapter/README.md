@@ -78,7 +78,16 @@ loses space, for example to a notice that arrives beside the grid. If the cell
 was in view on the axis that lost space, the grid scrolls by the least amount
 that shows it again. A cell that was already out of view, a scrollport that
 grows and a grid without focus move nothing, and an open editor keeps its own
-reveal.
+reveal. A row's command that holds focus is kept in view by the same rule.
+
+`commandCellHold.ts` keeps a row's command drawn while it holds focus. The
+vendor draws only the columns near the viewport and the column of its selected
+cell. While a command has focus, the adapter gives the vendor the command's
+cell as its selected cell, so the command is not dropped when the grid
+narrows or scrolls, and publishes the analyst's active cell, selection and
+range unchanged. The hold ends when focus leaves the command. It keeps a
+position and not a record: rows that move under a command that is scrolled out
+of view can still cost it its focus.
 
 Reordering reconciles the vendor editor position by semantic record and field
 even when an external control owns focus. The adapter closes the vendor's

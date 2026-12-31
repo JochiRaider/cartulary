@@ -410,7 +410,9 @@ test("a11y.inspector selection editing and destructive cancellation restore focu
   await expect(page.getByTestId(timelineInspectorTestId())).not.toContainText(
     "no_row_selected",
   );
-  await page.keyboard.press("Escape");
+  await page
+    .getByTestId(workbookInspectorCloseButtonTestId(timelineViewSchemaId))
+    .press("Escape");
   await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
   await expectVisibleFocus(toggle);
   await expectEmptyOverlayEntry(toggle);

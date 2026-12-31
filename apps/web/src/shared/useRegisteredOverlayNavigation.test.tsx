@@ -105,8 +105,10 @@ function OverlayHarness({
 }
 
 function UnmountingOverlayHarness({
+  disabled = false,
   restoreFocusOnUnmount = true,
 }: {
+  readonly disabled?: boolean;
   readonly restoreFocusOnUnmount?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -120,6 +122,7 @@ function UnmountingOverlayHarness({
       </button>
       {isOpen ? (
         <UnmountingOverlay
+          disabled={disabled}
           fallbackRef={fallbackRef}
           onClose={() => setIsOpen(false)}
           returnRef={returnRef}
@@ -133,9 +136,11 @@ function UnmountingOverlayHarness({
 function FormOverlayHarness({
   ariaDisabledKey,
   disableLast = false,
+  removeLast = false,
 }: {
   readonly ariaDisabledKey?: "second" | "last";
   readonly disableLast?: boolean;
+  readonly removeLast?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const onRequestClose = useCallback(() => setIsOpen(false), []);
@@ -143,7 +148,7 @@ function FormOverlayHarness({
   const navigation = useRegisteredOverlayNavigation({
     initialItemKey: "first",
     isOpen,
-    itemKeys: formItemKeys,
+    itemKeys: removeLast ? formItemKeys.slice(0, 2) : formItemKeys,
     keyboardMode: "form",
     onRequestClose,
     reconcileItems: true,
@@ -173,14 +178,16 @@ function FormOverlayHarness({
             aria-label="Second"
             aria-disabled={ariaDisabledKey === "second"}
           />
-          <button
-            ref={navigation.registerItem("last")}
-            aria-disabled={ariaDisabledKey === "last"}
-            disabled={disableLast}
-            type="button"
-          >
-            Last
-          </button>
+          {removeLast ? null : (
+            <button
+              ref={navigation.registerItem("last")}
+              aria-disabled={ariaDisabledKey === "last"}
+              disabled={disableLast}
+              type="button"
+            >
+              Last
+            </button>
+          )}
         </div>
       ) : null}
     </div>
@@ -188,11 +195,13 @@ function FormOverlayHarness({
 }
 
 function UnmountingOverlay({
+  disabled,
   fallbackRef,
   onClose,
   returnRef,
   restoreFocusOnUnmount,
 }: {
+  readonly disabled: boolean;
   readonly fallbackRef: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
   readonly returnRef: RefObject<HTMLElement | null>;
@@ -212,6 +221,7 @@ function UnmountingOverlay({
   return (
     <button
       ref={navigation.registerItem("only")}
+      disabled={disabled}
       type="button"
       onKeyDown={(event) => navigation.onItemKeyDown(event, "only")}
     >
@@ -256,24 +266,41 @@ describe("registered overlay navigation", () => {
     expect(screen.queryByRole("dialog", { name: "Form" })).toBeNull();
   });
 
-  it("retains a form through native disabled blur without swallowing deliberate focus departure", () => {
+  it("leaves focus where a press on a blank place puts it while the focused item is unavailable", () => {
     const { rerender } = render(<FormOverlayHarness />);
     fireEvent.click(screen.getByRole("button", { name: "Open form" }));
-    const last = screen.getByRole<HTMLButtonElement>("button", {
-      name: "Last",
-    });
+    const last = screen.getByRole("button", { name: "Last" });
     act(() => last.focus());
-    // jsdom does not emit the native blur caused by disabling a focused button.
-    last.disabled = true;
-    fireEvent.blur(last, { relatedTarget: null });
-    expect(screen.getByRole("dialog", { name: "Form" })).toBeTruthy();
+    // An item that is still there keeps its place until the analyst leaves it.
     rerender(<FormOverlayHarness disableLast />);
-    const second = screen.getByRole("textbox", { name: "Second" });
-    expect(document.activeElement).toBe(second);
-    fireEvent.blur(second, { relatedTarget: null });
+    expect(document.activeElement).toBe(last);
+    const back = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "Tab",
+      shiftKey: true,
+    });
+    last.dispatchEvent(back);
+    expect(back.defaultPrevented).toBe(false);
+    // jsdom does not blur a natively disabled control by itself.
+    fireEvent.blur(last, { relatedTarget: null });
     expect(screen.queryByRole("dialog", { name: "Form" })).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+
+    // The same press in an overlay that stays open through it.
+    cleanup();
+    const view = render(<UnmountingOverlayHarness />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open unmounting overlay" }),
+    );
+    const only = screen.getByRole("button", { name: "Only action" });
+    expect(document.activeElement).toBe(only);
+    act(() => only.blur());
+    view.rerender(<UnmountingOverlayHarness disabled />);
+    expect(screen.getByRole("button", { name: "Only action" })).toBe(only);
+    expect(document.activeElement).toBe(document.body);
   });
-  it("keeps form control keys native, wraps only boundary Tab, and reconciles disabled focus", () => {
+  it("keeps form control keys native, wraps only boundary Tab, and reconciles removed focus", () => {
     const { rerender } = render(<FormOverlayHarness />);
     const trigger = screen.getByRole("button", { name: "Open form" });
     fireEvent.click(trigger);
@@ -302,7 +329,7 @@ describe("registered overlay navigation", () => {
     expect(document.activeElement).toBe(first);
     fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(last);
-    rerender(<FormOverlayHarness disableLast />);
+    rerender(<FormOverlayHarness removeLast />);
     expect(document.activeElement).toBe(second);
     fireEvent.keyDown(second, { key: "Escape", isComposing: true });
     expect(screen.getByRole("dialog", { name: "Form" })).toBeTruthy();

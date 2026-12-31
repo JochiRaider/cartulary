@@ -195,7 +195,7 @@ func (m *Module) RegisterRoutes() httpapi.RouteRegistrar {
 		// Core 01 REQ-01-707 family clause): the incident gate runs between the
 		// incident identifier and the table or graph-view identifier.
 		return httpapi.BindAdmittedOwnerOrderRoutes(mux, deps, httpapi.OwnerOrder{
-			OwnerID: routeOwnerID, Gate: service.admitIncident, Handlers: service.operationHandlers(),
+			OwnerID: routeOwnerID, Gate: service.admitIncident, NotFoundTexts: routeErrorTexts, Handlers: service.operationHandlers(),
 		})
 	}
 }

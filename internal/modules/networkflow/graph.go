@@ -599,34 +599,48 @@ func rowMatchesGraphQuery(row flowFacts, filters []queryFilter, timeRange graphT
 	return true, nil
 }
 
+// composeGraphRow adds one selected row to what a graph counts, by time bucket
+// where the aggregation has them. It names no limit: each count stops at its
+// limit plus one, a count that can no longer change the judgement is left as it
+// is, and validateGraphLimits judges them all once the read has ended.
 func composeGraphRow(incidentID uuid.UUID, row flowFacts, tableByID map[string]tableRecord, composition *graphComposition) *semanticFailure {
-	if composition != nil && composition.Aggregation.Mode == "time_bucket_v1" {
-		return composeTimeBucketGraphRow(incidentID, row, tableByID, composition)
-	}
-	return composeDefaultGraphRow(incidentID, row, tableByID, composition)
-}
-
-func composeDefaultGraphRow(incidentID uuid.UUID, row flowFacts, tableByID map[string]tableRecord, composition *graphComposition) *semanticFailure {
 	composition.ContributingRows++
-	if composition.ResultLimits.MaxContributingRows > 0 && composition.ContributingRows > composition.ResultLimits.MaxContributingRows {
-		return graphLimitExceeded("contributing_row_limit_exceeded", "network_flow.max_contributing_rows_per_graph", composition.ResultLimits.MaxContributingRows, composition.ResultLimits.MaxContributingRows+1)
+	if composition.exceedsContributingRows() || composition.exceedsVertices() {
+		return nil
 	}
-	key, valid := edgeSemanticsForRow(row, tableByID[row.NetworkFlowTableID])
+	table := tableByID[row.NetworkFlowTableID]
+	key, valid := edgeSemanticsForRow(row, table)
 	if !valid {
 		return newSemanticFailure(failureInvalidRequest, fieldDirection, "invalid_value")
 	}
 	srcID := endpointID(incidentID, "ip", key.First.IP)
 	dstID := endpointID(incidentID, "ip", key.Second.IP)
 	srcVertex := ensureGraphVertex(composition.Vertices, srcID, key.First.IP)
+	if composition.exceedsVertices() {
+		return nil
+	}
 	dstVertex := ensureGraphVertex(composition.Vertices, dstID, key.Second.IP)
-	if len(composition.Vertices) > composition.ResultLimits.MaxVertices {
-		return graphLimitExceeded("vertex_limit_exceeded", "network_flow.max_graph_vertices", composition.ResultLimits.MaxVertices, composition.ResultLimits.MaxVertices+1)
+	if composition.exceedsVertices() || composition.exceedsEdges() {
+		return nil
 	}
-	addGraphVertexRow(srcVertex, row, tableByID[row.NetworkFlowTableID])
+	addGraphVertexRow(srcVertex, row, table)
 	if dstID != srcID {
-		addGraphVertexRow(dstVertex, row, tableByID[row.NetworkFlowTableID])
+		addGraphVertexRow(dstVertex, row, table)
 	}
-	edgeID := key.identity(incidentID, nil, nil)
+	var bucket *graphTimeBucket
+	var bucketStart, bucketEnd *time.Time
+	if composition.Aggregation.Mode == "time_bucket_v1" {
+		index := temporalBucketIndex(composition.TimeBuckets, row.FlowStartUTC)
+		if index < 0 {
+			return invalidTimeRange("network_flow.flow_start_utc", "invalid_bound", nil, nil)
+		}
+		bucket = &composition.TimeBuckets[index]
+		bucketStart, bucketEnd = &bucket.StartUTC, &bucket.EndUTC
+		bucket.ContributingRowCount++
+		bucket.UniqueVertexIDs[srcID] = struct{}{}
+		bucket.UniqueVertexIDs[dstID] = struct{}{}
+	}
+	edgeID := key.identity(incidentID, bucketStart, bucketEnd)
 	edge := composition.Edges[edgeID]
 	if edge == nil {
 		edge = &graphEdge{Semantics: key,
@@ -641,10 +655,15 @@ func composeDefaultGraphRow(incidentID uuid.UUID, row flowFacts, tableByID map[s
 			LastFlowEndUTC:      row.FlowEndUTC.UTC(),
 			ContributingTableID: map[string]struct{}{},
 			MappingFingerprints: map[string]struct{}{},
+			BucketStartUTC:      cloneTime(bucketStart),
+			BucketEndUTC:        cloneTime(bucketEnd),
 		}
 		composition.Edges[edgeID] = edge
-		if len(composition.Edges) > composition.ResultLimits.MaxEdges {
-			return graphLimitExceeded("edge_limit_exceeded", "network_flow.max_graph_edges", composition.ResultLimits.MaxEdges, composition.ResultLimits.MaxEdges+1)
+		if bucket != nil {
+			bucket.EdgeCount++
+		}
+		if composition.exceedsEdges() {
+			return nil
 		}
 	}
 	return addGraphEdgeAggregate(row, tableByID, composition, edge)
@@ -669,12 +688,6 @@ func addGraphEdgeAggregate(row flowFacts, tableByID map[string]tableRecord, comp
 	}
 	edge.BytesSum.Add(&edge.BytesSum, bytesValue)
 	edge.PacketsSum.Add(&edge.PacketsSum, packetsValue)
-	if digits := decimalDigitCount(edge.BytesSum.String()); digits > composition.ResultLimits.MaxAggregateCounterDigits {
-		return counterLimitExceeded("bytes_sum_digit_limit_exceeded", "network_flow.max_aggregate_counter_digits", composition.ResultLimits.MaxAggregateCounterDigits, digits)
-	}
-	if digits := decimalDigitCount(edge.PacketsSum.String()); digits > composition.ResultLimits.MaxAggregateCounterDigits {
-		return counterLimitExceeded("packets_sum_digit_limit_exceeded", "network_flow.max_aggregate_counter_digits", composition.ResultLimits.MaxAggregateCounterDigits, digits)
-	}
 	edge.FlowRowCount++
 	if composition.IncludeExamples && composition.ResultLimits.MaxExampleRowRefsPerEdge > 0 {
 		// Keep the earliest bounded set in the established contributor order.
@@ -733,11 +746,29 @@ func addGraphVertexRow(vertex *graphVertex, row flowFacts, table tableRecord) {
 	}
 }
 
+func (c *graphComposition) exceedsContributingRows() bool {
+	return c.ContributingRows > c.ResultLimits.MaxContributingRows
+}
+
+func (c *graphComposition) exceedsVertices() bool {
+	return len(c.Vertices) > c.ResultLimits.MaxVertices
+}
+
+func (c *graphComposition) exceedsEdges() bool {
+	return len(c.Edges) > c.ResultLimits.MaxEdges
+}
+
+// validateGraphLimits is the only judge of a graph's limits after admission. It
+// names the first one that the selected rows exceed, in the fixed order below,
+// so the answer does not depend on the order in which they were read.
 func validateGraphLimits(composition graphComposition) *semanticFailure {
-	if len(composition.Vertices) > composition.ResultLimits.MaxVertices {
+	if composition.exceedsContributingRows() {
+		return graphLimitExceeded("contributing_row_limit_exceeded", "network_flow.max_contributing_rows_per_graph", composition.ResultLimits.MaxContributingRows, composition.ResultLimits.MaxContributingRows+1)
+	}
+	if composition.exceedsVertices() {
 		return graphLimitExceeded("vertex_limit_exceeded", "network_flow.max_graph_vertices", composition.ResultLimits.MaxVertices, composition.ResultLimits.MaxVertices+1)
 	}
-	if len(composition.Edges) > composition.ResultLimits.MaxEdges {
+	if composition.exceedsEdges() {
 		return graphLimitExceeded("edge_limit_exceeded", "network_flow.max_graph_edges", composition.ResultLimits.MaxEdges, composition.ResultLimits.MaxEdges+1)
 	}
 	edgeIDs := sortedGraphEdgeIDs(composition.Edges)

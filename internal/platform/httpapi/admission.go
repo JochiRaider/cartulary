@@ -66,14 +66,19 @@ func securityRequirementOf(operation ContractOperation) SecurityRequirement {
 }
 
 // admittedPathParameter is a projected path parameter with its compiled
-// pattern or the set of its listed values.
+// pattern or the set of its listed values, and the text of its not-found
+// response.
 type admittedPathParameter struct {
 	PathParameter
-	pattern *regexp.Regexp
-	listed  map[string]struct{}
+	pattern      *regexp.Regexp
+	listed       map[string]struct{}
+	notFoundText string
 }
 
-func compilePathParameters(operation ContractOperation) ([]admittedPathParameter, error) {
+// compilePathParameters compiles an operation's path parameters. ownerTexts
+// words the not-found codes of those after an owner gate, which are of the
+// owner's own registry (OwnerOrder.NotFoundTexts).
+func compilePathParameters(operation ContractOperation, ownerTexts map[string]string) ([]admittedPathParameter, error) {
 	parameters := make([]admittedPathParameter, 0, len(operation.PathParameters))
 	for _, parameter := range operation.PathParameters {
 		admitted := admittedPathParameter{PathParameter: parameter}
@@ -102,6 +107,13 @@ func compilePathParameters(operation ContractOperation) ([]admittedPathParameter
 		}
 		if parameter.NotFoundCode == "" || parameter.NotFoundStatus < http.StatusBadRequest {
 			return nil, fmt.Errorf("public operation %q path parameter %q declares no not-found response", operation.OperationID, parameter.Name)
+		}
+		admitted.notFoundText = parameter.NotFoundCode
+		if parameter.AfterOwnerGate {
+			admitted.notFoundText = ownerTexts[parameter.NotFoundCode]
+			if admitted.notFoundText == "" {
+				return nil, fmt.Errorf("public operation %q path parameter %q has no owner text for %q", operation.OperationID, parameter.Name, parameter.NotFoundCode)
+			}
 		}
 		parameters = append(parameters, admitted)
 	}
@@ -232,7 +244,7 @@ func admitParameterValues(w http.ResponseWriter, r *http.Request, parameters []a
 	for _, parameter := range parameters {
 		value, ok := parameter.admit(r.PathValue(parameter.Name))
 		if !ok {
-			_ = WriteErrorWithOptions(w, r, parameter.NotFoundStatus, parameter.NotFoundCode, parameter.NotFoundCode, cloneNotFoundDetails(parameter.NotFoundDetails), ErrorOptions{})
+			_ = WriteErrorWithOptions(w, r, parameter.NotFoundStatus, parameter.NotFoundCode, parameter.notFoundText, cloneNotFoundDetails(parameter.NotFoundDetails), ErrorOptions{})
 			return false
 		}
 		values[parameter.Name] = value

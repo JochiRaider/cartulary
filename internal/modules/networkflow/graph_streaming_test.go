@@ -175,7 +175,7 @@ func TestStreamingGraphRetainedStateFollowsAggregateCardinality_Unit(t *testing.
 	}
 }
 
-func TestStreamingGraphLimitsAndCanonicalSelectors_Unit(t *testing.T) {
+func TestCanonicalGraphSelectors_Unit(t *testing.T) {
 	incidentID := IncidentID()
 	port := int32(443)
 	row := flowFacts{
@@ -183,19 +183,6 @@ func TestStreamingGraphLimitsAndCanonicalSelectors_Unit(t *testing.T) {
 		FlowStartUTC: time.Date(2026, 7, 13, 12, 0, 0, 0, time.UTC), FlowEndUTC: time.Date(2026, 7, 13, 12, 1, 0, 0, time.UTC),
 		Direction: flowDirection{Kind: directionSourceDestination, FromEndpoint: "a"}, EndpointAIP: "192.0.2.10", EndpointBIP: "198.51.100.20", EndpointBPort: &port, IPProtocol: 6, BytesCount: "1", PacketsCount: "1",
 	}
-	composition := graphComposition{
-		Vertices: map[string]*graphVertex{}, Edges: map[string]*graphEdge{},
-		ResultLimits: graphResultLimits{MaxVertices: 2, MaxEdges: 1, MaxExampleRowRefsPerEdge: 0, MaxAggregateCounterDigits: 39, MaxContributingRows: 1},
-	}
-	if apiErr := composeGraphObjectsForTest(incidentID, []flowFacts{row, row}, declaredTableFixture(row), &composition); apiErr == nil || string(apiErr.kind) != "network_flow_graph_limit_exceeded" || apiErr.reason != "contributing_row_limit_exceeded" || apiErr.details.Actual != 2 {
-		t.Fatalf("contributing-row limit+1 = %#v", apiErr)
-	}
-
-	vertexLimited := graphComposition{Vertices: map[string]*graphVertex{}, Edges: map[string]*graphEdge{}, ResultLimits: graphResultLimits{MaxVertices: 1, MaxEdges: 1, MaxAggregateCounterDigits: 39, MaxContributingRows: 2}}
-	if apiErr := composeGraphObjectsForTest(incidentID, []flowFacts{row}, declaredTableFixture(row), &vertexLimited); apiErr == nil || apiErr.reason != "vertex_limit_exceeded" || len(vertexLimited.Vertices) != 2 {
-		t.Fatalf("vertex limit+1 = %#v / %d", apiErr, len(vertexLimited.Vertices))
-	}
-
 	edgeID := declaredEdgeFixture(row).identity(incidentID, nil, nil)
 	raw, _ := json.Marshal(map[string]any{
 		"kind": "default_edge", "source_edge_id": edgeID, "direction_kind": directionSourceDestination, "counter_semantics": "source_reported_flow_total",

@@ -35,27 +35,27 @@ var behavioralFixtureComparisons = map[string]fixtureComparisonRegistration{
 	"NF-FIX-005-csv-parser-edges":            {3, "TestNetworkFlowCSVFixtureComparison"},
 	"NF-FIX-006-cross-table-graph":           {8, "TestNetworkFlowCrossTableGraphFixtureComparison"},
 	"NF-FIX-007-indicator-linking":           {9, "TestNetworkFlowIndicatorLinkingFixtureComparison"},
-	"NF-FIX-008-large-limits":                {8, "TestNetworkFlowLargeLimitsFixtureComparison"},
-	"NF-FIX-009-soft-delete-stale-graph":     {9, "TestNetworkFlowStaleGraphFixtureComparison"},
-	"NF-FIX-010-json-admission":              {7, "TestNetworkFlowJSONFixtureComparison"},
+	"NF-FIX-008-large-limits":                {9, "TestNetworkFlowLargeLimitsFixtureComparison"},
+	"NF-FIX-009-soft-delete-stale-graph":     {10, "TestNetworkFlowStaleGraphFixtureComparison"},
+	"NF-FIX-010-json-admission":              {8, "TestNetworkFlowJSONFixtureComparison"},
 	"NF-FIX-011-alias-collision":             {5, "TestNetworkFlowAliasFixtureComparison"},
 	"NF-FIX-012-sys-uptime-timestamps":       {4, "TestNetworkFlowUptimeFixtureComparison"},
 	"NF-FIX-013-filename-display":            {8, "TestNetworkFlowNamesFixtureComparison"},
-	"NF-FIX-014-cursor-pagination":           {10, "TestNetworkFlowPagingFixtureComparison"},
+	"NF-FIX-014-cursor-pagination":           {11, "TestNetworkFlowPagingFixtureComparison"},
 	"NF-FIX-015-graph-adapter-input":         {9, "TestNetworkFlowGraphAdapterFixtureComparison"},
 	"NF-FIX-016-redaction":                   {14, "TestNetworkFlowPrivacyFixtureComparison"},
-	"NF-FIX-017-indicator-link-mismatch":     {8, "TestNetworkFlowIndicatorMismatchFixtureComparison"},
-	"NF-FIX-018-resource-limits":             {9, "TestNetworkFlowResourceLimitsFixtureComparison"},
+	"NF-FIX-017-indicator-link-mismatch":     {9, "TestNetworkFlowIndicatorMismatchFixtureComparison"},
+	"NF-FIX-018-resource-limits":             {10, "TestNetworkFlowResourceLimitsFixtureComparison"},
 	"NF-FIX-019-canonical-json-unicode":      {6, "TestNetworkFlowCanonicalFixtureComparison"},
 	"NF-FIX-020-atomic-import-commit":        {7, "TestNetworkFlowAtomicImportFixtureComparison"},
 	"NF-FIX-021-preview-boundaries":          {3, "TestNetworkFlowPreviewFixtureComparison"},
 	"NF-FIX-022-timestamp-rulesets":          {5, "TestNetworkFlowTimestampFixtureComparison"},
 	"NF-FIX-023-import-facade-source-change": {7, "TestNetworkFlowSourceChangedImportFixtureComparison"},
-	"NF-FIX-024-query-normalization-cursors": {10, "TestNetworkFlowQueryNormalizationFixtureComparison"},
-	"NF-FIX-025-graph-contributors":          {8, "TestNetworkFlowContributorsFixtureComparison"},
-	"NF-FIX-026-audit-and-replay":            {10, "TestNetworkFlowAuditReplayFixtureComparison"},
-	"NF-FIX-027-retention-soft-delete":       {9, "TestNetworkFlowRetentionFixtureComparison"},
-	"NF-FIX-028-graph-aggregate-bounds":      {8, "TestNetworkFlowAggregateBoundsFixtureComparison"},
+	"NF-FIX-024-query-normalization-cursors": {11, "TestNetworkFlowQueryNormalizationFixtureComparison"},
+	"NF-FIX-025-graph-contributors":          {9, "TestNetworkFlowContributorsFixtureComparison"},
+	"NF-FIX-026-audit-and-replay":            {11, "TestNetworkFlowAuditReplayFixtureComparison"},
+	"NF-FIX-027-retention-soft-delete":       {10, "TestNetworkFlowRetentionFixtureComparison"},
+	"NF-FIX-028-graph-aggregate-bounds":      {9, "TestNetworkFlowAggregateBoundsFixtureComparison"},
 }
 
 func runFixtureComparison(t *testing.T, id string, revision int, compare func(*networkflowfixtures.Bundle) ([]map[string]any, error)) {
@@ -531,7 +531,7 @@ func fixtureCSVRecords(records []csvRecord) []fixtureCSVRecord {
 }
 
 func TestNetworkFlowJSONFixtureComparison(t *testing.T) {
-	runFixtureComparison(t, "NF-FIX-010-json-admission", 7, jsonFixtureOutcomes)
+	runFixtureComparison(t, "NF-FIX-010-json-admission", 8, jsonFixtureOutcomes)
 }
 
 func jsonFixtureOutcomes(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
@@ -559,7 +559,7 @@ func jsonFixtureOutcomes(bundle *networkflowfixtures.Bundle) ([]map[string]any, 
 		request, failure := decodeAcceptedRowQueryRequestHTTP(resolved, schemaTableQueryRequest, schemaTableQueryContinuation, defaultLimits())
 		var result any
 		if failure != nil {
-			result = map[string]any{"status": "rejected", "error": failure}
+			result = map[string]any{"status": "rejected", "error": completeRouteError(failure, "nf.tables.query")}
 		} else {
 			result = map[string]any{"status": "accepted", "request": request}
 		}

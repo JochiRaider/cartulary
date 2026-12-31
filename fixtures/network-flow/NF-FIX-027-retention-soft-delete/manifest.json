@@ -5,7 +5,7 @@
   "profile_id": "network_flow_activity",
   "freeze": {
     "status": "frozen",
-    "revision": 9,
+    "revision": 10,
     "change_policy": "new_fixture_revision_required"
   },
   "source_files": [
@@ -38,8 +38,8 @@
     {
       "logical_path": "expected/retention-soft-delete.expected.json",
       "media_type": "application/json; charset=utf-8",
-      "size_bytes": 292662,
-      "sha256": "746b13adc1c7feb4f76ac33a7930f06153ae8ec3d3c7bd50177fa64046eb7a1d",
+      "size_bytes": 292690,
+      "sha256": "59349149032ce3e406ec4cbdaed3d11bee1c94a4cd01150cbc123322bec173b4",
       "role": "expected_response"
     }
   ],
@@ -47,11 +47,11 @@
     {
       "logical_path": "transcripts/retention-soft-delete.transcript.json",
       "media_type": "application/json; charset=utf-8",
-      "size_bytes": 292662,
-      "sha256": "746b13adc1c7feb4f76ac33a7930f06153ae8ec3d3c7bd50177fa64046eb7a1d",
+      "size_bytes": 292690,
+      "sha256": "59349149032ce3e406ec4cbdaed3d11bee1c94a4cd01150cbc123322bec173b4",
       "transcript_kind": "fixture_validation"
     }
   ],
   "source_bundle_sha256": "0dcbb030aff44d035e967c2a3fa08e2018cb97be78aafdb418d163057386cc37",
-  "expected_bundle_sha256": "1bb81ac546d37d3bb8d4f2f1a3936aeeed19a4012008981a2fc4d470c57eb364"
+  "expected_bundle_sha256": "6167d4771e223044bd05c2bd7e915332e6772d2ff81ca4a74482de7df9b2d4a7"
 }

@@ -21,10 +21,13 @@ import {
 } from "react";
 
 import { PicturePart } from "../../shared/controls/controls";
+import {
+  type MenuEntry,
+  useContextMenu,
+} from "../../shared/controls/MenuButton";
 import { useBuilder } from "../builderContext";
 import { changedName } from "../editor/ChangedMenu";
 import { focusKey, focusTarget } from "../focusTargets";
-import { type MenuItem, useContextMenu } from "../MenuButton";
 import type { StarterName } from "../model/starters";
 import { SlideView } from "../view/SlideView";
 import type { SlideEntry } from "./deckNavigation";
@@ -65,7 +68,7 @@ export function slideMenuItems(
   slideId: string,
   index: number,
   total: number,
-): MenuItem[] {
+): MenuEntry[] {
   return [
     {
       key: "copy",
@@ -273,7 +276,7 @@ export function SlideList({
     readonly slideId: string;
     readonly index: number;
   } | null>(null);
-  const items: MenuItem[] =
+  const items: MenuEntry[] =
     target === null
       ? []
       : [

@@ -473,9 +473,6 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
     exact: true,
     name: "Dependent Timeline",
   });
-  const hostCell = page
-    .getByTestId(rowCellTestId(host.record_id, "host.display_name"))
-    .locator("xpath=ancestor::*[@role='gridcell'][1]");
   await openSurface(page, incidentId, hostsViewSchemaId);
   for (const { direct, viewport } of layouts) {
     await viewportSettlesAt(page, viewport);
@@ -490,11 +487,9 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
     await chooseSection(inspector, "History", direct);
     const placed = await bodyOffset(history);
     await closeInspector(inspector);
-    // Closing returns focus to what the inspector was opened from. A row's
-    // Inspect command stands for its row: the grid draws the command again
-    // when the inspector beside it opens and closes, so the return goes
-    // through the grid to the row's cell.
-    await expect(hostCell).toBeFocused();
+    // Closing returns focus to what the inspector was opened from: the row's
+    // Inspect command, which the grid kept drawn while it held focus.
+    await expect(page.getByTestId(inspect)).toBeFocused();
     preview.hold();
     const toggle = page.getByTestId(
       workbookInspectorToggleTestId(hostsViewSchemaId),
@@ -531,7 +526,7 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
   await page.getByTestId(inspectHost).click();
   await expect(dependent).toBeVisible();
   await closeInspector(inspector);
-  await expect(hostCell).toBeFocused();
+  await expect(page.getByTestId(inspectHost)).toBeFocused();
 
   // A press or a key that has nothing to cancel renders nothing, so it
   // cannot carry waiting content into the event.

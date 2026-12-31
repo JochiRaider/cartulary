@@ -103,6 +103,36 @@ describe("focused cell retention", () => {
     expect(grid.observers).toHaveLength(0);
   });
 
+  it("keeps a focused control in view where its cell is wider than the scrollport shows", () => {
+    // The cell starts at 350 in a 400 px port and is cut there; its control
+    // runs from 355 to 390.
+    const withControl = (cellWidth: number) => {
+      const grid = mountedGrid({ left: 350, top: 0 });
+      const control = document.createElement("button");
+      grid.cell.append(control);
+      vi.spyOn(grid.cell, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(350 - grid.root.scrollLeft, 0, cellWidth, 30),
+      );
+      vi.spyOn(control, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(355 - grid.root.scrollLeft, 5, 35, 20),
+      );
+      bindGridFocusedCellRetention(grid.root);
+      control.focus();
+      return grid;
+    };
+    // The whole cell comes back where it fits, and the control where not.
+    const fitting = withControl(100);
+    fitting.resize({ width: 340 });
+    expect([fitting.root.scrollLeft, fitting.root.scrollTop]).toEqual([110, 0]);
+    const wide = withControl(500);
+    wide.resize({ width: 340 });
+    expect([wide.root.scrollLeft, wide.root.scrollTop]).toEqual([50, 0]);
+    // A control that stays in view moves nothing, cut cell or not.
+    const kept = withControl(100);
+    kept.resize({ width: 395 });
+    expect(kept.scroll).not.toHaveBeenCalled();
+  });
+
   it("leaves the grid alone unless the focused cell was in view and lost it", () => {
     // Still in view after the loss.
     const clear = mountedGrid({ left: 0, top: 100 });

@@ -142,7 +142,8 @@ export function useRegisteredOverlayNavigation<Key extends string>({
     [onRequestClose],
   );
 
-  // A registered control can become disabled without changing its key or ref.
+  // A registered control can become unavailable without changing its key or
+  // ref, so this runs after every commit.
   useLayoutEffect(() => {
     const subjectChanged = previousSubjectKeyRef.current !== subjectKey;
     previousSubjectKeyRef.current = subjectKey;
@@ -174,15 +175,14 @@ export function useRegisteredOverlayNavigation<Key extends string>({
         focusedItem !== null &&
         (document.activeElement === focusedItem ||
           (document.activeElement === document.body &&
-            (!focusedItem.isConnected || focusedItem.disabled === true)));
-      // aria-disabled prevents activation but does not retire a focusable
-      // control. Pending work must not move focus away from that exact item.
+            !focusedItem.isConnected));
+      // Focus is moved only for an item that has left the page. One that
+      // became unavailable keeps it until the analyst leaves.
       const retainsFocus =
         activeKey !== null &&
         itemKeys.includes(activeKey) &&
         itemRefs.current.get(activeKey) === focusedItem &&
         focusedItem?.isConnected === true &&
-        focusedItem.disabled !== true &&
         document.activeElement === focusedItem;
       if (
         reconcileItems &&
@@ -247,11 +247,10 @@ export function useRegisteredOverlayNavigation<Key extends string>({
       return;
     const keys = eligibleKeys();
     const focusedItem = itemRefs.current.get(itemKey);
-    // Keep the current control's position while it is aria-disabled, so Tab
+    // Keep the current control's position while it is unavailable, so Tab
     // leaves it in the ordinary direction rather than wrapping prematurely.
     const navigationKeys =
       focusedItem?.isConnected === true &&
-      focusedItem.disabled !== true &&
       document.activeElement === focusedItem
         ? itemKeys.filter((key) => key === itemKey || keys.includes(key))
         : keys;
@@ -287,14 +286,14 @@ export function useRegisteredOverlayNavigation<Key extends string>({
     onOverlayBlur: (event) => {
       const nextFocus = event.relatedTarget;
       const focusedItem = focusedItemRef.current;
-      // Native disabling/removal can blur to the document during a commit.
-      // Preserve ownership until layout reconciliation selects the successor.
+      // An item's removal can blur to the document during a commit. Preserve
+      // ownership until layout reconciliation selects the successor.
       if (
         reconcileItems &&
         nextFocus === null &&
         focusedItem !== null &&
         event.target === focusedItem &&
-        (!focusedItem.isConnected || focusedItem.disabled === true)
+        !focusedItem.isConnected
       ) {
         return;
       }

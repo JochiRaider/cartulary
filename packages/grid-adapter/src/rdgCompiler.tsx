@@ -15,6 +15,7 @@ import {
   type ClipboardRepresentations,
   clipboardRepresentations,
 } from "./clipboardCodec";
+import type { GridCommandCellHold } from "./commandCellHold";
 import type {
   GridActionsColumn,
   GridCellAnchor,
@@ -72,6 +73,7 @@ type CompileGridColumnsInput<Row> = {
   readonly actionsColumn: GridActionsColumn<Row> | undefined;
   readonly bulkSelection: GridCompiledBulkSelection<Row> | undefined;
   readonly clearEditorSeed: () => void;
+  readonly commandCellHold: GridCommandCellHold;
   readonly retainEditorDraft: (
     target: Parameters<GridEditorAdapter<Row>["commit"]>[0]["target"],
     value: unknown,
@@ -165,6 +167,7 @@ export function compileGridColumns<Row>({
   bulkSelection,
   clearEditorSeed,
   cellStateFor,
+  commandCellHold,
   columns,
   readEditorSeed,
   retainEditorDraft,
@@ -537,12 +540,23 @@ export function compileGridColumns<Row>({
           {actionsColumn.label}
         </span>
       ),
-      renderCell: ({ row }) => (
-        // biome-ignore lint/a11y/noStaticElementInteractions: RDG owns the gridcell; this wrapper only prevents duplicate vendor navigation after a nested action handles the key.
+      renderCell: ({ column, row, rowIdx }) => (
+        // biome-ignore lint/a11y/noStaticElementInteractions: RDG owns the gridcell; this wrapper only holds the cell for its focused command and prevents duplicate vendor navigation after a nested action handles the key.
         <span
           className="cartulary-grid-cell-content"
           data-grid-field-key={gridActionsColumnKey}
-          onKeyDown={stopVendorNavigationForInteractiveContent}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget))
+              commandCellHold.release();
+          }}
+          onFocus={() => {
+            commandCellHold.hold({ idx: column.idx, rowIdx }, row.rowIdentity);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Tab") commandCellHold.release();
+            stopVendorNavigationForInteractiveContent(event);
+          }}
+          ref={(node) => markCommandCell(node)}
           role="presentation"
         >
           {actionsColumn.renderCell(row)}
@@ -1200,6 +1214,11 @@ function draftMarker<Row>(row: GridDraftRow<Row>, cellName?: string) {
       }
     },
   };
+}
+
+/** A held command's cell is the vendor's selected cell and no selection. */
+function markCommandCell(node: HTMLElement | null) {
+  node?.closest('[role="gridcell"]')?.setAttribute("aria-selected", "false");
 }
 
 function stopVendorNavigationForInteractiveContent(

@@ -65,8 +65,7 @@ SELECT ` + flowFactsColumnList() + `
 }
 
 // IterateRowsForTables visits what a graph reads of each selected table's rows,
-// in contributor order. Which limit a graph over several of them reports
-// depends on that order.
+// in contributor order.
 func (s *graphSourceReadStore) IterateRowsForTables(ctx context.Context, incidentID uuid.UUID, tableIDs []string, visit func(flowFacts) error) error {
 	if len(tableIDs) == 0 {
 		return nil

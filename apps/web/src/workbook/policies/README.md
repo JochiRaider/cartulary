@@ -18,7 +18,7 @@ They remain pure and perform neither transport nor authorization.
 | [coordinationSurfacePolicies.ts](coordinationSurfacePolicies.ts) | Parties, Tasks, Decisions, Communications, Handoff, Status Review, and Lessons policy owner. |
 | [entitiesObservationsSurfacePolicies.ts](entitiesObservationsSurfacePolicies.ts) | Hosts, Identities, and Indicators policy owner. |
 | [evidenceSurfacePolicies.ts](evidenceSurfacePolicies.ts) | Evidence policy owner. |
-| [workbookApplicationShortcuts.ts](workbookApplicationShortcuts.ts) | Pure capability-gated Workbook application shortcuts for quick link, Evidence preview, History, and inspector close. |
+| [workbookApplicationShortcuts.ts](workbookApplicationShortcuts.ts) | Pure capability-gated Workbook application shortcuts for quick link, Evidence preview, and History. |
 | [workbookSurfacePolicy.ts](workbookSurfacePolicy.ts) | Pure `WorkbookSurfacePolicy` types, immutable defaults, and stable reference declarations. |
 
 ## Tests

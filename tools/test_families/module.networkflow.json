@@ -4188,12 +4188,14 @@
       "selector": {
         "package": "./internal/modules/networkflow",
         "tests": [
+          "TestCanonicalGraphSelectors_Unit",
           "TestDefaultGraphV2IdentityFixture_Unit",
+          "TestGraphOverALimitHoldsOneItemPastIt_Unit",
           "TestGraphProjectionFailureClassification",
           "TestGraphQueryCompletion_Unit",
+          "TestGraphRefusalIsTheSameInEveryRowOrder_Unit",
           "TestStreamingDefaultGraphV2Metadata_Unit",
           "TestStreamingGraphDatabaseErrorsRemainVisible_Unit",
-          "TestStreamingGraphLimitsAndCanonicalSelectors_Unit",
           "TestStreamingGraphRetainedStateFollowsAggregateCardinality_Unit"
         ]
       },

@@ -112,17 +112,34 @@ describe("useWorkbookInspectorReturn", () => {
       returnOptions,
     );
 
-    // A control the grid draws stands for its row: the grid may draw it
-    // again at any time, so it is never held. Its column is no field, and
-    // the return goes to the field the analyst was in.
+    // A row's command takes focus itself while the grid draws it. Once the
+    // grid has drawn it anew its row takes focus: the command's column is no
+    // field, so the return goes to the field the analyst was in.
     requestFocus.mockClear();
-    const inRow = gridCell(1, 2).querySelector("button");
-    inRow?.focus();
+    const command = gridCell(1, 2).querySelector("button");
+    command?.focus();
     focusReturn.opened();
     closeHoldingFocus(focusReturn);
-    expect(document.activeElement).not.toBe(inRow);
+    expect(document.activeElement).toBe(command);
+    expect(requestFocus).not.toHaveBeenCalled();
+    focusReturn.opened();
+    command?.replaceWith(document.createElement("button"));
+    closeHoldingFocus(focusReturn);
     expect(requestFocus).toHaveBeenCalledExactlyOnceWith(
       { kind: "cell", anchor: cell("row-2", "name") },
+      returnOptions,
+    );
+
+    // A control inside a field's cell stands for that cell.
+    requestFocus.mockClear();
+    const inField = document.createElement("button");
+    gridCell(1, 1).querySelector("span")?.append(inField);
+    inField.focus();
+    focusReturn.opened();
+    closeHoldingFocus(focusReturn);
+    expect(document.activeElement).not.toBe(inField);
+    expect(requestFocus).toHaveBeenCalledExactlyOnceWith(
+      { kind: "cell", anchor: cell("row-2", "note") },
       returnOptions,
     );
 
@@ -259,9 +276,10 @@ describe("useWorkbookInspectorReturn", () => {
         command(1)?.focus();
         following.invoked();
       }),
-    ).toEqual([{ kind: "cell", anchor: cell("row-2", "name") }]);
+    ).toEqual([]);
+    expect(document.activeElement).toBe(command(1));
     // An active cell that moved after the invocation is the row the
-    // inspector was last opened from.
+    // inspector was last opened from, also while the command is still drawn.
     expect(
       closedAfter(() => {
         command(1)?.focus();

@@ -181,7 +181,6 @@ export function useTimelineWorkbookComposition({
       inspectorResetKey: runtime.incident.inspectorResetKey,
     },
     inspector: {
-      dismissed: inspector.ports.inspectorReturn.dismissed,
       elementRegistry: inspector.ports.elements,
       history: {
         commands: inspector.commands.history,
@@ -194,7 +193,6 @@ export function useTimelineWorkbookComposition({
       setOpen: inspector.commands.setOpen,
     },
     mutation: {
-      activeConflict: mutation.snapshot.conflict.activeConflict,
       commands: {
         acceptTimelineRecordVersion:
           mutation.commands.save.acceptTimelineRecordVersion,
@@ -283,14 +281,10 @@ export function useTimelineWorkbookComposition({
       timelineAnchorColumnsRef: grid.refs.timelineAnchorColumns,
       updateTimelineSurfaceFocusAnchor:
         grid.commands.updateTimelineSurfaceFocusAnchor,
-      workbookFocusAnchorRef: grid.refs.workbookFocusAnchor,
     },
     inspector: {
-      clearRowHistory: inspector.commands.history.clearRowHistory,
       elementRegistry: inspector.ports.elements,
       publishFeedback: inspector.commands.publishFeedback,
-      rowHistory: inspector.snapshot.history.rowHistory,
-      selectedRowId: inspector.snapshot.selection.selectedRowId,
       selectRow: inspector.commands.selectRow,
       setOpen: inspector.commands.setOpen,
     },

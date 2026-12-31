@@ -17,7 +17,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { FieldGroup } from "../../shared/controls/controls";
 
-import { MenuButton, type MenuItem } from "../MenuButton";
+import { MenuButton, type MenuEntry } from "../../shared/controls/MenuButton";
 import { ToolButton, ToolToggle } from "./ToolButton";
 
 /** The steps a choice can name: 1 to one past the slide's last, at most 20. */
@@ -101,7 +101,7 @@ export function StepMenu({
   readonly testId: StableTestId;
   readonly onChoose: (step: number) => void;
 }) {
-  const items: MenuItem[] = Array.from(
+  const items: MenuEntry[] = Array.from(
     { length: stepChoices(slide) + 1 },
     (_, step) => ({
       key: String(step),

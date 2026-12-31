@@ -7,7 +7,6 @@ import { act, renderHook } from "@testing-library/react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fullWorkbookViewRow } from "../../testing/workbookFixtureData";
-import { initialWorkbookRecordHistoryState } from "../inspector/workbookRecordHistoryModel";
 import { timelineViewSchemaId } from "../models/workbookSurfaceRegistry";
 import { useTimelineKeyboardController } from "./hooks/useTimelineKeyboardController";
 import {
@@ -76,17 +75,10 @@ function controller(
     readonly admission?: GridEditCommitResult;
     readonly currentTimelineAnchorFor?: () => GridCellAnchor | null;
     readonly row?: ReturnType<typeof workbookRow> | null;
-    readonly selectedRowId?: string | null;
-    readonly workbookFocusAnchor?: {
-      readonly viewSchemaId: string;
-      readonly recordId: string;
-      readonly fieldKey: string;
-    } | null;
   } = {},
 ) {
   const calls: string[] = [];
   const mocks = {
-    clearRowHistory: vi.fn(() => calls.push("clear-history")),
     currentTimelineAnchorFor: vi.fn(
       overrides.currentTimelineAnchorFor ?? (() => anchor),
     ),
@@ -147,16 +139,7 @@ function controller(
     ),
     timelineRowForEventTarget: vi.fn(() => overrides.row ?? null),
   };
-  const rendered = renderHook(() =>
-    useTimelineKeyboardController({
-      ...mocks,
-      rowHistory: initialWorkbookRecordHistoryState(),
-      selectedRowId: overrides.selectedRowId ?? null,
-      workbookFocusAnchorRef: {
-        current: overrides.workbookFocusAnchor ?? null,
-      },
-    }),
-  );
+  const rendered = renderHook(() => useTimelineKeyboardController(mocks));
   return { calls, mocks, result: rendered.result };
 }
 
@@ -350,7 +333,7 @@ describe("useTimelineKeyboardController", () => {
   it("owns collection departure and cancellation without unreachable editor shortcuts", () => {
     const input = document.createElement("input");
     input.value = "host mention";
-    const { calls, mocks, result } = controller({ selectedRowId: recordId });
+    const { calls, mocks, result } = controller();
     const enter = keyboardEvent({ currentTarget: input, key: "Enter" });
     act(() =>
       result.current.commands.onCollectionEditorKeyDown(
@@ -393,7 +376,6 @@ describe("useTimelineKeyboardController", () => {
     // A refused commit keeps the input and its focus.
     const refused = controller({
       admission: { kind: "validation_error", message: "Refused" },
-      selectedRowId: recordId,
     });
     const focus = vi.spyOn(input, "focus");
     act(() =>

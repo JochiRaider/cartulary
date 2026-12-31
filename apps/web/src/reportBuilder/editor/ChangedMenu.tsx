@@ -10,8 +10,9 @@ import {
   reportBuilderTestId,
   type StableTestId,
 } from "@cartulary/ui-contracts";
+import { PicturePart } from "../../shared/controls/controls";
+import { MenuButton, type MenuEntry } from "../../shared/controls/MenuButton";
 import type { RecordChange } from "../deck/recordChecks";
-import { MenuButton, type MenuItem } from "../MenuButton";
 
 export const changedName = "Changed in the incident";
 
@@ -52,10 +53,10 @@ function changeItems(
   changes: readonly RecordChange[],
   onChoose: (recordId: string, choice: RecordChoice) => void,
   onCompare: () => void,
-): MenuItem[] {
+): MenuEntry[] {
   // Compare is first: the menu opens on its first item, and looking changes
   // nothing.
-  const compare: MenuItem[] =
+  const compare: MenuEntry[] =
     updatable(changes).length === 0
       ? []
       : [
@@ -67,8 +68,8 @@ function changeItems(
             onSelect: onCompare,
           },
         ];
-  const records = changes.flatMap((change): MenuItem[] => {
-    const keep: MenuItem = {
+  const records = changes.flatMap((change): MenuEntry[] => {
+    const keep: MenuEntry = {
       key: `${change.recordId}:keep`,
       label:
         change.name === null
@@ -91,33 +92,52 @@ function changeItems(
   return [...compare, ...records];
 }
 
-/**
- * The menu for one block: in the ribbon under its name, or as the block's
- * corner marker, whose non-color cue is its mark.
- */
-export function ChangedMenu({
-  changes,
-  onChoose,
-  onCompare,
-  testId,
-  marker = false,
-}: {
+type ChangedMenuProps = {
   readonly changes: readonly RecordChange[];
   readonly onChoose: (recordId: string, choice: RecordChoice) => void;
   /** Opens the block's controls in the drawer, on what `Update` changes. */
   readonly onCompare: () => void;
   readonly testId: StableTestId;
-  readonly marker?: boolean;
-}) {
+};
+
+/** The menu for the selected block, in the ribbon under its name. */
+export function ChangedMenu({
+  changes,
+  onChoose,
+  onCompare,
+  testId,
+}: ChangedMenuProps) {
   return (
     <MenuButton
-      {...(marker ? { ariaLabel: changedName } : {})}
-      {...(marker
-        ? { markerClassName: "rb-changed-marker" }
-        : { className: "rb-changed-button", icon: "changed_source" })}
+      className="rb-changed-button"
+      icon="changed_source"
       items={changeItems(changes, onChoose, onCompare)}
-      label={marker ? "!" : changedName}
-      menuLabel={changedName}
+      label={changedName}
+      testId={testId}
+    />
+  );
+}
+
+/**
+ * The same menu on a block's corner marker. The marker is a part of the
+ * slide's picture, and its mark is its cue beside its color.
+ */
+export function ChangedMarker({
+  changes,
+  onChoose,
+  onCompare,
+  testId,
+}: ChangedMenuProps) {
+  return (
+    <MenuButton
+      ariaLabel={changedName}
+      items={changeItems(changes, onChoose, onCompare)}
+      label={changedName}
+      renderTrigger={(trigger) => (
+        <PicturePart className="rb-changed-marker" kind="marker" {...trigger}>
+          !
+        </PicturePart>
+      )}
       testId={testId}
     />
   );

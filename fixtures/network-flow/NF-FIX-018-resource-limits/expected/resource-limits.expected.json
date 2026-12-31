@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-018-resource-limits",
-  "freeze_revision": 9,
+  "freeze_revision": 10,
   "outcomes": [
     {
       "kind": "configuration",
@@ -22370,7 +22370,7 @@
             },
             "response": {
               "code": "network_flow_graph_limit_exceeded",
-              "message": "network_flow_graph_limit_exceeded",
+              "message": "graph exceeds one of its limits",
               "status": 413,
               "retryable": false,
               "request_id": "$request-id",
@@ -22389,7 +22389,7 @@
               "result": null,
               "failure": {
                 "code": "network_flow_graph_limit_exceeded",
-                "message": "network_flow_graph_limit_exceeded",
+                "message": "graph exceeds one of its limits",
                 "status": 413,
                 "retryable": false,
                 "details": {
@@ -24167,7 +24167,7 @@
             },
             "response": {
               "code": "network_flow_counter_sum_limit_exceeded",
-              "message": "network_flow_counter_sum_limit_exceeded",
+              "message": "a sum of the graph has too many digits",
               "status": 413,
               "retryable": false,
               "request_id": "$request-id",
@@ -24186,7 +24186,7 @@
               "result": null,
               "failure": {
                 "code": "network_flow_counter_sum_limit_exceeded",
-                "message": "network_flow_counter_sum_limit_exceeded",
+                "message": "a sum of the graph has too many digits",
                 "status": 413,
                 "retryable": false,
                 "details": {

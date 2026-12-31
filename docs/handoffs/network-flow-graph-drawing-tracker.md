@@ -121,7 +121,9 @@ day (section 8.23): every cause is confirmed, Q-20 has its figures, and one
 more gap was found, G-27. WS-18 followed: the maintainer answered Q-20 to
 Q-22 and adopted GD-9 to GD-12, as Network Flow 11.6.0 and Design 0.30.0
 (sections 7.9 to 7.12). WS-24 is built and landed (section 8.24): it
-repairs G-21 and G-27, and found G-28.
+repairs G-21 and G-27, and found G-28. WS-19 and WS-20 are built and landed
+together (sections 8.25 and 8.26): they repair G-20 and G-25, and found
+G-29.
 
 Open:
 
@@ -130,9 +132,12 @@ Open:
   view as well as the Graph view.
 - The readings and choices of the merge of rows that Q-19 decided
   (section 8.18), which the maintainer may overturn.
-- G-20 and G-22 to G-26, each found and not built, with a plan in section
-  8.22. Its decisions are made and its text is adopted, so WS-19 to WS-23
-  wait only for the maintainer's word to start.
+- G-22, G-23, G-24 and G-26, each found and not built, with a plan in
+  section 8.22. Its decisions are made and its text is adopted, so WS-21 to
+  WS-23 wait only for the maintainer's word to start.
+- WS-20's two choices (section 8.26), which the maintainer may overturn.
+- G-29, found by WS-20 and in no plan: answers that the platform and other
+  modules build also send their code as the text.
 - G-28, found by WS-24 and in no plan: a line's hit area can lie 1 px
   beside its picture.
 - WS-24's choices of where a loop lies (section 8.24), which the
@@ -846,8 +851,8 @@ selection within 73 to 130 ms (section 8.20).**
   fails a row.
 
 **G-20. A refused graph can name the wrong limit, and a wrong figure
-(found by WS-13, section 8.12; widened 2026-12-31). Not built. Planned as
-WS-19, under GD-9.**
+(found by WS-13, section 8.12; widened 2026-12-31). Built by WS-19, under
+GD-9, and landed (section 8.25).**
 
 - Remediation: one judge. The two row composers become one with an
   optional time bucket. A row only adds to what is counted, each count
@@ -858,7 +863,7 @@ WS-19, under GD-9.**
   open.
 - Area: specification (NF-REQ-138, NF-REQ-172, NF-REQ-192), implementation
   (`graph.go`, `graph_temporal.go` and `graph_source_composer.go` in
-  `internal/modules/networkflow`), tests and three frozen fixtures.
+  `internal/modules/networkflow`), tests and two frozen fixtures.
 - Rationale: the limits are checked row by row, so the first one passed is
   reported and the ordered judge at the end of the read is never reached
   by a graph over a limit. The reason then follows the order of the rows,
@@ -873,12 +878,13 @@ WS-19, under GD-9.**
   by hand.
 - Compatibility and migration: no accepted graph, route, status, code,
   reason token or member changes, and nothing stored. A graph over two
-  limits may name another one than before. `NF-FIX-008`, `018` and `028`
-  are frozen again, since they pin how many rows a refused graph read. A
-  graph over its vertices or edges is refused after its rows are read, not
-  at the first excess. Over 400,000 rows that took 0.8 s for vertices and
-  1.6 to 1.8 s for edges, where the first excess is reported after 0.6 s
-  today and an accepted graph takes 3.7 to 4.2 s (section 8.23).
+  limits may name another one than before. `NF-FIX-008` and `028` are
+  frozen again, since they pin how many rows a refused graph read. (The
+  plan named `018` too. Its sources hold one row each, so nothing changes
+  there.) A graph over its vertices or edges is refused after its rows are
+  read, not at the first excess. Over 400,000 rows that takes 0.9 s for
+  vertices and 1.4 s for edges, where the first excess was reported after
+  0.6 s and an accepted graph takes 3.9 to 4.1 s (section 8.25).
 - Risk if left: small for an analyst, since every reason named is true. It
   is larger for the module: the specified order exists in code that never
   decides, and a reader of `validateGraphLimits` believes it does.
@@ -1025,15 +1031,19 @@ GD-10.**
   worded by the same module.
 
 **G-25. The server's error text is the error code (found 2026-12-31 while
-planning G-24). Not built. Planned as WS-20, which Q-22 decided.**
+planning G-24). Closed: built by WS-20, which Q-22 decided, and landed
+(section 8.26).**
 
-- Remediation: one table of sentences in the module, by failure kind,
-  which the one constructor of a public error reads. No caller hands in a
-  text, and the fallback that copies the code into an empty text goes.
+- Remediation: one table of texts in the module, by error code, read where
+  every Network Flow error is completed before it is written. A text that a
+  caller hands in is not used. (The plan had the constructor read the
+  table, and the fallback to the code go. There are two constructors, and
+  the fallback still serves errors that the platform builds: section 8.26.)
 - Area: implementation (`semantic_http_errors.go`,
   `semantic_http_adapter.go` and `route_error_details.go` in
-  `internal/modules/networkflow`), a conformance test, and ten frozen
-  fixtures. Specification: Core already says it, and GD-9 adds the version
+  `internal/modules/networkflow`, and the platform's owner-ordered binding
+  in `internal/platform/httpapi`, which the plan had not seen), a
+  conformance test, and eleven frozen fixtures, where the plan had ten. Specification: Core already says it, and GD-9 adds the version
   class under which a frozen fixture may change for it.
 - Rationale: Core REQ-01-229 makes `error.message` "a human-readable
   summary" beside `error.code`, "a stable machine-readable error code".
@@ -1043,14 +1053,15 @@ planning G-24). Not built. Planned as WS-20, which Q-22 decided.**
   and a script or a log that prints it is readable. The browser does not
   depend on it: Design has the words chosen from the typed code (G-24).
 - Compatibility and migration: a caller that matched on the text breaks,
-  and Core gives it the code for that. `NF-FIX-008`, `009`, `014`, `017`,
+  and Core gives it the code for that. `NF-FIX-008`, `009`, `010`, `014`, `017`,
   `018`, `024`, `025`, `026`, `027` and `028` pin the text and are frozen
-  again. Three of them change for G-20 too, so both go in one freeze.
+  again. Two of them change for G-20 too, so both go in one landing.
 - Risk if left: a breach of Core that the fixtures hold in place, which
   every new code repeats.
 - Passes when: for every route code of the registry the answer's text is
-  not empty, is not the code and holds no underscore; the ten fixtures
-  differ from today's in `message` alone, but for what G-20 changes; and
+  not empty, is not the code and holds no underscore; the fixtures differ
+  from today's in the text alone, but for what G-20 changes and for the
+  details of three cases of `NF-FIX-010` (section 8.26); and
   `internal_error` is unchanged.
 
 **G-26. Opened lists do not close with Escape (found 2026-12-31 while
@@ -1127,6 +1138,30 @@ section 8.24). Not built, and in no plan.**
   knowledge of the library.
 - Risk if left: small. A press misses or finds a line by at most 1 px more
   than it should, on one side.
+
+**G-29. Other owners' answers send their code as the text (found by WS-20,
+section 8.26). Not built, and in no plan.**
+
+- Finding: Core REQ-01-229 makes `error.message` a summary to read, for
+  every route. The platform builds its concealment answers
+  (`httpapi.NotFound`, 64 calls outside tests, 47 of them for
+  `incident_not_found`), `session_required` and
+  `invalid_pagination_request` without a text, and its writer sends the
+  code for it. Its central admission sends the code for a malformed
+  identifier of every route that the OpenAPI contract declares. `internal/modules/evidence/request_decoding.go` hands in the
+  code itself. The terminal messages of some jobs do the same
+  (`incidentbundles/job_outcome.go`, `reference_data/job_ports.go`); which
+  rule governs those was not looked up.
+- Area: implementation of the platform and of three modules, their tests,
+  and the fixtures that pin such a text. `NF-FIX-013` and `NF-FIX-025` are
+  two of them.
+- Remediation, not worked out: the platform's constructors take a text, or
+  read one table by code, and its writer has no fallback. A malformed
+  identifier and a missing resource must change together, since REQ-01-707
+  has their answers alike.
+- Not known: how many tests and fixtures of other owners pin such a text,
+  and whether the browser shows one.
+- Risk if left: small. A caller has the code either way.
 
 ## 6. Decisions for the maintainer
 
@@ -2737,8 +2772,8 @@ free number:
 | WS-V2 Closing validation | All of WS-8 to WS-16 | Every one of them that was built | DONE 2026-12-31 on `97801d69c`, without WS-15 (section 8.21) |
 | WS-17 Baseline and probes | G-20 to G-26 | The maintainer's word to start | DONE 2026-12-31: every cause confirmed, G-27 found, no product file changed (section 8.23) |
 | WS-18 Specification units | G-20, G-22 to G-26 | WS-17; Q-20 to Q-22; the adoption of GD-9 to GD-12 by name | DONE 2026-12-31 (section 8.22): Network Flow 11.6.0, Design 0.30.0 |
-| WS-19 One judge of a graph's limits | G-20 | GD-9 | PLANNED (section 8.22) |
-| WS-20 The server's error texts | G-25 | WS-19, Q-22 | PLANNED (section 8.22) |
+| WS-19 One judge of a graph's limits | G-20 | GD-9 | DONE: built and landed 2026-12-31 (section 8.25) |
+| WS-20 The server's error texts | G-25 | WS-19, Q-22 | DONE: built and landed 2026-12-31 (section 8.26) |
 | WS-21 Words and commands of a refusal | G-24 | GD-10 | PLANNED (section 8.22) |
 | WS-22 One popover part | G-23, G-26 | GD-11, WS-21 | PLANNED (section 8.22) |
 | WS-23 The active tab in view | G-22 | GD-12, WS-21 | PLANNED (section 8.22) |
@@ -6680,7 +6715,7 @@ document.
 Written on 2026-12-31 on `4c8916738`, at the maintainer's request to
 "Create a complete remediation plan for the identified specification and
 implementation gaps", which named G-20 to G-24. **Status: WS-17 and WS-18
-are done, so the text is adopted. Nothing is built.** Planning added G-25 and G-26, and
+are done, so the text is adopted. Section 8 says what is built since.** Planning added G-25 and G-26, and
 WS-17 added G-27. What WS-17 measured has been written into this section.
 
 The register entries of section 5 hold, for each gap, the remediation, the
@@ -6715,12 +6750,12 @@ maintainer's word.
 
 | Gap | Specification | Implementation | Tests | Documents and data |
 | --- | --- | --- | --- | --- |
-| G-20 The limit named | GD-9, NLSpec minor | Server: one composer, one judge | Order-independence, both ways of aggregating | 3 fixtures frozen again |
+| G-20 The limit named | GD-9, NLSpec minor | Server: one composer, one judge | Order-independence, both ways of aggregating | 2 fixtures frozen again |
 | G-21 The arrowhead | None; Design has the rule | Browser: a head of the drawing's own | Presses about a head | None |
 | G-22 The table's tab | GD-12, Design minor | Browser: the strip uses the shared tablist | Geometry after an import, a choice, a resize | None |
 | G-23 Applied filters | GD-11, Design minor | Browser: one popover part | Geometry of four lists | None |
 | G-24 Words of a failure | GD-10, Design minor | Browser: one module of words, commands by action | Every code has words; the first and a later refusal | The design projection gains a family |
-| G-25 Server's error text | None of its own; GD-9's version class | Server: one table of sentences | Every code's text is not the code | 10 fixtures frozen again, 3 of them G-20's |
+| G-25 Server's error text | None of its own; GD-9's version class | Server: one table of texts | Every code's text is not the code | 11 fixtures frozen again, 2 of them G-20's |
 | G-26 Escape | GD-11 | With G-23 | Escape and focus on four lists | None |
 | G-27 The loop with an arrowhead | None; Design has the rule | Browser: a loop path of the drawing's own | Loops at both ends of width and size | None |
 
@@ -6742,7 +6777,7 @@ A unit that is not adopted stops its own workstreams and no other. "May run
 beside" means that no file is shared; one session still builds one
 workstream at a time. Each workstream is its own commit and its own
 landing, on the maintainer's word, but for WS-19 and WS-20, which land
-together because they freeze three fixtures in common.
+together because they freeze two fixtures in common.
 
 **WS-17. Baseline and probes.** Done on 2026-12-31 (section 8.23). No
 product file changed.
@@ -6810,7 +6845,7 @@ product file changed.
   an import's preparation, which compose by the same code, pass their rows.
 
 **WS-20. The server's error texts.** The three files of G-25, a conformance
-test and the ten fixtures.
+test and the fixtures. (Built also in the platform's binding: section 8.26.)
 
 1. One table of sentences by failure kind, read by the one constructor. The
    text parameter and the fallback to the code go.
@@ -6948,9 +6983,8 @@ workstream. No module boundary moves: the words, the popover and the head
 stay in Network Flow's folders. No generated file is edited by hand, and
 no workstream's name reaches the product.
 
-**To take it up.** WS-17, WS-18 and WS-24 are done. Nothing in
-WS-19 to WS-23 waits on a decision. WS-19 and WS-21 can start at any time
-and share no file.
+**To take it up.** WS-17 to WS-20 and WS-24 are done. Nothing in WS-21 to
+WS-23 waits on a decision. WS-21 comes next.
 
 ### 8.23 WS-17 results
 
@@ -7166,6 +7200,205 @@ rows, which would show what a loop's three values for every line cost a
 drawing at the caps, and the rows that only `ci` runs for other owners.
 WS-V3 has them.
 
+### 8.25 WS-19 results
+
+At the maintainer's "Do step 1, then stop: WS-19: the server checks a
+graph's limits in one order, rows first". **Status: DONE on 2026-12-31.**
+Built in the worktree `nf-graph-ws1` on `379776c00`, and landed with WS-20
+in the commit that adds this section (section 8.26 has the landing).
+
+**What is built.**
+
+- One row composer, `composeGraphRow`, with an optional time bucket. The
+  second one, `composeTimeBucketGraphRow`, is gone.
+- The row composer names no limit. It adds a row to what is counted, holds
+  each count at its limit plus one, and leaves a count alone once it can no
+  longer change the judgement: nothing more is composed when the vertices
+  are over, and only vertices are still counted when the edges are.
+- `validateGraphLimits` is the only judge after admission. It has gained
+  the contributing rows, which it judges first. Digits are judged on whole
+  sums, since it runs when the read has ended.
+- The read ends early for one reason, the contributing rows' limit, because
+  no limit is judged before it.
+- A limit of 0 contributing rows no longer means none. Nothing in the
+  product relied on it: every request carries the effective limit.
+
+**What a caller sees.** No accepted graph changes. A graph over two limits
+names the first of them in NF-REQ-138's order. The figure for digits is that
+of the whole sum. Saved graphs, imports of a bundle and the restore of a
+backup compose by the same code and follow.
+
+**Proof that accepted graphs are the same.** Before the change, 3,000 made-up
+rows of two tables, with every kind of direction and with and without
+ports, were composed in six orders in each way of aggregating, and the
+projection's input was digested. All twelve digests are the same after it.
+
+**Tests.** `graph_limits_test.go` holds NF-AC-132. One selection of five
+rows is put over every combination of the limits, 96 in all with the time
+buckets', and read in each of its 120 orders through the real composition.
+The code, reason, limit, `actual`, phase and number of rows read are the
+expected ones each time, nothing is returned beside a refusal, and an
+accepted graph is the same to the byte. A second test holds that no count
+goes past its limit plus one. The refusals that two older tests expected
+from a single row are in the first of these. A third check, beside the
+portable reader's tests, holds that a bundle's read ends at the row limit.
+Both new tests fail on the server as it was, and nine planted faults are
+caught. Two of the nine passed at first, because the edge that broke the
+edge limit also broke the vertices'; the rows were changed for it.
+
+**Fixtures.** `NF-FIX-008` and `NF-FIX-028` are at revision 9. Their new
+answers were worked out from their source rows before the product's were
+looked at, and the runs agree with them. Only `visited_rows` changes.
+
+| Refused query | Rows selected | Read before | Read now |
+| --- | --- | --- | --- |
+| `008`, over the contributing rows, limit 32 | 64 | 33 | 33 |
+| `008`, over the vertices and over the edges | 64 | 1 | 64 |
+| `028`, over the digits of bytes and of packets | 3 | 2 | 3 |
+| `028`, the three that hold one limit before another | 2 | 1 | 2 |
+
+`NF-FIX-018` stays at revision 9 here, and WS-20 takes it to 10. The plan named it, but its two refused
+graphs come from sources of one row each.
+
+**Time.** The measurement of section 8.23 again, one processor and an
+otherwise quiet host, each asked three times in turn.
+
+| Request over 400,000 rows | Answered after | Greatest memory |
+| --- | --- | --- |
+| Too many vertices | 0.87 to 0.92 s | 166 to 217 MB |
+| Too many edges | 1.37 to 1.46 s | 184 to 189 MB |
+| Too many rows, by the last one | 1.95 to 2.04 s | 196 to 210 MB |
+| An accepted graph | 3.86 to 4.14 s | 613 to 631 MB |
+
+The third stands in for a refusal by digits, which a request cannot bring
+about at this size: only a deployment lowers that limit. It reads and sums
+every row but the last, as such a refusal would. All are under the bound of
+2.5 s. The probe was taken out of the measurement test again.
+
+**Checks.** All of these pass, on the change as it stands in the worktree:
+
+- `make lint CHECK=go` and `CHECK=backend-boundary`; `make source-check`
+  with `CHECK=generated`, `catalog` and `schema`; `make lint-markdown`.
+- `make test-slice OWNER=module.networkflow` over 43 rows of the graph, the
+  fixtures and saved graphs, chosen by name, those that only `ci` runs
+  among them.
+- `make test-slice AFFECTED=check` over the change: 978 rows of every owner
+  it reaches, 250 of them reused from earlier runs.
+- `make test-slice OWNER=module.networkflow` over 28 browser rows of the
+  graph and of saved graphs, by themselves.
+- `module.imports`' measurement row, with the probe of "Time" in it.
+
+Not run: `make check` as a whole, the visual suite, the browser
+measurements, and the rows of other owners that only `ci` runs. WS-V3 has
+them.
+
+### 8.26 WS-20 results
+
+At the maintainer's "Do step 1, then stop: WS-20: readable texts for the
+server's 31 Network Flow errors". **Status: DONE on
+2026-12-31.** Built in the worktree `nf-graph-ws1` on `379776c00` and WS-19,
+replayed onto `da5d6a288`, and landed in the commit that adds this section,
+on the maintainer's "Do step 1, then stop: Land WS-19 and WS-20 on main: one
+commit, replayed onto main's tip and rechecked".
+
+**What is built.**
+
+- One table of texts, `routeErrorTexts` in `route_error_details.go`, with an
+  entry for each of the 31 codes that a Network Flow route answers.
+- `completeRouteError`, through which every Network Flow error passes
+  before it is written, sets the text from the table. No constructor names
+  one, and one that a caller hands in is not used.
+- A text follows from the code alone. It is the same for every reason, so it
+  tells a caller nothing that the code does not, and what is particular to a
+  request stays in the details.
+- `transaction_conflict` and `service_unavailable` had the same fault where
+  this module answers them. They are Core's codes, so they are worded where
+  the module makes them. The second has the platform's own words.
+- `internal_error` is unchanged, as REQ-01-229 has it.
+- The platform answers a malformed table or graph identifier itself, from the
+  route contract, which declares a code, a status and details and no text. It
+  sent the code. `httpapi.OwnerOrder`, by which this module alone binds its
+  routes, now carries the owner's texts (`NotFoundTexts`), and the module
+  hands it the same table. Binding fails for a code that has none, so a new
+  identifier cannot bring the fault back. No contract file changes.
+
+**Found by the first full round.** The plan had not seen the platform's
+answer. With the module's texts alone, a malformed table identifier was
+answered with other words than a missing table, where Core REQ-01-707 has the
+two alike.
+`TestNetworkFlowRoutesAreAdmittedCentrally_Integration` caught it. The same
+round found that `NF-FIX-010` pins these texts too, under another spelling of
+the member, which the search for the plan's ten had passed over.
+
+**Choices the maintainer may overturn.**
+
+- The texts are clauses without a capital or a full stop, such as "graph
+  exceeds one of its limits". The module's other answers read so ("incident
+  closed", "authorization denied").
+- The writer keeps its fallback from an empty text to the code. The plan had
+  it go, but the platform builds some of its errors without a text, and a
+  concealed incident would then be answered with none (G-29). No Network
+  Flow code can reach it.
+
+**What an analyst sees.** Until WS-21 the page shows the server's text as it
+comes. A refused graph now reads "graph exceeds one of its limits (vertex
+limit exceeded)." where the error's code stood, and the status strip says
+"Error: graph exceeds one of its limits". A temporary browser test read this
+from the page with a graph of 5,200 addresses, and was taken out again. The
+page still offers `Retry graph` and still names an earlier query that there
+was not. WS-21 replaces these words with the page's own.
+
+**Fixtures.** Eleven are frozen again, not the plan's ten. For ten of them a
+script changes the text of Network Flow's errors, 78 of them, and what
+follows from it. With the texts,
+the revisions and WS-19's row counts taken out, old and new are equal.
+`NF-FIX-009`, `014`, `017`, `018`, `024`, `025`, `026` and `027` go up by one
+revision. `008` and `028` stay at the 9 that WS-19 gave them, which has not
+landed. The probe behind `008`, `018` and `028` read an error before it was
+completed. It now reads what a route sends.
+
+`NF-FIX-010` goes from 7 to 8. Its probe read an error before it was
+completed too. Its eleven rejections now have the text "request is not
+valid", and three of them gain the details that NF-REQ-175 asks for and the
+route always sent: the expected contract, the retry action and the kind of
+the value. The new values were written from Table 21-B before the first run.
+Eight of the eleven had the platform's "request body must be one JSON
+object". That sentence was readable and said more, and is given up so that a
+text follows from its code alone. The reason in the details still tells the
+cases apart.
+
+No helper outside the module pins the revision of any of the eleven, and the
+29 registrations equal their manifests.
+
+**Tests.** A check beside those of the error's details takes every route code
+from the packaged registry and writes it in three ways: from each of the
+module's two constructors, and with a text handed in. The text is words
+alone, differs from every other code's, and is the same each time. It also
+holds the two Core codes and `internal_error`. On the server as it was it
+fails for all 31 and for the two. Seven planted faults are caught. The
+platform's test of an owner's order now holds the owner's text for a
+malformed identifier and the refusal to bind without one, and catches the two
+faults planted there.
+
+**Found on the way.** Answers that the platform and other modules build have
+the same fault: G-29.
+
+**Checks.** Static: `make lint` with `CHECK=go` and `CHECK=backend-boundary`,
+`make source-check` with `CHECK=generated`, `catalog` and `schema`.
+`make test-slice AFFECTED=check` over WS-19 and WS-20 together: 1,058 rows, 310
+from the cache. By name: 72 rows of this module with its fixtures, routes,
+linking and saved graphs, and 50 browser and process rows, which only `ci`
+runs. All pass. So do four browser rows of Extensions, Imports and Workbook
+that use Network Flow. Not run: the whole `make check`, the visual suite,
+the measurements, and the other rows that only `ci` runs for other areas.
+WS-V3 has them. The refusal times of section 8.25 were not taken again, since
+only the words of an answer changed.
+
+**Landing.** The main line had gained two commits, a tracker and a change of
+where the workbook keeps focus. They share one file with this one, the
+generated index of the test catalog, which was built again. The checks above ran again on
+the replayed tree before main moved.
+
 ## 9. Risks
 
 | Risk | Effect | Handling |
@@ -7182,7 +7415,7 @@ WS-V3 has them.
 | K-10. Memory at the caps. | A parsed 55 MB response, a second copy as a graph and the graphics buffers. | G-11. WS-0 items 3 and 9: about 40 MB of JavaScript heap at the default caps without references. WS-5 measured 45 MB in the product (section 8.8). WS-16 measured about 65 MB at the default caps over 400,000 rows, 129 MB for a result of 20,000 vertices and 40,000 edges, which is listed and not drawn, and 22 to 134 MB of graphics memory by window and screen (section 8.20). |
 | K-11. A drawing of 5,000 vertices is a tangle however fast it is. | The picture tells little. | Neighbor emphasis and labels by size (G-4). WS-0 item 12 confirmed the tangle and found one variant that reads; Q-8 took it, and GD-2 states it. The real answer is reduction on the server, which is out of scope. WS-5's first pictures of the product's drawing at the caps show one disc of vertices at the fitted view (section 8.8). |
 | K-12. A content security policy is added to the application later. | Sigma's injected `style` element or a worker address is refused. | The worker is a module of the application's own origin. D-8 removes the gesture hint; WS-0 item 5 checks what remains. |
-| K-13. A graph refused for its size takes longer than today. | An analyst who narrows by trial waits longer for each refusal. | WS-17's prototype: 0.8 s for vertices and 1.6 to 1.8 s for edges at 400,000 rows, against 0.6 s today (section 8.23). WS-19 holds both under 2.5 s. |
+| K-13. A graph refused for its size takes longer than today. | An analyst who narrows by trial waits longer for each refusal. | WS-17's prototype: 0.8 s for vertices and 1.6 to 1.8 s for edges at 400,000 rows, against 0.6 s before (section 8.23). As built 0.9 s and 1.4 s, and 2.0 s for a refusal that needs every sum, under WS-19's bound of 2.5 s (section 8.25). |
 | K-14. Fixtures frozen again to fit the product. | A wrong answer becomes the expected one. | Section 8.22: the new answer is worked out from the source first, and a script shows that nothing but the two named members moved. |
 | K-15. The drawing's own arrowhead reads two names inside the library. | A new release breaks it. | The exact pin (D-1), one module, and a row that fails when the shader does not compile. |
 
@@ -7786,3 +8019,16 @@ WS-V3 has them.
   (G-27, G-21). Found on the way: a line's hit area can lie 1 px beside its
   picture (G-28). Check: section 8.24. Next: WS-19 or WS-21, on
   the maintainer's word.
+- **2026-12-31. WS-19 built (section 8.25).** On the maintainer's
+  "Do step 1, then stop". The server has one row composer and one judge of a
+  graph's limits, which names the first limit exceeded whatever order the
+  rows are read in (G-20). `NF-FIX-008` and `NF-FIX-028` are frozen again;
+  `NF-FIX-018`, which the plan named, did not have to be. Check: section
+  8.25. It landed with WS-20.
+- **2026-12-31. WS-20 built, and WS-19 and WS-20 landed (section 8.26).** On
+  the maintainer's "Do step 1, then stop", twice. Each of the 31 errors that a Network Flow route
+  answers has a text to read, from one table (G-25), and the platform's
+  answer to a malformed identifier reads the same table. Eleven fixtures are
+  frozen again, two of them together with WS-19. Found on the way: other
+  owners' answers send their code as the text (G-29). Check: section 8.26.
+  Next: WS-21, on the maintainer's word.

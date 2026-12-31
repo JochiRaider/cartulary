@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-008-large-limits",
-  "freeze_revision": 8,
+  "freeze_revision": 9,
   "outcomes": [
     {
       "case": "sixty-four-valid-rows",
@@ -17397,7 +17397,7 @@
           },
           "response": {
             "code": "network_flow_graph_limit_exceeded",
-            "message": "network_flow_graph_limit_exceeded",
+            "message": "graph exceeds one of its limits",
             "status": 413,
             "retryable": false,
             "request_id": "$request-id",
@@ -17416,7 +17416,7 @@
             "result": null,
             "failure": {
               "code": "network_flow_graph_limit_exceeded",
-              "message": "network_flow_graph_limit_exceeded",
+              "message": "graph exceeds one of its limits",
               "status": 413,
               "retryable": false,
               "details": {
@@ -17450,7 +17450,7 @@
           },
           "response": {
             "code": "network_flow_graph_limit_exceeded",
-            "message": "network_flow_graph_limit_exceeded",
+            "message": "graph exceeds one of its limits",
             "status": 413,
             "retryable": false,
             "request_id": "$request-id",
@@ -17465,11 +17465,11 @@
           },
           "composition": {
             "projection_invocations": [],
-            "visited_rows": 1,
+            "visited_rows": 64,
             "result": null,
             "failure": {
               "code": "network_flow_graph_limit_exceeded",
-              "message": "network_flow_graph_limit_exceeded",
+              "message": "graph exceeds one of its limits",
               "status": 413,
               "retryable": false,
               "details": {
@@ -17503,7 +17503,7 @@
           },
           "response": {
             "code": "network_flow_graph_limit_exceeded",
-            "message": "network_flow_graph_limit_exceeded",
+            "message": "graph exceeds one of its limits",
             "status": 413,
             "retryable": false,
             "request_id": "$request-id",
@@ -17518,11 +17518,11 @@
           },
           "composition": {
             "projection_invocations": [],
-            "visited_rows": 1,
+            "visited_rows": 64,
             "result": null,
             "failure": {
               "code": "network_flow_graph_limit_exceeded",
-              "message": "network_flow_graph_limit_exceeded",
+              "message": "graph exceeds one of its limits",
               "status": 413,
               "retryable": false,
               "details": {

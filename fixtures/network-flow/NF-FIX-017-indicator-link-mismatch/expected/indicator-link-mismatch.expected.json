@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-017-indicator-link-mismatch",
-  "freeze_revision": 8,
+  "freeze_revision": 9,
   "outcomes": [
     {
       "case": "mismatches-and-core-rollback",
@@ -2896,7 +2896,7 @@
             "data": null,
             "error": {
               "code": "network_flow_invalid_indicator_selector",
-              "message": "network_flow_invalid_indicator_selector",
+              "message": "indicator selector is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3233,7 +3233,7 @@
             "data": null,
             "error": {
               "code": "network_flow_invalid_indicator_selector",
-              "message": "network_flow_invalid_indicator_selector",
+              "message": "indicator selector is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3570,7 +3570,7 @@
             "data": null,
             "error": {
               "code": "network_flow_indicator_link_ambiguous",
-              "message": "network_flow_indicator_link_ambiguous",
+              "message": "selection does not identify one value to link",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3906,7 +3906,7 @@
             "data": null,
             "error": {
               "code": "network_flow_indicator_link_ambiguous",
-              "message": "network_flow_indicator_link_ambiguous",
+              "message": "selection does not identify one value to link",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -4242,7 +4242,7 @@
             "data": null,
             "error": {
               "code": "network_flow_invalid_indicator_selector",
-              "message": "network_flow_invalid_indicator_selector",
+              "message": "indicator selector is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -4585,7 +4585,7 @@
             "data": null,
             "error": {
               "code": "network_flow_invalid_indicator_selector",
-              "message": "network_flow_invalid_indicator_selector",
+              "message": "indicator selector is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -4934,7 +4934,7 @@
             "data": null,
             "error": {
               "code": "network_flow_invalid_indicator_selector",
-              "message": "network_flow_invalid_indicator_selector",
+              "message": "indicator selector is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -5283,7 +5283,7 @@
             "data": null,
             "error": {
               "code": "network_flow_indicator_link_ambiguous",
-              "message": "network_flow_indicator_link_ambiguous",
+              "message": "selection does not identify one value to link",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -5619,7 +5619,7 @@
             "data": null,
             "error": {
               "code": "network_flow_invalid_indicator_target",
-              "message": "network_flow_invalid_indicator_target",
+              "message": "indicator target is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -5956,7 +5956,7 @@
             "data": null,
             "error": {
               "code": "network_flow_invalid_indicator_target",
-              "message": "network_flow_invalid_indicator_target",
+              "message": "indicator target is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -6293,7 +6293,7 @@
             "data": null,
             "error": {
               "code": "network_flow_indicator_link_forbidden",
-              "message": "network_flow_indicator_link_forbidden",
+              "message": "indicator link is not permitted",
               "status": 403,
               "retryable": false,
               "request_id": "$request-id",
@@ -6644,7 +6644,7 @@
             "data": null,
             "error": {
               "code": "network_flow_indicator_link_ambiguous",
-              "message": "network_flow_indicator_link_ambiguous",
+              "message": "selection does not identify one value to link",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -6995,7 +6995,7 @@
             "data": null,
             "error": {
               "code": "network_flow_graph_query_stale",
-              "message": "network_flow_graph_query_stale",
+              "message": "graph or its selected object is no longer current",
               "status": 409,
               "retryable": false,
               "request_id": "$request-id",

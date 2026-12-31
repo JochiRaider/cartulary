@@ -8,7 +8,8 @@ import (
 )
 
 // semanticHTTPError is the sole semantic-to-HTTP policy. Raw causes never
-// enter the response; unrecognized kinds fail closed.
+// enter the response; unrecognized kinds fail closed. Only a Core-registered
+// code gets its text here: completeRouteError adds that of a route-local one.
 func semanticHTTPError(f *semanticFailure) *httpapi.APIError {
 	if f == nil {
 		return nil
@@ -19,7 +20,7 @@ func semanticHTTPError(f *semanticFailure) *httpapi.APIError {
 	if f.kind == failureClientTxnConflict {
 		return httpapi.ClientTxnConflictError(f.details.ClientTxnID)
 	}
-	status := http.StatusBadRequest
+	status, text := http.StatusBadRequest, ""
 	switch f.kind {
 	case failureInvalidDisplayName, failureInvalidRequest, failureInvalidFilter, failureInvalidSort,
 		failureInvalidTableScope, failureInvalidLimit, failureCursorInvalid,
@@ -28,9 +29,9 @@ func semanticHTTPError(f *semanticFailure) *httpapi.APIError {
 	case failureIndicatorLinkForbidden:
 		status = http.StatusForbidden
 	case failureTransactionConflict:
-		status = http.StatusConflict
+		status, text = http.StatusConflict, "transaction conflicted with another and was not applied"
 	case failureTransactionTimeout:
-		status = http.StatusServiceUnavailable
+		status, text = http.StatusServiceUnavailable, "service unavailable"
 	case failureTableNotFound, failureGraphViewNotFound:
 		status = http.StatusNotFound
 	case failureTableNotActive, failureGraphQueryStale, failureGraphViewNotMaterialized:
@@ -144,7 +145,7 @@ func semanticHTTPError(f *semanticFailure) *httpapi.APIError {
 	case failureTransactionTimeout:
 		details["operation_id"], details["timeout_seconds"] = d.OperationID, d.TimeoutSeconds
 	}
-	return &httpapi.APIError{Status: status, Code: string(f.kind), Message: string(f.kind), Details: details, Retryable: f.kind == failureTransactionConflict || f.kind == failureTransactionTimeout}
+	return &httpapi.APIError{Status: status, Code: string(f.kind), Message: text, Details: details, Retryable: f.kind == failureTransactionConflict || f.kind == failureTransactionTimeout}
 }
 
 // nullableInt is JSON null for a member the failing stage has not determined

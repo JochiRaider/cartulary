@@ -230,7 +230,7 @@ func (registry *RouteRegistry) Bind(
 	operationID string,
 	handler http.HandlerFunc,
 ) error {
-	return registry.bind(mux, ownerID, operationID, handler, AdmissionOwner, nil, nil, false)
+	return registry.bind(mux, ownerID, operationID, handler, AdmissionOwner, nil, OwnerOrder{}, false)
 }
 
 // BindAdmitted binds a centrally admitted operation (REQ-01-707): after route
@@ -248,7 +248,7 @@ func (registry *RouteRegistry) BindAdmitted(
 	handler http.HandlerFunc,
 	authenticator Authenticator,
 ) error {
-	return registry.bind(mux, ownerID, operationID, handler, AdmissionCentral, authenticator, nil, false)
+	return registry.bind(mux, ownerID, operationID, handler, AdmissionCentral, authenticator, OwnerOrder{}, false)
 }
 
 // bind binds one operation. With noStore, every response the resolved
@@ -262,7 +262,7 @@ func (registry *RouteRegistry) bind(
 	handler http.HandlerFunc,
 	mode AdmissionMode,
 	authenticator Authenticator,
-	gate OwnerGate,
+	order OwnerOrder,
 	noStore bool,
 ) error {
 	if registry == nil {
@@ -294,16 +294,16 @@ func (registry *RouteRegistry) bind(
 			return fmt.Errorf("public operation %q requires an authenticator for central admission", operationID)
 		}
 		switch {
-		case operation.OwnerGate && gate == nil:
+		case operation.OwnerGate && order.Gate == nil:
 			return fmt.Errorf("public operation %q requires its owner gate (BindAdmittedOwnerOrderRoutes)", operationID)
-		case !operation.OwnerGate && gate != nil:
+		case !operation.OwnerGate && order.Gate != nil:
 			return fmt.Errorf("public operation %q declares no owner gate", operationID)
 		}
-		parameters, err := compilePathParameters(operation)
+		parameters, err := compilePathParameters(operation, order.NotFoundTexts)
 		if err != nil {
 			return err
 		}
-		handler = admitOperation(requirement, authenticator, operationID, parameters, gate, handler)
+		handler = admitOperation(requirement, authenticator, operationID, parameters, order.Gate, handler)
 	}
 	resolved := withOperationMetadata(operation, handler)
 	if noStore {
@@ -397,7 +397,7 @@ func BindAdmittedOwnerRoutes(
 	sort.Strings(operationIDs)
 	for _, operationID := range operationIDs {
 		_, noStore := settings.noStore[operationID]
-		if err := registry.bind(mux, ownerID, operationID, handlers[operationID], AdmissionCentral, deps.Authenticator, nil, noStore); err != nil {
+		if err := registry.bind(mux, ownerID, operationID, handlers[operationID], AdmissionCentral, deps.Authenticator, OwnerOrder{}, noStore); err != nil {
 			return err
 		}
 	}
@@ -410,14 +410,20 @@ func BindAdmittedOwnerRoutes(
 // before it, and before the parameters marked AfterOwnerGate. Network Flow's
 // gate decides incident visibility, role and lifecycle (NF NLSpec Table 21-C).
 type OwnerOrder struct {
-	OwnerID  string
-	Gate     OwnerGate
-	Handlers map[string]http.HandlerFunc
+	OwnerID string
+	Gate    OwnerGate
+	// NotFoundTexts words each not-found code that a parameter marked
+	// AfterOwnerGate declares (Core 01 REQ-01-229). Such a code is of the
+	// owner's own registry, and a malformed identifier's response equals the
+	// one the owner writes for a missing resource.
+	NotFoundTexts map[string]string
+	Handlers      map[string]http.HandlerFunc
 }
 
 // BindAdmittedOwnerOrderRoutes binds an owner-ordered owner's operations for
 // central admission with deps.Authenticator, in operation ID order. Binding
-// fails for an operation that declares no owner gate.
+// fails for an operation that declares no owner gate, and for a parameter after
+// the gate whose not-found code has no text.
 func BindAdmittedOwnerOrderRoutes(mux *http.ServeMux, deps DependencySet, order OwnerOrder) error {
 	if order.Gate == nil {
 		return fmt.Errorf("owner %q binds an owner order without its gate", order.OwnerID)
@@ -432,7 +438,7 @@ func BindAdmittedOwnerOrderRoutes(mux *http.ServeMux, deps DependencySet, order 
 	}
 	sort.Strings(operationIDs)
 	for _, operationID := range operationIDs {
-		if err := registry.bind(mux, order.OwnerID, operationID, order.Handlers[operationID], AdmissionCentral, deps.Authenticator, order.Gate, false); err != nil {
+		if err := registry.bind(mux, order.OwnerID, operationID, order.Handlers[operationID], AdmissionCentral, deps.Authenticator, order, false); err != nil {
 			return err
 		}
 	}

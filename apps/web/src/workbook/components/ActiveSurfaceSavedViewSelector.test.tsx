@@ -499,6 +499,38 @@ describe("ActiveSurfaceSavedViewSelector", () => {
     expect(h.onSelect).not.toHaveBeenCalled();
     h.controller.dispose();
   });
+  it("leaves focus where a press on a blank place puts it when the page command settles unavailable", async () => {
+    const lastPage =
+      deferred<Awaited<ReturnType<WorkbookSavedViewPort["listPage"]>>>();
+    const h = await setup({
+      listPage: vi
+        .fn<WorkbookSavedViewPort["listPage"]>()
+        .mockResolvedValueOnce({
+          kind: "accepted",
+          value: { savedViews: [saved], nextCursor: "next" },
+        })
+        .mockReturnValueOnce(lastPage.promise),
+    });
+    fireEvent.click(button("Saved view"));
+    await waitFor(() =>
+      expect(button("Next")).not.toHaveProperty("disabled", true),
+    );
+    const next = button("Next");
+    act(() => next.focus());
+    fireEvent.click(next);
+    expect(next.getAttribute("aria-busy")).toBe("true");
+    act(() => next.blur());
+    await act(async () =>
+      lastPage.resolve({
+        kind: "accepted",
+        value: { savedViews: [saved], nextCursor: null },
+      }),
+    );
+    await waitFor(() => expect(next).toHaveProperty("disabled", true));
+    expect(screen.getByRole("dialog", { name: "Saved views" })).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+    h.controller.dispose();
+  });
   it("retains accepted choices through continuation failure with a local exact retry", async () => {
     const user = userEvent.setup();
     const nextRead =

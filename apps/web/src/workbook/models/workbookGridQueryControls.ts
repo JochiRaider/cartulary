@@ -11,6 +11,7 @@ import { savedViewJSONEqual } from "./workbookSavedViews";
 import {
   projectWorkbookQueryEntries,
   queryEntryCapacity,
+  queryStripSlotCount,
   type WorkbookQueryEntryDescriptor,
   type WorkbookRelatedSubjectLabel,
 } from "./workbookViewBarWorkingSet";
@@ -142,6 +143,11 @@ export type WorkbookGridQueryControlProjection = {
   }[];
   readonly hiddenChips: readonly WorkbookQueryChip[];
   readonly sortEntries: readonly WorkbookSortControlEntry[];
+  /**
+   * The chips the query strip draws. They are in the page in every band, and
+   * a rule of style shows the band's share of them, `visibleChips`.
+   */
+  readonly stripChips: readonly WorkbookQueryChip[];
   readonly sortableFields: readonly {
     readonly fieldKey: string;
     readonly label: string;
@@ -266,6 +272,7 @@ export function projectWorkbookGridQueryControls({
         ? [{ fieldKey: field.fieldKey, label: field.label }]
         : [],
     ),
+    stripChips: chips.slice(0, queryStripSlotCount),
     visibleChipCapacity,
     visibleChips: chips.slice(0, visibleChipCapacity),
   };

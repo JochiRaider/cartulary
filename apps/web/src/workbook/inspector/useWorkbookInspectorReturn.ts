@@ -47,8 +47,9 @@ export type WorkbookInspectorReturn = {
 type Invoker = {
   readonly cell: GridCellAnchor | null;
   /**
-   * A control outside the grid, or a declared control that its owner finds
-   * again. A grid control that nobody declares stands for its cell.
+   * The control that takes focus back: one outside the grid, a row's command,
+   * or a declared control that its owner finds again. A control inside a
+   * field's cell stands for its cell.
    */
   readonly control: (() => HTMLElement | null | undefined) | null;
   /** The grid's active cell at the invocation. */
@@ -64,14 +65,14 @@ const inspectorSlot = '[data-workbook-slot="inspector"]';
  * control it was opened from (Core 03 REQ-03-220, Design §8.4).
  *
  * The invoker is recorded at each invocation and returned to once, at the
- * close. A control returns while it is drawn and usable. An element that the
- * grid draws is never held: the grid redraws its cells when its width changes,
- * as it does when an inspector beside it opens or closes. A grid control is
- * therefore either declared by an owner that can find it again, or stands for
- * its cell. Every other return goes through the grid, to the cell and down
- * the grid's ladder (Design §8.5), and the grid's scroll position stays as it
- * is. Unless the analyst dismissed the inspector with its key, focus that is
- * already somewhere else is left there.
+ * close. A control returns while it is drawn and usable. The grid keeps a
+ * row's command drawn while it holds focus, so the command is such a control;
+ * once the grid has drawn it anew, its row's cell takes its place. A control
+ * inside a field's cell is declared by an owner that can find it again, or
+ * stands for its cell. Every other return goes through the grid, to the cell
+ * and down the grid's ladder (Design §8.5), and the grid's scroll position
+ * stays as it is. Unless the analyst dismissed the inspector with its key,
+ * focus that is already somewhere else is left there.
  */
 export function useWorkbookInspectorReturn({
   gridHandleRef,
@@ -118,8 +119,8 @@ function createWorkbookInspectorReturn(
       return { cell: current, control: () => active };
     const { fieldKey, recordId } = workbookGridCellOf(active);
     if (!recordId) return { cell: current, control: null };
-    // A control in a column that is no field, such as a row's command,
-    // returns to the field the analyst was in.
+    // A row's command stands in a column that is no field. Once it is gone,
+    // the return goes to the field the analyst was in.
     const presented =
       fieldKey != null &&
       (grid()?.presentation?.getSnapshot()?.fieldKeys.includes(fieldKey) ??
@@ -130,7 +131,7 @@ function createWorkbookInspectorReturn(
         rowIdentity: { kind: "core_record", recordId },
         surface: { kind: "view_schema", viewSchemaId: options().viewSchemaId },
       },
-      control: null,
+      control: presented ? null : () => active,
     };
   };
 
@@ -185,17 +186,22 @@ function createWorkbookInspectorReturn(
       const active = document.activeElement;
       if (!dismissedByKey && active !== null && active !== document.body)
         return;
-      const control = from?.control?.();
-      if (usable(control)) {
-        control.focus({ preventScroll: true });
-        if (document.activeElement === control) return;
-      }
       const handle = grid();
       const now = handle?.getActiveCell?.() ?? null;
       const moved =
         options().rowFollowsSelection &&
         now !== null &&
         !sameCell(now, from?.activeCell ?? null);
+      const control = from?.control?.();
+      // An active cell that moved replaces a row's command, not a control
+      // outside the grid.
+      if (
+        usable(control) &&
+        !(moved && handle?.getScrollElement()?.contains(control))
+      ) {
+        control.focus({ preventScroll: true });
+        if (document.activeElement === control) return;
+      }
       const controller = new AbortController();
       pending = controller;
       void returnWorkbookGridFocus({

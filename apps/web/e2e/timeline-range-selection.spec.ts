@@ -788,7 +788,11 @@ test("Timeline ranges respect columns groups inspector context and bulk checkbox
   await dimensions(page, 3, 2);
   await page.keyboard.press("Escape");
   await expect(selected(page)).toHaveCount(1);
+  // With the range collapsed the key has nothing left to do in the grid: the
+  // Inspector beside it closes from inside itself.
+  await page.keyboard.press("Escape");
   await expect(inspector).toBeVisible();
+  await inspector.getByRole("button", { name: "Close inspector" }).focus();
   await page.keyboard.press("Escape");
   await expect(inspector).toHaveCount(0);
   await expect(marker(first)).toBeHidden();

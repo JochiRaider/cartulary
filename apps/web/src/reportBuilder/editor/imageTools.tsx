@@ -13,7 +13,7 @@ import {
 import { FieldGroup } from "../../shared/controls/controls";
 import type { IconId } from "../../shared/controls/icons";
 
-import { MenuButton, type MenuItem } from "../MenuButton";
+import { MenuButton, type MenuEntry } from "../../shared/controls/MenuButton";
 import {
   colorNames,
   type ImagePart,
@@ -71,7 +71,7 @@ export function ImageTools({
   readonly onDelete: () => void;
 }) {
   const mark = part?.kind === "mark" ? body.marks[part.index] : undefined;
-  const colorItems: MenuItem[] = colors.map((color) => ({
+  const colorItems: MenuEntry[] = colors.map((color) => ({
     key: color,
     label: colorNames[color],
     checked: mark?.color === color,

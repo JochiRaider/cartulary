@@ -32,7 +32,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/account-menu-workbook-root-linux.png",
-      "sha256": "3733e60deaebb0946a3cf06513c5f608a6ab069aa1f3b57eba60902ddc8427cb"
+      "sha256": "14159499c852ffe758dd1847934941c121545caa1bc07161c13e2e608919857e"
     },
     {
       "path": "apps/web/e2e/visual-goldens/account-settings-appearance-conflict-linux.png",
@@ -124,7 +124,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/anchored-evidence-authoring-linux.png",
-      "sha256": "a4c25484fbefbc982ac2c366693a31e47ee9947affeae7bbccead01027087625"
+      "sha256": "26b63cb4765958367b019f9028fc77fb019b811be99746931d1187eabd0c2bd8"
     },
     {
       "path": "apps/web/e2e/visual-goldens/anchored-evidence-authoring-narrow-linux.png",
@@ -136,7 +136,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/anchored-evidence-uncertain-linux.png",
-      "sha256": "e6b65889934fd93cd0015b3015222f7583dd078a29e010061b94caa1852857dc"
+      "sha256": "3610cab2da0165382093473c6be4281e111528d0b749200fa910ccd2a0aa300b"
     },
     {
       "path": "apps/web/e2e/visual-goldens/anchored-evidence-uncertain-narrow-linux.png",
@@ -192,7 +192,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-conflict-resolver-linux.png",
-      "sha256": "b584f10ca8c0ea2f9c3e90378cc5b854360a3ba9ad1e739792eac553ab8bb574"
+      "sha256": "58cec80c0885182e87e6b9f7209c950b4156059c0f24701b6b8876bb5b1a4b41"
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-conflict-strip-linux.png",
@@ -200,7 +200,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-grid-blocked-conflict-linux.png",
-      "sha256": "3ec5c2634ed855f32ffad2201dc3b552d3cef0d58dbfe2beecfde2bda9f6a8a0"
+      "sha256": "9051c589ad9b240ebf5422d10d7e372229810270c24833d6b25ba239ecf58552"
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-grid-conflict-resolver-compact-linux.png",
@@ -208,7 +208,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-grid-conflict-resolver-linux.png",
-      "sha256": "ee167970c07606f5b37eb71921935b9f3156c337b5aa9047be212054624b0da5"
+      "sha256": "b164662a809b39060a5c41e2191a049c42dc902783d27c4bd0406a861443697c"
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-grid-conflict-resolver-narrow-linux.png",
@@ -232,7 +232,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-presence-markers-linux.png",
-      "sha256": "0928d15a6eced290880f0d82371931e3a46e761279dd65effd1661e59e1358bc"
+      "sha256": "82ac33ffd6a640c8dbd9c1f0f60b10ca4dc1ab7347cf90fec596080d9ef555d9"
     },
     {
       "path": "apps/web/e2e/visual-goldens/collaboration-recovered-saved-strip-linux.png",
@@ -240,7 +240,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-decision-authoring-linux.png",
-      "sha256": "442f01dfc18ccfe4a6071fd25bbe75cf5fc41a8ad38e00ae3cb8cfc3238995c4"
+      "sha256": "5806ab161ab952a0dd71dffc74f9121fd17af799e82a7fca33cbfaef3409bf86"
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-decision-authoring-narrow-linux.png",
@@ -248,7 +248,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-decision-recovery-linux.png",
-      "sha256": "c55ce5720dc7a00b23aebfa274000636e74c1b0134e369f683f4d2730f55f827"
+      "sha256": "26e7bc7c0a85e92b03f35a7a67acf01602f19e4308642f8cc0ec6fec8b2e85cb"
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-decision-recovery-narrow-linux.png",
@@ -260,7 +260,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-task-request-authoring-linux.png",
-      "sha256": "b1fdfb3ebefd0510e1400e04efc36aa7ef4002b99c1129141437c19dd3a5a2d9"
+      "sha256": "1cc3c4e48865264f3b74c9e945a6b66179c15acf86266776f019991ad3daea01"
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-task-request-authoring-narrow-linux.png",
@@ -268,7 +268,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-task-request-recovery-linux.png",
-      "sha256": "835e041f4c72de6e32eb77eb64011d50250006d1b51ae9b81fcdb4dd08b9e473"
+      "sha256": "0a62408adae01dfa9f9198d3245bc5c8fc34776f54e63fbe6c54b04cbdf84073"
     },
     {
       "path": "apps/web/e2e/visual-goldens/contextual-task-request-recovery-narrow-linux.png",
@@ -280,15 +280,15 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/coordination-handoff-authoring-linux.png",
-      "sha256": "ae1b2d2597232a2650e514b112065860a5562042f9dc2b7766b4950366358090"
+      "sha256": "b7df1477df48ee653946c6951af2309c15de0c5aeeb0322a8bb16adf0ceec54e"
     },
     {
       "path": "apps/web/e2e/visual-goldens/coordination-lesson-authoring-linux.png",
-      "sha256": "8285af685393ab0b51188b4583c1e6c763091645c7620bb2dc334c66c9f2e558"
+      "sha256": "f35b579e0817dca0cb39dd3dfe4791dc891b554eab874920ca16b2b6de941c97"
     },
     {
       "path": "apps/web/e2e/visual-goldens/coordination-recovery-linux.png",
-      "sha256": "ca30e46015ef5f30151dac99caee80d0bac0eed9bea70457c9b1333b5db775b5"
+      "sha256": "9aecf0b8e1f15bb554c71996b4e2afff82f6ede41f60f977e09fc13a42a4ffe4"
     },
     {
       "path": "apps/web/e2e/visual-goldens/coordination-recovery-narrow-linux.png",
@@ -300,15 +300,15 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/coordination-status-review-authoring-linux.png",
-      "sha256": "704dbaee7789f5097fd862a10a727bce1e098e8928b70da3bb9cbec8495a8558"
+      "sha256": "c09adedbd003269abdd982e7c910729b5f27584ea98435c83816453600f68018"
     },
     {
       "path": "apps/web/e2e/visual-goldens/decision-supersession-accepted-linux.png",
-      "sha256": "f568c6e1bc8332f2f5574d89f582025bde9c4e9950a1b7351a6f5da2493b39f8"
+      "sha256": "e29d059caff6925ce25da4cd3dfe9f73ab7744e883e4ebbda2573be3e8691616"
     },
     {
       "path": "apps/web/e2e/visual-goldens/decision-supersession-review-linux.png",
-      "sha256": "d5b4382589971440d42145d641ac0b8bf98e1c12a3cd90b000f2a24175ea296c"
+      "sha256": "d6e5fe0d4199ce440ea8c0b4010593548c0b21fd225a8346bbc64992a655c8e1"
     },
     {
       "path": "apps/web/e2e/visual-goldens/decision-supersession-review-narrow-linux.png",
@@ -344,7 +344,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/entity-mention-chip-states-linux.png",
-      "sha256": "3f05199449ccfc4e35661071661cb39dbf040ec8971c652915118b4b11c4f246"
+      "sha256": "7bc8760da0d58e7ec82677b80d1dee8a3c2d10ce91d51ddf4de6a1886cf2b079"
     },
     {
       "path": "apps/web/e2e/visual-goldens/evidence-affordance-states-linux.png",
@@ -408,7 +408,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/incident-directory-default-timeline-workbook-shell-linux.png",
-      "sha256": "a33da87f2758ff4863166f3829409e336ce4d43b75c4712933800eb1a2ed58de"
+      "sha256": "46ebc28c6fa4c2f5dc759c03c907333f35ba70e69077401fd05a13282f72c92a"
     },
     {
       "path": "apps/web/e2e/visual-goldens/incident-directory-narrow-desktop-workbook-shell-linux.png",
@@ -484,7 +484,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/indicator-lifecycle-authoring-linux.png",
-      "sha256": "f14cc46ad1389170f1b0e308a2728a2f94c2ac4bfbe6a4d06e1633ca4804e744"
+      "sha256": "e9f2f60b55c6f0fb1ebc24f6774366c5ec8f61c898836fed9174cf9ef26335ab"
     },
     {
       "path": "apps/web/e2e/visual-goldens/indicator-lifecycle-authoring-narrow-linux.png",
@@ -492,7 +492,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/indicator-observation-authoring-linux.png",
-      "sha256": "3a8adcfd19c039483e38a85e803a6064865c17732034a139c334b43fa2156a61"
+      "sha256": "40b06d621ccc9118a039efb598cda3c657932d228b0147a6f85929b06317964d"
     },
     {
       "path": "apps/web/e2e/visual-goldens/indicator-observation-authoring-narrow-linux.png",
@@ -520,11 +520,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/lifecycle-reason-linux.png",
-      "sha256": "08c173dd121bccd60ab64245a168204c99f8b9438e77bbee416be21c701699be"
+      "sha256": "907efd268d590dcc04d19bd3c58246d687c02209588ce492554dd488b999db9b"
     },
     {
       "path": "apps/web/e2e/visual-goldens/lifecycle-review-linux.png",
-      "sha256": "bf9874d605ff4d450af09a3a574099f974961f5d3824510ab1485ba042259427"
+      "sha256": "eb547b48298312e2ce2986390cb2f0aa0bf5e907ad20eaef0d29c86f07e84ee5"
     },
     {
       "path": "apps/web/e2e/visual-goldens/lifecycle-review-narrow-linux.png",
@@ -544,7 +544,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/linked-note-authoring-linux.png",
-      "sha256": "4b17b575f7f47ea218caacb9ef99086389c76defc57b476d4a316f2d94fb8780"
+      "sha256": "2380dd94ca81b84f24c5a45697efb1415cb1f8f87e4a5fadc82f2f0ff73927bd"
     },
     {
       "path": "apps/web/e2e/visual-goldens/linked-note-authoring-narrow-linux.png",
@@ -552,7 +552,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/linked-note-recovery-linux.png",
-      "sha256": "1365e23ee9f3ee913e3ab52fae8e7945bbb2714528dc51bd6ca85fb1a286a302"
+      "sha256": "5a86daec4c9fbea3ae7738137847557c244d29557c88bc2978ba7121a5a32832"
     },
     {
       "path": "apps/web/e2e/visual-goldens/linked-note-recovery-narrow-linux.png",
@@ -572,15 +572,15 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-audit-cursor-recovery-linux.png",
-      "sha256": "b78d4abcba582ce274a3d06fa4807df72e47a8e1cef1db87654d29cb8e63689b"
+      "sha256": "b19a174a4a3149125fd009d17cf46d1071c7e13ad43cf2edb192031f3c83d816"
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-audit-empty-linux.png",
-      "sha256": "ace373b5d2850e04201dab7213830bdd4dd311e4806da373eef085091d31f352"
+      "sha256": "146234141d7803f4f8f11fa7435386340024b5682b02f60ef8a4f4c9acefe5dd"
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-audit-inspected-linux.png",
-      "sha256": "cae35af792df2583c5efb8de44be3620371bea90648eda272770801764e09d0d"
+      "sha256": "6014d24f3a76bb7e2f013c8e82b87d4d0ba1f254dd55c8af566074f60f5043ce"
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-audit-inspected-narrow-linux.png",
@@ -596,11 +596,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-audit-loading-linux.png",
-      "sha256": "045c7ba7260d53e593cc1815d461a15e739d527a347bc21c11bb7d2e358a06bb"
+      "sha256": "3cb7dda4bf73d7ac647866d50fa11c80975e6b1576eba41903fe7a96919f135b"
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-audit-stale-linux.png",
-      "sha256": "bc8abeed8a408c538c50a4d25575c70310d2af82c4365d78769f3ca005ef0d60"
+      "sha256": "99f825bdc47d0915407869ada71ac3baf6dd8d544011849231ff6de51fe44617"
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-management-comfortable-linux.png",
@@ -612,15 +612,15 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-management-confirmed-refresh-failure-linux.png",
-      "sha256": "3fdc8e27e0aac8ec1ce2d514eb1264e8b47b59728881cd6c5d120733199dd8af"
+      "sha256": "588aa46c259a59a2d34b39a365cbda4a524516e5fdb303e9fb52d0dcd8f9b19f"
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-management-loading-linux.png",
-      "sha256": "0fcfce7ba1bff07447e8a2fda154aa2b58e428208f84c14c9ab56a88ae25b6af"
+      "sha256": "c409960433f084d38e82c14b0c1af97e883eecccf32e5da8bb8c27ddc5800a4c"
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-management-pending-linux.png",
-      "sha256": "e239e82281d9f24a8172dc5c927d8feb7980b050b4c2384f91556dbc978831a3"
+      "sha256": "fcf129fcdde6c99cd8b593caaccc9a7b4398223e7f9ed1d3c32022390e71a11f"
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-management-removal-narrow-linux.png",
@@ -636,11 +636,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-management-role-linux.png",
-      "sha256": "5e825e8855d9b29bfeeebdb22c588a62913435e3f0e4da35f0d0ac0f7c5c4340"
+      "sha256": "4778654d4cea70ea938ef63f50b072b5eaa1e6166873234d2e9ecdcf0e707759"
     },
     {
       "path": "apps/web/e2e/visual-goldens/membership-management-uncertain-linux.png",
-      "sha256": "6642f8c7e451b58ed0adfb986a65d65bd98a3ba19853fe5302d5e179aa2ae105"
+      "sha256": "4a19f209e3a43dfdd19afe518d213e8e9f57ed0819bbb37982d4c1d8612fa28e"
     },
     {
       "path": "apps/web/e2e/visual-goldens/metadata-closed-linux.png",
@@ -660,15 +660,15 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/metadata-conflict-linux.png",
-      "sha256": "e5c21035da464a634d38f32b0cd58ed640a4f89f594d83717fb8f73d37d7563c"
+      "sha256": "9c0a3f063726f761259efd28dad2ca2021ce5188394f27af3bc1739986666232"
     },
     {
       "path": "apps/web/e2e/visual-goldens/metadata-dirty-linux.png",
-      "sha256": "b406324f8b9960e233d2b50c31b4b234b80fff9a9f897de863cbeaeff7c0932d"
+      "sha256": "379ff9ceb62cb883e57e703ad13ca5a94346d0004fdfdbe1d3730878ccccbbcb"
     },
     {
       "path": "apps/web/e2e/visual-goldens/metadata-loading-linux.png",
-      "sha256": "64564f5b47da208a5a48ae56aa1a0a588fb4d43445c9ead0a6a0eaedbfbf3c32"
+      "sha256": "c5364b1060cc711a34df442d4e1f90b756841f6b6fd52d75a311f09d41f07335"
     },
     {
       "path": "apps/web/e2e/visual-goldens/metadata-review-narrow-linux.png",
@@ -684,23 +684,23 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/metadata-saving-linux.png",
-      "sha256": "ed35bd790ec6e526c8ea851d6f042dd9d17e09e70d6c5863fba43d64974cfb3b"
+      "sha256": "51ffaa364870822e2fa66c4e0410fbac0f0ee1c1baef8ddbe3463486951931b7"
     },
     {
       "path": "apps/web/e2e/visual-goldens/metadata-uncertain-linux.png",
-      "sha256": "426edf59ce4fcf37fbf0de78c53588f29aff7191eeab5ea65e65e2ced4b3048d"
+      "sha256": "8b112c61582339391b813b01246297a0e8d22f6d0eef90289f9750b955243b41"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-accepted-inspector-linux.png",
-      "sha256": "a5a41a27be8c6f53dd547558ca192015cbcd2bf01779b381e6b5cf4cb5a26d53"
+      "sha256": "e37f97067a358a3394149ce5bb8b435b09f83310ef67abd72ffb899f4b571694"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-compact-saved-graphs-linux.png",
-      "sha256": "12916421a93d77b5be47bf6a7c25ac2a63b2db0700e47cc160e02481088e2807"
+      "sha256": "dac5ea7ac1ce011bd23b413e8aa97fb3429a334c7613a645277f91347778978a"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-delete-dialog-linux.png",
-      "sha256": "fd50ee9a5fc0fb470cc5a42cc9b7f8fe5d9b4dcfbdc82bbf31e70ac07f8383c4"
+      "sha256": "f65b183008707a78e8292e229930d85ff1179511e658947c4bbbfda9a3fd2dda"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-filtered-empty-grid-linux.png",
@@ -708,27 +708,27 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-graph-contributors-linux.png",
-      "sha256": "7b3e1d73a80f5892e68b1752b76b51f23f14638f4a653b2230cd0f71d3e281c1"
+      "sha256": "f2b3fa619c6265fd49a727c0974d7f65d5997c75882f2db451b19586f37a9f6c"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-mapping-dialog-linux.png",
-      "sha256": "45804cef20af5ba15150f5349f07ace8bb87eca62b34cfdec1881edaa03ff2ad"
+      "sha256": "6a303e2ee168946b0ccb73d2a44ff4aa324e6a9e3e5bae87e0811d2947e8270e"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-narrow-query-controls-linux.png",
-      "sha256": "5e4b0d9d522b3e8a6f98590bda4947a793a3c376d199be2c057055bd6d3cd263"
+      "sha256": "cea0f28c35c7e8b5b413485eb6e4103883c40e6c30688c09cfdcbc8f4f3c995c"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-rejected-diagnostics-linux.png",
-      "sha256": "0c8f2a605585ff671b19c23084a6a0d49ef705b14eb00ec8f46d63416dcbf5de"
+      "sha256": "1b09e9e941dd779af8f63de1ef2e55df5705dff6deb2496b8725cd568ed2b909"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-saved-graph-result-linux.png",
-      "sha256": "1b336bc6ceca3f1a4f961c32828a11d27fc81343157e35ef88d51a54b86cf977"
+      "sha256": "4c005f34f915895b57d4f410f5f2420d7a2e8e07f83c4e2a69a85238fab09ebd"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-seeded-arrival-linux.png",
-      "sha256": "74749d34e3863a514209f4a599d754e27a37e6826ed0ce3a3a0b68004ff50ba1"
+      "sha256": "74433e5c5e8271ec32e28c6900f1cf9f27f3c67238d9eeea1b18f91c0912360d"
     },
     {
       "path": "apps/web/e2e/visual-goldens/ordinary-closed-retained-narrow-linux.png",
@@ -736,7 +736,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/ordinary-recovery-1280-linux.png",
-      "sha256": "c825fd0dbaea11179fb70ad25e440c1a464ef830c061d7f639167215da5ff25f"
+      "sha256": "4194b920bbcac6197eb38aa7f01d112528d00a80a9330cd7619509ad37625523"
     },
     {
       "path": "apps/web/e2e/visual-goldens/ordinary-recovery-390-linux.png",
@@ -744,7 +744,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/ordinary-reference-authoring-linux.png",
-      "sha256": "aa53f9cbc0377633c241e104064c5252e1140bc2c62a7708283b607ce481edc9"
+      "sha256": "0bffcd8960706bad4983b9f71579dfd81515b9806d3b0b35dc0a8563b17d4b90"
     },
     {
       "path": "apps/web/e2e/visual-goldens/record-relationships-evidence-access-linux.png",
@@ -752,7 +752,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/record-relationships-mention-chips-linux.png",
-      "sha256": "aa5ebc2f4fdaba8fdf1a2dd8be069a8e03c9a8a4efc488689750d049160ca865"
+      "sha256": "f66de6c9be09cb7813d38af82e341606bd18f2ea9337b20c04c6b60c7a6332c9"
     },
     {
       "path": "apps/web/e2e/visual-goldens/record-relationships-task-requests-linux.png",
@@ -908,7 +908,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-grid-timeline-default-linux.png",
-      "sha256": "13698909de64e9fe7fcf338d13276016c695ec61712a589e68ffba2034acd0df"
+      "sha256": "fce940941447eb7c7b4a09ddf00c54c4f0a0aed1c13aadf4745214a2f8f455b2"
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-mutation-active-edit-cell-linux.png",
@@ -920,7 +920,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-mutation-pending-replay-status-linux.png",
-      "sha256": "e710e3fc42a1c8affaf53d10a68a4916902b52a0ec5d9fb27ab47baa708824ac"
+      "sha256": "d64f0f6ad82eda29eb803cbc422b65658f2bde13f7b98590e23d24c93ffd368a"
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-mutation-transaction-recovery-panel-compact-linux.png",
@@ -928,7 +928,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-mutation-transaction-recovery-panel-linux.png",
-      "sha256": "48345bdcc9f48fe5e62a57ea0b7efda840ed65150910ae00ad3f036ff556a184"
+      "sha256": "f3b45733df4e9ef1bc3a2857327843773e109f918f86dad38928fce62141ec22"
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-mutation-transaction-recovery-panel-narrow-linux.png",
@@ -936,15 +936,15 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-supersession-accepted-linux.png",
-      "sha256": "2599f8aaa0e398d8a4f981e71cfb75557b8d0dc6f4595ff4d4c16e3b4a52a76a"
+      "sha256": "a73e7b69758e69f36f93dff77a14f6faac573eadc39b077f7708bee08b3a9467"
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-supersession-authoring-linux.png",
-      "sha256": "146d897aeeaf0bddbb861e7f03cf04b455c1603f7830e6fa77c944976de09204"
+      "sha256": "63ab9974d031538c463c6c94d8661eabfbca1f9386b30199a4ec1cc6cad7594b"
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-supersession-review-linux.png",
-      "sha256": "d3cede538e95963708f4fcde09e919dab7865d946fb39490132465f72b5e3715"
+      "sha256": "a5849cdc65df305e3185575cad09247b42042084570e8bc64e8218cf4c34064b"
     },
     {
       "path": "apps/web/e2e/visual-goldens/timeline-supersession-review-narrow-linux.png",
@@ -952,7 +952,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-attached-edit-linux.png",
-      "sha256": "8a21d73c89bca92ddda74ee3998187a7ec883b1b7086cb52f339337c3926c020"
+      "sha256": "428660b753c75ed61388bd26cfb6f2d2d5618b4e0be22d2159e1a49d01b01714"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-compact-actions-linux.png",
@@ -960,7 +960,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-compact-edit-linux.png",
-      "sha256": "1147681825f2bac58bcf713644c969e09cd7d190e60ab4d24bab4184c146e518"
+      "sha256": "602b321952d23204bc4818ebb97794ca6ed295482adf88bff57303cb79161e0d"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-coordination-subgroup-narrow-linux.png",
@@ -972,11 +972,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-details-linux.png",
-      "sha256": "12ee251249095089f56b5d22b8edcd4c58b50879de08a7e5190158029ea993f8"
+      "sha256": "06a979837614855a2701119e09e8da864165248a3f7a677be01075ee5cf1fa6c"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-history-linux.png",
-      "sha256": "dbde959c85aa8f43acd33601719a41c3ffb9bcabc9c0cbe728aa7f06455d5f94"
+      "sha256": "8afa373216aacd47f0e20160788a6294af42850f49e41419e908b44b33d2c45e"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-narrow-technical-details-linux.png",
@@ -984,27 +984,27 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-public-error-linux.png",
-      "sha256": "9fd87d90eb0c39d4410b427b572400f9b5f539066199909fbb7b19aa584f2187"
+      "sha256": "7cf053aa662cb8279067db59debe7c3efd75d7ac8c6e108e9061883c5c25a93e"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-referenced-by-collapsed-linux.png",
-      "sha256": "204cae71556914389e197b8cfb3565143ffd97bea075ffd690e197cd4e020cfa"
+      "sha256": "428daff9e8d7793a76c601d9d428dbda7a60e390bc3c59cf645e9eb31cbce134"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-referenced-by-expanded-linux.png",
-      "sha256": "ef00dcb7e92bd7fd2a95d03df90cdfaa19c4aa9f4ae117c5d6a82c524939e8bf"
+      "sha256": "80df1f8af173df4bbd22da21f890188f6d11f84fd51f6cbf04424a46ea18f499"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-relationships-linux.png",
-      "sha256": "f38b4f045272ee592336b31f4b6f96536572150089f529ba63edec9f4361ea2f"
+      "sha256": "cf9199d42b6bf811255ac820321af8e677398ec63d5d3ef38fcc4b4e92d69357"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-retained-draft-linux.png",
-      "sha256": "0d15c6e94abe5e2aaf4b011d1c6ae32b0f4b3a2f02463c1101a118ca9946593d"
+      "sha256": "db821893312e0b0527ce71aed7f11c0765faf772081b226f1a516823a0d0b165"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-inspector-rollback-preview-linux.png",
-      "sha256": "81a5d75c753811feaa5e26d654c240c52d5485f558e54ccab947dcb83e7ede46"
+      "sha256": "244c0591a132d2021ff4e94eccccb529005ce8bc1f7af53230cc8153248cd0be"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-more-views-menu-linux.png",
@@ -1020,11 +1020,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-preferences-confirmed-stale-linux.png",
-      "sha256": "29b074f4031acd4bed4678a03a3a11d259bed3607e1cea77f4b8dad6ed394e1a"
+      "sha256": "584f7fdeec4e30b3ef34f9e26200d5f2ff5aa0fd5d364b95a6ebcc049f25cd04"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-preferences-uncertain-linux.png",
-      "sha256": "a5881a8254d0d64c69ac209260ba9281b11cca582124f713e1161a07cb24107c"
+      "sha256": "2c946f73365efbcef71ca829c8e39e6ad3e30c397a26b2a6b45827c8a06db0f4"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-preferences-uncertain-narrow-linux.png",
@@ -1032,7 +1032,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-preferences-unset-linux.png",
-      "sha256": "84a38c8b8452ede1a5502b13a43990c2951b97a0fcba9cba8fa9076a5308162e"
+      "sha256": "edba8981098b114ed56907af1eceefd5408c23ea8199bfee0630b513f3cf359f"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-query-empty-closed-read-only-linux.png",
@@ -1060,7 +1060,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-query-empty-text-spacing-linux.png",
-      "sha256": "6be536b914129b3f4e92bf7b95fab3b8cede78c4c5ad9a9330237b1615b66095"
+      "sha256": "08ca184f97437c32fc9b46120495f49d9f52f00038bfb6b2d2f63c6fd816008a"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-query-empty-zoom-200-linux.png",
@@ -1072,19 +1072,19 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-query-saved-view-query-controls-linux.png",
-      "sha256": "58fb9936b94e0f910e1fa66924cb31edd93de2c32c779c506646b19dc919639c"
+      "sha256": "3ad70e212e642de1c07f12de87b0e0aabe6bd0b561417ba104b6e434355be986"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-view-bar-filter-editing-overflow-linux.png",
-      "sha256": "3704961c516aa3fb69bb4cb1e84406b19c8abf13700d5585f9ec390a925791d7"
+      "sha256": "0556253c9956b516c967db06dab6e024bb664e3227a8acadc2d1427cc5357df6"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-view-bar-long-columns-linux.png",
-      "sha256": "42bc2f801b42b68ad34a50332973c2a640f853edd25d3c0e109d41710cf46a5b"
+      "sha256": "060455733aa063bf09569e6bb0c0cf2b05121d164ce0baec5dea0ec2672041a9"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-view-bar-maximum-pressure-base-linux.png",
-      "sha256": "58fb9936b94e0f910e1fa66924cb31edd93de2c32c779c506646b19dc919639c"
+      "sha256": "3ad70e212e642de1c07f12de87b0e0aabe6bd0b561417ba104b6e434355be986"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-view-bar-maximum-pressure-compact-linux.png",
@@ -1096,23 +1096,23 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-view-bar-ordered-maximum-sort-linux.png",
-      "sha256": "79f370a2960124cbb3108a9cefb2c732d030c57d7405385ffd56c87b8fb74c87"
+      "sha256": "c27361e82f0b2b66571d56f25eab4df9a7bc20b79a3b61a2524c18df73b388ce"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-view-bar-saved-view-actions-linux.png",
-      "sha256": "02d3fffeb8176daaca23a6e2c22336cf258b01a108f53469406804994bc1c43e"
+      "sha256": "6f8fca34d71e07457ca1d587afce436dba8ade2bd618f714ec4dc926a1d03ae5"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-view-bar-saved-view-clean-linux.png",
-      "sha256": "4ed2d417a5e93ffad7282a52f9f014ba6668ec8a2d4a369a8f920469b29f1e1b"
+      "sha256": "187ba97f90c3d4c8f8bf961673521c7ee5522192eb8699f0f677866ace529bac"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-view-bar-saved-view-modified-linux.png",
-      "sha256": "58fb9936b94e0f910e1fa66924cb31edd93de2c32c779c506646b19dc919639c"
+      "sha256": "3ad70e212e642de1c07f12de87b0e0aabe6bd0b561417ba104b6e434355be986"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-view-bar-text-spacing-linux.png",
-      "sha256": "606427179420a3b8bc7dac11704f1d8ddf5e1fec312791eb8dacd006c863b226"
+      "sha256": "16cb580b21b15e0d832a879d75cc12b82d58600659173aa0af77d9e32bc3f535"
     },
     {
       "path": "apps/web/e2e/visual-goldens/workbook-view-bar-zoom-200-linux.png",

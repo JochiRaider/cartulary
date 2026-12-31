@@ -102,7 +102,7 @@ func newGateFixture(t *testing.T, mismatches *[]SecurityMismatch, undeclared *[]
 	}
 	options.Dependencies = testExtensionDependenciesWith(t, DependencySet{PublicRoutes: registry, Authenticator: authenticator}, nil)
 	options.AdditionalRoutes = []RouteRegistrar{func(mux *http.ServeMux, deps DependencySet) error {
-		return BindAdmittedOwnerOrderRoutes(mux, deps, OwnerOrder{OwnerID: gateOwner, Gate: gate, Handlers: map[string]http.HandlerFunc{
+		return BindAdmittedOwnerOrderRoutes(mux, deps, OwnerOrder{OwnerID: gateOwner, Gate: gate, NotFoundTexts: map[string]string{"item_not_found": "item not found"}, Handlers: map[string]http.HandlerFunc{
 			"getItem": record("getItem"), "patchItem": record("patchItem"), "listItems": record("listItems"),
 		}})
 	}}
@@ -134,8 +134,9 @@ func (fixture *gateFixture) serve(method, target string, headers map[string]stri
 // therefore not revealed to a caller the gate denies; the not-found details
 // are JSON values from the projection; the guards accept an owner-registry
 // operation without REQ-01-702 declarations; binding refuses a gate-less owner
-// order, a gated operation bound without its gate, and a gate for an operation
-// that declares none; and the public registry carries the Network Flow route
+// order, a gated operation bound without its gate, a gate for an operation that
+// declares none, and a parameter after the gate whose not-found code has no
+// text; and the public registry carries the Network Flow route
 // contract outside the OpenAPI catalog.
 func TestCentralAdmissionOwnerGateOrder(t *testing.T) {
 	var mismatches []SecurityMismatch
@@ -183,9 +184,9 @@ func TestCentralAdmissionOwnerGateOrder(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a post-gate parameter receives its declared JSON details", func(t *testing.T) {
+	t.Run("a post-gate parameter receives its declared JSON details and its owner's text", func(t *testing.T) {
 		for _, value := range []string{"malformed", "it_0A1B", gateItemID + "%2Fx", gateItemID + "0"} {
-			requireAdmissionError(t, fixture.serve(http.MethodGet, item+value, authenticated), http.StatusNotFound, "item_not_found",
+			requireAdmissionErrorText(t, fixture.serve(http.MethodGet, item+value, authenticated), http.StatusNotFound, "item_not_found", "item not found",
 				map[string]any{"allowed_states": []any{"active"}, "item_id": nil, "reason_code": "not_found"})
 			if !reflect.DeepEqual(fixture.events, []string{"authenticate", "gate:getItem"}) {
 				t.Fatalf("events = %v", fixture.events)
@@ -239,6 +240,9 @@ func TestCentralAdmissionOwnerGateOrder(t *testing.T) {
 			{"an owner order without its gate", func() error {
 				return BindAdmittedOwnerOrderRoutes(http.NewServeMux(), deps, OwnerOrder{OwnerID: gateOwner, Handlers: map[string]http.HandlerFunc{"getItem": handler}})
 			}, "without its gate"},
+			{"an owner order without the text of a not-found code", func() error {
+				return BindAdmittedOwnerOrderRoutes(http.NewServeMux(), deps, OwnerOrder{OwnerID: gateOwner, Gate: gate, NotFoundTexts: map[string]string{"scope_not_found": "scope not found"}, Handlers: map[string]http.HandlerFunc{"getItem": handler}})
+			}, `"item_id" has no owner text for "item_not_found"`},
 		} {
 			if err := tc.bind(); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("%s: bind error = %v, want %q", tc.name, err, tc.want)

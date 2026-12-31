@@ -39,6 +39,7 @@ import {
   clipboardRepresentations,
 } from "./clipboardCodec";
 import { normalizeMeasuredColumnWidth } from "./columnSizing";
+import { createGridCommandCellHold } from "./commandCellHold";
 import {
   assertGridRows,
   type GridCellAnchor,
@@ -428,7 +429,7 @@ function useActiveCellController(
     },
     [onChange],
   );
-  return { activeCell, publishActiveCell };
+  return { activeCell, activeCellRef, publishActiveCell };
 }
 
 function useGridBulkSelection<Row>(
@@ -691,6 +692,47 @@ function useGridRegistration<Row>(
     draftFocusTargetRef,
     registerSemanticCell,
   };
+}
+
+/** Keeps a row's focused command drawn; see `commandCellHold.ts`. */
+function useGridCommandCellHold<Row>({
+  activeCellRef,
+  activeEditorSessionRef,
+  presentationRef,
+  vendorHandle,
+}: {
+  readonly activeCellRef: MutableRefObject<GridCellAnchor | null>;
+  readonly activeEditorSessionRef: MutableRefObject<ActiveEditorSession | null>;
+  readonly presentationRef: MutableRefObject<GridRdgPresentationModel<Row>>;
+  readonly vendorHandle: MutableRefObject<DataGridHandle | null>;
+}) {
+  return useMemo(
+    () =>
+      createGridCommandCellHold({
+        editorOpen: () => activeEditorSessionRef.current !== null,
+        // The active cell, or without one the row's first presented cell.
+        restingPosition: (rowIdentity) => {
+          const { fieldKeys, positions, surface } = presentationRef.current;
+          const active = activeCellRef.current;
+          const fieldKey = fieldKeys[0];
+          return (
+            (active === null
+              ? undefined
+              : positions.get(gridAnchorKey(active))) ??
+            (fieldKey === undefined
+              ? undefined
+              : positions.get(
+                  gridAnchorKey({ fieldKey, rowIdentity, surface }),
+                ))
+          );
+        },
+        select: (position) => {
+          if (vendorHandle.current !== null)
+            selectVendorCellInPlace(vendorHandle.current, position);
+        },
+      }),
+    [activeCellRef, activeEditorSessionRef, presentationRef, vendorHandle],
+  );
 }
 
 function useGridEditorController() {
@@ -1015,8 +1057,11 @@ function useSemanticDataGrid<Row>(
   const gridBusy =
     dataState.kind === "initial_loading" || dataState.kind === "refreshing";
   useGridDomPresentation(vendorHandle, accessibleLabel, gridBusy, editable);
-  const { activeCell: activeCellAnchor, publishActiveCell } =
-    useActiveCellController(onActiveCellChange);
+  const {
+    activeCell: activeCellAnchor,
+    activeCellRef,
+    publishActiveCell,
+  } = useActiveCellController(onActiveCellChange);
   const {
     range: cellRange,
     rangeRef: cellRangeRef,
@@ -1106,6 +1151,12 @@ function useSemanticDataGrid<Row>(
     retainEditorDraft,
     registerEditorSession,
   } = useGridEditorController();
+  const commandCellHold = useGridCommandCellHold({
+    activeCellRef,
+    activeEditorSessionRef,
+    presentationRef: semanticPresentationRef,
+    vendorHandle,
+  });
   const interactionScopeKey = JSON.stringify([
     gridSurfaceIdentityKey(surface),
     cellRangeSelection?.scopeKey,
@@ -1390,6 +1441,7 @@ function useSemanticDataGrid<Row>(
         bulkSelection: compiledBulkSelection,
         clearEditorSeed,
         cellStateFor,
+        commandCellHold,
         columns,
         readEditorSeed,
         retainEditorDraft,
@@ -1414,6 +1466,7 @@ function useSemanticDataGrid<Row>(
       clearEditorSeed,
       clipboardPaste,
       columns,
+      commandCellHold,
       compiledBulkSelection,
       editable,
       draftFocusTargetRef,
@@ -2031,7 +2084,7 @@ function useSemanticDataGrid<Row>(
         ? undefined
         : () => {},
     onSelectedCellChange: ({ column, row }) => {
-      if (interaction.controller.active) return;
+      if (interaction.controller.active || commandCellHold.moving()) return;
       const anchor =
         row === undefined || column === undefined
           ? null

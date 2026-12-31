@@ -108,7 +108,7 @@ func BindAdmittedOwnerFamilyRoutes(deps DependencySet, family OwnerFamily) error
 		if !known || handler == nil {
 			return fmt.Errorf("owner family %q has an unknown or nil operation %q", root, id)
 		}
-		parameters, err := compilePathParameters(operation)
+		parameters, err := compilePathParameters(operation, nil)
 		if err != nil {
 			return err
 		}

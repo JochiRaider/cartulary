@@ -7,12 +7,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
+// networkFlowAPIError is a route-local error without its text, which
+// completeRouteError adds.
 func networkFlowAPIError(status int, code string, field string, reason string) *httpapi.APIError {
 	details := map[string]any{"reason_code": reason}
 	if field != "" {
 		details["field"] = field
 	}
-	return &httpapi.APIError{Status: status, Code: code, Message: code, Details: details}
+	return &httpapi.APIError{Status: status, Code: code, Details: details}
 }
 
 func graphQueryStaleHTTP(reason string, digest string) *httpapi.APIError {

@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-024-query-normalization-cursors",
-  "freeze_revision": 10,
+  "freeze_revision": 11,
   "outcomes": [
     {
       "case": "query-boundaries",
@@ -2859,7 +2859,7 @@
             "name": "closed-active_table",
             "response": {
               "code": "network_flow_invalid_table_scope",
-              "message": "network_flow_invalid_table_scope",
+              "message": "table scope is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3149,7 +3149,7 @@
             "name": "closed-selected_tables",
             "response": {
               "code": "network_flow_invalid_table_scope",
-              "message": "network_flow_invalid_table_scope",
+              "message": "table scope is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3439,7 +3439,7 @@
             "name": "closed-all_active_tables",
             "response": {
               "code": "network_flow_invalid_table_scope",
-              "message": "network_flow_invalid_table_scope",
+              "message": "table scope is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3456,7 +3456,7 @@
             "name": "duplicate-tables",
             "response": {
               "code": "network_flow_invalid_table_scope",
-              "message": "network_flow_invalid_table_scope",
+              "message": "table scope is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3476,7 +3476,7 @@
             "name": "selected-limit",
             "response": {
               "code": "network_flow_invalid_table_scope",
-              "message": "network_flow_invalid_table_scope",
+              "message": "table scope is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3511,7 +3511,7 @@
             "name": "normalized-duplicate-filter",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3528,7 +3528,7 @@
             "name": "normalized-duplicate-in",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3545,7 +3545,7 @@
             "name": "initial-with-cursor",
             "response": {
               "code": "network_flow_cursor_invalid",
-              "message": "network_flow_cursor_invalid",
+              "message": "cursor cannot continue this query",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3560,7 +3560,7 @@
             "name": "continuation-with-limit",
             "response": {
               "code": "network_flow_cursor_invalid",
-              "message": "network_flow_cursor_invalid",
+              "message": "cursor cannot continue this query",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3575,7 +3575,7 @@
             "name": "cursor-length-4096",
             "response": {
               "code": "network_flow_cursor_invalid",
-              "message": "network_flow_cursor_invalid",
+              "message": "cursor cannot continue this query",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3590,7 +3590,7 @@
             "name": "cursor-length-4097",
             "response": {
               "code": "network_flow_cursor_invalid",
-              "message": "network_flow_cursor_invalid",
+              "message": "cursor cannot continue this query",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3605,7 +3605,7 @@
             "name": "utc-below-flow_start_utc-table",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3622,7 +3622,7 @@
             "name": "utc-below-flow_start_utc-rows",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3639,7 +3639,7 @@
             "name": "utc-below-flow_start_utc-graph",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3656,7 +3656,7 @@
             "name": "utc-below-flow_start_utc-saved_graph",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3673,7 +3673,7 @@
             "name": "utc-above-flow_start_utc-table",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3690,7 +3690,7 @@
             "name": "utc-above-flow_start_utc-rows",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3707,7 +3707,7 @@
             "name": "utc-above-flow_start_utc-graph",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3724,7 +3724,7 @@
             "name": "utc-above-flow_start_utc-saved_graph",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3741,7 +3741,7 @@
             "name": "utc-below-flow_end_utc-table",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3758,7 +3758,7 @@
             "name": "utc-below-flow_end_utc-rows",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3775,7 +3775,7 @@
             "name": "utc-below-flow_end_utc-graph",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3792,7 +3792,7 @@
             "name": "utc-below-flow_end_utc-saved_graph",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3809,7 +3809,7 @@
             "name": "utc-above-flow_end_utc-table",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3826,7 +3826,7 @@
             "name": "utc-above-flow_end_utc-rows",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3843,7 +3843,7 @@
             "name": "utc-above-flow_end_utc-graph",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -3860,7 +3860,7 @@
             "name": "utc-above-flow_end_utc-saved_graph",
             "response": {
               "code": "network_flow_invalid_filter",
-              "message": "network_flow_invalid_filter",
+              "message": "filter is not valid",
               "status": 400,
               "retryable": false,
               "request_id": "$request-id",
@@ -4472,7 +4472,7 @@
         ],
         "row_cursor_on_diagnostics": {
           "code": "network_flow_cursor_invalid",
-          "message": "network_flow_cursor_invalid",
+          "message": "cursor cannot continue this query",
           "status": 400,
           "retryable": false,
           "request_id": "$request-id",
@@ -4484,7 +4484,7 @@
         },
         "diagnostic_cursor_on_rows": {
           "code": "network_flow_cursor_invalid",
-          "message": "network_flow_cursor_invalid",
+          "message": "cursor cannot continue this query",
           "status": 400,
           "retryable": false,
           "request_id": "$request-id",
@@ -4678,7 +4678,7 @@
         },
         "at_expiry": {
           "code": "network_flow_cursor_invalid",
-          "message": "network_flow_cursor_invalid",
+          "message": "cursor cannot continue this query",
           "status": 400,
           "retryable": false,
           "request_id": "$request-id",

@@ -85,7 +85,12 @@ import {
   type SlideViewController,
   type SlideViewReport,
 } from "../view/slideViewController";
-import { ChangedMenu, changedName, type RecordChoice } from "./ChangedMenu";
+import {
+  ChangedMarker,
+  ChangedMenu,
+  changedName,
+  type RecordChoice,
+} from "./ChangedMenu";
 import { type CropTarget, useCanvasDrag } from "./canvasDrag";
 import {
   blockAtPoint,
@@ -1328,9 +1333,8 @@ export function SlideEditor({
                       />
                       {onRecordChoice && changes.has(id) ? (
                         <span className="rb-changed-corner">
-                          <ChangedMenu
+                          <ChangedMarker
                             changes={changes.get(id) ?? []}
-                            marker
                             onChoose={(recordId, choice) =>
                               onRecordChoice(id, recordId, choice)
                             }

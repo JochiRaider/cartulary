@@ -1203,7 +1203,10 @@ test("keeps the incident workbook inside the browser viewport and delegates over
     page.getByTestId(timelineMutationSubstrateReadyTestId()),
   ).toHaveAttribute("data-inspector-layout", "full_overlay");
 
-  await page.keyboard.press("Escape");
+  // The footer is no part of the inspector: the key is pressed inside it.
+  await page
+    .getByTestId(workbookInspectorCloseButtonTestId(timelineViewSchemaId))
+    .press("Escape");
   await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
   await expect(
     page.getByTestId(workbookInspectorToggleTestId(timelineViewSchemaId)),

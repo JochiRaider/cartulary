@@ -21,7 +21,7 @@ import {
   TextField,
 } from "../../shared/controls/controls";
 import type { IconId } from "../../shared/controls/icons";
-import { MenuButton } from "../MenuButton";
+import { MenuButton } from "../../shared/controls/MenuButton";
 import { colorNames } from "./imageParts";
 import { ToolButton, ToolToggle } from "./ToolButton";
 import {

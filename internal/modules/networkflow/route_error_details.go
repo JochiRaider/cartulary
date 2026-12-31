@@ -33,6 +33,44 @@ var routeErrorRetryActions = func() map[string]string {
 	return actions
 }()
 
+// routeErrorTexts is the human-readable summary of each route-local Network
+// Flow error (Core 01 REQ-01-229). It follows from the code alone, so it tells
+// a caller nothing that the code does not; the details carry what is particular
+// to the request.
+var routeErrorTexts = map[string]string{
+	"network_flow_invalid_request":                      "request is not valid",
+	"network_flow_table_limit_exceeded":                 "limit on Network Flow tables reached",
+	"network_flow_resource_limit_exceeded":              "Network Flow resource limit exceeded",
+	"network_flow_table_not_found":                      "Network Flow table not found",
+	"network_flow_table_not_active":                     "Network Flow table is not active",
+	"network_flow_table_version_conflict":               "Network Flow table has changed since the version in the request",
+	"network_flow_invalid_display_name":                 "display name is not valid",
+	"network_flow_invalid_table_scope":                  "table scope is not valid",
+	"network_flow_invalid_filter":                       "filter is not valid",
+	"network_flow_invalid_sort":                         "sort is not valid",
+	"network_flow_invalid_limit":                        "query limit is not valid",
+	"network_flow_cursor_invalid":                       "cursor cannot continue this query",
+	"network_flow_invalid_time_range":                   "time range is not valid",
+	"network_flow_invalid_graph_aggregation":            "graph aggregation is not valid",
+	"network_flow_invalid_limit_override":               "graph limit override is not valid",
+	"network_flow_graph_limit_exceeded":                 "graph exceeds one of its limits",
+	"network_flow_counter_sum_limit_exceeded":           "a sum of the graph has too many digits",
+	"network_flow_graph_projection_failed":              "graph could not be built",
+	"network_flow_graph_query_stale":                    "graph or its selected object is no longer current",
+	"network_flow_graph_view_not_found":                 "saved graph not found",
+	"network_flow_graph_view_not_materialized":          "saved graph has no successful result",
+	"network_flow_graph_view_version_conflict":          "saved graph has changed since the version in the request",
+	"network_flow_graph_view_limit_exceeded":            "limit on saved graphs reached",
+	"network_flow_graph_materialization_limit_exceeded": "limit on unfinished saved graph builds reached",
+	"network_flow_graph_materialization_failed":         "saved graph could not be built",
+	"network_flow_indicator_link_ambiguous":             "selection does not identify one value to link",
+	"network_flow_invalid_indicator_selector":           "indicator selector is not valid",
+	"network_flow_invalid_indicator_target":             "indicator target is not valid",
+	"network_flow_indicator_link_forbidden":             "indicator link is not permitted",
+	"network_flow_external_enrichment_forbidden":        "external enrichment is not permitted",
+	"network_flow_id_generation_failed":                 "identifier could not be generated",
+}
+
 // routeErrorDetailMembers is NF NLSpec Table 21-B: the details members, beyond
 // reason_code and retry_action, that a route-local error carries. A member the
 // emitting path does not know is JSON null (NF-REQ-175).
@@ -96,12 +134,12 @@ var cursorScopes = map[string]string{
 	"nf.graph_views.contributors.query": "saved_graph_contributors",
 }
 
-// completeRouteError is the single completion of every Network Flow route
-// error (NF-REQ-175): a route-local error gains its registry retry_action when
-// the emitting path chose none, and every Table 21-B member it lacks as JSON
-// null. An indicator-link error on this incident-authorized route that carries
-// no candidate value or safe digest carries resolved_candidate_value null.
-// Core-registered codes pass unchanged.
+// completeRouteError is the single completion of every Network Flow route error
+// (NF-REQ-175): a route-local error gains its text, its registry retry_action
+// when the emitting path chose none, and every Table 21-B member it lacks as
+// JSON null. An indicator-link error on this incident-authorized route that
+// carries no candidate value or safe digest carries resolved_candidate_value
+// null. Core-registered codes pass unchanged.
 func completeRouteError(apiErr *httpapi.APIError, operationID string) *httpapi.APIError {
 	if apiErr == nil {
 		return nil
@@ -114,6 +152,7 @@ func completeRouteError(apiErr *httpapi.APIError, operationID string) *httpapi.A
 		return apiErr
 	}
 	completed := *apiErr
+	completed.Message = routeErrorTexts[apiErr.Code]
 	completed.Details = make(map[string]any, len(apiErr.Details)+4)
 	for member, value := range apiErr.Details {
 		completed.Details[member] = value
@@ -183,6 +222,8 @@ func writeOperationError(w http.ResponseWriter, r *http.Request, apiErr *httpapi
 		httpapi.WriteAPIError(w, r, nil)
 		return
 	}
+	// The platform builds some of its own errors, such as a concealed incident,
+	// without a text, and its writer sends their code for it.
 	message := apiErr.Message
 	if message == "" {
 		message = apiErr.Code

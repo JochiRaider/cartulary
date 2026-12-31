@@ -15,7 +15,7 @@ services.
 | --- | --- |
 | [useTimelineGridEnvironment.ts](useTimelineGridEnvironment.ts) | Owns Timeline grid refs, rounded width observation and cleanup, focus and anchor commands, viewport continuity, and row-mutation editor adaptation. |
 | [useTimelineInspectorStateComposition.ts](useTimelineInspectorStateComposition.ts) | Owns Timeline selection, inspector open and reset, the record of what the Inspector is invoked from (every opening command is an invocation), invalidation state, feedback, and row-history state. |
-| [useTimelineInspectorWorkflowComposition.ts](useTimelineInspectorWorkflowComposition.ts) | Owns Timeline feature routing, related-record, history, mention, Evidence, row-menu, close, and Escape workflows. |
+| [useTimelineInspectorWorkflowComposition.ts](useTimelineInspectorWorkflowComposition.ts) | Owns Timeline feature routing, related-record, history, mention, Evidence, row-menu, and close workflows. |
 | [useTimelineInteractionComposition.ts](useTimelineInteractionComposition.ts) | Owns Timeline bulk, keyboard, paste, fill, scalar/collection commit, draft, collection-focus, and recovery-focus interactions. |
 | [useTimelineMutationComposition.ts](useTimelineMutationComposition.ts) | Owns the explicit Timeline query admission, row mutation, replay, runtime registration, collaboration, presence, conflict, and save command graph. |
 | [useTimelineSurfaceFoundation.ts](useTimelineSurfaceFoundation.ts) | Owns semantic Timeline adapter construction, query/lifecycle foundations, row and mention state, pending-save refs, editor drafts, and guarded workbook timing. |

@@ -87,70 +87,12 @@ ${root} .rb-canvas-field {
   padding-inline-start: ${cssToken("--ct-spacing-xxs")};
 }
 
-${root} .rb-menu-anchor {
-  position: relative;
-  display: inline-flex;
-}
-
-${root} .rb-menu-button::after {
-  content: "";
-  inline-size: 0;
-  block-size: 0;
-  margin-inline-start: ${cssToken("--ct-spacing-xxs")};
-  border-inline: 4px solid transparent;
-  border-block-start: 4px solid currentColor;
-}
-
-/* Place and layout only: the control layer paints a menu's surface, scrolls
-   a long menu, such as the shapes and deck icons, inside the room under its
-   button and brings the focused item into view. */
-${root} .rb-menu {
-  position: absolute;
-  inset-block-start: calc(100% + 2px);
-  inset-inline-start: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 12rem;
-  padding: ${cssToken("--ct-spacing-xxs")};
-}
-
-/* A menu at the pointer has the window for its room. */
-${root} .rb-menu--point {
-  inset: auto;
-  max-block-size: 100dvh;
-}
-
-/* Layout only: the control layer paints a menu item. */
-${root} .rb-menu-item {
-  min-block-size: 32px;
-  padding: ${cssToken("--ct-spacing-xxs")} ${cssToken("--ct-spacing-sm")};
-  white-space: nowrap;
-}
-
-/* A deck icon's glyph before its name, in the item's text color. */
-${root} .rb-menu-item .rb-deck-icon {
+/* A deck icon's glyph before its name in a menu, in the entry's text color. */
+${root} [data-ct-control="menu_item"] .rb-deck-icon {
   flex: none;
   inline-size: 1.25rem;
   block-size: 1.25rem;
   margin-inline-end: ${cssToken("--ct-spacing-xs")};
-}
-
-/* The ring sits inside the item, where the menu does not clip it. */
-${root} .rb-menu-item:focus-visible {
-  outline-offset: -2px;
-}
-
-/* A choice among several shows a check mark on the current one, and an item
-   that turns something on and off shows one while it is on. */
-${root} .rb-menu-item[aria-checked]::before {
-  content: "";
-  flex: none;
-  inline-size: 1.25rem;
-}
-
-${root} .rb-menu-item[aria-checked="true"]::before {
-  content: "\\2713";
 }
 
 ${root} .rb-deck-title {

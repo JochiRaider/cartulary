@@ -17,16 +17,6 @@ export type TimelineEditorKeyboardIntent =
       readonly stopPropagation: boolean;
     }
   | {
-      readonly kind: "restore_prior_grid_focus";
-      readonly preventDefault: true;
-      readonly stopPropagation: true;
-    }
-  | {
-      readonly kind: "close_inspector";
-      readonly preventDefault: true;
-      readonly stopPropagation: true;
-    }
-  | {
       readonly kind: "navigate";
       readonly navigation: GridNavigationIntent;
       readonly preventDefault: true;
@@ -81,31 +71,11 @@ export function mapTimelineScalarEditorIntent({
   event,
   focusField,
   hasCommittedAnchor,
-  inspectorCanClose,
 }: {
   readonly event: TimelineKeyboardEvent;
   readonly focusField: keyof RowValues;
   readonly hasCommittedAnchor: boolean;
-  readonly inspectorCanClose: boolean;
 }): TimelineEditorKeyboardIntent {
-  const applicationShortcut = decideWorkbookApplicationShortcut(event, {
-    capabilities: {
-      closeInspector: hasCommittedAnchor && inspectorCanClose,
-      history: false,
-      linkedEvidence: false,
-      quickLink: false,
-    },
-    focusOwner: "editor",
-    rowKind: hasCommittedAnchor ? "committed" : "draft",
-    selectionIdentity: hasCommittedAnchor ? "timeline-editor-row" : null,
-  });
-  if (applicationShortcut.kind === "close_inspector") {
-    return {
-      kind: "close_inspector",
-      preventDefault: true,
-      stopPropagation: true,
-    };
-  }
   const navigation = timelineEditorNavigationIntent(event);
   if (navigation === null) return noTimelineEditorIntent;
   if (navigation.shiftKey && navigation.key.startsWith("Arrow")) {
@@ -209,7 +179,6 @@ export function mapTimelineWorkAreaInspectorIntent<
   const recordId = row?.recordId ?? null;
   const command = decideWorkbookApplicationShortcut(event, {
     capabilities: {
-      closeInspector: false,
       history: true,
       linkedEvidence: true,
       quickLink:

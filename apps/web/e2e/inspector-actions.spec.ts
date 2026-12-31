@@ -35,6 +35,7 @@ import {
   timelineInspectorTestId,
   timelineMutationSubstrateReadyTestId,
   timelineScalarEditorTestId,
+  workbookInspectorCloseButtonTestId,
   workbookInspectorToggleTestId,
 } from "@cartulary/ui-contracts";
 import {
@@ -639,7 +640,9 @@ test("Verify default-closed inspector state, no-row state, surface switch config
   await expect(page.getByTestId(timelineInspectorTestId())).not.toContainText(
     "no_row_selected",
   );
-  await page.keyboard.press("Escape");
+  await page
+    .getByTestId(workbookInspectorCloseButtonTestId(timelineViewSchemaId))
+    .press("Escape");
   await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
 
   await openTimelineInspector(page, timelineSeed.record_id);
