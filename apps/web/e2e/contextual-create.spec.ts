@@ -29,6 +29,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -221,7 +222,7 @@ test("Entity contextual Task creation retains editable references and replays a 
 test("Assessment contextual Decision draft survives inspector closure and accepted refresh failure recovers with reads only", async ({
   page,
 }, info) => {
-  await page.setViewportSize({ width: 768, height: 800 });
+  await viewportSettlesAt(page, { width: 768, height: 800 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("CTD-ASSESSMENT"),

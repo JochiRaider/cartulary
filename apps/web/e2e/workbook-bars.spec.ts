@@ -15,6 +15,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { tokenColour } from "./support/workbook/presentationGeometry";
 import { recoveryEntry } from "./support/workbook/recovery";
 import {
@@ -277,7 +278,7 @@ async function inlineSize(locator: Locator): Promise<number> {
 test("The View bar holds every command in the Design order with its own icon and label on Timeline, Hosts, Identities and Notes", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("VIEWBARORDER"),
@@ -317,7 +318,7 @@ test("The View bar holds every command in the Design order with its own icon and
 test("Controls that surfaces share keep their View-bar positions, and the view group takes its band allocation whatever the view is named", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("VIEWBARPOSITION"),
@@ -355,7 +356,7 @@ test("Controls that surfaces share keep their View-bar positions, and the view g
     { width: 1280, height: 720 },
   ]) {
     const width = `${viewport.width} px`;
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     const token = await test.step(`${width}: Timeline and Hosts`, async () => {
       await openSurface(page, incident, timelineViewSchemaId);
       const allocation = await layoutTokenPx(page, viewGroupSizeToken);
@@ -485,7 +486,7 @@ test("Controls that surfaces share keep their View-bar positions, and the view g
   ]) {
     const width = `${band.viewport.width} px`;
     await selectSavedView(page, timelineViewSchemaId, "");
-    await page.setViewportSize(band.viewport);
+    await viewportSettlesAt(page, band.viewport);
     await expect(viewBar(page)).toHaveAttribute("data-chrome-mode", band.mode);
     await expectDefaultLabelWhole(page, width);
     await selectSavedView(page, timelineViewSchemaId, savedView.saved_view_id);
@@ -505,7 +506,7 @@ test("Controls that surfaces share keep their View-bar positions, and the view g
 test("The incident bar shows lifecycle and presence as metadata and Work, Recovery and Commands in one quiet tone", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("INCIDENTBARTONE"),
@@ -593,7 +594,7 @@ test("The incident bar shows lifecycle and presence as metadata and Work, Recove
 test("The browsing strip centres its controls in its band on every surface and after the window changes size", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("BROWSINGSTRIP"),
@@ -644,9 +645,9 @@ test("The browsing strip centres its controls in its band on every surface and a
   for (const surface of surfaces) {
     await openSurface(page, incident, surface.view);
     await expectCentred(`${surface.name} at 1280`);
-    await page.setViewportSize({ width: 1024, height: 640 });
+    await viewportSettlesAt(page, { width: 1024, height: 640 });
     await expectCentred(`${surface.name} at 1024`);
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await viewportSettlesAt(page, { width: 1280, height: 720 });
     await expectCentred(`${surface.name} back at 1280`);
   }
 });

@@ -43,6 +43,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -296,14 +297,14 @@ test("Keep a global FIFO blocker above concurrent local work and activate its ex
       expect(geometry.bottom).toBeLessThanOrEqual(geometry.stripBottom ?? 0);
     };
     for (const width of [1440, 1024, 768, 640]) {
-      await page.setViewportSize({ width, height: 900 });
+      await viewportSettlesAt(page, { width, height: 900 });
       await expectPrimaryGeometry();
       await expect(action).toHaveAccessibleDescription(
         `Conflict ${explanation}`,
       );
       expect(await saveEvents(page)).toEqual(eventsBeforeLayout);
     }
-    await page.setViewportSize({ width: 1600, height: 1440 });
+    await viewportSettlesAt(page, { width: 1600, height: 1440 });
     await page.evaluate(() => {
       document.documentElement.style.zoom = "200%";
     });
@@ -311,7 +312,7 @@ test("Keep a global FIFO blocker above concurrent local work and activate its ex
     await page.evaluate(() => {
       document.documentElement.style.zoom = "";
     });
-    await page.setViewportSize({ width: 768, height: 900 });
+    await viewportSettlesAt(page, { width: 768, height: 900 });
     const spacing = await page.addStyleTag({
       content:
         "#root * { letter-spacing: 0.12em !important; line-height: 1.5 !important; word-spacing: 0.16em !important; } #root p { margin-bottom: 2em !important; }",
@@ -323,7 +324,7 @@ test("Keep a global FIFO blocker above concurrent local work and activate its ex
     await spacing.evaluate((element) =>
       element.parentNode?.removeChild(element),
     );
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
     await action.focus();
     await action.press("Enter");
     await expectRecoveryFocus(page, "Queued edit recovery");
@@ -496,14 +497,14 @@ test("Show Review recovery with its message in every band and move nothing for i
   ];
   const inEachBand = async (check: (index: number) => Promise<void>) => {
     for (const [index, band] of bands.entries()) {
-      await page.setViewportSize({ width: band.width, height: 900 });
+      await viewportSettlesAt(page, { width: band.width, height: 900 });
       await withPresentation(
         page,
         band.spaced ? { textSpacing } : {},
         async () => check(index),
       );
     }
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
   };
   const command = page.getByRole("button", {
     name: "Review recovery",

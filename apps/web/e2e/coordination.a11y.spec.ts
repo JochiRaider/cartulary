@@ -59,6 +59,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   installOwnedRoute,
   removeOwnedRoute,
@@ -90,7 +91,7 @@ import { openSavedViewActionMenu } from "./support/workbook/savedViews";
 test("a11y.coordination-review.row-01 Verify coordination surfaces and full keyboard/clipboard controls meet keyboard reachability, focus visibility, accessible-name, ARIA, and non-color-only state expectations.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YCOORDINATIONREVIEW"),
@@ -495,7 +496,7 @@ test("a11y.decision-supersession review cancellation and shell recovery preserve
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [
       confirm,
       cancel,
@@ -505,7 +506,7 @@ test("a11y.decision-supersession review cancellation and shell recovery preserve
       await expectVisibleFocus(control);
     }
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectDecisionControlReachable(page, confirm);
     await expectVisibleFocus(confirm);
@@ -548,7 +549,7 @@ test("a11y.contextual-create target fields reference cancellation and retained r
   await page.emulateMedia({ reducedMotion: "reduce" });
   const actor = await readCurrentSession(page);
   for (const target of ["task_request", "decision"] as const) {
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await viewportSettlesAt(page, { width: 1280, height: 720 });
     const { view, source } = await openContextualCreationFixture(page, target);
     const field = page.getByTestId(
       genericCreateFieldTestId(
@@ -663,7 +664,7 @@ test("a11y.contextual-create target fields reference cancellation and retained r
       { width: 768, height: 640 },
       { width: 390, height: 480 },
     ]) {
-      await page.setViewportSize(viewport);
+      await viewportSettlesAt(page, viewport);
       for (const control of [field, timestamp, choose, submit]) {
         await expectDecisionControlReachable(page, control);
         await expectVisibleFocus(control);
@@ -673,7 +674,7 @@ test("a11y.contextual-create target fields reference cancellation and retained r
         contentType: "image/png",
       });
     }
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await viewportSettlesAt(page, { width: 1280, height: 720 });
     await withPresentation(page, { zoom: "200%" }, async () => {
       await expectDecisionControlReachable(page, submit);
     });
@@ -708,7 +709,7 @@ test("a11y.contextual-create target fields reference cancellation and retained r
       await expect(
         recovery.getByRole("button", { name: /^Remove Owner / }),
       ).toHaveAccessibleName(`Remove Owner ${actor.display_name}`);
-    await page.setViewportSize({ width: 390, height: 480 });
+    await viewportSettlesAt(page, { width: 390, height: 480 });
     await expectDecisionControlReachable(page, field);
     await expectDecisionControlReachable(page, submit);
     await expectAllInteractiveControlsNamed(page);
@@ -719,14 +720,14 @@ test("a11y.contextual-create target fields reference cancellation and retained r
     await recovery.press("Escape");
     await expect(summary).toBeFocused();
     await expect(recovery).not.toBeVisible();
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await viewportSettlesAt(page, { width: 1280, height: 720 });
     const retainedSource = await retainTimelineContextualSource(page, target);
     for (const viewport of [
       { width: 1280, height: 720 },
       { width: 768, height: 640 },
       { width: 390, height: 480 },
     ]) {
-      await page.setViewportSize(viewport);
+      await viewportSettlesAt(page, viewport);
       const context = retainedSource.recovery.getByText(
         /^Create in .* Source:/,
       );
@@ -786,7 +787,7 @@ test("a11y.coordination all target fields source review and uncertain recovery s
       { width: 1280, height: 720 },
       { width: 390, height: 480 },
     ]) {
-      await page.setViewportSize(viewport);
+      await viewportSettlesAt(page, viewport);
       for (const field of f.target.fields.filter(
         (field) => field.createWritable,
       )) {
@@ -841,7 +842,7 @@ test("a11y.coordination all target fields source review and uncertain recovery s
         { width: 390, height: 320, zoom: "" },
         { width: 1280, height: 720, zoom: "200%" },
       ]) {
-        await page.setViewportSize({
+        await viewportSettlesAt(page, {
           width: profile.width,
           height: profile.height,
         });
@@ -875,7 +876,7 @@ test("a11y.coordination all target fields source review and uncertain recovery s
         });
       }
 
-      await page.setViewportSize({ width: 390, height: 480 });
+      await viewportSettlesAt(page, { width: 390, height: 480 });
       await testInfo.attach("coordination-recovery-tree", {
         body: await recovery.ariaSnapshot(),
         contentType: "text/plain",
@@ -922,19 +923,11 @@ test("a11y.coordination all target fields source review and uncertain recovery s
       { width: 390, height: 320, zoom: "" },
       { width: 1280, height: 720, zoom: "200%" },
     ]) {
-      await page.setViewportSize({
+      await viewportSettlesAt(page, {
         width: profile.width,
         height: profile.height,
       });
       await withPresentation(page, { zoom: profile.zoom }, async () => {
-        await page.evaluate(
-          () =>
-            new Promise<void>((resolve) =>
-              requestAnimationFrame(() =>
-                requestAnimationFrame(() => resolve()),
-              ),
-            ),
-        );
         for (const role of ["textbox", "combobox", "button"] as const) {
           const controls = retained
             .getByRole(role, { disabled: false })

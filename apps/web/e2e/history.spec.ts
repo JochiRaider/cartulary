@@ -40,6 +40,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import {
   fetchFullRecordHistory,
@@ -166,7 +167,7 @@ test("opens row history from the workbook surface with legal rollback actions", 
     body: await page.screenshot(),
     contentType: "image/png",
   });
-  await page.setViewportSize({ width: 320, height: 720 });
+  await viewportSettlesAt(page, { width: 320, height: 720 });
   await event.scrollIntoViewIfNeeded();
   const inspector = page.locator('[data-inspector-state="ready"]');
   await expect
@@ -213,7 +214,7 @@ test("opens row history from the workbook surface with legal rollback actions", 
   await expect(details).not.toHaveAttribute("open");
   await expect(metadata).toBeFocused();
   await expect(disclosure).toHaveAttribute("open");
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await expect(metadata).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(disclosure).not.toHaveAttribute("open");

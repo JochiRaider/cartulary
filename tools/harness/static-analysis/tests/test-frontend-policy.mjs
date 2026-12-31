@@ -105,6 +105,38 @@ test("frontend support boundaries allow settled reads of presence", (t) => {
   assert.deepEqual(result.diagnostics.filter((entry) => entry.ruleID === "web-e2e-presence-conditional-boundary"), []);
 });
 
+for (const [name, file, source, line] of [
+  ["a direct size change", "workbook.spec.ts", "await page.setViewportSize({ width: 800, height: 600 });", 1],
+  ["a size change in support code", "support/visual/study.ts", "export const narrow = (page) =>\n  page.setViewportSize({ width: 800, height: 600 });", 2],
+  ["a size change of a second page", "workbook.spec.ts", "const viewer = await context.newPage();\nawait viewer.setViewportSize(size);", 2],
+  ["an optional size change", "workbook.spec.ts", "await page?.setViewportSize(size);", 1],
+  ["a size change by name", "workbook.spec.ts", 'await page["setViewportSize"](size);', 1],
+  ["a size change taken from the page", "workbook.spec.ts", "const { setViewportSize } = page;", 1],
+  ["a renamed size change taken from the page", "workbook.spec.ts", "const { setViewportSize: resize } = page;", 1],
+]) {
+  test(`frontend support boundaries reject ${name}`, (t) => {
+    const fixture = frontendFixture(t);
+    fixture.write(`apps/web/e2e/${file}`, source);
+    const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
+    const matches = result.diagnostics.filter((entry) => entry.ruleID === "web-e2e-viewport-size-boundary");
+    assert.equal(matches.length, 1, JSON.stringify(result.diagnostics));
+    assert.equal(matches[0].file, `apps/web/e2e/${file}`);
+    assert.equal(matches[0].line, line);
+  });
+}
+
+test("frontend support boundaries allow a size change that settles and a page's test double", (t) => {
+  const fixture = frontendFixture(t);
+  fixture.write("apps/web/e2e/workbook.spec.ts", [
+    "await viewportSettlesAt(page, { width: 800, height: 600 });",
+    "const page = await browser.newPage({ viewport: { width: 800, height: 600 } });",
+  ].join("\n"));
+  fixture.write("apps/web/e2e/support/runtime/viewportLayout.ts", "await page.setViewportSize(size);");
+  fixture.write("apps/web/e2e/support/accessibility/presentation.test.ts", "const page = { setViewportSize: async (next) => resize(next) };");
+  const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
+  assert.deepEqual(result.diagnostics.filter((entry) => entry.ruleID === "web-e2e-viewport-size-boundary"), []);
+});
+
 for (const [name, source, line] of [
   ["an attribute branch", 'if ((await menu.getAttribute("open")) === null) await summary.click();', 1],
   ["a text choice", 'const next = (await status.textContent()) === "Saved" ? done : pending;', 1],

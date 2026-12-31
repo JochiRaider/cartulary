@@ -41,6 +41,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
@@ -880,7 +881,7 @@ test("Entity Find supports density viewport zoom text spacing announcements and 
       preferences.select(density);
       await page.reload();
       await expect(cell(page, f.first, field)).toBeVisible();
-      await page.setViewportSize({
+      await viewportSettlesAt(page, {
         width: width * zoom,
         height: height * zoom,
       });

@@ -32,6 +32,7 @@ import {
   openGraphQueryControls,
 } from "./support/extensions/network_flow_activity/workspace";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import { expectNetworkAnalysisGraphRoom } from "./support/workbook/presentationGeometry";
 
@@ -103,7 +104,7 @@ async function openGraph(
 ) {
   // One size for every drawing row, which gives the region a block size well
   // above the ordinary window's.
-  await page.setViewportSize(drawingSize);
+  await viewportSettlesAt(page, drawingSize);
   const assets: string[] = [];
   page.on("request", (request) => {
     const { pathname } = new URL(request.url());
@@ -1122,7 +1123,7 @@ test("Network Analysis lays a label to the left of its vertex where the region c
   // In a region taller than it is wide the fitted drawing reaches from side
   // to side, so the rightmost leaf's label has no room on its right.
   const narrow = { width: 768, height: 1300 };
-  await page.setViewportSize(narrow);
+  await viewportSettlesAt(page, narrow);
   await region.focus();
   await page.keyboard.press("0");
   const fitted = await outermost();
@@ -1136,9 +1137,9 @@ test("Network Analysis lays a label to the left of its vertex where the region c
   await dragLeaf(inner.leaf, { x: inner.marks.width - 40, y: inner.leaf.y });
   await expect.poll(async () => (await outermost()).leaf.label).toBe("left");
   // So does a change of the region's size.
-  await page.setViewportSize({ ...narrow, width: 1280 });
+  await viewportSettlesAt(page, { ...narrow, width: 1280 });
   await expect.poll(async () => (await outermost()).leaf.label).toBe("right");
-  await page.setViewportSize(narrow);
+  await viewportSettlesAt(page, narrow);
   await expect.poll(async () => (await outermost()).leaf.label).toBe("left");
   // At the region's upper edge neither side holds the label whole, so it lies
   // on the right. The leaf's shape is still whole there: the drawing begins
@@ -1155,7 +1156,7 @@ test("Network Analysis lays a label to the left of its vertex where the region c
   // each. The pointer on such a leaf's line, where no other line is near,
   // shows the addresses of that line's two ends.
   await restPointer(page);
-  await page.setViewportSize(drawingSize);
+  await viewportSettlesAt(page, drawingSize);
   await region.focus();
   await page.keyboard.press("0");
   let shown = (await outermost()).marks;
@@ -2054,10 +2055,10 @@ test("Network Analysis keeps the Graph view and the saved result viewer inside t
     drawer: "open" | "closed",
   ) => {
     for (const [width, height] of supportedSizes) {
-      await page.setViewportSize({ width, height });
+      await viewportSettlesAt(page, { width, height });
       await expectNetworkAnalysisGraphRoom(page, view, drawer);
     }
-    await page.setViewportSize(drawingSize);
+    await viewportSettlesAt(page, drawingSize);
   };
   const pressAnyVertex = async () => {
     const [mark] = (await settledMarks(page, 4)).vertices;
@@ -2164,10 +2165,10 @@ test("Network Analysis keeps the Graph view and the saved result viewer inside t
     );
     const hold = async (state: "open" | "closed") => {
       for (const [width, height] of supportedSizes) {
-        await page.setViewportSize({ width, height });
+        await viewportSettlesAt(page, { width, height });
         await expectNetworkAnalysisGraphRoom(page, view, state, "scrolling");
       }
-      await page.setViewportSize(drawingSize);
+      await viewportSettlesAt(page, drawingSize);
     };
     await hold("closed");
     const [mark] = (await settledMarks(page, 4)).vertices;
@@ -2287,14 +2288,14 @@ test("Network Analysis keeps a saved graph's drawing inside the work area, with 
   await expect(failed).toBeVisible({ timeout: 15_000 });
   await expect(region).toHaveCount(0);
   for (const [width, height] of supportedSizes) {
-    await page.setViewportSize({ width, height });
+    await viewportSettlesAt(page, { width, height });
     await expectWhole(
       failed,
       "Retry result",
       `failed load at ${width}x${height}`,
     );
   }
-  await page.setViewportSize(drawingSize);
+  await viewportSettlesAt(page, drawingSize);
   failResults = false;
   await failed.getByRole("button", { name: "Retry result" }).click();
   await expect(region).toBeVisible();
@@ -2320,7 +2321,7 @@ test("Network Analysis keeps a saved graph's drawing inside the work area, with 
     .filter({ has: page.getByRole("button", { name: "Resume updates" }) });
   const pausedRoom = async (state: "open" | "closed") => {
     for (const [width, height] of supportedSizes) {
-      await page.setViewportSize({ width, height });
+      await viewportSettlesAt(page, { width, height });
       await expectNetworkAnalysisGraphRoom(page, "saved", state);
       await expectWhole(
         paused,
@@ -2328,7 +2329,7 @@ test("Network Analysis keeps a saved graph's drawing inside the work area, with 
         `paused, drawer ${state}, at ${width}x${height}`,
       );
     }
-    await page.setViewportSize(drawingSize);
+    await viewportSettlesAt(page, drawingSize);
   };
   const refresh = async () => {
     failJobs = true;
@@ -2357,7 +2358,7 @@ test("Network Analysis keeps a saved graph's drawing inside the work area, with 
   await expect(drawer).toHaveCount(0);
   await refresh();
   await pausedRoom("closed");
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const [row, command] = [
     await paused.boundingBox(),
     await paused.getByRole("button").boundingBox(),
@@ -2509,7 +2510,7 @@ test("Network Analysis refuses a selection made in the drawing of a table delete
 }) => {
   // The table left behind has two endpoints and the drawn one four, so the
   // two drawings cannot be taken for one another.
-  await page.setViewportSize(drawingSize);
+  await viewportSettlesAt(page, drawingSize);
   await openClaimedNetworkAnalysis(page, "GNDRAWGONE");
   for (const [displayName, rows] of [
     ["kept-source", [flow(0, 0, 8, 9, 443)]],

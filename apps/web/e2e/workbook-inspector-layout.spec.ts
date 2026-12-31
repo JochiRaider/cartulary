@@ -24,7 +24,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
-
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createViewRow } from "./support/workbook/query";
 
 async function openWorkbookInspectorSlot(page: Page, viewSchemaId: string) {
@@ -298,7 +298,7 @@ async function expectInspectorResizeGeometry(page: Page) {
     expect(edge.height).toBe(inspectorSlot.height);
   };
   const expectOverlay = async (width: number, slotWidth: number) => {
-    await page.setViewportSize({ width, height: 640 });
+    await viewportSettlesAt(page, { width, height: 640 });
     await expect(grid).toHaveAttribute("inert", "");
     await expect(separator).toHaveCount(0);
     await expect
@@ -313,7 +313,7 @@ async function expectInspectorResizeGeometry(page: Page) {
   });
   await expectAdjacentWidth(420);
   await expectOverlay(768, 768);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await expectAdjacentWidth(420);
   const top = await closeTop();
   await separator.focus();
@@ -339,7 +339,7 @@ async function expectInspectorResizeGeometry(page: Page) {
   // The narrow band's dock is `min(560px, 45vw)` wide, as in every band
   // (Design §7.4): 45% of 1024.
   await expectOverlay(1024, 460.8);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await expectAdjacentWidth(560);
 
   // An overlay can remove the captured separator before pointerup.
@@ -353,7 +353,7 @@ async function expectInspectorResizeGeometry(page: Page) {
   await expectAdjacentWidth(464);
   await expectOverlay(320, 320);
   await page.mouse.up();
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await expectAdjacentWidth(464);
   await separator.hover();
   await expectAdjacentWidth(464);
@@ -370,7 +370,7 @@ async function expectInspectorResizeGeometry(page: Page) {
 test("Workbook inspector fills the shell work area across row counts", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("WORKBOOK-LAYOUT"),

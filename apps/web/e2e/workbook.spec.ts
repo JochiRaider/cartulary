@@ -61,6 +61,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -1756,7 +1757,7 @@ test("Timeline requested Filters remain editable during held and failed replacem
       .poll(() => visibleRecordIds(page))
       .toEqual([String(beta.record_id)]);
     await expect(trigger).toContainText("Unapplied");
-    await page.setViewportSize({ width: 768, height: 640 });
+    await viewportSettlesAt(page, { width: 768, height: 640 });
     await expect(
       page.getByRole("button", { name: "Query controls", exact: true }),
     ).toBeVisible();
@@ -2637,7 +2638,7 @@ test("Saved-view authoring retains uncertain committed creates and requires a de
     exact: true,
   });
   await expect(retry).toBeDisabled();
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await expect(
     page.getByRole("button", { name: "Query controls", exact: true }),
   ).toBeVisible();

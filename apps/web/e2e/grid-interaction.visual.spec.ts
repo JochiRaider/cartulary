@@ -25,6 +25,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   fulfillOperationError,
   installOwnedRoute,
@@ -47,7 +48,7 @@ import { revealViewBarControl } from "./support/workbook/responsiveControls";
 test("captures Timeline grouped rows and currently exposed grid chrome", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey("VISUALTIMELINEGROUPED"),
@@ -134,7 +135,7 @@ test("Capture frozen column, resize handle, fill-down handle, edit cell, and gro
   // The real grid adapter, not injected markup: each feature is asserted
   // semantically before its capture. The adapter removes the fill handle
   // while editing or grouped, so the features need three captures.
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const view = timelineViewSchemaId;
   // The first default column is frozen and its neighbour is edited, so every
   // feature stays inside the first viewport.
@@ -238,7 +239,7 @@ test("Capture a rejected committed cell and a pending cell queued behind it.", a
 }) => {
   // Both states belong to cells whose editors have closed: the cell carries
   // its write (Design §8.2). Each marker is asserted before the capture.
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const view = timelineViewSchemaId;
   const field = "timeline.analyst_text";
   const incidentId = await createRichTimelineIncident(

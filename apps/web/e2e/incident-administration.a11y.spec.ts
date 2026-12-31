@@ -29,6 +29,7 @@ import {
 } from "./support/incidentMetadata";
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 
 test("a11y.membership-audit exact filters inspection paging recovery and drawer focus remain reachable", async ({
@@ -92,7 +93,7 @@ test("a11y.membership-audit exact filters inspection paging recovery and drawer 
     { width: 640, height: 480 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [
       hide,
       panel.getByRole("button", { name: "Next", exact: true }),
@@ -107,7 +108,7 @@ test("a11y.membership-audit exact filters inspection paging recovery and drawer 
       await expectVisibleFocus(control);
     }
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectMembershipControlReachable(page, hide);
   });
@@ -118,7 +119,7 @@ test("a11y.membership-audit exact filters inspection paging recovery and drawer 
         "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 640 });
+      await viewportSettlesAt(page, { width: 768, height: 640 });
       await expectMembershipControlReachable(page, hide);
       await expectAllInteractiveControlsNamed(page);
       fixture.fail();
@@ -204,7 +205,7 @@ test("a11y.membership-management draft review keyboard recovery and removal focu
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [
       role,
       panel.getByRole("button", { name: "Save role", exact: true }),
@@ -218,7 +219,7 @@ test("a11y.membership-management draft review keyboard recovery and removal focu
       await expectVisibleFocus(control);
     }
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectMembershipManagementControlReachable(page, role);
   });
@@ -229,7 +230,7 @@ test("a11y.membership-management draft review keyboard recovery and removal focu
         "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 640 });
+      await viewportSettlesAt(page, { width: 768, height: 640 });
       await expectMembershipManagementControlReachable(
         page,
         panel.getByRole("button", { name: "Save role", exact: true }),
@@ -303,7 +304,7 @@ test("a11y.metadata native inputs inline review discard and drawer focus remain 
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [
       description,
       panel.getByLabel("TLP", { exact: true }),
@@ -318,7 +319,7 @@ test("a11y.metadata native inputs inline review discard and drawer focus remain 
       await expectVisibleFocus(control);
     }
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectMetadataControlReachable(page, save);
   });
@@ -329,13 +330,13 @@ test("a11y.metadata native inputs inline review discard and drawer focus remain 
         "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 390, height: 480 });
+      await viewportSettlesAt(page, { width: 390, height: 480 });
       await expectMetadataControlReachable(page, discard);
       await page.keyboard.press("Enter");
       await expect(description).toHaveValue("Initial incident description");
     },
   );
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await panel.getByLabel("Severity", { exact: true }).fill("intended");
   fixture.observe({ severity: "current", incident_version: 2 });
   fixture.mutation(409, {}, "incident_version_conflict");
@@ -416,7 +417,7 @@ test("a11y.lifecycle multiline reason inline review exact recovery and departure
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [
       reason,
       confirm,
@@ -430,7 +431,7 @@ test("a11y.lifecycle multiline reason inline review exact recovery and departure
       await expectVisibleFocus(control);
     }
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectLifecycleControlReachable(page, confirm);
     await expectVisibleFocus(confirm);
@@ -442,7 +443,7 @@ test("a11y.lifecycle multiline reason inline review exact recovery and departure
         "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 640 });
+      await viewportSettlesAt(page, { width: 768, height: 640 });
       await expectLifecycleControlReachable(page, confirm);
     },
   );

@@ -44,6 +44,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createTimelineFillers } from "./support/timeline/fixtures";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import {
@@ -200,7 +201,7 @@ test("Timeline saved tag removal preserves capture and exact collection identity
     { width: 1024, height: 720 },
   ]) {
     preferences.select(viewport.width === 1440 ? "comfortable" : "compact");
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     const incident = await createIncident(
       page,
       uniqueIncidentKey("TSRM"),
@@ -365,7 +366,7 @@ test("Timeline viewer inspects saved tags without a removal action", async ({
   sessionTracker,
 }) => {
   test.setTimeout(180_000);
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("TSRV"),
@@ -463,7 +464,7 @@ test("Timeline viewer inspects saved tags without a removal action", async ({
   });
   await expect(references).toBeFocused();
   await references.press("Enter");
-  await page.setViewportSize({ width: 320, height: 640 });
+  await viewportSettlesAt(page, { width: 320, height: 640 });
   for (const [name, value] of [
     ["Hosts", hosts.getByRole("button", { name: /viewer-host/u })],
     ["Identities", relationships.getByText("No active identity mentions.")],
@@ -507,7 +508,7 @@ test("Timeline saved tag removal replays uncertainty and refreshes an acknowledg
   page,
 }) => {
   test.setTimeout(90_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("TSRR"),
@@ -1094,7 +1095,7 @@ test("Timeline collection input production characterization", async ({
   page,
 }, testInfo) => {
   test.setTimeout(240_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   // Diagnostic React commit observations only; never used for timing gates.
   await page.addInitScript(() => {
     const counters: Record<string, number> = {
@@ -1456,7 +1457,7 @@ test("Timeline collection authoring isolates surfaces and settles native departu
   page,
 }) => {
   test.setTimeout(180_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("TCIA"),
@@ -1783,7 +1784,7 @@ test("Timeline collection authoring follows first-input record promotion without
   page,
 }) => {
   test.setTimeout(180_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   for (const [field] of fields) {
     const incidentId = await createIncident(
       page,
@@ -1899,7 +1900,7 @@ test("Timeline collection drafts survive detachment and retire with authority", 
     cue: string;
     paint: Awaited<ReturnType<typeof expectCollectionCueContrast>>;
   }[] = [];
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("TCIL"),
@@ -2199,7 +2200,7 @@ test("Timeline collection drafts survive detachment and retire with authority", 
     await expect(
       page.getByRole("textbox", { name: "Tags, unsaved draft" }),
     ).toHaveValue("role transition raw Ω");
-    await page.setViewportSize({ width: 1024, height: 720 });
+    await viewportSettlesAt(page, { width: 1024, height: 720 });
     for (const field of ["timeline.identity_refs", "timeline.tags"]) {
       await scrollGridTargetIntoView({
         page,

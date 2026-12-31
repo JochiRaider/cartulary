@@ -27,6 +27,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   fetchFullRecordHistory,
   openHistoryEventDetails,
@@ -366,7 +367,7 @@ async function reviewBatch(
       );
   }
   await expect(review).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 500 });
+  await viewportSettlesAt(page, { width: 390, height: 500 });
   await page.addStyleTag({
     content:
       "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }",

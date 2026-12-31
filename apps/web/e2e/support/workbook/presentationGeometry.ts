@@ -18,6 +18,7 @@ import {
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { viewportSettlesAt } from "../runtime/viewportLayout";
 import { expectQuerySummaryGeometry } from "./querySummary";
 
 export async function expectTextSpacingViewBarResilience(
@@ -29,7 +30,10 @@ export async function expectTextSpacingViewBarResilience(
     readonly width: number;
   },
 ) {
-  await page.setViewportSize({ height: options.height, width: options.width });
+  await viewportSettlesAt(page, {
+    height: options.height,
+    width: options.width,
+  });
   const queryControls = page.getByTestId(
     workbookViewBarQueryControlsTestId(timelineViewSchemaId),
   );

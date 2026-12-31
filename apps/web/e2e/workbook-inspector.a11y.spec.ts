@@ -64,7 +64,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledAlternative } from "./support/runtime/settledAlternative";
-import { viewportSettlesAt } from "./support/runtime/viewportBand";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import { expectCollectionControlPainted } from "./support/workbook/collections";
 import {
@@ -135,7 +135,7 @@ async function expectEmptyOverlayEntry(toggle: Locator) {
   const page = toggle.page();
   const inspector = page.getByTestId(timelineInspectorTestId());
   for (const width of [1024, 768, 320]) {
-    await page.setViewportSize({ width, height: 640 });
+    await viewportSettlesAt(page, { width, height: 640 });
     await toggle.press("Enter");
     await expect(inspector).toHaveAttribute(
       "data-inspector-state",
@@ -373,7 +373,7 @@ async function expectZoomedSectionCapacity(inspector: Locator) {
 test("a11y.inspector selection editing and destructive cancellation restore focus", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YINSPECTORCONFIG"),
@@ -414,7 +414,7 @@ test("a11y.inspector selection editing and destructive cancellation restore focu
   await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
   await expectVisibleFocus(toggle);
   await expectEmptyOverlayEntry(toggle);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const summaryCell = await mountedGridCell(
     page,
     timelineViewSchemaId,
@@ -427,7 +427,7 @@ test("a11y.inspector selection editing and destructive cancellation restore focu
   await expectZoomedSectionCapacity(
     page.getByTestId(timelineInspectorTestId()),
   );
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await expect(
     page.getByTestId(timelineInspectorTestId()).getByText(/Shift\+F10/u),
   ).toHaveCount(0);
@@ -594,7 +594,7 @@ async function expectConsecutiveHistoryEscapes(
   },
 ) {
   const page = inspector.page();
-  await page.setViewportSize(viewports.open);
+  await viewportSettlesAt(page, viewports.open);
   await toggle.press("Enter");
   const navigation = inspector.getByRole("navigation", {
     name: "Inspector sections",
@@ -628,14 +628,15 @@ async function expectConsecutiveHistoryEscapes(
   await expect(metadata).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(metadata.locator("..")).toHaveAttribute("open");
-  if (viewports.beforeFirst) await page.setViewportSize(viewports.beforeFirst);
+  if (viewports.beforeFirst)
+    await viewportSettlesAt(page, viewports.beforeFirst);
 
   await page.keyboard.press("Escape");
   await expect(metadata.locator("..")).not.toHaveAttribute("open");
   await expect(metadata).toBeFocused();
   await expect(disclosure).toHaveAttribute("open");
   if (viewports.beforeSecond) {
-    await page.setViewportSize(viewports.beforeSecond);
+    await viewportSettlesAt(page, viewports.beforeSecond);
     await expect(metadata).toBeFocused();
   }
   await page.keyboard.press("Escape");
@@ -655,7 +656,7 @@ test("a11y.viewer inspector describes disabled actions and preserves responsive 
   page,
   sessionTracker,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YINSPECTORCONFIG"),
@@ -692,7 +693,7 @@ test("a11y.viewer inspector describes disabled actions and preserves responsive 
   );
   {
     const viewerPage = viewerSession.page;
-    await viewerPage.setViewportSize({ width: 1024, height: 720 });
+    await viewportSettlesAt(viewerPage, { width: 1024, height: 720 });
     // Select the saved cell through the grid so it owns a semantic return
     // anchor. Focusing a DOM node alone does not select a cell.
     const source = await expectVisibleSemanticGridCellFocus(
@@ -735,7 +736,7 @@ test("a11y.viewer inspector describes disabled actions and preserves responsive 
       await viewerPage.keyboard.press("Escape");
       await expect(inspector).toHaveCount(0);
       await expect(invoker).toBeFocused();
-      await viewerPage.setViewportSize({ width, height: 640 });
+      await viewportSettlesAt(viewerPage, { width, height: 640 });
       await toggle.press("Enter");
       invoker = toggle;
       await expectOverlayEntry(inspector);
@@ -769,7 +770,7 @@ test("a11y.viewer inspector describes disabled actions and preserves responsive 
         created.history_item_ref,
         viewports,
       );
-    await viewerPage.setViewportSize({ width: 1024, height: 720 });
+    await viewportSettlesAt(viewerPage, { width: 1024, height: 720 });
     await toggle.press("Enter");
     await expectOverlayEntry(inspector);
     const disabledAction = viewerPage.getByTestId(
@@ -847,7 +848,7 @@ test("a11y.viewer inspector describes disabled actions and preserves responsive 
 test("a11y.inspector-history.row-01 Verify inspector tabs, relationship links, evidence controls, history controls, rollback, destructive actions, and errors are keyboard reachable and announced.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YINSPECTORHISTORY"),
@@ -1175,12 +1176,7 @@ async function expectInspectorReadingPosition(inspector: Locator) {
     });
     await expect(current).toHaveAttribute("aria-current", "location");
     await viewportSettlesAt(page, { width: 768, height: 641 });
-    const after = await body.evaluate(async (element) => {
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      );
-      return element.scrollTop;
-    });
+    const after = await body.evaluate((element) => element.scrollTop);
     // The final scroll position can be clamped by the extra pixel of height.
     expect(Math.abs(after - position)).toBeLessThanOrEqual(1);
     await expect(details).toBeFocused();
@@ -1193,7 +1189,7 @@ async function expectInspectorReadingPosition(inspector: Locator) {
 test("a11y.inspector Timeline names its coordination run as one nested group in declared order at 320 pixels, with text spacing and at 200% zoom", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YCOORDGROUP"),
@@ -1346,7 +1342,7 @@ test("a11y.inspector Timeline names its coordination run as one nested group in 
   }
   await expectInspectorCommandReflow(inspector, row.record_id);
   await expectInspectorReadingPosition(inspector);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await checkStructure();
     await expectReachable(1280);

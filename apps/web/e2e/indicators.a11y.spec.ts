@@ -8,6 +8,7 @@ import { expectAllInteractiveControlsNamed } from "./support/accessibility/asser
 import { expectVisibleFocus } from "./support/accessibility/keyboard";
 import { withPresentation } from "./support/accessibility/presentation";
 import { responseBarrier } from "./support/runtime/cleanup";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -53,7 +54,7 @@ test("a11y.indicator-lifecycle UTC errors and retained recovery remain keyboard 
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [
       from,
       editor.getByLabel("Confidence (optional)", { exact: true }),
@@ -63,7 +64,7 @@ test("a11y.indicator-lifecycle UTC errors and retained recovery remain keyboard 
       await expectVisibleFocus(control);
     }
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectDecisionControlReachable(page, submit);
   });
@@ -176,13 +177,13 @@ test("a11y.indicator-observations exact source selection and retained recovery r
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [text, useSelection, submit]) {
       await expectDecisionControlReachable(page, control);
       await expectVisibleFocus(control);
     }
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectDecisionControlReachable(page, submit);
   });
@@ -253,7 +254,7 @@ test("a11y.canonical-indicator proposal validation and separate resolution remai
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [
       form.getByLabel("Indicator type", { exact: true }),
       form.getByLabel("Value kind", { exact: true }),
@@ -268,7 +269,7 @@ test("a11y.canonical-indicator proposal validation and separate resolution remai
       contentType: "image/png",
     });
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectDecisionControlReachable(page, submit);
   });
@@ -285,7 +286,7 @@ test("a11y.canonical-indicator proposal validation and separate resolution remai
     name: "Resolve observation to this Indicator",
     exact: true,
   });
-  await page.setViewportSize({ width: 390, height: 480 });
+  await viewportSettlesAt(page, { width: 390, height: 480 });
   await expectDecisionControlReachable(page, resolve);
   await expectVisibleFocus(resolve);
   await testInfo.attach("canonical-available-narrow-review", {

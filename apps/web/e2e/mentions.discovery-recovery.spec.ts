@@ -24,6 +24,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -177,7 +178,7 @@ test("Timeline invalid continuation restarts without a cursor and keeps stale se
 });
 
 async function runRetryFocus(page: Page, entityType: "host" | "identity") {
-  await page.setViewportSize({
+  await viewportSettlesAt(page, {
     width: entityType === "identity" ? 768 : 1280,
     height: entityType === "identity" ? 640 : 800,
   });

@@ -6,6 +6,7 @@ import {
   openAdministrativeAudit,
 } from "./support/administrativeAudit";
 import { responseBarrier } from "./support/runtime/cleanup";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 
@@ -15,7 +16,7 @@ test("Capture Administrative audit loading empty unavailable paging and inspecte
   const fixture = await installAuditPresentation(page);
   const loading = responseBarrier(page);
   fixture.gateRead(loading.promise);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await viewportSettlesAt(page, { width: 1280, height: 900 });
   const panel = await openAdministrativeAudit(page);
   await expect(panel.getByRole("status")).toContainText("Loading");
   await assertViewportVisualRegression(page, "administrative-audit-loading");
@@ -67,7 +68,7 @@ test("Capture Administrative audit loading empty unavailable paging and inspecte
   await expect(panel.getByText("Page 2", { exact: true })).toBeVisible();
   await assertViewportVisualRegression(page, "administrative-audit-page-two");
   await panel.getByRole("button", { name: /^Inspect / }).click();
-  await page.setViewportSize({ width: 390, height: 480 });
+  await viewportSettlesAt(page, { width: 390, height: 480 });
   await panel
     .getByRole("table", { name: "Published field changes", exact: true })
     .evaluate((element) =>
@@ -77,7 +78,7 @@ test("Capture Administrative audit loading empty unavailable paging and inspecte
     page,
     "administrative-audit-inspected-narrow",
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await panel
       .getByRole("table", { name: "Published field changes", exact: true })
@@ -96,7 +97,7 @@ test("Capture Administrative audit loading empty unavailable paging and inspecte
         "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 640 });
+      await viewportSettlesAt(page, { width: 768, height: 640 });
       await panel
         .getByRole("table", { name: "Published field changes", exact: true })
         .evaluate((element) =>

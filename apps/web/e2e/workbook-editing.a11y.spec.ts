@@ -55,6 +55,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -81,7 +82,7 @@ import { openTimelineInspector } from "./support/workbook/rowMutations";
 test("a11y.mutation-lifecycle.row-01 Verify grid navigation, edit entry/exit, paste feedback, validation feedback, save-state communication, and Esc priority are keyboard and screen-reader safe.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YMUTATIONLIFECYCLE"),
@@ -355,7 +356,7 @@ test("a11y.mutation-lifecycle.row-01 Verify grid navigation, edit entry/exit, pa
       { width: 1024, height: 720 },
       { width: 768, height: 640 },
     ]) {
-      await page.setViewportSize(viewport);
+      await viewportSettlesAt(page, viewport);
       await expectRecoverySurfaceGeometry(page);
       const accessibleStatus = await page
         .getByRole("region", {
@@ -371,13 +372,13 @@ test("a11y.mutation-lifecycle.row-01 Verify grid navigation, edit entry/exit, pa
         new RegExp(recoveryMessage.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
       );
     }
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
     await withPresentation(page, { zoom: "200%" }, async () => {
       await expectRecoverySurfaceGeometry(page, {
         enforceDocumentBlockExtent: false,
       });
     });
-    await page.setViewportSize({ width: 768, height: 640 });
+    await viewportSettlesAt(page, { width: 768, height: 640 });
     await withPresentation(
       page,
       {
@@ -396,7 +397,7 @@ test("a11y.mutation-lifecycle.row-01 Verify grid navigation, edit entry/exit, pa
         await expectRecoverySurfaceGeometry(page);
       },
     );
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
 
     await page.getByTestId(saveStateActionButtonTestId()).click();
     await expect(
@@ -526,13 +527,16 @@ test("a11y.ordinary grid references and retained recovery support keyboard focus
     await expectVisibleFocus(candidate);
     const originalViewport = page.viewportSize();
     if (!originalViewport) throw new Error("Missing browser viewport");
-    await page.setViewportSize({ width: originalViewport.width, height: 480 });
+    await viewportSettlesAt(page, {
+      width: originalViewport.width,
+      height: 480,
+    });
     await expect(candidate).toBeFocused();
     await expect(candidate).toBeInViewport({ ratio: 1 });
     await expect(
       reference.getByRole("button", { name: "Cancel references", exact: true }),
     ).toBeInViewport({ ratio: 1 });
-    await page.setViewportSize(originalViewport);
+    await viewportSettlesAt(page, originalViewport);
     await picker.press("Escape");
     await expect(choose).toBeFocused();
     await expect(picker).toHaveCount(0);
@@ -556,7 +560,7 @@ test("a11y.ordinary grid references and retained recovery support keyboard focus
       { width: 1280, height: 720 },
       { width: 390, height: 480 },
     ]) {
-      await page.setViewportSize(viewport);
+      await viewportSettlesAt(page, viewport);
       await expectDecisionControlReachable(page, recover);
       await expectVisibleFocus(recover);
       await expectAllInteractiveControlsNamed(page);
@@ -711,7 +715,7 @@ test("a11y.workbook-batch retained paste retry remains reachable across narrow l
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await expectDecisionControlReachable(page, retry);
     await expectVisibleFocus(retry);
     await expectAllInteractiveControlsNamed(page);
@@ -723,12 +727,12 @@ test("a11y.workbook-batch retained paste retry remains reachable across narrow l
       contentType: "image/png",
     });
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectDecisionControlReachable(page, retry);
     await expectVisibleFocus(retry);
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await withPresentation(
     page,
     {
@@ -767,7 +771,7 @@ test("a11y.workbook-batch retained paste retry remains reachable across narrow l
       { width: 1280, height: 720, zoom: "200%", spacing: false },
       { width: 768, height: 640, zoom: "", spacing: true },
     ]) {
-      await page.setViewportSize({
+      await viewportSettlesAt(page, {
         width: profile.width,
         height: profile.height,
       });
@@ -816,7 +820,7 @@ test("a11y.workbook-batch retained paste retry remains reachable across narrow l
   await recovery
     .getByRole("button", { name: "Close recovery", exact: true })
     .click();
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const additional = [];
   for (let index = 0; index < 8; index++) {
     additional.push(
@@ -872,7 +876,7 @@ test("a11y.workbook-batch retained paste retry remains reachable across narrow l
     { width: 1280, height: 720 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     const last = list
       .getByRole("listitem")
       .filter({ hasText: "Batch sample 8" })

@@ -1095,6 +1095,40 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "harness.browser.boundary_support.size_change_settles",
+      "owner_id": "harness.browser",
+      "family_id": "harness.browser.boundary_support",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "harness.browser.verification.support_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/visual-harness.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_size_change_settles"
+        ],
+        "titles": [
+          "a size change ends once a shell that hears of it late has laid out for it"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "harness.browser.boundary_support.source_publicjsonclient_test_ts_a6c5c0d17c",
       "owner_id": "harness.browser",
       "family_id": "harness.browser.boundary_support",

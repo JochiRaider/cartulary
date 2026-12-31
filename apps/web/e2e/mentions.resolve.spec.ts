@@ -43,6 +43,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createTimelineFillers } from "./support/timeline/fixtures";
 import {
   expectCollectionControlPainted,
@@ -291,7 +292,7 @@ test("collection chips disclose exact members without edits across keyboard and 
   sessionTracker,
 }) => {
   test.setTimeout(180000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("COLLECTIONINSPECTION"),
@@ -468,7 +469,7 @@ test("collection chips disclose exact members without edits across keyboard and 
     }
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const width of [1024, 768]) {
-      await page.setViewportSize({ width, height: 720 });
+      await viewportSettlesAt(page, { width, height: 720 });
       await tagOverflow.scrollIntoViewIfNeeded();
       await expectCollectionControlPainted(tagOverflow);
       await tagOverflow.press("Enter");
@@ -476,7 +477,7 @@ test("collection chips disclose exact members without edits across keyboard and 
       await close.click();
       await expect(tagOverflow).toBeFocused();
     }
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
     await page.evaluate(() => {
       document.documentElement.style.zoom = "200%";
     });
@@ -512,7 +513,7 @@ test("collection chips disclose exact members without edits across keyboard and 
     );
     {
       const viewerPage = viewerSession.page;
-      await viewerPage.setViewportSize({ width: 1440, height: 900 });
+      await viewportSettlesAt(viewerPage, { width: 1440, height: 900 });
       await showTimelineCollectionColumns(viewerPage, [
         "Tags",
         "Hosts",

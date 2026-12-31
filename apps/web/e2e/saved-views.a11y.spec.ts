@@ -64,7 +64,7 @@ import { clickTimelineRowAction } from "./support/workbook/rowMutations";
 test("a11y.saved query controls and startup actions preserve keyboard state", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const longSavedViewName =
     "a11y.saved-view-query workbook layout resilience with a deliberately long selected view name";
   const longTagToken =
@@ -277,7 +277,7 @@ test("a11y.saved query controls and startup actions preserve keyboard state", as
 test("a11y.query overflow remains reachable through density enlargement reflow and text spacing", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const longSavedViewName =
     "a11y.saved-view-query workbook layout resilience with a deliberately long selected view name";
   const longTagToken =
@@ -447,7 +447,7 @@ test("a11y.query overflow remains reachable through density enlargement reflow a
       );
     },
   );
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expect(
       page.getByTestId(workbookResponsiveBandTestId()),
@@ -518,7 +518,7 @@ test("a11y.query overflow remains reachable through density enlargement reflow a
 test("a11y.saved-view uncertain creation recovery preserves keyboard focus and draft", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YSAVEDVIEWQUERY"),
@@ -561,7 +561,7 @@ test("a11y.saved-view uncertain creation recovery preserves keyboard focus and d
   await expect(
     page.getByTestId(savedViewActionMenuTriggerTestId(timelineViewSchemaId)),
   ).toBeFocused();
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await openSavedViewActionMenu(page, timelineViewSchemaId);
   const recoveryName = page.getByLabel("Name to save for this saved view", {
     exact: true,
@@ -614,7 +614,7 @@ test("a11y.preferences independent clear and recovery controls preserve keyboard
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const kind of ["home", "default"] as const)
       for (const action of ["set", "clear", "refresh"] as const) {
         const control = page.getByTestId(
@@ -674,7 +674,7 @@ test("a11y.preferences independent clear and recovery controls preserve keyboard
   await expect(
     page.getByRole("button", { name: "Account and application navigation" }),
   ).toBeFocused();
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await openSavedViewActionMenu(page, timelineViewSchemaId);
   await page
     .getByTestId(savedViewStartupToggleTestId(timelineViewSchemaId))
@@ -752,7 +752,7 @@ test("a11y.saved-view-discovery keyboard activation dismissal scope and bounded 
       await page.goto(`/?incident_id=${incidentId}`);
       await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
       for (const width of [1440, 768]) {
-        await page.setViewportSize({ width, height: 900 });
+        await viewportSettlesAt(page, { width, height: 900 });
         const trigger = page.getByTestId(
           savedViewSelectorTestId(timelineViewSchemaId),
         );
@@ -838,7 +838,7 @@ test("a11y.saved-view-discovery keyboard activation dismissal scope and bounded 
           .click();
       }
     }
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
     await withPresentation(
       page,
       {
@@ -855,7 +855,7 @@ test("a11y.saved-view-discovery keyboard activation dismissal scope and bounded 
             "data-workbook-responsive-band",
             "below_supported_minimum",
           );
-          await page.setViewportSize({ width: 1920, height: 1200 });
+          await viewportSettlesAt(page, { width: 1920, height: 1200 });
           const trigger = page.getByTestId(
             savedViewSelectorTestId(timelineViewSchemaId),
           );
@@ -912,6 +912,7 @@ test("a11y.saved-view-discovery keyboard activation dismissal scope and bounded 
   }
 });
 
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   createSavedView,
   openSavedViewActionMenu,

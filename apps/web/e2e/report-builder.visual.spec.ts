@@ -36,6 +36,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 import { createViewRow } from "./support/workbook/query";
@@ -57,7 +58,7 @@ async function expectSlideDrawn(page: Page) {
 test("Capture the report builder deck list, an open deck with text, a diagram and a screenshot, the diagram drawer, drawing editing, the Incident panel, and marks and a cover on a selected screenshot beside a dimmed block at the deterministic desktop viewport.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("RBVISUAL"),

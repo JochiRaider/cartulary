@@ -7,6 +7,7 @@ import {
   reloadVisualApplication,
 } from "./support/runtime/applicationReadiness";
 import { responseBarrier } from "./support/runtime/cleanup";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   fulfillOperationError,
@@ -112,7 +113,7 @@ type AuthVisualLoginMode =
 test("Capture auth gateway initial, focused, loading, invalid credentials, MFA required, invalid MFA, MFA setup required, service unavailable, mobile, reduced-motion, and 200%-zoom states.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await attachFontManifestDigest();
 
   let sessionPending = true;
@@ -226,7 +227,7 @@ test("Capture auth gateway initial, focused, loading, invalid credentials, MFA r
   await expect(page.getByTestId(authTestId("login-password"))).toHaveValue("");
   await assertAuthGatewayVisual(page, "auth-service-unavailable");
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await viewportSettlesAt(page, { width: 390, height: 844 });
   await test.step("reload visual application", () =>
     reloadVisualApplication(page));
   await expect(page.getByTestId(authTestId("shell"))).toHaveAttribute(
@@ -235,7 +236,7 @@ test("Capture auth gateway initial, focused, loading, invalid credentials, MFA r
   );
   await assertAuthGatewayVisual(page, "auth-mobile");
 
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await test.step("reload visual application", () =>
     reloadVisualApplication(page));

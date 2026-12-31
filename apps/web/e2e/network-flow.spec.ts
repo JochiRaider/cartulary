@@ -30,6 +30,7 @@ import { apiBase } from "./support/runtime/configuration";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
 import { settledExpansion } from "./support/runtime/settledAlternative";
 import { settledAttribute } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import {
   awaitResponseBarrier,
@@ -1071,7 +1072,7 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
   // state says then changes, and the region under it keeps its box, at an
   // inline size too small for the longest statement beside the commands.
   const lifecycleSize = page.viewportSize() ?? { width: 1280, height: 720 };
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   const savedRegion = panel
     .getByTestId(networkAnalysisTestId("saved-graph-result"))
     .getByRole("tabpanel");
@@ -1116,7 +1117,7 @@ test("Network Analysis saved graphs complete exact-result lifecycle through the 
     timeout: 15_000,
   });
   expect(await savedRegion.boundingBox()).toEqual(regionBuilt);
-  await page.setViewportSize(lifecycleSize);
+  await viewportSettlesAt(page, lifecycleSize);
 
   await panel.getByRole("button", { name: "Retire" }).click();
   await page.getByRole("button", { name: "Retire graph" }).click();
@@ -1572,14 +1573,14 @@ test("Network Analysis alias collision requires explicit approval", async ({
   await expect(
     page.getByTestId(networkAnalysisTestId("mapping-preview")),
   ).toBeDisabled();
-  await page.setViewportSize({ width: 390, height: 480 });
+  await viewportSettlesAt(page, { width: 390, height: 480 });
   await expect(
     dialog.getByRole("region", { name: "Mapping requirements" }),
   ).toContainText("Resolve alias collisions");
   expect(
     await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
   ).toBe(true);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await expect(
     dialog.getByLabel("Target for Source IP · column 3"),
   ).toHaveValue("network_flow.input_first_ip");
@@ -2080,7 +2081,7 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
     [768, 720, true],
     [768, 640, true],
   ] as const) {
-    await page.setViewportSize({ width, height });
+    await viewportSettlesAt(page, { width, height });
     await expectNetworkAnalysisRowsFloor(page);
     await expect(queryCommand).toBeVisible({ visible: collapsed });
     await expect(applyQuery).toBeVisible({ visible: !collapsed });
@@ -2105,7 +2106,7 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
   await expect(queryCommand).toBeFocused();
   await expect(applyQuery).toBeHidden();
   await expectNetworkAnalysisRowsFloor(page);
-  await page.setViewportSize(ordinarySize);
+  await viewportSettlesAt(page, ordinarySize);
   const queryResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith("/network-flow/graphs/query") &&
@@ -2200,10 +2201,10 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
     { width: 1024, height: 720 },
     { width: 768, height: 640 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await expectNetworkAnalysisSavedGraphsGeometry(page);
   }
-  await page.setViewportSize(ordinarySize);
+  await viewportSettlesAt(page, ordinarySize);
   const propertiesByKey = (
     items: readonly { properties: Record<string, unknown> }[],
     key: string,

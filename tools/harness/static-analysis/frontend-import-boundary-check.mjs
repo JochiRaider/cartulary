@@ -976,6 +976,20 @@ function snapshotConditionalNodes(sourceFile) {
   return [...found.values()];
 }
 
+// The one module that may change the window's size: it returns once the page
+// has laid out for the size, which Playwright's own call does not wait for.
+const viewportLayoutModule = "apps/web/e2e/support/runtime/viewportLayout.ts";
+
+// A read of the page's own size change: called, taken by name or taken apart.
+// A member an object literal defines is a test's own double, not such a read.
+function readsViewportSizeChange(node) {
+  if (!(ts.isIdentifier(node) || ts.isStringLiteralLike(node)) || node.text !== "setViewportSize") return false;
+  const { parent } = node;
+  if (ts.isPropertyAccessExpression(parent)) return parent.name === node;
+  if (ts.isElementAccessExpression(parent)) return parent.argumentExpression === node;
+  return ts.isBindingElement(parent) && (parent.propertyName ?? parent.name) === node;
+}
+
 function evaluateSupportBoundaries(root, records) {
   const diagnostics = [];
   for (const { file, sourceFile } of records) {
@@ -1014,6 +1028,9 @@ function evaluateSupportBoundaries(root, records) {
       if (e2e && literal && /\.rdg-[A-Za-z0-9_-]+/u.test(text)) {
         ruleID = "web-e2e-grid-vendor-selector-boundary";
         message = "E2E consumers must use the grid adapter's semantic selectors.";
+      } else if (e2e && relativeFile !== viewportLayoutModule && readsViewportSizeChange(node)) {
+        ruleID = "web-e2e-viewport-size-boundary";
+        message = "E2E code must change the window's size through viewportSettlesAt(), which returns once the page has laid out for it.";
       } else if (testUtils && (
         (literal && /\/api\/v1\/|X-Cartulary-Test-Route-Token/u.test(text)) ||
         ((literal || ts.isIdentifier(node)) && text.includes("CARTULARY_TEST_ROUTE_TOKEN"))

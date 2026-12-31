@@ -20,6 +20,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   installDeferredContinuityProbe,
   pendingContinuity,
@@ -37,7 +38,7 @@ test("Timeline pending restoration yields to wheel native input external focus a
   test.setTimeout(180_000);
   page.setDefaultTimeout(10_000);
   await installDeferredContinuityProbe(page);
-  await page.setViewportSize({ width: 1440, height: 720 });
+  await viewportSettlesAt(page, { width: 1440, height: 720 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("CONTINUITY"),

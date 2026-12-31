@@ -11,6 +11,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   assertViewportVisualRegression,
   type VisualAnchor,
@@ -30,7 +31,7 @@ import { openTimelineSupersessionFixture } from "./support/workbook/timelineCapt
 test("captures the Timeline default viewport with stable row version and save-state strip", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey("VISUALTIMELINEDEFAULT"),
@@ -70,7 +71,7 @@ test("captures the Timeline default viewport with stable row version and save-st
 test("Capture Timeline supersession authoring review and accepted replacement", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const supplied = await createRichTimelineSource(page, "supersession-target", {
     client_txn_id: uniqueTxn("supersession-target"),
     "timeline.activity_synopsis_text": "Investigated observation",
@@ -104,13 +105,13 @@ test("Capture Timeline supersession authoring review and accepted replacement", 
   await assertViewportVisualRegression(page, "timeline-supersession-review", {
     anchor,
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await assertViewportVisualRegression(
     page,
     "timeline-supersession-review-narrow",
     { anchor },
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await editor.getByRole("button", { name: "Back", exact: true }).click();
   await page
     .getByTestId(timelineCaptureActionTestId("replacement", target.record_id))

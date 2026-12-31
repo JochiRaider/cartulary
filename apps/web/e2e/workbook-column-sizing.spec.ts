@@ -41,6 +41,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledFocus } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   createViewRow,
   patchRecord,
@@ -292,7 +293,7 @@ async function outsideColumnsScroll(page: Page) {
 test("Columns reveals semantic Width returns and relocated actions inside its clipped panel", async ({
   page,
 }, info) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const f = await seed(page);
   const record = f.rows[0]?.record_id;
   if (!record) throw new Error("Missing Timeline row");
@@ -329,7 +330,7 @@ test("Columns reveals semantic Width returns and relocated actions inside its cl
     { width: 1440, height: 900 },
     { width: 1024, height: 720 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const dismiss of ["Escape", "Cancel"]) {
       await showColumns(page);
       await columns(page).evaluate((node) => {
@@ -439,7 +440,7 @@ test("Columns reveals semantic Width returns and relocated actions inside its cl
 test("Columns reveals Width return on the shared Hosts surface", async ({
   page,
 }, info) => {
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("CSL-FOCUS-HOSTS"),
@@ -503,7 +504,7 @@ async function dragBoundary(page: Page, delta: number) {
 test("Columns keeps one production keyboard session through Fit movement and freezing", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await seed(page);
   await page.reload();
   await expect(
@@ -632,7 +633,7 @@ test("Columns keeps one production keyboard session through Fit movement and fre
 test("Workbook sizing preserves production geometry drafts and saved configuration across every entry point", async ({
   page,
 }, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const f = await seed(page);
   await setFreeze(page, summary);
   const defaultWidth = await width(header(page));
@@ -733,7 +734,7 @@ test("Workbook sizing preserves production geometry drafts and saved configurati
   await expect.poll(() => width(header(page))).toBe(240);
   await dragBoundary(page, 37.5);
   await expect.poll(() => width(header(page))).toBe(278);
-  await page.setViewportSize({ width: 2560, height: 1600 });
+  await viewportSettlesAt(page, { width: 2560, height: 1600 });
   await page.evaluate(() => {
     document.documentElement.style.zoom = "200%";
   });
@@ -742,7 +743,7 @@ test("Workbook sizing preserves production geometry drafts and saved configurati
   await page.evaluate(() => {
     document.documentElement.style.zoom = "";
   });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const record = f.rows[0]?.record_id;
   if (!record) throw new Error("Committed fixture row is required");
   await page.getByTestId(rowCellTestId(record, summary)).click();
@@ -1012,7 +1013,7 @@ test("Workbook sizing binds empty and hidden columns across all surface families
     .poll(() => width(header(page, "evidence.title", evidenceViewSchemaId)))
     .toBe(40);
   await fitVisible(page, "evidence.title", evidenceViewSchemaId);
-  await page.setViewportSize({ width: 2560, height: 1600 });
+  await viewportSettlesAt(page, { width: 2560, height: 1600 });
   await page.evaluate(() => {
     document.documentElement.style.zoom = "200%";
   });
@@ -1034,7 +1035,7 @@ test("Workbook sizing binds empty and hidden columns across all surface families
 test("Workbook fitting measures only the visible committed viewport and rejects cancelled production measurements", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const f = await seed(page, 60);
   const distant = f.rows.at(-1);
   if (!distant) throw new Error("Expected off-screen record");
@@ -1212,7 +1213,7 @@ test("a11y.column-sizing native controls retain keyboard focus at narrow width z
     [1024, 1],
     [1536, 2],
   ] as const) {
-    await page.setViewportSize({ width: viewportWidth, height: 1200 });
+    await viewportSettlesAt(page, { width: viewportWidth, height: 1200 });
     await page.evaluate((value) => {
       document.documentElement.style.zoom = String(value);
     }, zoom);
@@ -1365,7 +1366,7 @@ test("a11y.column-sizing native controls retain keyboard focus at narrow width z
 test("Workbook frozen gutter occludes crossing cell paint and owns its pointer target", async ({
   page,
 }, info) => {
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const fixture = await seed(page);
   const recordId = fixture.rows[0]?.record_id;
   if (!recordId) throw new Error("Missing committed Timeline row");
@@ -1679,7 +1680,7 @@ test("Workbook frozen data cell occludes scrolling paint at the effective bounda
   page,
   testActor,
 }, info) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const preferences = await installVisualPreferences(page, testActor.user_id);
   preferences.select("comfortable");
   const fixture = await seed(page);
@@ -1766,7 +1767,7 @@ test("Workbook frozen data cell occludes scrolling paint at the effective bounda
   expect(withSource.equals(withoutSource)).toBe(true);
   expect(styles.hit).toBe(true);
 
-  await page.setViewportSize({ width: 2048, height: 1440 });
+  await viewportSettlesAt(page, { width: 2048, height: 1440 });
   await page.evaluate(() => {
     document.documentElement.style.zoom = "2";
   });
@@ -1840,7 +1841,7 @@ test("Workbook frozen data cell occludes scrolling paint at the effective bounda
 test("Workbook frozen columns retain semantic placement saved bytes and drafts through suspension", async ({
   page,
 }, info) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const f = await seed(page, 30);
   await setWidth(page, "240");
   const grid = page.locator(gridScrollportSelector());
@@ -1986,7 +1987,7 @@ test("Workbook frozen columns retain semantic placement saved bytes and drafts t
   });
   await showColumns(page);
   await closeColumns(page);
-  await page.setViewportSize({ width: 390, height: 900 });
+  await viewportSettlesAt(page, { width: 390, height: 900 });
   await expect(grid).toHaveAttribute("data-grid-freeze-state", "suspended");
   await sampleCaret("after-suspend");
   await expect(grid.locator(".cartulary-grid-frozen-data")).toHaveCount(0);
@@ -2000,7 +2001,7 @@ test("Workbook frozen columns retain semantic placement saved bytes and drafts t
       (await readSavedView(page, f.incident, saved.saved_view_id)).layout_json,
     ),
   ).toBe(savedBytes);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await expect(grid).toHaveAttribute("data-grid-freeze-state", "active");
   await expect(editor).toHaveValue("Retained frozen draft");
   await sampleCaret("after-resume");
@@ -2065,7 +2066,7 @@ test("Workbook frozen columns retain semantic placement saved bytes and drafts t
 test("Workbook frozen prefixes reconcile hidden order all visible fields and exact viewport thresholds", async ({
   page,
 }, info) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const f = await seed(page);
   const raw = "timeline.raw_activity_text";
   await firstColumn(page, raw);

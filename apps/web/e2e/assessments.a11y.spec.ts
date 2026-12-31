@@ -17,6 +17,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { expectDecisionControlReachable } from "./support/workbook/decisionSupersession";
 import { createViewRow } from "./support/workbook/query";
 import { activateCandidateIdentities } from "./support/workbook/references";
@@ -83,7 +84,7 @@ test("a11y.assessment deliberate subjects staged support and retained drafts rem
     { width: 1280, height: 720 },
     { width: 768, height: 640 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await expectDecisionControlReachable(
       page,
       candidates.getByRole("checkbox").first(),
@@ -103,7 +104,7 @@ test("a11y.assessment deliberate subjects staged support and retained drafts rem
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [
       subjectPicker.getByRole("radio", { checked: true }),
       rationale,
@@ -123,7 +124,7 @@ test("a11y.assessment deliberate subjects staged support and retained drafts rem
       contentType: "image/png",
     });
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectDecisionControlReachable(page, submit);
   });

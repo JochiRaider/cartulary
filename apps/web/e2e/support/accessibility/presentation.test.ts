@@ -34,14 +34,26 @@ function fixture(failRemove = false) {
     priority = "";
     return old;
   });
-  let viewport = { width: 640, height: 480 };
+  // jsdom lays nothing out: the window takes the size the page is given, and
+  // the root element holds still.
+  let viewport = { width: 0, height: 0 };
+  const resize = (next: typeof viewport) => {
+    viewport = next;
+    vi.stubGlobal("innerWidth", next.width);
+    vi.stubGlobal("innerHeight", next.height);
+  };
+  resize({ width: 640, height: 480 });
   document.documentElement.style.setProperty("zoom", "125%", "important");
   document.documentElement.dataset.visualSnapshot = "prior";
   const page = {
     viewportSize: () => ({ ...viewport }),
     isClosed: () => false,
-    setViewportSize: vi.fn(async (next) => {
-      viewport = next;
+    setViewportSize: vi.fn(async (next: typeof viewport) => resize(next)),
+    locator: () => ({
+      elementHandle: async () => ({
+        dispose: async () => {},
+        waitForElementState: async () => {},
+      }),
     }),
     evaluate: async (fn: (arg: unknown) => unknown, arg: unknown) => fn(arg),
     addStyleTag: async ({ content }: { content: string }) => {
@@ -60,6 +72,7 @@ function fixture(failRemove = false) {
 }
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   document.documentElement.removeAttribute("style");
   document.documentElement.removeAttribute("data-visual-snapshot");
   document.head.querySelectorAll("style").forEach((node) => {

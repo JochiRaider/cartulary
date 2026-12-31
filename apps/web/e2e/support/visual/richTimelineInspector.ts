@@ -4,6 +4,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import { expect, type Page, type TestInfo } from "@playwright/test";
+import { viewportSettlesAt } from "../runtime/viewportLayout";
 import { waitForLoadedVendoredFonts } from "../runtime/visualRenderer";
 import { showInspectorSection } from "../workbook/responsiveControls";
 import { openTimelineInspector } from "../workbook/rowMutations";
@@ -19,7 +20,7 @@ export async function captureRichTimelineInspector(
     { width: 1440, height: 900 },
     { width: 768, height: 640 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await openTimelineInspector(page, recordId);
     const inspector = page.getByTestId(timelineInspectorTestId());
     for (const section of ["Details", "Relationships", "Evidence"] as const) {

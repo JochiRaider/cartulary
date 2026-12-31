@@ -51,6 +51,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledAttribute } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   holdBrowserRequest,
@@ -728,7 +729,7 @@ test("drives review, demotion, and supersede through the visible workbook surfac
 test("Timeline supersession Review stays reachable and late preparation respects Inspector navigation", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("TIMELINE-SUPERSESSION-HANDOFF"),

@@ -28,6 +28,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import {
@@ -625,7 +626,7 @@ test("Assessment browses production history overflow with keyboard recovery and 
 test("Timeline retains initial History retry focus in a narrow Inspector", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("HISTORY-INITIAL-RETRY"),

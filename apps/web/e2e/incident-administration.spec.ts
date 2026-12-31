@@ -80,6 +80,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledAttribute } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   holdBrowserRequest,
@@ -263,7 +264,7 @@ test("operates account application menus with keyboard focus and viewport contai
     { width: 768, height: 400 },
     { width: 640, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await trigger.focus();
     await page.keyboard.press("Enter");
     await expectAccountMenuContained(page);
@@ -275,7 +276,7 @@ test("operates account application menus with keyboard focus and viewport contai
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await page.evaluate(() => {
     document.documentElement.style.zoom = "200%";
   });
@@ -292,7 +293,7 @@ test("operates account application menus with keyboard focus and viewport contai
     content:
       "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await trigger.click();
   await controls.click();
   await page.keyboard.press("End");
@@ -305,7 +306,7 @@ test("operates account application menus with keyboard focus and viewport contai
   await page.keyboard.press("Escape");
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
-  await page.setViewportSize({ width: 640, height: 480 });
+  await viewportSettlesAt(page, { width: 640, height: 480 });
   for (const destination of ["Incidents", "Deployment administration"]) {
     await expect(
       page.getByTestId(landingAdminShellTestId("heading")),
@@ -829,7 +830,7 @@ test("Verify desktop built-in selector manual keyboard navigation, retained auth
     client_txn_id: uniqueTxn("selector-authoring"),
     "timeline.activity_synopsis_text": "Saved selector fixture",
   });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page.goto(`/?incident_id=${incidentId}`);
   await expect(
     page.getByTestId(gridShellTestId(timelineViewSchemaId)),
@@ -1030,10 +1031,10 @@ test("Verify desktop built-in selector manual keyboard navigation, retained auth
   const inspector = page.getByTestId(timelineInspectorTestId());
   await enterDesktopSurfaceSelector(page);
   await page.keyboard.press("ArrowRight");
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   await expect(inspector.locator(":focus")).toHaveCount(1);
   await expect(rawEditor).toHaveValue("  Retained selector authoring Ω  ");
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page
     .getByTestId(workbookInspectorCloseButtonTestId(timelineViewSchemaId))
     .click();
@@ -1042,7 +1043,7 @@ test("Verify desktop built-in selector manual keyboard navigation, retained auth
   // With the dock closed, selector focus follows its responsive replacement.
   await enterDesktopSurfaceSelector(page);
   await page.keyboard.press("ArrowRight");
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const compact = page.getByTestId(workbookSurfacesMenuTriggerTestId());
   await expect(compact).toBeFocused();
   await expect(page.getByRole("tabpanel", { includeHidden: true })).toHaveCount(
@@ -1055,7 +1056,7 @@ test("Verify desktop built-in selector manual keyboard navigation, retained auth
   await expect(
     page.getByTestId(workbookSurfacesMenuOptionTestId(timelineViewSchemaId)),
   ).toBeFocused();
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await expect(
     page.getByTestId(surfaceTabTestId(timelineViewSchemaId)),
   ).toBeFocused();
@@ -1077,7 +1078,7 @@ test("Verify desktop built-in selector manual keyboard navigation, retained auth
   await page.keyboard.press("Tab");
   const moreViews = page.getByTestId(systemViewSwitcherTriggerTestId());
   await expect(moreViews).toBeFocused();
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   await expect(moreViews).toBeFocused();
   expect(writes).toEqual([]);
   expect(
@@ -1094,7 +1095,7 @@ test("Verify desktop built-in selector manual keyboard navigation, retained auth
 test("Verify built-in selector entry from Network Analysis remains unselected until explicit activation.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await openClaimedNetworkAnalysis(page, "SELECTOR-EXTENSION");
   const route = page.url();
   await enterDesktopSurfaceSelector(page);
@@ -1207,7 +1208,7 @@ test("Verify explicit built-in tabs and compact Surfaces selections focus creati
     uniqueIncidentKey("GRID-ENTRY"),
     "Built-in surface grid entry",
   );
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page.goto(`/?incident_id=${incidentId}`);
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
   const writes: string[] = [];
@@ -1227,7 +1228,7 @@ test("Verify explicit built-in tabs and compact Surfaces selections focus creati
     page.getByTestId(draftCellTestId("timeline.date_entered_text")),
   ).toBeFocused();
 
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const trigger = page.getByTestId(workbookSurfacesMenuTriggerTestId());
   await trigger.press("Enter");
   await expect(page.getByTestId(workbookSurfacesMenuTestId())).toBeVisible();
@@ -1294,7 +1295,7 @@ test("Verify viewer built-in selection focuses committed cells then the empty gr
     mfa_required: false,
   });
   await loginLocalSession(page, viewer.email, viewer.initial_password);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page.goto(`/?incident_id=${incidentId}`);
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
   await expect(
@@ -1369,7 +1370,7 @@ test("Verify delayed built-in entry cannot steal focus after a newer surface sel
     uniqueIncidentKey("DELAYED-GRID-ENTRY"),
     "Delayed built-in surface grid entry",
   );
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page.goto(`/?incident_id=${incidentId}`);
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
   const held = await holdBrowserRequest(page, {
@@ -2082,7 +2083,7 @@ test("account settings keyboard density recovery and constrained presentation", 
     [640, 480],
     [480, 320],
   ] as const) {
-    await page.setViewportSize({ width, height });
+    await viewportSettlesAt(page, { width, height });
     await group
       .getByRole("radio", { name: "Comfortable", exact: true })
       .focus();
@@ -2105,7 +2106,7 @@ test("account settings keyboard density recovery and constrained presentation", 
       await group.evaluate((node) => node.scrollWidth <= node.clientWidth),
     ).toBe(true);
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await page.evaluate(() => {
     document.documentElement.style.zoom = "200%";
   });
@@ -2137,7 +2138,7 @@ test("account settings keyboard density recovery and constrained presentation", 
     content:
       "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
   });
-  await page.setViewportSize({ width: 640, height: 480 });
+  await viewportSettlesAt(page, { width: 640, height: 480 });
   await surfaceDefault.focus();
   await expectAccountControlInViewport(surfaceDefault);
   await testInfo.attach("account-density-keyboard-tree", {

@@ -16,6 +16,7 @@ import {
 } from "./support/extensions/network_flow_activity/workspace";
 import { navigateVisualApplication } from "./support/runtime/applicationReadiness";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   assertViewportVisualRegression,
   assertVisualRegression,
@@ -30,7 +31,7 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
   page,
   networkFlowMinimalCSV,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await openClaimedNetworkAnalysis(page, "NETWORKFLOWVISUAL");
   const fixture = networkFlowMinimalCSV.buffer.toString("utf8");
   const lines = fixture.trimEnd().split("\n");
@@ -122,7 +123,7 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
     page,
     "network-flow-analysis-saved-graph-result",
   );
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   await page
     .getByTestId(networkAnalysisTestId("graph-surface-explore"))
     .click();
@@ -149,12 +150,12 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
     page.getByTestId(networkAnalysisEdgeTestIdPattern()).first(),
   ).toBeVisible();
   await page.getByTestId(networkAnalysisTestId("graph-surface-saved")).click();
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await assertViewportVisualRegression(
     page,
     "network-flow-analysis-compact-saved-graphs",
   );
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page.getByTestId(networkAnalysisTestId("delete-trigger")).click();
   await expect(
     page.getByTestId(networkAnalysisTestId("delete-dialog")),
@@ -173,7 +174,7 @@ test("Capture claimed Network Analysis accepted inspector, rejected diagnostics,
 test("Capture the seeded Network Analysis arrival from an IPv4 Indicator at the deterministic desktop viewport.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const seed = "198.51.100.7";
   const incidentId = await openClaimedNetworkAnalysis(
     page,

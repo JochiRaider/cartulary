@@ -47,6 +47,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledAlternative } from "./support/runtime/settledAlternative";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createInspectorReadingFixture } from "./support/timeline/inspectorReadingFixture";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
@@ -77,17 +78,6 @@ import {
   openGenericInspectorForRecord,
   openTimelineInspector,
 } from "./support/workbook/rowMutations";
-
-/** Lets the frame after a viewport change run its resize observers and the
- * render they schedule, so the Inspector shows its measured presentation. */
-async function settleResizedLayout(page: Page) {
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  );
-}
 
 async function fixture(
   page: Page,
@@ -336,7 +326,7 @@ async function inspectorFocusedControlGeometry(control: Locator) {
 test("a11y.inspector Timeline lower-edge Edit and retained Resume reveal the focused control", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("IERV"),
@@ -417,8 +407,7 @@ test("a11y.inspector Timeline lower-edge Edit and retained Resume reveal the foc
     element.setSelectionRange(2, 7);
   });
   for (const width of [320, 1024]) {
-    await page.setViewportSize({ width, height: 720 });
-    await settleResizedLayout(page);
+    await viewportSettlesAt(page, { width, height: 720 });
     await expect(control).toBeFocused();
     await expect(control).toBeInViewport({ ratio: 1 });
     await expect(control).toHaveValue(raw);
@@ -431,7 +420,7 @@ test("a11y.inspector Timeline lower-edge Edit and retained Resume reveal the foc
 test("a11y.inspector Evidence reference shortcut reveals saved field context on repeated activation", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("IERR"),
@@ -537,7 +526,7 @@ test("a11y.inspector Entity edit keeps focus and context visible across field ch
     { width: 1280, zoom: 2, spacing: false },
     { width: 1024, zoom: 1, spacing: true },
   ]) {
-    await page.setViewportSize({ width: layout.width, height: 720 });
+    await viewportSettlesAt(page, { width: layout.width, height: 720 });
     await page.evaluate(({ zoom, spacing }) => {
       document.documentElement.style.zoom = String(zoom);
       document.body.style.lineHeight = spacing ? "1.5" : "";
@@ -558,7 +547,7 @@ test("a11y.inspector Entity edit keeps focus and context visible across field ch
       )
       .toBe(true);
     if (layout.zoom === 2) {
-      await page.setViewportSize({ width: 1100, height: 720 });
+      await viewportSettlesAt(page, { width: 1100, height: 720 });
       await expect(input).toBeFocused();
       await expect(async () => {
         const resized = await inspectorFocusedControlGeometry(input);
@@ -599,7 +588,7 @@ test("a11y.inspector Entity edit keeps focus and context visible across field ch
     document.body.style.letterSpacing = "";
     document.body.style.wordSpacing = "";
   });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await resume.click();
   await expect(input).toBeFocused();
   await showInspectorSection(inspector, "History");
@@ -608,7 +597,7 @@ test("a11y.inspector Entity edit keeps focus and context visible across field ch
     exact: true,
   });
   await expect(historyAction).toBeFocused();
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await expect(historyAction).toBeFocused();
   await openGenericInspectorForRecord(page, f.view, f.second.record_id);
   await expect(inspector).toContainText("Inspected B");
@@ -812,7 +801,7 @@ test("a11y.generic reference summaries keep Party and Evidence shortcuts semanti
     [320, 1],
     [1280, 2],
   ] as const) {
-    await page.setViewportSize({ width, height: 720 });
+    await viewportSettlesAt(page, { width, height: 720 });
     await page.evaluate((nextZoom) => {
       document.documentElement.style.zoom = String(nextZoom);
       document.body.style.lineHeight = "1.5";
@@ -860,7 +849,7 @@ test("a11y.generic reference summary viewer actions remain disabled", async ({
       purpose: "reference summary viewer read-only state",
       userId: viewer.user_id,
     });
-    await viewerPage.setViewportSize({ width: 1024, height: 720 });
+    await viewportSettlesAt(viewerPage, { width: 1024, height: 720 });
     await viewerPage.goto(
       `/?incident_id=${incident}&view_schema_id=${evidenceViewSchemaId}`,
     );
@@ -926,8 +915,7 @@ test("Inspector edits bind the selected record and retain dirty fields through s
       inspectorWrites++;
   });
   for (const width of [1440, 760, 320]) {
-    await page.setViewportSize({ width, height: 900 });
-    await settleResizedLayout(page);
+    await viewportSettlesAt(page, { width, height: 900 });
     const chooser = inspector.getByRole("button", {
       name: /^Sections:/,
       exact: true,
@@ -978,7 +966,7 @@ test("Inspector edits bind the selected record and retain dirty fields through s
   }
   expect(historyReads).toBe(0);
   expect(inspectorWrites).toBe(0);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await patchRecord(page, f.first.record_id, {
     view_schema_id: f.view,
     base_row_version: 1,
@@ -1048,7 +1036,7 @@ test("Inspector edits bind the selected record and retain dirty fields through s
     .filter({ hasText: "Inspected A renamed" })
     .first();
   await expect(comparison).toHaveAttribute("data-history-comparison", "paired");
-  await page.setViewportSize({ width: 320, height: 720 });
+  await viewportSettlesAt(page, { width: 320, height: 720 });
   await page.evaluate(() => {
     document.documentElement.style.zoom = "200%";
   });
@@ -1061,7 +1049,7 @@ test("Inspector edits bind the selected record and retain dirty fields through s
   await page.evaluate(() => {
     document.documentElement.style.zoom = "";
   });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await expect(comparison).toHaveAttribute("data-history-comparison", "paired");
   const spacing = await page.addStyleTag({
     content:
@@ -1144,7 +1132,7 @@ test("Inspector edits bind the selected record and retain dirty fields through s
   );
   const inspectorDesign = cartularyDesignPresentation.inspector;
   const reference = inspectorDesign.referenceViewport;
-  await page.setViewportSize({
+  await viewportSettlesAt(page, {
     width: reference.width_px,
     height: reference.height_px,
   });
@@ -1235,7 +1223,7 @@ test("Inspector edits bind the selected record and retain dirty fields through s
     body: await page.screenshot({ animations: "disabled" }),
     contentType: "image/png",
   });
-  await page.setViewportSize({ width: 320, height: 720 });
+  await viewportSettlesAt(page, { width: 320, height: 720 });
   await expect
     .poll(async () =>
       reading
@@ -1269,7 +1257,7 @@ test("Inspector edits bind the selected record and retain dirty fields through s
       "timeline.raw_activity_text": whitespace,
     },
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await page.goto(
     `/?incident_id=${sparse.incidentId}&view_schema_id=${timelineViewSchemaId}`,
   );
@@ -1297,8 +1285,7 @@ test("Inspector edits bind the selected record and retain dirty fields through s
     .filter({ hasText: longLabel });
   await expect(fullLabel).toBeInViewport({ ratio: 1 });
   await context.press("Enter");
-  await page.setViewportSize({ width: 320, height: 640 });
-  await settleResizedLayout(page);
+  await viewportSettlesAt(page, { width: 320, height: 640 });
   const rawWhitespace = reading.locator(
     '[data-inspector-saved-field="timeline.raw_activity_text"]',
   );
@@ -1882,7 +1869,7 @@ test("Inspector field editors attach in place and a compact row submits on Enter
   const height =
     page.viewportSize()?.height ?? design.referenceViewport.height_px;
   for (const width of [design.referenceViewport.width_px, 1440, 1920]) {
-    await page.setViewportSize({ width, height });
+    await viewportSettlesAt(page, { width, height });
     await expect(async () => {
       const [group, input, erase, command, submit, aside] = await Promise.all([
         resumed.boundingBox(),
@@ -2003,7 +1990,7 @@ test("a11y.inspector retained editing and recovery remain named keyboard reachab
     [320, 1],
     [1280, 2],
   ] as const) {
-    await page.setViewportSize({ width, height: 720 });
+    await viewportSettlesAt(page, { width, height: 720 });
     await page.evaluate((zoom) => {
       document.documentElement.style.zoom = String(zoom);
       if (zoom > 1) {
@@ -2515,7 +2502,7 @@ test("a11y.references native popup preserves keyboard focus and fits narrow zoom
     [390, 1],
     [1280, 2],
   ] as const) {
-    await page.setViewportSize({ width, height: 720 });
+    await viewportSettlesAt(page, { width, height: 720 });
     await page.evaluate((zoom) => {
       document.documentElement.style.zoom = String(zoom);
       document.body.style.lineHeight = "1.5";
@@ -2598,7 +2585,10 @@ test("Ordinary reference picker restores focus after keyboard removal of its sol
     [1440, "Enter"],
     [1024, "Space"],
   ] as const) {
-    await page.setViewportSize({ width, height: width === 1440 ? 900 : 720 });
+    await viewportSettlesAt(page, {
+      width,
+      height: width === 1440 ? 900 : 720,
+    });
     await page.goto(
       `/?incident_id=${incident}&view_schema_id=${evidenceViewSchemaId}`,
     );

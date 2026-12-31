@@ -18,6 +18,7 @@ import { installAccountEditingFixture } from "./support/auth/accountEditingFixtu
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
 import { settledAttribute } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { expectMenuTakesItsRoom } from "./support/workbook/responsiveControls";
 
 test("a11y.account-menu keyboard focus names current state and nested navigation", async ({
@@ -97,7 +98,7 @@ test("a11y.account-menu keyboard focus names current state and nested navigation
   // In a short window the menu with Controls expanded takes the room between
   // the top bar and the window's lower edge, and no more.
   const window = page.viewportSize();
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await page.keyboard.press("Enter");
   await page.keyboard.press("End");
   await page.keyboard.press("ArrowUp");
@@ -127,7 +128,7 @@ test("a11y.account-menu keyboard focus names current state and nested navigation
   await expectMenuTakesItsRoom(page, panel, accountRoom);
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
-  if (window) await page.setViewportSize(window);
+  if (window) await viewportSettlesAt(page, window);
 
   await page.keyboard.press("Enter");
   await page.keyboard.press("Home");

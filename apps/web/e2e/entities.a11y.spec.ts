@@ -47,6 +47,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   expectCollectionControlPainted,
   showTimelineCollectionColumns,
@@ -115,7 +116,7 @@ async function expectMentionChipContrast(
 test("a11y.mention resolution and undo preserve names and focus", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YENTITYLINKING"),
@@ -366,7 +367,7 @@ test("a11y.mention resolution and undo preserve names and focus", async ({
 test("a11y.dismissed host and identity source text remains readable in active and closed incidents", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YENTITYLINKING"),
@@ -525,7 +526,7 @@ test("a11y.dismissed host and identity source text remains readable in active an
     { width: 320, height: 720, zoom: 100, spacing: false },
     { width: 1024, height: 720, zoom: 100, spacing: true },
   ]) {
-    await page.setViewportSize({
+    await viewportSettlesAt(page, {
       width: layout.width,
       height: layout.height,
     });
@@ -550,7 +551,7 @@ test("a11y.dismissed host and identity source text remains readable in active an
       );
     });
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const lifecycle = await currentLifecycle(page, incidentId);
   expect(
     (
@@ -569,7 +570,7 @@ test("a11y.dismissed host and identity source text remains readable in active an
     { width: 1440, height: 900 },
     { width: 1024, height: 720 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await checkDismissedStates(
       `dismissed-closed-${viewport.width}x${viewport.height}`,
       true,
@@ -666,7 +667,10 @@ test("a11y.entity-linking mention arrows reveal Inspector focus without activati
     { width: 1024, height: 720, zoom: 1 },
     { width: 1280, height: 720, zoom: 2 },
   ]) {
-    await page.setViewportSize({ width: layout.width, height: layout.height });
+    await viewportSettlesAt(page, {
+      width: layout.width,
+      height: layout.height,
+    });
     await withPresentation(page, { zoom: String(layout.zoom) }, async () => {
       await placeInspectorMentionNearBottom(first);
       const origin = await inspectorMentionGeometry(first);

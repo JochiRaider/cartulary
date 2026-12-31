@@ -40,6 +40,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import {
   assertViewportVisualRegression,
@@ -73,7 +74,7 @@ async function prepareFeP7ConflictVisual(
     title: string;
   },
 ) {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey(options.incidentKeyPrefix),
@@ -127,7 +128,7 @@ test("Capture deterministic presence at the workbook header, row gutter, and cel
   page,
   sessionTracker,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey("VISUALCOLLABORATION"),
@@ -453,7 +454,7 @@ test("regresses collaboration row-gutter and same-cell presence markers", async 
   page,
   sessionTracker,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey("VISUALCOLLABORATIONPRESENCE"),
@@ -566,7 +567,7 @@ test("regresses collaboration row-gutter and same-cell presence markers", async 
 test("regresses collaboration same-field conflict marker resolver and Conflict strip", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey("VISUALCOLLABORATIONCONFLICT"),
@@ -607,7 +608,7 @@ test("regresses collaboration same-field conflict marker resolver and Conflict s
       "collaboration-grid-conflict-resolver",
     );
 
-    await page.setViewportSize({ width: 1024, height: 720 });
+    await viewportSettlesAt(page, { width: 1024, height: 720 });
     await stabilizeConflictResolverVisual(page);
     await normalizeWorkbookGridVisualState(page, timelineViewSchemaId, {
       scroll: { top: 0, left: "right" },
@@ -617,7 +618,7 @@ test("regresses collaboration same-field conflict marker resolver and Conflict s
       "collaboration-grid-conflict-resolver-narrow",
     );
 
-    await page.setViewportSize({ width: 768, height: 640 });
+    await viewportSettlesAt(page, { width: 768, height: 640 });
     await stabilizeConflictResolverVisual(page);
     await normalizeWorkbookGridVisualState(page, timelineViewSchemaId, {
       scroll: { top: 0, left: "right" },
@@ -634,7 +635,7 @@ test("regresses collaboration same-field conflict marker resolver and Conflict s
 test("regresses collaboration pending-queue save-state transitions", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey("VISUALCOLLABORATIONSAVE"),

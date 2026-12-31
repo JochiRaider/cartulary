@@ -23,6 +23,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   holdBrowserRequest as holdBrowserApiRequest,
@@ -297,7 +298,7 @@ async function assertExposedThemeCssVariables(page: Page) {
 test("Capture exposed dark_graphite token and theme states with deterministic density, color, component, focus, and semantic-state samples.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey("VISUALDESIGNREADINESS"),

@@ -12,6 +12,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -180,7 +181,7 @@ test("Timeline attachment feedback keeps completed history bounded and presentat
   page,
   testActor,
 }, info) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await observe(page);
   const incident = await createIncident(
     page,
@@ -206,7 +207,7 @@ test("Timeline attachment feedback keeps completed history bounded and presentat
   });
   for (const density of ["compact", "default", "comfortable"] as const) {
     preferences.select(density);
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await viewportSettlesAt(page, { width: 1280, height: 720 });
     await page.goto(
       `/?incident_id=${incident}&view_schema_id=${timelineViewSchemaId}`,
     );
@@ -329,7 +330,7 @@ test("Timeline attachment feedback keeps completed history bounded and presentat
         { width: 768, height: 640 },
         { width: 390, height: 480 },
       ]) {
-        await page.setViewportSize(viewport);
+        await viewportSettlesAt(page, viewport);
         await reachable(page, trigger);
         const workArea = await page
           .getByRole("region", { name: "Timeline file work area", exact: true })
@@ -345,7 +346,7 @@ test("Timeline attachment feedback keeps completed history bounded and presentat
         await reachable(page, stop);
         await capture(page, info, `${density}-details-${viewport.width}`);
       }
-      await page.setViewportSize({ width: 1280, height: 720 });
+      await viewportSettlesAt(page, { width: 1280, height: 720 });
       await page.evaluate(() => {
         document.documentElement.style.zoom = "200%";
       });

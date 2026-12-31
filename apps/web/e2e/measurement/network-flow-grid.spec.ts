@@ -12,6 +12,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { settledExpansion } from "../support/runtime/settledAlternative";
 import { elementText } from "../support/runtime/settledRead";
+import { viewportSettlesAt } from "../support/runtime/viewportLayout";
 import { expect, test } from "./fixtures";
 
 type FixtureSurface = {
@@ -173,7 +174,7 @@ async function measureFixtureChrome(
   page: Page,
   viewport: { readonly height: number; readonly width: number },
 ) {
-  await page.setViewportSize(viewport);
+  await viewportSettlesAt(page, viewport);
   await page.goto("/measurement.html?fixture_rows=1000");
   const fixture = page.getByTestId(networkAnalysisTestId("load-fixture"));
   await expect(fixture).toBeVisible();

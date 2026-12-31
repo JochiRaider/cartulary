@@ -29,6 +29,7 @@ import {
 import { reloadVisualApplication } from "./support/runtime/applicationReadiness";
 import { responseBarrier } from "./support/runtime/cleanup";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   fulfillOperationError,
@@ -53,7 +54,7 @@ test("Capture Membership audit loading inspected stale empty cursor recovery and
 
   const loading = responseBarrier(page);
   fixture.gateRead(loading.promise);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const panel = await openMembershipAudit(page);
   await expect(panel.getByRole("status")).toContainText("Loading");
   await assertViewportVisualRegression(page, "membership-audit-loading", {
@@ -112,14 +113,14 @@ test("Capture Membership audit loading inspected stale empty cursor recovery and
     .click();
   await expect(panel.getByRole("status")).toContainText(/\d+ events?\./u);
   await panel.getByRole("button", { name: /^Inspect / }).click();
-  await page.setViewportSize({ width: 390, height: 480 });
+  await viewportSettlesAt(page, { width: 390, height: 480 });
   await scrollChanges();
   await assertViewportVisualRegression(
     page,
     "membership-audit-inspected-narrow",
     { anchor: { locator: changes, align: "start" } },
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await scrollChanges();
     await assertViewportVisualRegression(
@@ -137,7 +138,7 @@ test("Capture Membership audit loading inspected stale empty cursor recovery and
         "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 640 });
+      await viewportSettlesAt(page, { width: 768, height: 640 });
       await scrollChanges();
       await assertViewportVisualRegression(
         page,
@@ -146,7 +147,7 @@ test("Capture Membership audit loading inspected stale empty cursor recovery and
       );
     },
   );
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   for (const density of ["compact", "comfortable"] as const) {
     await selectVisualDensity(page, density);
     await test.step("reload visual application", () =>
@@ -194,7 +195,7 @@ test("Capture Membership management drafts pending uncertainty confirmed recover
 
   const loading = responseBarrier(page);
   fixture.gateRead(loading.promise);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const panel = await openMembershipManagement(page);
   await expect(
     panel.getByText("Loading memberships…", { exact: true }),
@@ -290,13 +291,13 @@ test("Capture Membership management drafts pending uncertainty confirmed recover
     })
     .click();
   const review = panel.getByRole("form");
-  await page.setViewportSize({ width: 390, height: 480 });
+  await viewportSettlesAt(page, { width: 390, height: 480 });
   await assertViewportVisualRegression(
     page,
     "membership-management-removal-narrow",
     { anchor: { locator: review, align: "start" } },
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await assertViewportVisualRegression(
       page,
@@ -320,7 +321,7 @@ test("Capture Membership management drafts pending uncertainty confirmed recover
         "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 640 });
+      await viewportSettlesAt(page, { width: 768, height: 640 });
       await assertViewportVisualRegression(
         page,
         "membership-management-removal-spacing",
@@ -328,7 +329,7 @@ test("Capture Membership management drafts pending uncertainty confirmed recover
       );
     },
   );
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   for (const density of ["compact", "comfortable"] as const) {
     await selectVisualDensity(page, density);
     await test.step("reload visual application", () =>
@@ -368,7 +369,7 @@ test("Capture Metadata editing loading dirty conflict uncertainty confirmation r
   await openIncidentFromLanding(page, richIncidentId);
   const fixture = await installMetadataPresentation(page, richIncidentId);
 
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const gate = responseBarrier(page);
   fixture.gateRead(gate.promise);
   const panel = await openMetadata(page);
@@ -423,7 +424,7 @@ test("Capture Metadata editing loading dirty conflict uncertainty confirmation r
   await assertViewportVisualRegression(page, "metadata-conflict", {
     anchor: { locator: review, align: "start" },
   });
-  await page.setViewportSize({ width: 390, height: 480 });
+  await viewportSettlesAt(page, { width: 390, height: 480 });
   const useVersion = panel.getByRole("button", {
     name: "Use this version",
     exact: true,
@@ -432,7 +433,7 @@ test("Capture Metadata editing loading dirty conflict uncertainty confirmation r
     anchor: { locator: useVersion, align: "center", focus: true },
   });
   await assertMetadataControlReachable(page, useVersion);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await assertViewportVisualRegression(page, "metadata-review-zoom", {
       anchor: {
@@ -450,13 +451,13 @@ test("Capture Metadata editing loading dirty conflict uncertainty confirmation r
         "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 640 });
+      await viewportSettlesAt(page, { width: 768, height: 640 });
       await assertViewportVisualRegression(page, "metadata-review-spacing", {
         anchor: { locator: review, align: "start" },
       });
     },
   );
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await panel
     .getByRole("button", { name: "Use this version", exact: true })
     .click();
@@ -490,7 +491,7 @@ test("Capture Metadata editing loading dirty conflict uncertainty confirmation r
     await test.step("reload visual application", () =>
       reloadVisualApplication(page));
 
-    await page.setViewportSize({ width: 768, height: 640 });
+    await viewportSettlesAt(page, { width: 768, height: 640 });
     await openMetadata(page);
     await expect(severity).toBeVisible();
     await expect(panel).toHaveCSS(
@@ -531,7 +532,7 @@ test("Capture Lifecycle review pending exact recovery confirmation responsive an
   await openIncidentFromLanding(page, incidentId);
   const panel = await openLifecycle(page);
   await inspectionReady();
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   // A control anchor is focused for capture unless the step holds it
   // disabled; the expected state is asserted rather than sampled.
   const capture = async (
@@ -573,10 +574,10 @@ test("Capture Lifecycle review pending exact recovery confirmation responsive an
   });
 
   await capture("lifecycle-review", confirm);
-  await page.setViewportSize({ width: 390, height: 480 });
+  await viewportSettlesAt(page, { width: 390, height: 480 });
 
   await capture("lifecycle-review-narrow", confirm);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await capture("lifecycle-review-zoom", confirm);
   });
@@ -587,12 +588,12 @@ test("Capture Lifecycle review pending exact recovery confirmation responsive an
         "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 640 });
+      await viewportSettlesAt(page, { width: 768, height: 640 });
 
       await capture("lifecycle-review-spacing", confirm);
     },
   );
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const pending = responseBarrier(page);
   let writes = 0;
   let failedReads = false;
@@ -666,7 +667,7 @@ test("Capture Lifecycle review pending exact recovery confirmation responsive an
       reloadVisualApplication(page));
     await openLifecycle(page);
     await inspectionReady();
-    await page.setViewportSize({ width: 768, height: 640 });
+    await viewportSettlesAt(page, { width: 768, height: 640 });
     await expect(panel).toHaveCSS(
       "font-size",
       cartularyDesignTokenVars[`--ct-density-${density}-fontSize`],

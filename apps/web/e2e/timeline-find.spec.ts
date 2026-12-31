@@ -43,6 +43,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledFocus } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
@@ -733,7 +734,7 @@ test("Timeline Find collection summaries read-only values and supported geometry
     [768, 1],
     [1440, 2],
   ] as const) {
-    await page.setViewportSize({ width: width * zoom, height: 900 * zoom });
+    await viewportSettlesAt(page, { width: width * zoom, height: 900 * zoom });
     await page.evaluate((value) => {
       document.documentElement.style.zoom = String(value);
     }, zoom);

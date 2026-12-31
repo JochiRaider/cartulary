@@ -28,6 +28,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledAttribute } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -450,7 +451,7 @@ test("Boolean support filters stage typed queries and retain selected identities
       await route.fulfill({ response });
     },
   );
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await support
     .getByText("Timeline support candidates ordering and filters", {
       exact: true,
@@ -666,7 +667,7 @@ test("Assessment Timeline support enum filtering preserves staged selection", as
   await expect(candidates.getByRole("checkbox")).toHaveCount(5);
   const second = await chooseFirst(candidates, true);
   expect(second).not.toBe(first);
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await installOwnedRoute(
     page,
     `**/incidents/${incident}/views/${timelineViewSchemaId}/query`,
@@ -805,7 +806,7 @@ test("Timeline retained Owner reconciles accepted membership labels only on Appl
     { width: 1440, height: 900 },
     { width: 1024, height: 720 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     const f = await openAnchoredEvidenceFixture(page);
     await button(f.form, "Keep draft and close").click();
     await page
@@ -1230,7 +1231,7 @@ test("Timeline contextual Party candidate reads keep keyboard focus through pend
     { width: 1440, height: 900 },
     { width: 1024, height: 720 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     const read = await admit("Refresh candidates");
     const count = reads;
     await page.keyboard.press("Enter");
@@ -1329,7 +1330,7 @@ test("Timeline contextual reference removal keeps keyboard focus in the referenc
   });
   const title = task.getByTestId(genericCreateFieldTestId("task.title"));
   await title.fill("Retained keyboard authoring");
-  await page.setViewportSize({ width: 430, height: 700 });
+  await viewportSettlesAt(page, { width: 430, height: 700 });
   const choose = button(task, "Choose Linked Records");
   const parentRemove = task.getByRole("button", {
     name: /^Remove Linked Records /,
@@ -1579,7 +1580,7 @@ test("Note source browsing preserves reviewed identity and text across delayed r
       name: /^Remove selected Note source Reviewed investigation source/,
     }),
   ).toHaveCount(1);
-  await page.setViewportSize({ width: 390, height: 640 });
+  await viewportSettlesAt(page, { width: 390, height: 640 });
   await button(picker, "Cancel source").scrollIntoViewIfNeeded();
   await expect(button(picker, "Cancel source")).toBeInViewport();
   await info.attach("Note-source-candidate-narrow-review", {
@@ -1852,7 +1853,7 @@ test("Single-target equal-label identities remain inspectable through contextual
     { width: 1024, height: 768 },
     { width: 768, height: 640 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await choose.click();
     const radio = candidates.getByRole("radio", {
       name: `${label.trim()} (${chosen.record_id})`,
@@ -1951,7 +1952,7 @@ test("Single-target equal-label identities remain inspectable through contextual
       "task.requester_party_text"
     ]?.value,
   ).toBe(wording.trim());
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const linked = page.getByRole("region", {
     name: "Requester Party",
     exact: true,

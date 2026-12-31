@@ -35,6 +35,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   holdBrowserRequest,
   installOwnedRoute,
@@ -166,7 +167,7 @@ async function exerciseHandoff(
   viewport: { width: number; height: number },
 ) {
   const { incidentId, recordId } = await seed(page);
-  await page.setViewportSize(viewport);
+  await viewportSettlesAt(page, viewport);
   await enter(page, incidentId);
   await pin(page, recordId);
   const writes = observeWrites(page);
@@ -448,7 +449,7 @@ test("A pivot from the inspector overlay closes it, is announced once, and state
   const assessmentField = requireViewContract(assessmentsViewSchemaId)
     .defaultVisibleFields[0];
   if (!assessmentField) throw new Error("Missing visible field");
-  await page.setViewportSize({ width: 1024, height: 768 });
+  await viewportSettlesAt(page, { width: 1024, height: 768 });
   await page.goto(
     `/?incident_id=${incidentId}&view_schema_id=${hostsViewSchemaId}`,
   );
@@ -560,7 +561,7 @@ test("Inspector connections keep their group order and reachable controls at 320
     page.getByTestId(gridShellTestId(hostsViewSchemaId)),
   ).toBeVisible();
   await openGenericInspectorForRecord(page, hostsViewSchemaId, host.record_id);
-  await page.setViewportSize(narrow);
+  await viewportSettlesAt(page, narrow);
   const hostInspector = inspectorOf(page, host.record_id);
   await expect(hostInspector).toBeVisible();
   const groups = hostInspector.locator("[data-inspector-workflow-group]");
@@ -582,7 +583,7 @@ test("Inspector connections keep their group order and reachable controls at 320
   await spacing.evaluate((element) => element.parentNode?.removeChild(element));
 
   // The Open controls of a related record, on an assessment.
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await page.goto(
     `/?incident_id=${incidentId}&view_schema_id=${assessmentsViewSchemaId}`,
   );
@@ -594,7 +595,7 @@ test("Inspector connections keep their group order and reachable controls at 320
     assessmentsViewSchemaId,
     assessment.record_id,
   );
-  await page.setViewportSize(narrow);
+  await viewportSettlesAt(page, narrow);
   const assessmentInspector = inspectorOf(page, assessment.record_id);
   await expect(assessmentInspector).toBeVisible();
   const openControls = assessmentInspector.getByRole("button", {
@@ -614,7 +615,7 @@ test("Record handoff falls back through hidden fields to the root and retains un
     client_txn_id: uniqueTxn("handoff-retained"),
     "evidence.title": "Retained invalid authoring",
   });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await enter(page, incidentId);
   await pin(page, recordId);
   const writes = observeWrites(page);
@@ -639,19 +640,19 @@ test("Record handoff falls back through hidden fields to the root and retains un
     .getByRole("checkbox", { name: "Activity Synopsis", exact: true })
     .check();
   await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 1024, height: 768 });
+  await viewportSettlesAt(page, { width: 1024, height: 768 });
   await surface(page, notesViewSchemaId);
   const note = page.getByTestId(genericCreateFieldTestId("note.title"));
   await note.fill("Unsubmitted note survives navigation");
   await openPin(page);
   await navigationCell(page, recordId, activityField);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page
     .getByTestId(workbookColumnsMenuTriggerTestId(timelineViewSchemaId))
     .click();
   await hideEveryColumn();
   await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 1024, height: 768 });
+  await viewportSettlesAt(page, { width: 1024, height: 768 });
   await surface(page, notesViewSchemaId);
   await expect(note).toHaveValue("Unsubmitted note survives navigation");
   await openPin(page);
@@ -664,7 +665,7 @@ test("Record handoff falls back through hidden fields to the root and retains un
   await expect(root).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(root).not.toBeFocused();
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await surface(page, evidenceViewSchemaId);
   const field = "evidence.requested_at";
   const activate = async () => {
@@ -698,7 +699,7 @@ test("Delayed record reads preserve Work and cannot supersede newer interaction.
   page,
 }) => {
   const { incidentId, recordId } = await seed(page);
-  await page.setViewportSize({ width: 1024, height: 768 });
+  await viewportSettlesAt(page, { width: 1024, height: 768 });
   await enter(page, incidentId);
   await pin(page, recordId);
   await surface(page, notesViewSchemaId);
@@ -796,7 +797,7 @@ test("Viewer record handoff selects a committed cell without enabling writes.", 
     mfa_required: false,
   });
   await loginLocalSession(page, viewer.email, viewer.initial_password);
-  await page.setViewportSize({ width: 768, height: 768 });
+  await viewportSettlesAt(page, { width: 768, height: 768 });
   await enter(page, incidentId);
   await pin(page, recordId);
   const writes = observeWrites(page);
@@ -878,7 +879,7 @@ async function exercisePinRemoval(
     if (!id) throw new Error(`Missing fixture pin ${index}`);
     return id;
   };
-  await page.setViewportSize(viewport);
+  await viewportSettlesAt(page, viewport);
   await enter(page, incidentId);
   for (const id of ids) await pin(page, id);
   // Duplicate admission at capacity must preserve the original insertion position.
@@ -1056,7 +1057,7 @@ test("Viewer Work pins disclose identity remove locally and close with Escape.",
     mfa_required: false,
   });
   await loginLocalSession(page, viewer.email, viewer.initial_password);
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await enter(page, incidentId);
   await pin(page, recordId);
   const writes = observeWrites(page);

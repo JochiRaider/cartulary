@@ -51,6 +51,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledAttribute } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createTimelineFillers } from "./support/timeline/fixtures";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import {
@@ -197,7 +198,7 @@ test("Closing the Inspector returns focus to what opened it without moving the g
   page,
 }) => {
   // Wide enough for the Inspector to sit beside the grid and leave it usable.
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const { incidentId, rows } = await seedTimeline(page, 2);
   const id = required(rows[0]).record_id;
   const otherId = required(rows[1]).record_id;
@@ -408,7 +409,7 @@ test("Timeline row actions preserve native authoring and dismiss to the semantic
   ].entries()) {
     if (index > 0) await openTimeline(page, incidentId);
     if (journey.overlay)
-      await page.setViewportSize({ width: 1024, height: 720 });
+      await viewportSettlesAt(page, { width: 1024, height: 720 });
     await scrollGridCellIntoView({
       page,
       surface: timelineViewSchemaId,
@@ -445,7 +446,7 @@ test("Timeline row actions preserve native authoring and dismiss to the semantic
       .click();
     await expect(openedFromMenu).toHaveCount(0);
     await expect(cell(page, journey.recordId)).toBeFocused();
-    if (journey.overlay) await page.setViewportSize(viewport);
+    if (journey.overlay) await viewportSettlesAt(page, viewport);
   }
   const writes: string[] = [];
   page.on("request", (request) => {
@@ -1703,7 +1704,7 @@ test("Timeline spreadsheet keys commit and navigate across multiple rows", async
 });
 
 test("A shrinking grid keeps its focused cell in view", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("GRID-SHRINK"),
@@ -1768,7 +1769,7 @@ test("A shrinking grid keeps its focused cell in view", async ({ page }) => {
   const rested = await place();
   expect(rested.bottom).toBeLessThanOrEqual(rested.viewBottom);
   expect(rested.bottom).toBeGreaterThan(rested.viewBottom - 1.5);
-  await page.setViewportSize({ width: 1440, height: 840 });
+  await viewportSettlesAt(page, { width: 1440, height: 840 });
   await expect
     .poll(async () => (await place()).viewBottom)
     .toBeLessThan(rested.viewBottom - 30);
@@ -1784,7 +1785,7 @@ test("A shrinking grid keeps its focused cell in view", async ({ page }) => {
 
   // A grid that grows moves nothing.
   const shrunk = await gridScroll();
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await expect
     .poll(async () => (await place()).viewBottom)
     .toBeGreaterThan(now.viewBottom + 30);
@@ -1794,7 +1795,7 @@ test("A shrinking grid keeps its focused cell in view", async ({ page }) => {
   now = await place();
   expect(now.right).toBeLessThanOrEqual(now.viewRight);
   const narrow = Math.round(1440 - (now.viewRight - now.right) - 60);
-  await page.setViewportSize({ width: narrow, height: 900 });
+  await viewportSettlesAt(page, { width: narrow, height: 900 });
   await expect
     .poll(async () => (await place()).viewRight)
     .toBeLessThan(now.viewRight - 30);
@@ -1813,7 +1814,7 @@ test("A shrinking grid keeps its focused cell in view", async ({ page }) => {
   now = await place();
   expect(now.right).toBeGreaterThan(now.viewRight + 30);
   const cut = await gridScroll();
-  await page.setViewportSize({ width: narrow - 50, height: 900 });
+  await viewportSettlesAt(page, { width: narrow - 50, height: 900 });
   await expect
     .poll(async () => (await place()).viewRight)
     .toBeLessThan(now.viewRight - 30);
@@ -2215,7 +2216,7 @@ test("Timeline paste retains committed creates through lost response navigation 
     await externalPatch(page, incidentId, target, source, "Intervening source");
     const before = await fetchRecordHistoryCount(page, target);
     await openRecoveryItem(page, /^(Paste|Fill|Tag assignment) ·/);
-    await page.setViewportSize({ width: 390, height: 360 });
+    await viewportSettlesAt(page, { width: 390, height: 360 });
     const retry = page.getByRole("button", {
       name: "Send again",
       exact: true,
@@ -2259,7 +2260,7 @@ test("Timeline paste retains committed creates through lost response navigation 
     await page
       .getByRole("button", { name: "Close recovery", exact: true })
       .click();
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
     await scrollGridCellIntoView({
       page,
       surface: timelineViewSchemaId,
@@ -2278,7 +2279,7 @@ test("Timeline paste retains committed creates through lost response navigation 
       name: "Retry refresh",
       exact: true,
     });
-    await page.setViewportSize({ width: 390, height: 360 });
+    await viewportSettlesAt(page, { width: 390, height: 360 });
     await tabTo(page, refresh);
     holdRefresh = true;
     const refreshScroll = await recovery.evaluate((element) => {
@@ -2317,7 +2318,7 @@ test("Timeline paste retains committed creates through lost response navigation 
     expect(capturedTxn).toBeTruthy();
     expect(JSON.parse(required(attempts[1])).client_txn_id).toBe(capturedTxn);
     expect(changes).toEqual([changes[0], changes[0]]);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
     const saved = await queryViewRows(page, incidentId, timelineViewSchemaId);
     expect(saved).toHaveLength(3);
     expect(
@@ -2403,7 +2404,7 @@ test("Timeline batch recovery honors newer scroll and pointer intent during held
     await clipboard(page, "Scroll-intent update\nScroll-intent create");
     await loss;
     await openRecoveryItem(page, /^Paste ·/);
-    await page.setViewportSize({ width: 390, height: 360 });
+    await viewportSettlesAt(page, { width: 390, height: 360 });
     const panel = page.getByRole("region", {
       name: "Workbook recovery",
       exact: true,
@@ -2548,7 +2549,7 @@ test("Timeline paste keeps ordered grouped conflicts and per-cell attributed cor
 test("Timeline conflict completion preserves a newer grouped draft and focus", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   const { incidentId, rows } = await seedTimeline(page, 2);
   const first = required(rows[0]).record_id;
   const second = required(rows[1]).record_id;
@@ -2619,7 +2620,7 @@ test("Timeline conflict completion preserves a newer grouped draft and focus", a
 test("Timeline refreshed conflict stays with A while B keeps its grouped draft and focus", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   const { incidentId, rows } = await seedTimeline(page, 2);
   const first = required(rows[0]).record_id;
   const second = required(rows[1]).record_id;

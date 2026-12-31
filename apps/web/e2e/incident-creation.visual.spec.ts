@@ -6,6 +6,7 @@ import {
   holdCreationFailure,
   openCreationPresentation,
 } from "./support/incidents/creation";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   fulfillOperationError,
   installOwnedRoute,
@@ -17,7 +18,7 @@ import { test } from "./support/visual/fixtures";
 test("Capture incident creation form validation pending recovery and confirmed handoff states.", async ({
   testActorPage: page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const form = await openCreationPresentation(page);
   const key = form.getByLabel("Incident key", { exact: true });
   const title = form.getByLabel("Title", { exact: true });
@@ -43,7 +44,7 @@ test("Capture incident creation form validation pending recovery and confirmed h
   await form
     .getByLabel("External case", { exact: true })
     .fill("CASE-" + "REFERENCE".repeat(10));
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   await expectCreationControlReachable(page, title);
   await assertViewportVisualRegression(
     page,
@@ -53,21 +54,21 @@ test("Capture incident creation form validation pending recovery and confirmed h
   await form.locator("summary").click();
   await title.press("Enter");
   await requested.promise;
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await expectCreationControlReachable(page, title);
   await assertViewportVisualRegression(page, "incident-create-pending");
   release.release();
   const retry = form.getByRole("button", { name: "Retry creation" });
   await expect(retry).toBeVisible();
-  await page.setViewportSize({ width: 640, height: 480 });
+  await viewportSettlesAt(page, { width: 640, height: 480 });
   await expectCreationControlReachable(page, retry);
   await assertViewportVisualRegression(page, "incident-create-recovery-short");
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectCreationControlReachable(page, retry);
     await assertViewportVisualRegression(page, "incident-create-recovery-zoom");
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await withPresentation(
     page,
     {
@@ -91,7 +92,7 @@ test("Capture incident creation form validation pending recovery and confirmed h
   await expect(
     page.getByTestId(incidentLandingTestId("create-status")),
   ).toContainText("Incident created, but the workbook could not be opened");
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await expectCreationControlReachable(
     page,
     form.getByRole("button", { name: "Open created incident" }),

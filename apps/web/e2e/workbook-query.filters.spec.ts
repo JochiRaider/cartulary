@@ -35,6 +35,7 @@ import {
 } from "./support/runtime/fixtureIdentity";
 import { observePageRequests } from "./support/runtime/observations";
 import { elementText, settledAttribute } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   holdBrowserRequest,
   installOwnedRoute,
@@ -63,7 +64,7 @@ import {
 } from "./support/workbook/savedViews";
 
 async function dateFilterCorrection(page: Page, view: string) {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("DATE-QUERY"),
@@ -166,7 +167,7 @@ async function dateFilterCorrection(page: Page, view: string) {
     const apply = page.getByTestId(gridFilterApplyTestId(view));
     const count = requests.length;
     await value.fill(" 2026-04-31 ");
-    await page.setViewportSize({ width: 768, height: 640 });
+    await viewportSettlesAt(page, { width: 768, height: 640 });
     await expect(
       page.getByRole("button", { name: "Query controls", exact: true }),
     ).toBeVisible();
@@ -176,7 +177,7 @@ async function dateFilterCorrection(page: Page, view: string) {
     if (!bounds) throw new Error("Missing filter editor bounds");
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(768);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
     await expect(apply).toBeDisabled();
     await expect(value).toHaveAttribute("aria-invalid", "true");
     const feedback = await value.getAttribute("aria-describedby");
@@ -594,7 +595,7 @@ test("Timestamp drafts correct locally and fractional ranges select exact popula
   await expect(chip).toContainText("2026-04-18T00:00:00.1Z");
   await expectBrowsingStatus(browsing, { rows: 1 });
   await browsing.getByRole("button", { name: "Revert", exact: true }).click();
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await expect(
     page.getByRole("button", { name: "Query controls", exact: true }),
   ).toBeVisible();
@@ -771,7 +772,7 @@ test("Boolean filters preserve typed saved and accepted operands across matching
   await scalar.selectOption("false");
   await apply.click();
   await accept({ value: false }, 1);
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await expect(
     page.getByRole("button", { name: "Query controls", exact: true }),
   ).toBeVisible();
@@ -791,7 +792,7 @@ test("Boolean filters preserve typed saved and accepted operands across matching
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const tasks = await observeQuery(page, incident, taskRequestsViewSchemaId);
   await switchOrdinarySheet(page, taskRequestsViewSchemaId);
   await expectBrowsingStatus(browsing, { rows: 1, continuation: "end" });
@@ -1006,7 +1007,7 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
     "Filter 1, Activity Time Pair State, equals Disabled",
   );
   await expectBrowsingStatus(browsing, { rows: 0, continuation: "end" });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await expect(
     page.getByRole("button", { name: "Query controls", exact: true }),
   ).toBeVisible();
@@ -1053,7 +1054,7 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
   });
   await cancel.click();
   await spacing.evaluate((element) => element.parentNode?.removeChild(element));
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await switchOrdinarySheet(page, partiesViewSchemaId);
   const partyReads = await observeQuery(page, incident, partiesViewSchemaId);
   await page

@@ -46,6 +46,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { expectBrowsingStatus } from "./support/workbook/browsingStatus";
 import {
   mountedGridCell,
@@ -159,7 +160,7 @@ async function expectBelowMinimumIncidentIdentity(
 test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers, shell regions, tabs, switchers, menus, inspector controls, and status strip retain names and keyboard access.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YWORKBOOKSHELL"),
@@ -197,7 +198,7 @@ test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers
   expect.soft(initialStatus).not.toContain("cleared");
   await observeSaveEvents(page);
 
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const activityCell = await expectVisibleSemanticGridCellFocus(
     await mountedGridCell(
       page,
@@ -225,7 +226,7 @@ test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers
   expect(movedStatus).toContain("Saved");
   expect.soft(movedStatus).not.toContain(movedAnchor);
 
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const hostsTab = page.getByTestId(surfaceTabTestId(hostsViewSchemaId));
   await hostsTab.focus();
   await hostsTab.press("Enter");
@@ -269,7 +270,7 @@ test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers
     { width: 1024, height: 720 },
     { width: 768, height: 640 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await expectIncidentHeadingAndHeaders(page, "Row");
     await expectVisibleFocus(identity);
     expect(
@@ -278,7 +279,7 @@ test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers
       ),
     ).toBe(true);
   }
-  await page.setViewportSize({ width: 320, height: 640 });
+  await viewportSettlesAt(page, { width: 320, height: 640 });
   await expect(
     page.getByTestId(workbookResponsiveBandTestId()),
   ).toHaveAttribute("data-workbook-responsive-band", "below_supported_minimum");
@@ -297,7 +298,7 @@ test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers
     },
     () => expectBelowMinimumIncidentIdentity(identity, identityDetails),
   );
-  await page.setViewportSize({ width: 2048, height: 1440 });
+  await viewportSettlesAt(page, { width: 2048, height: 1440 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await withPresentation(
       page,
@@ -315,7 +316,7 @@ test("a11y.workbook-shell.row-01 Verify incident heading, content-backed headers
       },
     );
   });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
 
   // Footer navigation yields space before the save status under WCAG text
   // spacing at 320 CSS px: no overlap, whole accessible names, visible focus.

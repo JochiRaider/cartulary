@@ -1,5 +1,5 @@
 import { expect, type Locator } from "@playwright/test";
-import { bandOfViewportSettles } from "./viewportBand";
+import { viewportLayoutSettles } from "./viewportLayout";
 
 /**
  * Why a step may meet either of two presentations. Each reason names a rule
@@ -12,8 +12,7 @@ export type SettledAlternativeReason =
    * presents the same control in one of two exclusive ways: surface tabs or
    * the surfaces menu, an inline view-bar group or its disclosure, a section
    * list or the Sections chooser. The answer is for the viewport the test
-   * set: the step first waits until the shell states that width's band. What
-   * the inspector then measures can follow a frame later, so a step that
+   * set: the step first waits until the page has laid out for it. A step that
    * knows the presentation of its size by Design waits for it instead.
    */
   | "responsive_presentation"
@@ -42,7 +41,7 @@ export async function settledAlternative(
   options: { readonly timeout?: number } = {},
 ): Promise<"primary" | "alternative"> {
   if (reason === "responsive_presentation")
-    await bandOfViewportSettles(primary.page());
+    await viewportLayoutSettles(primary.page());
   const shownPrimary = primary.filter({ visible: true });
   await expect(
     shownPrimary.or(alternative.filter({ visible: true })),

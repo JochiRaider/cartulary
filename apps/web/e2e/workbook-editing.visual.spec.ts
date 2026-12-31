@@ -28,6 +28,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   holdBrowserRequest as holdBrowserApiRequest,
   installOwnedRoute,
@@ -62,7 +63,7 @@ import { queryViewRows } from "./support/workbook/query";
 test("captures Timeline edit save-state visuals for active cell syncing saved and conflict states", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey("VISUALTIMELINEEDIT"),
@@ -187,7 +188,7 @@ test("captures Timeline edit save-state visuals for active cell syncing saved an
 test("Capture save-state, pending replay, transaction recovery, inline edit, and empty Timeline fixtures.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey("VISUALMUTATION"),
@@ -297,7 +298,7 @@ test("Capture save-state, pending replay, transaction recovery, inline edit, and
       "timeline-mutation-transaction-recovery-panel",
     );
 
-    await page.setViewportSize({ width: 1024, height: 720 });
+    await viewportSettlesAt(page, { width: 1024, height: 720 });
     await expect(page.getByTestId(workbookEditRecoveryTestId())).toBeVisible();
     await normalizeWorkbookGridVisualState(page, timelineViewSchemaId, {
       scroll: { top: 0, left: "left" },
@@ -307,7 +308,7 @@ test("Capture save-state, pending replay, transaction recovery, inline edit, and
       "timeline-mutation-transaction-recovery-panel-narrow",
     );
 
-    await page.setViewportSize({ width: 768, height: 640 });
+    await viewportSettlesAt(page, { width: 768, height: 640 });
     await expect(page.getByTestId(workbookEditRecoveryTestId())).toBeVisible();
     await normalizeWorkbookGridVisualState(page, timelineViewSchemaId, {
       scroll: { top: 0, left: "left" },
@@ -316,7 +317,7 @@ test("Capture save-state, pending replay, transaction recovery, inline edit, and
       page,
       "timeline-mutation-transaction-recovery-panel-compact",
     );
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
 
     await page.getByTestId(workbookEditRecoveryDiscardButtonTestId()).click();
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Saved");
@@ -380,7 +381,7 @@ test("Capture save-state, pending replay, transaction recovery, inline edit, and
 test("Capture ordinary grid reference authoring and retained recovery across workbook layouts", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const handoff = handoffViewSchemaId;
   const { incident } = await openOrdinaryFixture(page, handoff, (url) =>
     navigateVisualApplication(page, url),
@@ -438,7 +439,7 @@ test("Capture ordinary grid reference authoring and retained recovery across wor
     { width: 1280, height: 720 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await assertViewportVisualRegression(
       page,
       `ordinary-recovery-${viewport.width}`,

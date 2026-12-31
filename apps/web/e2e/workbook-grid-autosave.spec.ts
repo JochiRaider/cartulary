@@ -56,6 +56,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
@@ -1176,7 +1177,7 @@ function correctionAccess({
         writes++;
     });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.setViewportSize({ width, height });
+    await viewportSettlesAt(page, { width, height });
     await page.evaluate((zoom) => {
       document.documentElement.style.zoom = String(zoom);
     }, zoom);
@@ -1368,7 +1369,7 @@ test("a11y.grid-autosave correction access survives viewport column and oversize
     )
       writes++;
   });
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const input = await activate(page, f.view, f.row.record_id, field);
   await input.fill("  unfinished timestamp  ");
   await input.press("Enter");
@@ -1397,7 +1398,7 @@ test("a11y.grid-autosave correction access survives viewport column and oversize
       }),
     )
     .toEqual([300, 0]);
-  await page.setViewportSize({ width: 390, height: 720 });
+  await viewportSettlesAt(page, { width: 390, height: 720 });
   await expect(input).toBeFocused();
   await expect(input).toBeInViewport({ ratio: 1 });
   expect(
@@ -1406,7 +1407,7 @@ test("a11y.grid-autosave correction access survives viewport column and oversize
       (element as HTMLInputElement).selectionEnd,
     ]),
   ).toEqual([3, 7]);
-  await page.setViewportSize({ width: 260, height: 400 });
+  await viewportSettlesAt(page, { width: 260, height: 400 });
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("  unfinished timestamp  ");
   const scrollport = page
@@ -1468,7 +1469,7 @@ test("a11y.grid-autosave correction actions remain visible at a virtualized bott
   const frame = page.locator(`[data-workbook-view-schema-id="${f.view}"]`);
   await expect(frame).toHaveAttribute("data-workbook-query-sort-count", "1");
   await expect(frame).toHaveAttribute("data-workbook-query-pending", "false");
-  await page.setViewportSize({ width: 390, height: 480 });
+  await viewportSettlesAt(page, { width: 390, height: 480 });
   const field = "evidence.requested_at";
   const targetId = `grid-editor-${last.record_id}-${field}`;
   let writes = 0;
@@ -1521,7 +1522,7 @@ function correctionFamily(
       ...seed,
     });
     await page.goto(`/?incident_id=${incident}&view_schema_id=${view}`);
-    await page.setViewportSize({ width: 390, height: 720 });
+    await viewportSettlesAt(page, { width: 390, height: 720 });
     let writes = 0;
     page.on("request", (request) => {
       if (
@@ -1845,7 +1846,7 @@ test("Generic unsaved cells keep keyboard and external focus at a narrow viewpor
   ).not.toHaveAttribute("open", "");
   await expect(requested).toBeFocused();
   await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 390, height: 640 });
+  await viewportSettlesAt(page, { width: 390, height: 640 });
   await summary.press("Enter");
   await page.keyboard.press("Tab");
   await expect(retained).toBeFocused();
@@ -1889,7 +1890,7 @@ test("Generic unsaved cells keep keyboard and external focus at a narrow viewpor
   ).toBe(true);
   expect(writes).toBe(0);
 
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await columnsTrigger.click();
   await requested.check();
   await page.keyboard.press("Escape");

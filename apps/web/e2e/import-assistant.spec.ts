@@ -37,6 +37,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { observePageRequests } from "./support/runtime/observations";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import {
@@ -773,7 +774,7 @@ test("Workbook Import Assistant contains long mapping content in every workbook 
       await expect(
         assistant.getByRole("button", { name: "Approve mapping and select" }),
       ).toBeEnabled();
-      await page.setViewportSize({ width: 390, height: 640 });
+      await viewportSettlesAt(page, { width: 390, height: 640 });
       expect(
         await assistant.evaluate(
           (element) => element.scrollWidth <= element.clientWidth + 1,
@@ -792,7 +793,7 @@ test("Workbook Import Assistant contains long mapping content in every workbook 
       await page.screenshot({
         path: testInfo.outputPath(`import-${density}-narrow.png`),
       });
-      await page.setViewportSize({ width: 1280, height: 720 });
+      await viewportSettlesAt(page, { width: 1280, height: 720 });
     }
   } finally {
     await setDensity(original.density_mode);
@@ -911,7 +912,7 @@ test("Workbook Import Assistant resumes its known job and recovers only selectio
     { width: 390, height: 640 },
     { width: 1024, height: 420 },
   ]) {
-    await page.setViewportSize(size);
+    await viewportSettlesAt(page, size);
     await expect(page.getByTestId(incidentControlsPanelTestId())).toBeVisible();
     expect(
       await assistant.evaluate(
@@ -921,7 +922,7 @@ test("Workbook Import Assistant resumes its known job and recovers only selectio
     await close.focus();
     await expect(close).toBeFocused();
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await viewportSettlesAt(page, { width: 1280, height: 900 });
   await page.evaluate(() => {
     document.documentElement.style.zoom = "200%";
   });

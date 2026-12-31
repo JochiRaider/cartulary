@@ -10,6 +10,7 @@ import {
   importNetworkFlowCSV,
   openClaimedNetworkAnalysis,
 } from "../support/extensions/network_flow_activity/workspace";
+import { viewportSettlesAt } from "../support/runtime/viewportLayout";
 import { expect, test } from "./fixtures";
 import { nearestRankPercentile } from "./timingSupport";
 
@@ -442,7 +443,7 @@ test("measures the Graph view's drawing of a result at the default caps of 5,000
   page,
 }, testInfo) => {
   test.setTimeout(900_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page.addInitScript(installRecorder);
   const session = await page.context().newCDPSession(page);
   await session.send("Performance.enable");

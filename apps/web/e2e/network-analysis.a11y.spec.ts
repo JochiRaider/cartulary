@@ -18,6 +18,7 @@ import {
   networkFlowFixtureSetup,
   openClaimedNetworkAnalysis,
 } from "./support/extensions/network_flow_activity/workspace";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { semanticGridCell } from "./support/workbook/keyboardGrid";
 import {
   expectFieldGroupBoundariesFromTokens,
@@ -55,7 +56,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
     { width: 768, height: 360 },
     { width: 1440, height: 450 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     const geometry = await mappingDialog.evaluate((node) => ({
       width: node.clientWidth,
       scroll: node.scrollWidth,
@@ -83,7 +84,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
       )
       .toBe(true);
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     expect(
       await mappingDialog.evaluate(
@@ -98,7 +99,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
         ".network-flow-dialog * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } .network-flow-dialog p { margin-block-end: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 480 });
+      await viewportSettlesAt(page, { width: 768, height: 480 });
       expect(
         await mappingDialog.evaluate(
           (node) => node.scrollWidth <= node.clientWidth + 1,
@@ -110,7 +111,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
       });
     },
   );
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await mappingProfile.focus();
   await expectAllInteractiveControlsNamed(page);
   await expectAndRecordContrast(page, [
@@ -347,7 +348,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
     { width: 390, height: 480 },
     { width: 768, height: 360 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     expect(
       await savedDialog.evaluate(
         (node) => node.scrollWidth <= node.clientWidth + 1,
@@ -361,7 +362,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
     await submit.scrollIntoViewIfNeeded();
     await expect(submit).toBeInViewport();
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     expect(
       await savedDialog.evaluate(
@@ -414,7 +415,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
   const reloadOperation = savedOperation.getByRole("button", {
     name: "Reload operation graph",
   });
-  await page.setViewportSize({ width: 768, height: 540 });
+  await viewportSettlesAt(page, { width: 768, height: 540 });
   await reloadOperation.focus();
   await expectVisibleFocus(reloadOperation);
   const operationGraphReloaded = page.waitForResponse(
@@ -432,7 +433,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
       (node) => node.scrollWidth <= node.clientWidth + 1,
     ),
   ).toBe(true);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
 
   const savedVertex = page
     .getByTestId(networkAnalysisSavedGraphVertexTestIdPattern())
@@ -524,7 +525,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
     { width: 1024, height: 720, collapsed: false },
     { width: 768, height: 640, collapsed: true },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await expect(queryCommand).toBeVisible({ visible: collapsed });
     if (collapsed) {
       await queryCommand.focus();
@@ -534,13 +535,13 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
     }
     await expectNetworkAnalysisChromeGeometry(page);
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectNetworkAnalysisChromeGeometry(page, {
       enforceDocumentBlockExtent: false,
     });
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await withPresentation(
     page,
     {
@@ -556,7 +557,7 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
       await expectNetworkAnalysisChromeGeometry(page);
     },
   );
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
 });
 
 test("a11y.network-analysis.indicator-link keyboard target selection local errors and responsive recovery", async ({
@@ -611,7 +612,7 @@ test("a11y.network-analysis.indicator-link keyboard target selection local error
     { width: 390, height: 720 },
     { width: 768, height: 320 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     expect(
       await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
     ).toBe(true);
@@ -632,7 +633,7 @@ test("a11y.network-analysis.indicator-link keyboard target selection local error
       dialog.getByRole("button", { name: "Link Indicator", exact: true }),
     ).toBeFocused();
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     expect(
       await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
@@ -644,7 +645,7 @@ test("a11y.network-analysis.indicator-link keyboard target selection local error
       textSpacing: `${indicatorLinkDialog} * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } ${indicatorLinkDialog} p { margin-block-end: 2em !important; }`,
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 480 });
+      await viewportSettlesAt(page, { width: 768, height: 480 });
       expect(
         await dialog.evaluate(
           (node) => node.scrollWidth <= node.clientWidth + 1,
@@ -662,7 +663,7 @@ test("a11y.network-analysis.indicator-link keyboard target selection local error
       });
     },
   );
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();

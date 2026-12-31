@@ -20,6 +20,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledFocus } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { expectDecisionControlReachable } from "./support/workbook/decisionSupersession";
 import { mountedGridCell } from "./support/workbook/keyboardGrid";
 import { createViewRow } from "./support/workbook/query";
@@ -54,7 +55,7 @@ test("a11y.timeline-capture review and recovery retain keyboard focus across res
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [confirm, back]) {
       await control.scrollIntoViewIfNeeded();
       await control.focus();
@@ -74,7 +75,7 @@ test("a11y.timeline-capture review and recovery retain keyboard focus across res
       ),
     ).toBe(true);
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await confirm.scrollIntoViewIfNeeded();
     await confirm.focus();
@@ -128,7 +129,7 @@ test("a11y.timeline-capture review and recovery retain keyboard focus across res
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     const close = page.getByRole("button", {
       name: "Close recovery",
       exact: true,
@@ -143,7 +144,7 @@ test("a11y.timeline-capture review and recovery retain keyboard focus across res
     expect(box.y).toBeGreaterThanOrEqual(-1);
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await page.keyboard.press("Escape");
   await expectVisibleFocus(trigger);
 
@@ -200,7 +201,7 @@ test("a11y.timeline-clear selected-cell action retains keyboard access across su
     { width: 768, height: 640 },
     { width: 390, height: 720 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await page
       .getByTestId(workbookInspectorToggleTestId(timelineViewSchemaId))
       .focus();
@@ -224,7 +225,7 @@ test("a11y.timeline-clear selected-cell action retains keyboard access across su
       contentType: "image/png",
     });
   }
-  await page.setViewportSize({ width: 2560, height: 1440 });
+  await viewportSettlesAt(page, { width: 2560, height: 1440 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await withPresentation(
       page,
@@ -271,7 +272,7 @@ test("a11y.timeline-row-actions focus and menu scrolling remain reachable across
         [390, 720, 1],
         [1280, 720, 2],
       ]) {
-        await page.setViewportSize({
+        await viewportSettlesAt(page, {
           width: width ?? 1440,
           height: height ?? 900,
         });
@@ -314,7 +315,7 @@ test("a11y.timeline-row-actions focus and menu scrolling remain reachable across
         await expectVisibleSemanticGridCellFocus(cell);
         await page.keyboard.press("Shift+F10");
         await expect(menu).toBeVisible();
-        await page.setViewportSize({
+        await viewportSettlesAt(page, {
           width: width ?? 1440,
           height: (height ?? 900) - 20,
         });

@@ -23,6 +23,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import {
@@ -438,7 +439,7 @@ test("Inspector header remains reachable while the body scrolls at supported nar
     [768, 480, 1, true],
     [320, 640, 1, true],
   ] as const) {
-    await page.setViewportSize({ width, height });
+    await viewportSettlesAt(page, { width, height });
     await page.evaluate(
       ({ zoom, spacing }) => {
         document.documentElement.style.zoom = String(zoom);

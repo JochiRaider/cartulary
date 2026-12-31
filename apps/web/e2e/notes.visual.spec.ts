@@ -2,6 +2,7 @@ import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import { expect } from "./fixtures";
 import { navigateVisualApplication } from "./support/runtime/applicationReadiness";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   assertViewportVisualRegression,
   type VisualAnchor,
@@ -26,7 +27,7 @@ test("Capture linked Note authoring source selection and retained atomic recover
       contentType: "image/png",
     });
   };
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const supplied = await createRichTimelineSource(page, "note-source", {
     client_txn_id: uniqueTxn("note-source"),
     "timeline.activity_synopsis_text": "Reviewed investigation source",
@@ -49,7 +50,7 @@ test("Capture linked Note authoring source selection and retained atomic recover
     scrollportSelector: `aside[data-view-schema-id="${timelineViewSchemaId}"] [data-inspector-scroll-body]`,
   };
   await capture("linked-note-authoring", { anchor });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await capture("linked-note-authoring-narrow", { anchor });
   await f.form
     .getByRole("button", { name: "Choose source", exact: true })
@@ -73,7 +74,7 @@ test("Capture linked Note authoring source selection and retained atomic recover
     f.view,
   );
   await capture("linked-note-recovery-narrow");
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await capture("linked-note-recovery");
   await test.info().attach("linked-note-recovery-tree", {
     body: await recovery.ariaSnapshot(),

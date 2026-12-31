@@ -72,6 +72,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createTimelineFillers } from "./support/timeline/fixtures";
 import {
   holdBrowserRequest,
@@ -876,7 +877,7 @@ test("keyboard shortcuts keep workbook grid anchors without module switching", a
 test("keeps the incident workbook inside the browser viewport and delegates overflow to workbook panels", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("WORKBOOK-LAYOUT"),
@@ -964,7 +965,7 @@ test("keeps the incident workbook inside the browser viewport and delegates over
     hiddenCount: 6,
     label: "base 1440x900",
   });
-  await page.setViewportSize({ width: 1440, height: 720 });
+  await viewportSettlesAt(page, { width: 1440, height: 720 });
   const baseShortGeometry = await expectWorkbookViewBarGeometry(page, {
     capacity: 3,
     hiddenCount: 6,
@@ -973,13 +974,13 @@ test("keeps the incident workbook inside the browser viewport and delegates over
   expect(baseShortGeometry.filter).toEqual(baseGeometry.filter);
   expect(baseShortGeometry.viewBar).toEqual(baseGeometry.viewBar);
 
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const narrowGeometry = await expectWorkbookViewBarGeometry(page, {
     capacity: 2,
     hiddenCount: 7,
     label: "narrow 1024x720",
   });
-  await page.setViewportSize({ width: 1024, height: 640 });
+  await viewportSettlesAt(page, { width: 1024, height: 640 });
   const narrowShortGeometry = await expectWorkbookViewBarGeometry(page, {
     capacity: 2,
     hiddenCount: 7,
@@ -988,13 +989,13 @@ test("keeps the incident workbook inside the browser viewport and delegates over
   expect(narrowShortGeometry.filter).toEqual(narrowGeometry.filter);
   expect(narrowShortGeometry.viewBar).toEqual(narrowGeometry.viewBar);
 
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   const compactGeometry = await expectWorkbookViewBarGeometry(page, {
     capacity: 0,
     hiddenCount: 9,
     label: "compact 768x640",
   });
-  await page.setViewportSize({ width: 768, height: 560 });
+  await viewportSettlesAt(page, { width: 768, height: 560 });
   const compactShortGeometry = await expectWorkbookViewBarGeometry(page, {
     capacity: 0,
     hiddenCount: 9,
@@ -1003,9 +1004,9 @@ test("keeps the incident workbook inside the browser viewport and delegates over
   expect(compactShortGeometry.filter).toEqual(compactGeometry.filter);
   expect(compactShortGeometry.viewBar).toEqual(compactGeometry.viewBar);
 
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
 
-  await page.setViewportSize({ width: 1280, height: 639 });
+  await viewportSettlesAt(page, { width: 1280, height: 639 });
   await expectWideWorkbookTopBarChrome(page);
   await expect(
     page.getByTestId(workbookResponsiveBandTestId()),
@@ -1027,12 +1028,12 @@ test("keeps the incident workbook inside the browser viewport and delegates over
     await readWorkbookDocumentLayout(page),
     "vertical resized 1280x639",
   );
-  await page.setViewportSize({ width: 1280, height: 640 });
+  await viewportSettlesAt(page, { width: 1280, height: 640 });
   await expectWideWorkbookTopBarChrome(page);
   await expect(
     page.getByTestId(workbookResponsiveBandTestId()),
   ).toHaveAttribute("data-workbook-block-mode", "compact_height");
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await expectWideWorkbookTopBarChrome(page);
   await expect(
     page.getByTestId(workbookResponsiveBandTestId()),
@@ -1055,7 +1056,7 @@ test("keeps the incident workbook inside the browser viewport and delegates over
     inspectorLayout.viewport.innerHeight + 1,
   );
 
-  await page.setViewportSize({ width: 1024, height: 640 });
+  await viewportSettlesAt(page, { width: 1024, height: 640 });
   await expect(
     page.getByTestId(workbookResponsiveBandTestId()),
   ).toHaveAttribute("data-workbook-responsive-band", "narrow_desktop");
@@ -1086,7 +1087,7 @@ test("keeps the incident workbook inside the browser viewport and delegates over
     "resized 1024x640",
   );
 
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await expect(
     page.getByTestId(workbookResponsiveBandTestId()),
   ).toHaveAttribute("data-workbook-responsive-band", "compact_desktop");
@@ -1168,7 +1169,7 @@ test("keeps the incident workbook inside the browser viewport and delegates over
     .getByTestId(workbookInspectorToggleTestId(timelineViewSchemaId))
     .click();
 
-  await page.setViewportSize({ width: 767, height: 639 });
+  await viewportSettlesAt(page, { width: 767, height: 639 });
   await expect(
     page.getByTestId(workbookResponsiveBandTestId()),
   ).toHaveAttribute("data-workbook-responsive-band", "below_supported_minimum");

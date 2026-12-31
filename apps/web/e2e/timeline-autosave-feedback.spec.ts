@@ -29,6 +29,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { elementText } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createTimelineFillers } from "./support/timeline/fixtures";
 import {
   holdBrowserRequest,
@@ -109,7 +110,7 @@ test("Timeline autosave feedback production characterization", async ({
   page,
 }, testInfo) => {
   test.setTimeout(300_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("TAF"),

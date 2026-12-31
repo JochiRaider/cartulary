@@ -43,6 +43,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledAttribute } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   createTimelineFillers,
   timelineFixtureOccurredAt,
@@ -212,7 +213,7 @@ test("Timeline Review read preserves narrow collection editing", async ({
   page,
 }) => {
   test.setTimeout(180_000);
-  await page.setViewportSize({ width: 768, height: 800 });
+  await viewportSettlesAt(page, { width: 768, height: 800 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("ARF-REVIEW-COLLECTION"),
@@ -493,7 +494,7 @@ test("Timeline auto-resolution feedback retry Undo retains keyboard position thr
   page,
 }) => {
   test.setTimeout(180_000);
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   const { notice } = await prepareUndoContinuity(page);
   const path = "**/api/v1/entity-mentions/*/resolve";
   const bodies: string[] = [];
@@ -876,7 +877,7 @@ async function prepareDisclosureFeedback(
 ) {
   const preferences = await installVisualPreferences(page, userId);
   preferences.select(density);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("ARF"),
@@ -1034,7 +1035,7 @@ async function verifyDisclosurePresentation(
       zoom: "2",
     },
   ]) {
-    await page.setViewportSize({
+    await viewportSettlesAt(page, {
       width: profile.width,
       height: profile.height,
     });
@@ -1176,7 +1177,7 @@ test("Timeline disclosure arrival preserves scalar collection and native composi
 }, testInfo) => {
   test.setTimeout(180_000);
   for (const mode of ["scalar", "collection", "composition"] as const) {
-    await page.setViewportSize({ width: 1440, height: 720 });
+    await viewportSettlesAt(page, { width: 1440, height: 720 });
     const incidentId = await createIncident(
       page,
       uniqueIncidentKey("ARF-ARRIVAL"),

@@ -57,6 +57,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -217,7 +218,7 @@ async function createA11yEvidenceRow(
 test("a11y.Evidence access states preview and download expose names and announced outcomes", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   const incidentId = await createIncident(
     page,
@@ -497,7 +498,7 @@ test("a11y.Evidence access states preview and download expose names and announce
 test("a11y.Evidence preview close and pending cancellation preserve focus across density and layout", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   const incidentId = await createIncident(
     page,
@@ -559,7 +560,7 @@ test("a11y.Evidence preview close and pending cancellation preserve focus across
     }
     await setDensity("default");
     for (const width of [1440, 1024, 768]) {
-      await page.setViewportSize({
+      await viewportSettlesAt(page, {
         width,
         height: width >= 1280 ? 900 : width >= 1024 ? 720 : 640,
       });
@@ -610,11 +611,11 @@ test("a11y.Evidence preview close and pending cancellation preserve focus across
       await inspectorPreview.press("Escape");
       await expect(inspectorPreview).toHaveCount(0);
     }
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
     await withPresentation(page, { zoom: "200%" }, async () => {
       await expectEvidenceControlsPainted(page, availablePreview.record_id);
     });
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
     const availableState = page.getByTestId(
       evidenceAccessStateTestId(availablePreview.record_id),
     );
@@ -659,7 +660,7 @@ test("a11y.Evidence preview close and pending cancellation preserve focus across
 test("a11y.closed incidents retain readable preview and download controls", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   const incidentId = await createIncident(
     page,
@@ -793,7 +794,7 @@ test("a11y.anchored-evidence anchor metadata references and retained unconfirmed
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [
       clear,
       collector,
@@ -810,7 +811,7 @@ test("a11y.anchored-evidence anchor metadata references and retained unconfirmed
       contentType: "image/png",
     });
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectDecisionControlReachable(page, submit);
   });
@@ -836,7 +837,7 @@ test("a11y.anchored-evidence anchor metadata references and retained unconfirmed
     { width: 1280, height: 720 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await expectDecisionControlReachable(page, recover);
     await expectVisibleFocus(recover);
   }
@@ -911,7 +912,7 @@ test("a11y.evidence-file-recovery keeps stage recovery local reachable and keybo
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [resume, discard]) {
       await expectDecisionControlReachable(page, control);
       await expectVisibleFocus(control);
@@ -924,7 +925,7 @@ test("a11y.evidence-file-recovery keeps stage recovery local reachable and keybo
       contentType: "image/png",
     });
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectDecisionControlReachable(page, resume);
   });
@@ -1021,7 +1022,7 @@ test("a11y.evidence-verification exposes compact progress and keyboard cancellat
       { width: 768, height: 640 },
       { width: 390, height: 480 },
     ]) {
-      await page.setViewportSize(viewport);
+      await viewportSettlesAt(page, viewport);
       await expectDecisionControlReachable(page, cancel);
       await expectVisibleFocus(cancel);
       await expect(
@@ -1097,7 +1098,7 @@ test("a11y.linked Evidence text review preserves actions and focus across densit
         },
       });
       expect(updated.ok()).toBe(true);
-      await page.setViewportSize({
+      await viewportSettlesAt(page, {
         width: profile.width,
         height: profile.height,
       });

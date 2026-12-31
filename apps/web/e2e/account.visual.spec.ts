@@ -13,6 +13,7 @@ import { withPresentation } from "./support/accessibility/presentation";
 import { installAccountEditingFixture } from "./support/auth/accountEditingFixture";
 import { navigateVisualApplication } from "./support/runtime/applicationReadiness";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { assertViewportVisualRegression } from "./support/visual/capture";
 import { test } from "./support/visual/fixtures";
 import { createRichTimelineIncident } from "./support/visual/timelineVisualFixture";
@@ -33,7 +34,7 @@ test.describe("Account navigation presentation", () => {
       uniqueIncidentKey("VISUALMENU"),
       "Account menu navigation",
     );
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await viewportSettlesAt(page, { width: 1280, height: 720 });
     await navigateVisualApplication(page, `/?incident_id=${incidentId}`);
     await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
     const trigger = page.getByRole("button", {
@@ -91,7 +92,7 @@ test.describe("Account navigation presentation", () => {
       ["account-menu-controls-compact", 768, 640],
       ["account-menu-controls-short", 640, 480],
     ] as const) {
-      await page.setViewportSize({ width, height });
+      await viewportSettlesAt(page, { width, height });
       await trigger.click();
       await controls.click();
       await page.keyboard.press("End");
@@ -102,7 +103,7 @@ test.describe("Account navigation presentation", () => {
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
     }
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await viewportSettlesAt(page, { width: 1280, height: 720 });
     await trigger.click();
     await page
       .getByRole("menuitem", { name: "Account settings", exact: true })
@@ -129,7 +130,7 @@ test.describe("Account navigation presentation", () => {
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
     });
-    await page.setViewportSize({ width: 768, height: 640 });
+    await viewportSettlesAt(page, { width: 768, height: 640 });
     await withPresentation(
       page,
       {
@@ -153,7 +154,7 @@ test("Capture account settings drafts pending conflict recovery and responsive s
   testActorPage: page,
 }) => {
   const fixture = await installAccountEditingFixture(page);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await navigateVisualApplication(page, "/");
   const settings = new AccountSettings(page);
   // The Security tab at rest: the credential forms its authenticator state
@@ -240,19 +241,19 @@ test("Capture account settings drafts pending conflict recovery and responsive s
     page.getByRole("status").filter({ hasText: "Appearance saved." }),
   ).toBeVisible();
   await settings.selectDensity("Use surface default");
-  await page.setViewportSize({ width: 640, height: 480 });
+  await viewportSettlesAt(page, { width: 640, height: 480 });
   await assertViewportVisualRegression(
     page,
     "account-settings-appearance-short",
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await assertViewportVisualRegression(
       page,
       "account-settings-appearance-zoom",
     );
   });
-  await page.setViewportSize({ width: 640, height: 640 });
+  await viewportSettlesAt(page, { width: 640, height: 640 });
   await withPresentation(
     page,
     {
@@ -266,7 +267,7 @@ test("Capture account settings drafts pending conflict recovery and responsive s
       );
     },
   );
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await page.getByRole("tab", { name: "Profile" }).click();
   await field.fill("Analyst".repeat(36));
   await assertViewportVisualRegression(

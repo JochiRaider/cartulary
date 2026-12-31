@@ -16,6 +16,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { settledFocus } from "./support/runtime/settledRead";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { openContextualCreationFixture } from "./support/workbook/contextualCreate";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
 import { openGenericInspectorForRecord } from "./support/workbook/rowMutations";
@@ -97,7 +98,7 @@ test("Existing Task plain candidate clicks stage additive references until expli
     { width: 1440, height: 900 },
     { width: 1024, height: 768 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     const f = await candidates(page);
     const task = await createViewRow(
       page,
@@ -244,7 +245,7 @@ test("Contextual Task plain candidate clicks retain editable source context thro
     { width: 1440, height: 900 },
     { width: 1024, height: 768 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     const f = await candidates(page);
     await openContextualCreationFixture(
       page,

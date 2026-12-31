@@ -7,6 +7,7 @@ import {
   openReferencePacks,
 } from "./support/referencePacks";
 import { responseBarrier } from "./support/runtime/cleanup";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   holdApplicationTime,
   installApplicationClock,
@@ -27,7 +28,7 @@ test("Capture Reference Pack catalog selection admission recovery and all job st
   // status" while a read is in flight. Job-state captures hold application
   // time, let any started read settle, and resume polling afterwards.
   await installApplicationClock(page);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await viewportSettlesAt(page, { width: 1280, height: 900 });
   const panel = await openReferencePacks(page);
   const captureJobState = async (name: string) => {
     await holdApplicationTime(page);
@@ -65,15 +66,15 @@ test("Capture Reference Pack catalog selection admission recovery and all job st
   pending.release();
   const replay = panel.getByRole("button", { name: "Send again" });
   await expect(replay).toBeVisible();
-  await page.setViewportSize({ width: 640, height: 480 });
+  await viewportSettlesAt(page, { width: 640, height: 480 });
   await expectReferencePackControlReachable(page, replay);
   await assertViewportVisualRegression(page, "reference-pack-recovery-short");
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectReferencePackControlReachable(page, replay);
     await assertViewportVisualRegression(page, "reference-pack-recovery-zoom");
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await withPresentation(
     page,
     {
@@ -88,7 +89,7 @@ test("Capture Reference Pack catalog selection admission recovery and all job st
       );
     },
   );
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await viewportSettlesAt(page, { width: 1280, height: 900 });
   fixture.failAdmission(false);
   await replay.click();
   const operations = panel.getByRole("region", {

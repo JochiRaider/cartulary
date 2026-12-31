@@ -15,6 +15,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { tokenColour } from "./support/workbook/presentationGeometry";
 
 type Paint = { readonly background: string; readonly color: string };
@@ -332,7 +333,7 @@ async function point(
 test("Every control family and tone takes its hover and pressed paint from the tokens under real pointer input, and blocked controls take neither", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await viewportSettlesAt(page, { width: 1280, height: 900 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("CONTROL-STATES"),

@@ -20,6 +20,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -50,7 +51,7 @@ async function recovery(
   info: TestInfo,
   mode: "lost" | "refresh" | "late",
 ) {
-  await page.setViewportSize({
+  await viewportSettlesAt(page, {
     width: mode === "lost" ? 768 : 1280,
     height: 800,
   });

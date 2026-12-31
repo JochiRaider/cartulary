@@ -32,6 +32,7 @@ import {
 import type { OwnedBrowserScope } from "../runtime/cleanup";
 import { apiBase, webBase } from "../runtime/configuration";
 import { uniqueTxn } from "../runtime/fixtureIdentity";
+import { viewportSettlesAt } from "../runtime/viewportLayout";
 import { publicHttpOperation } from "../transport/publicHttpOperationClient";
 import { atJsonOrigin } from "../transport/publicJsonClient";
 import { parseFixtureRuntimeBundle } from "./runtimeBundle";
@@ -242,7 +243,7 @@ export async function startAc043SnapshotTraffic(
         purpose: `AC-043 traffic session ${index + 1}`,
       });
       if (options.workbookObserver && index === 0) {
-        await backgroundPage.setViewportSize({ width: 1920, height: 1080 });
+        await viewportSettlesAt(backgroundPage, { width: 1920, height: 1080 });
         await backgroundPage.goto(`${webBase}/?incident_id=${incidentId}`);
       } else {
         await establishAc043PresenceClient(backgroundPage, incidentId, index);

@@ -35,6 +35,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { observePageRequests } from "./support/runtime/observations";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { readHttpOperationResponse } from "./support/transport/publicHttpOperationClient";
 import { createViewRow } from "./support/workbook/query";
 import { showInspectorSection } from "./support/workbook/responsiveControls";
@@ -43,7 +44,7 @@ import { openTimelineInspector } from "./support/workbook/rowMutations";
 test("pages real linked Evidence metadata without issuing access handles", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("EVIDENCE-METADATA"),
@@ -192,7 +193,7 @@ test("reopens fresh bounded metadata for a filtered Timeline row with 100 availa
 }) => {
   let page = setupPage;
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1920, height: 1080 });
+  await viewportSettlesAt(page, { width: 1920, height: 1080 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("EVIDENCE-METADATA-LARGE"),

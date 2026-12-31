@@ -8,6 +8,7 @@ import {
   openImportPresentation,
 } from "./support/incidents/import";
 import { responseBarrier } from "./support/runtime/cleanup";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   fulfillOperationError,
   installOwnedRoute,
@@ -23,7 +24,7 @@ test("Capture incident import admission observation cancellation and result reco
     page,
     testActor.user_id,
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const form = await openImportPresentation(page);
   await assertViewportVisualRegression(page, "incident-import-empty");
   await form.getByRole("button", { name: "Start import" }).click();
@@ -51,15 +52,15 @@ test("Capture incident import admission observation cancellation and result reco
   pending.release();
   const retry = page.getByRole("button", { name: "Retry upload" });
   await expect(retry).toBeVisible();
-  await page.setViewportSize({ width: 640, height: 480 });
+  await viewportSettlesAt(page, { width: 640, height: 480 });
   await expectImportControlReachable(page, retry);
   await assertViewportVisualRegression(page, "incident-import-recovery-short");
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectImportControlReachable(page, retry);
     await assertViewportVisualRegression(page, "incident-import-recovery-zoom");
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await withPresentation(
     page,
     {
@@ -74,7 +75,7 @@ test("Capture incident import admission observation cancellation and result reco
       );
     },
   );
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await viewportSettlesAt(page, { width: 1280, height: 900 });
   fixture.failAdmission(false);
   await retry.click();
   const detail = page.getByTestId(incidentImportTestId("detail"));

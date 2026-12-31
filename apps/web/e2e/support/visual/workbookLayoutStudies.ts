@@ -4,6 +4,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import { expect, type Page, type TestInfo } from "@playwright/test";
+import { viewportSettlesAt } from "../runtime/viewportLayout";
 import { settleVisualGeometry } from "./capture";
 
 // Review attachments, not default layouts or automatically created saved views.
@@ -37,7 +38,7 @@ export async function captureWorkbookLayoutStudies(
     },
   ];
   for (const arrangement of arrangements) {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
     await page
       .getByTestId(workbookColumnsMenuTriggerTestId(timelineViewSchemaId))
       .click();
@@ -79,7 +80,7 @@ export async function captureWorkbookLayoutStudies(
       { width: 1024, height: 720 },
       { width: 768, height: 640 },
     ]) {
-      await page.setViewportSize(viewport);
+      await viewportSettlesAt(page, viewport);
       await page.evaluate(() => document.fonts.ready);
       await normalizeGrid();
       await page.mouse.move(0, 0);

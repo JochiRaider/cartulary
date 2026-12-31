@@ -36,6 +36,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { observePageRequests } from "./support/runtime/observations";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   fulfillOperationError,
@@ -139,7 +140,7 @@ test("redeems inline-safe previews and shows explicit blocked-preview outcomes",
 test("reviews linked text Evidence from Timeline with Space and fresh explicit actions", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const { incidentId, source, title, evidence } =
     await linkedTextReviewFixture(page);
   const requests: Array<{ path: string; body: string | null }> = [];
@@ -287,7 +288,7 @@ test("reviews linked text Evidence from Timeline with Space and fresh explicit a
 test("keeps a blocked linked preview local and checks a mixed Space selection", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("TIMELINE-MIXED-REVIEW"),

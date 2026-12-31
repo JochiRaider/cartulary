@@ -34,6 +34,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   bodyOffset,
   documentWritesInside,
@@ -240,7 +241,7 @@ test("keeps the inspector reading position through late content", async ({
     .getByRole("button", { name: /^Open Reading task in / });
   await openSurface(page, incidentId, timelineViewSchemaId);
   for (const [index, { direct, viewport }] of layouts.entries()) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await openTimelineInspector(page, subject.record_id);
     await showReferences(inspector, loaded, index > 0);
 
@@ -275,7 +276,7 @@ test("keeps the inspector reading position through late content", async ({
 
   // The row History action goes straight to History on a first open, after
   // Details was placed, and holds History too.
-  await page.setViewportSize(adjacent);
+  await viewportSettlesAt(page, adjacent);
   await openTimelineInspector(page, subject.record_id);
   await chooseSection(inspector, "Details", true);
   await closeInspector(inspector);
@@ -311,7 +312,7 @@ async function reopenWithReferencesHeld(
     .getByRole("region", { exact: true, name: "Referenced by" })
     .getByRole("button", { name: /^Open Reading task in / });
   await openSurface(page, incidentId, timelineViewSchemaId);
-  await page.setViewportSize(direct ? adjacent : narrow);
+  await viewportSettlesAt(page, direct ? adjacent : narrow);
   await openTimelineInspector(page, subject.record_id);
   await showReferences(inspector, loaded, false);
   await chooseSection(inspector, "History", direct);
@@ -387,7 +388,7 @@ test("Inspect opens the active cell's row after keyboard movement", async ({
   const ids = [first.record_id, second.record_id];
   await openSurface(page, incidentId, timelineViewSchemaId);
   for (const { viewport } of layouts) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     const tops = [];
     for (const id of ids) {
       const testId = rowCellTestId(id, summaryField);
@@ -477,7 +478,7 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
     .locator("xpath=ancestor::*[@role='gridcell'][1]");
   await openSurface(page, incidentId, hostsViewSchemaId);
   for (const { direct, viewport } of layouts) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     const inspect = entityInspectButtonTestId("host", host.record_id);
     await scrollGridTargetIntoView({
       page,
@@ -512,7 +513,7 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
   // A row's Inspect command pressed while the inspector is open is the
   // invocation the close returns to. The narrowed grid is scrolled to bring
   // the commands back into view.
-  await page.setViewportSize(adjacent);
+  await viewportSettlesAt(page, adjacent);
   const inspectOther = entityInspectButtonTestId("host", otherHost.record_id);
   const inspectHost = entityInspectButtonTestId("host", host.record_id);
   await scrollGridTargetIntoView({
@@ -534,7 +535,7 @@ test("keeps an entity inspector's reading position while its Dependent Timeline 
 
   // A press or a key that has nothing to cancel renders nothing, so it
   // cannot carry waiting content into the event.
-  await page.setViewportSize(adjacent);
+  await viewportSettlesAt(page, adjacent);
   const shell = await page
     .getByTestId(workbookShellReadyTestId())
     .boundingBox();

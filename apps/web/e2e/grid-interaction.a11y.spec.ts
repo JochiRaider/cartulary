@@ -44,7 +44,7 @@ import { expectIncidentHeadingAndHeaders } from "./support/workbook/shellAccessi
 test("a11y.grid editing and grouped navigation preserve keyboard semantics", async ({
   page,
 }, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YGRIDINTERACTION"),
@@ -438,7 +438,7 @@ test("a11y.viewer grid grouping remains read only and keyboard operable", async 
   page,
   sessionTracker,
 }, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YGRIDINTERACTION"),
@@ -579,5 +579,6 @@ test("a11y.viewer grid grouping remains read only and keyboard operable", async 
   }
 });
 
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { patchRecord, queryViewRows } from "./support/workbook/query";
 import { clickTimelineRowAction } from "./support/workbook/rowMutations";

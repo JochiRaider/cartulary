@@ -25,6 +25,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { showTimelineCollectionColumns } from "./support/workbook/collections";
 import {
   cellPaints,
@@ -105,7 +106,7 @@ const editorOf = (page: Page, view: string, record: string, field: string) =>
 test("a11y.grid cell text is centred and keeps its position through edit in every density", async ({
   page,
 }, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await renderTwoDevicePixelsPerCssPixel(page);
   const incident = await createIncident(
     page,
@@ -303,7 +304,7 @@ test("a11y.grid cell text is centred and keeps its position through edit in ever
 test("a11y.grid boundaries surfaces and overflow follow the design registry", async ({
   page,
 }, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("A11YGRIDBOUNDARY"),
@@ -531,7 +532,7 @@ test("a11y.grid new row follows the last row and is identified without the caret
 }, testInfo) => {
   const tall = 900;
   const rows = 20;
-  await page.setViewportSize({ width: 1440, height: tall });
+  await viewportSettlesAt(page, { width: 1440, height: tall });
   const incident = await createIncident(
     page,
     uniqueIncidentKey("A11YGRIDNEWROW"),
@@ -768,7 +769,7 @@ test("a11y.grid new row follows the last row and is identified without the caret
         value: types ? "Hx" : "",
       });
       const short = Math.round(tall - room + 12 * height);
-      await page.setViewportSize({ width: 1440, height: short });
+      await viewportSettlesAt(page, { width: 1440, height: short });
       await expect
         .poll(
           async () => {
@@ -798,7 +799,7 @@ test("a11y.grid new row follows the last row and is identified without the caret
           (document.activeElement as HTMLInputElement).setSelectionRange(0, 1),
         );
       const selected = await heldFocus(page);
-      await page.setViewportSize({ width: 1440, height: tall });
+      await viewportSettlesAt(page, { width: 1440, height: tall });
       await expect(shell.locator(gridDataRowsSelector())).toHaveCount(rows);
       await expect
         .poll(

@@ -35,6 +35,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   assertViewportVisualRegression,
   assertVisualRegression,
@@ -56,7 +57,7 @@ import { openTimelineInspector } from "./support/workbook/rowMutations";
 test("Capture unresolved token, resolved chip, auto-resolved chip, dismissed mention, and manual resolution metadata fixtures.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey("VISUALENTITYLINKING"),
@@ -268,7 +269,7 @@ test("Capture unresolved token, resolved chip, auto-resolved chip, dismissed men
 test("captures Timeline unresolved and resolved mention chips in the workbook grid", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createRichTimelineIncident(
     page,
     uniqueIncidentKey("VISUALENTITYLINKINGAUX"),

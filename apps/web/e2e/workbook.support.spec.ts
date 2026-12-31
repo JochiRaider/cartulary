@@ -32,6 +32,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -382,7 +383,7 @@ test("Pending saved-view navigation preserves a Columns click and rejects late a
     { width: 1024, height: 720, directColumns: false },
     { width: 768, height: 640, directColumns: false },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await page.goto(`/?incident_id=${incidentId}`);
     await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
     const columnsTrigger = page.getByTestId(

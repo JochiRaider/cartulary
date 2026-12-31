@@ -35,6 +35,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createTimelineFillers } from "./support/timeline/fixtures";
 import {
   awaitResponseBarrier,
@@ -247,7 +248,7 @@ test("Timeline bulk selection exposes committed readable record names and stable
     { width: 1440, height: 900 },
     { width: 1024, height: 720 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await testInfo.attach(`selection-accessibility-tree-${viewport.width}`, {
       body: await grid.ariaSnapshot(),
       contentType: "text/plain",
@@ -270,7 +271,7 @@ test("Timeline bulk selection exposes committed readable record names and stable
   await expect(checkbox(page, first.record_id)).toBeChecked();
   await expect(grid).toContainText("1 record selected.");
   expect(writes).toEqual([]);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await openTimelineInspector(page, second.record_id);
   await expect(checkbox(page, first.record_id)).toBeChecked();
   await checkbox(page, first.record_id).focus();
@@ -516,7 +517,7 @@ test("Timeline bulk tag production characterization", async ({
   page,
 }, testInfo) => {
   test.setTimeout(180_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await observeRenders(page);
   const { incident, first, second } = await seed(page);
   const requests: string[] = [];
@@ -631,7 +632,7 @@ test("Timeline bulk tag production characterization", async ({
   await snapshot("single-selected-row-update");
   await checkbox(page, second.record_id).check();
   for (const width of [1440, 1024, 768]) {
-    await page.setViewportSize({ width, height: 900 });
+    await viewportSettlesAt(page, { width, height: 900 });
     await tagInput(page).fill("long-tag-Ω".repeat(35));
     await settle(page);
     await snapshot(`layout-${width}`);
@@ -640,7 +641,7 @@ test("Timeline bulk tag production characterization", async ({
       contentType: "image/png",
     });
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const patches = await installPatchController(page);
   {
     const held = patches.holdNextPatch({ recordId: first.record_id });
@@ -837,7 +838,7 @@ test("Timeline failed selected edits retain authoring and block tag dispatch wit
       [768, 1],
       [1440, 2],
     ] as const) {
-      await page.setViewportSize({ width, height: 900 });
+      await viewportSettlesAt(page, { width, height: 900 });
       await page.evaluate((zoom) => {
         document.documentElement.style.zoom = String(zoom);
       }, zoom);
@@ -1281,7 +1282,7 @@ test("Timeline bulk tag controls fit density Inspector zoom and text spacing wit
       },
       { name: "zoom", width: 1440, height: 900, inspector: false, zoom: 2 },
     ]) {
-      await page.setViewportSize({
+      await viewportSettlesAt(page, {
         width: profile.width,
         height: profile.height,
       });
@@ -1372,7 +1373,7 @@ test("Timeline bulk tag controls fit density Inspector zoom and text spacing wit
 test("Timeline Manage Tags makes Relationships current without scrolling the grid", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("TIMELINE-MANAGE-TAGS"),
@@ -1465,7 +1466,10 @@ test("Timeline Manage Tags makes Relationships current without scrolling the gri
   await manage("Identities").press("Space");
   const identities = inspector.getByRole("heading", { name: "Identities" });
   for (const width of [768, 320, 1280]) {
-    await page.setViewportSize({ width, height: width === 1280 ? 720 : 640 });
+    await viewportSettlesAt(page, {
+      width,
+      height: width === 1280 ? 720 : 640,
+    });
     await settle(page);
     await expect(identities).toBeFocused();
     await expect(identities).toBeInViewport({ ratio: 1 });

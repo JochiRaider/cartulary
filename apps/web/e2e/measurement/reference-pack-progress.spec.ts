@@ -25,6 +25,7 @@ import {
 } from "../support/referencePacks";
 import type { OwnedBrowserScope } from "../support/runtime/cleanup";
 import { apiBase } from "../support/runtime/configuration";
+import { viewportSettlesAt } from "../support/runtime/viewportLayout";
 import { publicHttpOperation } from "../support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "../support/transport/publicJsonClient";
 import { expect, test } from "./fixtures";
@@ -166,7 +167,9 @@ async function runReferencePackProgress(
     );
     admin = await popup;
     const measuredAdmin = admin;
-    await admin.setViewportSize({ width: 1920, height: 1080 });
+    // A popup is announced while its page is still arriving.
+    await admin.waitForURL("**/deployment-administration");
+    await viewportSettlesAt(admin, { width: 1920, height: 1080 });
     const panel = await openReferencePacks(admin);
     expect(
       await admin.evaluate(

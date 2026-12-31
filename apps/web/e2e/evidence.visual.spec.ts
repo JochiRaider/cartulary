@@ -35,6 +35,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installPublicErrorResponse } from "./support/transport/requestInterception";
 import {
   assertViewportVisualRegression,
@@ -209,7 +210,7 @@ function tinyPNG() {
 test("captures Evidence access affordances on the required Evidence surface", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("VISUALEVIDENCEACCESS"),
@@ -264,7 +265,7 @@ test("captures Evidence access affordances on the required Evidence surface", as
 test("captures requested and available Evidence states on the required Evidence surface", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("VISUALEVIDENCEAVAILABLE"),
@@ -366,7 +367,7 @@ test("captures requested and available Evidence states on the required Evidence 
 test("captures blocked preview feedback and Timeline evidence badges", async ({
   page,
 }, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("VISUALEVIDENCEBLOCKED"),
@@ -461,7 +462,7 @@ test("captures blocked preview feedback and Timeline evidence badges", async ({
 test("Capture evidence count, affordance, available, requested, pending, blocked, failed, inconsistent, preview, and download-handle state fixtures.", async ({
   page,
 }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("VISUALEVIDENCEWORKFLOW"),
@@ -755,7 +756,7 @@ test("Capture anchored Evidence metadata Party selection and retained unconfirme
       contentType: "image/png",
     });
   };
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const supplied = await createRichTimelineSource(page, "evidence-source", {
     client_txn_id: uniqueTxn("evidence-source"),
     "timeline.activity_synopsis_text": "Preserved investigation source",
@@ -775,7 +776,7 @@ test("Capture anchored Evidence metadata Party selection and retained unconfirme
     scrollportSelector: `aside[data-view-schema-id="${timelineViewSchemaId}"] [data-inspector-scroll-body]`,
   };
   await capture(page, "anchored-evidence-authoring", { anchor });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await capture(page, "anchored-evidence-authoring-narrow", { anchor });
   await form
     .getByRole("button", { name: "Choose Collector Party", exact: true })
@@ -798,7 +799,7 @@ test("Capture anchored Evidence metadata Party selection and retained unconfirme
     fixture,
   );
   await capture(page, "anchored-evidence-uncertain-narrow");
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await capture(page, "anchored-evidence-uncertain");
   await test.info().attach("anchored-evidence-recovery-tree", {
     body: await recovery.ariaSnapshot(),

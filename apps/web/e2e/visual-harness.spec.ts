@@ -37,6 +37,7 @@ import {
 } from "./support/runtime/fixtureIdentity";
 import { requestTLS12, withTLSProbe } from "./support/runtime/fixtureTLS";
 import { OwnedFrontendPublications } from "./support/runtime/frontendBuild";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { waitForLoadedVendoredFonts } from "./support/runtime/visualRenderer";
 import { seedVisualTimelineInvestigation } from "./support/timeline/timelineInvestigation";
 import { installOwnedRoute } from "./support/transport/requestInterception";
@@ -634,7 +635,7 @@ test("visual harness anchors converge after viewport focus scroll and delayed la
   const anchor = page.locator("#anchor");
   for (const width of [1280, 390, 768]) {
     for (const zoom of ["100%", "200%"]) {
-      await page.setViewportSize({ width, height: 720 });
+      await viewportSettlesAt(page, { width, height: 720 });
       await page.evaluate((zoom) => {
         document.documentElement.style.zoom = zoom;
       }, zoom);
@@ -700,6 +701,104 @@ test("visual harness anchors converge after viewport focus scroll and delayed la
   await expect(
     verifyVisualGeometry(page, { locator: clamped, align: "center" }),
   ).rejects.toThrow(/visual geometry/);
+});
+
+test("a size change ends once a shell that hears of it late has laid out for it", async ({
+  testActorPage: page,
+}) => {
+  // The page keeps each resize from the shell for 400 ms, as a loaded host
+  // can: what is read at once after a size change is then the old layout.
+  await page.addInitScript(() => {
+    for (const source of [window, window.visualViewport])
+      source?.addEventListener(
+        "resize",
+        (event) => {
+          if (!event.isTrusted) return;
+          event.stopImmediatePropagation();
+          setTimeout(() => source.dispatchEvent(new Event("resize")), 400);
+        },
+        { capture: true },
+      );
+  });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("SIZECHANGE"),
+    "Size changes end laid out",
+  );
+  await openIncidentFromLanding(page, incidentId);
+  await expect(page.getByTestId(workbookShellReadyTestId())).toBeAttached();
+  const readAtOnce = () =>
+    page.evaluate(() => ({
+      controls: Array.from(document.querySelectorAll("button"), (button) => {
+        const { height, width, x, y } = button.getBoundingClientRect();
+        return [button.innerText, x, y, width, height].join(" ");
+      }),
+      shell: Array.from(
+        document.querySelectorAll<HTMLElement>("[data-workbook-block-mode]"),
+        ({ dataset }) =>
+          `${dataset.workbookResponsiveBand} ${dataset.workbookBlockMode}`,
+      ),
+    }));
+  let before = await readAtOnce();
+  for (const { controlsMove, shell, size } of [
+    {
+      controlsMove: true,
+      shell: "compact_desktop base_height",
+      size: { width: 800, height: 900 },
+    },
+    {
+      controlsMove: false,
+      shell: "compact_desktop short_height",
+      size: { width: 800, height: 500 },
+    },
+    {
+      controlsMove: true,
+      shell: "base base_height",
+      size: { width: 1440, height: 900 },
+    },
+  ]) {
+    await viewportSettlesAt(page, size);
+    const atOnce = await readAtOnce();
+    expect(atOnce.shell).toEqual([shell]);
+    if (controlsMove) expect(atOnce.controls).not.toEqual(before.controls);
+    // Nothing moves any more once the held event has certainly arrived.
+    await page.evaluate(
+      () => new Promise<void>((resolve) => setTimeout(resolve, 500)),
+    );
+    expect(await readAtOnce()).toEqual(atOnce);
+    before = atOnce;
+  }
+
+  // A page without the shell states nothing. A part of it that measures
+  // itself a frame after the change has done so when the size change ends.
+  await page.setContent('<div id="part"></div>');
+  await page.locator("#part").evaluate((part) => {
+    new ResizeObserver(() =>
+      requestAnimationFrame(() => {
+        part.dataset.measured = String(part.clientWidth);
+      }),
+    ).observe(part);
+  });
+  for (const width of [800, 1440, 1024]) {
+    await viewportSettlesAt(page, { width, height: 720 });
+    const { measured, room, window } = await page
+      .locator("#part")
+      .evaluate((part) => ({
+        measured: Number((part as HTMLElement).dataset.measured),
+        room: part.clientWidth,
+        window: globalThis.innerWidth,
+      }));
+    expect(window).toBe(width);
+    expect(measured).toBe(room);
+  }
+
+  // A held page clock holds the page's own animation frames with it, and a
+  // size change still ends.
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
+  expect(await page.evaluate(() => window.innerWidth)).toBe(1280);
 });
 
 test("visual harness identifies a missing asset before a secondary page closure", async ({

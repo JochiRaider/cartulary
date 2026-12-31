@@ -29,6 +29,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
 import { openRecoveryItem, recoveryEntry } from "./support/workbook/recovery";
@@ -49,7 +50,7 @@ async function runRecovery(
   page: Page,
   testInfo: TestInfo,
 ) {
-  await page.setViewportSize({
+  await viewportSettlesAt(page, {
     width: outcome === "uncertain" ? 768 : 1280,
     height: 800,
   });

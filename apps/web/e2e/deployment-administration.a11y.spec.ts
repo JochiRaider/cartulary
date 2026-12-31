@@ -16,6 +16,7 @@ import {
 import { createDeploymentUser } from "./support/auth/deploymentUsers";
 import { responseBarrier } from "./support/runtime/cleanup";
 import { uniqueEmail } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 
 test("a11y.deployment-users guarded drafts and credential dialogs remain keyboard reachable", async ({
   testActorPage: page,
@@ -83,7 +84,7 @@ test("a11y.deployment-users guarded drafts and credential dialogs remain keyboar
     { width: 360, height: 480 },
     { width: 800, height: 320 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await dialog.evaluate((node) => {
       node.style.lineHeight = "1.5";
       node.style.letterSpacing = "0.12em";
@@ -105,7 +106,7 @@ test("a11y.deployment-users guarded drafts and credential dialogs remain keyboar
       expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
     }
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await dialog.getByRole("button", { name: "Confirm", exact: true }).focus();
     const zoomBounds = await dialog.boundingBox();
@@ -192,7 +193,7 @@ test("a11y.administrative-audit exact filters paging inspection and recovery sta
     { width: 640, height: 480 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await expectAuditControlReachable(page, hide);
     await expectVisibleFocus(hide);
     const identityCell = panel
@@ -217,7 +218,7 @@ test("a11y.administrative-audit exact filters paging inspection and recovery sta
       page.getByLabel("Account and application navigation"),
     );
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectAuditControlReachable(page, hide);
   });
@@ -228,7 +229,7 @@ test("a11y.administrative-audit exact filters paging inspection and recovery sta
         "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 640 });
+      await viewportSettlesAt(page, { width: 768, height: 640 });
       await expectAuditControlReachable(page, hide);
       await expectAllInteractiveControlsNamed(page);
       const gate = responseBarrier(page);

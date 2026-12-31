@@ -50,6 +50,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   fulfillOperationError,
   installOwnedRoute,
@@ -78,7 +79,7 @@ test("Capture saved-view selector, active chips, grouped result, group row, defa
   page,
 }) => {
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const longSavedViewName =
     "browser.saved-view-query visual layout resilience with a deliberately long selected saved-view name";
   const longTagToken =
@@ -335,20 +336,20 @@ test("Capture saved-view selector, active chips, grouped result, group row, defa
   await assertViewportVisualRegression(page, "workbook-view-bar-long-columns");
   await page.keyboard.press("Escape");
 
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   await expect(queryControls).toHaveAttribute("data-query-chip-capacity", "2");
   await assertViewportVisualRegression(
     page,
     "workbook-view-bar-maximum-pressure-narrow",
   );
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await expect(queryControls).toHaveAttribute("data-query-chip-capacity", "0");
   await assertViewportVisualRegression(
     page,
     "workbook-view-bar-maximum-pressure-compact",
   );
 
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expect(
       page.getByTestId(workbookResponsiveBandTestId()),
@@ -390,7 +391,7 @@ test("Capture saved-view selector, active chips, grouped result, group row, defa
     uniqueIncidentKey("VISUALSAVEDVIEWEMPTY"),
     "browser.saved-view-query empty successful Timeline query",
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await navigateVisualApplication(page, `/?incident_id=${emptyIncidentId}`);
 
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
@@ -480,21 +481,21 @@ test("Capture saved-view selector, active chips, grouped result, group row, defa
     )
     .toBe(true);
 
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   await assertWorkbookGridVisualRegression(
     page,
     "workbook-query-empty-narrow",
     timelineViewSchemaId,
     { scroll: { top: 0, left: "left" } },
   );
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await assertWorkbookGridVisualRegression(
     page,
     "workbook-query-empty-compact",
     timelineViewSchemaId,
     { scroll: { top: 0, left: "left" } },
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await assertViewportVisualRegression(page, "workbook-query-empty-zoom-200");
   });
@@ -600,7 +601,7 @@ test("Capture workbook preferences inspection uncertainty confirmation responsiv
   const capture = async (name: string) => {
     await captureCurrent(name);
   };
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await capture("workbook-preferences-unset");
   let failRead = false;
   await installOwnedRoute(
@@ -629,7 +630,7 @@ test("Capture workbook preferences inspection uncertainty confirmation responsiv
   await expect(keep).toBeEnabled();
   await keep.scrollIntoViewIfNeeded();
   await captureCurrent("workbook-preferences-uncertain", keep);
-  await page.setViewportSize({ width: 390, height: 480 });
+  await viewportSettlesAt(page, { width: 390, height: 480 });
   await keep.scrollIntoViewIfNeeded();
   await captureCurrent("workbook-preferences-uncertain-narrow", keep);
   await keep.click();
@@ -637,7 +638,7 @@ test("Capture workbook preferences inspection uncertainty confirmation responsiv
     page,
     `**/api/v1/incidents/${incidentId}/workbook-preferences/me`,
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await installOwnedRoute(
     page,
     `**/api/v1/incidents/${incidentId}/workbook-preferences/me`,
@@ -674,7 +675,7 @@ test("Capture workbook preferences inspection uncertainty confirmation responsiv
     await test.step("reload visual application", () =>
       reloadVisualApplication(page));
     await openIncidentControls(page);
-    await page.setViewportSize({ width: 768, height: 640 });
+    await viewportSettlesAt(page, { width: 768, height: 640 });
     await expect(panel).toHaveCSS(
       "font-size",
       cartularyDesignTokenVars[`--ct-density-${density}-fontSize`],

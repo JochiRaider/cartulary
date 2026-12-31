@@ -33,6 +33,7 @@ import type { Page } from "@playwright/test";
 import { expect } from "./fixtures";
 import { gridSavedRows } from "./pages/workbookInspector";
 import { navigateVisualApplication } from "./support/runtime/applicationReadiness";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { seedVisualTimelineInvestigation } from "./support/timeline/timelineInvestigation";
 import {
   assertViewportVisualRegression,
@@ -169,7 +170,7 @@ test("Capture Default Timeline workbook shell with view-bar query controls, comp
   page,
 }) => {
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const investigation = registerTimelineVisualFixture(
     await seedVisualTimelineInvestigation(page, { continuationCount: 36 }),
   );
@@ -339,7 +340,7 @@ test("Capture Default Timeline workbook shell with view-bar query controls, comp
   const fixtureViewport = page.viewportSize() ?? { width: 1440, height: 900 };
   await expectWideWorkbookTopBarChrome(page);
   for (const shortHeight of [640, 560]) {
-    await page.setViewportSize({
+    await viewportSettlesAt(page, {
       width: fixtureViewport.width,
       height: shortHeight,
     });
@@ -348,10 +349,13 @@ test("Capture Default Timeline workbook shell with view-bar query controls, comp
       .poll(async () => (await readTimelineGridFirstLayout(page)).windowY)
       .toBe(0);
   }
-  await page.setViewportSize(fixtureViewport);
+  await viewportSettlesAt(page, fixtureViewport);
   await expectWideWorkbookTopBarChrome(page);
 
-  await page.setViewportSize({ width: 2048, height: fixtureViewport.height });
+  await viewportSettlesAt(page, {
+    width: 2048,
+    height: fixtureViewport.height,
+  });
   await expect
     .poll(async () => {
       const layout = await readTimelineGridFirstLayout(page);
@@ -401,7 +405,7 @@ test("Capture Default Timeline workbook shell with view-bar query controls, comp
     .getByTestId(workbookInspectorCloseButtonTestId(timelineViewSchemaId))
     .click();
   await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
-  await page.setViewportSize(fixtureViewport);
+  await viewportSettlesAt(page, fixtureViewport);
   await expect
     .poll(async () => {
       const layout = await readTimelineGridFirstLayout(page);
@@ -520,7 +524,7 @@ test("Capture Default Timeline workbook shell with view-bar query controls, comp
     page.getByTestId(workbookViewBarQueryControlsTestId(timelineViewSchemaId)),
   ).toHaveAttribute("data-hidden-query-chip-count", "6");
 
-  await page.setViewportSize({ width: 1024, height: 720 });
+  await viewportSettlesAt(page, { width: 1024, height: 720 });
   await expect(
     page.getByTestId(workbookResponsiveBandTestId()),
   ).toHaveAttribute("data-workbook-responsive-band", "narrow_desktop");
@@ -544,7 +548,7 @@ test("Capture Default Timeline workbook shell with view-bar query controls, comp
     "incident-directory-narrow-desktop-workbook-shell",
   );
 
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await expect(
     page.getByTestId(workbookResponsiveBandTestId()),
   ).toHaveAttribute("data-workbook-responsive-band", "compact_desktop");
@@ -598,7 +602,7 @@ test("Capture Default Timeline workbook shell with view-bar query controls, comp
   // stands between whole pixels, so the picture's edges show the grid behind
   // it. Focus leaves the grid before the scroll is set, since a grid with a
   // focused cell may scroll to keep it in view.
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await expectWideWorkbookTopBarChrome(page);
   const moreViews = page.getByTestId(systemViewSwitcherTriggerTestId());
   const moreViewsMenu = page.getByTestId(systemViewSwitcherMenuTestId());

@@ -1,5 +1,8 @@
 import type { Page } from "@playwright/test";
-import { bandOfViewportSettles } from "../runtime/viewportBand";
+import {
+  viewportLayoutSettles,
+  viewportSettlesAt,
+} from "../runtime/viewportLayout";
 
 // Scope temporary styles to one observation, including its preparation failures.
 // The observation starts once the page has laid out for the presentation, and
@@ -34,7 +37,7 @@ export async function withPresentation<T>(
   let result: T | undefined;
   let cleanupErrors: unknown[] = [];
   try {
-    if (options.viewport) await page.setViewportSize(options.viewport);
+    if (options.viewport) await viewportSettlesAt(page, options.viewport);
     await page.evaluate((options) => {
       if (options.zoom !== undefined)
         document.documentElement.style.setProperty("zoom", options.zoom);
@@ -45,7 +48,7 @@ export async function withPresentation<T>(
     }, options);
     if (options.textSpacing)
       spacing = await page.addStyleTag({ content: options.textSpacing });
-    await bandOfViewportSettles(page);
+    await viewportLayoutSettles(page);
     result = await observe();
   } catch (error) {
     failed = true;
@@ -77,8 +80,7 @@ export async function withPresentation<T>(
           else root.setAttribute("data-visual-snapshot", before.visualSnapshot);
         }, before),
       );
-      if (viewport) await restore(() => page.setViewportSize(viewport));
-      await restore(() => bandOfViewportSettles(page));
+      if (viewport) await restore(() => viewportSettlesAt(page, viewport));
     }
     if (errors.length) {
       try {

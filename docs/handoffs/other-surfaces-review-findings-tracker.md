@@ -367,7 +367,11 @@ one commit, now `0794a4596` on `ffabd0e77`. On the last part of that request G-7
 holds its outcome. That work found F-131: a failed `restore_bundle` never
 wrote its terminal record. On "Fix F-131 first" it does (§11.15). On "Yes,
 commit both" the two are one commit on `0794a4596`, to which `main` is
-fast-forwarded on "Yes, rebase and land"; it is not pushed.
+fast-forwarded on "Yes, rebase and land"; it is not pushed. On "Start G-78"
+the last gap of WS-36 is built (§11.16): a size change in a browser test ends
+when the page has laid out for it, and the boundary lint refuses any other
+way to change the size. On "Yes, commit and land" it is one commit on
+`96be2f1c3`, to which `main` is fast-forwarded; it is not pushed.
 
 ## 1. How the walk was done
 
@@ -18485,7 +18489,7 @@ only.**
 - **Built 2026-12-31** (§11.13).
 
 **G-78. A size change ends when the page has laid out for it (F-75). Traced
-(§11.12): confirmed. Tests only.**
+(§11.12): confirmed. Tests only. Built (§11.16).**
 
 - Remediation: every spec sets the window's size through one helper, and the
   boundary lint refuses `setViewportSize` anywhere else. The helper returns
@@ -19462,13 +19466,13 @@ to the maintainer. These are added.
 - **Planning completeness.** Complete for the 43 findings, with the eight
   traces made.
 - **Per-slice readiness.** WS-34 is done. Of WS-36, G-73, G-74, G-76 and
-  G-77 are built (§11.13), and so is G-75 (§11.14). G-78 is left. No gap
+  G-77 are built (§11.13), and so are G-75 (§11.14) and G-78 (§11.16). No gap
   waits for a decision. Every later workstream follows the order of §11.5,
   and a gap that names a unit waits for its adoption.
 - **Implementation authorization.** On 2026-12-31 the maintainer started
   WS-34 and then WS-36 with its four repairs that change tests only, G-73,
-  G-74, G-76 and G-77, and then G-75. This section authorizes no other change to code,
-  specifications, tests or goldens, and no commit.
+  G-74, G-76 and G-77, then G-75 and then G-78. This section authorizes no
+  other change to code, specifications, tests or goldens, and no commit.
 
 ### 11.10 Execution record
 
@@ -19486,6 +19490,8 @@ to the maintainer. These are added.
 | 2026-12-31 | "Fix F-131 first". | §11.15. A failed `restore_bundle` reports its own reason and is recorded with its audit summary. 1,011 rows of `make check` that the change reaches pass together with G-75, and so do five rows that only `make ci` holds. Nothing is committed. |
 | 2026-12-31 | "Yes, commit both". | G-75, F-131 and this tracker are one commit on `a9015352c`, on the branch `ws29-part-a`. `main` stands at `0936b0e8f`, three commits past the branch's base, and is not moved. Nothing is pushed. |
 | 2026-12-31 | "Yes, rebase and land". | Both commits are moved from `4c8916738` onto `ffabd0e77`; `a9015352c` is now `0794a4596`. One conflict, in Appendix J, where two threads had each added a record at the same place: both stand, that of the Network Flow graph drawing first. No other line of the two commits changed, and `make generate` changes nothing. On `0936b0e8f` 31 rows pass: twelve of Recovery, all thirteen of the operator, and the six behind the four repaired tests; so do the lints and the source checks. The two commits that `main` gained after that touch the slide kit and another thread's tracker only. `main` is fast-forwarded to the second commit. Nothing is pushed. |
+| 2026-12-31 | "Start G-78". | §11.16. All 551 direct size changes go through one helper, and the lint refuses a new one. The new row fails through the old call and through the old helper, and passes now. The four browser suites that `make ci` holds pass whole, 634 rows, and so do the visual suite with no golden changed, the 57 other rows that the change reaches in `make ci`, and the measurement rows named there. WS-36 has no gap left. Nothing of it is committed. |
+| 2026-12-31 | "Yes, commit and land". | G-78 is one commit, moved from `038b265b2` onto `96be2f1c3`. The four commits between the two touch none of its files, `make generate` changes nothing, and the patch is the same. There the lints and the source checks pass, and so do the 35 rows of `make test-slice AFFECTED=check`, the new row with the two others that prove the helper, and `web.design.accessibility.metadata_editing`, whose test `main` had repaired in between and which changes the size too. The browser suites were not repeated there. `main` is fast-forwarded to the commit. Nothing is pushed. |
 
 ### 11.11 Specification units (WS-35)
 
@@ -19926,3 +19932,75 @@ the changed Go code is compiled into the server, so any edit to it reaches
 them. The change itself touches the operator's restore path and test
 fixtures, and nothing that a page is served from. The recovery smoke of the
 deployment package, which only `make release-check` holds, was not run either.
+
+### 11.16 WS-36, third part: size changes that settle (G-78), 2026-12-31
+
+On the maintainer's "Start G-78". Built and run in the worktree `ws29-part-a`
+on `038b265b2`, and rechecked on `96be2f1c3` (§11.10). It changes tests and
+one lint rule; no product file changes.
+
+**What changed.** `support/runtime/viewportBand.ts` is now
+`viewportLayout.ts`, since it waits for more than a band. Its
+`viewportSettlesAt` sets the size and returns when three things hold: the
+window has that size; the shell states the band of that width and the mode of
+that height, in the root's zoomed pixels; and two frames have been drawn
+since. A page without the shell states nothing and takes the size and the
+frames. `viewportLayoutSettles` is the wait alone, for a change of zoom and
+for a step that may meet either responsive presentation.
+
+The conversion was made with the TypeScript parser. It rewrote 548 awaited
+calls and left none. The other three calls of the 551 were done by hand: the
+helper's own, and two in `support/accessibility/presentation.ts`.
+`settleResizedLayout` is gone with its three uses, and so are the two
+animation frames of the reading-position check and those of the Coordination
+recovery check, which followed a change of size as well. The two frames in
+`expectInspectorFocusInBody` stay: two of its callers move focus and change no
+size.
+
+**The lint.** `make lint CHECK=frontend-boundary` has the rule
+`web-e2e-viewport-size-boundary`. Under `apps/web/e2e` it refuses a read of
+`setViewportSize` anywhere but in `viewportLayout.ts`: called, called on
+another page, taken by name in brackets, or taken apart from the page. A
+member that a test's own double defines is no such read. Seven refusals and
+one allowance have self-tests, and a call planted in a spec failed the real
+lint.
+
+**What the build found.**
+
+- *A held clock stops the page's frames.* `page.clock` replaces the page's
+  `requestAnimationFrame` with its own, and two visual specs hold that clock.
+  A helper that asked the page for two frames would wait there until the test
+  timed out. The frames are therefore Playwright's own: its wait for an
+  element that holds still from one frame to the next, on the root element.
+- *A popup is announced before its page has arrived.* The Reference Pack
+  measurement sets the size of a popup at once. The old call never read the
+  page; the helper does, and in a probe 7 of 25 popups answered with an empty
+  document. The measurement now waits for the popup's address first, and with
+  that 25 of 25 pass. It is the one size change of its kind. No suite holds
+  it: its rows are explicit-only.
+
+**Checks.** The row
+`harness.browser.boundary_support.size_change_settles` keeps each resize from
+the shell for 400 ms and reads the page at once after a change of width, of
+height, and of both. It then reads a part that measures itself one frame
+late, on a page without the shell, and changes the size under a held clock.
+
+| Run | Result |
+| --- | --- |
+| `g78-red-old`, the row through `page.setViewportSize` | Fails at the change of width: the shell still states `base` |
+| `g78-red-2`, the row through the helper as it was | Passes the width, fails at the change of height: the shell still states `base_height` |
+| `g78-green-2`, the row through the new helper | Passes |
+| The helper without the band, the mode or the frames, and with the page's own frames | Each fails, the last by the test's time limit under the held clock |
+| `g78-functional-1`, `g78-stateful-1`, `g78-accessibility-1`, `g78-support-1` | 481, 76, 61 and 16 rows pass, 634 of 634 |
+| `g78-visual-1` | 60 of 60 rows pass; no golden changed |
+| `g78-check-1`, `make test-slice AFFECTED=check` | 32 of 32 rows pass, 21 of them reached by the change |
+| `g78-left-*`: the affected rows of `make ci` that no suite and no other run holds, by owner | 36 of 36 pass |
+| `g78-explicit`, the explicit-only rows of `visual-harness.spec.ts` and the new row | 5 of 5 pass |
+| `g78-measure-rd`, `g78-measure-nf`, `g78-measure-presence`: measurement rows that reach the converted calls, run alone | 6 of 6 pass |
+| `make generate`; `make lint` with `CHECK=types`, `frontend`, `frontend-boundary` and `scripts`; `make source-check` with `CHECK=catalog`, `generated` and `schema`; `make frontend-fallow-static` | Pass |
+
+**Limits.** No run could prove the check of the window's own size: Chromium
+had always applied it when the call returned, so the row passes without that
+check. A change of size that stays inside one band and one mode changes
+nothing the shell states, and only the frames cover it. After the suites the
+helper changed in its comment alone. `make check` was not run as a whole.

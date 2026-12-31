@@ -16,6 +16,7 @@ import { expect, test } from "./fixtures";
 import { createIncident } from "./support/incidents/fixtures";
 import { responseBarrier } from "./support/runtime/cleanup";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -159,7 +160,7 @@ test("Saved-view discovery publishes bounded pages and preserves addressed selec
     `/?incident_id=${incident}&sheet_ref_kind=saved_view&sheet_ref_id=${startup.saved_view_id}`,
   );
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
-  await page.setViewportSize({ width: 768, height: 900 });
+  await viewportSettlesAt(page, { width: 768, height: 900 });
   const trigger = page.getByTestId(
     savedViewSelectorTestId(timelineViewSchemaId),
   );

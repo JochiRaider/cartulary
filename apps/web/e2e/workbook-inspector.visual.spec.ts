@@ -42,6 +42,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createInspectorReadingFixture } from "./support/timeline/inspectorReadingFixture";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import {
@@ -112,7 +113,7 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
   page,
   sessionTracker,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const { incidentId, target, linkedTarget } =
     await createInspectorReadingFixture(page);
   const hostItem = requireItemByRawText(
@@ -242,7 +243,7 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
   );
   {
     const narrowPage = narrowSession.page;
-    await narrowPage.setViewportSize({ width: 1024, height: 720 });
+    await viewportSettlesAt(narrowPage, { width: 1024, height: 720 });
 
     await openTimelineInspector(narrowPage, target.record_id);
     await expect(narrowPage.locator("[data-inspector-layout]")).toHaveAttribute(
@@ -281,7 +282,7 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
     await browserScope.closeContext(narrowSession.page.context());
   }
 
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await expect(page.locator("[data-inspector-layout]")).toHaveAttribute(
     "data-inspector-layout",
     "full_overlay",
@@ -311,7 +312,7 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
     page,
     "workbook-inspector-compact-actions",
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
 
   // The sparse reading/geometry fixture above stays unchanged. Give the
   // History/rollback captures an explicit source-edit event, rather than
@@ -479,7 +480,7 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
 test("Capture the Referenced by region collapsed and expanded, and the Coordination sub-group at 320 CSS pixels.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("VISUALREFERENCEDBY"),
@@ -554,7 +555,7 @@ test("Capture the Referenced by region collapsed and expanded, and the Coordinat
   await disclosure.click();
   await expect(disclosure).toHaveAttribute("aria-expanded", "false");
 
-  await page.setViewportSize({ width: 320, height: 720 });
+  await viewportSettlesAt(page, { width: 320, height: 720 });
   await expect(page.locator("[data-inspector-layout]")).toHaveAttribute(
     "data-inspector-layout",
     "full_overlay",

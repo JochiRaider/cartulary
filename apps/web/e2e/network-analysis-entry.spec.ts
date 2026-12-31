@@ -28,6 +28,7 @@ import {
 } from "./support/extensions/network_flow_activity/workspace";
 import { apiBase } from "./support/runtime/configuration";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import { expectNetworkAnalysisGraphRoom } from "./support/workbook/presentationGeometry";
 import { createViewRow } from "./support/workbook/query";
@@ -594,7 +595,7 @@ test("With no active table the entry opens the import empty state, and a malform
     [1280, 720],
     [768, 640],
   ] as const) {
-    await page.setViewportSize({ width, height });
+    await viewportSettlesAt(page, { width, height });
     await expect(notice).toBeInViewport({ ratio: 1 });
     await expectNetworkAnalysisGraphRoom(page, "exploration", "open");
   }
@@ -604,7 +605,7 @@ test("Return from Network Analysis restores the Indicators surface, the selected
   page,
 }) => {
   if (indicatorField === undefined) throw new Error("No visible field");
-  await page.setViewportSize({ width: 1024, height: 768 });
+  await viewportSettlesAt(page, { width: 1024, height: 768 });
   const incidentId = await openNetworkFlowIncident(page, "NAENTRYRETURN");
   const indicators = [];
   for (let index = 10; index < 50; index += 1)

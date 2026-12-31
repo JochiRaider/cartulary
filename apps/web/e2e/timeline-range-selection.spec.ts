@@ -37,6 +37,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createTimelineRangeRows } from "./support/timeline/fixtures";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
@@ -965,7 +966,7 @@ test("Timeline range feedback retains focus noncolor cues zoom and text spacing"
   const first = required(f.ids[0]),
     third = required(f.ids[2]);
   for (const zoom of [1, 2]) {
-    await page.setViewportSize({ width: 1440 * zoom, height: 900 * zoom });
+    await viewportSettlesAt(page, { width: 1440 * zoom, height: 900 * zoom });
     await page.evaluate((value) => {
       document.documentElement.style.zoom = String(value);
     }, zoom);

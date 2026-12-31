@@ -12,6 +12,7 @@ import {
   openImportPresentation,
 } from "./support/incidents/import";
 import { responseBarrier } from "./support/runtime/cleanup";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 
 test("a11y.incident-import upload recovery progress and cancellation remain keyboard reachable", async ({
   testActorPage: page,
@@ -68,11 +69,14 @@ test("a11y.incident-import upload recovery progress and cancellation remain keyb
     [768, 640],
     [640, 480],
   ]) {
-    await page.setViewportSize({ width: width ?? 1280, height: height ?? 720 });
+    await viewportSettlesAt(page, {
+      width: width ?? 1280,
+      height: height ?? 720,
+    });
     await expectImportControlReachable(page, retry);
   }
   await expectVisibleFocus(retry);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectImportControlReachable(page, retry);
   });
@@ -83,7 +87,7 @@ test("a11y.incident-import upload recovery progress and cancellation remain keyb
         "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
     },
     async () => {
-      await page.setViewportSize({ width: 768, height: 640 });
+      await viewportSettlesAt(page, { width: 768, height: 640 });
       await expectImportControlReachable(page, retry);
       await expectAllInteractiveControlsNamed(page);
       await expectAndRecordContrast(page, [

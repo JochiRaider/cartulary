@@ -5,6 +5,7 @@ import {
 import { expect } from "./fixtures";
 import { navigateVisualApplication } from "./support/runtime/applicationReadiness";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import {
   assertViewportVisualRegression,
   type VisualAnchor,
@@ -25,7 +26,7 @@ import {
 test("Capture Indicator lifecycle UTC authoring at desktop and narrow widths", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const { incidentId, indicator } = await createLifecycleFixture(page);
   const editor = await openLifecycleEditor(
     page,
@@ -56,7 +57,7 @@ test("Capture Indicator lifecycle UTC authoring at desktop and narrow widths", a
   await assertViewportVisualRegression(page, "indicator-lifecycle-authoring", {
     anchor,
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await assertViewportVisualRegression(
     page,
     "indicator-lifecycle-authoring-narrow",
@@ -67,7 +68,7 @@ test("Capture Indicator lifecycle UTC authoring at desktop and narrow widths", a
 test("Capture Indicator observation source selection at desktop and narrow widths", async ({
   page,
 }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const supplied = await createRichTimelineSource(page, "indicator-source", {
     client_txn_id: uniqueTxn("indicator-source"),
     "timeline.raw_activity_text": observationRawText,
@@ -94,7 +95,7 @@ test("Capture Indicator observation source selection at desktop and narrow width
     body: await page.screenshot({ animations: "disabled", caret: "hide" }),
     contentType: "image/png",
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await assertViewportVisualRegression(
     page,
     "indicator-observation-authoring-narrow",

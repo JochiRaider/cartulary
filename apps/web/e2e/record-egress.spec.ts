@@ -17,6 +17,7 @@ import { expect, test } from "./fixtures";
 import { openNetworkFlowIncident } from "./support/extensions/network_flow_activity/workspace";
 import { apiBase, webBase } from "./support/runtime/configuration";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createViewRow } from "./support/workbook/query";
 import { fixtureFields } from "./support/workbook/queryBrowsing";
 import {
@@ -113,7 +114,7 @@ test("Record and Commands send no request outside the application and render no 
   testActor,
 }) => {
   test.setTimeout(300_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const outbound: string[] = [];
   page.on("request", (request) => {
     if (outsideApplication(request.url())) outbound.push(request.url());

@@ -11,6 +11,7 @@ import { expect, test } from "./fixtures";
 import { withPresentation } from "./support/accessibility/presentation";
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 
 test("a11y.workbench Commands remain visible and actionable across narrow width and zoom", async ({
   page,
@@ -35,7 +36,7 @@ test("a11y.workbench Commands remain visible and actionable across narrow width 
     [390, 480, 1],
     [1280, 900, 2],
   ] as const) {
-    await page.setViewportSize({ width, height });
+    await viewportSettlesAt(page, { width, height });
     await withPresentation(page, { zoom: String(zoom) }, async () => {
       await expect(search).toBeFocused();
       await expect
@@ -79,7 +80,7 @@ test("a11y.workbench Commands remain visible and actionable across narrow width 
     });
   }
 
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await search.fill("sort");
   await commands
     .getByRole("button", { name: "View · Sort", exact: true })
@@ -93,7 +94,7 @@ test("a11y.workbench Commands remain visible and actionable across narrow width 
     .locator(gridScrollportSelector())
     .focus();
   for (const width of [768, 1440, 768]) {
-    await page.setViewportSize({ width, height: 768 });
+    await viewportSettlesAt(page, { width, height: 768 });
     if (width === 768) {
       await expect(
         page.getByRole("button", { name: "Query controls", exact: true }),

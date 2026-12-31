@@ -2,6 +2,7 @@ import { expect, test } from "./fixtures";
 import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
 import { expectVisibleFocus } from "./support/accessibility/keyboard";
 import { withPresentation } from "./support/accessibility/presentation";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { expectDecisionControlReachable } from "./support/workbook/decisionSupersession";
 import {
   openNoteFixture,
@@ -58,7 +59,7 @@ test("a11y.linked-note authoring source selection and uncertain recovery remain 
     { width: 768, height: 640 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     for (const control of [title, body, tags, choose, submit]) {
       await expectDecisionControlReachable(page, control);
       await expectVisibleFocus(control);
@@ -68,7 +69,7 @@ test("a11y.linked-note authoring source selection and uncertain recovery remain 
       contentType: "image/png",
     });
   }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectDecisionControlReachable(page, submit);
   });
@@ -85,7 +86,7 @@ test("a11y.linked-note authoring source selection and uncertain recovery remain 
     { width: 1280, height: 720 },
     { width: 390, height: 480 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await expectDecisionControlReachable(page, recover);
     await expectVisibleFocus(recover);
   }

@@ -26,6 +26,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import {
   assertViewportVisualRegression,
@@ -56,7 +57,7 @@ import { openRecoveryItem } from "./support/workbook/recovery";
 test("Capture Task Requests or Decisions, Parties link state, Communications Log, Handoff, Status Review, Lesson, and keyboard focus fixtures.", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
 
   const incidentId = await createIncident(
     page,
@@ -293,7 +294,7 @@ test("Capture Task Requests or Decisions, Parties link state, Communications Log
 test("Capture Decision supersession review and accepted recovery at desktop and narrow widths", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await openDecisionReviewFixture(
     page,
     (url) => navigateVisualApplication(page, url),
@@ -312,13 +313,13 @@ test("Capture Decision supersession review and accepted recovery at desktop and 
   await assertViewportVisualRegression(page, "decision-supersession-review", {
     anchor: reviewAnchor,
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await assertViewportVisualRegression(
     page,
     "decision-supersession-review-narrow",
     { anchor: reviewAnchor },
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await expect(review).toBeVisible();
   await page.getByTestId(decisionSupersessionTestId("confirm")).click();
   await openRecoveryItem(page, /^Decision supersession ·/);
@@ -346,7 +347,7 @@ test("Capture contextual Task and Decision authoring references and retained rec
     });
   };
   for (const target of ["task_request", "decision"] as const) {
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await viewportSettlesAt(page, { width: 1280, height: 720 });
     const { view, source } = await openContextualCreationFixture(
       page,
       target,
@@ -362,7 +363,7 @@ test("Capture contextual Task and Decision authoring references and retained rec
       scrollportSelector: `aside[data-view-schema-id="${evidenceViewSchemaId}"] [data-inspector-scroll-body]`,
     };
     await capture(page, `contextual-${target}-authoring`, { anchor });
-    await page.setViewportSize({ width: 768, height: 640 });
+    await viewportSettlesAt(page, { width: 768, height: 640 });
     await capture(page, `contextual-${target}-authoring-narrow`, { anchor });
     const choose = form.getByRole("button", {
       name:
@@ -420,7 +421,7 @@ test("Capture contextual Task and Decision authoring references and retained rec
       }),
     ).toBeEnabled();
     await capture(page, `contextual-${target}-recovery-narrow`);
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await viewportSettlesAt(page, { width: 1280, height: 720 });
     await capture(page, `contextual-${target}-recovery`);
     const supplied = await createRichTimelineSource(page, `${target}-source`, {
       client_txn_id: uniqueTxn(`${target}-source`),
@@ -436,7 +437,7 @@ test("Capture contextual Task and Decision authoring references and retained rec
       { width: 1280, height: 720 },
       { width: 768, height: 640 },
     ]) {
-      await page.setViewportSize(viewport);
+      await viewportSettlesAt(page, viewport);
       const context = retainedSource.recovery.getByText(
         /^Create in .* Source:/,
       );
@@ -501,7 +502,7 @@ test("Capture contextual coordination target authoring source selection and reta
     "lesson",
   ]);
   for (const variant of ["comm_log", "handoff", "status_review", "lesson"]) {
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await viewportSettlesAt(page, { width: 1280, height: 720 });
     const supplied = await createRichTimelineSource(page, `${variant}-source`, {
       client_txn_id: uniqueTxn(`${variant}-source`),
       "timeline.activity_synopsis_text": "Reviewed coordination source",
@@ -556,7 +557,7 @@ test("Capture contextual coordination target authoring source selection and reta
       expect(fit.right).toBeLessThanOrEqual(1280);
     }
     if (variant === "lesson") {
-      await page.setViewportSize({ width: 768, height: 640 });
+      await viewportSettlesAt(page, { width: 768, height: 640 });
       await f.form
         .getByRole("button", { name: "Choose source", exact: true })
         .click();
@@ -574,9 +575,9 @@ test("Capture contextual coordination target authoring source selection and reta
         .getByRole("button", { name: "Cancel references", exact: true })
         .click();
       const { recovery } = await retainCoordinationUncertainResult(page, f);
-      await page.setViewportSize({ width: 390, height: 480 });
+      await viewportSettlesAt(page, { width: 390, height: 480 });
       await capture("coordination-recovery-narrow");
-      await page.setViewportSize({ width: 1280, height: 720 });
+      await viewportSettlesAt(page, { width: 1280, height: 720 });
       await capture("coordination-recovery");
       await test.info().attach("coordination-recovery-tree", {
         body: await recovery.ariaSnapshot(),

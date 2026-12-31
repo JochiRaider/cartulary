@@ -41,6 +41,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import {
   committedGridCell,
@@ -55,7 +56,7 @@ test("a11y.presence remains named and anchored without save or live-region noise
   page,
   sessionTracker,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YCOLLABORATION"),
@@ -198,17 +199,17 @@ test("a11y.presence remains named and anchored without save or live-region noise
         { width: 1024, height: 720 },
         { width: 768, height: 640 },
       ]) {
-        await page.setViewportSize(viewport);
+        await viewportSettlesAt(page, viewport);
         await checkPresenceGeometry();
       }
       // Keep the effective viewport within the supported desktop band.
-      await page.setViewportSize({ width: 1600, height: 1440 });
+      await viewportSettlesAt(page, { width: 1600, height: 1440 });
       await withPresentation(page, { zoom: "200%" }, async () => {
         // The existing CSS zoom exercise retains CSS viewport height;
         // reach the responsive footer through normal document scrolling.
         await checkPresenceGeometry(true);
       });
-      await page.setViewportSize({ width: 1440, height: 900 });
+      await viewportSettlesAt(page, { width: 1440, height: 900 });
       await withPresentation(
         page,
         {
@@ -240,7 +241,7 @@ test("a11y.presence remains named and anchored without save or live-region noise
       await editor.press("Escape");
     }
   } finally {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
     await setDensity(originalPreferences.density_mode);
   }
   if (remotePage) await browserScope.closeContext(remotePage.context());
@@ -251,7 +252,7 @@ test("a11y.conflict recovery retains values focus and reachable controls", async
   page,
   sessionTracker,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   const incidentId = await createIncident(
     page,
     uniqueIncidentKey("A11YCOLLABORATION"),
@@ -350,16 +351,16 @@ test("a11y.conflict recovery retains values focus and reachable controls", async
     { width: 1024, height: 720 },
     { width: 768, height: 640 },
   ]) {
-    await page.setViewportSize(viewport);
+    await viewportSettlesAt(page, viewport);
     await expectResolverSurfaceGeometry(page);
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectResolverSurfaceGeometry(page, {
       enforceDocumentBlockExtent: false,
     });
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await withPresentation(
     page,
     {
@@ -378,7 +379,7 @@ test("a11y.conflict recovery retains values focus and reachable controls", async
       await expectResolverSurfaceGeometry(page);
     },
   );
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
   await resolver.evaluate((element) => {
     element.scrollTop = 0;
   });

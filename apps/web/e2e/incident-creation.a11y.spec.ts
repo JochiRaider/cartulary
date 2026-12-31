@@ -13,12 +13,13 @@ import {
   holdCreationFailure,
   openCreationPresentation,
 } from "./support/incidents/creation";
+import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 
 test("a11y.incident-creation keyboard feedback and constrained recovery remain reachable", async ({
   testActorPage: page,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   const form = await openCreationPresentation(page);
   const key = form.getByLabel("Incident key", { exact: true });
   const title = form.getByLabel("Title", { exact: true });
@@ -68,7 +69,10 @@ test("a11y.incident-creation keyboard feedback and constrained recovery remain r
     [768, 640],
     [640, 480],
   ]) {
-    await page.setViewportSize({ width: width ?? 1280, height: height ?? 720 });
+    await viewportSettlesAt(page, {
+      width: width ?? 1280,
+      height: height ?? 720,
+    });
     await expectCreationControlReachable(page, title);
     await expectCreationControlReachable(
       page,
@@ -85,11 +89,11 @@ test("a11y.incident-creation keyboard feedback and constrained recovery remain r
   await expect(form).toHaveAttribute("aria-busy", "false");
   await expectCreationControlReachable(page, retry);
   await expectVisibleFocus(retry);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
   await withPresentation(page, { zoom: "200%" }, async () => {
     await expectCreationControlReachable(page, retry);
   });
-  await page.setViewportSize({ width: 768, height: 640 });
+  await viewportSettlesAt(page, { width: 768, height: 640 });
   await withPresentation(
     page,
     {
