@@ -64,19 +64,15 @@ func previewEntityCollectionTx(ctx context.Context, tx pgx.Tx, partyLinks *links
 			if !ok {
 				return nil, invalidMutationPayload(change.FieldKey, mutationreason.InvalidValue)
 			}
-			names := make([]string, 0, len(items))
+			// An add whose key the record already holds changes nothing, as the
+			// unique index of the source relation decides on the write.
+			duplicate, key := false, fieldnorm.TextSortKey(text)
 			for _, item := range items {
 				name, ok := item["alias_text"].(string)
 				if !ok || item["item_kind"] != "alias" {
 					return nil, fmt.Errorf("invalid retained entity alias collection")
 				}
-				names = append(names, name)
-			}
-			// Match the source relation's citext uniqueness, including its database
-			// collation. Go's Unicode case folding is not an equivalent policy.
-			var duplicate bool
-			if err := tx.QueryRow(ctx, `SELECT $1::citext = ANY($2::text[]::citext[])`, text, names).Scan(&duplicate); err != nil {
-				return nil, err
+				duplicate = duplicate || fieldnorm.TextSortKey(name) == key
 			}
 			if duplicate {
 				continue

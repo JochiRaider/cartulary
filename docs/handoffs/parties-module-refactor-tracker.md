@@ -6,7 +6,7 @@
 
 **Remediation authorized (2026-12-04).** The user authorized end-to-end remediation with this tracker as the controlling plan, one workstream per slice, and a tracker update after each workstream. §13 holds the remediation plan, the gap register and the execution record. Where §13 differs from §§7–9, §13 governs. DDL remains unauthorized, and no remediation slice requires it. Specification text is drafted as proposed units in §13.4 and is not applied to the adopted Core.
 
-**Remediation complete (2026-12-05).** RW-00 through RW-09 are done and validated (§13.5), and the changes are committed on `main` (RB-005). Two decisions remain open: adopting or declining the proposed specification units SP-1 and SP-2 (§13.4, T-011), and authorizing the Auth and platform follow-ups F-01–F-03 (T-012). No DDL, stored-data migration or wire change was made.
+**Remediation complete (2026-12-05).** RW-00 through RW-09 are done and validated (§13.5), and the changes are committed on `main` (RB-005). Two decisions remain open: adopting or declining the proposed specification units SP-1 and SP-2 (§13.4, T-011), and authorizing the Auth and platform follow-ups F-01–F-03 (T-012). (2026-12-30: SP-1 is adopted and F-01 is built, §13.4; SP-2 stays open.) No DDL, stored-data migration or wire change was made.
 
 **Iteration 2 planned (2026-12-05).** §14 plans the next iteration: removing dead and legacy code and hardening the module for production. It is a plan only, and no code, test, catalog or specification text changed. Execution needs the user's authorization. LW-08 also needs DDL authorization (RB-006), and iteration 1 should be committed before LW-00 (RB-005).
 
@@ -220,8 +220,8 @@ The evidence includes the [Party verification rows](../../tools/test_families/mo
 | T-008 | File tracker and append the creation record | WF-08 | DONE | T-006 | §10 filing session | Tracker exists, all target paths are present and any concurrent changes are accounted for |
 | T-009 | Execute a refactor slice | WF-06 | DONE | Remediation authorization (2026-12-04) | §13.3, §13.5 RW-01–RW-07 | Each slice reached its §13.3 exit criterion |
 | T-010 | Remediate the gap register end to end | RW-00–RW-09 | DONE | T-009 | §13 | Every §13.2 gap is closed in code, drafted as a proposed unit, or recorded as a follow-up with an owner |
-| T-011 | Adopt or decline SP-1 and SP-2 | Specification | TODO | User decision per unit | §13.4 | Each unit adopted under the proposed-unit procedure, or declined |
-| T-012 | Auth and platform follow-ups F-01–F-03 | Other owners | IN PROGRESS | Separate authorization; F-01 also needs SP-1 | §13.2 G-08. F-02 is committed to `main` as `ff55ea47f`, which also moved reason-note and multiline checks in other modules onto shared `fieldnorm` normalizers. | Each owner applies or explicitly declines the change |
+| T-011 | Adopt or decline SP-1 and SP-2 | Specification | IN PROGRESS | SP-1 adopted 2026-12-30 with one exception (§13.4); SP-2 waits on a user decision | §13.4; [Core 01](../spec/01_architecture_storage_and_view_contracts.md) REQ-01-497; Appendix J | Each unit adopted under the proposed-unit procedure, or declined |
+| T-012 | Auth and platform follow-ups F-01–F-03 | Other owners | IN PROGRESS | F-01 is built (2026-12-30, with SP-1); F-03 needs separate authorization | §13.2 G-08. F-02 is committed to `main` as `ff55ea47f`, which also moved reason-note and multiline checks in other modules onto shared `fieldnorm` normalizers. F-01: accounts compare by the ASCII case fold in Go and in the database ([cross-owner tracker](cross-owner-residual-gaps-tracker.md) §20). | Each owner applies or explicitly declines the change |
 | T-013 | Plan iteration 2: legacy removal and production readiness | Planning | DONE | T-010 | §14 | Findings, workstreams, phases and gates recorded |
 | T-014 | Execute LW-00–LW-07 | LW-00–LW-07 | DONE | RB-005, user authorization | §14.6 | Each workstream meets its §14.4 exit criterion |
 | T-015 | Enforce Party invariants in the database | LW-08 | BLOCKED | RB-006 | §14.2 L-08 | Constraints validated, or the proposal declined |
@@ -485,9 +485,9 @@ Phase exit criteria:
 
 Each unit below can be adopted on its own and changes adopted text only when the user names it. The implementation from RW-02 and RW-04 already satisfies the adopted wording, so leaving a unit unadopted blocks no code.
 
-**REQ-01-497 — proposed comparison-form amendment (SP-1)**
+**REQ-01-497 — comparison-form amendment (SP-1)**
 
-Proposed and not adopted.
+Adopted on 2026-12-30, with one change to the sentence after the bullet list. The maintainer's constraint "Retain REQ-02-270 identifier semantics" excepts exact-match reuse of an Identity's `email`, which Core 02 REQ-02-270 gives to a normalizer of its own. The adopted sentence begins "This comparison form is the identity equality of every `email_address_v1` binding, except that exact-match reuse of an Identity's `email` uses the Core 02 REQ-02-270 normalizer." The record is in Appendix J, and the build is in the [cross-owner tracker](cross-owner-residual-gaps-tracker.md) §20. The words below are the draft.
 
 On adoption, replace the REQ-01-497 bullet "deterministic comparison and exact-match reuse MUST use the trimmed Unicode-NFC form with case-insensitive comparison," with:
 

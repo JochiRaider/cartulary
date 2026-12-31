@@ -12,13 +12,15 @@ import (
 
 // IdentityProvider restores retained Identity source rows. A retained value
 // is restored whole or refused.
-type IdentityProvider struct{ admit SourceAdmission }
+type IdentityProvider struct {
+	admit rollbackcontract.SnapshotAdmission
+}
 
 var _ rollbackcontract.RowSourceProvider = IdentityProvider{}
 var _ rollbackcontract.IdentifierClaimRestoreProvider = IdentityProvider{}
 var _ rollbackcontract.ReferenceClosureProvider = IdentityProvider{}
 
-func NewIdentityProvider(admit SourceAdmission) IdentityProvider {
+func NewIdentityProvider(admit rollbackcontract.SnapshotAdmission) IdentityProvider {
 	return IdentityProvider{admit: admit}
 }
 
@@ -37,14 +39,14 @@ func (p IdentityProvider) ClosedToLiveReferencesTx(ctx context.Context, tx pgx.T
 }
 
 func (p IdentityProvider) ValidateRollbackValue(value map[string]any) error {
-	_, err := p.admit.retainedSource(value)
+	_, err := p.admit.RetainedSource(value)
 	return err
 }
 
 func (p IdentityProvider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []rollbackcontract.RestoreRequest) error {
 	rows := make([][]any, 0, len(requests))
 	for _, request := range requests {
-		row, err := p.admit.restoreRow(request, "display_name", "upn", "email", "sam_account_name", "aad_object_id", "sid",
+		row, err := restoreRow(p.admit, request, "display_name", "upn", "email", "sam_account_name", "aad_object_id", "sid",
 			"privilege_level", "mfa_state", "reset_status", "identity_state")
 		if err != nil {
 			return err

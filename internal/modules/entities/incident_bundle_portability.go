@@ -188,7 +188,7 @@ SELECT entity_preserved_identifier_id, incident_id, record_id, entity_type,
 func loadPortableAliasesPage(ctx context.Context, exportContext sourceport.ExportContext, after *uuid.UUID) ([]portableAliasRow, error) {
 	rows, err := exportContext.Query.Query(ctx, `
 SELECT entity_alias_id, incident_id, record_id, entity_type, raw_text,
-       normalized_text::text, classification, created_by_user_id, created_at, deleted_at
+       normalized_text, classification, created_by_user_id, created_at, deleted_at
   FROM entity_aliases
  WHERE incident_id = $1
  AND ($2::uuid IS NULL OR entity_alias_id > $2)

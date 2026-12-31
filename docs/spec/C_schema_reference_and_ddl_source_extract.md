@@ -341,7 +341,7 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 CREATE TABLE users (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    email citext NOT NULL UNIQUE,
+    email text NOT NULL,
     display_name text NOT NULL CHECK (char_length(display_name) <= 256),
     password_hash text NOT NULL,
     mfa_required boolean NOT NULL DEFAULT true,
@@ -355,6 +355,8 @@ CREATE TABLE users (
     last_login_at timestamptz,
     user_version bigint NOT NULL DEFAULT 1
 );
+
+CREATE UNIQUE INDEX users_email_unique_idx ON users (lower(email COLLATE "C"));
 
 -- Informative: public `POST /api/v1/users` treats omitted `mfa_required`
 -- as `true`, omitted `is_deployment_admin` as `false`, and always
@@ -371,11 +373,12 @@ CREATE TABLE users (
 -- identifier. `POST /api/v1/auth/login` retains the wire member name
 -- `username` for v1 compatibility only and does not imply a second
 -- persisted local username namespace.
--- Non-normative example: `email citext UNIQUE` is one conformant
--- realization of the local-user email comparison and uniqueness contract.
--- An equivalent generated comparison column or functional unique index
--- over the same `email_address_v1` comparison substrate is also
--- conformant; `citext` itself is not required.
+-- Non-normative example: the unique index over `lower(email COLLATE "C")`
+-- is one conformant realization of the local-user email comparison and
+-- uniqueness contract, which folds the letters `A` to `Z` only. An
+-- equivalent generated comparison column over the same `email_address_v1`
+-- comparison form is also conformant. `citext` is not: it folds letters
+-- outside ASCII, by the locale of the database.
 
 CREATE TABLE account_preferences (
     user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -912,7 +915,7 @@ CREATE TABLE parties (
     ),
     organization_name text CHECK (organization_name IS NULL OR char_length(organization_name) <= 256),
     role_title text CHECK (role_title IS NULL OR char_length(role_title) <= 256),
-    primary_email citext CHECK (primary_email IS NULL OR char_length(primary_email::text) <= 320),
+    primary_email text CHECK (primary_email IS NULL OR char_length(primary_email) <= 320),
     timezone_name text CHECK (timezone_name IS NULL OR char_length(timezone_name) <= 128),
     external_ref text CHECK (external_ref IS NULL OR char_length(external_ref) <= 1024),
     notes text CHECK (notes IS NULL OR char_length(notes) <= 16384),
@@ -961,13 +964,16 @@ CREATE TABLE entity_aliases (
     incident_id uuid NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
     record_id uuid NOT NULL REFERENCES records(id) ON DELETE CASCADE,
     alias_type text NOT NULL,
-    alias_text citext NOT NULL CHECK (char_length(alias_text::text) <= 256),
-    created_at timestamptz NOT NULL DEFAULT now(),
-    UNIQUE (record_id, alias_text)
+    alias_text text NOT NULL CHECK (char_length(alias_text) <= 256),
+    created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- `alias_text_v1` and `tag_label_v1` compare under full case folding.
+CREATE UNIQUE INDEX entity_aliases_record_unique_idx
+    ON entity_aliases (record_id, casefold(alias_text COLLATE pg_unicode_fast));
+
 CREATE INDEX idx_entity_aliases_incident_alias_trgm
-    ON entity_aliases USING gin (lower(alias_text::text) gin_trgm_ops);
+    ON entity_aliases USING gin (casefold(alias_text COLLATE pg_unicode_fast) gin_trgm_ops);
 ```
 
 One conformant realization can keep ordinary `suggestion_only` aliases and host or identity `exact_match_reuse` carry-forward values in one child store by adding a server-owned internal classification field or equivalent companion rows that are not surfaced through the ordinary alias editor. Another conformant realization can keep `entity_aliases` for `suggestion_only` values only and place active reusable identifiers in a separate child table keyed by same-incident `record_id`, identifier class, normalized value, and active-state boundary. In either realization, the normative core still requires incident-scoped uniqueness checks for active host and identity `exact_match_reuse` values and fail-closed third-record collision detection during merge.
@@ -1243,11 +1249,13 @@ CREATE INDEX idx_links_dst
 CREATE TABLE tags (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     incident_id uuid NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
-    name citext NOT NULL CHECK (char_length(name::text) <= 64),
+    name text NOT NULL CHECK (char_length(name) <= 64),
     created_by_user_id uuid NOT NULL REFERENCES users(id),
-    created_at timestamptz NOT NULL DEFAULT now(),
-    UNIQUE (incident_id, name)
+    created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE UNIQUE INDEX tags_incident_name_unique_idx
+    ON tags (incident_id, casefold(name COLLATE pg_unicode_fast));
 
 CREATE TABLE record_tags (
     incident_id uuid NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
@@ -1914,6 +1922,6 @@ For entity merges specifically, active mention resolutions and active links in t
 
 - **JSONB** for low-frequency enrichment and view config.
 - **GIN + `pg_trgm`** for alias and mention matching.
-- **`citext`** for case-insensitive identifiers.
+- **Unique indexes over a comparison key**, `lower(value COLLATE "C")` or `casefold(value COLLATE pg_unicode_fast)`, for values that a contract of Core 01 §18 compares without regard to letter case.
 - **`tsvector`** for search over timeline and artifact content.
 - **TOASTed JSONB snapshots** in `record_revisions` for fast row restore and audit diffs.

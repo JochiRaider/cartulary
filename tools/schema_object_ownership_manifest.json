@@ -15252,8 +15252,8 @@
       "qualified_name": "public.record_tags.record_tags_label_key_v1_ck",
       "management_class": "cartulary_authored",
       "source_owner": "links",
-      "migration_version": 58,
-      "migration_file": "00058_links_tag_label_key.sql",
+      "migration_version": 64,
+      "migration_file": "00064_comparison_keys.sql",
       "dependency_object_ids": [
         "table.public.record-tags"
       ],
@@ -22653,25 +22653,6 @@
       "approval": null
     },
     {
-      "object_id": "constraint.public.users.users-email-key",
-      "object_kind": "constraint",
-      "qualified_name": "public.users.users_email_key",
-      "management_class": "cartulary_authored",
-      "source_owner": "auth",
-      "migration_version": 2,
-      "migration_file": "00002_auth.sql",
-      "dependency_object_ids": [
-        "table.public.users"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "enterprise_authentication",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "constraint.public.users.users-pkey",
       "object_kind": "constraint",
       "qualified_name": "public.users.users_pkey",
@@ -25076,8 +25057,8 @@
       "qualified_name": "public.entity_aliases_lookup_idx",
       "management_class": "cartulary_authored",
       "source_owner": "entities",
-      "migration_version": 11,
-      "migration_file": "00011_entities.sql",
+      "migration_version": 64,
+      "migration_file": "00064_comparison_keys.sql",
       "dependency_object_ids": [
         "table.public.entity-aliases"
       ],
@@ -25115,8 +25096,8 @@
       "qualified_name": "public.entity_aliases_record_unique_idx",
       "management_class": "cartulary_authored",
       "source_owner": "entities",
-      "migration_version": 11,
-      "migration_file": "00011_entities.sql",
+      "migration_version": 64,
+      "migration_file": "00064_comparison_keys.sql",
       "dependency_object_ids": [
         "table.public.entity-aliases"
       ],
@@ -34354,20 +34335,19 @@
       "approval": null
     },
     {
-      "object_id": "index.public.users-email-key",
+      "object_id": "index.public.users-email-unique-idx",
       "object_kind": "index",
-      "qualified_name": "public.users_email_key",
+      "qualified_name": "public.users_email_unique_idx",
       "management_class": "cartulary_authored",
       "source_owner": "auth",
-      "migration_version": 2,
-      "migration_file": "00002_auth.sql",
+      "migration_version": 64,
+      "migration_file": "00064_comparison_keys.sql",
       "dependency_object_ids": [
-        "constraint.public.users.users-email-key",
         "table.public.users"
       ],
       "runtime_access_class": "not_applicable",
       "recovery_access_class": "not_applicable",
-      "extension_profile_id": "enterprise_authentication",
+      "extension_profile_id": null,
       "recovery_classification": "not_applicable",
       "sqlc_input": false,
       "foreign_key_index_status": "not_applicable",
@@ -34420,6 +34400,23 @@
       "source_owner": "artifacts",
       "migration_version": 16,
       "migration_file": "00016_artifacts.sql",
+      "dependency_object_ids": [],
+      "runtime_access_class": "routine_application",
+      "recovery_access_class": "routine_recovery",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "routine.public.cartulary-text-fold-key-v1",
+      "object_kind": "routine",
+      "qualified_name": "public.cartulary_text_fold_key_v1",
+      "management_class": "cartulary_authored",
+      "source_owner": "database_migrations",
+      "migration_version": 64,
+      "migration_file": "00064_comparison_keys.sql",
       "dependency_object_ids": [],
       "runtime_access_class": "routine_application",
       "recovery_access_class": "routine_recovery",
@@ -34865,23 +34862,6 @@
       "dependency_object_ids": [],
       "runtime_access_class": "routine_private",
       "recovery_access_class": "routine_private",
-      "extension_profile_id": null,
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "routine.public.links-tag-label-key-v1",
-      "object_kind": "routine",
-      "qualified_name": "public.links_tag_label_key_v1",
-      "management_class": "cartulary_authored",
-      "source_owner": "links",
-      "migration_version": 58,
-      "migration_file": "00058_links_tag_label_key.sql",
-      "dependency_object_ids": [],
-      "runtime_access_class": "routine_application",
-      "recovery_access_class": "routine_recovery",
       "extension_profile_id": null,
       "recovery_classification": "not_applicable",
       "sqlc_input": false,

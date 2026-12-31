@@ -439,12 +439,12 @@ function toManifestEntry(object) {
   ]);
   const sharedApplicationRoutines = new Set([
     "cartulary_confidence_band",
+    "cartulary_text_fold_key_v1",
     "change_set_mutations_history_ids_are_canonical",
     "enforce_indicator_support_ref_incident",
     "entities_source_codepoints_admitted_v1",
     "entities_trim_unicode_space_v1",
     "indicator_support_refs_are_valid",
-    "links_tag_label_key_v1",
     "network_flow_direction_evidence_inputs_are_valid_v1",
     "network_flow_endpoints_are_valid_v1",
     "network_flow_ip_literal_is_canonical_v1",

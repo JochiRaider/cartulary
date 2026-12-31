@@ -10,6 +10,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
 // These transaction-local indexes hold only source identities, relationships and
@@ -214,7 +215,7 @@ SELECT EXISTS (SELECT 1 FROM public.entities_bundle_validation_nodes WHERE kind=
 				failures.add(entitySameIncident)
 			}
 			if alias.DeletedAt == nil {
-				associations.add("alias", alias.EntityType, alias.RecordID, alias.NormalizedText, "", "")
+				associations.add("alias", alias.EntityType, alias.RecordID, fieldnorm.TextSortKey(alias.NormalizedText), "", "")
 			}
 		}
 		return associations.flush(ctx, tx)

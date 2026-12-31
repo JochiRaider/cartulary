@@ -107,14 +107,14 @@ func ValidatePasswordProvision(value string) (string, error) {
 }
 
 // NormalizeEmailAddress applies email_address_v1 (REQ-01-497) and returns the
-// stored address and the lowercase form that decides whether two addresses name
-// one account.
+// stored address and the key that decides whether two addresses name one
+// account.
 func NormalizeEmailAddress(raw string) (string, string, bool) {
 	normalized, ok := fieldnorm.RequiredText(stringcontracts.EmailAddressV1, raw)
 	if !ok {
 		return "", "", false
 	}
-	return normalized, strings.ToLower(normalized), true
+	return normalized, fieldnorm.EmailAddressKey(normalized), true
 }
 
 func NewSessionTiming(now time.Time) SessionTiming {

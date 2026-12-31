@@ -601,7 +601,7 @@
       "claim_posture": "implementation",
       "status": "active",
       "fixture_capability": "none",
-      "aggregate_placement": "full",
+      "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
     },
@@ -631,7 +631,7 @@
       "claim_posture": "implementation",
       "status": "active",
       "fixture_capability": "none",
-      "aggregate_placement": "full",
+      "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
     },
@@ -659,7 +659,7 @@
       "claim_posture": "implementation",
       "status": "active",
       "fixture_capability": "none",
-      "aggregate_placement": "full",
+      "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
     },
@@ -722,7 +722,7 @@
       "claim_posture": "implementation",
       "status": "active",
       "fixture_capability": "none",
-      "aggregate_placement": "full",
+      "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
     },

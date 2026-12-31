@@ -10,33 +10,13 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
-// SourceAdmission is the snapshot admission of a Host or Identity row. It
-// accepts the complete source row that Revisions retains, with its Records
-// envelope, and nothing less (Core 02 REQ-02-265).
-type SourceAdmission func(record, source map[string]any) error
-
-// retainedSource returns the source of a retained value that admission
-// accepts. Rollback restores that source whole or refuses the value, so it
-// reads no member as absent.
-func (admit SourceAdmission) retainedSource(value map[string]any) (map[string]any, error) {
-	record, hasRecord := objectMap(value, "record")
-	source, hasSource := objectMap(value, "source")
-	if admit == nil || !hasRecord || !hasSource || admit(record, source) != nil {
-		return nil, rollbackcontract.ErrTargetNotReversible
-	}
-	return source, nil
-}
-
 // restoreRow returns the parameters of one restored row: the record, the
 // named text members of its retained source in the given order, its merge
 // target, and the row's new version, clock and actor.
-func (admit SourceAdmission) restoreRow(request rollbackcontract.RestoreRequest, textMembers ...string) ([]any, error) {
-	source, err := admit.retainedSource(request.RetainedValue)
+func restoreRow(admit rollbackcontract.SnapshotAdmission, request rollbackcontract.RestoreRequest, textMembers ...string) ([]any, error) {
+	source, err := admit.RetainedSourceOf(request.RecordID, request.RetainedValue)
 	if err != nil {
 		return nil, err
-	}
-	if source["record_id"] != request.RecordID.String() {
-		return nil, rollbackcontract.ErrTargetNotReversible
 	}
 	row := make([]any, 0, len(textMembers)+5)
 	row = append(row, request.RecordID)
@@ -57,13 +37,17 @@ func (admit SourceAdmission) restoreRow(request rollbackcontract.RestoreRequest,
 
 // HostProvider restores retained Host source rows. A retained value is
 // restored whole or refused.
-type HostProvider struct{ admit SourceAdmission }
+type HostProvider struct {
+	admit rollbackcontract.SnapshotAdmission
+}
 
 var _ rollbackcontract.RowSourceProvider = HostProvider{}
 var _ rollbackcontract.IdentifierClaimRestoreProvider = HostProvider{}
 var _ rollbackcontract.ReferenceClosureProvider = HostProvider{}
 
-func NewHostProvider(admit SourceAdmission) HostProvider { return HostProvider{admit: admit} }
+func NewHostProvider(admit rollbackcontract.SnapshotAdmission) HostProvider {
+	return HostProvider{admit: admit}
+}
 
 func (p HostProvider) PrepareIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.IdentifierClaimRestoreRequest) error {
 	return prepareIdentifierClaimRestoreTx(ctx, tx, "host", p.admit, request)
@@ -81,14 +65,14 @@ func (p HostProvider) ClosedToLiveReferencesTx(ctx context.Context, tx pgx.Tx, r
 }
 
 func (p HostProvider) ValidateRollbackValue(value map[string]any) error {
-	_, err := p.admit.retainedSource(value)
+	_, err := p.admit.RetainedSource(value)
 	return err
 }
 
 func (p HostProvider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []rollbackcontract.RestoreRequest) error {
 	rows := make([][]any, 0, len(requests))
 	for _, request := range requests {
-		row, err := p.admit.restoreRow(request, "display_name", "hostname", "aad_device_id", "fqdn", "host_state",
+		row, err := restoreRow(p.admit, request, "display_name", "hostname", "aad_device_id", "fqdn", "host_state",
 			"location", "os_platform", "business_owner", "criticality", "containment_status")
 		if err != nil {
 			return err
@@ -166,7 +150,7 @@ func mergedOnceRestoredTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	query sqlshape.Fragment,
-	admit SourceAdmission,
+	admit rollbackcontract.SnapshotAdmission,
 	stateKey string,
 	records []rollbackcontract.ReferenceClosureRecord,
 ) ([]uuid.UUID, error) {
@@ -185,7 +169,7 @@ func mergedOnceRestoredTx(
 			continue
 		}
 		if record.RetainedValue != nil {
-			source, err := admit.retainedSource(record.RetainedValue)
+			source, err := admit.RetainedSource(record.RetainedValue)
 			if err != nil {
 				return nil, err
 			}
@@ -196,13 +180,4 @@ func mergedOnceRestoredTx(
 		}
 	}
 	return merged, nil
-}
-
-func objectMap(value map[string]any, key string) (map[string]any, bool) {
-	raw, ok := value[key]
-	if !ok || raw == nil {
-		return nil, false
-	}
-	typed, ok := raw.(map[string]any)
-	return typed, ok
 }

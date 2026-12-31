@@ -36,8 +36,8 @@ INSERT INTO entity_aliases (
     created_at,
     deleted_at
 )
-VALUES ($1, $2, $3, $4, $5::text, $5::citext, 'suggestion_only', $6, $7, NULL)
-ON CONFLICT (record_id, entity_type, normalized_text) WHERE deleted_at IS NULL
+VALUES ($1, $2, $3, $4, $5, $5, 'suggestion_only', $6, $7, NULL)
+ON CONFLICT (record_id, entity_type, public.cartulary_text_fold_key_v1(normalized_text) COLLATE "C") WHERE deleted_at IS NULL
 DO NOTHING
 RETURNING entity_alias_id, created_at
 `, aliasID, incidentID, recordID, entityType, normalized, actorUserID, now.UTC()).Scan(&insertedID, &createdAt)
@@ -80,7 +80,7 @@ func applyEntityAliasActionsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.U
 			}
 			var value aliashistory.Value
 			err = tx.QueryRow(ctx, `
-SELECT entity_alias_id, incident_id, record_id, entity_type, raw_text, normalized_text::text,
+SELECT entity_alias_id, incident_id, record_id, entity_type, raw_text, normalized_text,
        classification, created_by_user_id, created_at, deleted_at
   FROM entity_aliases
  WHERE entity_alias_id = $1
@@ -129,12 +129,12 @@ SELECT entity_alias_id, incident_id, record_id, entity_type, raw_text, normalize
 
 func loadEntityAliasesTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, entityType string) ([]AliasValue, error) {
 	rows, err := tx.Query(ctx, `
-SELECT entity_alias_id, normalized_text::text
+SELECT entity_alias_id, normalized_text
   FROM entity_aliases
  WHERE record_id = $1
    AND entity_type = $2
    AND deleted_at IS NULL
- ORDER BY normalized_text ASC, created_at ASC, entity_alias_id ASC
+ ORDER BY public.cartulary_text_fold_key_v1(normalized_text) COLLATE "C" ASC, created_at ASC, entity_alias_id ASC
 `, recordID, entityType)
 	if err != nil {
 		return nil, fmt.Errorf("load entity aliases: %w", err)

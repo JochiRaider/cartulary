@@ -131,8 +131,8 @@ func (p rollbackPlanner) validateRollbackPlan(plan rollbackPlan) error {
 		}
 		return nil
 	}
-	if plan.RequiresChangeSet {
-		return &RollbackPreconditionError{ReasonCode: "entry_requires_change_set"}
+	if plan.BoundEntryRefusal != nil {
+		return plan.BoundEntryRefusal
 	}
 	if plan.WholeSet {
 		if len(plan.Targets) == 0 {

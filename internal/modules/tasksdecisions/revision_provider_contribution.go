@@ -53,11 +53,11 @@ func NewRevisionContribution(linkFacts LinkFactsCapability, fieldReferences Fiel
 		case "task_request":
 			record.DeleteRestoreSource = deleterestore.NewTaskRequestSource(referenceTargets)
 			record.ValidateSnapshotSource = deleterestore.ValidateTaskRequestSnapshotSource
-			record.RowRollbackProvider = taskdecisionrollback.NewTaskRequestProvider(fieldReferences, referenceTargets)
+			record.RowRollbackProvider = taskdecisionrollback.NewTaskRequestProvider(deleterestore.ValidateTaskRequestSnapshotSource, fieldReferences, referenceTargets)
 		case "decision":
 			record.DeleteRestoreSource = deleterestore.NewDecisionSource(linkFacts, supersession)
 			record.ValidateSnapshotSource = deleterestore.ValidateDecisionSnapshotSource
-			record.RowRollbackProvider = taskdecisionrollback.NewDecisionProvider(linkFacts)
+			record.RowRollbackProvider = taskdecisionrollback.NewDecisionProvider(deleterestore.ValidateDecisionSnapshotSource, linkFacts)
 		default:
 			return revisions.ProviderContribution{}, fmt.Errorf("tasks/decisions: no rollback provider for record type %q", surface.RecordType)
 		}

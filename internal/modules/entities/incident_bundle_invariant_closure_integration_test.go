@@ -241,6 +241,11 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 		{"repeated stable identity", identityFirst, func(bundle portabilitysupport.MapBundle) {
 			bundle[hostsBundlePath] = entityMarshalPortableRows(t, hostFixture(), hostFixture())
 		}},
+		{"stable identities out of order", identityFirst, func(bundle portabilitysupport.MapBundle) {
+			later, earlier := aliasFixture(), aliasFixture()
+			later["entity_alias_id"], earlier["entity_alias_id"] = "00000000-0000-4000-8000-000000000602", "00000000-0000-4000-8000-000000000601"
+			bundle[entityAliasesBundlePath] = entityMarshalPortableRows(t, later, earlier)
+		}},
 		{"stable identity defect beside an undeclared member", identityFirst, mention(func(row map[string]any) {
 			row["entity_mention_id"], row["undeclared"] = "not-a-uuid", true
 		})},
@@ -346,6 +351,11 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 		second := entityPortableAliasMap(uuid.MustParse("00000000-0000-4000-8000-000000000202"), incidentID, hostRecordID, actorID, timestamp)
 		bundle[entityAliasesBundlePath] = entityMarshalPortableRows(t, first, second)
 		requireEntityPortableApplyFailure(t, ctx, db, bundle, importContext, entityUnique)
+		// Two spellings with one full case fold are one alias.
+		first["raw_text"], first["normalized_text"] = "Straße", "Straße"
+		second["raw_text"], second["normalized_text"] = "STRASSE", "STRASSE"
+		bundle[entityAliasesBundlePath] = entityMarshalPortableRows(t, first, second)
+		requireEntityPortableApplyFailure(t, ctx, db, bundle, importContext, entityUnique)
 	})
 	t.Run("envelope type scope", func(t *testing.T) {
 		bundle := entityPortableTestBundle(t, entityPortableHostMap(mismatchedRecordID, incidentID, actorID, timestamp))
@@ -382,6 +392,55 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 		}
 		err = linkEntitySeeds(ctx, tx, "host", []uuid.UUID{hostRecordID}, []uuid.UUID{uuid.New()})
 		requireEntityPortableFailure(t, err, "entities.resolution_merge_coherent")
+	})
+
+	// Core 01 REQ-01-666: a statement that writes another number of source rows
+	// than it was given fails the identity invariant, and the import leaves no
+	// row of any path. No admitted bundle causes it, so a trigger that drops
+	// the rows of one table stands in for the fault.
+	for _, table := range []string{"hosts", "identities", "entity_mentions", "entity_preserved_identifiers", "entity_aliases"} {
+		t.Run("rows of "+table+" that the copy did not write", func(t *testing.T) {
+			input := importContext
+			input.OperationID = "entities-portable-count-" + table
+			input.Preparation = portabilitysupport.NewPreparationStore()
+			bundle := cloneEntityPortableBundle(base)
+			bundle[identitiesBundlePath] = entityMarshalPortableRows(t, entityPortableIdentityMap(mismatchedRecordID, incidentID, actorID, timestamp))
+			bundle[entityMentionsBundlePath] = entityMarshalPortableRows(t, mentionFixture())
+			bundle[preservedIDsBundlePath] = entityMarshalPortableRows(t, preservedFixture())
+			bundle[entityAliasesBundlePath] = entityMarshalPortableRows(t, aliasFixture())
+			prepared, err := prepareEntityImport(ctx, bundle, input)
+			if err != nil {
+				t.Fatalf("prepare entity source: %v", err)
+			}
+			tx, err := db.BeginTx(ctx, pgx.TxOptions{})
+			if err != nil {
+				t.Fatalf("begin entity source transaction: %v", err)
+			}
+			defer rollbackEntityPortableProbe(t, tx)
+			for _, statement := range []string{
+				`CREATE FUNCTION public.entities_test_drop_row() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'`,
+				`CREATE TRIGGER entities_test_drop_row BEFORE INSERT ON ` + pgx.Identifier{"public", table}.Sanitize() + ` FOR EACH ROW EXECUTE FUNCTION public.entities_test_drop_row()`,
+			} {
+				if _, err := tx.Exec(ctx, statement); err != nil {
+					t.Fatalf("plant the dropped rows: %v", err)
+				}
+			}
+			requireEntityPortableFailure(t, applyPreparedEntityImportTx(ctx, tx, prepared, input), "entities.source_identity_admitted")
+			if err := tx.Rollback(ctx); err != nil {
+				t.Fatalf("roll back the failed import: %v", err)
+			}
+			assertNoEntityPortableRows(t, ctx, db, incidentID)
+		})
+	}
+	t.Run("a seed link that names no written row", func(t *testing.T) {
+		tx, err := db.BeginTx(ctx, pgx.TxOptions{})
+		if err != nil {
+			t.Fatalf("begin entity source transaction: %v", err)
+		}
+		defer rollbackEntityPortableProbe(t, tx)
+		for _, kind := range []string{"host", "identity"} {
+			requireEntityPortableFailure(t, linkEntitySeeds(ctx, tx, kind, []uuid.UUID{uuid.New()}, []uuid.UUID{uuid.New()}), "entities.source_identity_admitted")
+		}
 	})
 
 	// Core 01 REQ-01-666: multiple defects select the lowest precedence number.
@@ -562,6 +621,7 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 			"serialization failure": &pgconn.PgError{Code: "40001"},
 			"deadlock":              &pgconn.PgError{Code: "40P01"},
 			"lost connection":       errors.New("connection reset by peer"),
+			"staged stream":         incidentportability.ErrPreparedStream,
 		} {
 			if err := classifyEntityApplyError(fmt.Errorf("copy hosts: %w", cause), entityEnvelopeTypeScope); !errors.Is(err, cause) {
 				t.Errorf("%s: %v lost its cause", name, err)

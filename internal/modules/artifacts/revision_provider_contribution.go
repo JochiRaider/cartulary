@@ -25,7 +25,7 @@ func NewRevisionContribution() (revisions.ProviderContribution, error) {
 			ValidateSnapshotSource: deleterestore.ValidateSnapshotSource,
 			HistoryProjector:       artifactHistoryProjector(catalog),
 			DeleteRestoreSource:    deleterestore.NewSource(catalog),
-			RowRollbackProvider:    rollback.NewProvider(),
+			RowRollbackProvider:    rollback.NewProvider(deleterestore.ValidateSnapshotSource),
 			RecordViewRoutes:       routes,
 		}},
 	}, nil

@@ -435,6 +435,9 @@ func TestMembershipCreateRequiresOneSelectorClosedRolesAndNoInvitationFieldsHTTP
 	unknownInvitationBody := httptestx.RequireErrorEnvelope(t, unknownInvitation, http.StatusBadRequest, "invalid_mutation_payload")
 	requireErrorDetails(t, unknownInvitationBody, "invitation_email", "unknown_field")
 
+	// An address that differs from a stored one in the case of a letter outside
+	// ASCII names no account.
+	flowtest.SeedActor(t, harness.DB, flowtest.ActorAttributes{Email: "Ärzte@example.test", DisplayName: "Another Address"})
 	contracttest.RequireErrorContract(t, "user_not_found", http.StatusNotFound)
 	missingUser := httptestx.DoJSON(
 		t, http.DefaultClient,
@@ -442,14 +445,14 @@ func TestMembershipCreateRequiresOneSelectorClosedRolesAndNoInvitationFieldsHTTP
 		harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID+"/memberships",
 		map[string]any{
 			"client_txn_id": "txn-u-2-06-missing-user",
-			"email":         "missing@example.test",
+			"email":         "ärzte@example.test",
 			"role":          "viewer",
 		},
 		httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF),
 		httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
 	)
 	httptestx.RequireErrorEnvelope(t, missingUser, http.StatusNotFound, "user_not_found")
-	if got := dbassert.CountSQL(t, harness.DB, `SELECT COUNT(*) FROM users WHERE email = $1`, "missing@example.test"); got != 0 {
+	if got := dbassert.CountSQL(t, harness.DB, `SELECT COUNT(*) FROM users WHERE email = $1`, "ärzte@example.test"); got != 0 {
 		t.Fatalf("membership create must not auto-create a missing user, got %d rows", got)
 	}
 
@@ -461,7 +464,7 @@ func TestMembershipCreateRequiresOneSelectorClosedRolesAndNoInvitationFieldsHTTP
 		harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID+"/memberships",
 		map[string]any{
 			"client_txn_id": "txn-u-2-06-inactive-user",
-			"email":         "inactive@example.test",
+			"email":         "Inactive@Example.TEST",
 			"role":          "viewer",
 		},
 		httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF),

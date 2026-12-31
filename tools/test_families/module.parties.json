@@ -413,9 +413,8 @@
       "selector": {
         "package": "./internal/modules/parties/internal/providers/rollback",
         "tests": [
-          "TestPartyProviderRejectsInvalidRequiredValues",
           "TestPartyRestoreRequiresTheSourceRow",
-          "TestPartySourceForRollbackValuePreservesPresence"
+          "TestPartyRollbackSourceIsComplete"
         ]
       },
       "evidence_class": "unit",
@@ -855,7 +854,7 @@
       "selector": {
         "package": "./internal/modules/parties/internal/providers/rollback",
         "tests": [
-          "TestPartyRollbackEveryPresentFieldUsesGeneratedPolicy",
+          "TestPartyRollbackEveryFieldUsesGeneratedPolicy",
           "TestRestoreStatementFollowsRegistry"
         ]
       },

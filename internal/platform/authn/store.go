@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/platform/administrativeaudit"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/listquery"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
@@ -301,13 +302,16 @@ func NewStore(pool dbport.DB) *Store {
 	return &Store{pool: pool}
 }
 
+// GetUserByNormalizedEmail reads the account that a normalized address names:
+// the one whose address has the same comparison key, which the unique index of
+// users holds.
 func (s *Store) GetUserByNormalizedEmail(ctx context.Context, email string) (UserRecord, error) {
 	row := s.pool.QueryRow(ctx, `
-SELECT id, email::text, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
+SELECT id, email, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
        created_at, updated_at, updated_by_user_id, last_login_at, user_version, totp_enrolled_at, totp_secret_envelope
   FROM users
- WHERE email = $1
-`, email)
+ WHERE lower(email COLLATE "C") = $1
+`, fieldnorm.EmailAddressKey(email))
 	user, err := scanUser(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return UserRecord{}, ErrNotFound
@@ -322,10 +326,10 @@ func (s *Store) GetUserByNormalizedEmailForUpdateTx(ctx context.Context, tx pgx.
 		return UserRecord{}, ErrNotFound
 	}
 	row := tx.QueryRow(ctx, `
-SELECT id, email::text, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
+SELECT id, email, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
        created_at, updated_at, updated_by_user_id, last_login_at, user_version, totp_enrolled_at, totp_secret_envelope
-  FROM users WHERE email = $1 FOR UPDATE
-`, email)
+  FROM users WHERE lower(email COLLATE "C") = $1 FOR UPDATE
+`, fieldnorm.EmailAddressKey(email))
 	user, err := scanUser(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return UserRecord{}, ErrNotFound
@@ -350,7 +354,7 @@ func getUserByID(ctx context.Context, query interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, userID uuid.UUID) (UserRecord, error) {
 	row := query.QueryRow(ctx, `
-SELECT id, email::text, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
+SELECT id, email, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
        created_at, updated_at, updated_by_user_id, last_login_at, user_version, totp_enrolled_at, totp_secret_envelope
   FROM users
  WHERE id = $1
@@ -401,7 +405,7 @@ func (s *Store) GetSessionByFingerprint(ctx context.Context, fingerprint []byte)
 	row := s.pool.QueryRow(ctx, `
 SELECT s.id, s.user_id, s.authenticated_at, s.last_qualifying_activity_at, s.idle_expires_at, s.absolute_expires_at,
        s.session_expires_at, s.revoked_at, s.revoke_reason_code, s.created_at, s.updated_at, s.provider_type, s.auth_binding_id,
-       u.id, u.email::text, u.display_name, u.password_hash, u.password_changed_at, u.mfa_required, u.is_active,
+       u.id, u.email, u.display_name, u.password_hash, u.password_changed_at, u.mfa_required, u.is_active,
        u.is_deployment_admin, u.created_at, u.updated_at, u.updated_by_user_id, u.last_login_at, u.user_version,
        u.totp_enrolled_at, u.totp_secret_envelope
   FROM user_sessions s
@@ -751,7 +755,7 @@ RETURNING id, user_id, issued_at, expires_at, consumed_at, superseded_at
 func (s *Store) GetBootstrapTokenByFingerprint(ctx context.Context, fingerprint []byte) (BootstrapTokenRecord, UserRecord, error) {
 	row := s.pool.QueryRow(ctx, `
 SELECT b.id, b.user_id, b.issued_at, b.expires_at, b.consumed_at, b.superseded_at,
-       u.id, u.email::text, u.display_name, u.password_hash, u.password_changed_at, u.mfa_required, u.is_active,
+       u.id, u.email, u.display_name, u.password_hash, u.password_changed_at, u.mfa_required, u.is_active,
        u.is_deployment_admin, u.created_at, u.updated_at, u.updated_by_user_id, u.last_login_at, u.user_version,
        u.totp_enrolled_at, u.totp_secret_envelope
   FROM bootstrap_tokens b
@@ -1205,7 +1209,7 @@ UPDATE users
        updated_by_user_id = $1,
        user_version = user_version + 1
  WHERE id = $1
-RETURNING id, email::text, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
+RETURNING id, email, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
           created_at, updated_at, updated_by_user_id, last_login_at, user_version, totp_enrolled_at, totp_secret_envelope
 `, actor.ID, displayName, now.UTC()).Scan(
 				&updated.ID,
@@ -1539,7 +1543,7 @@ func (s *Store) ListUsers(ctx context.Context, filter UserListFilter) ([]UserRec
 		isDeploymentAdmin = *filter.IsDeploymentAdmin
 	}
 	rows, err := s.pool.Query(ctx, `
-SELECT id, email::text, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
+SELECT id, email, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
        created_at, updated_at, updated_by_user_id, last_login_at, user_version, totp_enrolled_at, totp_secret_envelope
   FROM users
  WHERE ($1::boolean IS NULL OR is_active = $1)
@@ -1610,7 +1614,7 @@ INSERT INTO users (
     email, display_name, password_hash, mfa_required, is_active, is_deployment_admin, updated_by_user_id, updated_at
 )
 VALUES ($1, $2, $3, $4, true, $5, $6, $7)
-RETURNING id, email::text, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
+RETURNING id, email, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
           created_at, updated_at, updated_by_user_id, last_login_at, user_version, totp_enrolled_at, totp_secret_envelope
 `, email, displayName, passwordHash, mfaRequired, isDeploymentAdmin, actor.ID, now.UTC()).Scan(
 			&created.ID,
@@ -1754,7 +1758,7 @@ UPDATE users
        updated_by_user_id = $1,
        user_version = user_version + 1
  WHERE id = $8
-RETURNING id, email::text, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
+RETURNING id, email, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
           created_at, updated_at, updated_by_user_id, last_login_at, user_version, totp_enrolled_at, totp_secret_envelope
 `, actor.ID, nextEmail, nextDisplayName, nextIsActive, nextMFARequired, nextIsDeploymentAdmin, now.UTC(), targetUserID).Scan(
 			&updated.ID,
@@ -1885,7 +1889,7 @@ UPDATE users
        updated_by_user_id = $1,
        user_version = user_version + 1
  WHERE id = $4
-RETURNING id, email::text, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
+RETURNING id, email, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
           created_at, updated_at, updated_by_user_id, last_login_at, user_version, totp_enrolled_at, totp_secret_envelope
 `, actor.ID, newPasswordHash, changedAt, targetUserID).Scan(
 			&updated.ID,
@@ -2054,7 +2058,7 @@ UPDATE users
        updated_by_user_id = $1,
        user_version = user_version + 1
  WHERE id = $3
-RETURNING id, email::text, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
+RETURNING id, email, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
           created_at, updated_at, updated_by_user_id, last_login_at, user_version, totp_enrolled_at, totp_secret_envelope
 `, actor.ID, changedAt, targetUserID).Scan(
 			&updated.ID,
@@ -2281,7 +2285,7 @@ func uuidPointersEqual(left *uuid.UUID, right *uuid.UUID) bool {
 
 func fetchUserForUpdate(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (UserRecord, error) {
 	row := tx.QueryRow(ctx, `
-SELECT id, email::text, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
+SELECT id, email, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
        created_at, updated_at, updated_by_user_id, last_login_at, user_version, totp_enrolled_at, totp_secret_envelope
   FROM users
  WHERE id = $1

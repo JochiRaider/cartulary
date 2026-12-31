@@ -58,7 +58,9 @@ type rollbackPlan struct {
 	Addressed         uuid.UUID
 	RecordType        string
 	WholeSet          bool
-	RequiresChangeSet bool
+	// BoundEntryRefusal is why a single entry does not reverse alone, where
+	// its change set binds it (boundEntryRefusalTx).
+	BoundEntryRefusal *RollbackPreconditionError
 	RestoreRevisionNo int64
 	RestoreSnapshot   map[string]any
 	DeferredErr       error

@@ -96,7 +96,15 @@ func exerciseDecisionInverseFacts(t *testing.T) {
 				return state
 			}
 			records, decisions, relations := snapshot("records"), snapshot("decisions"), snapshot("record_links")
-			err = provider.RestoreRowsTx(ctx, tx, []rollbackcontract.RestoreRequest{{RecordID: selected, ActorUserID: actor.ID, Now: now.Add(time.Minute), NextRowVersion: 2, RetainedValue: map[string]any{"source": map[string]any{"status": tc.status, "summary": "Restored summary"}}}})
+			retained := map[string]any{
+				"record": map[string]any{"record_id": selected.String(), "incident_id": incident.ID.String()},
+				"source": map[string]any{
+					"record_id": selected.String(), "incident_id": incident.ID.String(), "status": tc.status, "summary": "Restored summary",
+					"owner_user_id": actor.ID.String(), "decision_type": "containment", "decided_at": now.Format(time.RFC3339Nano),
+					"rationale": "Current rationale", "created_at": now.Format(time.RFC3339Nano), "updated_at": now.Format(time.RFC3339Nano),
+				},
+			}
+			err = provider.RestoreRowsTx(ctx, tx, []rollbackcontract.RestoreRequest{{RecordID: selected, ActorUserID: actor.ID, Now: now.Add(time.Minute), NextRowVersion: 2, RetainedValue: retained}})
 			if witness.calls != 1 || witness.ctx != ctx || witness.tx != tx || witness.incident != incident.ID || witness.record != selected {
 				t.Fatalf("Decision inverse did not use exact borrowed Links capability: %+v", witness)
 			}

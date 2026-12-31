@@ -380,6 +380,12 @@
       "filename": "00063_leading_key_single_index.sql",
       "sha256": "42dd31fc7051342d846795ebea34e8d9c3329cfd819a74450b6a9c7ef276dad1",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 64,
+      "filename": "00064_comparison_keys.sql",
+      "sha256": "8d2eb2fce89a3e3b78a41a892dd017996d9ebdf20ae078708749244ea11a8d72",
+      "historical_phase_shaped": false
     }
   ]
 }

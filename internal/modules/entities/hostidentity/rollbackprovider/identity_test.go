@@ -16,7 +16,7 @@ func TestIdentitySourceForRollbackValuePreservesNullableIdentifiers(t *testing.T
 	c := identityRowCase()
 	recordID := uuid.New()
 	value := c.retained(recordID, func(source map[string]any) { source["aad_object_id"], source["privilege_level"] = nil, "admin" })
-	source, err := c.admit.retainedSource(value)
+	source, err := c.admit.RetainedSource(value)
 	if err != nil {
 		t.Fatalf("retained source: %v", err)
 	}

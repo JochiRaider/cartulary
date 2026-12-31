@@ -22,6 +22,18 @@ func FoldCase(value string) string {
 	return strings.Map(cherokeeCapital, caseFolder.String(value))
 }
 
+// FoldASCIICase maps the letters A to Z to a to z and leaves every other rune as
+// it is, so its result depends on no Unicode, Go, libc or PostgreSQL version.
+// PostgreSQL derives the same value with lower(... COLLATE "C").
+func FoldASCIICase(value string) string {
+	return strings.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, value)
+}
+
 // cherokeeCapital maps a Cherokee small letter (U+AB70..U+ABBF and
 // U+13F8..U+13FD) to its capital and leaves every other rune as it is.
 func cherokeeCapital(r rune) rune {

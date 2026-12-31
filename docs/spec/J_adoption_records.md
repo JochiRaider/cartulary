@@ -7250,6 +7250,74 @@ changes no row, column, constraint or grant. No code changes with the adoption,
 and generation does not make the check when this record is written; the
 migration and the generator rule follow in the same effort.
 
+The maintainer's 2026-12-30 message that begins "I approve all five decisions,
+subject to the following implementation constraints" answers the five questions
+that the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md), §17.13, left open.
+It states the content of each decision and asks that the normative
+specifications change first. Four of the five change adopted text: SP-1 of the
+[Parties tracker](../handoffs/parties-module-refactor-tracker.md), §13.4, and
+the units CK-1, RV-4, RV-5 and IB-2 of the cross-owner tracker, §20. The
+maintainer gave the constraints and not these sentences; the wording is the
+drafter's. The fifth decision places fifteen unit rows in `make check` and
+changes no specification.
+
+SP-1 replaces one bullet of Core 01 REQ-01-497 and adds one paragraph: two
+email addresses are equal when they differ only in the case of `A` to `Z`. The
+constraint "Adopt SP-1 ASCII-only case folding for `email_address_v1`" adopts
+it, and "Retain REQ-02-270 identifier semantics" corrects it. The draft called
+its form the identity equality of every `email_address_v1` binding, and an
+Identity's `email` is such a binding whose exact match Core 02 REQ-02-270 gives
+to a normalizer of its own. The adopted sentence excepts it.
+
+CK-1 names the full case folding of REQ-01-488 in the comparison bullets of
+REQ-01-494 (tag labels) and REQ-01-495 (aliases), where both said
+"case-insensitive comparison". One new paragraph of REQ-01-488 requires the
+server and the database to derive the same key, keeps the stored letter case,
+and requires a collision audit before a stored key or a unique index changes: a
+collision fails the migration with the contract and a count, and a migration
+settles none by itself. AC-311 names the ASCII letters where it said "letter
+case", and says that a user name that differs in the case of another letter
+names no account. AC-710 is new. "Update AC-311 accordingly" and "Require a
+collision audit before migrating stored keys or indexes, and prohibit automatic
+conflict resolution or identity merging" are the constraints behind them.
+REQ-01-668, the Party bullet of REQ-02-060 and AC-561 say "case-insensitive" of
+the value that REQ-01-497 defines and stay as they are.
+
+RV-4 adds one paragraph to Core 02 REQ-02-265, after the paragraph on Host and
+Identity snapshots, and AC-711. Rollback of a Party, a Task Request, a Decision
+or an Artifact admits the retained snapshot by the validator that admits it at
+capture and restores it whole, or refuses it with `target_not_reversible`. The
+member lists stand elsewhere already: for a Party and an Artifact in the same
+requirement, for a Task Request and a Decision in Core 01 REQ-01-700.
+
+RV-5 replaces one sentence of Core 01 REQ-01-108, extends the meaning of
+`entry_requires_change_set` in the reason table of §3.3.6.2 by one clause and
+adds AC-712. The replaced sentence read "An entry that REQ-01-723 makes not
+reversible answers `target_not_reversible` instead." It covered the entries
+that a rollback, a delete or a restore wrote and not a record creation, so an
+entry of a creation that added an alias sent its caller to a whole-change-set
+request that is refused as well. The new sentences reserve the reason for a
+change set that Core 02 REQ-02-275 calls reversible. No status, envelope or
+offered action changes.
+
+IB-2 extends the first row of the precedence table of Core 01 REQ-01-666 and
+adds one paragraph at its end: identities out of order, and an Apply statement
+that writes another number of source rows than it was given, fail
+`entities.source_identity_admitted`. By reading, the implementation answered so
+for the order and for the two seed-link statements; the bulk copies answered an
+error that names no invariant, and change with this unit. Artifacts and Parties
+state the same for their families. No error code, invariant identifier, precedence number or
+bundle version changes.
+
+One appended schema migration is authorized by the constraint on "migrating
+stored keys or indexes", as the drafter reads it: the comparison keys of
+`users.email`, `entity_aliases.normalized_text` and the tag label key, and
+nothing else. The message names no migration number. No identifier is renamed
+or retired and no heading changes. Appendix C, which is not normative, called
+`email citext UNIQUE` a conformant form for accounts; its examples of the four
+compared values name forms that fit the adopted rules.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -7489,6 +7557,7 @@ records are in §J.1 or in the document the row names.
 | Cross-owner residual gaps SC-1 | 2026-12-29 | Maintainer instruction "Do step 23, then stop: WS-23: string contracts from one registry, once you adopt unit SC-1" and answers "Refuse first (Recommended)" and "Keep it separate (Recommended)" | Core 01 REQ-01-488, one new paragraph (SC-1a, SC-1b): one order of steps for every string contract that normalizes, rejects controls and trims, with rejection before trimming; NFC without stream-safe separators; the whitespace set and the control set of §18 written out. Core 01 REQ-01-487, three new sentences (SC-1c): one typed projection of the registry, from which server and browser normalization is derived; a database constraint may repeat a rule as a final guard. Both trailers gain AC-709. Core 04 AC-709 (new, SC-1d). Appendix F navigation. Comparison without regard to letter case is left to the identity comparison follow-on. No other identifier, contract, state or schema changes; the code follows with the build. The record is the 2026-12-29 paragraphs of §J.1 that name SC-1. | None |
 | Report builder authoring libraries AL-9 | 2026-12-29 | Maintainer instruction "Do step 7, then stop: Authorize prosemirror-tables (Q-17) and adopt AL-9 in the parts you name" and the answers "All three, corrected (Recommended)" and "Tab between cells (Recommended)" | Report Composition 2.14.0: front matter, §1, REQ-RC-037, Table 7-F1 (`content`), the new Tables 7-F1i and 7-F1j, one sentence of REQ-RC-100, the new REQ-RC-100b, four clauses and two new paragraphs of REQ-RC-109, the last sentence of REQ-RC-105, Table 13-A and Table 16-A (`RC-FIX-129`, `RC-FIX-133` to `RC-FIX-135`). Core 04 REQ-04-046d, one new sentence, and AC-680, one clause. Design 0.29.0: front matter and version paragraph; §13.2, three passages of the paragraph on in-place text editing and two new paragraphs. Slide text can hold a table of at most 40 rows and 12 columns whose columns take stored shares of its width, with commands, keys and a pasted form of its own. Every deck document stored before stays valid. No route, error code, schema identifier, criterion identifier, trailer or Appendix F row changes. The record is the "adopt unit AL-9" paragraphs of §J.1. | None |
 | Cross-owner residual gaps DB-2 | 2026-12-30 | Maintainer instruction "Yes, go on with WS-24" and answers "Reworded (Recommended)" and "Authorize 63 (Recommended)" | Core 01 §2.1A (DB-2): one sentence added to the foreign-key paragraph; source generation also rejects a non-unique index of the form DB-1 describes when another non-partial B-tree index of the same table, a constraint's index included, begins with the same plain key columns in the same order, each ascending with nulls last. Ten indexes of seven owners meet the sentence at head; one appended migration, number 63, that drops them is authorized. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no code changes with the adoption; the migration and the generator rule follow with the build. The record is the 2026-12-30 paragraphs of §J.1 that name DB-2. | None |
+| Cross-owner residual gaps CK-1, RV-4, RV-5 and IB-2, with Parties SP-1 | 2026-12-30 | Maintainer message "I approve all five decisions, subject to the following implementation constraints", with the constraints of each decision; the wording of the sentences is the drafter's | Core 01 REQ-01-497 (SP-1): comparison folds only `A` to `Z`; new paragraph, with the exact match of an Identity's `email` left to Core 02 REQ-02-270. Core 01 REQ-01-494 and REQ-01-495, one bullet each, and REQ-01-488, one new paragraph (CK-1): tags and aliases compare under full case folding; the server and the database derive one key; a changed key is audited for collisions first, and a collision fails the migration unchanged. Core 02 REQ-02-265, one new paragraph (RV-4): rollback of a Party, Task Request, Decision or Artifact restores a complete snapshot or refuses it. Core 01 REQ-01-108, one sentence replaced by two, and one row of the §3.3.6.2 reason table (RV-5): `entry_requires_change_set` only where the change set can be reversed. Core 01 REQ-01-666, one table row and one new paragraph (IB-2): identity order and affected-row counts belong to `entities.source_identity_admitted`. Core 04 AC-311 amended; AC-710, AC-711 and AC-712 new. Trailers of REQ-01-488, REQ-01-494, REQ-01-495, REQ-01-497, REQ-01-108 and REQ-02-265. Appendix F navigation. One appended migration for the stored keys and indexes of the comparison rules. The record is the 2026-12-30 paragraphs of §J.1 that name these units. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

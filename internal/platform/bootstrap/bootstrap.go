@@ -374,7 +374,7 @@ func (s txBootstrapStore) CreateBootstrapAdmin(ctx context.Context, request boot
 
 func createBootstrapAdminInTx(ctx context.Context, tx pgx.Tx, request bootstrapCreateRequest) error {
 	var emailExists bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)`, request.Manifest.Email).Scan(&emailExists); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE lower(email COLLATE "C") = $1)`, fieldnorm.EmailAddressKey(request.Manifest.Email)).Scan(&emailExists); err != nil {
 		return bootstrapDiagnostic(bootstrapManifestPathKey, "bootstrap_persist_failed", "check bootstrap email uniqueness", err)
 	}
 	if emailExists {

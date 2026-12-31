@@ -293,13 +293,13 @@ func loadEntityAliasesByRecord(ctx context.Context, querier entityAliasQueryer, 
 	}
 	args := []any{incidentID, entityType, recordIDs}
 	rows, err := querier.Query(ctx, `
-SELECT record_id, entity_alias_id, normalized_text::text
+SELECT record_id, entity_alias_id, normalized_text
   FROM entity_aliases
  WHERE incident_id = $1
    AND entity_type = $2
    AND record_id = ANY($3::uuid[])
    AND deleted_at IS NULL
- ORDER BY record_id ASC, normalized_text ASC, created_at ASC, entity_alias_id ASC
+ ORDER BY record_id ASC, public.cartulary_text_fold_key_v1(normalized_text) COLLATE "C" ASC, created_at ASC, entity_alias_id ASC
 `, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query entity aliases by record: %w", err)

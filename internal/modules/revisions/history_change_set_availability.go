@@ -25,7 +25,7 @@ import (
 // description; the rollback itself still validates every value.
 func (e historyRollbackActionEvaluator) changeSetRollbackExecutableTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, reads *rollbackChangeSetReads) (bool, error) {
 	semantics := e.repository.store.targetSemantics
-	reversible, err := changeSetReversibleTx(ctx, tx, semantics, reads.changeSetID)
+	reversible, err := e.repository.reversibleChangeSetTx(ctx, tx, reads)
 	if err != nil || !reversible {
 		return false, err
 	}

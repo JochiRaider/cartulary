@@ -18,5 +18,5 @@ export const ownersByVersion = new Map([
   [52, "reportcomposition"], [53, "reporting"], [54, "reporting"],
   [55, "reportcomposition"], [56, "reportcomposition"], [57, "projections"], [58, "links"],
   [59, "links"], [60, "workbook"], [61, "assessments"],
-  [62, "records"], [63, "database_migrations"],
+  [62, "records"], [63, "database_migrations"], [64, "database_migrations"],
 ]);

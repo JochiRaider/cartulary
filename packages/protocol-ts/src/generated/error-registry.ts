@@ -2677,7 +2677,7 @@ const value = {
         },
         {
           "code": "entry_requires_change_set",
-          "summary": "The selected logical history item belongs to a multi-target or destructive change that must be reversed as a whole change set."
+          "summary": "The selected logical history item belongs to a multi-target or destructive change that must be reversed as a whole change set, and that change set is reversible."
         },
         {
           "code": "dependent_later_changes",

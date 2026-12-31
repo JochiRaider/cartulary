@@ -217,7 +217,7 @@ SELECT
  WHERE record_id = $1
    AND entity_type = $2
    AND deleted_at IS NULL
- ORDER BY normalized_text ASC, created_at ASC, entity_alias_id ASC
+ ORDER BY public.cartulary_text_fold_key_v1(normalized_text) COLLATE "C" ASC, created_at ASC, entity_alias_id ASC
  FOR UPDATE
 `, recordID, entityType)
 	if err != nil {

@@ -37,6 +37,28 @@ func TestLoginSessionLifecycle_Integration(t *testing.T) {
 	assertConcurrentSessionLimit(t, runtime)
 	assertLocalLoginAuthorityAtAdmission(t, runtime)
 
+	t.Run("an address names one account under its ASCII case fold", func(t *testing.T) {
+		server, db := startServer(t, runtime, "authentication-address-comparison")
+		defer db.Close()
+		const password = "  address secret  "
+		// These two addresses differ only in the case of a letter outside
+		// ASCII, so they are two accounts.
+		capital := seedLocalUser(t, db, "Änne@Example.test", "Capital", password, false)
+		small := seedLocalUser(t, db, "änne@example.test", "Small", password, false)
+		seedLocalUser(t, db, "Öle@example.test", "Alone", password, false)
+		for username, want := range map[string]string{
+			"  ÄNNE@EXAMPLE.TEST ": capital, "A\u0308nne@example.test": capital, "äNNE@Example.Test": small,
+		} {
+			login := flowtest.LoginLocalUser(t, server.HTTP.Client(), server.HTTP.URL, username, password, nil)
+			response := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, server.HTTP.URL+"/api/v1/auth/session", nil, httptestx.WithCookies(login.Session))
+			if got := httptestx.RequireSuccessData(t, response, http.StatusOK)["user_id"]; got != want {
+				t.Fatalf("%q signed in as %v, want %s", username, got, want)
+			}
+		}
+		unknown := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, server.HTTP.URL+"/api/v1/auth/login", map[string]any{"username": "öle@example.test", "password": password})
+		httptestx.RequireErrorEnvelope(t, unknown, http.StatusUnauthorized, "invalid_credentials")
+	})
+
 	t.Run("persists login inspection idle sliding and logout", func(t *testing.T) {
 		server, db := startServer(t, runtime, "authentication-i-1-01-lifecycle")
 		defer db.Close()
@@ -658,7 +680,7 @@ func TestUserAdminLifecycle_Integration(t *testing.T) {
 	duplicateCreate := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, server.HTTP.URL+"/api/v1/users", map[string]any{
 		"client_txn_id":    "txn-user-create-duplicate-email",
 		"auth_kind":        "local",
-		"email":            "  admin-users@example.test  ",
+		"email":            "  Admin-Users@Example.TEST  ",
 		"display_name":     "Duplicate Email",
 		"initial_password": "DuplicatePass123!",
 	}, httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value))

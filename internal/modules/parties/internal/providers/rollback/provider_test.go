@@ -2,93 +2,99 @@ package rollback
 
 import (
 	"errors"
-	"reflect"
+	"maps"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
-func TestPartySourceForRollbackValuePreservesPresence(t *testing.T) {
-	t.Parallel()
-	value := map[string]any{"source": map[string]any{
-		"display_name":  "Incident Lead",
-		"primary_email": nil,
-	}}
-	got, ok := partySourceForRollbackValue(value)
-	if !ok {
-		t.Fatal("partySourceForRollbackValue returned ok=false")
-	}
-	want := map[string]any{"display_name": "Incident Lead", "primary_email": nil}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("party source = %#v, want %#v", got, want)
-	}
-	if _, present := got["notes"]; present {
-		t.Fatal("absent notes unexpectedly became present")
-	}
-	if _, ok := partySourceForRollbackValue(map[string]any{"record_id": "legacy", "display_name": "Legacy"}); ok {
-		t.Fatal("schema-less direct row was accepted")
-	}
+// admitPartySource stands in for the snapshot admission that composition
+// injects. It holds the field values to the stored-value policy, which is the
+// owner's part of that admission.
+func admitPartySource(_, source map[string]any) error {
+	_, err := policy.AdmitStoredSource(source)
+	return err
 }
 
-func TestPartyProviderRejectsInvalidRequiredValues(t *testing.T) {
-	t.Parallel()
-	provider := NewProvider()
-	for _, value := range []map[string]any{
-		{"source": map[string]any{"display_name": nil}},
-		{"source": map[string]any{"party_kind": "invalid"}},
-	} {
-		if err := provider.ValidateRollbackValue(value); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
-			t.Fatalf("ValidateRollbackValue error = %v, want target-not-reversible", err)
-		}
-	}
-}
-
-func TestPartyRollbackEveryPresentFieldUsesGeneratedPolicy(t *testing.T) {
-	t.Parallel()
-	valid := map[string]any{
+// retainedParty returns a retained value of the record that holds every Party
+// field, after edit has changed its source.
+func retainedParty(recordID uuid.UUID, edit func(source map[string]any)) map[string]any {
+	source := map[string]any{
+		"record_id":         recordID.String(),
+		"incident_id":       "00000000-0000-4000-8000-0000000000a1",
 		"display_name":      "Incident Lead",
 		"party_kind":        "person",
 		"organization_name": "Example Org",
 		"role_title":        "Lead",
-		"primary_email":     "lead@example.test",
+		"primary_email":     "Lead@Example.test",
 		"timezone_name":     "Etc/UTC",
 		"external_ref":      "Directory/Lead",
 		"notes":             "first\nsecond",
 	}
-	if len(valid) != len(policy.SourceColumns()) {
-		t.Fatalf("rollback fixture names %d columns, want every one of the %d registry columns", len(valid), len(policy.SourceColumns()))
+	if edit != nil {
+		edit(source)
 	}
-	provider := NewProvider()
-	if err := provider.ValidateRollbackValue(map[string]any{"source": valid}); err != nil {
-		t.Fatalf("valid full Party rollback value: %v", err)
+	return map[string]any{"record": map[string]any{"record_id": recordID.String()}, "source": source}
+}
+
+func requireNotReversible(t *testing.T, what string, err error) {
+	t.Helper()
+	if !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+		t.Errorf("%s: error=%v, want not reversible", what, err)
 	}
-	for field := range valid {
-		t.Run(field+"_wrong_type", func(t *testing.T) {
-			if err := provider.ValidateRollbackValue(map[string]any{
-				"source": map[string]any{field: 42},
-			}); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
-				t.Fatalf("wrong-type %s error = %v", field, err)
+}
+
+func TestPartyRollbackSourceIsComplete(t *testing.T) {
+	t.Parallel()
+	recordID := uuid.New()
+	provider := NewProvider(admitPartySource)
+	if err := provider.ValidateRollbackValue(retainedParty(recordID, nil)); err != nil {
+		t.Fatalf("a complete source is refused: %v", err)
+	}
+	if err := provider.ValidateRollbackValue(retainedParty(recordID, func(source map[string]any) {
+		for _, field := range policy.Fields() {
+			if !field.Required {
+				source[field.SourceColumn] = nil
 			}
-		})
+		}
+	})); err != nil {
+		t.Fatalf("a complete source with every optional field null is refused: %v", err)
+	}
+	for _, column := range policy.SourceColumns() {
+		requireNotReversible(t, "a source without "+column, provider.ValidateRollbackValue(retainedParty(recordID, func(source map[string]any) { delete(source, column) })))
+	}
+	complete := retainedParty(recordID, nil)
+	requireNotReversible(t, "a value without a record", provider.ValidateRollbackValue(map[string]any{"source": complete["source"]}))
+	requireNotReversible(t, "a value without a source", provider.ValidateRollbackValue(map[string]any{"record": complete["record"]}))
+	requireNotReversible(t, "a row outside a retained value", provider.ValidateRollbackValue(maps.Clone(complete["source"].(map[string]any))))
+	requireNotReversible(t, "no value", provider.ValidateRollbackValue(nil))
+	// What admission refuses is not restorable, whatever its reason, and a
+	// provider without admission restores nothing.
+	denied := NewProvider(func(_, _ map[string]any) error { return errors.New("admission refused") })
+	requireNotReversible(t, "a value that admission refuses", denied.ValidateRollbackValue(complete))
+	requireNotReversible(t, "a provider without admission", NewProvider(nil).ValidateRollbackValue(complete))
+}
+
+func TestPartyRollbackEveryFieldUsesGeneratedPolicy(t *testing.T) {
+	t.Parallel()
+	recordID := uuid.New()
+	provider := NewProvider(admitPartySource)
+	refuse := func(column string, value any) {
+		t.Helper()
+		requireNotReversible(t, column, provider.ValidateRollbackValue(retainedParty(recordID, func(source map[string]any) { source[column] = value })))
 	}
 	for _, field := range policy.Fields() {
+		refuse(field.SourceColumn, 42)
 		if field.Required {
-			continue
-		}
-		if err := provider.ValidateRollbackValue(map[string]any{"source": map[string]any{field.SourceColumn: nil}}); err != nil {
-			t.Fatalf("nullable %s rollback value: %v", field.SourceColumn, err)
+			refuse(field.SourceColumn, nil)
 		}
 	}
-	for _, invalid := range []map[string]any{
-		{"display_name": " Incident Lead "},
-		{"party_kind": "invalid"},
-		{"primary_email": "not an email"},
-		{"timezone_name": "Etc/Not_A_Zone"},
-		{"notes": "bad\x00control"},
-	} {
-		if err := provider.ValidateRollbackValue(map[string]any{"source": invalid}); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
-			t.Fatalf("invalid policy value %#v error = %v", invalid, err)
-		}
-	}
+	refuse("display_name", " Incident Lead ")
+	refuse("party_kind", "invalid")
+	refuse("primary_email", "not an email")
+	refuse("timezone_name", "Etc/Not_A_Zone")
+	refuse("notes", "bad\x00control")
 }

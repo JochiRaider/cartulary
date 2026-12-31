@@ -24,10 +24,10 @@ import (
 // statement assigns in order, and the members that carry identifier claims.
 type entityRowCase struct {
 	recordType  string
-	admit       SourceAdmission
+	admit       rollbackcontract.SnapshotAdmission
 	textMembers []string
 	identifiers []string
-	provider    func(SourceAdmission) entityRowProvider
+	provider    func(rollbackcontract.SnapshotAdmission) entityRowProvider
 }
 
 type entityRowProvider interface {
@@ -40,7 +40,7 @@ func hostRowCase() entityRowCase {
 		recordType: "host", admit: deleterestore.ValidateHostSnapshotSource,
 		textMembers: []string{"display_name", "hostname", "aad_device_id", "fqdn", "host_state", "location", "os_platform", "business_owner", "criticality", "containment_status"},
 		identifiers: []string{"aad_device_id", "fqdn", "hostname"},
-		provider:    func(admit SourceAdmission) entityRowProvider { return NewHostProvider(admit) },
+		provider:    func(admit rollbackcontract.SnapshotAdmission) entityRowProvider { return NewHostProvider(admit) },
 	}
 }
 
@@ -49,7 +49,7 @@ func identityRowCase() entityRowCase {
 		recordType: "identity", admit: deleterestore.ValidateIdentitySnapshotSource,
 		textMembers: []string{"display_name", "upn", "email", "sam_account_name", "aad_object_id", "sid", "privilege_level", "mfa_state", "reset_status", "identity_state"},
 		identifiers: []string{"aad_object_id", "sid", "upn", "email", "sam_account_name"},
-		provider:    func(admit SourceAdmission) entityRowProvider { return NewIdentityProvider(admit) },
+		provider:    func(admit rollbackcontract.SnapshotAdmission) entityRowProvider { return NewIdentityProvider(admit) },
 	}
 }
 

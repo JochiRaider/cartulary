@@ -15,10 +15,12 @@ import (
 // alias mutation reverses only as a whole, whichever route wrote it: the
 // owner of the alias target kind declares so (Core 02 REQ-02-265). History
 // offers history_entry on none of the record's items of such a change set,
-// and a request that names its row entry answers entry_requires_change_set
-// and changes nothing. The whole change set is offered, and reverses, unless
-// it holds the record's creation. Each route has its own record, so one
-// route's answer does not hide another's.
+// and a request that names one of its entries changes nothing. The whole
+// change set is offered, and reverses, and the refused entry answers
+// entry_requires_change_set, unless the change set holds the record's
+// creation: then nothing of it reverses, and a request answers
+// target_not_reversible whichever kind it has (Core 01 REQ-01-108). Each
+// route has its own record, so one route's answer does not hide another's.
 func exerciseAliasChangeSetsReverseWhole(t *testing.T, harness *appsupport.ServerHarness, login authcookietest.AuthCookies) {
 	for _, kind := range []string{"host", "identity"} {
 		t.Run(kind, func(t *testing.T) {
@@ -52,7 +54,11 @@ func exerciseAliasChangeSetsReverseWhole(t *testing.T, harness *appsupport.Serve
 				// either.
 				created := c.f.latestChangeSet("entity_alias")
 				c.requireWholeOnly(created, false)
+				before, aliases := c.f.stored(), c.liveAliases()
 				requireRollbackReasonCode(t, c.f.rollback(c.record, map[string]any{"kind": "change_set", "change_set_id": created}), "target_not_reversible")
+				if got := c.f.stored(); got != before || c.liveAliases() != aliases {
+					t.Fatalf("a refused change set changed state:\n got %s\nwant %s", got, before)
+				}
 			})
 			t.Run("a patch that adds an alias", func(t *testing.T) {
 				c := start(t, "add")
@@ -103,9 +109,14 @@ func (c aliasChangeSetCase) liveAliases() int {
 
 // requireWholeOnly requires that no entry of the change set reverses alone on
 // the record, and that history offers the whole change set exactly when
-// wholeOffered says so.
+// wholeOffered says so. The refusal of an entry points at the whole change
+// set only where that one reverses.
 func (c aliasChangeSetCase) requireWholeOnly(changeSetID string, wholeOffered bool) {
 	c.t.Helper()
+	reason := "entry_requires_change_set"
+	if !wholeOffered {
+		reason = "target_not_reversible"
+	}
 	entries := 0
 	for _, item := range c.f.changeSetItems(c.record, changeSetID) {
 		if historyItemOffers(item, "history_entry") {
@@ -120,7 +131,7 @@ func (c aliasChangeSetCase) requireWholeOnly(changeSetID string, wholeOffered bo
 		}
 		entries++
 		before, aliases := c.f.stored(), c.liveAliases()
-		requireRollbackReasonCode(c.t, c.f.rollback(c.record, map[string]any{"kind": "history_entry", "history_entry_ref": ref}), "entry_requires_change_set")
+		requireRollbackReasonCode(c.t, c.f.rollback(c.record, map[string]any{"kind": "history_entry", "history_entry_ref": ref}), reason)
 		if got := c.f.stored(); got != before || c.liveAliases() != aliases {
 			c.t.Fatalf("a refused entry changed state:\n got %s\nwant %s", got, before)
 		}

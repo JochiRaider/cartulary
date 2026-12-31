@@ -117,6 +117,7 @@
       "selector": {
         "package": "./internal/modules/database_migrations",
         "tests": [
+          "TestComparisonKeyAudit_Integration",
           "TestConsolidatedBaselineIntegrity_Integration",
           "TestForeignKeyCoverageUsesInstalledIndexKeys_Integration",
           "TestHistoricalProductionDDLRollbackThroughZeroResidue_Integration",

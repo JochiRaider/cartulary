@@ -1275,7 +1275,7 @@ UPDATE users
        updated_by_user_id = $1,
        user_version = user_version + 1
  WHERE id = $3
-RETURNING id, email::text, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
+RETURNING id, email, display_name, password_hash, password_changed_at, mfa_required, is_active, is_deployment_admin,
           created_at, updated_at, updated_by_user_id, last_login_at, user_version, totp_enrolled_at, totp_secret_envelope
 `, actorID, changedAt, userID).Scan(
 		&updated.ID,

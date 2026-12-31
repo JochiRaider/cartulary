@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 )
 
@@ -13,6 +14,11 @@ import (
 // its sealed preparation descriptor. Integrity comes from the staged seal; the
 // final transaction re-proves no bundle fact (Core 01 REQ-01-641).
 var ErrPreparedStream = errors.New("incident portability prepared stream does not match its preparation")
+
+// ErrPreparedRowCount reports a COPY that wrote another number of rows than
+// the prepared stream it was given. It is an ErrPreparedStream; a source
+// family whose contract gives the count an invariant tells it apart.
+var ErrPreparedRowCount = fmt.Errorf("%w: another number of rows was written", ErrPreparedStream)
 
 // PreparedRowStream is one sealed, operation-owned preparation member holding
 // one owner's write-ready rows, one owner-encoded line per row. It never refers
@@ -179,7 +185,7 @@ func (c *PreparedCopy[T]) Finish(written int64, copyErr error) error {
 			return copyErr
 		}
 		if written != 0 {
-			return ErrPreparedStream
+			return ErrPreparedRowCount
 		}
 		return nil
 	}
@@ -195,7 +201,7 @@ func (c *PreparedCopy[T]) Finish(written int64, copyErr error) error {
 		expected = c.kept
 	}
 	if written != expected {
-		return ErrPreparedStream
+		return ErrPreparedRowCount
 	}
 	return nil
 }

@@ -51,7 +51,7 @@ func (b bundleBuilder) exportActors(ctx context.Context, q incidentportability.Q
 	localRows, err := q.Query(ctx, `
 SELECT u.id::text,
        u.display_name,
-       u.email::text
+       u.email
   FROM users u
  WHERE u.id IN (SELECT unnest($1::text[])::uuid)
  ORDER BY u.id

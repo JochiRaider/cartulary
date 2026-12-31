@@ -2,22 +2,29 @@ package rollback
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"reflect"
 	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/JochiRaider/cartulary/internal/modules/artifacts/internal/providers/deleterestore"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
 func TestSourceForRollbackValueMapsAllArtifactVariantsWithoutCollections(t *testing.T) {
 	t.Parallel()
+	provider := NewProvider(deleterestore.ValidateSnapshotSource)
 	for _, typ := range []string{"note", "comm_log", "handoff", "status_review", "lesson", "finding", "investigative_query", "forensic_keyword"} {
 		value := artifactRollbackFixture(typ)
 		original, err := json.Marshal(value)
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, ok := extractRollbackSource(value)
-		if !ok {
-			t.Fatalf("complete %s source rejected", typ)
+		got, err := provider.retainedSource(value)
+		if err != nil {
+			t.Fatalf("complete %s source rejected: %v", typ, err)
 		}
 		source := value["source"].(map[string]any)
 		want := source
@@ -35,35 +42,69 @@ func TestSourceForRollbackValueMapsAllArtifactVariantsWithoutCollections(t *test
 		if _, present := got["open_risk_refs"]; present {
 			t.Fatal("separately revisioned collection entered row source")
 		}
+		// Every restored field, null included, takes its value from the
+		// source, and a source without one is refused, by admission and by the
+		// provider's own reading.
+		values, err := typedValues(got, artifactRestores[typ].fields)
+		if err != nil || len(values) != len(artifactRestores[typ].fields) {
+			t.Fatalf("%s restores %d values (error=%v), want one for each of %d fields", typ, len(values), err, len(artifactRestores[typ].fields))
+		}
+		for index, field := range artifactRestores[typ].fields {
+			if (values[index] == nil) != (want[field.key] == nil) {
+				t.Errorf("%s restores %s as %#v, want the retained %#v", typ, field.key, values[index], want[field.key])
+			}
+			incomplete := artifactRollbackFixture(typ)
+			row := incomplete["source"].(map[string]any)
+			if child, nested := row[typ].(map[string]any); nested {
+				row = child
+			}
+			delete(row, field.key)
+			if err := provider.ValidateRollbackValue(incomplete); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+				t.Errorf("%s without %s: error=%v, want not reversible", typ, field.key, err)
+			}
+			if _, err := typedValues(row, artifactRestores[typ].fields); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+				t.Errorf("%s without %s is read: error=%v, want not reversible", typ, field.key, err)
+			}
+		}
+	}
+	complete := artifactRollbackFixture("note")
+	if err := NewProvider(nil).ValidateRollbackValue(complete); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+		t.Fatalf("a provider without admission: error=%v, want not reversible", err)
 	}
 	for _, value := range []map[string]any{
 		{"source": map[string]any{"body": "note", "summary": "brief", "next_checks": nil, "active_risks_summary": "risk", "closure_state": "closed", "kind": "hypothesis", "platform": "KQL", "case_sensitive": true}},
 		{"cells": map[string]any{"note.body": map[string]any{"value": "legacy"}}},
 	} {
-		if _, ok := extractRollbackSource(value); ok {
+		if _, err := provider.retainedSource(value); err == nil {
 			t.Fatal("partial or projection source accepted")
 		}
 	}
+	// The snapshot of another record is refused before anything is read.
+	other := []rollbackcontract.RestoreRequest{{RecordID: uuid.New(), RetainedValue: complete}}
+	if err := provider.RestoreRowsTx(t.Context(), nil, other); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+		t.Fatalf("the source of another record: error=%v, want not reversible", err)
+	}
 	old := artifactRollbackFixture("note")
 	old["snapshot_schema_id"] = "cartulary.revisions.snapshot.artifact.v1"
-	if _, ok := extractRollbackSource(old); ok {
+	if _, err := provider.retainedSource(old); err == nil {
 		t.Fatal("retired Artifact snapshot schema accepted")
 	}
 }
 
 func TestValidSourceRejectsSubtypeInvariantViolations(t *testing.T) {
 	t.Parallel()
+	provider := NewProvider(deleterestore.ValidateSnapshotSource)
 	for _, score := range []json.Number{"0", "25", "100"} {
 		value := artifactRollbackFixture("finding")
 		value["source"].(map[string]any)["finding"].(map[string]any)["confidence_score"] = score
-		if err := (Provider{}).ValidateRollbackValue(value); err != nil {
+		if err := provider.ValidateRollbackValue(value); err != nil {
 			t.Fatalf("valid exact score %s rejected: %v", score, err)
 		}
 	}
 	for _, score := range []any{json.Number("-1"), json.Number("101"), json.Number("0.5"), json.Number("9223372036854775807"), float64(101)} {
 		value := artifactRollbackFixture("finding")
 		value["source"].(map[string]any)["finding"].(map[string]any)["confidence_score"] = score
-		if err := (Provider{}).ValidateRollbackValue(value); err == nil {
+		if err := provider.ValidateRollbackValue(value); err == nil {
 			t.Fatalf("invalid exact score %v accepted", score)
 		}
 	}
@@ -74,7 +115,7 @@ func TestValidSourceRejectsSubtypeInvariantViolations(t *testing.T) {
 			source = child
 		}
 		source[test.field] = test.invalid
-		if err := (Provider{}).ValidateRollbackValue(value); err == nil {
+		if err := provider.ValidateRollbackValue(value); err == nil {
 			t.Fatalf("invalid %s accepted", test.field)
 		}
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
+	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 )
 
 type CollectionProvider struct{}
@@ -316,16 +317,15 @@ FROM entity_preserved_identifiers WHERE entity_preserved_identifier_id = ANY($1:
 }
 
 // loadAliasRowsTx reads the named aliases with one statement; a row that does
-// not exist is absent from the result. normalized_text is citext, so the
-// unique-index entry folds it with the database's own lower().
+// not exist is absent from the result.
 func loadAliasRowsTx(ctx context.Context, tx pgx.Tx, rowIDs []uuid.UUID) (map[uuid.UUID]collectionRow, error) {
 	result := make(map[uuid.UUID]collectionRow, len(rowIDs))
 	if len(rowIDs) == 0 {
 		return result, nil
 	}
 	rows, err := tx.Query(ctx, `
-SELECT entity_alias_id,incident_id,record_id,entity_type,raw_text,normalized_text::text,
-       classification,created_by_user_id,created_at,deleted_at,lower(normalized_text::text)
+SELECT entity_alias_id,incident_id,record_id,entity_type,raw_text,normalized_text,
+       classification,created_by_user_id,created_at,deleted_at
 FROM entity_aliases WHERE entity_alias_id = ANY($1::uuid[])`, rowIDs)
 	if err != nil {
 		return nil, err
@@ -333,9 +333,8 @@ FROM entity_aliases WHERE entity_alias_id = ANY($1::uuid[])`, rowIDs)
 	defer rows.Close()
 	for rows.Next() {
 		var value aliashistory.Value
-		var folded string
 		if err := rows.Scan(&value.ID, &value.IncidentID, &value.RecordID, &value.EntityType, &value.RawText, &value.NormalizedText,
-			&value.Classification, &value.CreatedByUserID, &value.CreatedAt, &value.DeletedAt, &folded); err != nil {
+			&value.Classification, &value.CreatedByUserID, &value.CreatedAt, &value.DeletedAt); err != nil {
 			return nil, err
 		}
 		encoded := value.Map()
@@ -343,7 +342,7 @@ FROM entity_aliases WHERE entity_alias_id = ANY($1::uuid[])`, rowIDs)
 			result[value.ID] = collectionRow{err: rollbackcontract.ErrTargetNotReversible}
 			continue
 		}
-		result[value.ID] = collectionRow{value: encoded, key: "alias\x00" + value.RecordID.String() + "\x00" + value.EntityType + "\x00" + folded}
+		result[value.ID] = collectionRow{value: encoded, key: "alias\x00" + value.RecordID.String() + "\x00" + value.EntityType + "\x00" + fieldnorm.TextSortKey(value.NormalizedText)}
 	}
 	return result, rows.Err()
 }

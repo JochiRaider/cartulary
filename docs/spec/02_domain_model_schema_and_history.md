@@ -3320,6 +3320,18 @@ or clearing a retained value. Host and Identity rollback MUST apply it to
 every text member of the retained source it restores; a member that fails it
 MUST reject the inverse with `target_not_reversible` and no partial mutation.
 
+For Party, Task Request, Decision and Artifact snapshots, the complete `source`
+holds the members listed above for a Party and for an Artifact, and in Core 01
+REQ-01-700 for a Task Request and for a Decision. A nullable member without a
+value is present as JSON `null`. Rollback of such a row MUST admit the retained
+snapshot through the same intrinsic source validator that snapshot admission
+uses, and MUST restore every mutable member from it, `null` included. It MUST
+NOT overlay a sparse object onto current source state, read an absent member as
+unchanged or infer an omitted one. A retained snapshot that the validator
+refuses, one with a missing or an unknown member included, MUST reject the
+inverse with `target_not_reversible` and no partial mutation. No reader for a
+sparse snapshot exists.
+
 The `snapshot_schema_id` MUST match the envelope record type and the exact
 source-owner validator admitted at application startup. Unknown, missing,
 mismatched, malformed, projection-derived, or schema-less snapshots fail
@@ -3517,7 +3529,7 @@ schema-less snapshots or mutation rows without the canonical association
 facts. A database containing such rows MUST be reset rather than upgraded
 through historical-shape inference.
 Profiles: base, incident_portability
-Verified by: AC-215, AC-217, AC-412, AC-529
+Verified by: AC-215, AC-217, AC-412, AC-529, AC-711
 
 **REQ-02-266**
 The sole valid current Timeline version-identifier grammar is

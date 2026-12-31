@@ -1,8 +1,6 @@
 package deleterestore
 
 import (
-	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
@@ -27,25 +25,12 @@ var snapshotFieldGroups = func() []shape.SourceFieldGroup {
 	}
 }()
 
+// ValidateSnapshotSource admits one retained Party source: its exact members,
+// and in each the value that admission stores.
 func ValidateSnapshotSource(record, source map[string]any) error {
 	if err := shape.ValidateSourceObject(record, source, snapshotFieldGroups...); err != nil {
 		return err
 	}
-	fields, err := policy.ReadStoredSource(source)
-	var invalid *policy.StoredSourceError
-	if errors.As(err, &invalid) {
-		return fmt.Errorf("invalid Party snapshot field %q", invalid.FieldKey)
-	}
-	if err != nil {
-		return err
-	}
-	for _, field := range fields {
-		if !field.Present {
-			return fmt.Errorf("missing Party snapshot field %q", field.Field.FieldKey)
-		}
-		if _, exact := field.AdmitExact(); !exact {
-			return fmt.Errorf("noncanonical Party snapshot field %q", field.Field.FieldKey)
-		}
-	}
-	return nil
+	_, err := policy.AdmitStoredSource(source)
+	return err
 }

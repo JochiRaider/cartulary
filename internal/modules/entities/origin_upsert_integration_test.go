@@ -51,6 +51,8 @@ func TestEntityOriginUpsert_Integration(t *testing.T) {
 					"kind": "collection_actions_v1",
 					"actions": []map[string]any{
 						{"op": "add_alias", "alias_text": "VPN Gateway"},
+						{"op": "add_alias", "alias_text": "Straße"},
+						{"op": "add_alias", "alias_text": "STRASSE"},
 					},
 				},
 			},
@@ -100,7 +102,7 @@ SELECT
 		requireEntityOriginDefault(t, harness.DB, "hosts", "entity_sheet")
 		requireEntityOriginRejected(t, harness.DB, "hosts", hostRecordID, "direct_create")
 		requireEntityOriginRejected(t, harness.DB, "hosts", hostRecordID, "not_a_core02_origin")
-		if displayName != "Gateway record" || hostname != "GATEWAY-01" || !aadDeviceID.Valid || aadDeviceID.String != "AAD-DEVICE-GATEWAY-01" || !fqdn.Valid || fqdn.String != "gateway-01.corp.example" || suggestionAliasN != 1 {
+		if displayName != "Gateway record" || hostname != "GATEWAY-01" || !aadDeviceID.Valid || aadDeviceID.String != "AAD-DEVICE-GATEWAY-01" || !fqdn.Valid || fqdn.String != "gateway-01.corp.example" || suggestionAliasN != 2 {
 			t.Fatalf("unexpected created host state: display=%q hostname=%q aad=%v fqdn=%v aliases=%d", displayName, hostname, aadDeviceID, fqdn, suggestionAliasN)
 		}
 		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_mentions WHERE source_record_id = $1`, hostRecordID); got != 0 {
@@ -140,6 +142,7 @@ SELECT
 					"kind": "collection_actions_v1",
 					"actions": []map[string]any{
 						{"op": "add_alias", "alias_text": "Edge Gateway"},
+						{"op": "add_alias", "alias_text": "strasse"},
 					},
 				},
 			},
@@ -151,6 +154,35 @@ SELECT
 			t.Fatalf("expected hostname reuse to return the original host record, got %#v", hostReuseUnnamedData)
 		}
 		requireDisplayName(t, harness.DB, "hosts", hostRecordID, "Gateway reused")
+		// The alias keeps the spelling it was first added with: the two later
+		// spellings have the same comparison key and added nothing.
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_aliases WHERE record_id = $1 AND normalized_text IN ('Straße', 'STRASSE', 'strasse')`, hostRecordID); got != 1 {
+			t.Fatalf("aliases with one comparison key = %d, want 1", got)
+		}
+		if got := storesupport.QueryCount(t, harness.DB, `SELECT COUNT(*) FROM entity_aliases WHERE record_id = $1 AND normalized_text = 'Straße' AND deleted_at IS NULL`, hostRecordID); got != 1 {
+			t.Fatalf("aliases in the spelling first added = %d, want 1", got)
+		}
+		// A reuse that adds only another spelling of a held alias changes
+		// nothing, so the Host keeps its version.
+		_, _, heldVersion, _ := entitytest.LookupHostState(t, harness.DB, hostRecordID)
+		respelled := httptestx.DoJSON(t, http.DefaultClient,
+			http.MethodPost,
+			harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID.String()+"/views/"+viewtest.HostsViewSchemaID+"/rows",
+			map[string]any{
+				"client_txn_id": "txn-entity_linking-i-4-02-host-reuse-respelled",
+				"host.hostname": "GATEWAY-01",
+				"host.aliases": map[string]any{
+					"kind":    "collection_actions_v1",
+					"actions": []map[string]any{{"op": "add_alias", "alias_text": "STRAßE"}},
+				},
+			},
+			httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF),
+			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
+		)
+		httptestx.RequireSuccessData(t, respelled, http.StatusOK)
+		if _, _, rowVersion, _ := entitytest.LookupHostState(t, harness.DB, hostRecordID); rowVersion != heldVersion {
+			t.Fatalf("a respelled alias moved the Host from version %d to %d", heldVersion, rowVersion)
+		}
 		hostCreateUnnamed := httptestx.DoJSON(t, http.DefaultClient,
 			http.MethodPost,
 			harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID.String()+"/views/"+viewtest.HostsViewSchemaID+"/rows",

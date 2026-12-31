@@ -2927,9 +2927,9 @@ Verified by: AC-705
 **REQ-01-108**
 Reversal of an erroneous merge MUST use `target.kind = 'change_set'` against the merge `change_set_id`. The base profile defines no separate unmerge route.
 
-A Host's or Identity's merge lineage is its `merged_into_record_id` together with whether its state is `merged`. A `change_set` that changes a record's merge lineage reverses only as a whole. A rollback request with `target.kind = 'history_entry'` that names an entry of such a `change_set` MUST fail with `rollback_precondition_failed` and `reason_code = entry_requires_change_set`, whatever else the `change_set` holds, and `GET /api/v1/records/{record_id}/history` MUST NOT offer `history_entry` on that item. An entry that REQ-01-723 makes not reversible answers `target_not_reversible` instead. Whole-row restore MUST NOT change merge lineage. It is not legal for a Host or Identity revision whose retained merge lineage differs from the record's current merge lineage: history MUST offer neither `row_restore` nor `revision_no` on that item, and a rollback request with `target.kind = 'row_restore'` that names it MUST fail with `rollback_precondition_failed` and `reason_code = target_not_reversible`. A refused request leaves no mutation.
+A Host's or Identity's merge lineage is its `merged_into_record_id` together with whether its state is `merged`. A `change_set` that changes a record's merge lineage reverses only as a whole. A rollback request with `target.kind = 'history_entry'` that names an entry of such a `change_set` MUST fail with `rollback_precondition_failed` and `reason_code = entry_requires_change_set`, whatever else the `change_set` holds, and `GET /api/v1/records/{record_id}/history` MUST NOT offer `history_entry` on that item. That reason is reserved for an entry of a `change_set` that Core 02 REQ-02-275 makes reversible. An entry of any other `change_set`, one that holds a record creation or an entry that REQ-01-723 names for example, answers `target_not_reversible`, as a request that names the `change_set` does. Whole-row restore MUST NOT change merge lineage. It is not legal for a Host or Identity revision whose retained merge lineage differs from the record's current merge lineage: history MUST offer neither `row_restore` nor `revision_no` on that item, and a rollback request with `target.kind = 'row_restore'` that names it MUST fail with `rollback_precondition_failed` and `reason_code = target_not_reversible`. A refused request leaves no mutation.
 Profiles: base
-Verified by: AC-215..AC-218, AC-412, AC-474
+Verified by: AC-215..AC-218, AC-412, AC-474, AC-712
 
 **REQ-01-109**
 On success, the server MUST, in one transaction:
@@ -5007,7 +5007,7 @@ emitted.
 | `reason_code` | Canonical meaning | Requirement ID | Profiles | Verified by |
 | --- | --- | --- | --- | --- |
 | `target_not_reversible` | The selected history item exists but is not reversible through the requested rollback scope. |  |  |  |
-| `entry_requires_change_set` | The selected logical history item belongs to a multi-target or destructive change that MUST be reversed as a whole `change_set`. | REQ-01-239 | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
+| `entry_requires_change_set` | The selected logical history item belongs to a multi-target or destructive change that MUST be reversed as a whole `change_set`, and that `change_set` is reversible. | REQ-01-239 | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
 | `dependent_later_changes` | Later committed changes touched the same mutation target, or otherwise make isolated reversal ambiguous. |  |  |  |
 | `stale_target` | The selected historical target exists but is no longer a legal rollback point for current authoritative state because a later reversal or equivalent committed change already superseded it. |  |  |  |
 | `active_entity_identifier_conflict` | Restoring the selected Host or Identity source state would assign an exact-match claim already held by another active same-incident record. | REQ-01-665 | base | AC-181..AC-182, AC-218, AC-353, AC-559 |
@@ -11898,7 +11898,7 @@ precedence order:
 
 | Precedence | Invariant ID | Exclusive acceptance rule |
 | ---: | --- | --- |
-| 1 | `entities.source_identity_admitted` | Every declared stable identity is present, canonical and unique within its path. |
+| 1 | `entities.source_identity_admitted` | Every declared stable identity is present, canonical and unique within its path, the identities of a path ascend strictly in its export order, and each Apply statement that writes source rows changes exactly the rows it was given. |
 | 2 | `entities.row_shape_exact` | Every non-empty row of every path is one JSON object with exactly its required members, each of its declared JSON type and in its canonical scalar form, timestamps included, and `entity_origin` holds a value of its closed vocabulary. A defect of a declared stable-identity member is excluded and belongs to precedence 1. |
 | 3 | `entities.normalization_exact` | Every Host and Identity text member is the value its field's string contract stores. |
 | 4 | `entities.alias_identifier_ordered` | No alias or preserved-identifier deletion clock predates its creation clock. |
@@ -11923,6 +11923,13 @@ logical path and valid stable identity ascending; neither PostgreSQL error
 order nor raw database text may select or describe the public failure. Prepare
 decodes all five files before it applies this order; a row that strict decoding
 refuses fails `entities.row_shape_exact`.
+
+A stable identity that does not ascend strictly from the one before it in its
+path fails `entities.source_identity_admitted` in Prepare; import MUST NOT sort
+the rows. An Apply statement that writes source rows and whose affected-row
+count differs from the number of prepared rows it was given fails the same
+invariant, and the import transaction leaves no row of any path. Neither
+failure names a count, a row value, a relation or a constraint.
 Profiles: incident_portability
 Verified by: AC-559
 
@@ -14989,9 +14996,11 @@ Unless a bound contract below explicitly says otherwise:
 - no compatibility folding, transliteration, punctuation stripping, tokenization, or extra whitespace collapse occurs beyond the bound field contract when that substrate is used.
 The fold MUST use Unicode default full case folding (common and full mappings, excluding Turkic tailoring). Comparison MUST be lexicographic by Unicode scalar value. This does not alter identity under REQ-01-504.
 
+Where a comparison rule of this section decides identity or uniqueness, the server and the database MUST derive the same comparison key for every admitted value, whatever the locale, the collation provider or the Unicode version of either. The stored value keeps its own letter case. A release that changes the rule behind a stored key or a unique index MUST audit the stored values under the new rule before it changes a key, a column or an index. If two rows that must hold different keys would share one, the migration MUST fail and leave the database as it was. The failure names the contract and the number of collisions, and no stored value. A migration MUST NOT choose, merge, rename or delete a row to settle a collision, and MUST NOT join two identities.
+
 A string contract below that normalizes, rejects control code points and trims applies its steps in this order, whatever order its list states them in: Unicode NFC normalization, which MUST NOT insert stream-safe separator scalars; line-ending normalization, where the contract has it; rejection of every control code point the contract does not permit; trimming of leading and trailing whitespace, and whitespace collapse where the contract has it; then the contract's remaining checks and its length bound. Trimming therefore never removes a control code point that the contract rejects: a value with one at an edge is invalid, and a value of nothing but whitespace and such code points is invalid and clears no field. In this section Unicode whitespace is exactly `U+0009..U+000D`, `U+0020`, `U+0085`, `U+00A0`, `U+1680`, `U+2000..U+200A`, `U+2028`, `U+2029`, `U+202F`, `U+205F` and `U+3000`, and a C0 or C1 control code point is one of `U+0000..U+001F` or `U+007F..U+009F`.
 Profiles: base
-Verified by: AC-015, AC-068, AC-085..AC-086, AC-112, AC-118, AC-152, AC-175..AC-176, AC-181..AC-182, AC-184..AC-186, AC-194, AC-196, AC-200, AC-202, AC-216, AC-221, AC-225, AC-300..AC-303, AC-315..AC-319, AC-603, AC-696, AC-709
+Verified by: AC-015, AC-068, AC-085..AC-086, AC-112, AC-118, AC-152, AC-175..AC-176, AC-181..AC-182, AC-184..AC-186, AC-194, AC-196, AC-200, AC-202, AC-216, AC-221, AC-225, AC-300..AC-303, AC-315..AC-319, AC-603, AC-696, AC-709, AC-710
 
 **REQ-01-489**
 `display_name_line_v1` is the required single-line display-name contract.
@@ -15068,10 +15077,10 @@ Verified by: AC-015, AC-085, AC-100, AC-118
 - reject C0/C1 controls before trimming; Unicode format characters outside those ranges remain source data and MUST NOT be rejected merely for being format characters,
 - enforce a maximum length of 64 Unicode scalar values after normalization,
 - authoritative storage MUST remain the normalized label without case-folding,
-- dedupe and uniqueness comparison MUST use the trimmed Unicode-NFC form with case-insensitive comparison,
+- dedupe and uniqueness comparison MUST compare trimmed Unicode-NFC forms under the full case folding of REQ-01-488,
 - `null` or normalized-empty input is invalid.
 Profiles: base
-Verified by: AC-118, AC-200
+Verified by: AC-118, AC-200, AC-710
 
 **REQ-01-495**
 `alias_text_v1` is the required entity-alias text contract.
@@ -15079,10 +15088,10 @@ Verified by: AC-118, AC-200
 - apply the same NFC, trim, and control-character rules as `display_name_line_v1`,
 - enforce a maximum length of 256 Unicode scalar values after normalization,
 - authoritative storage MUST remain the normalized alias text without case-folding,
-- dedupe comparison for one canonical record MUST use the trimmed Unicode-NFC form with case-insensitive comparison,
+- dedupe comparison for one canonical record MUST compare trimmed Unicode-NFC forms under the full case folding of REQ-01-488,
 - `null` or normalized-empty input is invalid.
 Profiles: base
-Verified by: AC-118, AC-202
+Verified by: AC-118, AC-202, AC-710
 
 **REQ-01-495a**
 `entity_identifier_text_v1` is the Host and Identity identifier text contract.
@@ -15116,13 +15125,15 @@ Verified by: AC-085, AC-118, AC-181..AC-182, AC-186, AC-194, AC-196, AC-216, AC-
 - reject interior Unicode whitespace,
 - require exactly one `@` and non-empty local and domain parts after normalization,
 - authoritative storage MAY preserve original letter case,
-- deterministic comparison and exact-match reuse MUST use the trimmed Unicode-NFC form with case-insensitive comparison,
+- deterministic comparison and exact-match reuse MUST use the trimmed Unicode-NFC form with ASCII-only case folding: each of `A`–`Z` (`U+0041..U+005A`) compares equal to the corresponding letter `a`–`z`, every other Unicode scalar value compares by exact code point, and the result MUST NOT depend on locale, collation, or Unicode case-mapping tables,
 - enforce a maximum length of 320 Unicode scalar values after normalization,
 - normalized-empty input MUST clear to authoritative `null`.
 
+This comparison form is the identity equality of every `email_address_v1` binding, except that exact-match reuse of an Identity's `email` uses the Core 02 REQ-02-270 normalizer. It is distinct from the REQ-01-488 query-time text-comparison substrate, which continues to apply locale-independent Unicode case folding to text sorts and case-insensitive filters.
+
 In the base profile, `email_address_v1` is the authoritative normalization and comparison substrate for local-login `username`, user-account `email`, and membership-by-email resolution.
 Profiles: base
-Verified by: AC-118, AC-175..AC-176, AC-178, AC-247, AC-277, AC-279, AC-311..AC-312
+Verified by: AC-118, AC-175..AC-176, AC-178, AC-247, AC-277, AC-279, AC-311..AC-312, AC-710
 
 **REQ-01-498**
 `timezone_name_v1` is the optional bounded IANA-timezone-name contract.

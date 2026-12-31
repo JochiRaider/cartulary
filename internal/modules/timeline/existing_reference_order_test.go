@@ -245,7 +245,7 @@ func exerciseTimelineExistingReferenceOrder(t *testing.T) {
 							t.Fatal(err)
 						}
 					} else {
-						if _, err := tx.Exec(ctx, `INSERT INTO entity_aliases(entity_alias_id,incident_id,record_id,entity_type,raw_text,normalized_text,classification,created_by_user_id) VALUES($1,$2,$3,'host',$4::text,$4::citext,'suggestion_only',$5)`, uuid.New(), incident, high, token, actor); err != nil {
+						if _, err := tx.Exec(ctx, `INSERT INTO entity_aliases(entity_alias_id,incident_id,record_id,entity_type,raw_text,normalized_text,classification,created_by_user_id) VALUES($1,$2,$3,'host',$4,$4,'suggestion_only',$5)`, uuid.New(), incident, high, token, actor); err != nil {
 							t.Fatal(err)
 						}
 					}

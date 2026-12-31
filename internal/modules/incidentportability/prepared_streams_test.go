@@ -225,8 +225,21 @@ func checkPreparedRowStreams(t *testing.T) {
 	}
 	overstated := stream
 	overstated.Rows++
-	if _, err := copyRows(t, members, overstated); !errors.Is(err, ErrPreparedStream) {
+	if _, err := copyRows(t, members, overstated); !errors.Is(err, ErrPreparedStream) || errors.Is(err, ErrPreparedRowCount) {
 		t.Fatal("count mismatch was not detected", err)
+	}
+	// A COPY that acknowledges another number of rows than it read is told
+	// apart from a stream that does not match its seal.
+	for name, given := range map[string]PreparedRowStream{"a full stream": stream, "an empty stream": {}} {
+		source, err := OpenPreparedCopy(t.Context(), members, given, stagedTestCodec{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for source.Next() {
+		}
+		if err := source.Finish(given.Rows+1, source.Err()); !errors.Is(err, ErrPreparedRowCount) || !errors.Is(err, ErrPreparedStream) {
+			t.Fatalf("%s: another number of written rows = %v", name, err)
+		}
 	}
 	changed := stream
 	changed.Member.SHA256 = strings.Repeat("e", 64)

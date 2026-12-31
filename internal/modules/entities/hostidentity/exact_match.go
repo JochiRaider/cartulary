@@ -584,9 +584,9 @@ SELECT EXISTS (
       FROM entity_aliases
      WHERE record_id = $1
        AND entity_type = $2
-       AND normalized_text = $3
+       AND public.cartulary_text_fold_key_v1(normalized_text) COLLATE "C" = $3
        AND deleted_at IS NULL
-)`, recordID, entityType, action.NormalizedText).Scan(&exists); err != nil {
+)`, recordID, entityType, fieldnorm.TextSortKey(action.NormalizedText)).Scan(&exists); err != nil {
 			return false, fmt.Errorf("query alias existence: %w", err)
 		}
 		if !exists {

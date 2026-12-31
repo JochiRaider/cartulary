@@ -205,11 +205,17 @@ func identityMatchesPortableEnvelope(row portableIdentityRow, envelope entityPor
 }
 
 // classifyEntityApplyError reports a row a constraint refuses as the declared
-// invariant the write checks. Every other error, a conflict, a lost
-// connection or a staged stream that fails its seal, keeps its cause.
+// invariant the write checks, and a write of another number of rows than it
+// was given as an identity defect (Core 01 REQ-01-666). Every other error, a
+// conflict, a lost connection or a staged stream that fails its seal, keeps
+// its cause.
 func classifyEntityApplyError(err error, invariant string) error {
-	if sourceport.IntegrityViolation(err) {
+	switch {
+	case sourceport.IntegrityViolation(err):
 		return entitySourceFailure(invariant)
+	case errors.Is(err, incidentportability.ErrPreparedRowCount):
+		return entitySourceFailure(entitySourceIdentity)
+	default:
+		return err
 	}
-	return err
 }

@@ -3,10 +3,37 @@
 Recorded on 2026-12-18 for the Identity, Entities and Parties owners, with
 rollback and database owners consulted. This is O-1 from the [report builder
 follow-on](report-builder-follow-on-remediation-tracker.md#59-outside-this-plan).
-Q-6 keeps it separate. No change to identity semantics or stored keys has
-been authorized here.
+Q-6 kept it separate until 2026-12-30, when the maintainer decided it.
 
-## Decision needed
+## Decided and built on 2026-12-30
+
+The maintainer's words: "Adopt SP-1 ASCII-only case folding for
+`email_address_v1` and Unicode default full case folding for `tag_label_v1` and
+`alias_text_v1`. Preserve normalized display capitalization. Ensure
+deterministic comparison across Go and PostgreSQL. Retain REQ-02-270 identifier
+semantics. Require a collision audit before migrating stored keys or indexes,
+and prohibit automatic conflict resolution or identity merging. Update AC-311
+accordingly."
+
+| Contract | Rule | Go | PostgreSQL |
+| --- | --- | --- | --- |
+| `email_address_v1` | `A` to `Z` fold, every other character compares exactly | `fieldnorm.EmailAddressKey` | `lower(value COLLATE "C")`, in the unique index of `users` and in the function that derives the active keys of Parties |
+| `tag_label_v1`, `alias_text_v1` | full case folding of REQ-01-488 | `fieldnorm.TextSortKey` | `cartulary_text_fold_key_v1`, in the tag label constraint and in both alias indexes |
+
+Migration 64 brings the stored keys in line, after an audit that ends it on any
+collision. The adopted sentences, the evidence and what stays open are in the
+[cross-owner tracker](cross-owner-residual-gaps-tracker.md) §20. The sections
+below are the record of the question.
+
+What this decision leaves alone:
+
+- `identities.email` and `identity_grid_projection.email` keep the type
+  `citext`. Exact-match reuse of an Identity follows Core 02 REQ-02-270 and
+  compares claims, not these columns.
+- Workbook matching by `fold.v1` stays a way to find a record. A match there
+  grants no authority to merge identities.
+
+## The question as it stood
 
 Decide which differences in spelling identify the same user, email address
 or alias for each operation. Start with [Core 01](../spec/01_architecture_storage_and_view_contracts.md)
@@ -14,7 +41,7 @@ REQ-01-504 and the [Parties tracker](parties-module-refactor-tracker.md).
 Review SP-1 against the current adopted contracts. Workbook matching uses
 `fold.v1` for discovery. A match there grants no authority to merge identities.
 
-## State on 2026-12-29
+## State on 2026-12-29, before the decision
 
 The owner was asked again while unit SC-1 of the
 [cross-owner tracker](cross-owner-residual-gaps-tracker.md) was adopted, and
@@ -45,6 +72,13 @@ product's `C.UTF-8` locale:
   needs a migration for the unique indexes of `users` and `entity_aliases`.
 
 ## Work and acceptance
+
+State on 2026-12-30: items 1 to 3 are done for `users.email`,
+`entity_aliases.normalized_text`, tag labels and Party email claims. No
+database outside the tests exists yet, so the audit of item 2 has run on planted
+collisions only. Of item 4, sign-in, alias uniqueness, Party claims, merge,
+inverse history and bundle import are tested. By reading, a password reset names
+the account by its identifier, so account recovery compares no address.
 
 1. Inventory reads, writes, uniqueness constraints and replay. Include
    `users.email`, `identities.email`, `entity_aliases.normalized_text`, Party

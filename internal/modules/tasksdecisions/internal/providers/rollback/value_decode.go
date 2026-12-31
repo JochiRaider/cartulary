@@ -2,23 +2,60 @@ package rollback
 
 import (
 	"database/sql"
-	"errors"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
-func sourceForRollbackValue(value map[string]any) (map[string]any, bool) {
-	if source, ok := objectMap(value, "source"); ok {
-		return source, len(source) > 0
-	}
-	return nil, false
+// sourceReader reads the typed members of a retained source that its owner's
+// admission accepted. Admission settles which members a source has and of
+// which type, so the reader repairs nothing: a member that is missing or of
+// another type refuses the value.
+type sourceReader struct {
+	source map[string]any
+	err    error
 }
 
-func policyText(value any, valid func(string) bool) bool {
-	text, ok := value.(string)
-	return ok && valid(text)
+func (r *sourceReader) text(member string) *string {
+	raw, present := r.source[member]
+	text, isText := raw.(string)
+	if !present || (raw != nil && !isText) {
+		r.err = rollbackcontract.ErrTargetNotReversible
+		return nil
+	}
+	if raw == nil {
+		return nil
+	}
+	return &text
+}
+
+func (r *sourceReader) uuid(member string) *uuid.UUID {
+	text := r.text(member)
+	if text == nil {
+		return nil
+	}
+	parsed, err := uuid.Parse(*text)
+	if err != nil {
+		r.err = rollbackcontract.ErrTargetNotReversible
+		return nil
+	}
+	return &parsed
+}
+
+func (r *sourceReader) time(member string) *time.Time {
+	text := r.text(member)
+	if text == nil {
+		return nil
+	}
+	parsed, err := time.Parse(time.RFC3339Nano, *text)
+	if err != nil {
+		r.err = rollbackcontract.ErrTargetNotReversible
+		return nil
+	}
+	utc := parsed.UTC()
+	return &utc
 }
 
 func nullableSQLString(value *string) sql.NullString {
@@ -40,114 +77,4 @@ func nullableSQLUUID(value *uuid.UUID) sql.NullString {
 		return sql.NullString{}
 	}
 	return sql.NullString{String: value.String(), Valid: true}
-}
-
-type fieldKind int
-
-const (
-	fieldText fieldKind = iota
-	fieldUUID
-	fieldTime
-)
-
-type fieldSpec struct {
-	key  string
-	kind fieldKind
-}
-
-func typedValues(source map[string]any, fields []fieldSpec) ([]any, error) {
-	values := make([]any, 0, len(fields)*2)
-	for _, field := range fields {
-		raw, present := source[field.key]
-		var err error
-		switch field.kind {
-		case fieldUUID:
-			raw, _, err = nullableUUID(source, field.key)
-		case fieldTime:
-			raw, _, err = nullableTime(source, field.key)
-		case fieldText:
-			if raw != nil {
-				_, ok := raw.(string)
-				if !ok {
-					err = errors.New("invalid text")
-				}
-			}
-		}
-		if err != nil {
-			return nil, err
-		}
-		values = append(values, present, raw)
-	}
-	return values, nil
-}
-
-func validTypedFields(source map[string]any, fields []fieldSpec) bool {
-	_, err := typedValues(source, fields)
-	return err == nil
-}
-
-func nullableUUID(value map[string]any, key string) (*uuid.UUID, bool, error) {
-	raw, present := value[key]
-	if !present || raw == nil {
-		return nil, present, nil
-	}
-	text, ok := raw.(string)
-	if !ok || strings.TrimSpace(text) == "" {
-		return nil, true, errors.New("invalid uuid")
-	}
-	parsed, err := uuid.Parse(text)
-	if err != nil {
-		return nil, true, err
-	}
-	return &parsed, true, nil
-}
-
-func nullableTime(value map[string]any, key string) (*time.Time, bool, error) {
-	raw, present := value[key]
-	if !present || raw == nil {
-		return nil, present, nil
-	}
-	if timestamp, ok := raw.(time.Time); ok {
-		utc := timestamp.UTC()
-		return &utc, true, nil
-	}
-	text, ok := raw.(string)
-	if !ok || strings.TrimSpace(text) == "" {
-		return nil, true, errors.New("invalid timestamp")
-	}
-	parsed, err := time.Parse(time.RFC3339Nano, text)
-	if err != nil {
-		return nil, true, err
-	}
-	utc := parsed.UTC()
-	return &utc, true, nil
-}
-
-func nullableText(value map[string]any, key string) (*string, bool, error) {
-	raw, present := value[key]
-	if !present || raw == nil {
-		return nil, present, nil
-	}
-	text, ok := raw.(string)
-	if !ok {
-		return nil, true, errors.New("invalid text")
-	}
-	if strings.TrimSpace(text) == "" {
-		return nil, true, nil
-	}
-	return &text, true, nil
-}
-
-func objectMap(value map[string]any, key string) (map[string]any, bool) {
-	raw, ok := value[key]
-	if !ok || raw == nil {
-		return nil, false
-	}
-	typed, ok := raw.(map[string]any)
-	return typed, ok
-}
-
-func nonEmptyText(value any) bool {
-	text, ok := value.(string)
-	return ok && strings.TrimSpace(text) != ""
 }

@@ -80,42 +80,55 @@ var registryFields = func() []partypolicy.Field {
 // revision snapshot, a rollback value or a bundle row, whose members are keyed
 // by source column.
 type StoredField struct {
-	Field   partypolicy.Field
-	Present bool    // the source has a member for the field
-	Text    *string // the member's text; nil for null or an absent member
+	Field partypolicy.Field
+	Text  *string // the member's text; nil for null
 }
 
-// AdmitExact admits the field's stored text only when admission would store it
-// unchanged. An absent field admits as null.
-func (f StoredField) AdmitExact() (Value, bool) { return AdmitStoredExact(f.Field.FieldKey, f.Text) }
-
-// StoredSourceError names a retained source member that is neither a string
-// nor null.
+// StoredSourceError names a retained source member that is missing, is
+// neither a string nor null, or holds a value that admission would not store.
 type StoredSourceError struct{ FieldKey string }
 
 func (e *StoredSourceError) Error() string {
-	return "parties: stored field " + e.FieldKey + " is neither a string nor null"
+	return "parties: stored field " + e.FieldKey + " is not a value the field stores"
 }
 
 // ReadStoredSource is the one decoder of a retained Party source. It returns
 // every registry field in registry order, and fails on the first member, in
-// registry order, that is neither a string nor null.
+// registry order, that is missing or is neither a string nor null.
 func ReadStoredSource(source map[string]any) ([]StoredField, error) {
 	fields := make([]StoredField, 0, len(registryFields))
 	for _, field := range registryFields {
 		stored := StoredField{Field: field}
 		raw, present := source[field.SourceColumn]
-		stored.Present = present
-		if present && raw != nil {
-			text, ok := raw.(string)
-			if !ok {
-				return nil, &StoredSourceError{FieldKey: field.FieldKey}
-			}
+		text, isText := raw.(string)
+		if !present || (raw != nil && !isText) {
+			return nil, &StoredSourceError{FieldKey: field.FieldKey}
+		}
+		if isText {
 			stored.Text = &text
 		}
 		fields = append(fields, stored)
 	}
 	return fields, nil
+}
+
+// AdmitStoredSource admits a complete retained Party source: every registry
+// field is a member of it and holds, null included, exactly the value that
+// admission would store. The values are keyed by field.
+func AdmitStoredSource(source map[string]any) (map[string]Value, error) {
+	fields, err := ReadStoredSource(source)
+	if err != nil {
+		return nil, err
+	}
+	values := make(map[string]Value, len(fields))
+	for _, field := range fields {
+		value, exact := AdmitStoredExact(field.Field.FieldKey, field.Text)
+		if !exact {
+			return nil, &StoredSourceError{FieldKey: field.Field.FieldKey}
+		}
+		values[field.Field.FieldKey] = value
+	}
+	return values, nil
 }
 
 // SourceColumns returns each registry field's parties column in registry order.
@@ -176,7 +189,7 @@ func Admit(fieldKey string, raw *string) (Value, *Error) {
 
 	equality := stored
 	if field.EqualityPosture == "locale_independent_case_insensitive" {
-		equality = foldASCIICase(stored)
+		equality = fieldnorm.EmailAddressKey(stored)
 	}
 	value := Value{
 		fieldKey:           fieldKey,
@@ -241,19 +254,6 @@ func normalize(field partypolicy.Field, raw string) (stored string, empty bool, 
 	default:
 		return "", false, mutationreason.InvalidValue
 	}
-}
-
-// foldASCIICase is the locale-independent case-insensitive representation:
-// it maps only A-Z to a-z, and every other scalar compares exactly after NFC.
-// The database derives the identical claim with lower(... COLLATE "C"), so the
-// claim key never depends on a Unicode, Go, libc or PostgreSQL version.
-func foldASCIICase(value string) string {
-	return strings.Map(func(character rune) rune {
-		if 'A' <= character && character <= 'Z' {
-			return character + ('a' - 'A')
-		}
-		return character
-	}, value)
 }
 
 func nullValue(fieldKey string) Value {

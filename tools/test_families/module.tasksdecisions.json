@@ -599,7 +599,7 @@
         "package": "./internal/modules/tasksdecisions/internal/providers/rollback",
         "tests": [
           "TestProvidersRejectInvalidOwnerValues",
-          "TestTaskSourcePreservesNullAndExcludesCollections"
+          "TestRollbackSourceIsRestoredWhole"
         ]
       },
       "evidence_class": "unit",

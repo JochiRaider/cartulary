@@ -21,7 +21,7 @@ func NewRevisionContribution() revisions.ProviderContribution {
 			SnapshotSchemaID:       partySnapshotSchemaID,
 			ValidateSnapshotSource: deleterestore.ValidateSnapshotSource,
 			DeleteRestoreSource:    deleterestore.NewSource(),
-			RowRollbackProvider:    partyrollback.NewProvider(),
+			RowRollbackProvider:    partyrollback.NewProvider(deleterestore.ValidateSnapshotSource),
 			RecordViewRoutes: []revisions.RecordViewRouteContribution{{
 				ContributionID: "parties.parties",
 				ViewSchemaIDs:  []string{ViewSchemaID},

@@ -97,12 +97,12 @@ func exerciseTimelineAutoTargetAdmission(t *testing.T) {
 							t.Fatal(err)
 						}
 					case "alias_renamed":
-						if _, err := holder.Exec(ctx, `UPDATE entity_aliases SET raw_text=$2::text,normalized_text=$2::citext WHERE record_id=$1`, target, "Different-"+target.String()); err != nil {
+						if _, err := holder.Exec(ctx, `UPDATE entity_aliases SET raw_text=$2,normalized_text=$2 WHERE record_id=$1`, target, "Different-"+target.String()); err != nil {
 							t.Fatal(err)
 						}
 					}
 					if change == "ambiguous" || change == "replacement" {
-						if _, err := holder.Exec(ctx, `INSERT INTO entity_aliases(entity_alias_id,incident_id,record_id,entity_type,raw_text,normalized_text,classification,created_by_user_id) VALUES($1,$2,$3,$4,$5::text,$5::citext,'suggestion_only',$6)`, competingAlias, incident, survivor, kind, token, actor); err != nil {
+						if _, err := holder.Exec(ctx, `INSERT INTO entity_aliases(entity_alias_id,incident_id,record_id,entity_type,raw_text,normalized_text,classification,created_by_user_id) VALUES($1,$2,$3,$4,$5,$5,'suggestion_only',$6)`, competingAlias, incident, survivor, kind, token, actor); err != nil {
 							t.Fatal(err)
 						}
 					}
@@ -246,7 +246,7 @@ func exerciseTimelineAutoTargetAdmission(t *testing.T) {
 					if _, err := repair.Exec(ctx, "UPDATE "+table+" SET row_version=1,"+stateField+"='canonical',merged_into_record_id=NULL WHERE record_id=$1", target); err != nil {
 						t.Fatal(err)
 					}
-					if _, err := repair.Exec(ctx, `UPDATE entity_aliases SET raw_text=$2::text,normalized_text=$2::citext,deleted_at=NULL WHERE record_id=$1`, target, token); err != nil {
+					if _, err := repair.Exec(ctx, `UPDATE entity_aliases SET raw_text=$2,normalized_text=$2,deleted_at=NULL WHERE record_id=$1`, target, token); err != nil {
 						t.Fatal(err)
 					}
 					if _, err := repair.Exec(ctx, `DELETE FROM entity_aliases WHERE entity_alias_id=$1`, competingAlias); err != nil {

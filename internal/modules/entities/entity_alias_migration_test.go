@@ -30,31 +30,37 @@ SELECT udt_name
 `).Scan(&udtName); err != nil {
 		t.Fatalf("inspect alias type: %v", err)
 	}
-	if udtName != "citext" {
-		t.Fatalf("entity_aliases.normalized_text type = %q, want citext", udtName)
+	if udtName != "text" {
+		t.Fatalf("entity_aliases.normalized_text type = %q, want text", udtName)
 	}
 
 	actorID, incidentID, recordID := seedAliasHeadHost(t, db)
-	insertAliasHeadRow(t, db, uuid.New(), incidentID, recordID, actorID, "Case Alias")
-	t.Run("case equivalent alias", func(t *testing.T) {
-		tx, err := db.BeginTx(ctx, pgx.TxOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer func() {
-			if err := tx.Rollback(ctx); err != nil {
-				t.Fatalf("roll back rejected alias: %v", err)
+	// Two aliases of one record are one when their full case folds are equal,
+	// and no other pair is: a capital dotted i does not fold to a plain i.
+	for _, alias := range []string{"Case Alias", "Straße", "istanbul", "İstanbul"} {
+		insertAliasHeadRow(t, db, uuid.New(), incidentID, recordID, actorID, alias)
+	}
+	for _, alias := range []string{"case alias", "STRASSE", "ISTANBUL"} {
+		t.Run("case equivalent alias "+alias, func(t *testing.T) {
+			tx, err := db.BeginTx(ctx, pgx.TxOptions{})
+			if err != nil {
+				t.Fatal(err)
 			}
-		}()
-		if _, err := tx.Exec(ctx, `
+			defer func() {
+				if err := tx.Rollback(ctx); err != nil {
+					t.Fatalf("roll back rejected alias: %v", err)
+				}
+			}()
+			if _, err := tx.Exec(ctx, `
 INSERT INTO public.entity_aliases (
     entity_alias_id, incident_id, record_id, entity_type, raw_text,
     normalized_text, classification, created_by_user_id, created_at, deleted_at
-) VALUES ($1, $2, $3, 'host', 'case alias', 'case alias', 'suggestion_only', $4, $5, NULL)
-`, uuid.New(), incidentID, recordID, actorID, time.Now().UTC()); err == nil || !strings.Contains(err.Error(), "entity_aliases_record_unique_idx") {
-			t.Fatalf("case-equivalent active alias error = %v, want entity_aliases_record_unique_idx", err)
-		}
-	})
+) VALUES ($1, $2, $3, 'host', $4, $4, 'suggestion_only', $5, $6, NULL)
+`, uuid.New(), incidentID, recordID, alias, actorID, time.Now().UTC()); err == nil || !strings.Contains(err.Error(), "entity_aliases_record_unique_idx") {
+				t.Fatalf("case-equivalent active alias error = %v, want entity_aliases_record_unique_idx", err)
+			}
+		})
+	}
 
 	for name, fixture := range map[string]struct {
 		text       string
@@ -78,7 +84,7 @@ INSERT INTO public.entity_aliases (
 INSERT INTO public.entity_aliases (
     entity_alias_id, incident_id, record_id, entity_type, raw_text,
     normalized_text, classification, created_by_user_id, created_at, deleted_at
-) VALUES ($1, $2, $3, 'host', $4::text, $4::public.citext, 'suggestion_only', $5, $6, NULL)
+) VALUES ($1, $2, $3, 'host', $4, $4, 'suggestion_only', $5, $6, NULL)
 `, uuid.New(), incidentID, recordID, fixture.text, actorID, time.Now().UTC())
 			if err == nil || !strings.Contains(err.Error(), fixture.constraint) {
 				t.Fatalf("invalid alias error = %v, want %s", err, fixture.constraint)
@@ -110,7 +116,7 @@ func insertAliasHeadRow(t *testing.T, db dbport.DB, aliasID uuid.UUID, incidentI
 INSERT INTO public.entity_aliases (
     entity_alias_id, incident_id, record_id, entity_type, raw_text,
     normalized_text, classification, created_by_user_id, created_at, deleted_at
-) VALUES ($1, $2, $3, 'host', $4::text, $4::public.citext, 'suggestion_only', $5, $6, NULL)
+) VALUES ($1, $2, $3, 'host', $4, $4, 'suggestion_only', $5, $6, NULL)
 `, aliasID, incidentID, recordID, text, actorID, time.Now().UTC()); err != nil {
 		t.Fatalf("insert alias: %v", err)
 	}

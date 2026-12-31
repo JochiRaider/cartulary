@@ -86,7 +86,7 @@ func insertSourceIntegrityAlias(t testing.TB, db *sql.DB, fixture sourceIntegrit
 INSERT INTO entity_aliases (
     incident_id, record_id, entity_type, raw_text, normalized_text,
     classification, created_by_user_id
-) VALUES ($1, $2, $3, $4::text, $4::public.citext, 'suggestion_only', $5)
+) VALUES ($1, $2, $3, $4, $4, 'suggestion_only', $5)
 `, fixture.incidentID, fixture.hostID, entityType, value, fixture.actorID); err != nil {
 		t.Fatalf("seed source-integrity alias: %v", err)
 	}

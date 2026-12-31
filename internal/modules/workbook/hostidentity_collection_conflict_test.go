@@ -123,7 +123,12 @@ func exerciseHostIdentityCollectionConflicts(t *testing.T) {
 					if !reflect.DeepEqual(repeated["client_value"], conflict["client_value"]) {
 						t.Fatal("collection preview identities are not stable for exact replay")
 					}
-					noEffect := conflictResponse(patch("-duplicate-only", 1, collectionActions(add("Base"))))
+					same := add("Base")
+					if alias {
+						// A long s folds to s, and simple lowercasing keeps it.
+						same = add("Baſe")
+					}
+					noEffect := conflictResponse(patch("-duplicate-only", 1, collectionActions(same)))
 					requireEntityConflictCollection(t, noEffect["client_value"], alias, parties, []string{"Base"}, initial)
 					unknown := "party_ref:" + parties["Merged"]
 					if alias {

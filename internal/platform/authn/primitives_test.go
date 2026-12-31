@@ -23,6 +23,11 @@ func TestLoginNormalizationAndPasswordExactness(t *testing.T) {
 	if comparison != "analyst@example.test" {
 		t.Fatalf("unexpected email comparison key: got %q", comparison)
 	}
+	// The key folds the letters A to Z and no other: not a letter with a mark,
+	// nor a sign that a Unicode case mapping turns into one of those letters.
+	if stored, comparison, ok := NormalizeEmailAddress("Änne.İſ@Example.TEST"); !ok || stored != "Änne.İſ@Example.TEST" || comparison != "Änne.İſ@example.test" {
+		t.Fatalf("email comparison key outside ASCII: %q, %q, %t", stored, comparison, ok)
+	}
 
 	password := "  parol\u00e9 secret  "
 	accepted, err := ValidatePasswordProvision(password)

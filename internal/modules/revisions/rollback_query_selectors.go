@@ -49,7 +49,8 @@ func rollbackEligibilityFailure(err error) bool {
 // A change set that an owner binds to its whole rollback has no single-entry
 // rollback at all. Each other target of it is refused before any is
 // described, so the refusal does not depend on what the entry is or on
-// whether its owner could still reverse it.
+// whether its owner could still reverse it. It depends on whether the change
+// set reverses as a whole (boundEntryRefusalTx).
 func (r rollbackQueryRepository) historyEntryRollbackPlansTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, reads *rollbackChangeSetReads, targets []rollbackMutationTarget) ([]historyEntryRollbackPlan, error) {
 	plans := make([]historyEntryRollbackPlan, len(targets))
 	var open []int
@@ -70,8 +71,12 @@ func (r rollbackQueryRepository) historyEntryRollbackPlansTx(ctx context.Context
 		return nil, err
 	}
 	if wholeOnly {
+		refusal, err := r.boundEntryRefusalTx(ctx, tx, reads)
+		if err != nil {
+			return nil, err
+		}
 		for _, index := range open {
-			plans[index].err = &RollbackPreconditionError{ReasonCode: "entry_requires_change_set"}
+			plans[index].err = refusal
 		}
 		return plans, nil
 	}
@@ -122,7 +127,11 @@ func (r rollbackQueryRepository) historyEntryRollbackPlanTx(ctx context.Context,
 	if err != nil {
 		return rollbackPlan{}, err
 	}
-	plan.RequiresChangeSet = requiresChangeSet
+	if requiresChangeSet {
+		if plan.BoundEntryRefusal, err = r.boundEntryRefusalTx(ctx, tx, reads); err != nil {
+			return rollbackPlan{}, err
+		}
+	}
 	return plan, nil
 }
 

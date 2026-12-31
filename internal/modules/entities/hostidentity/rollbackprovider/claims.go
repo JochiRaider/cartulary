@@ -32,7 +32,7 @@ var identifierColumns = map[string][]string{
 // prepareIdentifierClaimRestoreTx locks and checks the claims the restored
 // records will hold, then releases their current claims until finalization.
 // Each step is one statement for the whole set of records.
-func prepareIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx, entityType string, admit SourceAdmission, request rollbackcontract.IdentifierClaimRestoreRequest) error {
+func prepareIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx, entityType string, admit rollbackcontract.SnapshotAdmission, request rollbackcontract.IdentifierClaimRestoreRequest) error {
 	recordIDs := make([]uuid.UUID, 0, len(request.Records))
 	for _, record := range request.Records {
 		if record.RecordID == uuid.Nil {
@@ -194,7 +194,7 @@ SELECT record_id, identifier_type, normalized_value
 // preserved exact-match identifiers.
 func addRollbackIdentifierTuples(
 	tuples map[claimTuple]struct{},
-	admit SourceAdmission,
+	admit rollbackcontract.SnapshotAdmission,
 	record rollbackcontract.IdentifierClaimRestoreRecord,
 	current map[uuid.UUID]map[string]*string,
 	preserved map[uuid.UUID][]claimTuple,
@@ -204,7 +204,7 @@ func addRollbackIdentifierTuples(
 		return pgx.ErrNoRows
 	}
 	if record.RetainedValue != nil {
-		source, err := admit.retainedSource(record.RetainedValue)
+		source, err := admit.RetainedSource(record.RetainedValue)
 		if err != nil {
 			return err
 		}
