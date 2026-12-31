@@ -106,8 +106,12 @@ WS-9 and landed (section 8.14). GD-8 is built by WS-10 and landed
 Closed on 2026-12-31: WS-V2, the closing validation of WS-8 to WS-16
 (section 8.21), on the main line's `97801d69c`. Every row of `ci` that
 the work reaches has run there and passes, and so does one `make check`.
-WS-15 is the one workstream not built. It waits for the figure of WS-16's
-first item.
+
+Decided on 2026-12-31: WS-15 is not built. WS-16's first item has run in
+the maintainer's own browser (section 8.20). A drawing at the caps moves
+and zooms there at 57 to 60 pictures a second, and a selection is drawn
+within 73 to 130 ms, so fewer pictures would save at most about 50 ms.
+With that no workstream of section 8 is left to do.
 
 Open:
 
@@ -128,10 +132,6 @@ Open:
   from the one the Network Flow NLSpec orders first.
 - WS-4's six readings of the adopted text (section 8.7), any of which
   the maintainer may overturn.
-- What no proof has reached: how fast a drawing at the caps moves in an
-  accelerated browser. The page for it is made and waits for the
-  maintainer's own browser (section 8.20). Everything else WS-16 listed
-  has been run.
 - G-24, which WS-16 found: a graph refused for its size names an error
   code and not what to do.
 
@@ -815,7 +815,8 @@ WS-7, section 8.9). Measured by WS-12, whose browser row has landed
   maintenance guide.
 
 **G-19. A selection draws five pictures (found by WS-5, section 8.8).
-Needs no decision. Not built.**
+Closed on 2026-12-31 and not built: an accelerated browser draws a
+selection within 73 to 130 ms (section 8.20).**
 
 - Remediation: read which of the five pictures a selection needs, and
   draw those. An accelerated browser's figure comes first if WS-16 has
@@ -827,8 +828,9 @@ Needs no decision. Not built.**
   four in 1.0 to 1.1 s (section 8.13).
 - Long-term benefit: a selection answers sooner at every size.
 - Compatibility and migration: none.
-- Risk if left: the cost stands; how large it is in an accelerated
-  browser is not known.
+- Risk if left: a browser without graphics acceleration takes about a
+  second for a selection at the caps. In an accelerated one the pictures
+  after the first cost 26 to 52 ms together.
 - Passes when: the measurement row records fewer pictures for a
   selection; the selection and marks rows pass with no expectation
   changed; and a mutation that drops a picture the selection needs
@@ -2277,8 +2279,8 @@ three units what section 7.5 describes for GD-5.
 | WS-12 Room in the states not measured | G-18 | None; Q-19 is answered (form A) | DONE: measured and its browser row landed 2026-12-30 (section 8.17); the merge of rows built and landed 2026-12-30 (section 8.18) |
 | WS-13 The graph read's columns and sort | G-13 | None; Q-16 is answered (form A) | DONE: built and landed 2026-12-29 (section 8.12) |
 | WS-14 The answer's size, to the platform's owner | Q-17 | None; Q-17 is answered (form A) | DONE: written up 2026-12-30, nothing built (section 8.19) |
-| WS-15 Fewer pictures for a selection | G-19 | The figure of WS-16's first item, which may show it is not worth doing | WAITING (sections 8.11 and 8.20) |
-| WS-16 Proofs no run has reached | G-10's remainder | The maintainer's browser, for its first item | PARTLY DONE: every item but the first is run, and the three faults it found are repaired and landed (section 8.20). The first item's page waits for the maintainer's browser |
+| WS-15 Fewer pictures for a selection | G-19 | Nothing | NOT BUILT, decided 2026-12-31: the figures show it is not worth doing (section 8.20) |
+| WS-16 Proofs no run has reached | G-10's remainder | The maintainer's browser, for its first item | DONE 2026-12-31: the three faults it found are repaired and landed, and the first item has run in the maintainer's browser (section 8.20) |
 | WS-V2 Closing validation | All of WS-8 to WS-16 | Every one of them that was built | DONE 2026-12-31 on `97801d69c`, without WS-15 (section 8.21) |
 
 WS-1 is one step and not several, for two reasons. A package with no
@@ -5001,24 +5003,23 @@ section 5, the new rows proven by mutation, and this tracker updated.
   (section 8.19). It builds nothing: the figures of section 8.8 and the
   reason the decision is not this plan's stand in section 21 of the
   cross-owner tracker.
-- **WS-15. Fewer pictures for a selection (G-19).** No decision. Better
-  after WS-16's first item, which may show it is not worth doing.
+- **WS-15. Fewer pictures for a selection (G-19).** Not built. The figures
+  of WS-16's first item show it is not worth doing (section 8.20).
 - **WS-16. Proofs no run has reached (the remainder of G-10).** Run on
-  2026-12-30, all but the first: how a drawing at the caps moves in an
-  accelerated browser. Section 8.20 has the figures, the three faults the
-  proofs found and repaired, and how to open the page for the first item.
-  Every picture and figure of this plan is still from software drawing.
+  2026-12-30, and its first item, how a drawing at the caps moves in an
+  accelerated browser, on 2026-12-31. Section 8.20 has the figures and the
+  three faults the proofs found and repaired. Every other picture and
+  figure of this plan is from software drawing.
   The browsers of the host this plan ran on cannot be given the graphics
   device, and one attempt reset that host (2026-12-27).
-- **WS-V2. Closing validation.** Done, section 8.21, without WS-15. If
-  WS-15 is built, its own checks close it.
+- **WS-V2. Closing validation.** Done, section 8.21. WS-15 is not built,
+  so nothing follows it.
 
 **A suggested order.** The three units are adopted, and WS-8 to WS-11 have
 landed. WS-12 has measured, and the merge of rows that Q-19 decided has
 landed. WS-14 is written up.
-WS-16 has run but for its first item, which comes whenever the maintainer
-can open the served page. WS-V2 has run. WS-15 follows the first item's
-figure, if that calls for it.
+WS-16 and WS-V2 have run, and WS-15 is not built. Nothing of this list is
+left.
 
 **What this plan met that the next thread will meet.**
 
@@ -5922,12 +5923,11 @@ and any other route's answers.
 
 Started 2026-12-30 on the maintainer's "Do step 1, then stop: WS-16: the
 proofs no run has reached, the first one in your own browser", in the
-worktree `nf-graph-ws1` on `ce4faefff`. **Status: every item but the first
-is run. The proofs found three faults in the drawing this plan built. The
-repairs are built and landed on 2026-12-31**, replayed onto `99f88d6f1`,
-in the commit that adds this section, on the maintainer's "Land the three
-screen repairs on main". The first item waits for the maintainer's
-browser.
+worktree `nf-graph-ws1` on `ce4faefff`. **Status: DONE on 2026-12-31. The
+proofs found three faults in the drawing this plan built. The repairs are
+built and landed on 2026-12-31**, replayed onto `99f88d6f1`, in the commit
+that adds this section, on the maintainer's "Land the three screen repairs
+on main". The first item ran the same day in the maintainer's browser.
 
 **The three faults.** All were in how the drawing meets a screen whose
 pixels are not one to a CSS pixel, which is most laptops' screens. No row
@@ -6089,13 +6089,40 @@ owners. The landing ran the visual suite, and WS-V2 the rest (section
   the same file went in once it held 3 GB. The cause is taken from that
   contrast and not from PostgreSQL's log. It is the Imports owner's.
 
-**The first item, still to do.** Scratch copies of the page are kept
-outside the repository, in this session's kept scripts, as `ws16-page`. It
-shows the product's own drawing component with two made-up graphs at the
-caps, moves, zooms and selects by itself for about 30 seconds, and says
-whether the browser drew in software. Any later thread can do the same
-with the measurement row's steps. Its figure decides whether WS-15 (G-19)
-is worth doing.
+**The first item: an accelerated browser.** Run by the maintainer on
+2026-12-31 in their own Chrome 159, which drew through Intel graphics and
+Direct3D 11, at one device pixel to a CSS pixel and a region of 1,486 by
+575. The page is a scratch page. It shows the product's own drawing
+component, with WS-16's repairs, and two made-up graphs at the caps: one
+with its edges spread evenly and one with a few busy vertices. It moves,
+zooms and selects by itself. One run.
+
+| Figure at the caps | Even graph | Uneven graph |
+| --- | --- | --- |
+| Layout, before the first picture | 3.3 s | 2.3 s |
+| Dragging without a pause | 59 pictures a second | 57 |
+| Zooming without a pause | 58 pictures a second | 60 |
+| One picture of a drag, waited for | 17 ms | 22 ms |
+| One picture of a zoom, waited for | 19 ms | 29 ms |
+| Press to the selected vertex's name | 9 to 47 ms | 10 to 24 ms |
+| Press to the last picture of a selection, each waited for | 73 ms: 39, 25 and 1 | 130 ms: 61, 50 and 2 |
+
+- The browser itself draws 60 pictures a second, so moving and zooming
+  keep up with it. What an analyst waits for is the layout, which runs
+  once per graph and does not use the graphics device.
+- **WS-15 is not worth doing.** Leaving out every picture of a selection
+  but the first would save 26 ms in one graph and 52 ms in the other. The
+  maintainer was offered to have WS-15 decided from these figures, and
+  sent them. A browser without acceleration still takes about a second.
+- The uneven graph drew 78 pictures in the 2.4 s after it opened, where
+  the even one drew two. The same page in this host's browser draws two
+  with no mouse or a still one, and 23 with a mouse moving over the
+  drawing. So a moving mouse accounts for it, though the run does not say
+  whether there was one. The figures above are taken after the drawing had
+  come to rest.
+- Not measured: a screen of a higher density or a larger window, which
+  have more pixels to fill, other graphics hardware, and the whole product
+  around the drawing.
 
 **Not proven.** A real change of screen: the row and the scratch pages
 change the ratio by the browser's emulation. A capture larger than the
@@ -6178,9 +6205,10 @@ drag step and 1,014 to 1,372 ms for a wheel step (sections 8.13 and 8.14).
 - The planted faults of each workstream again. Each is recorded with its
   workstream.
 
-**What the plan leaves open.** WS-16's first item, how a drawing at the
-caps moves in an accelerated browser, and WS-15, which waits for it. G-20
-to G-24 of section 5, which are found and not built. Section 21 of the
+**What the plan leaves open.** At the time of this validation, WS-16's
+first item and WS-15, which waited for it. Both were settled later the
+same day (section 8.20). G-20 to G-24 of section 5 are found and not
+built. Section 21 of the
 cross-owner tracker, the size of a large graph answer, which waits for the
 platform's owner. The readings listed under "Open" at the head of this
 document.
@@ -6750,3 +6778,10 @@ document.
   this plan holds a stray speck of two pixels. Check: section 8.21, and
   `make lint-markdown` in the worktree. Next: the maintainer opens the page
   of WS-16's first item, whose figure decides WS-15.
+- **2026-12-31. WS-16's first item run, and WS-15 decided (section
+  8.20).** The maintainer ran the page in their own accelerated browser and
+  sent its figures. A drawing at the caps moves at the browser's own pace,
+  and a selection is drawn within 73 to 130 ms. WS-15 is therefore not
+  built, and G-19 is closed. Check: section 8.20, and `make lint-markdown`
+  in the worktree. Next: nothing of section 8. The open items are at the
+  head of this document.
