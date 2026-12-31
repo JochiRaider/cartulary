@@ -1,7 +1,7 @@
 ---
 title: Network Flow Activity NLSpec
 status: adopted/current
-document_version: 11.5.0
+document_version: 11.6.0
 contract_major: 11
 profile_id: network_flow_activity
 document_class: nlspec
@@ -9,17 +9,30 @@ document_class: nlspec
 
 ## 1. Status, scope, authority, and extension profile
 
-Version `11.5.0` is adopted/current. The maintainer adopted it on 2026-12-29
-with the answer "Yes, version 11.5.0 (Recommended)", when Core 01 REQ-01-724
-required the media type `application/json` of every public JSON request body.
-The check follows body presence and precedes the request body byte bound and
-strict JSON framing (NF-REQ-020, Table 21-C precedence 4), and a request that
-fails it uses the Core `415 unsupported_media_type` envelope with empty
-details. The change is in the Table 1-A class for a Core platform admission
-rule. NF-REQ-181 names this document version. Contract major 11, state 7,
-configuration major 2, every route, wire contract, schema identifier, row
-object, digest, limit, Network Flow error code and closed wire token, and every
-requirement and acceptance-criterion identifier, are unchanged.
+Version `11.6.0` is adopted/current. The maintainer adopted it on 2026-12-31
+with the answer "Adopt GD-9 (Recommended)", given to the question whether to
+adopt unit GD-9 of the Network Flow graph drawing plan. NF-REQ-138 orders all
+six limits of a graph and has every answer independent of the order in which
+source rows are read. NF-REQ-172 says when a graph read goes on past a proven
+excess, and NF-REQ-192 has the digits judged on complete sums, after the
+iteration. Table 1-A gains a minor-version class for an error answer brought to
+adopted text, and NF-AC-132 is added. NF-REQ-181 names this document version.
+Contract major 11, state 7, configuration major 2, every route, wire contract,
+schema identifier, row object, digest, limit value, Network Flow error code,
+reason token and closed wire token, and every earlier requirement and
+acceptance-criterion identifier, are unchanged.
+
+Version `11.5.0` was adopted on 2026-12-29 with the answer "Yes, version 11.5.0
+(Recommended)", when Core 01 REQ-01-724 required the media type
+`application/json` of every public JSON request body. The check follows body
+presence and precedes the request body byte bound and strict JSON framing
+(NF-REQ-020, Table 21-C precedence 4), and a request that fails it uses the
+Core `415 unsupported_media_type` envelope with empty details. The change is in
+the Table 1-A class for a Core platform admission rule. NF-REQ-181 names this
+document version. Contract major 11, state 7, configuration major 2, every
+route, wire contract, schema identifier, row object, digest, limit, Network
+Flow error code and closed wire token, and every requirement and
+acceptance-criterion identifier, are unchanged.
 
 Version `11.4.0` was adopted on 2026-12-27 with the answer "Adopt both", given
 to the question whether to adopt units GD-1 and GD-2 of the Network Flow graph
@@ -227,6 +240,7 @@ Network Flow MUST NOT define or emit profile-local contract-discovery metadata. 
 | Changed durable storage form of retained state, with a new logical row contract version, that every read rebuilds into unchanged routes, wire members, schemas, persisted resources, identifiers, digests, error codes and closed tokens | Increment minor version. |
 | Raised Table 20-A resource-limit default, within that limit's unchanged minimum and maximum, that changes no route, wire member, schema, state, error code, or closed token | Increment minor version. |
 | A Core platform admission rule that applies to every public JSON operation and adds no Network Flow route, wire member, schema, state, error code, or closed token | Increment minor version. |
+| An error answer brought to adopted text, in the limit an over-limit request names, the `actual` it reports, or the human-readable summary of Core 01 REQ-01-229, that changes no route, status, error code, reason token, wire member, schema, accepted result, or stored resource | Increment minor version. |
 | Any other changed default, limit, ordering, normalization, identity, digest, lifecycle, authorization, disclosure, or audit behavior | Increment contract major and every affected schema or algorithm ID. |
 | Changed source aliases, requiredness, transform, empty-value policy, or timestamp interpretation | Introduce a new immutable `source_profile_id`; do not mutate the prior profile. |
 
@@ -2859,7 +2873,7 @@ result, but reachability and persistence remain absent.
 **NF-REQ-138**
 Graph over-limit cases MUST fail with deterministic errors before emitting partial graph output. The implementation MUST NOT render a partial unlabeled graph, drop vertices silently, or return partial edges without an explicit error.
 
-The implementation MUST evaluate limits in this exact order after filter/time selection: distinct endpoint vertex count, distinct aggregate edge count, `bytes_sum` digit count by edge ID order, then `packets_sum` digit count by edge ID order. It MUST stop at the first failure and return respectively `reason_code='vertex_limit_exceeded'`, `edge_limit_exceeded`, `bytes_sum_digit_limit_exceeded`, or `packets_sum_digit_limit_exceeded`. For count limits, `actual_value` MUST be `limit_value + 1`, established by bounded streaming; for digit limits it MUST be the exact canonical decimal digit count of the first failing aggregate.
+The implementation MUST judge a graph's limits in this exact order: time bucket count, at admission and before any source row is read; contributing row count, over the rows that the table scope, the filters, and the time range select; distinct endpoint vertex count; distinct aggregate edge count; `bytes_sum` digit count by edge ID order; then `packets_sum` digit count by edge ID order. The last four are judged over all contributing rows. It MUST fail at the first limit in this order that the graph exceeds and return respectively `reason_code='time_bucket_limit_exceeded'`, `contributing_row_limit_exceeded`, `vertex_limit_exceeded`, `edge_limit_exceeded`, `bytes_sum_digit_limit_exceeded`, or `packets_sum_digit_limit_exceeded`. For count limits, `actual` MUST be `limit + 1`, established by bounded streaming; for digit limits it MUST be the exact canonical decimal digit count of the first failing aggregate over all of its contributing rows. Neither the reason nor `actual` depends on the order in which source rows are read.
 
 **NF-REQ-138a**
 The adapter MUST map only Graph Projection v2 outcomes according to Table 14-G6
@@ -3706,7 +3720,7 @@ other concurrent work. A deployment that raises a row limit MUST select a
 participant budget covered by the same kind of evidence.
 
 **NF-REQ-172**
-Every limit-exceeded error MUST include `limit_key`, `limit`, `actual`, and `phase` in `error.details`. Count-based streaming enforcement MUST stop after proving one excess item and set `actual=limit+1`; it MUST NOT scan further merely to disclose a total. Scalar-length and aggregate-digit errors MUST report the exact observed scalar or digit length. These values are available only on incident-authorized routes; logs and telemetry MUST omit `actual` unless Core policy permits it.
+Every limit-exceeded error MUST include `limit_key`, `limit`, `actual`, and `phase` in `error.details`. Count-based streaming enforcement MUST stop counting after proving one excess item and set `actual=limit+1`; it MUST NOT scan further merely to disclose a total. A graph read continues past a proven excess only while a limit that NF-REQ-138 places earlier is undecided, and it MUST NOT hold more than `limit+1` of any counted object. Scalar-length and aggregate-digit errors MUST report the exact observed scalar or digit length. These values are available only on incident-authorized routes; logs and telemetry MUST omit `actual` unless Core policy permits it.
 
 **Table 20-B. Fixed non-configurable protocol bounds**
 
@@ -4216,6 +4230,7 @@ require one row, selector, or fixture annotation per criterion.
 | `NF-AC-128` | A seeded entry with a valid IPv4 or IPv6 value applies exactly one removable `network_flow.endpoint_ip` `eq` filter and lists the matching rows of every active table in scope, grouped by table, with no other rows. It states the covered scope when the active tables exceed the selected-table limit, and it starts no graph query, indicator link, or row selection. An unknown target, an invalid value, or a workspace with no active table gives an unseeded load and no request that carries the value. The value appears in no URL, stored state, or server resource. |
 | `NF-AC-129` | A row query sorted by `network_flow_table_order` returns each table's rows contiguously, with tables in workspace order, on a fixture whose table identifier order differs from its creation order. A continuation that crosses a table boundary returns no duplicate and no gap, and a seeded result groups its matches in that order. |
 | `NF-AC-131` | For one accepted result the graph drawing holds exactly the objects of the object lists for the same result and bucket, with each edge in exactly one line and each `unknown` line undirected. A press on a vertex or on a one-edge line issues the contributor query of NF-REQ-168 or NF-REQ-169 with the stable selector and no position, label, or line value; a press on a several-edge line lists its edges and issues no request. A selection made in either presentation shows in the other. A vertex present in two buckets has one position in both, two layouts of one result give the same positions, and no request, stored resource, or browser storage holds a position. With no usable graphics context, after an unrestored context loss, and for a result over 5,000 vertices or 10,000 edges, the panel states the reason, draws no part of the result, and keeps the object lists working. Computing positions does not change the status-strip token. |
+| `NF-AC-132` | For each two limits of NF-REQ-138 that one selection exceeds at once, every order of its source rows returns the reason of the earlier limit and the same `actual`, with and without time buckets, and no partial output. |
 
 
 ## 24. Core amendments and adoption blocker checklist
@@ -4250,7 +4265,7 @@ This NLSpec may remain `adopted/current` only while the adoption checklist in Ta
 
 **NF-REQ-181**
 The primary owner document identity is
-`cartulary.network_flow_activity.current.v11`, version `11.5.0`. Its runtime
+`cartulary.network_flow_activity.current.v11`, version `11.6.0`. Its runtime
 dependency is `profile_id='import'`, `required_contract_major=1`, bound to the
 exact Import owner manifest version and digest selected by the Extensions
 dependency declaration set. The recognized profile is claimable at contract
@@ -4607,13 +4622,14 @@ references, vertices, and edges. It MUST NOT first load, copy, or sort the
 complete table-scope row set or retain contributing row slices on graph
 objects.
 
-Contributing-row, vertex, edge, counter-digit, example-reference, and
-cancellation checks occur during iteration. Count-based rejection stops after
-proving `limit+1`. Cancellation is checked before the scan, at least every
-1,024 examined rows, before projection, and before publication. Contributor
-queries use fixed selector-aware predicates and keyset paging, retain at most
-one result page plus cursor state, and do not reconstruct unrelated graph
-objects.
+Contributing-row, vertex, edge, example-reference, and cancellation checks
+occur during iteration. Counter-digit checks read complete sums and occur after
+it. NF-REQ-138 decides which limit a rejection names, and NF-REQ-172 when a
+proven excess ends the iteration. Cancellation is checked before the scan, at
+least every 1,024 examined rows, before projection, and before publication.
+Contributor queries use fixed selector-aware predicates and keyset paging,
+retain at most one result page plus cursor state, and do not reconstruct
+unrelated graph objects.
 
 **NF-REQ-193**
 

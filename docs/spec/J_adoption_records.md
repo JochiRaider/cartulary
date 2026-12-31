@@ -7318,6 +7318,81 @@ or retired and no heading changes. Appendix C, which is not normative, called
 `email citext UNIQUE` a conformant form for accounts; its examples of the four
 compared values name forms that fit the adopted rules.
 
+The maintainer's 2026-12-31 instruction "Do step 18, then stop: WS-18: put Q-20
+to Q-22 and the texts GD-9 to GD-12 to you, then apply what you adopt" asked
+for three decisions and four units of the [Network Flow graph drawing
+tracker](../handoffs/network-flow-graph-drawing-tracker.md). Three answers of
+that day settle the decisions: "Rows first (Recommended)" to Q-20, on the place
+of the contributing-row limit among a graph's limits; "Our own arrowhead
+(Recommended)" to Q-21, on the hit area of an arrowhead; and "Yes, fix it here
+(Recommended)" to Q-22, on the server's error texts. Four more adopt the units,
+each shown whole: "Adopt GD-9 (Recommended)", "Adopt GD-10 (Recommended)",
+"Adopt GD-11 (Recommended)" and "Adopt GD-12 (Recommended)". They are §7.9 to
+§7.12 of the tracker.
+
+GD-9 makes Network Flow 11.6.0. The second paragraph of NF-REQ-138 is replaced.
+It ordered vertices, edges and the digits of two sums and was silent on the
+rows; it now orders all six limits, time buckets and contributing rows first,
+and has neither the reason nor `actual` depend on the order in which rows are
+read. One sentence of NF-REQ-172 is replaced by two: a graph read goes on past
+a proven excess only while an earlier limit is undecided, and holds no more
+than the limit and one of any counted object. Two sentences of NF-REQ-192 are
+replaced by three, which put the digit checks after the iteration, on complete
+sums. NF-REQ-138 also used the member names `actual_value` and `limit_value`,
+where NF-REQ-172 and NF-REQ-198 have `actual` and `limit`; the new words use
+the latter.
+
+Table 1-A gains a minor-version class for an error answer brought to adopted
+text, and Table 23-A the row `NF-AC-132`. Contract major 11 stays: no route,
+status, code, reason token, member, limit value or accepted graph changes, and
+what changes is which of two true refusals a request gets and the figure beside
+it. The front matter, the status text, NF-REQ-181, the Core 00 §4.2 profile
+table and Extensions EXT-REQ-170 name 11.6.0; Extensions stays at 0.14.15.
+
+GD-10, GD-11 and GD-12 make Design 0.30.0. GD-10 adds the row
+`scope_limit_refusal` to the table of error families in §10.8, after
+`initial_load_failure`, a paragraph to §13.1 after the one on table, query,
+graph, contributor and indicator-link flows, and the row `D-AC-121`. A request
+refused for a limit offers the controls that narrow it and no `Retry`, and a
+failure is worded from its typed code and never shows it. GD-11 adds a
+paragraph to §13.1 after the one on the saved result viewer's arrangement, and
+the row `D-AC-122`: four lists that open from a control are popovers of §12.6,
+move nothing and close with Escape. GD-12 adds a paragraph to §13.1 after
+GD-10's, and the row `D-AC-123`: the active table's tab lies whole inside its
+strip.
+
+Three units were corrected by the recheck before they were put, and the
+questions said so. GD-9 left NF-REQ-192 out, which has the digits checked
+"during iteration" and would have contradicted it. GD-10 asked for a way under
+the limit in every case; of the five codes that declare
+`reduce_scope_or_limits`, one counts tables and one counts saved graphs, and an
+analyst has no way under the numbers that are retained, since nothing purges a
+deleted table or a retired saved graph. The criterion of GD-11 had a second
+Escape close the query controls wherever they are open, and in the rows view of
+a large window nothing closes them. "Exceeds" also replaced "passes", which
+reads both ways of a limit; the texts in the questions held that change, and
+the questions did not name it.
+
+The recheck read the documents as committed at `7bf39ad5e`: Network Flow
+11.5.0, every passage with the units' key words, Tables 1-A, 7-A, 7-B, 20-A and
+21-B1 to 21-D, NF-REQ-138, NF-REQ-172, NF-REQ-192 and NF-REQ-198, and the
+fixture rows on limits; Core 01 REQ-01-229; and Design 0.29.0, §2.1, §8.5,
+§10.8, §12.6 and §13.1. The added Design paragraphs hold none of the excluded
+patterns of §2.1. The evidence is in the tracker, §8.22 and §8.23: the same
+rows in another order name another limit and another figure; a refusal over
+400,000 rows takes 0.8 to 1.8 seconds with the rows first; and in a browser
+each of the four lists ignores Escape, a refused graph shows its error code,
+and a new table's tab lies mostly outside its strip.
+
+The builds are workstreams WS-19 to WS-24 of the tracker, and none is started
+when this record is written. Until they land, the server, the browser and
+`contracts/design/presentation.v2.json`, which §3.1.1 of Design has project the
+closed error-family rows, are behind the adopted text.
+
+The documentation lint counts 1649 requirements, 720 criteria and 11724 pairs
+with no finding, as before the units, and it changed no file. Rows of Design
+§18 and of the Network Flow NLSpec's Table 23-A are outside those counts.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -7558,6 +7633,7 @@ records are in §J.1 or in the document the row names.
 | Report builder authoring libraries AL-9 | 2026-12-29 | Maintainer instruction "Do step 7, then stop: Authorize prosemirror-tables (Q-17) and adopt AL-9 in the parts you name" and the answers "All three, corrected (Recommended)" and "Tab between cells (Recommended)" | Report Composition 2.14.0: front matter, §1, REQ-RC-037, Table 7-F1 (`content`), the new Tables 7-F1i and 7-F1j, one sentence of REQ-RC-100, the new REQ-RC-100b, four clauses and two new paragraphs of REQ-RC-109, the last sentence of REQ-RC-105, Table 13-A and Table 16-A (`RC-FIX-129`, `RC-FIX-133` to `RC-FIX-135`). Core 04 REQ-04-046d, one new sentence, and AC-680, one clause. Design 0.29.0: front matter and version paragraph; §13.2, three passages of the paragraph on in-place text editing and two new paragraphs. Slide text can hold a table of at most 40 rows and 12 columns whose columns take stored shares of its width, with commands, keys and a pasted form of its own. Every deck document stored before stays valid. No route, error code, schema identifier, criterion identifier, trailer or Appendix F row changes. The record is the "adopt unit AL-9" paragraphs of §J.1. | None |
 | Cross-owner residual gaps DB-2 | 2026-12-30 | Maintainer instruction "Yes, go on with WS-24" and answers "Reworded (Recommended)" and "Authorize 63 (Recommended)" | Core 01 §2.1A (DB-2): one sentence added to the foreign-key paragraph; source generation also rejects a non-unique index of the form DB-1 describes when another non-partial B-tree index of the same table, a constraint's index included, begins with the same plain key columns in the same order, each ascending with nulls last. Ten indexes of seven owners meet the sentence at head; one appended migration, number 63, that drops them is authorized. No requirement or acceptance-criterion identifier, heading, trailer, typed contract or document version changes, and no code changes with the adoption; the migration and the generator rule follow with the build. The record is the 2026-12-30 paragraphs of §J.1 that name DB-2. | None |
 | Cross-owner residual gaps CK-1, RV-4, RV-5 and IB-2, with Parties SP-1 | 2026-12-30 | Maintainer message "I approve all five decisions, subject to the following implementation constraints", with the constraints of each decision; the wording of the sentences is the drafter's | Core 01 REQ-01-497 (SP-1): comparison folds only `A` to `Z`; new paragraph, with the exact match of an Identity's `email` left to Core 02 REQ-02-270. Core 01 REQ-01-494 and REQ-01-495, one bullet each, and REQ-01-488, one new paragraph (CK-1): tags and aliases compare under full case folding; the server and the database derive one key; a changed key is audited for collisions first, and a collision fails the migration unchanged. Core 02 REQ-02-265, one new paragraph (RV-4): rollback of a Party, Task Request, Decision or Artifact restores a complete snapshot or refuses it. Core 01 REQ-01-108, one sentence replaced by two, and one row of the §3.3.6.2 reason table (RV-5): `entry_requires_change_set` only where the change set can be reversed. Core 01 REQ-01-666, one table row and one new paragraph (IB-2): identity order and affected-row counts belong to `entities.source_identity_admitted`. Core 04 AC-311 amended; AC-710, AC-711 and AC-712 new. Trailers of REQ-01-488, REQ-01-494, REQ-01-495, REQ-01-497, REQ-01-108 and REQ-02-265. Appendix F navigation. One appended migration for the stored keys and indexes of the comparison rules. The record is the 2026-12-30 paragraphs of §J.1 that name these units. | None |
+| Network Flow graph drawing GD-9, GD-10, GD-11 and GD-12 | 2026-12-31 | Maintainer instruction "Do step 18, then stop: WS-18: put Q-20 to Q-22 and the texts GD-9 to GD-12 to you, then apply what you adopt", and the answers "Adopt GD-9 (Recommended)", "Adopt GD-10 (Recommended)", "Adopt GD-11 (Recommended)" and "Adopt GD-12 (Recommended)", after the answers "Rows first (Recommended)", "Our own arrowhead (Recommended)" and "Yes, fix it here (Recommended)" to decisions Q-20, Q-21 and Q-22 of the tracker | Network Flow 11.6.0 (GD-9): the front matter and status paragraph; the second paragraph of NF-REQ-138, one sentence of NF-REQ-172 and two of NF-REQ-192, replaced; the Table 1-A class for an error answer brought to adopted text; NF-AC-132 (new); NF-REQ-181. The Core 00 §4.2 profile table and Extensions EXT-REQ-170 name 11.6.0; Extensions stays at 0.14.15. Design 0.30.0 front matter and version paragraph; §10.8, the new row `scope_limit_refusal` (GD-10); §13.1, one paragraph each on the words of a failure (GD-10), on four popovers (GD-11) and on the active table's tab (GD-12); §18.3, the new rows `D-AC-121`, `D-AC-122` and `D-AC-123`. A graph's six limits have one order and an answer that does not follow the order of reading. A request refused for a limit offers no retry. No route, status, error code, reason token, wire member, schema, state, limit value, token, component variant or fixture changes. The record is the 2026-12-31 paragraphs of §J.1 that name GD-9 to GD-12. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

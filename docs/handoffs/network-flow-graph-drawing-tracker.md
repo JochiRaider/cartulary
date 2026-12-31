@@ -111,7 +111,16 @@ Decided on 2026-12-31: WS-15 is not built. WS-16's first item has run in
 the maintainer's own browser (section 8.20). A drawing at the caps moves
 and zooms there at 57 to 60 pictures a second, and a selection is drawn
 within 73 to 130 ms, so fewer pictures would save at most about 50 ms.
-With that no workstream of section 8 is left to do.
+With that no workstream of section 8 was left to do.
+
+Planned on 2026-12-31, at the maintainer's request: the remediation of the
+faults that the work above found and left, G-20 to G-24, and of two more
+that the planning found, G-25 and G-26. Section 8.22 has the plan, WS-17
+to WS-24 and a closing WS-V3. WS-17, its baseline and probes, ran the same
+day (section 8.23): every cause is confirmed, Q-20 has its figures, and one
+more gap was found, G-27. WS-18 followed: the maintainer answered Q-20 to
+Q-22 and adopted GD-9 to GD-12, as Network Flow 11.6.0 and Design 0.30.0
+(sections 7.9 to 7.12). Nothing of the plan is built.
 
 Open:
 
@@ -120,20 +129,15 @@ Open:
   view as well as the Graph view.
 - The readings and choices of the merge of rows that Q-19 decided
   (section 8.18), which the maintainer may overturn.
-- G-22 and G-23, which WS-12 found: the active table's tab can be out of
-  view, and opened applied filters push the drawing down.
+- G-20 to G-27, each found and not built, with a plan in section 8.22. Its
+  decisions are made and its text is adopted, so WS-19 to WS-24 wait only
+  for the maintainer's word to start.
 - WS-9's three readings of GD-7, which the maintainer may overturn
   (section 8.14).
 - WS-10's five readings of GD-8, which the maintainer may overturn
   (section 8.15).
-- G-21, which WS-8 found: a line's arrowhead answers up to 3 CSS px
-  further out than Design's 4.
-- G-20, which WS-13 found: the limit a refused graph names can differ
-  from the one the Network Flow NLSpec orders first.
 - WS-4's six readings of the adopted text (section 8.7), any of which
   the maintainer may overturn.
-- G-24, which WS-16 found: a graph refused for its size names an error
-  code and not what to do.
 
 Section 3 records what was read and how. Section 4 holds the findings and
 section 5 one entry per gap, each with its remediation, the areas it
@@ -836,117 +840,275 @@ selection within 73 to 130 ms (section 8.20).**
   changed; and a mutation that drops a picture the selection needs
   fails a row.
 
-**G-20. A refused graph can name the wrong limit (found by WS-13, section
-8.12). Server work, outside the scope of section 1. Taken up only on the
-maintainer's word. Not built.**
+**G-20. A refused graph can name the wrong limit, and a wrong figure
+(found by WS-13, section 8.12; widened 2026-12-31). Not built. Planned as
+WS-19, under GD-9.**
 
-- Remediation: count distinct vertices and then distinct edges to the
-  end of the selected rows, each held to its limit plus one, and judge
-  in the order NF-REQ-138 states: vertices, edges, the digits of the
-  byte sums, the digits of the packet sums, the last two by edge
-  identifier.
-- Area: `composeDefaultGraphRow`, `composeTimeBucketGraphRow` and
-  `addGraphEdgeAggregate` in `internal/modules/networkflow`.
-- Rationale: the composition checks every limit row by row and reports
-  the first one passed. Over a graph past two limits the reason follows
-  the order of the rows, where the requirement fixes it.
-- Long-term benefit: an analyst who narrows a refused graph is told the
-  limit that the specification says comes first.
-- Compatibility and migration: a refused graph may name another reason
-  than before. No accepted graph changes.
-- Risk if left: small. The refusal is right, the reason named is true,
-  and the same query gives the same reason.
-- Passes when: a graph past the vertex and the edge limit is refused for
-  its vertices in every order of its rows, and one past both digit
-  limits for the byte sum of its first such edge; and a mutation that
-  judges edges first fails.
+- Remediation: one judge. The two row composers become one with an
+  optional time bucket. A row only adds to what is counted, each count
+  held to its limit plus one, and reports no limit but its own, that of
+  the contributing rows. `validateGraphLimits`, which already judges in
+  the order of NF-REQ-138, is then the only place that refuses. GD-9 gives
+  the contributing-row limit the place in that order which the text leaves
+  open.
+- Area: specification (NF-REQ-138, NF-REQ-172, NF-REQ-192), implementation
+  (`graph.go`, `graph_temporal.go` and `graph_source_composer.go` in
+  `internal/modules/networkflow`), tests and three frozen fixtures.
+- Rationale: the limits are checked row by row, so the first one passed is
+  reported and the ordered judge at the end of the read is never reached
+  by a graph over a limit. The reason then follows the order of the rows,
+  where the requirement fixes it. The figure does too: for one edge whose
+  byte sum has 6 digits, over a limit of 1, the answer said 2 in one order
+  of its rows and 6 in the other. NF-REQ-138 asks for the digits of the
+  whole sum.
+- Long-term benefit: the refusal depends on what was selected and not on
+  how it was read, so a change of the read's order, index or source cannot
+  change an answer. One composer is left to extend with the next way of
+  aggregating, where two that are about four fifths alike are kept in step
+  by hand.
+- Compatibility and migration: no accepted graph, route, status, code,
+  reason token or member changes, and nothing stored. A graph over two
+  limits may name another one than before. `NF-FIX-008`, `018` and `028`
+  are frozen again, since they pin how many rows a refused graph read. A
+  graph over its vertices or edges is refused after its rows are read, not
+  at the first excess. Over 400,000 rows that took 0.8 s for vertices and
+  1.6 to 1.8 s for edges, where the first excess is reported after 0.6 s
+  today and an accepted graph takes 3.7 to 4.2 s (section 8.23).
+- Risk if left: small for an analyst, since every reason named is true. It
+  is larger for the module: the specified order exists in code that never
+  decides, and a reader of `validateGraphLimits` believes it does.
+- Passes when: for each two limits a selection passes at once, every order
+  of its rows gives the same reason and the same `actual`, in both ways of
+  aggregating; `actual` for digits is that of the whole sum; no check of a
+  result's limit is left in the row composer; and a mutation that judges
+  edges before vertices, or a partial sum, fails.
 
 **G-21. A line's arrowhead answers too far out (found by WS-8, section
-8.13). Not built.**
+8.13; cause found 2026-12-31). Not built. Planned as WS-24.**
 
-- Remediation: hold the line the library finds to its drawn shape, the
-  arrowhead's triangle included, before it answers; or have the library
-  corrected upstream and take the release.
-- Area: under `apps/web/src/networkFlow/graphDrawing/`.
-- Rationale: Design §13.1 ends a mark's hit area 4 CSS px beyond its
-  drawn edge. The library widens the picked area about an arrowhead as a
-  rectangle and not along the triangle. On a line 6 CSS px wide the head
-  answered at 10, 13 and 16 px from the axis where its edge plus 4 px
-  lies at about 7.5, 10 and 13. The body of the line is right.
-- Long-term benefit: empty ground beside an arrowhead selects nothing.
-- Compatibility and migration: none.
-- Risk if left: small. It reaches 3 px, only beside a head, and never
-  over a vertex, which answers first.
+- Remediation: give the library an arrowhead of the drawing's own. The
+  library takes a head as a value with its shape's distance function, so
+  the drawing supplies one whose picked area is measured from the drawn
+  triangle, and leaves the painted one as it is.
+- Area: implementation, one module under
+  `apps/web/src/networkFlow/graphDrawing/`, and tests. No specification
+  text: Design §13.1 already says 4 CSS px beyond the drawn edge.
+- Rationale: the first record of this gap called the area a rectangle. It
+  is a larger triangle. For picking, the library widens the strip a head
+  is drawn on, and then still reads the head's own coordinates from the
+  strip's edge, so the triangle grows with it. On a line 6 CSS px wide
+  that is a factor of 16.5 to 12, which gives 10.3, 13.8 and 16.5 px where
+  WS-8 saw answers at 10, 13 and 16. WS-17 ran the repair in scratch: a
+  6 px line then answers 4.2 to 5.1 px out, where it answered 7.1 to
+  7.6 px out, and no channel of the picture changes (section 8.23). Sigma
+  4.1.4, the pinned build, was the newest release on 2026-12-31.
+- Long-term benefit: every mark keeps one rule for its hit area, stated in
+  one folder, and empty ground beside an arrowhead selects nothing.
+- Compatibility and migration: none stored or sent. The module leans on
+  two names of the library's shader, the distance to the line's axis and
+  the line's thickness, which its declared types do not promise, so a new
+  release may need it changed. The exact pin and the
+  browser row hold that, and the module goes when a release measures its
+  own heads.
+- Risk if left: small. It reaches 3 px, only beside a head, and never over
+  a vertex, which answers first. It is a known breach of an adopted rule.
 - Passes when: a press 5 CSS px or more outside a thick line's arrowhead
-  selects nothing, on both sides and at three places along the head, and
-  the library's answer taken unheld fails it.
+  selects nothing, on both sides and at three places along the head; a
+  press 3 CSS px outside it selects the line; no pixel of the drawing's
+  goldens changes; and the library's own head fails the first of these.
 
 **G-22. The active table's tab can be out of view (found by WS-12, section
-8.17). Not built.**
+8.17). Not built. Planned as WS-23, under GD-12.**
 
-- Remediation: bring the active table's tab into view in its strip when
-  the table becomes active and when the strip's size changes.
-- Area: `apps/web/src/networkFlow/NetworkAnalysisWorkspace.tsx`.
+- Remediation: the strip of tables becomes a use of `ViewTabs`, the
+  tablist that the views and presentations already share, and that part
+  keeps its chosen tab in view when the choice, the tabs or the strip's
+  size changes. It scrolls the strip alone and moves no focus.
+- Area: specification (one paragraph of Design §13.1 and a criterion),
+  implementation (`NetworkFlowViewTabs.tsx` and
+  `NetworkAnalysisWorkspace.tsx`), and tests.
 - Rationale: with seven tables the strip is longer than its line and
   scrolls. An import makes its new table the active one, whose tab is
   last, and the strip stays at its start. No tab shown is then marked as
-  the active one, in any of the three views.
+  the active one, in any of the three views. The strip is written out by
+  hand beside a part that does the same for two other tablists, and it is
+  the one that scrolls.
 - Long-term benefit: an analyst with many tables sees which one the rows
-  and the import facts belong to.
-- Compatibility and migration: none.
+  and the import facts belong to. One part owns a tablist's keys, its tab
+  stop and its room, in a workspace component that is 1,644 lines long.
+- Compatibility and migration: none. The tabs keep their names, order,
+  keys and test identifiers.
 - Risk if left: the wrong table is taken for the active one.
 - Passes when: after an import of a table whose tab does not fit, that tab
-  is in view and marked, and a browser row holds it.
+  lies whole inside the strip and is marked, at every supported size; the
+  same after a choice by command and after the window narrows; an
+  analyst's own scroll of the strip stands until one of these; nothing but
+  the strip scrolls; and a browser row holds it.
 
 **G-23. Opened applied filters push the drawing down (found by WS-12,
-section 8.17). Not built.**
+section 8.17). Not built. Planned as WS-22, under GD-11.**
 
-- Remediation: open `Applied filters` over the work area, as `Query
-  controls` opens, or state that it may take the drawing's room.
-- Area: `NetworkFlowQueryControls.tsx` and `NetworkFlowControls.tsx` under
-  `apps/web/src/networkFlow/`.
-- Rationale: opened with one filter and a time window it takes 83 px from
-  the drawing, whose marks all move, and the row's applied scope is cut to
-  a few letters. GD-5 has the closed controls be one row, and says nothing
-  of this list in that row.
+- Remediation: one part for a list or an editor that a Network Analysis
+  control opens over the view: anchored to its control, placed on the side
+  with room, scrolling inside, closed by Escape and returning focus. The
+  applied filters become its use, and with them the applied diagnostic
+  filters, the advanced field filters and the column choices, which are
+  four `details` elements with three ways of being placed today.
+- Area: specification (one paragraph of Design §13.1 and a criterion),
+  implementation (`NetworkFlowQueryControls.tsx`,
+  `NetworkFlowControls.tsx`, `NetworkFlowSemanticGrid.tsx` under
+  `apps/web/src/networkFlow/`), and tests.
+- Rationale: opened with one filter and a time window the list takes 83 px
+  from the drawing, whose marks all move, and the row's applied scope is
+  cut to a few letters. GD-5 has the closed controls be one row, and says
+  nothing of this list in that row. Placing only this list would add a
+  fourth way beside the three.
 - Long-term benefit: reading what is applied does not move the picture it
-  applies to.
-- Compatibility and migration: none.
+  applies to, and the next such list has a part to use.
+- Compatibility and migration: none stored or sent. In the rows view and
+  the rejected view the list also stops moving the grid.
 - Risk if left: 92 px of a drawing are left at 768 by 640 with buckets.
-- Passes when: opening the list changes no box below the row, at every
-  supported size.
+- Passes when: opening any of the four changes no box below its row, at
+  every supported size and in every view that has it; its content is
+  reachable whole; and a mutation that lays it out in the flow fails.
 
-**G-24. A graph refused for its size names a code, not what to do (found
-by WS-16, section 8.20). Not built.**
+**G-24. A refused request names a code, not what to do (found by WS-16,
+section 8.20; widened 2026-12-31). Not built. Planned as WS-21, under
+GD-10.**
 
-- Remediation: say in the workbook's words which limit the graph passed,
-  what the limit is, and that a filter, a time window or fewer tables
-  makes the graph smaller; and say that an earlier query remains applied
-  only where one does.
-- Area: `networkFlowErrors.ts`, `NetworkFlowQueryControls.tsx` and
-  `NetworkAnalysisWorkspace.tsx` under `apps/web/src/networkFlow/`.
+- Remediation: one module of the browser puts every Network Flow failure
+  into words, from its typed code and reason. It is a record over the
+  generated list of route codes, so a code without words does not
+  compile. For a refusal at a limit it says what passed the limit, the
+  limit's value and a way under it. The request error carries the limit's
+  key, value and phase, which the server sends and the browser drops
+  today. The commands follow the error's declared `retry_action`: no
+  `Retry graph` where the same request is refused again, and `Query
+  controls` in its place. The band says that an earlier query remains
+  applied only where one does.
+- Area: specification (a family in Design §10.8, one paragraph of §13.1
+  and a criterion) with its projection
+  `contracts/design/presentation.v2.json`; implementation
+  (`networkFlowErrors.ts` and every place that shows one, listed in
+  section 8.22); tests.
 - Rationale: the first graph an analyst asks of a large table can be over
   the limit. The band then reads "Query failed. The last successful query
   remains applied.", though none has succeeded, and
   `network_flow_graph_limit_exceeded (vertex limit exceeded).` The status
-  strip repeats the code. The one command offered, `Retry graph`, fails
-  again. Design's rule on interface text forbids a raw identifier where
-  neither Core nor Design fixes the string, and no text was found that
-  fixes this one. The wording is older than this plan.
-- Long-term benefit: the analyst knows how to get a graph.
-- Compatibility and migration: text only. Error codes are unchanged.
-- Risk if left: an analyst with a large capture meets a dead end whose
-  way out, a filter, is not named.
+  strip repeats the code, and `Retry graph`, the one command offered,
+  fails again. It is not the graph's fault alone. The browser shows the
+  server's text for any code it has no words for, and for Network Flow
+  that text is the code (G-25). Design's rule on interface text forbids a
+  raw identifier, and its table of error families, "exhaustive for the
+  current design contract", has none for a request that is too large and is
+  refused again when it is repeated.
+- Long-term benefit: the analyst knows how to get a graph, and no failure
+  of any of the 31 route codes shows an identifier, those added later
+  included.
+- Compatibility and migration: text and commands only. Error codes and
+  answers are unchanged. The family is an addition to the design
+  projection, as `terminal_replay_failure` was on 2026-12-24, in the same
+  schema version.
+- Risk if left: an analyst with a large capture meets a dead end whose way
+  out, a filter, is not named.
 - Passes when: a refused first graph names the limit and a way under it,
-  shows no code, and claims no earlier query; and a refused later graph
-  says the earlier one still applies.
+  shows no code, claims no earlier query and offers no `Retry graph`; a
+  refused later graph says that the earlier one still applies; a unit test
+  over the whole registry finds words for each code with no code, reason
+  token or limit key in them; and a failed build of a saved graph is
+  worded by the same module.
+
+**G-25. The server's error text is the error code (found 2026-12-31 while
+planning G-24). Not built. Planned as WS-20, which Q-22 decided.**
+
+- Remediation: one table of sentences in the module, by failure kind,
+  which the one constructor of a public error reads. No caller hands in a
+  text, and the fallback that copies the code into an empty text goes.
+- Area: implementation (`semantic_http_errors.go`,
+  `semantic_http_adapter.go` and `route_error_details.go` in
+  `internal/modules/networkflow`), a conformance test, and ten frozen
+  fixtures. Specification: Core already says it, and GD-9 adds the version
+  class under which a frozen fixture may change for it.
+- Rationale: Core REQ-01-229 makes `error.message` "a human-readable
+  summary" beside `error.code`, "a stable machine-readable error code".
+  All 31 route codes of Network Flow send the code twice. The requirement
+  fixes that form for `internal_error` alone.
+- Long-term benefit: the envelope means what Core says for every caller,
+  and a script or a log that prints it is readable. The browser does not
+  depend on it: Design has the words chosen from the typed code (G-24).
+- Compatibility and migration: a caller that matched on the text breaks,
+  and Core gives it the code for that. `NF-FIX-008`, `009`, `014`, `017`,
+  `018`, `024`, `025`, `026`, `027` and `028` pin the text and are frozen
+  again. Three of them change for G-20 too, so both go in one freeze.
+- Risk if left: a breach of Core that the fixtures hold in place, which
+  every new code repeats.
+- Passes when: for every route code of the registry the answer's text is
+  not empty, is not the code and holds no underscore; the ten fixtures
+  differ from today's in `message` alone, but for what G-20 changes; and
+  `internal_error` is unchanged.
+
+**G-26. Opened lists do not close with Escape (found 2026-12-31 while
+planning G-23, by reading). Not built. Planned as WS-22, under GD-11.**
+
+- Remediation: the part of G-23 closes its own list on Escape, before the
+  controls it stands in, and returns focus to the control.
+- Area: as G-23. Design §8.5 and §12.6 already ask for it: "Dismiss only
+  the innermost layer", and popovers "close through §8.5, and restore
+  focus through §8.5". GD-11 names the four lists as popovers.
+- Rationale: the four are `details` elements, which no browser closes on
+  Escape, and none has a handler. Where `Advanced field filters` is open
+  inside open query controls, the band's own handler takes the key and
+  closes the controls about it and leaves the list open inside them. WS-17
+  ran both in a browser, at four sizes (section 8.23).
+- Long-term benefit: one rule for leaving anything that lies over the
+  view.
+- Compatibility and migration: none.
+- Risk if left: a keyboard user leaves the list by finding its control
+  again, or loses the controls about it.
+- Passes when: with each of the four open, Escape closes it alone and
+  focus is on its control; a second Escape closes the query controls; and
+  a mutation that drops the handler fails.
+
+**G-27. A line from a vertex to itself is not drawn when it has an
+arrowhead (found by WS-17, section 8.23). Not built. Planned as part of
+WS-24.**
+
+- Remediation: the drawing gives each such line its own reach, from the
+  line's width and the vertex's size, so that the arrowhead has room. The
+  library takes that reach as a value of the line's style. A reach that
+  puts the loop's far point 12.5 line widths beyond the vertex's edge drew
+  all seven loops tried.
+- Area: implementation, `graphDrawingStyles.ts` and the model that gives a
+  line its width, and tests. No specification text: Design §13.1 already
+  says that "a line whose two endpoints are one vertex is a loop at that
+  vertex", and that a directed line ends in an arrowhead.
+- Rationale: the library's own loop reaches twice the vertex's radius from
+  its center, whatever the line's width, and an arrowhead is five widths
+  long. Where the head spans too much of the bend, the library blends the
+  line toward a straight one between its two endpoints. For a loop that is
+  a point, under the vertex. The library's arithmetic, worked out by hand,
+  tells for each of eight loops measured whether it is drawn. Without an
+  arrowhead all are drawn, so only a loop of unknown direction shows today.
+- Long-term benefit: the drawing holds every line its count names, and
+  loops stay readable at every width and vertex size.
+- Compatibility and migration: none stored or sent. A golden with a loop
+  would change; none has one.
+- Risk if left: larger than its size. A host that is recorded as talking to
+  itself is rare, and is what some attacks and some faulty exporters leave
+  in a capture. The view counts the line and the lists have it, and the
+  drawing leaves it out without a word.
+- Passes when: a directed loop is drawn and answers a press at the least
+  and the greatest line width, on the smallest and the largest vertex, in
+  both rows of Design's table of sizes; two loops at one vertex do not
+  cover each other; a loop at the edge of a fitted drawing lies inside the
+  region; and the library's own reach fails the first of these.
 
 ## 6. Decisions for the maintainer
 
 Q-1 to Q-11 and Q-13 are answered; WS-0 raised Q-8, WS-1 Q-9 and Q-10,
 WS-2 Q-11 and WS-4 Q-13. Q-12 and Q-14 to Q-19 are answered too, each in
-its entry. None is open. The maintainer answered Q-2 on
-2026-12-27. Asked the same day "Take my
+its entry, and so are Q-20 to Q-22, raised on 2026-12-31 by the plan of
+section 8.22. No decision is open. The maintainer answered Q-2 on 2026-12-27. Asked the same day "Take my
 recommendations for the other six decisions?", the maintainer answered
 "Take them all", which settles Q-1 and Q-3 to Q-7 as recommended. No
 answer adopts specification text: each unit of section 7 is still adopted
@@ -1262,6 +1424,50 @@ by name.
   **Answered on 2026-12-30: form A**, by the maintainer's "All four
   changes". They were told that the choice also approves the reading of
   Table 7-A. Built by section 8.18.
+- **Q-20. Where does the limit on contributing rows stand among a graph's
+  limits?** Raised on 2026-12-31 by the plan of section 8.22. NF-REQ-138
+  orders four limits, vertices, edges, the digits of the byte sums and
+  those of the packet sums, "after filter/time selection", and names no
+  place for the rows that contribute. Today a graph past the rows and the
+  vertices names whichever its rows reach first. Form A: rows first. They
+  are the size of the selection itself, which the order comes after, so
+  the reason never depends on how the rows are read. A graph over its
+  vertices is then refused once its rows are read or their limit is
+  passed. Form B: rows end the read. A vertex excess met before that is
+  reported at once, which is quicker, and for a selection past both limits
+  the reason still follows the order of reading. Form C: the text changes
+  to what is built, the first limit passed in the order of reading. That
+  changes an order the text fixes, which Table 1-A makes a contract major,
+  and leaves the digits' figure without a meaning. Recommendation: form A.
+  In every form that keeps the text, a graph past its edges is read on
+  until its vertices are known. WS-17 measured the cost over 400,000 rows
+  (section 8.23): a refusal for vertices takes 0.8 s in form A and 0.6 s
+  in form B, and one for edges 1.6 to 1.8 s in both. Form B's gain is a
+  fifth of a second, because the database sorts every row before it gives
+  the first.
+  **Answered on 2026-12-31: form A**, by the maintainer's "Rows first
+  (Recommended)". GD-9 states it (section 7.9).
+- **Q-21. How is the arrowhead's hit area brought to Design's 4 px?**
+  Raised on 2026-12-31 by the plan of section 8.22 (G-21). Form A: the
+  drawing gives the library a head of its own, about 20 lines, which goes
+  when a release of the library measures its own. Form B: the fault is
+  reported to the library's authors and nothing is built until they
+  release a repair. Form C: it is left. Recommendation: form A, because
+  the rule is adopted and the repair stays in the one folder that knows
+  the library. The report of form B is worth making beside it, and is made
+  only on the maintainer's word, since it publishes text outside the
+  project.
+  **Answered on 2026-12-31: form A**, by the maintainer's "Our own
+  arrowhead (Recommended)". The answer is not a word to report the fault
+  to the library's authors, which the question said.
+- **Q-22. Does this plan also repair the server's error texts (G-25)?**
+  Raised on 2026-12-31 by the plan of section 8.22. It is a breach of Core
+  REQ-01-229 that no analyst sees once G-24 is built. Form A: yes, in the
+  same freeze of fixtures as G-20. Form B: it is recorded and left.
+  Recommendation: form A. Ten fixtures hold the breach in place, three of
+  them are frozen again for G-20 in any case, and the repair is one table.
+  **Answered on 2026-12-31: form A**, by the maintainer's "Yes, fix it
+  here (Recommended)".
 
 ### 6.1 Settled by recommendation
 
@@ -1327,6 +1533,12 @@ Q-12 and Q-14 (sections 7.6 to 7.8). The maintainer adopted them the same
 day as Design 0.28.0, under the Appendix J record "Network Flow graph
 drawing GD-6, GD-7 and GD-8".
 
+GD-9 to GD-12 were drafted on 2026-12-31 for the plan of section 8.22
+(sections 7.9 to 7.12). The maintainer adopted them the same day, GD-9 as
+Network Flow 11.6.0 and the other three as Design 0.30.0, under the
+Appendix J record "Network Flow graph drawing GD-9, GD-10, GD-11 and
+GD-12".
+
 | Unit | Document | Change | Waits on | Serves | State |
 | --- | --- | --- | --- | --- | --- |
 | GD-1 | Network Flow NLSpec | A new §7.5 with NF-REQ-054h, the graph drawing; a Table 1-A class that makes it a minor version; a Table 4-A scope row; the Table 7-A Graph panel row; a pointer in NF-REQ-054d; the mounted bound of NF-REQ-199 and NF-AC-120 named as the object lists'; a new NF-AC-131. | Nothing | G-1, G-3, G-5, G-7, G-8 | **Adopted 2026-12-27** as Network Flow 11.4.0 |
@@ -1337,6 +1549,10 @@ drawing GD-6, GD-7 and GD-8".
 | GD-6 | Design §13.1, §18 | Three sentences of §13.1 on which mark answers a press where hit areas overlap, and the criterion `D-AC-118`. A Design minor with the other two. | Q-15 | G-14 | **Adopted 2026-12-29** as Design 0.28.0 |
 | GD-7 | Design §13.1, §18 | Two sentences of §13.1 on the side of its vertex a label lies on, and the criterion `D-AC-119`. A Design minor with the other two. | Q-12 | G-15 | **Adopted 2026-12-29** as Design 0.28.0 |
 | GD-8 | Design §13.1, §18 | One paragraph of §13.1 on a selection in the saved result viewer, and the criterion `D-AC-120`. A Design minor with the other two. | Q-14 | G-16 | **Adopted 2026-12-29** as Design 0.28.0 |
+| GD-9 | Network Flow NLSpec | NF-REQ-138, NF-REQ-172 and NF-REQ-192: the whole order of a graph's limits, and an answer that does not follow the order of reading; a Table 1-A class for an error answer brought to adopted text; a new NF-AC-132. An NLSpec minor. | Q-20 | G-20, G-25 | **Adopted 2026-12-31** as Network Flow 11.6.0 |
+| GD-10 | Design §10.8, §13.1, §18 | A family of errors for a request refused for a limit, one paragraph of §13.1 on the words of a failure, and the criterion `D-AC-121`. A Design minor. | Nothing | G-24 | **Adopted 2026-12-31** as Design 0.30.0 |
+| GD-11 | Design §13.1, §18 | One paragraph of §13.1 that makes four opened lists popovers of §12.6, and the criterion `D-AC-122`. A Design minor. | Nothing | G-23, G-26 | **Adopted 2026-12-31** as Design 0.30.0 |
+| GD-12 | Design §13.1, §18 | One paragraph of §13.1 on the active table's tab, and the criterion `D-AC-123`. A Design minor. | Nothing | G-22 | **Adopted 2026-12-31** as Design 0.30.0 |
 
 ### 7.1 How the drafts are written and checked
 
@@ -2258,6 +2474,218 @@ shape the vertex selection, which GD-6 makes true where shapes crowd.
 Check. `units_check.py`, in the session's scratch folder, does for these
 three units what section 7.5 describes for GD-5.
 
+### 7.9 GD-9, the order of a graph's limits in the Network Flow NLSpec
+
+Drafted on 2026-12-31 for G-20 and G-25 (section 8.22), in form A of Q-20.
+**Adopted 2026-12-31** as Network Flow 11.6.0, with `NF-AC-132`, under the
+Appendix J record "Network Flow graph drawing GD-9, GD-10, GD-11 and
+GD-12". WS-19 builds it. The `Now` quotes give Network Flow 11.5.0, the
+text before adoption, and the `Proposed` blocks are in the NLSpec word for
+word. Read the NLSpec, not this section, for what governs.
+
+Why. NF-REQ-138 fixes the order of four limits and is silent on a fifth.
+NF-REQ-172 has a count stop at its first excess item, which read alone
+forbids the reading that NF-REQ-138's order needs. NF-REQ-192 says that
+the digits are checked while rows are read, when no sum is complete. And
+Table 1-A has no class for bringing an error answer to text already
+adopted.
+
+Corrected on 2026-12-31 by WS-18's recheck, before it was put for
+adoption: the first draft left NF-REQ-192 out, whose sentences it would
+have contradicted. Part 3 is new. "Exceeds" replaces "passes", which
+reads both ways of a limit, here and in GD-10.
+
+What the unit leaves as it is. The order of the four limits, every limit
+and default, every code, token and member, and what an accepted graph
+holds.
+
+Part 1, NF-REQ-138, its second paragraph. Now:
+
+> The implementation MUST evaluate limits in this exact order after filter/time selection: distinct endpoint vertex count, distinct aggregate edge count, `bytes_sum` digit count by edge ID order, then `packets_sum` digit count by edge ID order. It MUST stop at the first failure and return respectively `reason_code='vertex_limit_exceeded'`, `edge_limit_exceeded`, `bytes_sum_digit_limit_exceeded`, or `packets_sum_digit_limit_exceeded`. For count limits, `actual_value` MUST be `limit_value + 1`, established by bounded streaming; for digit limits it MUST be the exact canonical decimal digit count of the first failing aggregate.
+
+Proposed, in its place:
+
+> The implementation MUST judge a graph's limits in this exact order: time bucket count, at admission and before any source row is read; contributing row count, over the rows that the table scope, the filters, and the time range select; distinct endpoint vertex count; distinct aggregate edge count; `bytes_sum` digit count by edge ID order; then `packets_sum` digit count by edge ID order. The last four are judged over all contributing rows. It MUST fail at the first limit in this order that the graph exceeds and return respectively `reason_code='time_bucket_limit_exceeded'`, `contributing_row_limit_exceeded`, `vertex_limit_exceeded`, `edge_limit_exceeded`, `bytes_sum_digit_limit_exceeded`, or `packets_sum_digit_limit_exceeded`. For count limits, `actual` MUST be `limit + 1`, established by bounded streaming; for digit limits it MUST be the exact canonical decimal digit count of the first failing aggregate over all of its contributing rows. Neither the reason nor `actual` depends on the order in which source rows are read.
+
+Part 2, NF-REQ-172. Now:
+
+> Count-based streaming enforcement MUST stop after proving one excess item and set `actual=limit+1`; it MUST NOT scan further merely to disclose a total.
+
+Proposed, in its place:
+
+> Count-based streaming enforcement MUST stop counting after proving one excess item and set `actual=limit+1`; it MUST NOT scan further merely to disclose a total. A graph read continues past a proven excess only while a limit that NF-REQ-138 places earlier is undecided, and it MUST NOT hold more than `limit+1` of any counted object.
+
+Part 3, NF-REQ-192, the start of its second paragraph. Now:
+
+> Contributing-row, vertex, edge, counter-digit, example-reference, and
+> cancellation checks occur during iteration. Count-based rejection stops after
+> proving `limit+1`.
+
+Proposed, in its place:
+
+> Contributing-row, vertex, edge, example-reference, and cancellation checks
+> occur during iteration. Counter-digit checks read complete sums and occur
+> after it. NF-REQ-138 decides which limit a rejection names, and NF-REQ-172
+> when a proven excess ends the iteration.
+
+Part 4, Table 1-A, before its row on any other changed default. Now, the
+start of that row:
+
+> | Any other changed default, limit, ordering, normalization, identity, digest, lifecycle, authorization, disclosure, or audit behavior |
+
+Proposed, as a new row before it:
+
+> | An error answer brought to adopted text, in the limit an over-limit request names, the `actual` it reports, or the human-readable summary of Core 01 REQ-01-229, that changes no route, status, error code, reason token, wire member, schema, accepted result, or stored resource | Increment minor version. |
+
+Part 5, Table 23-A, after the row of `NF-AC-131`. Now, the start of that
+row:
+
+> | `NF-AC-131` | For one accepted result the graph drawing holds exactly the objects of the object lists
+
+Proposed, as a new row, with the next free number:
+
+> | `NF-AC-132` | For each two limits of NF-REQ-138 that one selection exceeds at once, every order of its source rows returns the reason of the earlier limit and the same `actual`, with and without time buckets, and no partial output. |
+
+### 7.10 GD-10, a request refused for a limit in Design
+
+Drafted on 2026-12-31 for G-24 (section 8.22). **Adopted 2026-12-31** as
+Design 0.30.0, with `D-AC-121`, under the Appendix J record "Network Flow
+graph drawing GD-9, GD-10, GD-11 and GD-12". WS-21 builds it. The `Now`
+quotes give Design 0.29.0, the text before adoption, and the `Proposed`
+blocks are in Design word for word. Read Design, not this section, for what
+governs.
+
+Why. Design's table of error families is "exhaustive for the current
+design contract", and every family of it that a failed read falls in
+offers `Retry`. A request over a limit is refused again when it is
+repeated, and Network Flow declares for it the action
+`reduce_scope_or_limits`.
+
+Corrected on 2026-12-31 by WS-18's recheck, before it was put for
+adoption. Five codes declare that action, and two of them refuse because
+of the number of tables or of saved graphs, which no filter lowers. For
+the number that is retained the analyst has no way under it at all. The
+first draft asked for a way in every case and named only those of a query
+and a graph.
+
+What the unit leaves as it is. Every other family, and the rule that text
+never selects one.
+
+Part 1, Design §10.8, after the row of `initial_load_failure`. Now, that
+row:
+
+> | `initial_load_failure` | Blocking grid state. | Retain no fabricated rows. | `Retry` after failure. | Do not focus the action automatically. | Assertive. |
+
+Proposed, as a new row after it:
+
+> | `scope_limit_refusal` | The controls that set the refused request's scope, and the region its result would fill. | Retain the refused request's draft and any previously accepted result. | Open the controls that narrow the request, where it has any; no `Retry`. | No automatic move. | Assertive. |
+
+Part 2, Design §13.1, after the paragraph on table, query, graph,
+contributor and indicator-link flows. Now, the start of that paragraph:
+
+> Design contract. Table, query, graph, contributor, and indicator-link flows MUST keep surrounding controls stable during mode changes and refreshes.
+
+Proposed, as a new paragraph after that one, which stays as it is:
+
+> Design contract. Network Analysis MUST word a failed request from its
+> typed code and reason, in the workbook's nouns, and MUST NOT show the
+> code, the reason token, a limit key or the server's own text. A code
+> whose declared retry action is `reduce_scope_or_limits` selects the
+> `scope_limit_refusal` family of §10.8. Its text names what exceeds the
+> limit, the limit's value where the answer carries one, and, where the
+> analyst has one, a way under it, such as a filter, a time window or
+> fewer tables for a graph, or deleting a table where the number of active
+> tables is the limit. No command beside it repeats the same request. Text
+> beside a failure MUST NOT claim that an earlier query or result still
+> applies unless one does.
+
+Part 3, Design §18.3, after the row of `D-AC-120`. Now, the start of that
+row:
+
+> | `D-AC-120` | §13.1 | State test | In the saved result viewer, as in unsaved exploration:
+
+Proposed, as a new row, with the next free number:
+
+> | `D-AC-121` | §10.8, §13.1 | State test | A first graph refused for its vertices names that limit with its value and a way under it, offers the query controls and no `Retry graph`, and claims no earlier query. A later one says that the earlier graph still applies, and shows it. Every code of the Network Flow error registry that a route answers has text of its own. | An error code, reason token or limit key in visible or accessible text, a command that repeats a request refused for a limit, or a claim of an earlier result where there is none. |
+
+### 7.11 GD-11, lists opened from a control in Design
+
+Drafted on 2026-12-31 for G-23 and G-26 (section 8.22). **Adopted
+2026-12-31** as Design 0.30.0, with `D-AC-122`, under the Appendix J record
+"Network Flow graph drawing GD-9, GD-10, GD-11 and GD-12". WS-22 builds it.
+The `Now` quotes give Design 0.29.0, the text before adoption, and the
+`Proposed` blocks are in Design word for word. Read Design, not this
+section, for what governs.
+
+Why. GD-5 has the closed query controls be one row and is silent on the
+applied filters, which open inside that row and take the drawing's room.
+§12.6 and §8.5 have rules for a popover, and no text says that these lists
+are popovers.
+
+Corrected on 2026-12-31 by WS-18's recheck, before it was put for
+adoption: the first draft's criterion had a second Escape close the query
+controls wherever they are open. In the rows view of a large window they
+are always open and nothing closes them.
+
+What the unit leaves as it is. GD-5's paragraphs and the query controls
+themselves, which are no popover: they close to a row and open over the
+view by GD-5's rule.
+
+Part 1, Design §13.1, after the paragraph on the saved result viewer's
+arrangement. Now, the start of that paragraph:
+
+> Design contract. The saved result viewer MUST arrange a saved result as the Graph view arranges an accepted one.
+
+Proposed, as a new paragraph after that one, which stays as it is:
+
+> Design contract. The applied filters, the applied diagnostic filters,
+> the advanced field filters and the column choices of Network Analysis
+> are popovers of §12.6, each opened by one control. Opened, a popover
+> overlays the view, takes none of its block size and moves neither a
+> control nor a drawn mark. It opens on the side of its control with more
+> room when its content does not fit below, and scrolls inside itself
+> where that side is too small. Escape closes the innermost open popover
+> alone, before the query controls it lies in, and returns focus to the
+> control that opened it.
+
+Part 2, Design §18.3, after the row of `D-AC-121`, or after the last row of
+this plan's units that is adopted. Proposed, as a new row, with the next
+free number:
+
+> | `D-AC-122` | §12.6, §13.1 | Responsive geometry and interaction test | At every supported size, opening each of the four popovers changes no box outside it, and its last entry is reachable. Escape closes it alone and returns focus to its control. Where the query controls about it were opened by their command, a second Escape closes them. | A control, a row or a drawing that moves when a popover opens, content that no scrolling reaches, an Escape that closes more than one layer or none, or focus that does not return. |
+
+### 7.12 GD-12, the active table's tab in Design
+
+Drafted on 2026-12-31 for G-22 (section 8.22). **Adopted 2026-12-31** as
+Design 0.30.0, with `D-AC-123`, under the Appendix J record "Network Flow
+graph drawing GD-9, GD-10, GD-11 and GD-12". WS-23 builds it. The `Now`
+quotes give Design 0.29.0, the text before adoption, and the `Proposed`
+blocks are in Design word for word. Read Design, not this section, for what
+governs.
+
+Why. The strip of tables scrolls when its tabs do not fit, and no text says
+which of them it then shows.
+
+What the unit leaves as it is. The tabs' order, names and keys, and
+§12.1's Tab family.
+
+Part 1, Design §13.1, after the paragraph of GD-10, or, where that is not
+adopted, after the paragraph on table, query, graph, contributor and
+indicator-link flows. Proposed, as a new paragraph:
+
+> Design contract. The active table's tab MUST lie whole inside the strip
+> of tables whenever a table becomes active, by a command or by an import,
+> and whenever the strip or its tabs change size, if the strip is at least
+> as wide as that tab. Only the strip scrolls for it, and focus does not
+> move. An analyst's own scroll of the strip stands until the next of
+> these changes.
+
+Part 2, Design §18.3, after the row of `D-AC-122`, or after the last row of
+this plan's units that is adopted. Proposed, as a new row, with the next
+free number:
+
+> | `D-AC-123` | §13.1 | Responsive geometry test | With more tables than the strip holds, the active table's tab lies whole inside the strip and is marked after an import, after a choice of table and after the window narrows, and nothing but the strip has scrolled. | An active table with no marked tab in view, a page or a view that scrolls with the strip, or a strip that takes back an analyst's own scroll. |
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -2282,6 +2710,15 @@ three units what section 7.5 describes for GD-5.
 | WS-15 Fewer pictures for a selection | G-19 | Nothing | NOT BUILT, decided 2026-12-31: the figures show it is not worth doing (section 8.20) |
 | WS-16 Proofs no run has reached | G-10's remainder | The maintainer's browser, for its first item | DONE 2026-12-31: the three faults it found are repaired and landed, and the first item has run in the maintainer's browser (section 8.20) |
 | WS-V2 Closing validation | All of WS-8 to WS-16 | Every one of them that was built | DONE 2026-12-31 on `97801d69c`, without WS-15 (section 8.21) |
+| WS-17 Baseline and probes | G-20 to G-26 | The maintainer's word to start | DONE 2026-12-31: every cause confirmed, G-27 found, no product file changed (section 8.23) |
+| WS-18 Specification units | G-20, G-22 to G-26 | WS-17; Q-20 to Q-22; the adoption of GD-9 to GD-12 by name | DONE 2026-12-31 (section 8.22): Network Flow 11.6.0, Design 0.30.0 |
+| WS-19 One judge of a graph's limits | G-20 | GD-9 | PLANNED (section 8.22) |
+| WS-20 The server's error texts | G-25 | WS-19, Q-22 | PLANNED (section 8.22) |
+| WS-21 Words and commands of a refusal | G-24 | GD-10 | PLANNED (section 8.22) |
+| WS-22 One popover part | G-23, G-26 | GD-11, WS-21 | PLANNED (section 8.22) |
+| WS-23 The active tab in view | G-22 | GD-12, WS-21 | PLANNED (section 8.22) |
+| WS-24 The arrowhead's hit area and the loop's reach | G-21, G-27 | Q-21 for G-21; nothing for G-27 | PLANNED (section 8.22) |
+| WS-V3 Closing validation and handoff | G-20 to G-27 | Every one of WS-17 to WS-24 that is built | PLANNED (section 8.22) |
 
 WS-1 is one step and not several, for two reasons. A package with no
 importer and a module that only tests reach both fail the dead-code pass,
@@ -4889,10 +5326,10 @@ raised, and the proofs no run reached.
   render index, and `3c93b9580` commits another plan's Design text. Up
   to `3c93b9580` no commit after `90e312b81` changes Network Flow
   source, client or server, as read on 2026-12-29.
-- Network Flow is 11.5.0 and Design 0.28.0 on the main line, since the
-  commit that adds the text of GD-6 to GD-8. Units GD-1, GD-2 and GD-4
-  to GD-8 are adopted and GD-3 was not needed, so the next unit is GD-9.
-  Design's last criterion is `D-AC-120`. Read `version:` and
+- With the text of GD-9 to GD-12, Network Flow is 11.6.0 and Design
+  0.30.0. Units GD-1, GD-2 and GD-4 to GD-12 are adopted and GD-3 was not
+  needed, so the next unit is GD-13. Design's last criterion is
+  `D-AC-123` and the NLSpec's is `NF-AC-132`. Read `version:` and
   the last `D-AC` number again right before a unit is offered or
   applied, since other sessions adopt into Design.
 - The drawing is under `apps/web/src/networkFlow/graphDrawing/`. One
@@ -6213,6 +6650,385 @@ cross-owner tracker, the size of a large graph answer, which waits for the
 platform's owner. The readings listed under "Open" at the head of this
 document.
 
+### 8.22 Remediation plan for G-20 to G-26
+
+Written on 2026-12-31 on `4c8916738`, at the maintainer's request to
+"Create a complete remediation plan for the identified specification and
+implementation gaps", which named G-20 to G-24. **Status: WS-17 and WS-18
+are done, so the text is adopted. Nothing is built.** Planning added G-25 and G-26, and
+WS-17 added G-27. What WS-17 measured has been written into this section.
+
+The register entries of section 5 hold, for each gap, the remediation, the
+area, the rationale, the long-term benefit, the compatibility and
+migration, the risk if left and what proves it done. Section 6 holds the
+three decisions, Q-20 to Q-22, and sections 7.9 to 7.12 the adopted text.
+This section holds the order of work.
+
+**What was read, and what was run.** Read: the composers, the judge and
+the read loop of `internal/modules/networkflow`; the public error's way
+from a failure to the browser's text; the query band, the table strip and
+the three `details` forms; the arrowhead in the published build of Sigma
+4.1.4; NF-REQ-138, NF-REQ-172, Tables 1-A, 20-A and 21-B1, Core
+REQ-01-229, and Design §8.5, §10.8, §12.6 and §13.1; and the frozen
+fixtures' expected answers. Run: one scratch test of the row composer, by
+an overlay that wrote nothing to the tree. It gave:
+
+| Rows of one selection | One order | Another order |
+| --- | --- | --- |
+| One edge whose byte sum has 6 digits, limit 1 | `actual` 2 | `actual` 6 |
+| Past the vertex and the edge limit | `edge_limit_exceeded` | `vertex_limit_exceeded` |
+| Past the row and the vertex limit | `contributing_row_limit_exceeded` | `vertex_limit_exceeded` |
+
+Not run while planning: anything in a browser. WS-17 has since run what
+was only read, G-26 and the cause of G-21 (section 8.23).
+
+WS-19 and WS-20 are server work, which section 1 leaves out of the drawing.
+The request for this plan takes them in; each still starts on the
+maintainer's word.
+
+**Where each change belongs.**
+
+| Gap | Specification | Implementation | Tests | Documents and data |
+| --- | --- | --- | --- | --- |
+| G-20 The limit named | GD-9, NLSpec minor | Server: one composer, one judge | Order-independence, both ways of aggregating | 3 fixtures frozen again |
+| G-21 The arrowhead | None; Design has the rule | Browser: a head of the drawing's own | Presses about a head | None |
+| G-22 The table's tab | GD-12, Design minor | Browser: the strip uses the shared tablist | Geometry after an import, a choice, a resize | None |
+| G-23 Applied filters | GD-11, Design minor | Browser: one popover part | Geometry of four lists | None |
+| G-24 Words of a failure | GD-10, Design minor | Browser: one module of words, commands by action | Every code has words; the first and a later refusal | The design projection gains a family |
+| G-25 Server's error text | None of its own; GD-9's version class | Server: one table of sentences | Every code's text is not the code | 10 fixtures frozen again, 3 of them G-20's |
+| G-26 Escape | GD-11 | With G-23 | Escape and focus on four lists | None |
+| G-27 The loop with an arrowhead | None; Design has the rule | Browser: a reach for each loop | Loops at both ends of width and size | None |
+
+**Order.**
+
+| Workstream | Gaps | Depends on | May run beside |
+| --- | --- | --- | --- |
+| WS-17 Baseline and probes | All | The maintainer's word to start | Nothing; its runs are timed |
+| WS-18 Specification units | G-20, G-22 to G-26 | WS-17's figures; Q-20 to Q-22; each unit by name | WS-24 |
+| WS-19 One judge of a graph's limits | G-20 | GD-9 | WS-21 to WS-24 |
+| WS-20 The server's error texts | G-25 | WS-19, whose fixtures it shares; Q-22 | WS-21 to WS-24 |
+| WS-21 Words and commands of a refusal | G-24 | GD-10 | WS-19, WS-20, WS-24 |
+| WS-22 One popover part | G-23, G-26 | GD-11; WS-21, whose files it shares | WS-19, WS-20, WS-24 |
+| WS-23 The active tab in view | G-22 | GD-12; WS-21, whose file it shares | WS-19, WS-20, WS-24 |
+| WS-24 The arrowhead's hit area and the loop's reach | G-21, G-27 | Q-21 for G-21; nothing for G-27 | All but WS-17 |
+| WS-V3 Closing validation and handoff | All | Every one above that is built | Nothing |
+
+A unit that is not adopted stops its own workstreams and no other. "May run
+beside" means that no file is shared; one session still builds one
+workstream at a time. Each workstream is its own commit and its own
+landing, on the maintainer's word, but for WS-19 and WS-20, which land
+together because they freeze three fixtures in common.
+
+**WS-17. Baseline and probes.** Done on 2026-12-31 (section 8.23). No
+product file changed.
+
+1. Read this section's line of files again on the main line's tip.
+2. Measure how long a refused graph takes over 400,000 rows on today's
+   build, with an excess of vertices met early, and what a read to the end
+   costs without composing. These two bracket forms A and B of Q-20.
+3. Run in a browser what was only read: Escape on the four lists, with the
+   query controls open and closed; and the drawing with a head of its own,
+   in scratch, at the presses of G-21.
+4. Write the failing checks: the table of row orders for G-20, the refused
+   first graph for G-24, and the geometry of the four lists for G-23. They
+   stay in scratch, because a failing row cannot land.
+
+- Risk: a probe disproves a cause. Then its gap's remediation is written
+  again before its unit is offered.
+- Exit: each gap has a check that fails on today's build for the stated
+  cause; Q-20 has its figures; and section 7 is corrected where the probes
+  ask for it.
+
+**WS-18. Specification units.** Documents only.
+
+1. Put Q-20 to Q-22 and the four units to the maintainer.
+2. Apply what is adopted: the quotes checked again, one minor version of
+   the NLSpec for GD-9, one of Design for the others adopted with it, and
+   the Appendix J record and ledger row.
+
+- Risk: another session's pending text in Design or Appendix J. Section 2's
+  recheck, and a commit that leaves that text out, handle it.
+- Exit: `make lint-markdown` passes; each adopted block is in its document
+  word for word; nothing else in it changed.
+- **Done on 2026-12-31.** The maintainer answered Q-20 to Q-22, each with
+  form A, and adopted the four units by name. The recheck before that
+  corrected three of them, as sections 7.9 to 7.11 say. A script took the
+  words from section 7, compared them with the words the questions showed,
+  and undid each change in the written documents, which gave back the text
+  of `7bf39ad5e`. The adopted text reaches the main line with the commit
+  that adds this line. Until WS-21, Design's table of error families holds
+  a row that the design projection lacks.
+
+**WS-19. One judge of a graph's limits.** `graph.go`, `graph_temporal.go`,
+`graph_source_composer.go`, their tests, and the three fixtures.
+
+1. Characterize: accepted graphs in both ways of aggregating are the same
+   to the byte over shuffled rows, wherever the text makes them so.
+2. Merge the two composers into one with an optional bucket. No behavior
+   changes, no fixture changes. Checkpoint: the module's own rows.
+3. Take the result's limits out of the row composer. It counts rows and
+   stops the read at their limit; it adds no vertex or edge past the limit
+   plus one, and composes nothing more once the vertices are over. The
+   ordered judge decides after the read, and nothing else does.
+4. Turn the tests that expect a refusal from a single row into tests of
+   the whole composition, and add the row orders of WS-17.
+5. Work out the three fixtures' new answers by hand from their rows, then
+   freeze them. Only `visited_rows` is expected to change.
+6. Measure WS-17's two cases again.
+
+- Risk: a refused graph takes longer. WS-17's prototype refused for
+  vertices after 0.8 s and for edges after 1.6 to 1.8 s (section 8.23).
+  Bound: 2.5 s for either at 400,000 rows on this host, and no longer than
+  an accepted graph for a refusal by digits, whose sums need every row.
+- Risk: memory. The counts stay held to the limit plus one.
+- Exit: G-20's criteria; the time bound holds; the saved graph's build and
+  an import's preparation, which compose by the same code, pass their rows.
+
+**WS-20. The server's error texts.** The three files of G-25, a conformance
+test and the ten fixtures.
+
+1. One table of sentences by failure kind, read by the one constructor. The
+   text parameter and the fallback to the code go.
+2. A conformance test over the registry's 31 route codes.
+3. Freeze the fixtures together with WS-19's. A script strips `message` and
+   `visited_rows` from the old and the new files and finds them equal.
+
+- Risk: a client in the tree that reads the text. A search of the client's
+  tests for a text that is a code found none; the build repeats it over
+  the whole tree.
+- Exit: G-25's criteria, and the import and browser helpers that pin a
+  fixture's revision are up to date.
+
+**WS-21. Words and commands of a refusal.** Under
+`apps/web/src/networkFlow/`: `networkFlowErrors.ts`, a new module of
+words, and what shows a failure today, which is
+`useNetworkFlowQueryAuthoring.ts`, `NetworkFlowQueryControls.tsx`,
+`NetworkFlowExplorationPanel.tsx`, `NetworkAnalysisWorkspace.tsx`,
+`NetworkFlowSemanticGrid.tsx`, `NetworkFlowMappingPanel.tsx`,
+`NetworkFlowSavedGraphPanel.tsx`, `savedGraphOperation.ts` and
+`NetworkFlowTableController.ts`. Then
+`contracts/design/presentation.v2.json`, its schema and its generator.
+
+1. The request error carries `limit_key`, `limit`, `actual` and `phase` as
+   one typed value, or none.
+2. The module of words: a record over the generated route codes and those
+   the browser makes itself, with the reason and the limit filled in. The
+   codes of an import that the mapping panel shows join it.
+3. Every place above reads its text there, and the server's text is no
+   longer carried into the browser's error. One place, the band, states a
+   refusal in full. The status strip names it in short.
+4. Commands by `retry_action`. The band is told whether an earlier query
+   is applied. Of the five codes that declare `reduce_scope_or_limits`, the
+   two that count tables and saved graphs name a way only where the active
+   ones are the limit: nothing lowers the number retained (GD-10).
+5. The family of GD-10 in the design projection, by `make generate`.
+
+- Risk: words that change under tests which quote them. No browser row
+  quotes a code today; unit tests may.
+- Exit: G-24's criteria, with `D-AC-121` held by a browser row that is
+  refused for real by a lowered limit, and `make lint` with
+  `CHECK=frontend-boundary` for any new selector.
+
+**WS-22. One popover part.** `NetworkFlowQueryControls.tsx`,
+`NetworkFlowControls.tsx`, `NetworkFlowSemanticGrid.tsx` and the new part.
+
+1. The part: a control, a surface placed from it, Escape and focus return.
+   The workbook's filter, sort and column controls open such surfaces with
+   the browser's own `popover`; read them first and take what fits.
+2. The four lists use it. The three ways of being placed go, with their
+   rules.
+
+- Risk: a part made general for users it does not have. It stays in the
+  Network Flow folder, with four uses and no option that only one needs.
+  The workbook's controls are left as they are (section 10).
+- Exit: G-23's and G-26's criteria, `D-AC-122` held by a browser row, and
+  the closed row's goldens unchanged.
+
+**WS-23. The active tab in view.** `NetworkFlowViewTabs.tsx` and
+`NetworkAnalysisWorkspace.tsx`.
+
+1. The strip of tables becomes a use of `ViewTabs`. No behavior changes.
+   Checkpoint: the workspace's own unit rows.
+2. `ViewTabs` keeps its chosen tab in view when the choice, the tabs or
+   the strip's size changes, by scrolling the strip alone.
+
+- Risk: a scroll that also moves the page or the view, or that fights the
+  analyst's. The row checks both.
+- Exit: G-22's criteria, with `D-AC-123` held by a browser row with seven
+  tables.
+
+**WS-24. The arrowhead's hit area and the loop's reach.** A new module in
+`apps/web/src/networkFlow/graphDrawing/`, `GraphDrawingSurface.tsx`, where
+the library's head is asked for now, and `graphDrawingStyles.ts`. The loop
+comes first: it needs no decision, it is the larger fault, and the head's
+presses on a looped line need a loop that is drawn.
+
+1. The reach of a loop, from its line's width and its vertex's size, held
+   by a browser row on loops at both ends of each. Then the two cases WS-17
+   did not try: several loops at one vertex, which the library spaces
+   itself only while it also sets their reach, and a loop at the edge of a
+   fitted drawing.
+2. The head, with its picked distance taken from the pointer's true
+   distance to the axis. Its painted distance stays the library's.
+3. The presses of G-21 as a browser row, on a straight, a curved and a
+   looped line.
+
+- Risk: a release of the library renames what the head reads. The shader
+  then fails to compile, which the drawing's rows show at once.
+- Exit: G-27's and G-21's criteria, and the drawing's goldens the same to
+  the pixel, since none of them holds a loop.
+
+**WS-V3. Closing validation and handoff.**
+
+1. The rows the changes reach, by owner, those of `ci` alone included;
+   then one `make check`; then the measurement rows of the graph alone,
+   one at a time.
+2. The whole visual suite, since the band and the strip stand in many
+   captures.
+3. Handoff: this section's results, the module guides of
+   `apps/web/src/networkFlow` and `internal/modules/networkflow`, the open
+   list at the head, and the main checkout proven clean of this plan's
+   files.
+
+- Exit: every "Passes when" of G-20 to G-27 is quoted with the row that
+  holds it, and what did not run is named.
+
+**Rules while it is built.**
+
+- Section 2 governs. In short: work in a worktree; public Make targets; the
+  smallest rows that cover a change; no generated file by hand; nothing
+  lands or is pushed without the maintainer's word.
+- A step marked "no behavior changes" is proven before the next begins, so
+  that a failure has one possible cause.
+- Each new check is proven by a planted fault, shown to be in the file
+  before its run counts. New browser rows pass ten repeats.
+- A frozen fixture's new answer is worked out from its source before the
+  product's answer is looked at.
+
+**What can drift.** The Network Flow error answer: its text (G-25), and for
+a graph over two limits its reason and figure (G-20). Its status, code,
+members and retry action do not. The design projection gains one family.
+Routes, schemas, stored state, digests, telemetry's names, saved graphs'
+identities and the Extensions contract do not change, and no migration is
+needed.
+
+**The framework's criteria** (`RF-AC-001` to `010`). One module is the
+target, Network Flow with its browser part. The files read are named above, by workstream. Left to read are the
+workbook's three popover controls (WS-22), the generator and schema of the
+design projection (WS-21) and the tool that freezes a fixture (WS-19). What can drift is listed. Steps
+that keep behavior are apart from those that change it, in WS-19 and
+WS-23. The characterization needed is WS-17's and WS-19's first step.
+Entry gates and checkpoints are the "Depends on" and "Exit" of each
+workstream. No module boundary moves: the words, the popover and the head
+stay in Network Flow's folders. No generated file is edited by hand, and
+no workstream's name reaches the product.
+
+**To take it up.** WS-17 and WS-18 are done, and nothing in WS-19 to WS-24
+waits on a decision. WS-19, WS-21 and WS-24 can start at any time and
+share no file. WS-24's loop is the smallest.
+
+### 8.23 WS-17 results
+
+Run on 2026-12-31 on `4c8916738`, at the maintainer's "Start WS-17".
+**Status: DONE. No product or test file is changed.** The scratch edits to
+two server files, one measurement test and one browser test were taken back
+and proven by digest. Main had not moved in any file the plan names.
+
+**A refused graph over 400,000 rows.** The measurement of section 8.8, one
+import and one server process with one processor, with the limits lowered to
+2,500 vertices or 5,000 edges, each kind asked three times in turn on an
+otherwise quiet host. "Form A" is a prototype: it goes on reading, adds
+nothing past the limit, and lets the ordered judge refuse.
+
+| Request | Rows read | Answered after | Greatest memory |
+| --- | --- | --- | --- |
+| Too many vertices, today | 4,901 | 0.61 to 0.66 s | 163 MB |
+| Too many vertices, form A | 400,000 | 0.84 to 0.86 s | 184 MB |
+| Too many edges, today | 5,001 | 0.59 to 0.61 s | 132 MB |
+| Too many edges, form A | 400,000 | 1.61 to 1.81 s | 194 MB |
+| An accepted graph | 400,000 | 3.69 to 4.23 s | 612 MB |
+
+The early stop saves little because the first row comes only after about
+0.4 s, when the database has sorted every row. Not measured: a refusal by
+digits in form A. It needs every sum, so its read takes about the 1.8 to
+2.1 s of an accepted graph's.
+
+**The four lists.** The real application at 1440 by 900, 1280 by 720, 1024
+by 640 and 768 by 640.
+
+| List | What opening it moves | Escape |
+| --- | --- | --- |
+| `Applied filters`, Graph view | The drawing, by 20 px with no filter and 69 px with a time window | The list stays open |
+| `Applied filters`, Rows view | The grid, by 20 or 21 px with no filter and 69 px with a time window, 97 px at 768 by 640 | The list stays open |
+| `Applied diagnostic filters` | The band about it, by 48 px at 1280 by 720 | The list stays open |
+| `Advanced field filters` | Nothing | Alone, the list stays open. Inside open query controls, the controls close and the list stays open in them |
+| `Columns` | Nothing | The list stays open |
+
+**A refused first graph.** 2,600 flows between 5,200 addresses, refused by
+the real server at the default 5,000. The page says "Query failed. The last
+successful query remains applied.", `network_flow_graph_limit_exceeded
+(vertex limit exceeded).` and, in the status strip, `Error:
+network_flow_graph_limit_exceeded`. It offers `Query controls` and `Retry
+graph`. The answer carries the limit, the count, the key, the phase and
+`reduce_scope_or_limits`, so the browser has all that G-24 needs.
+
+**The active tab.** At 1280 by 720 with four tables of long names the new
+table's tab is whole. With the fifth, 261 of its 315 px lie outside the
+strip, which stays at its start.
+
+**The arrowhead.** The product's drawing component in scratch, four layouts
+of nine lines and a loop each, every pixel of the lookup picture against the painted
+lines.
+
+| Head | Lines that answer past 5.2 px | Farthest, 6 px lines | Channels of the picture that differ |
+| --- | --- | --- | --- |
+| The library's | 36 of 36 | 7.1 to 7.6 px | |
+| The drawing's own | 5 of 36, by one or two pixels each | 4.2 to 5.1 px | 0 of 3,042,624 in each layout |
+
+The lone pixels that were looked at, on two of the five lines, lie 1 px
+from a vertex at the arrow's tip. A press there is the vertex's in the
+product, by GD-6.
+
+**The loop (G-27).** The real application, given a chain with two addresses
+that also talk to themselves, says "4 vertices · 6 edges" and draws neither
+of those two lines. In scratch, loops of five widths, 1.8 to 6 px, were all
+missing with an arrowhead and all drawn without one. Of seven others, one
+was partly drawn, a thin line on a large vertex. With the reach of G-27 all
+seven were drawn and answered. WS-0's proof saw a loop (section 8.2), in a
+page whose sizes were not the product's.
+
+**A failing check for each gap.** Each fails today for its stated cause.
+
+| Gap | Check | Fails today |
+| --- | --- | --- |
+| G-20 | Every order of three rows, for three pairs of limits | 8 of 18 orders |
+| G-21 | Reach of every line's lookup area | All 36 lines |
+| G-22 | The new table's tab is whole in the strip | At the fifth table |
+| G-23 | A box beside each list keeps its height | The three applied lists |
+| G-24 | No code, the limit's value, a way under it, no earlier query, no `Retry graph` | All five |
+| G-25 | Each route code's text holds no underscore | 31 of 31 codes |
+| G-26 | Escape closes the list alone and focus is on its control | All four lists |
+| G-27 | Every loop is drawn whole | 7 of 7 loops |
+
+The checks stay outside the repository, because a failing row cannot land.
+Each workstream writes its own from the criteria of its gap. A copy is kept
+with this session's scripts, which a restart does not remove.
+
+**What this changes in the plan.** No cause is disproven, and none of the
+results asks for other words in sections 7.9 to 7.12. (WS-18's recheck
+against the adopted text then corrected three of the units.) Form A of Q-20 costs less than was
+feared, so K-13 and WS-19's bound are tighter. G-21's head reads two names
+of the library and not one. WS-24 takes in G-27, whose loop comes first and
+needs no decision.
+
+**What ran.** `make test-slice` with `OWNER=module.imports` for the
+measurement row, passed once with the scratch requests in it. The same with
+`OWNER=module.networkflow` for browser rows that carried the probes and the
+checks, which end in a failure by design; one more run ended before any
+test, on a scratch file that did not parse. Two scratch Go tests by an
+overlay. The scratch page's Playwright cases. Not run: `make check` and
+every other row, since no product file changed.
+
 ## 9. Risks
 
 | Risk | Effect | Handling |
@@ -6229,6 +7045,9 @@ document.
 | K-10. Memory at the caps. | A parsed 55 MB response, a second copy as a graph and the graphics buffers. | G-11. WS-0 items 3 and 9: about 40 MB of JavaScript heap at the default caps without references. WS-5 measured 45 MB in the product (section 8.8). WS-16 measured about 65 MB at the default caps over 400,000 rows, 129 MB for a result of 20,000 vertices and 40,000 edges, which is listed and not drawn, and 22 to 134 MB of graphics memory by window and screen (section 8.20). |
 | K-11. A drawing of 5,000 vertices is a tangle however fast it is. | The picture tells little. | Neighbor emphasis and labels by size (G-4). WS-0 item 12 confirmed the tangle and found one variant that reads; Q-8 took it, and GD-2 states it. The real answer is reduction on the server, which is out of scope. WS-5's first pictures of the product's drawing at the caps show one disc of vertices at the fitted view (section 8.8). |
 | K-12. A content security policy is added to the application later. | Sigma's injected `style` element or a worker address is refused. | The worker is a module of the application's own origin. D-8 removes the gesture hint; WS-0 item 5 checks what remains. |
+| K-13. A graph refused for its size takes longer than today. | An analyst who narrows by trial waits longer for each refusal. | WS-17's prototype: 0.8 s for vertices and 1.6 to 1.8 s for edges at 400,000 rows, against 0.6 s today (section 8.23). WS-19 holds both under 2.5 s. |
+| K-14. Fixtures frozen again to fit the product. | A wrong answer becomes the expected one. | Section 8.22: the new answer is worked out from the source first, and a script shows that nothing but the two named members moved. |
+| K-15. The drawing's own arrowhead reads two names inside the library. | A new release breaks it. | The exact pin (D-1), one module, and a row that fails when the shader does not compile. |
 
 ## 10. Considered and not planned
 
@@ -6259,6 +7078,20 @@ document.
 - **Image export of the drawing.** It belongs with report insertion (Design
   §16.3).
 - **A three-dimensional drawing.**
+- **A second judge of a graph's limits in SQL.** Counting in the database
+  first would refuse sooner, and would state each limit's meaning twice.
+- **The library's line held to its drawn shape in the page.** It was the
+  first sketch of G-21. It would write out again the library's curves and
+  loops, which the picked image already follows.
+- **One popover for Network Flow and the workbook.** The workbook's
+  filter, sort and column controls have their own forms and work. Joining
+  them belongs to the workbook's owner, once WS-22 shows what is common.
+- **The applied filters inside the query controls.** It would leave one
+  command in the closed row, but the rows view keeps its controls open on a
+  wide window, where the list would then always take room from the grid.
+- **The interface's words in the error contract.** One source for the
+  server's text and the browser's would tie each change of wording to a
+  contract, and the two have different readers.
 
 ## 11. Execution record
 
@@ -6785,3 +7618,28 @@ document.
   built, and G-19 is closed. Check: section 8.20, and `make lint-markdown`
   in the worktree. Next: nothing of section 8. The open items are at the
   head of this document.
+- **2026-12-31. The remediation of G-20 to G-26 planned (section 8.22).**
+  Read: the server's composers and error answers, the browser's failure
+  texts, lists and table strip, the library's arrowhead, and the governing
+  text of each. One scratch test ran, on the row composer. Found on the
+  way: the server sends an error's code as its text (G-25), and four opened
+  lists ignore Escape (G-26). No product file changed. Check:
+  `make lint-markdown` in the worktree, and the units' quotes found once
+  each in the adopted files. Next: WS-17, on the maintainer's word.
+- **2026-12-31. WS-17 done (section 8.23).** Every cause of G-20 to G-26 is
+  confirmed on today's build, each by a check that fails. A refused graph
+  over 400,000 rows takes 0.8 to 1.8 s in form A of Q-20. Found on the way:
+  a line from a vertex to itself is not drawn when it has an arrowhead
+  (G-27), with a repair that works in scratch. No product file changed.
+  Check: `make lint-markdown` in the worktree. Next: WS-18, on the
+  maintainer's answers to Q-20 to Q-22 and their adoption of GD-9 to GD-12
+  by name.
+- **2026-12-31. WS-18 done (sections 7.9 to 7.12).** On the maintainer's
+  "Do step 18, then stop". Q-20 is answered "Rows first (Recommended)", Q-21
+  "Our own arrowhead (Recommended)" and Q-22 "Yes, fix it here
+  (Recommended)", and GD-9 to GD-12 are adopted by name: Network Flow 11.6.0
+  and Design 0.30.0, with one Appendix J record. The recheck before the
+  questions corrected GD-9, GD-10 and GD-11. No product file changed. Check:
+  `make lint-markdown` in the worktree, and a script that undoes the
+  adoption and finds the earlier text. Next: WS-24's loop, WS-19 or WS-21,
+  on the maintainer's word.

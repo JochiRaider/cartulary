@@ -1,5 +1,5 @@
 ---
-version: 0.29.0
+version: 0.30.0
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -516,6 +516,15 @@ Version 0.29.0 adds the table to the text tools of slide text and states the
 menu, the width field and the keys of a table (§13.2), under the Appendix J
 record "Report builder authoring libraries AL-9". It adds two contract
 paragraphs and no token, component variant, fixture or acceptance criterion.
+Version 0.30.0 adopts Network Flow graph drawing units GD-10, GD-11 and
+GD-12 under the Appendix J record "Network Flow graph drawing GD-9, GD-10,
+GD-11 and GD-12". A request refused for a limit has an error family of its
+own, which offers no retry (§10.8), and Network Analysis words a failure
+from its typed code (§13.1). Four opened lists of Network Analysis are
+popovers, and the active table's tab lies whole inside the strip of tables
+(§13.1). Three acceptance criteria are added (§18.3). It adds no token,
+component variant or fixture. `contracts/design/presentation.v2.json` gains
+the new family with the build.
 
 ## 2. Normative language and statement classes
 
@@ -2285,6 +2294,7 @@ Design contract. Error presentation MUST be selected from a typed error code or 
 | `queue_overflow` | Status secondary with `Review recovery`, and the refused work in Recovery. | Retain 64 units and refuse the 65th. | Enter recovery. | No automatic move. | Assertive. |
 | `stale_refresh` | Non-blocking grid and status. | Retain previously authorized materialization. | `Retry`. | Preserve selection and focus. | Assertive. |
 | `initial_load_failure` | Blocking grid state. | Retain no fabricated rows. | `Retry` after failure. | Do not focus the action automatically. | Assertive. |
+| `scope_limit_refusal` | The controls that set the refused request's scope, and the region its result would fill. | Retain the refused request's draft and any previously accepted result. | Open the controls that narrow the request, where it has any; no `Retry`. | No automatic move. | Assertive. |
 | `authentication_required` | Same-surface session recovery notice. | Retain local unsent work and previously authorized materialization. | Reauthenticate. | No automatic move. | Assertive. |
 | `permission_or_incident_access_loss` | Authenticated root. | Clear protected materialization before navigation. | Return to authenticated root. | Focus `Incidents` heading. | Assertive. |
 | `incident_authorization_uncertain` | Workbook status area while the incident's access is checked; same-surface notice after a failed check. | Conceal protected rows, previews, inspectors and authoring; retain previously authorized materialization, local unsent work, retained drafts and their presentation attachment for restoration. | None while checking; `Retry` after a failed check. | Concealment follows §12.7; restoration moves no focus. | Polite when checking begins; assertive once when a check fails. |
@@ -3219,6 +3229,24 @@ Design contract. The Network Analysis empty state MUST be an operational empty s
 
 Design contract. Table, query, graph, contributor, and indicator-link flows MUST keep surrounding controls stable during mode changes and refreshes. Graph/table transitions MUST avoid layout jumps; contributor drawers MUST be adjacent analytical drawers, not modal promotional panels; graph and contributor rows MUST remain scannable by table/source grouping using shared grid or list density.
 
+Design contract. Network Analysis MUST word a failed request from its typed
+code and reason, in the workbook's nouns, and MUST NOT show the code, the
+reason token, a limit key or the server's own text. A code whose declared
+retry action is `reduce_scope_or_limits` selects the `scope_limit_refusal`
+family of §10.8. Its text names what exceeds the limit, the limit's value
+where the answer carries one, and, where the analyst has one, a way under
+it, such as a filter, a time window or fewer tables for a graph, or
+deleting a table where the number of active tables is the limit. No command
+beside it repeats the same request. Text beside a failure MUST NOT claim
+that an earlier query or result still applies unless one does.
+
+Design contract. The active table's tab MUST lie whole inside the strip of
+tables whenever a table becomes active, by a command or by an import, and
+whenever the strip or its tabs change size, if the strip is at least as
+wide as that tab. Only the strip scrolls for it, and focus does not move.
+An analyst's own scroll of the strip stands until the next of these
+changes.
+
 Design contract. At every supported size the rows view MUST show its header row
 and at least three data rows at `{density.default-mode}` when the table has
 them. When the controls above the grid leave less block size than that, the
@@ -3276,6 +3304,15 @@ that the result's rows above it leave, and neither the list, the region nor
 the open drawer extends below the work area. A list, a presentation or a
 drawer whose content needs more block size than it has scrolls inside
 itself.
+
+Design contract. The applied filters, the applied diagnostic filters, the
+advanced field filters and the column choices of Network Analysis are
+popovers of §12.6, each opened by one control. Opened, a popover overlays
+the view, takes none of its block size and moves neither a control nor a
+drawn mark. It opens on the side of its control with more room when its
+content does not fit below, and scrolls inside itself where that side is
+too small. Escape closes the innermost open popover alone, before the query
+controls it lies in, and returns focus to the control that opened it.
 
 Design contract. The drawing's surface is `{colors.surface-1}`. A vertex is
 a filled circle in `{colors.ink-muted}`. Its diameter is a least diameter
@@ -3863,6 +3900,9 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-118` | §13.1 | Interaction test | In a drawing whose hit areas overlap, a press at any point of a vertex's circle that no other circle covers selects that vertex, whatever was drawn after it. A press within 4 CSS px of several vertices and on none selects the one whose edge is nearest, and a press within the hit areas of a vertex and of a line selects the vertex. The mark drawn as pointed at is the mark the press acts on. | A press on a vertex's circle that selects another vertex or a line, a press beside several vertices that selects one whose edge is farther, or a press that acts on a mark other than the one drawn as pointed at. |
 | `D-AC-119` | §13.1 | Interaction test | A label whose vertex has room for it on the right lies there. A label that the region's edge would cut on the right and that the region holds on the left lies on the left, after a fit, a zoom, a move of the view and a change of the region's size. A label that neither side holds lies on the right. | A label cut by the region's edge that the other side holds whole, or a label on the left that the right holds. |
 | `D-AC-120` | §13.1 | State test | In the saved result viewer, as in unsaved exploration: the drawer names the selected object with its temporal context; a change of bucket leaves no object selected, no contributor drawer open and both lists on their first page; a selection absent from the list page shown is identified as off-page, and `Reveal selected object` shows its page and focuses its Select control. | A selection or a contributor drawer that outlives a change of bucket, a selected temporal object with no temporal context, or an absent selection with no `Reveal selected object`. |
+| `D-AC-121` | §10.8, §13.1 | State test | A first graph refused for its vertices names that limit with its value and a way under it, offers the query controls and no `Retry graph`, and claims no earlier query. A later one says that the earlier graph still applies, and shows it. Every code of the Network Flow error registry that a route answers has text of its own. | An error code, reason token or limit key in visible or accessible text, a command that repeats a request refused for a limit, or a claim of an earlier result where there is none. |
+| `D-AC-122` | §12.6, §13.1 | Responsive geometry and interaction test | At every supported size, opening each of the four popovers changes no box outside it, and its last entry is reachable. Escape closes it alone and returns focus to its control. Where the query controls about it were opened by their command, a second Escape closes them. | A control, a row or a drawing that moves when a popover opens, content that no scrolling reaches, an Escape that closes more than one layer or none, or focus that does not return. |
+| `D-AC-123` | §13.1 | Responsive geometry test | With more tables than the strip holds, the active table's tab lies whole inside the strip and is marked after an import, after a choice of table and after the window narrows, and nothing but the strip has scrolled. | An active table with no marked tab in view, a page or a view that scrolls with the strip, or a strip that takes back an analyst's own scroll. |
 | `D-AC-099` | §7.1 | Text-spacing geometry test | With enlarged text spacing at each band's least width, no control of the View bar lies over another and the parts give way in the stated order. | An overlap, or the actions control cut. |
 
 ### 18.4 State and interaction criteria
