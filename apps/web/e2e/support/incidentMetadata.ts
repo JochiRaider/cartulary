@@ -203,6 +203,9 @@ export async function expectMetadataControlReachable(
   page: Page,
   control: Locator,
 ) {
+  // focus() accepts a control that a refresh still disables, gives it no focus
+  // and does not ask again.
+  await expect(control).toBeEnabled();
   await control.focus();
   await control.scrollIntoViewIfNeeded();
   await assertMetadataControlReachable(page, control);
