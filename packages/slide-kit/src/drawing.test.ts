@@ -60,6 +60,7 @@ import {
   type TextNode,
 } from "./document.ts";
 import { drawnText } from "./drawn-text.ts";
+import { boxColors, paletteClassDef } from "./flowchart-palette.ts";
 import type { MermaidLayoutParts } from "./layout.ts";
 import {
   deckSVGList,
@@ -280,6 +281,25 @@ const colorSamples = [
   "ishikawa\n  Data left the network\n    People\n      Shared admin password\n    Technology\n      Flat network\n        Vendor exception\n      No DLP",
 ];
 
+// How the text writes each shape the builder offers, in the order of
+// `flowShapes`.
+const boxShapes = [
+  ["[", "]"],
+  ["(", ")"],
+  ["([", "])"],
+  ["[[", "]]"],
+  ["[(", ")]"],
+  ["((", "))"],
+  ["(((", ")))"],
+  ["{", "}"],
+  ["{{", "}}"],
+  ["[/", "/]"],
+  ["[\\", "\\]"],
+  ["[/", "\\]"],
+  ["[\\", "/]"],
+  [">", "]"],
+] as const;
+
 interface DrawnPaint {
   readonly tag: string;
   readonly fill: string | null;
@@ -353,6 +373,130 @@ function contrast(a: string, b: string): number {
     (x, y) => y - x,
   );
   return (light + 0.05) / (dark + 0.05);
+}
+
+// What a reader sees of one text of a drawing: each color its letters show
+// with the color behind it, the most common pair first, and each pair's part
+// of the pixels the letters fill.
+interface TextGround {
+  readonly text: string;
+  readonly pairs: readonly {
+    readonly letter: string;
+    readonly ground: string;
+    readonly part: number;
+  }[];
+}
+
+// Reads the grounds of each drawing from three pictures of a sheet that
+// holds them all: whole; without letters; and of the letters alone, each
+// text in a color that names it. A text with a stroke is the halo of another
+// and belongs to what is behind that one. A drawing paints its parts in
+// order, so a part after a text covers it or shows through it, which no
+// attribute of the text says.
+async function textGrounds(
+  page: Page,
+  svgs: readonly string[],
+): Promise<TextGround[][]> {
+  await page.evaluate((drawings) => {
+    const stage = document.createElement("div");
+    stage.id = "grounds";
+    stage.innerHTML = `<style>
+      #grounds { position: absolute; left: 0; top: 0; width: 4000px;
+        display: flex; flex-wrap: wrap; background: #ffffff; }
+      #grounds > svg { flex: none; max-width: none; }
+      #grounds.bare :is(text, tspan) { fill: transparent !important; }
+      #grounds.letters svg * { visibility: hidden; opacity: 1 !important; }
+      #grounds.letters svg [data-text] { visibility: visible; stroke: none !important;
+        fill: var(--name) !important; fill-opacity: 1 !important; }
+    </style>${drawings.join("")}`;
+    document.body.append(stage);
+    // Twice its size, so a thin letter still fills whole pixels.
+    for (const drawing of stage.querySelectorAll<SVGSVGElement>(
+      ":scope > svg",
+    )) {
+      const { width, height } = drawing.viewBox.baseVal;
+      drawing.setAttribute("width", `${Math.ceil(width * 2)}`);
+      drawing.setAttribute("height", `${Math.ceil(height * 2)}`);
+    }
+    let count = 0;
+    for (const element of stage.querySelectorAll<SVGElement>("text, tspan")) {
+      const own = [...element.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+      );
+      if (!own || getComputedStyle(element).stroke !== "none") continue;
+      element.dataset.text = `${count}`;
+      element.style.setProperty(
+        "--name",
+        `rgb(${(count % 64) * 2}, ${Math.floor(count / 64) * 2}, 0)`,
+      );
+      count += 1;
+    }
+  }, svgs);
+  const pictures: string[] = [];
+  for (const shown of ["whole", "bare", "letters"]) {
+    await page.evaluate((name) => {
+      const stage = document.getElementById("grounds");
+      if (stage) stage.className = name;
+    }, shown);
+    pictures.push(
+      (await page.locator("#grounds").screenshot()).toString("base64"),
+    );
+  }
+  return page.evaluate(async (list) => {
+    const pixels = await Promise.all(
+      list.map(async (picture) => {
+        const bytes = Uint8Array.from(atob(picture), (c) => c.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes]));
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("no canvas");
+        context.drawImage(bitmap, 0, 0);
+        // One number for each pixel: red, then green, blue and opacity above.
+        return new Uint32Array(
+          context.getImageData(0, 0, bitmap.width, bitmap.height).data.buffer,
+        );
+      }),
+    );
+    const [whole, bare, letters] = pixels;
+    if (!whole || !bare || !letters) throw new Error("no picture");
+    const color = (pixel = 0) =>
+      `#${[0, 8, 16].map((from) => ((pixel >>> from) & 255).toString(16).padStart(2, "0")).join("")}`;
+    const named = [
+      ...document.querySelectorAll<SVGElement>("#grounds [data-text]"),
+    ];
+    const found = named.map(() => new Map<string, number>());
+    const white = 0xffffffff;
+    for (let at = 0; at < letters.length; at += 1) {
+      const pixel = letters[at] ?? white;
+      if (pixel === white) continue;
+      const [red, green, blue] = [0, 8, 16].map(
+        (from) => (pixel >>> from) & 255,
+      );
+      if (red === undefined || green === undefined || blue !== 0) continue;
+      if (red % 2 || green % 2 || red >= 128) continue;
+      const pairs = found[(green / 2) * 64 + red / 2];
+      if (!pairs) continue;
+      const pair = `${color(whole[at])} ${color(bare[at])}`;
+      pairs.set(pair, (pairs.get(pair) ?? 0) + 1);
+    }
+    const drawings = [...document.querySelectorAll("#grounds > svg")];
+    const grounds = drawings.map((): TextGround[] => []);
+    for (const [index, element] of named.entries()) {
+      const pairs = [...(found[index] ?? [])].sort((a, b) => b[1] - a[1]);
+      const filled = pairs.reduce((sum, [, count]) => sum + count, 0);
+      const drawing = drawings.findIndex((one) => one.contains(element));
+      grounds[drawing]?.push({
+        text: element.textContent?.replace(/\s+/g, " ").trim() ?? "",
+        pairs: pairs.map(([pair, count]) => ({
+          letter: pair.slice(0, 7),
+          ground: pair.slice(8),
+          part: count / filled,
+        })),
+      });
+    }
+    document.getElementById("grounds")?.remove();
+    return grounds;
+  }, pictures);
 }
 
 const diagram = (
@@ -793,6 +937,69 @@ describe("slide kit drawing in Chromium", () => {
       expect(contrast(ink.grey, neutralFill)).toBeGreaterThanOrEqual(3);
       for (const color of chartSeries)
         expect(contrast(color, paper), color).toBeGreaterThanOrEqual(4.5);
+      // The same of every text as it is drawn: in each type, on boxes in
+      // the deck's colors, each shape the builder offers among them, and on
+      // a Sankey whose links cross where names stand. A thin line may cross
+      // a letter, so a text's ground is what is behind most of it.
+      const boxes = [
+        "flowchart LR",
+        ...boxShapes.map(([open, close], at) => {
+          const color = boxColors[at % boxColors.length];
+          return `  b${at}${open}"${color} ${at}"${close}:::${color}`;
+        }),
+        ...boxColors.flatMap((color) => [
+          `  ${color}@{ icon: "deck:server", label: "${color} icon" }`,
+          `  class ${color} ${color}`,
+          `  ${paletteClassDef(color, { kind: "box", color })}`,
+        ]),
+      ].join("\n");
+      const crossing =
+        "sankey\n\nsvc-backup,FS-01,20\nsvc-backup,FS-02,10\nj.doe,FS-02,15\nj.doe,DB-01,8\nadmin,DB-01,12\nadmin,FS-01,6\nFS-01,Finance share,14\nFS-01,HR share,12\nFS-02,Finance share,10\nFS-02,Legal share,15\nDB-01,Customer table,20\nFinance share,VPN exit,24\nHR share,Cloud drive,12\nLegal share,VPN exit,15\nCustomer table,Cloud drive,20";
+      const extra = await drawDiagrams(
+        page,
+        [boxes, crossing].map((text, index) => ({
+          id: `ground-${index}`,
+          body: diagram(text),
+        })),
+      );
+      // The timeline of thirteen days repeats the other's colors.
+      const charts = colored.filter((_, at) => at !== 5);
+      const read = [...charts, ...extra].map((result) => {
+        if (!result.ok) throw new Error("diagram refused");
+        return { type: result.type, svg: result.svgs[0] ?? "" };
+      });
+      const grounds = await textGrounds(
+        page,
+        read.map(({ svg }) => svg),
+      );
+      for (const [at, { type }] of read.entries()) {
+        const found = grounds[at] ?? [];
+        expect(found.length, type).toBeGreaterThan(0);
+        expect(
+          found
+            .filter(
+              ({ pairs: [most] }) =>
+                !most || contrast(most.letter, most.ground) < 4.5,
+            )
+            .map(({ text, pairs }) => [type, text, pairs[0]]),
+        ).toEqual([]);
+        // A Sankey's names stand on their halos, so no link behind or over
+        // a name changes a letter or what is behind it.
+        if (type === "sankey")
+          expect(
+            found
+              .map(({ text, pairs }) => ({
+                text,
+                other: pairs
+                  .filter(
+                    ({ letter, ground }) => contrast(letter, ground) < 4.5,
+                  )
+                  .reduce((sum, { part }) => sum + part, 0),
+                ground: pairs[0]?.ground,
+              }))
+              .filter(({ other, ground }) => other > 0.01 || ground !== paper),
+          ).toEqual([]);
+      }
       // A quadrant chart's four fields are the neutral fill behind grey
       // lines and its points the first series color. Every word is slide
       // text at a chart's sizes: the title, then the axis and field names,

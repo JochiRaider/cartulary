@@ -159,6 +159,12 @@ export function createDiagramDrawer(
       if (type === "gantt")
         for (const today of root.querySelectorAll(":scope > g.today"))
           today.remove();
+      // Mermaid paints a Sankey's half-transparent links over its names and
+      // the names' halos. The names go after the links, so each stands on
+      // its halo whatever crosses there.
+      if (type === "sankey")
+        for (const names of root.querySelectorAll(":scope > g.node-labels"))
+          root.append(names);
       const places =
         type === "flowchart" && options.places === true
           ? flowchartPlaces(root, parsed.db, renderID)
