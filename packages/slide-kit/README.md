@@ -109,7 +109,8 @@ clear, and makes the axis and the drawing longer by as much.
 Mermaid puts a Gantt marker's name, and the end of its line, past the lower
 edge of a chart with the deck's bars. The kit ends the line at the axis and
 puts the name under the dates. A long name at a side of the chart is held at
-that side.
+that side. A name that would meet another goes one line lower, and the chart
+grows by the lines it needs.
 
 The drawing test reads the color behind every text of each diagram type from
 the drawn picture and holds 4.5:1. It also holds that no text is cut off at

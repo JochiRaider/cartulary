@@ -83,7 +83,9 @@ const fault = (reason: DiagramFault["reason"]): DiagramResult => ({
 // the marker's line two bars under it. With the deck's bars both are past the
 // chart's lower edge, and a long name on the first or last day is past its
 // side. The line ends at the axis instead, where it crosses no date, and the
-// name stands under the dates, inside the chart.
+// name stands under the dates, inside the chart. Mermaid also writes every
+// name on one line. A name that would meet another goes one line lower, and
+// the chart grows by the lines it needs.
 function placeGanttMarkers(root: SVGSVGElement) {
   const axis = root.querySelector<SVGGElement>(":scope > g.grid");
   if (!axis) return;
@@ -92,25 +94,44 @@ function placeGanttMarkers(root: SVGSVGElement) {
   const end = axis.transform.baseVal.getItem(0).matrix.f;
   for (const line of root.querySelectorAll<SVGRectElement>("rect.vert"))
     line.setAttribute("height", `${end - line.y.baseVal.value}`);
-  for (const name of root.querySelectorAll<SVGTextElement>("text.vertText")) {
-    const box = name.getBBox();
-    const at = name.x.baseVal.getItem(0).value;
-    const lower = height - margin - box.height - box.y;
-    name.setAttribute("y", `${name.y.baseVal.getItem(0).value + lower}`);
+  const names = [...root.querySelectorAll<SVGTextElement>("text.vertText")].map(
+    (name) => ({
+      name,
+      box: name.getBBox(),
+      at: name.x.baseVal.getItem(0).value,
+    }),
+  );
+  // Where the last name of each line ends. Mermaid writes the names in the
+  // order of their dates.
+  const ends: number[] = [];
+  const pitch = Math.max(0, ...names.map(({ box }) => box.height));
+  for (const { name, box, at } of names) {
     // A browser rounds a letter's width at each size a slide is shown in, so
     // a name can grow by some 7% from the width it has here. One that could
     // reach a side is held at that side and grows away from it.
     const reach = box.width * 0.55;
-    const side =
-      at - reach < margin
-        ? "start"
-        : at + reach > width - margin
-          ? "end"
-          : null;
-    if (!side) continue;
-    name.style.textAnchor = side;
-    name.setAttribute("x", `${side === "start" ? margin : width - margin}`);
+    const from = Math.max(margin, Math.min(at, width - margin - reach) - reach);
+    if (at - reach < margin) {
+      name.style.textAnchor = "start";
+      name.setAttribute("x", `${margin}`);
+    } else if (at + reach > width - margin) {
+      name.style.textAnchor = "end";
+      name.setAttribute("x", `${width - margin}`);
+    }
+    const free = ends.findIndex((last) => last + 2 * margin <= from);
+    const line = free < 0 ? ends.length : free;
+    ends[line] = from + 2 * reach;
+    const lower = height - margin - box.height - box.y + line * pitch;
+    name.setAttribute("y", `${name.y.baseVal.getItem(0).value + lower}`);
   }
+  if (ends.length > 1) lengthen(root, (ends.length - 1) * pitch);
+}
+
+// Make the drawing longer at its lower edge.
+function lengthen(root: SVGSVGElement, by: number) {
+  const { x, y, width, height } = root.viewBox.baseVal;
+  root.setAttribute("viewBox", `${x} ${y} ${width} ${height + by}`);
+  root.setAttribute("height", `${height + by}`);
 }
 
 // The pinned Mermaid leaves three faults in a timeline drawn from top to
@@ -157,9 +178,7 @@ function stackTimeline(root: SVGSVGElement) {
     `${title ? Math.max(start, title.y + title.height) : start}`,
   );
   axis.setAttribute("y2", `${axis.y2.baseVal.value + moved}`);
-  const { x, y, width, height } = root.viewBox.baseVal;
-  root.setAttribute("viewBox", `${x} ${y} ${width} ${height + moved}`);
-  root.setAttribute("height", `${height + moved}`);
+  lengthen(root, moved);
 }
 
 // One drawer per page: it registers the placed layout and the deck icon

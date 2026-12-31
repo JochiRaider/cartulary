@@ -1060,9 +1060,13 @@ describe("slide kit drawing in Chromium", () => {
       // Markers on a chart's first day, between two, and on its last.
       const markers =
         "gantt\n  dateFormat YYYY-MM-DD\n  axisFormat %d %b\n  section Hosts\n  Isolate :a1, 2026-11-03, 1d\n  Reimage :a2, 2026-11-04, 3d\n  First sign of the attacker in the company's network :vert, v1, 2026-11-03, 0d\n  Contained :vert, v2, 2026-11-06, 0d\n  Report to the regulator due by noon :vert, v3, 2026-11-07, 0d";
+      // Markers whose names would meet: beside a long name on the first day,
+      // on neighboring days, on one day, and beside a long name on the last.
+      const near =
+        "gantt\n  dateFormat YYYY-MM-DD\n  axisFormat %d %b\n  section Hosts\n  Isolate :a1, 2026-11-01, 4d\n  Watch :a2, 2026-11-05, 10d\n  Hosts reimaged :vert, v3, 2026-11-05, 0d\n  First sign of the attacker in the company's network :vert, v1, 2026-11-01, 0d\n  Contained :vert, v2, 2026-11-04, 0d\n  Passwords reset :vert, v4, 2026-11-06, 0d\n  Regulator told :vert, v5, 2026-11-06, 0d\n  Audit :vert, v6, 2026-11-12, 0d\n  Report to the regulator due by noon at the latest :vert, v7, 2026-11-15, 0d";
       const extra = await drawDiagrams(
         page,
-        [boxes, crossing, markers].map((text, index) => ({
+        [boxes, crossing, near, markers].map((text, index) => ({
           id: `ground-${index}`,
           body: diagram(text),
         })),
@@ -1137,6 +1141,83 @@ describe("slide kit drawing in Chromium", () => {
           return lines;
         }, read.at(-1)?.svg ?? ""),
       ).toEqual([[], [], []]);
+      // No name of a marker meets another or a date, at any size the slide
+      // is shown in. A name takes the first line under the dates that has
+      // room, so a chart whose names stand apart has one.
+      expect(
+        await page.evaluate(
+          (svgs) =>
+            svgs.map((svg) => {
+              const host = document.createElement("div");
+              host.innerHTML = svg;
+              document.body.append(host);
+              const root = host.querySelector("svg");
+              const [, , width = 0, height = 0] = (
+                root?.getAttribute("viewBox") ?? ""
+              )
+                .split(" ")
+                .map(Number);
+              const texts = [...host.querySelectorAll("text")];
+              const meeting = new Set<string>();
+              for (const scale of [0.5, 0.8, 1.25, 2, 1]) {
+                root?.setAttribute("width", `${width * scale}`);
+                root?.setAttribute("height", `${height * scale}`);
+                const boxes = texts.map((text) => text.getBoundingClientRect());
+                // Two lines of text may share the edge of a letter's box.
+                for (const [at, box] of boxes.entries())
+                  for (const [other, { left, right, top, bottom }] of boxes
+                    .slice(0, at)
+                    .entries())
+                    if (
+                      left < box.right &&
+                      box.left < right &&
+                      Math.min(bottom, box.bottom) - Math.max(top, box.top) >
+                        1.5 * scale
+                    )
+                      meeting.add(
+                        `${texts[other]?.textContent} / ${texts[at]?.textContent}`,
+                      );
+              }
+              const names = texts
+                .filter(
+                  (text) => getComputedStyle(text).fill === "rgb(11, 37, 69)",
+                )
+                .map((text) => ({
+                  name: text.textContent?.trim().split(" ")[0],
+                  box: text.getBoundingClientRect(),
+                }));
+              const first = Math.min(...names.map(({ box }) => box.top));
+              const lines = names.map(({ name, box }) => [
+                name,
+                Math.round((box.top - first) / box.height),
+              ]);
+              host.remove();
+              return { meeting: [...meeting], lines };
+            }),
+          read.slice(-2).map(({ svg }) => svg),
+        ),
+      ).toEqual([
+        {
+          meeting: [],
+          lines: [
+            ["First", 0],
+            ["Contained", 1],
+            ["Hosts", 2],
+            ["Passwords", 0],
+            ["Regulator", 1],
+            ["Audit", 0],
+            ["Report", 1],
+          ],
+        },
+        {
+          meeting: [],
+          lines: [
+            ["First", 0],
+            ["Contained", 0],
+            ["Report", 0],
+          ],
+        },
+      ]);
       // A quadrant chart's four fields are the neutral fill behind grey
       // lines and its points the first series color. Every word is slide
       // text at a chart's sizes: the title, then the axis and field names,

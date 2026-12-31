@@ -2636,7 +2636,9 @@ gap.
   day apart, `Contained` and `Hosts reimaged` stand 54 px apart in a chart
   of seven days and overlap by 15 px in one of fourteen. Mermaid's
   placement; it was there before D-106, and D-106 makes it visible.
-  Nothing is changed.
+  Measured again on 2026-12-31 at five sizes of the slide: names of
+  markers a day apart overlap by 15 to 20 px in a chart of fourteen days,
+  and names of one day cover each other. Repaired by D-108.
 - **F-139. A Reporting test can count garbage as live memory.** Class: run
   and read, 2026-12-31. `TestReleaseListAndContentReads_Integration`
   streams 64 MiB and asks that the live heap rise by less than 10 MiB. It
@@ -5240,6 +5242,16 @@ changes it.
   alone, which would draw a timeline whose headings hide its events; and
   a hunk of the Mermaid patch, which changes the lockfile and every
   worktree's installation for a form that only typing gives.
+- **D-108.** Names of Gantt markers that would meet stand on lines of
+  their own, 2026-12-31 (F-138). A name takes the first line under the
+  dates on which it stands clear of the names before it, by 8 px and at
+  any size the slide is shown in (the 7% of D-106). The chart grows by
+  one line of text, 17 px, for each line past the first. Under the dates
+  there was room for one line only (D-106). A chart whose names stand
+  apart is drawn as before, to the byte. Not chosen: moving two names
+  apart sideways, which takes a name from its marker and does not serve
+  three; and a line for every name, which makes a chart longer than it
+  needs to be.
 
 ## 7. Specification units
 
@@ -8926,10 +8938,10 @@ the maintainer's word:
 - K-71 is closed: the drawing row reads the ground of every
   text of each diagram type, and the one shortfall of ordinary use, a
   Sankey's names, is repaired (section 12).
-- K-79: two faults of diagrams that are recorded and not repaired: F-135
-  and F-138. F-137 is repaired: commit `6eceeef7a`, on `main` since
-  2026-12-31. F-136 is repaired: commit `18442aa0e`, on `main` since
-  2026-12-31 (section 12).
+- K-79: one fault of diagrams that is recorded and not repaired: F-135.
+  F-137 is repaired: commit `6eceeef7a`, on `main` since 2026-12-31.
+  F-136 is repaired: commit `18442aa0e`, on `main` since 2026-12-31.
+  F-138 is repaired on its branch and not on `main` yet (section 12).
 - K-78 is closed: commit `7300d7950`, on `main` since 2026-12-30
   (section 12).
 - K-72 went with WS-10. K-57 stays open after the release check, which
@@ -8996,7 +9008,7 @@ told of the move.
 
 #### Numbers
 
-Last used: F-139, D-107, K-79, Q-17, AL-15 for a unit and WS-20.
+Last used: F-139, D-108, K-79, Q-17, AL-15 for a unit and WS-20.
 `RC-FIX-135` is the last scenario number, taken by AL-9.
 
 ## 9. Execution rules
@@ -9121,7 +9133,7 @@ Last used: F-139, D-107, K-79, Q-17, AL-15 for a unit and WS-20.
 | K-76. No real spreadsheet's copy was read for AL-9c (F-127). | A range from Excel, Google Sheets or LibreOffice arrives in a form the rule does not take, and pastes as lines of text, or its text gains spaces from the markup's source lines. | AL-9c was adopted without one. In WS-13, before its merge, someone copies a range out of each spreadsheet the analysts use, and the copies' markup and plain text become cases of the builder's test. Tried 2026-12-30: the maintainer pasted a spreadsheet range into the editor on a scratch page and reported that it worked. Which program it came from was not said and its markup was not kept, so no case was added, and a second program's copy may still differ. Reduced. |
 | K-77. Alt+F10 was not tried on a desktop. | A window manager or another program takes the key, and an analyst in a table has no key to the text tools but Escape or the way out through the first cell. | WS-13 tries it on the analysts' desktops with its real-input try, and the ribbon's tools stay in reach of the pointer. Tried 2026-12-30: the maintainer pressed it on their own desktop and reported that it worked. Closed for that desktop; no other was tried. |
 | K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Built 2026-12-30 on the branch `rb-authoring-k78-restored-content`: the fixture's deck has a second slide with a chart, a table and colored code, and the row checks each after the restore (section 12). Closed the same day: commit `7300d7950`, on `main` by fast-forward. |
-| K-79. Two faults of diagrams stay in the product (F-135, F-138). | An analyst who types a navy comment shape sees no label, and the names of two Gantt markers that stand close write over each other. | Open. They were found beside K-71 and its follow-up, and none was in those steps. The first needs text that only typing gives. A repair is a change of the kit's drawing step or a hunk of the Mermaid patch. A fourth, the cut name of a Gantt marker (F-137), was repaired on 2026-12-30 (D-106): commit `6eceeef7a`, on `main` since 2026-12-31. Another, `timeline TD` (F-136), was repaired on 2026-12-31 (D-107): commit `18442aa0e`, on `main` since that day. |
+| K-79. One fault of diagrams stays in the product (F-135). | An analyst who types a navy comment shape sees no label. | Open. It was found beside K-71 with three others, and none was in that step. It needs text that only typing gives. A repair is a change of the kit's drawing step or a hunk of the Mermaid patch. A fourth, the cut name of a Gantt marker (F-137), was repaired on 2026-12-30 (D-106): commit `6eceeef7a`, on `main` since 2026-12-31. Another, `timeline TD` (F-136), was repaired on 2026-12-31 (D-107): commit `18442aa0e`, on `main` since that day. The last, the names of near Gantt markers (F-138), was repaired on 2026-12-31 (D-108) on the branch `rb-authoring-k79-near-markers`; not on `main` yet. |
 
 ## 11. Considered and not planned
 
@@ -12182,3 +12194,39 @@ lockfile holds 1.18.0.
   other change. No test was run again: the files outside `docs/` are
   those of `18442aa0e`, on which the runs above passed.
   Checked with `make lint-markdown`.
+- **2026-12-31, names of near Gantt markers stand apart (F-138, of
+  K-79).** At the maintainer's word ("Repair it"). Branch
+  `rb-authoring-k79-near-markers`, cut at `7bf39ad5e` in the worktree.
+  Three files changed:
+  - `packages/slide-kit/src/diagram.ts`: a name that would meet another
+    goes one line lower, and the chart grows (D-108).
+  - `packages/slide-kit/src/drawing.test.ts`: the registered case that
+    draws each allowed type gains a chart of seven markers whose names
+    meet: beside a long name on the first day and on the last, on
+    neighboring days, and on one day. At five sizes of the slide no text
+    of it meets another, and each name is on the first line with room. The
+    chart of three markers that stand apart keeps them on one line. No
+    title and no catalog entry changed.
+  - `packages/slide-kit/README.md`: the repair, in a few words.
+  The check failed before the repair and named six pairs of names.
+  Eight planted faults, each caught: one line for all; a line for each;
+  no growth of the chart; the wrong start of a name held at the last day;
+  the wrong end of one held at the first; no room between names; half a
+  line's height; and a stated height that stays.
+  No reference image shows a marker, so none changed.
+  Runs on the finished files, all passed:
+  - `make test-slice AFFECTED=check` over the three files: 239 rows (run
+    `k79nm-affected2`).
+  - The two browser rows that draw every type of diagram and the chart
+    pages (run `k79nm-browser2`). Neither draws two near markers.
+  - `make lint` for `types`, `frontend` and `frontend-boundary`.
+  - The kit's drawing test alone, 17 of 17.
+  An earlier round (`k79nm-affected1`, `k79nm-browser1`) passed the same
+  rows and failed the format check of `make lint CHECK=frontend` on two
+  files. Only their layout changed after it.
+  Not run: the other rows that `make test-affected TARGET=ci` lists for
+  the three files outside `make check`; `make check` and `make ci`. No
+  PDF of near markers was exported.
+  New here: D-108.
+  Committed the same day on that branch, the three files and this tracker
+  together, at the maintainer's word. Not on `main` yet.
