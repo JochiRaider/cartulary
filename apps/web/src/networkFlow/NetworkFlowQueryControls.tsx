@@ -95,7 +95,7 @@ export function NetworkFlowAcceptedQueryControls({
   graphControls,
   graphApplied,
   graphTabs,
-  graphNote,
+  graphOwnQueries = false,
   graphDirty = false,
   temporal = false,
   tableLabel,
@@ -113,10 +113,10 @@ export function NetworkFlowAcceptedQueryControls({
   /** The Graph view's own tablist, which shares the band's first row. */
   readonly graphTabs?: ReactNode;
   /**
-   * What the Graph view says in place of its query controls while it shows
-   * results that have queries of their own.
+   * Whether the Graph view shows results that have queries of their own. The
+   * band is then the view's tablist alone.
    */
-  readonly graphNote?: string | undefined;
+  readonly graphOwnQueries?: boolean;
   readonly temporal?: boolean;
   readonly tableLabel: string;
 } & Feedback) {
@@ -124,9 +124,9 @@ export function NetworkFlowAcceptedQueryControls({
   const nextID = useRef(0);
   const [editing, setEditing] = useState<string | null>(null);
   const root = useRef<HTMLElement | null>(null);
-  const noted = graphMode && graphNote !== undefined;
+  const leadOnly = graphMode && graphOwnQueries;
   const disclosure = useQueryControlsDisclosure(
-    noted ? "noted" : graphMode ? "graph" : "rows",
+    leadOnly ? "saved" : graphMode ? "graph" : "rows",
   );
   const focusRequested = useRef(false);
   useLayoutEffect(() => {
@@ -195,7 +195,7 @@ export function NetworkFlowAcceptedQueryControls({
       disclosure={disclosure}
       label="Network Flow filters"
       lead={graphMode ? graphTabs : null}
-      note={noted ? graphNote : undefined}
+      leadOnly={leadOnly}
       rootRef={root}
       testId={networkAnalysisTestId("filters")}
       summary={
@@ -465,8 +465,8 @@ function useQueryControlsDisclosure(view = "") {
  * Both forms have the same content, so nothing here knows which is shown. A
  * `closed` band has the closed form at every size. A `lead` shares the first
  * row while the row keeps a stated inline size beside it, and stands over it
- * otherwise. A `note` stands in the row in place of the controls, which are
- * then not rendered; the lead keeps its place when the note comes or goes.
+ * otherwise. A band that is its lead alone renders no controls; the lead
+ * keeps its place, and focus, when the controls come or go.
  */
 function NetworkFlowQueryBand({
   children,
@@ -474,7 +474,7 @@ function NetworkFlowQueryBand({
   disclosure,
   label,
   lead,
-  note,
+  leadOnly = false,
   rootRef,
   summary,
   testId,
@@ -484,24 +484,23 @@ function NetworkFlowQueryBand({
   readonly disclosure: ReturnType<typeof useQueryControlsDisclosure>;
   readonly label: string;
   readonly lead?: ReactNode;
-  readonly note?: string | undefined;
+  readonly leadOnly?: boolean;
   readonly rootRef: RefObject<HTMLElement | null>;
   readonly summary: ReactNode;
   readonly testId?: string | undefined;
 }) {
   const fieldsId = useId();
-  const noted = note !== undefined;
   return (
     <section
       ref={rootRef}
-      aria-label={noted ? undefined : label}
+      aria-label={leadOnly ? undefined : label}
       className={
-        noted
-          ? "network-flow-query-band network-flow-query-note"
+        leadOnly
+          ? "network-flow-query-band"
           : "network-flow-query-band network-flow-query-band--controls" +
             (closed ? " network-flow-query-band--closed" : "")
       }
-      data-testid={noted ? undefined : testId}
+      data-testid={leadOnly ? undefined : testId}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !disclosure.open) return;
         event.stopPropagation();
@@ -510,9 +509,7 @@ function NetworkFlowQueryBand({
     >
       <div className="network-flow-query-meta">
         {lead}
-        {noted ? (
-          <p className="network-flow-query-row">{note}</p>
-        ) : (
+        {leadOnly ? null : (
           <div className="network-flow-query-row">
             <div className="network-flow-query-summary">{summary}</div>
             <Button
@@ -528,7 +525,7 @@ function NetworkFlowQueryBand({
           </div>
         )}
       </div>
-      {noted ? null : (
+      {leadOnly ? null : (
         <div
           className="network-flow-query-fields"
           data-open={disclosure.open ? "" : undefined}

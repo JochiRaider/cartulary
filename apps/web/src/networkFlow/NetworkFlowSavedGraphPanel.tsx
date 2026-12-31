@@ -19,6 +19,7 @@ import { countNoun } from "../shared/countNoun";
 import { indexPaging, ListPaging } from "../shared/ListPaging";
 import {
   GraphAnnouncement,
+  GraphBucketNavigation,
   GraphDrawingFit,
   GraphPresentationPanel,
   GraphPresentationTabs,
@@ -123,7 +124,7 @@ export function NetworkFlowSavedGraphPanel({
   const result = view.result?.graph_projection_result ?? null;
   const timeBuckets = index?.buckets ?? [];
   const presentation = explorationPresentation(view);
-  const { bucketIndex, bucket: selectedBucket } = presentation;
+  const { bucketIndex } = presentation;
   // The lists and the drawing read the result through one index, so both
   // hold the same objects (NF-REQ-054h).
   const objects = explorationObjects(view);
@@ -483,54 +484,21 @@ export function NetworkFlowSavedGraphPanel({
               >
                 <div style={presentationBarStyle}>
                   <GraphPresentationTabs presentations={presentations} />
-                  <p style={summaryStyle}>
-                    Result · {countNoun(vertices.length, "vertex", "vertices")}{" "}
-                    · {countNoun(edges.length, "edge", "edges")}
-                  </p>
                   <GraphDrawingFit
                     presentations={presentations}
                     drawn={index !== null && !emptySet}
                   />
+                  <p style={summaryStyle}>
+                    Result · {countNoun(vertices.length, "vertex", "vertices")}{" "}
+                    · {countNoun(edges.length, "edge", "edges")}
+                  </p>
                 </div>
-                {selectedBucket === null ? null : (
-                  <nav
-                    aria-label="Saved graph time bucket navigation"
-                    style={pagingRowStyle}
-                  >
-                    <Button
-                      tone="secondary"
-                      disabled={bucketIndex === 0}
-                      onClick={() => setBucket(bucketIndex - 1)}
-                    >
-                      Previous bucket
-                    </Button>
-                    <strong>
-                      Bucket {bucketIndex + 1} of {timeBuckets.length}
-                    </strong>
-                    <span>
-                      [{selectedBucket.start_utc}, {selectedBucket.end_utc}) ·{" "}
-                      {countNoun(
-                        selectedBucket.unique_vertex_count,
-                        "vertex",
-                        "vertices",
-                      )}{" "}
-                      · {countNoun(selectedBucket.edge_count, "edge", "edges")}{" "}
-                      ·{" "}
-                      {countNoun(
-                        selectedBucket.contributing_row_count,
-                        "row",
-                        "rows",
-                      )}
-                    </span>
-                    <Button
-                      tone="secondary"
-                      disabled={bucketIndex + 1 >= timeBuckets.length}
-                      onClick={() => setBucket(bucketIndex + 1)}
-                    >
-                      Next bucket
-                    </Button>
-                  </nav>
-                )}
+                <GraphBucketNavigation
+                  label="Saved graph time bucket navigation"
+                  buckets={timeBuckets}
+                  bucketIndex={bucketIndex}
+                  onSelect={setBucket}
+                />
                 {emptySet ? (
                   <p className="network-flow-status">
                     {presentation.temporal

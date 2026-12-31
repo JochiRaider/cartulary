@@ -795,7 +795,9 @@ function NetworkAnalysisWorkspaceContent({
             ]}
             onSelect={setMode}
           />
-          {tableController.activeTable === null ? null : (
+          {/* The import facts belong to the rows of the active table. A graph
+              has a scope of its own, which its query band names. */}
+          {tableController.activeTable === null || mode === "graph" ? null : (
             <DiagnosticsSummary table={tableController.activeTable} />
           )}
         </div>
@@ -822,7 +824,7 @@ function NetworkAnalysisWorkspaceContent({
             opened controls can lie in the work area's row. */}
         {tableController.activeTable === null ? (
           graphSurfaceTabs === null ? null : (
-            <div className="network-flow-query-band network-flow-query-note">
+            <div className="network-flow-query-band">
               <div className="network-flow-query-meta">{graphSurfaceTabs}</div>
             </div>
           )
@@ -842,11 +844,7 @@ function NetworkAnalysisWorkspaceContent({
           // across its two surfaces.
           <NetworkFlowAcceptedQueryControls
             graphMode={mode === "graph"}
-            graphNote={
-              mode === "graph" && graphSurface === "saved"
-                ? "Saved graphs use their saved queries. Your unsaved exploration draft is kept."
-                : undefined
-            }
+            graphOwnQueries={graphSurface === "saved"}
             graphDirty={queryAuthoring.graphDirty}
             temporal={
               mode === "graph" &&
@@ -1489,8 +1487,8 @@ const workspaceTitleStyle = {
   margin: 0,
 } satisfies CSSProperties;
 
-// The active table's import facts follow the views in their row, and go to a
-// line of their own where the row has no room for them.
+// The active table's import facts follow the views in their row, but for the
+// Graph view, and go to a line of their own where the row has no room for them.
 const diagnosticsSummaryStyle = {
   alignItems: "center",
   display: "flex",

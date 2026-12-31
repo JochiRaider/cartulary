@@ -841,22 +841,8 @@ export async function expectNetworkAnalysisSavedGraphsGeometry(page: Page) {
         getComputedStyle(workspace).getPropertyValue("--ct-spacing-md"),
       );
       const frame = workspace.getBoundingClientRect();
-      // The view is its panel and the note that stands in for the query band.
-      const note = Array.from(
-        workspace.querySelectorAll<HTMLElement>("p"),
-      ).filter((element) =>
-        element.textContent?.startsWith("Saved graphs use their saved queries"),
-      );
-      const outside = [
-        ...Array.from(panel.querySelectorAll<HTMLElement>("*")).map((element) =>
-          element.getBoundingClientRect(),
-        ),
-        ...note.map((element) => {
-          const text = document.createRange();
-          text.selectNodeContents(element);
-          return text.getBoundingClientRect();
-        }),
-      ]
+      const outside = Array.from(panel.querySelectorAll<HTMLElement>("*"))
+        .map((element) => element.getBoundingClientRect())
         .filter((rect) => rect.width > 0 && rect.height > 0)
         .filter(
           (rect) =>
@@ -920,7 +906,6 @@ export async function expectNetworkAnalysisSavedGraphsGeometry(page: Page) {
           (entry) => entry.title === "" || entry.title !== entry.textContent,
         ).length,
         margin,
-        notes: note.length,
         outside,
         ringCut: Math.round(Math.max(0, ringCut)),
         ringDrawn: ring > 0 && createStyle.outlineStyle !== "none",
@@ -937,7 +922,6 @@ export async function expectNetworkAnalysisSavedGraphsGeometry(page: Page) {
   const size = page.viewportSize();
   expect(measured.margin).toBeGreaterThan(0);
   expect(measured.entries).toBeGreaterThan(0);
-  expect(measured.notes).toBe(1);
   expect(
     {
       edgeEntriesOnMoreThanOneLine: measured.entriesOnMoreThanOneLine,

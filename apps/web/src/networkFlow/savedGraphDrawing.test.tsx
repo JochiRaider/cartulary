@@ -257,8 +257,9 @@ describe("Saved result presentations", () => {
       fitCommand.compareDocumentPosition(screen.getByRole("application")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(tab("Drawing").parentElement?.parentElement).toBe(
-      fitCommand.parentElement,
+    // It stands beside the tabs, so a narrow bar gives it no line of its own.
+    expect(fitCommand.previousElementSibling).toBe(
+      tab("Drawing").parentElement,
     );
     fireEvent.click(fitCommand);
     expect(fit).toHaveBeenCalledTimes(1);
@@ -266,6 +267,8 @@ describe("Saved result presentations", () => {
     fireEvent.click(tab("Lists"));
     expect(screen.queryByRole("application")).toBeNull();
     expect(screen.queryByRole("button", { name: "Fit" })).toBeNull();
+    // Out of reach, it keeps its place: nothing beside the tabs moves.
+    expect(fitCommand.isConnected).toBe(true);
     expect(
       listed("Saved graph vertices").map((entry) => entry.textContent),
     ).toEqual(vertices);
@@ -600,8 +603,8 @@ describe("Saved result presentations", () => {
     // Another bucket starts on the first page of both lists.
     expect(paging("vertices").textContent).toContain("Page 2 of 2");
     expect(paging("edges").textContent).toContain("Page 2 of 2");
-    fireEvent.click(screen.getByText("Next bucket"));
-    fireEvent.click(screen.getByText("Next bucket"));
+    fireEvent.click(screen.getByRole("button", { name: "Next bucket" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next bucket" }));
     expect(paging("vertices").textContent).toContain("Page 1 of 2");
     expect(paging("edges").textContent).toContain("Page 1 of 2");
     expect(selectControl(firstVertex.selector)).not.toBeNull();

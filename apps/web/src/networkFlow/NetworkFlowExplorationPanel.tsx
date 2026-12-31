@@ -13,6 +13,7 @@ import { countNoun } from "../shared/countNoun";
 import { useWorkbookSecondaryPanel } from "../shared/WorkbookRecoveryBoundary";
 import {
   GraphAnnouncement,
+  GraphBucketNavigation,
   GraphDrawingFit,
   GraphPresentationPanel,
   GraphPresentationTabs,
@@ -136,7 +137,7 @@ export function NetworkFlowExplorationPanel({
       : null;
   const selectedEdge = selectedEdgeEntry?.object ?? null;
   const selectedObject = selectedVertex ?? selectedEdge;
-  const { bucketIndex, bucket: selectedBucket } = presentation;
+  const { bucketIndex } = presentation;
   const timeBuckets = navigation.index?.buckets ?? [];
   const objects = explorationObjects(navigation);
   const model = useMemo(() => graphDrawingModel(objects), [objects]);
@@ -277,46 +278,16 @@ export function NetworkFlowExplorationPanel({
             {validationMessage}
           </p>
         )}
-        {selectedBucket === null ? null : (
-          <nav
-            aria-label="Time bucket navigation"
-            style={boundedNavigationStyle}
-          >
-            <Button
-              tone="secondary"
-              disabled={bucketIndex === 0}
-              onClick={() =>
-                onNavigate({ type: "bucket", index: bucketIndex - 1 })
-              }
-            >
-              Previous bucket
-            </Button>
-            <strong>
-              Bucket {bucketIndex + 1} of {timeBuckets.length}
-            </strong>
-            <span>
-              [{selectedBucket.start_utc}, {selectedBucket.end_utc}) ·{" "}
-              {countNoun(
-                selectedBucket.unique_vertex_count,
-                "vertex",
-                "vertices",
-              )}{" "}
-              · {countNoun(selectedBucket.edge_count, "edge", "edges")} ·{" "}
-              {countNoun(selectedBucket.contributing_row_count, "row", "rows")}
-            </span>
-            <Button
-              tone="secondary"
-              disabled={bucketIndex + 1 >= timeBuckets.length}
-              onClick={() =>
-                onNavigate({ type: "bucket", index: bucketIndex + 1 })
-              }
-            >
-              Next bucket
-            </Button>
-          </nav>
-        )}
+        <GraphBucketNavigation
+          label="Time bucket navigation"
+          buckets={timeBuckets}
+          bucketIndex={bucketIndex}
+          style={bucketRowStyle}
+          onSelect={(index) => onNavigate({ type: "bucket", index })}
+        />
         <div style={graphSummaryStyle}>
           <GraphPresentationTabs presentations={presentations} />
+          <GraphDrawingFit presentations={presentations} drawn={drawable} />
           <Icon id="graph" size={18} />
           <span>
             {graphLoadState === "loading"
@@ -341,7 +312,6 @@ export function NetworkFlowExplorationPanel({
               {graphStale ? "Recompute graph" : "Retry graph"}
             </Button>
           ) : null}
-          <GraphDrawingFit presentations={presentations} drawn={drawable} />
         </div>
         {emptySet ? (
           <p className="network-flow-status">
@@ -565,11 +535,15 @@ const presentationPanelStyle = {
   background: "var(--ct-colors-surface-1)",
 } satisfies CSSProperties;
 
-const boundedNavigationStyle = {
-  alignItems: "center",
-  display: "flex",
-  flexWrap: "wrap",
-  gap: "var(--ct-spacing-xs)",
+/** The panel has no inset, so each row above the region brings the bar's. */
+const rowInsetStyle = {
+  paddingInline: "var(--ct-spacing-md)",
+} satisfies CSSProperties;
+
+/** Room for a command's focus ring, which the panel's edge would cut. */
+const bucketRowStyle = {
+  ...rowInsetStyle,
+  paddingBlock: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 
 const drawerStyle = {
@@ -604,8 +578,9 @@ const mutedTextStyle = {
   color: "var(--ct-colors-ink-muted)",
 } satisfies CSSProperties;
 const contextStyle = {
+  ...rowInsetStyle,
   margin: 0,
-  padding: "var(--ct-spacing-xs)",
+  paddingBlock: "var(--ct-spacing-xs)",
   overflowWrap: "anywhere",
   fontSize: "var(--ct-typography-metadata-fontSize)",
 } satisfies CSSProperties;

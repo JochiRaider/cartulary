@@ -134,8 +134,10 @@ export function GraphPresentationTabs({
 
 /**
  * The command that fits every mark in the region (Design §13.1), for the
- * host's bar. It is offered while a drawing is shown. The host places it last
- * in the bar, so that it precedes the region in focus order.
+ * host's bar. It is offered while a drawing is shown. The host places it
+ * beside the tabs, before what the bar says of the result, so that a narrow
+ * bar gives it no line of its own. Under `Lists` it keeps its place out of
+ * sight and out of reach, so that choosing a tab moves nothing beside it.
  */
 export function GraphDrawingFit({
   presentations,
@@ -148,7 +150,6 @@ export function GraphDrawingFit({
   if (
     !drawn ||
     presentations.identity === null ||
-    presentations.shown !== "drawing" ||
     !presentations.supported ||
     presentations.overBound ||
     presentations.fault !== null
@@ -158,11 +159,66 @@ export function GraphDrawingFit({
     <Button
       size="compact"
       tone="secondary"
-      style={fitStyle}
+      style={presentations.shown === "drawing" ? undefined : outOfSightStyle}
       onClick={() => presentations.fitPort.current?.()}
     >
       Fit
     </Button>
+  );
+}
+
+/**
+ * The steps through a temporal result's buckets, for the rows above its
+ * presentations. The two commands and the bucket's number hold one line in
+ * the narrowest result column. The bucket's range and counts follow them
+ * where that line has room, and stand below it otherwise.
+ */
+export function GraphBucketNavigation({
+  label,
+  buckets,
+  bucketIndex,
+  style,
+  onSelect,
+}: {
+  readonly label: string;
+  readonly buckets: GraphResultIndex["buckets"];
+  readonly bucketIndex: number;
+  /** The inset of the host's rows, where the host has none itself. */
+  readonly style?: CSSProperties;
+  readonly onSelect: (bucketIndex: number) => void;
+}) {
+  const bucket = buckets[bucketIndex];
+  if (bucket === undefined) return null;
+  return (
+    <nav aria-label={label} style={{ ...bucketNavigationStyle, ...style }}>
+      <Button
+        aria-label="Previous bucket"
+        size="compact"
+        tone="secondary"
+        disabled={bucketIndex === 0}
+        onClick={() => onSelect(bucketIndex - 1)}
+      >
+        Previous
+      </Button>
+      <strong>
+        Bucket {bucketIndex + 1} of {buckets.length}
+      </strong>
+      <Button
+        aria-label="Next bucket"
+        size="compact"
+        tone="secondary"
+        disabled={bucketIndex + 1 >= buckets.length}
+        onClick={() => onSelect(bucketIndex + 1)}
+      >
+        Next
+      </Button>
+      <span style={bucketExtentStyle}>
+        [{bucket.start_utc}, {bucket.end_utc}) ·{" "}
+        {countNoun(bucket.unique_vertex_count, "vertex", "vertices")} ·{" "}
+        {countNoun(bucket.edge_count, "edge", "edges")} ·{" "}
+        {countNoun(bucket.contributing_row_count, "row", "rows")}
+      </span>
+    </nav>
   );
 }
 
@@ -390,8 +446,19 @@ const tabsStyle = {
   gap: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 
-/** The command stands at the end of its bar. */
-const fitStyle = { marginInlineStart: "auto" } satisfies CSSProperties;
+const outOfSightStyle = { visibility: "hidden" } satisfies CSSProperties;
+
+const bucketNavigationStyle = {
+  alignItems: "center",
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "var(--ct-spacing-xs) var(--ct-spacing-sm)",
+} satisfies CSSProperties;
+
+const bucketExtentStyle = {
+  fontSize: "var(--ct-typography-metadata-fontSize)",
+  overflowWrap: "anywhere",
+} satisfies CSSProperties;
 
 const presentationStyle = {
   flex: "1 1 0",

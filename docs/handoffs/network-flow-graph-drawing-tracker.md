@@ -108,10 +108,8 @@ Open:
 - WS-7's readings and choices (section 8.9), any of which the maintainer
   may overturn. The first of them changes the rows view and the rejected
   view as well as the Graph view.
-- Q-19 of section 6, which WS-12 raised: which rows above a drawing are
-  merged. A saved temporal result does not meet `D-AC-117` at 768 by 640
-  with the drawer open, and with its updates paused not at 768 by 720
-  either (section 8.17).
+- The readings and choices of the merge of rows that Q-19 decided
+  (section 8.18), which the maintainer may overturn.
 - G-22 and G-23, which WS-12 found: the active table's tab can be out of
   view, and opened applied filters push the drawing down.
 - WS-9's three readings of GD-7, which the maintainer may overturn
@@ -783,7 +781,7 @@ above a drawing, and form A as built did not meet `D-AC-117`.**
 
 **G-18. Room in the states the room check has not measured (found by
 WS-7, section 8.9). Measured by WS-12, whose browser row has landed
-(section 8.17). A merge waits on Q-19.**
+(section 8.17). The merge that Q-19 decided is built and landed (section 8.18).**
 
 - Remediation: measure first. The room check's result has one table, no
   buckets and no notice. Its probe is extended to a temporal result,
@@ -913,7 +911,9 @@ section 8.17). Not built.**
 ## 6. Decisions for the maintainer
 
 Q-1 to Q-11 and Q-13 are answered; WS-0 raised Q-8, WS-1 Q-9 and Q-10,
-WS-2 Q-11 and WS-4 Q-13. Q-12 and Q-14 to Q-17 are open. The maintainer answered Q-2 on 2026-12-27. Asked the same day "Take my
+WS-2 Q-11 and WS-4 Q-13. Q-12, Q-14 to Q-16, Q-18 and Q-19 are answered
+too, each in its entry. Only Q-17 is open. The maintainer answered Q-2 on
+2026-12-27. Asked the same day "Take my
 recommendations for the other six decisions?", the maintainer answered
 "Take them all", which settles Q-1 and Q-3 to Q-7 as recommended. No
 answer adopts specification text: each unit of section 7 is still adopted
@@ -1224,6 +1224,9 @@ by name.
   NLSpec has the workspace contain the diagnostics summary and names no
   view. Any form but C moves the marks of the drawings it touches, and
   their goldens.
+  **Answered on 2026-12-30: form A**, by the maintainer's "All four
+  changes". They were told that the choice also approves the reading of
+  Table 7-A. Built by section 8.18.
 
 ### 6.1 Settled by recommendation
 
@@ -2238,7 +2241,7 @@ three units what section 7.5 describes for GD-5.
 | WS-9 A label at the edge and at the ring | G-15 | None; GD-7 is adopted and Q-12 is answered (form A); after WS-8 | DONE: built 2026-12-29, landed 2026-12-30 (section 8.14) |
 | WS-10 Selection in the saved result viewer | G-16 | None; GD-8 is adopted and Q-14 is answered (form A) | DONE: built and landed 2026-12-30 (section 8.15) |
 | WS-11 Rows that come and go above a saved result | G-17 | None; Q-18 is answered; after WS-10 | DONE: built and landed 2026-12-30 (section 8.16) |
-| WS-12 Room in the states not measured | G-18 | None to measure; Q-19 before a merge of rows | MEASURED, its browser row landed 2026-12-30 (section 8.17); the merge waits on Q-19 |
+| WS-12 Room in the states not measured | G-18 | None; Q-19 is answered (form A) | DONE: measured and its browser row landed 2026-12-30 (section 8.17); the merge of rows built and landed 2026-12-30 (section 8.18) |
 | WS-13 The graph read's columns and sort | G-13 | None; Q-16 is answered (form A) | DONE: built and landed 2026-12-29 (section 8.12) |
 | WS-14 The answer's size, to the platform's owner | Q-17 | Q-17 | TODO (section 8.11) |
 | WS-15 Fewer pictures for a selection | G-19 | None; better after WS-16's first item | TODO (section 8.11) |
@@ -4948,10 +4951,10 @@ section 5, the new rows proven by mutation, and this tracker updated.
 - **WS-11. Rows that come and go above a saved result (G-17).** Built and
   landed; section 8.16. No golden moved.
 - **WS-12. Room in the states not measured (G-18).** Measured; section
-  8.17. A merge of rows waits on the
-  maintainer's word, and a stated least size on a Design unit. Any
-  change to a row above the region changes the region's block size and
-  so moves every mark of every drawing (section 8.9).
+  8.17. The merge of rows is built and landed; section 8.18. A
+  stated least size would take a Design unit. Any change to a row above
+  the region changes the region's block size and so moves every mark of
+  every drawing (section 8.9).
 - **WS-13. The graph read's columns and sort (G-13).** Built; section
   8.12 has what changed, the figures and what it found. The sort stays,
   since a refused graph's reason depends on the order of the rows. Left
@@ -5003,8 +5006,8 @@ section 5, the new rows proven by mutation, and this tracker updated.
   is reused.
 
 **A suggested order.** The three units are adopted, and WS-8 to WS-11 have
-landed. WS-12 has measured and its browser row has landed. The merge of
-rows that Q-19 decides is next.
+landed. WS-12 has measured, and the merge of rows that Q-19 decided has
+landed.
 WS-14 at any time. WS-16's first item whenever the maintainer can open a
 served page, then WS-15, and WS-V2 last.
 
@@ -5747,6 +5750,134 @@ there, but for the repeats and the planted faults.
 bucket row and its sentence on buckets also touch the panel's left edge,
 where the bar between them is inset.
 
+### 8.18 The merge of rows (WS-12, Q-19)
+
+Started 2026-12-30 on the maintainer's "All four changes". **Status: built
+and landed on 2026-12-30.** It was built in the worktree `nf-graph-ws1` on
+`87d526943`, replayed onto `a1ef8c6ae`, and landed in the commit that adds
+this section, on the maintainer's "Do step 1, then stop: Land the four
+changes on main: one commit, replayed onto main's tip and rechecked".
+
+**What changed.** The numbers are those of Q-19.
+
+1. `Fit` stands beside the `Drawing` and `Lists` tabs, before what the bar
+   says of the result, in both hosts. It still precedes the region in focus
+   order.
+2. Both hosts have one part for the steps through the buckets,
+   `GraphBucketNavigation`. `Previous`, the bucket's number and `Next` are
+   compact and hold one line. The range and the counts follow them where
+   the line has room, and stand below in the metadata size otherwise. The
+   commands keep their accessible names, `Previous bucket` and `Next
+   bucket`.
+3. The Graph view does not show the active table's import facts. The rows
+   and the rejected view do.
+4. The sentence on saved queries is gone, and with it the band's form for
+   a note. For saved graphs the band is the view's own tablist, which
+   keeps its place and its focus.
+
+**The regions' block sizes in px**, read in the browser on the built tree,
+without and with the contributor drawer.
+
+| State (closed, open) | 1920 by 1080 | 1440 by 900 | 1366 by 768 | 1280 by 720 | 1024 by 720 | 1024 by 640 | 768 by 720 | 768 by 640 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Graph view | 828, 828 | 648, 648 | 516, 516 | 468, 468 | 468, 468 | 388, 388 | 392, 364 | 312, 284 |
+| Graph view, time buckets | 763, 763 | 583, 583 | 451, 451 | 403, 403 | 403, 381 | 323, 301 | 327, 242 | 247, 162 |
+| Saved | 780, 780 | 600, 600 | 468, 468 | 420, 420 | 420, 392 | 340, 312 | 384, 327 | 304, 247 |
+| Saved, time buckets | 740, 740 | 560, 560 | 428, 407 | 380, 359 | 380, 313 | 300, 233 | 323, 231 | 243, 151 |
+| Saved, time buckets, updates paused (open) | 692 | 492 | 338 | 290 | 224 | 144 | 102 | 22 |
+
+Every state measured now meets `D-AC-117`. The saved figures are up to 4 px
+above section 8.17's estimates. The last figure meets the rule and is not a
+drawing one can use: the paused message takes 121 px of that column.
+
+At 1280 px wide and more, the Graph view with buckets has up to 8 px less
+than before with the drawer closed. Its bucket row had no inset and now has
+4 px above and below, so that the panel's edge does not cut the focus ring
+of its commands. Its inline inset is the bar's, which also ends what section
+8.17 found of the panel's left edge.
+
+**Readings and choices**, any of which the maintainer may overturn.
+
+- **Table 7-A.** It has the workspace contain the diagnostics summary and
+  names no view. The rows and the rejected view hold it. The maintainer
+  approved this reading with Q-19.
+- **"Graph/table transitions MUST avoid layout jumps".** Where the facts
+  take a second line, the views' row is now taller in the rows view than
+  in the Graph view, and what is below it moves on the change. The tabs
+  that make the change do not move. GD-5's record reads the sentence the
+  same way for the query controls.
+- **`Fit` under `Lists`.** It keeps its place, out of sight and out of
+  reach. "Choosing a tab moves no surrounding control", and beside the
+  tabs its absence would move what follows it. The bar shows a gap of its
+  width there.
+
+**Proof.** The browser row `graph_view_room_states` now holds `D-AC-117` in
+the state it left out, and in the viewer with buckets and paused updates, at
+the six supported sizes. Unit rows assert `Fit` beside the tabs and in its
+place under `Lists`, and the Graph view without the import facts and with
+the tablist alone for saved graphs. Five planted faults, all caught:
+
+| Planted fault | Browser row | Unit rows |
+| --- | --- | --- |
+| `Fit` last in the viewer's bar | Fails | Fail |
+| The bucket's commands at full size and with their full words | Fails | Pass |
+| The import facts in the Graph view | Fails | Fail |
+| The sentence on saved queries | Fails | Fail |
+| `Fit` taken away under `Lists` | Not run | Fail |
+
+**Checks**, on the built tree (runs `ws12b-*`): `make lint` for `types`,
+`frontend` and `frontend-boundary`; `make source-check CHECK=generated`;
+`make frontend-fallow-static`; the affected set of `check`, 202 rows with
+the goldens in the tree; and the 47 browser and accessibility rows of
+Network Flow. All pass.
+`graph_view_room_states` passed ten of ten repeats (`ws12b-stress`).
+
+**Golden refresh record**, as the maintenance guide requires.
+
+- Trigger: "an adopted UI contract intentionally changed". `D-AC-117` did
+  not hold (section 8.17), and the maintainer chose the change of the rows
+  that makes it hold.
+- Owner row: `module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6`.
+- Fixtures: `visual.fixture.claimed_network_analysis_workspace_states` and
+  `visual.fixture.claimed_network_analysis_compact_workspace`.
+- Goldens, under `apps/web/e2e/visual-goldens/` and each ending
+  `-linux.png`: `network-flow-analysis-graph-contributors`,
+  `-saved-graph-result`, `-compact-saved-graphs` and `-delete-dialog`,
+  with their four lines of `tools/frontend_visual_golden_manifest.json`.
+- Viewport, browser zoom, masks, scroll normalization and screenshot
+  scope: unchanged.
+- Review: each of the four was laid beside its old one. The import facts
+  and the sentence are gone, what is below stands higher, and the gap for
+  `Fit` stands after `Lists`. Nothing else differs. The refreshed files
+  equal the reviewed captures pixel for pixel.
+- **One golden was replaced and put back.** The refresh also replaced
+  `workbook-more-views-menu-linux.png`, which no change here reaches. Its
+  capture differed in 182 pixels along the menu's edges in that run
+  alone. Both ordinary passes drew the committed golden exactly, and so
+  failed that one row against the replaced file. The committed file and
+  its manifest line were restored, and the row passes
+  (`ws12b-moreviews-1`).
+- Runs: `ws12b-vis1`, the two Network Flow rows before the refresh, which
+  failed on those four captures only; `ws12b-visual-update`; and
+  `ws12b-visual-pass-1` and `-2`, 59 of 60 rows each. The whole suite ran
+  once more on the main line's tip, for the landing.
+
+Not run: `make check` as a whole, the rows that `ci` alone holds for other
+owners, and the measurement rows.
+
+**Landing.** The main line had gained three commits. One of them,
+`9695fe3e6`, replaces other goldens and shares one path with this change,
+the golden manifest, on other lines. The checks listed above ran again on
+the replayed commit, and the whole visual suite with them. The repeats and
+the planted faults did not.
+
+In that round two of the 202 affected rows failed first: the server's
+readiness row and the packaged Recovery server's. Both started in the same
+second beside another session's run and waited out their 15 seconds. On a
+quiet host each passed five of five (`ws12b-ready-app`, `ws12b-ready-rec`),
+no slower than before the main line's migration 64, and the affected set
+ran again before the landing.
+
 ## 9. Risks
 
 | Risk | Effect | Handling |
@@ -6272,3 +6403,13 @@ where the bar between them is inset.
   maintainer's "Do step 1, then stop: Land WS-12 on main: the new browser
   test and its record, no product change". Replayed onto `de1142cb7` and
   checked again there. Next: the merge of rows, once Q-19 is answered.
+- **2026-12-30. Q-19 answered with form A and built, not landed (section
+  8.18).** On the maintainer's "All four changes". A saved temporal result
+  keeps its drawing at every supported size, with its updates paused as
+  well. Four goldens replaced. Built in the worktree `nf-graph-ws1` on
+  `87d526943`. Check: section 8.18, and `make lint-markdown` passed in the
+  worktree. Next: its landing.
+- **2026-12-30. The merge of rows landed (section 8.18).** On the
+  maintainer's "Do step 1, then stop: Land the four changes on main: one
+  commit, replayed onto main's tip and rechecked". Replayed onto
+  `a1ef8c6ae` and checked again there. Next: WS-14, once Q-17 is answered.

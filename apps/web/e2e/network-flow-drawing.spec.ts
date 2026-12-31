@@ -2077,6 +2077,12 @@ test("Network Analysis keeps the Graph view and the saved result viewer inside t
 test("Network Analysis keeps the Graph view and the saved result viewer inside the work area while a result has time buckets, several source tables and a scope longer than its row", async ({
   page,
 }) => {
+  let failJobs = false;
+  await installOwnedRoute(page, "**/api/v1/jobs/*", async (route) => {
+    if (failJobs && route.request().method() === "GET")
+      await route.abort("failed");
+    else await route.continue();
+  });
   await openGraph(page, "GNDRAWSTATES", [...chain, flow(2, 0, 1, 2, 443)]);
   const region = graphDrawingRegion(page);
   // Three more tables, whose names are as long as a table's name may be. The
@@ -2116,10 +2122,7 @@ test("Network Analysis keeps the Graph view and the saved result viewer inside t
   ).toBeVisible();
 
   // The drawing alone, then beside the contributor drawer.
-  const room = async (
-    view: "exploration" | "saved",
-    sizesBesideTheDrawer: readonly (readonly [number, number])[],
-  ) => {
+  const room = async (view: "exploration" | "saved") => {
     const drawer = page.getByTestId(
       networkAnalysisTestId(
         view === "exploration"
@@ -2127,22 +2130,19 @@ test("Network Analysis keeps the Graph view and the saved result viewer inside t
           : "saved-graph-contributors",
       ),
     );
-    const hold = async (
-      sizes: readonly (readonly [number, number])[],
-      state: "open" | "closed",
-    ) => {
-      for (const [width, height] of sizes) {
+    const hold = async (state: "open" | "closed") => {
+      for (const [width, height] of supportedSizes) {
         await page.setViewportSize({ width, height });
         await expectNetworkAnalysisGraphRoom(page, view, state, "scrolling");
       }
       await page.setViewportSize(drawingSize);
     };
-    await hold(supportedSizes, "closed");
+    await hold("closed");
     const [mark] = (await settledMarks(page, 4)).vertices;
     if (!mark) throw new Error("No vertex is drawn");
     await pressDrawing(page, mark);
     await expect(drawer).toBeVisible();
-    await hold(sizesBesideTheDrawer, "open");
+    await hold("open");
     await drawer
       .getByRole("button", { name: /^Close/u })
       .first()
@@ -2168,9 +2168,9 @@ test("Network Analysis keeps the Graph view and the saved result viewer inside t
     });
     await expect(region).toBeVisible();
   };
-  await room("exploration", supportedSizes);
+  await room("exploration");
   await save("Four tables");
-  await room("saved", supportedSizes);
+  await room("saved");
 
   // The same scope by the hour, whose bucket navigation stands above the
   // drawing in both views.
@@ -2184,15 +2184,22 @@ test("Network Analysis keeps the Graph view and the saved result viewer inside t
   await apply();
   const bucket = page.getByText("Bucket 1 of 3", { exact: true });
   await expect(bucket).toBeVisible();
-  await room("exploration", supportedSizes);
+  await room("exploration");
   await save("Four tables by hour");
   await expect(bucket).toBeVisible();
-  // The smallest window is left out beside the drawer: the rows above a saved
-  // temporal drawing leave it no block size there, which D-AC-117 forbids.
-  await room(
-    "saved",
-    supportedSizes.filter(([width, height]) => width > 768 || height > 640),
-  );
+  await room("saved");
+
+  // The most rows a drawing has above it: the updates of the same build are
+  // paused as well.
+  failJobs = true;
+  await panel.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh graph" }).click();
+  await expect(
+    panel
+      .getByRole("status")
+      .filter({ has: page.getByRole("button", { name: "Resume updates" }) }),
+  ).toBeVisible();
+  await room("saved");
 });
 
 test("Network Analysis keeps a saved graph's drawing inside the work area, with its recovery command whole, while the updates of its build are paused", async ({

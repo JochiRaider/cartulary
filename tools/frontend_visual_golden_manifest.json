@@ -696,11 +696,11 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-compact-saved-graphs-linux.png",
-      "sha256": "2f693db4f5f35bd11308cd6ce6f5c8d34dbdcfe5a69be682763c6ddb381e6f39"
+      "sha256": "12916421a93d77b5be47bf6a7c25ac2a63b2db0700e47cc160e02481088e2807"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-delete-dialog-linux.png",
-      "sha256": "366259180e447feafdebe71c066724913a64793164a2299a65702173688f8fae"
+      "sha256": "fd50ee9a5fc0fb470cc5a42cc9b7f8fe5d9b4dcfbdc82bbf31e70ac07f8383c4"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-filtered-empty-grid-linux.png",
@@ -708,7 +708,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-graph-contributors-linux.png",
-      "sha256": "b6f344d3a95a13b1dd31a7aedeb644868ea1a454a8b8e4fb39b6e79ff9b30633"
+      "sha256": "7b3e1d73a80f5892e68b1752b76b51f23f14638f4a653b2230cd0f71d3e281c1"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-mapping-dialog-linux.png",
@@ -724,7 +724,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-saved-graph-result-linux.png",
-      "sha256": "23dd8f7142a75d3bb79c8a0c05cb4fe1f91f07c19b411b2d76115c4787262d24"
+      "sha256": "1b336bc6ceca3f1a4f961c32828a11d27fc81343157e35ef88d51a54b86cf977"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-seeded-arrival-linux.png",

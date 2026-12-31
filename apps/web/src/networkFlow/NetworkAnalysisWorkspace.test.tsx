@@ -1603,7 +1603,18 @@ describe("NetworkAnalysisWorkspace", () => {
       document.activeElement,
     );
     const requestsBeforeSubview = graphRequestBodies(fetchSpy).length;
+    // The active table's import facts stand beside the views of its rows, and
+    // not beside a graph, whose scope is its own. A saved graph has a query
+    // of its own, so its band is the Graph view's tablist alone.
+    const facts = () =>
+      screen.queryByTestId(networkAnalysisTestId("diagnostics-summary"));
+    expect(facts()).toBeNull();
     await user.click(screen.getByRole("tab", { name: "Saved graphs" }));
+    expect(facts()).toBeNull();
+    const surfaces = screen.getByRole("tablist", {
+      name: "Graph workspace mode",
+    });
+    expect(surfaces.parentElement?.children).toHaveLength(1);
     await user.click(screen.getByRole("tab", { name: "Unsaved exploration" }));
     expect(screen.getByText("Bucket 2 of 2")).toBeTruthy();
     expect(graphRequestBodies(fetchSpy)).toHaveLength(requestsBeforeSubview);

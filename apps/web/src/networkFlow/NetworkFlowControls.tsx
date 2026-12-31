@@ -239,11 +239,6 @@ export const networkFlowChromeCssText = `
   align-self: end;
 }
 
-/* What a view without query controls says in their place. */
-.${networkFlowChromeRootClassName} .network-flow-query-note {
-  margin: 0;
-}
-
 .${networkFlowChromeRootClassName} .network-flow-inline-fields {
   min-inline-size: 0;
   display: grid;
