@@ -122,8 +122,6 @@ Open:
   from the one the Network Flow NLSpec orders first.
 - WS-4's six readings of the adopted text (section 8.7), any of which
   the maintainer may overturn.
-- Q-17 of section 6, which WS-5 raised: whether a large answer is
-  compressed on the wire.
 - What no proof has reached: how fast a drawing at the caps moves in an
   accelerated browser, and a real result seen there. WS-1 drew the
   repository's Cisco example and WS-5 a regular graph at the caps, both
@@ -911,8 +909,8 @@ section 8.17). Not built.**
 ## 6. Decisions for the maintainer
 
 Q-1 to Q-11 and Q-13 are answered; WS-0 raised Q-8, WS-1 Q-9 and Q-10,
-WS-2 Q-11 and WS-4 Q-13. Q-12, Q-14 to Q-16, Q-18 and Q-19 are answered
-too, each in its entry. Only Q-17 is open. The maintainer answered Q-2 on
+WS-2 Q-11 and WS-4 Q-13. Q-12 and Q-14 to Q-19 are answered too, each in
+its entry. None is open. The maintainer answered Q-2 on
 2026-12-27. Asked the same day "Take my
 recommendations for the other six decisions?", the maintainer answered
 "Take them all", which settles Q-1 and Q-3 to Q-7 as recommended. No
@@ -1185,7 +1183,9 @@ by name.
   left. Recommendation: form A. On one host the transfer is 0.7 s of the
   opening; at 20 megabits a second it would be about 11 s, by
   arithmetic.
-  **Open.**
+  **Answered on 2026-12-30: form A**, by the maintainer's "Do step 1, then
+  stop: WS-14: write up the graph answer's size for the platform's owner;
+  builds nothing (Q-17)". Handed over by section 8.19.
 - **Q-18. Where do a saved result's paused observation and failed load
   stand?** Raised by WS-7 on 2026-12-29 (section 8.9). Each is a
   sentence with a recovery command: `Resume updates`, `Retry result` or
@@ -2243,7 +2243,7 @@ three units what section 7.5 describes for GD-5.
 | WS-11 Rows that come and go above a saved result | G-17 | None; Q-18 is answered; after WS-10 | DONE: built and landed 2026-12-30 (section 8.16) |
 | WS-12 Room in the states not measured | G-18 | None; Q-19 is answered (form A) | DONE: measured and its browser row landed 2026-12-30 (section 8.17); the merge of rows built and landed 2026-12-30 (section 8.18) |
 | WS-13 The graph read's columns and sort | G-13 | None; Q-16 is answered (form A) | DONE: built and landed 2026-12-29 (section 8.12) |
-| WS-14 The answer's size, to the platform's owner | Q-17 | Q-17 | TODO (section 8.11) |
+| WS-14 The answer's size, to the platform's owner | Q-17 | None; Q-17 is answered (form A) | DONE: written up 2026-12-30, nothing built (section 8.19) |
 | WS-15 Fewer pictures for a selection | G-19 | None; better after WS-16's first item | TODO (section 8.11) |
 | WS-16 Proofs no run has reached | G-10's remainder | The maintainer's browser, for its first item | TODO (section 8.11) |
 | WS-V2 Closing validation | All of WS-8 to WS-16 | Every one of them that was built | TODO (section 8.11) |
@@ -4917,7 +4917,7 @@ adopted before anything is built; the units are adopted (sections 7.6 to
 | Q-14. Whether the saved result viewer follows Design's selection rules for exploration | Answered: form A, it does. Unit GD-8 (section 7.8) | WS-10 |
 | Q-16. Whether the remedy of G-13 comes into this plan | Answered: form A, now | WS-13 |
 | Q-18. Where a saved result's paused observation and failed load stand | Answered: a compact row above the region (section 8.16) | WS-11 |
-| Q-17. Whether a large answer is compressed on the wire | Open. Form A: hand the figure to the platform's owner, build nothing | WS-14 |
+| Q-17. Whether a large answer is compressed on the wire | Answered: form A, the figure is handed to the platform's owner and nothing is built (section 8.19) | WS-14 |
 
 The readings the builds took also stand until the maintainer overturns
 one: five of Design in section 8.6, six of the adopted text in section
@@ -4960,11 +4960,10 @@ section 5, the new rows proven by mutation, and this tracker updated.
   since a refused graph's reason depends on the order of the rows. Left
   over: two graph queries at the limit at once, which no run has made
   and which WS-16 may take. The test database's data directory is 1 GiB.
-- **WS-14. The answer's size, to the platform's owner (Q-17).** Waits on
-  Q-17. Under form A it builds nothing: the figures of section 8.8
-  (28.5 MB sent, 4.6 MB under gzip, 0.7 s on one host) and the reason
-  the decision is not this plan's go into the tracker the platform's
-  owner reads. Which tracker that is was not looked for.
+- **WS-14. The answer's size, to the platform's owner (Q-17).** Done
+  (section 8.19). It builds nothing: the figures of section 8.8 and the
+  reason the decision is not this plan's stand in section 21 of the
+  cross-owner tracker.
 - **WS-15. Fewer pictures for a selection (G-19).** No decision. Better
   after WS-16's first item, which may show it is not worth doing.
 - **WS-16. Proofs no run has reached (the remainder of G-10).** None
@@ -5007,9 +5006,9 @@ section 5, the new rows proven by mutation, and this tracker updated.
 
 **A suggested order.** The three units are adopted, and WS-8 to WS-11 have
 landed. WS-12 has measured, and the merge of rows that Q-19 decided has
-landed.
-WS-14 at any time. WS-16's first item whenever the maintainer can open a
-served page, then WS-15, and WS-V2 last.
+landed. WS-14 is written up.
+WS-16's first item whenever the maintainer can open a served page, then
+WS-15, and WS-V2 last.
 
 **What this plan met that the next thread will meet.**
 
@@ -5878,6 +5877,37 @@ quiet host each passed five of five (`ws12b-ready-app`, `ws12b-ready-rec`),
 no slower than before the main line's migration 64, and the affected set
 ran again before the landing.
 
+### 8.19 WS-14: the answer's size, handed over
+
+Status: written on 2026-12-30 on `4e9135794`, and committed to `main` in
+the commit that adds this section. Documents only; nothing is built, and
+no test ran.
+
+**Where it stands.** Section 21 of the
+[cross-owner tracker](cross-owner-residual-gaps-tracker.md). No tracker
+is the platform's own. That one settled the last rule that binds every
+JSON route, the media type of a request body, and its section 15 already
+received gaps from another plan as "received, not planned", which is the
+form used here. Its owner has not been asked and has not accepted it.
+
+**What it holds.** The figures of section 8.8, read again from the
+records of six runs; what the code and the Core say today; the reason
+the rule is not one route's; and the questions its owner would settle,
+with no recommendation among the answers.
+
+**What the reading added to Q-17.**
+
+- The CSRF token, the usual target of the attack Q-17 describes, travels
+  in a cookie, and no answer body was found that holds it. Other answers
+  do carry a secret or a capability.
+- The graph answer's contract has no token-like member. It holds values
+  of imported traffic, which an outsider can influence.
+- A proxy in front of the server may compress already. Core 04 §8.2
+  allows the proxy and no sentence speaks of its compressing.
+
+**Not measured.** What compressing would cost the server, a real network,
+and any other route's answers.
+
 ## 9. Risks
 
 | Risk | Effect | Handling |
@@ -6413,3 +6443,9 @@ ran again before the landing.
   maintainer's "Do step 1, then stop: Land the four changes on main: one
   commit, replayed onto main's tip and rechecked". Replayed onto
   `a1ef8c6ae` and checked again there. Next: WS-14, once Q-17 is answered.
+- **2026-12-30. Q-17 answered with form A, and WS-14 written up (section
+  8.19).** On the maintainer's "Do step 1, then stop: WS-14: write up the
+  graph answer's size for the platform's owner; builds nothing (Q-17)".
+  Section 21 of the cross-owner tracker holds the figures, the reason and
+  the open questions. No code changed. Check: `make lint-markdown` in the
+  worktree. Next: WS-16, whose first item needs the maintainer's browser.

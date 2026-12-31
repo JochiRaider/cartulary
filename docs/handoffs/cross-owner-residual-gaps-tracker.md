@@ -6,6 +6,8 @@ Sessions of 2026-12-27 and 2026-12-28 UTC, main checkout, first read at `main@82
 
 **Five decisions (2026-12-30).** §20 records the owner's answers to the five questions that the second plan left open, the units adopted for them (SP-1 of the Parties tracker, CK-1, RV-4, RV-5 and IB-2), what is built, with migration 64, and what stays open. The work is committed on `main` as one commit, the one that adds this sentence.
 
+**Received (2026-12-30).** §21 holds an item from the Network Flow graph drawing plan for the owner of the server's HTTP answers: whether a large answer is compressed on the wire. Nothing is planned or built for it.
+
 ## 1. Scope and source
 
 The Assessments work recorded ten items for other owners and acted on none of them. They are in `assessments-module-refactor-tracker.md` at §13.7, §14.6, §14.10, §15.2 (F27, F28, F31) and §15.9, and the combination record of §15.9 holds the Timeline row. This plan takes those ten items and nothing else.
@@ -2295,3 +2297,55 @@ The owner's message begins "I approve all five decisions, subject to the followi
 - **The shared test database is at its limit (F-83).** See the finding in §17.10.
 - **Read, not run.** No client path sends an incomplete Party, Task, Decision or Artifact source; the refusals were proved with planted history rows.
 - **Not run:** `make release-check` and the visual suite. `make ci` passes on the commit (`main-ci-2`, §17.10) and holds every affected row.
+
+## 21. An item from the Network Flow graph drawing plan (received 2026-12-30, not planned)
+
+### 21.1 What is handed over
+
+The question is whether the server compresses a large HTTP answer. It is Q-17 of [the Network Flow graph drawing tracker](network-flow-graph-drawing-tracker.md), whose section 8.8 holds the runs. On 2026-12-30 the maintainer chose to hand it to the platform's owner and to build nothing in that plan. It stands here because no tracker is the platform's own, and this one settled the last rule that binds every JSON route (WS-20, the media type of a request body). Nothing is planned, drafted or built for it here.
+
+### 21.2 What was measured
+
+One graph at the default caps, 5,000 vertices and 10,000 edges over 400,000 rows, on one host.
+
+| Figure | Value | Source |
+| --- | --- | --- |
+| The answer as sent | 28,456,414 bytes, about 1.9 kB an object | The same in six runs (`ws5-*`, `ws13-measure`) |
+| The same answer under gzip at Go's default level | 4.56 to 4.57 MB, about a sixth | The same runs. The test compresses the bytes it received; the server compresses nothing |
+| With example row references, which the web client no longer asks for | 55,735,313 bytes, 8.7 MB under gzip | The same runs |
+| Time for the browser to receive it | 0.74 s for an exploration result and 0.70 s for a saved one, of 5.9 s and 8.5 s from the press to the finished picture | `ws5-record-web`, browser and server on one host |
+| At 20 megabits a second | about 11.4 s as sent and 1.8 s under gzip | Arithmetic, not a run |
+
+Not measured: the processor time and memory that compressing costs the server, a real network, Brotli or Zstandard, and any other route's answers. The measured graph is synthetic and regular, so an analyst's graph may compress less well.
+
+Static files are the other large answers. F-68 and F-71 of the [report builder's authoring tracker](report-builder-authoring-libraries-tracker.md) count 16.7 MB of fonts and frame, uncompressed, on a browser's first visit to a builder session that draws a diagram.
+
+### 21.3 What the code and the specifications say
+
+Read on `main@4e9135794`; nothing here was run.
+
+- **The code.** No production code compresses an HTTP answer or sets `Content-Encoding`. JSON answers leave through one function, `writeJSON` in `internal/platform/httpapi/httpapi.go`, and static files through `http.ServeContent` with an `ETag` that is the digest of the uncompressed file.
+- **The Core.** No sentence on compressing an HTTP answer was found, for or against. The one near it is Core 01's on the WebSocket: "Compression remains disabled".
+- **A proxy.** Core 04 §8.2 lets a deployment put an external reverse proxy in front. A proxy can compress on its own, and no sentence says whether it may. So the question is open for a deployment today, whatever the server does.
+
+### 21.4 Why the drawing plan did not decide it
+
+Compression makes an answer's length depend on its content. Where one answer holds a secret beside text that someone else can choose, a person who can cause many such answers and see their lengths can work out the secret (the attack known as BREACH). A rule for this binds every route, not the graph's alone.
+
+What a first reading found, for whoever takes it up:
+
+| Point | Reading |
+| --- | --- |
+| The graph answer | Its contract has no token-like member. It does hold addresses and other values of imported traffic, which an outsider can influence, beside the rest of the incident's graph. Whether that counts as a secret is part of the decision. |
+| The CSRF token | It travels in a cookie, and no answer body was found that holds it. It is the usual target of this attack. |
+| Answers that do carry a secret or a capability | Found by member name in the public contracts: the TOTP setup's `secret_base32`, an evidence handle's `href`, conflict tokens and page cursors. A secret under another name would not have shown. |
+| Causing the answers from another site | The session cookie is `SameSite=Lax`, and the graph query is a `POST`. That narrows the attack. It was not assessed for the `GET` routes. |
+| Static files | They hold no session's data, so the concern does not reach them. |
+
+### 21.5 What the owner would decide
+
+1. Whether the server compresses nothing, static files only, answers that their owner declares free of secrets, or every answer above a size.
+2. Whether a proxy in front may compress, and what a deployment is told about it.
+3. Where the rule stands. An adopted sentence comes first, since the Core is silent, and then a unit for the code.
+
+These are not equal in risk: static files alone need no judgment on secrets, and every answer needs one for each route. The drawing plan recommends none of them. Leaving it costs an analyst on a slow link the transfer above for each large graph, and nothing fails.
