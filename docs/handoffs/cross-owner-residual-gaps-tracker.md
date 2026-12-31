@@ -1511,6 +1511,7 @@ By risk if left, the order is R-1, R-7, R-12, R-8, R-2, R-5, R-4, R-3, R-6, R-10
 | 2026-12-30 | F-76: the empty waits | On the owner's word "Fix the flaky test". Cause: `d8ecb0f3f` (2026-12-28) moved these groups to the shared `FieldGroup`, which marks an unavailable group with `aria-disabled` and never sets `disabled`, so a wait on that property passes at once. Searched by running, not by text: a probe on the property, outside the repository, over all 250 files of the browser unit project (1,994 tests) finds four such waits. Two are in `partyLinkControls.test.tsx` and two in `WorkbookShell.assessments.test.tsx`; the finding had missed the second file, which finds its group by test identifier. Reproduced by slowing every bounded read by 60 ms, also from outside: three tests fail, one of the party controls and two of the Assessments surface. Repair: the four waits ask for `aria-disabled`, and one Assessments test waits for the grid to show the row it created. Both files then pass with reads slowed by 0, 5, 60 and 200 ms, and the probe finds no such wait. Under CPU load the four registered rows pass ten times each (`flaky-stress-w`, `flaky-stress-a`). The affected rows of `check` pass (`flaky-affected`), and so do the lints `frontend`, `types` and `frontend-boundary`. No product file changed. |
 | 2026-12-30 | `make ci` on the finished plan | On the owner's word "commit the fix, then run make ci". Run on `main@8a767cbd1` with a clean tree before and after (`main-ci-1`, 1,338 s): 547 units and 2,979 rows, all passed; 401 units were reused from the exact cache. It covers the repairs of F-76, F-81 and F-82 that landed after WS-26, except for rows no gate selects, such as the visual suite and the row of F-82. The accessibility row of F-81 ran in the whole suite and passes. Not run: `make release-check`. |
 | 2026-12-30 | The owner's five decisions | Units SP-1, CK-1, RV-4, RV-5 and IB-2 adopted and built, with migration 64; fifteen catalog rows moved to `fast`. §20 has the words, the build, the runs and what stays open. Committed the same day on the owner's word "Check and commit". |
+| 2026-12-30 | `make ci` on the five decisions | On the owner's word "Run make ci". Run on `main@6f6190b1a` with a clean tree before and after (`main-ci-2`, 1,352 s): 547 units and 2,980 rows, all passed; 400 units were reused from the exact cache. It holds every row that §20.7 counts as affected, those that had not run before the commit included. No row met a full test database (F-83). Not in it: the visual suite and `make release-check`. |
 
 ### 17.11 Considered and not planned
 
@@ -1568,10 +1569,10 @@ The framework of `cartulary_modular_refactor_planning_framework.md` §11 is writ
 
 **What the owner decides.**
 
-- Whether to push what `origin/main` lacks, and whether to run `make release-check`. `make ci` passes on `8a767cbd1` (§17.10).
+- Whether to push what `origin/main` lacks, and whether to run `make release-check`. `make ci` passes on `8a767cbd1` and on `6f6190b1a` (§17.10).
 - Nothing for F-81, which is repaired and committed with its 77 goldens (§17.10). 17 of them are also pending in the other-surfaces thread, which must refresh those again when it lands.
 - Nothing for F-82, which is repaired in `924dbadb1` (§17.3). `make ci` passes on a later commit, `8a767cbd1`; no gate runs the row itself.
-- What the failed run of F-80 left on the host: two containers and one reservation, which block nothing (§17.10).
+- Nothing for the two containers that the failed run of F-80 left: Docker no longer lists them (run 2026-12-30, after `main-ci-2`; this thread did not remove them). Whether the reservation beside them is gone too was not rechecked. It blocks nothing (§17.10).
 - Nothing for F-76, which is repaired (§17.10).
 - Nothing for letter case, F-53, F-57, F-58 or the two answers of §18.4: the owner decided all five on 2026-12-30, and §20 records them.
 
@@ -2293,4 +2294,4 @@ The owner's message begins "I approve all five decisions, subject to the followi
 - **`citext` stays.** `identities.email` and `identity_grid_projection.email` are still `citext`, so the extension is still required. REQ-02-270 gives an Identity's identifiers a normalizer of their own, and no comparison of accounts, tags or aliases reads those columns. Changing them needs a further authorization.
 - **The shared test database is at its limit (F-83).** See the finding in §17.10.
 - **Read, not run.** No client path sends an incomplete Party, Task, Decision or Artifact source; the refusals were proved with planted history rows.
-- **Not run:** `make ci`, `make release-check`, the visual suite, the 35 rows of the browser harness itself, the 19 command rows, and the other browser rows that the change reaches only through shared code.
+- **Not run:** `make release-check` and the visual suite. `make ci` passes on the commit (`main-ci-2`, §17.10) and holds every affected row.
