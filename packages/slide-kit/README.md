@@ -101,6 +101,11 @@ leaves the nodes of a column of sixteen or more no height at all.
 Mermaid paints a Sankey's half-transparent links over its names. The kit
 moves the names after the links, so each stands on its white halo.
 
+Mermaid leaves the arrowhead of a timeline drawn from top to bottom
+(`timeline TD`) under a wrong name, and lets a heading or a period cover the
+events above it. The kit names the arrowhead, moves each down until it stands
+clear, and makes the axis and the drawing longer by as much.
+
 Mermaid puts a Gantt marker's name, and the end of its line, past the lower
 edge of a chart with the deck's bars. The kit ends the line at the axis and
 puts the name under the dates. A long name at a side of the chart is held at
