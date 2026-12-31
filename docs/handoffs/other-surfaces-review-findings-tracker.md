@@ -344,11 +344,13 @@ commit on `87d526943`, to which `main` is fast-forwarded; it is not pushed.
 Two findings, F-129 and F-130, are recorded and not planned. No gap of the
 iteration is left to build. On the last part of that request the iteration
 is validated on that commit (§10.45): `make check` passes, and so does every
-row of `make ci` that it reaches. Of its commits only that one is not on
-`origin/main` yet. On the last part of "Yes, record and fix" the test behind
-F-130 is repaired (§10.46): its row no longer fails by chance. That change is
-one commit on `0342d69c7`, to which `main` is fast-forwarded; it is not
-pushed.
+row of `make ci` that it reaches. By the local record of the remote,
+`origin/main` holds every commit up to that one. On the last part of "Yes,
+record and fix" the test behind F-130 is repaired (§10.46): its row no
+longer fails by chance. That change is one commit on `0342d69c7`, to which
+`main` is fast-forwarded; it is not pushed. On "Confirm, add sentence" the
+seven decisions of G-62 (§10.33) stand as built, and the package's guide
+says where a restore target must stand.
 
 ## 1. How the walk was done
 
@@ -8880,6 +8882,8 @@ OS-18).
 | 2026-12-30 | "Yes, record and fix", given to the question whether to commit the closing record on `ws29-part-a`, fast-forward local `main` to it without pushing, and then fix the test behind F-130. | The record of WS-33 is one commit on `4e9135794`, and `main` is fast-forwarded to it; it is not pushed. |
 | 2026-12-30 | The last part of the same request. | The test behind F-130 sets the grid's scroll before the `More views` menu is captured (§10.46). One golden is retaken. Ten of ten single runs pass, where six of ten failed. It is committed by the row below. |
 | 2026-12-30 | "Yes, land the fix", given to the question whether to commit the test fix of F-130 and fast-forward local `main` to it without pushing. | The fix is one commit on `0342d69c7`, and `main` is fast-forwarded to it; it is not pushed. |
+| 2026-12-30 | "Confirm, add sentence", given to the question whether the seven decisions taken in the build of G-62 stand as built, with the guide's sentence added. | The seven decisions of §10.33 are confirmed as built. `deploy/mvp/README.md` says under "Restore after source loss" that a target with a schema must stand at the release's migration position. Only documents changed. They are committed by the row below. |
+| 2026-12-30 | "Yes, land them", given to the question whether to commit these two documents and fast-forward local `main` to them without pushing. | One commit on `f24598b55`, to which `main` is fast-forwarded; it is not pushed. |
 
 ### 10.11 Specification units (WS-21)
 
@@ -15798,8 +15802,9 @@ start, backup, bundle restore and verification scripts.
 
 #### Decisions taken in the build
 
-For the maintainer to confirm or change; each follows the adopted text
-where it speaks and a precedent in the code where it does not.
+Each follows the adopted text where it speaks and a precedent in the code
+where it does not. The maintainer confirmed all seven as built on 2026-12-30
+("Confirm, add sentence").
 
 1. A capture refused for its position reports `backup_create_failed` with
    `backup_publication_failed`, as a source that is not serving does. Unit
@@ -15940,7 +15945,8 @@ timing is claimed.
   uncommitted there.
 - The package's guide (`deploy/mvp/README.md`) does not say that a restore
   target must stand at the release's migration position. It was not
-  changed.
+  changed then; the sentence was added on 2026-12-30, on "Confirm, add
+  sentence".
 
 ### 10.34 WS-30 replayed onto `main`'s tip, rechecked, and the package's smokes run, 2026-12-29
 
@@ -16234,11 +16240,10 @@ and the handoff record of the framework's §9.
 
 #### What waits for the maintainer
 
-- The seven decisions taken in the build of G-62, listed in §10.33 under
-  "Decisions taken in the build", to confirm or change.
-- Whether the package's guide, `deploy/mvp/README.md`, says that a restore
-  target must stand at the release's migration position. It was not
-  changed.
+- Settled on 2026-12-30 by "Confirm, add sentence": the seven decisions
+  taken in the build of G-62 (§10.33) stand as built, and the package's
+  guide, `deploy/mvp/README.md`, says that a restore target with a schema
+  must stand at the release's migration position.
 - The findings listed below, which join the plan only by a decision.
 - A push of `main`, and any run of `make ci` or `make release-check`.
 
@@ -18178,9 +18183,10 @@ read again.
 
 #### Open questions and residual debt
 
-- **For the maintainer to confirm:** the seven decisions taken in the build
-  of G-62 (§10.33), and whether `deploy/mvp/README.md` says that a restore
-  target must stand at the release's migration position.
+- **Settled after this record,** by "Confirm, add sentence": the seven
+  decisions taken in the build of G-62 (§10.33) stand as built, and
+  `deploy/mvp/README.md` says that a restore target with a schema must stand
+  at the release's migration position.
 - **The findings of §10.35** are recorded and not planned. F-130 failed a
   visual row by chance; its test was repaired after this record (§10.46).
 - **Each workstream's "Not covered" stands** (§10.13 to §10.44), and so

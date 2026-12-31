@@ -303,8 +303,11 @@ Install the exact matching archive into a new installation with isolated databas
 object and filesystem namespaces. Provision fresh target credentials/certificates
 and the separately retained keys/configuration. Leave the application stopped.
 Do not run normal startup first: that would bootstrap application state into the
-otherwise fresh restore target. Use the backup UUID from the completed export
-result and a recorded operation UUID for all retries of this attempt:
+otherwise fresh restore target. The command migrates a target database that has no
+schema yet; one that already has a schema must stand at this release's migration
+position, or the restore is refused with `target_migration_position_mismatch`.
+Use the backup UUID from the completed export result and a recorded operation UUID
+for all retries of this attempt:
 
 ```sh
 /opt/cartulary/release/assets/scripts/package.sh restore-bundle /absolute/offline-storage/bundle BACKUP_UUID --operation-id OPERATION_UUID
