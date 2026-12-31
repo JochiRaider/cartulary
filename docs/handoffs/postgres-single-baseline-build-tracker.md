@@ -20,7 +20,7 @@ tracker authorizes no live reset. Code and data cleanup belong to the separate
 execution and operator steps below.
 
 **First action for the next session** — All eleven workstreams and the repairs
-of the audit are done. Read the [handoff](#handoff), take the decisions of section 14 and land the branch.
+of the audit are done and on the local `main`. Read the [handoff](#handoff), take the decisions of section 14 and land the branch.
 If `main` has gained a migration 66 by then, fold it into the baseline and
 repeat WS-08 before landing. Never lose another contributor's migration.
 
@@ -1143,7 +1143,7 @@ weakened guard for a passing build.
 | Decision | Initial status | Required record |
 | --- | --- | --- |
 | Specification adoption | Adopted by the maintainer, 2026-12-31 | Core 01, 02 and 04, Testing Harness, Reporting 2.0.2, Report Composition 2.14.1 and their records in Appendix J (section 4). Every clause has a projection and a test. |
-| Build accepted | Evidence complete, maintainer decides | Tree `caf47c278246ed628b6c0b0c4e317044379b1e1a` on base `459715b93`, with this tracker as in the base. Later commits of the branch add documents and the merge. `make check` `20261231T215349Z-p3824042` passes. |
+| Build accepted | Accepted for the local `main`, 2026-12-31 | Tree `caf47c278246ed628b6c0b0c4e317044379b1e1a` on base `459715b93`, with this tracker as in the base. Later commits of the branch add documents and the merge. `make check` `20261231T215349Z-p3824042` passes. |
 | Equivalence accepted | Accepted by the maintainer, 2026-12-31 | Section 10. 85 exact exceptions. The maintainer answered "Accept and merge" to the question "Commit this branch and merge it into your local main, accepting the 85 schema differences?". |
 | Recovery and performance accepted | Evidence complete, maintainer decides | Section 11. |
 | Deployment ready | Rehearsed. Cutover owner open. | Section 12. The fallback is the old installation, kept whole. |
@@ -1243,10 +1243,11 @@ from `harness-contract`. The repairs change no product code but one comment.
 
 ### Handoff
 
-- **Landing.** The work is committed on the branch `pg-single-baseline`.
-  `main` has gained `da5d6a288` and `e14b006b2` since the base. They change no
-  migration, and the only shared file is the generated `tools/execution_topology_render_index.json`.
-  Merge, run `make generate`, then `make check`.
+- **Landed 2026-12-31.** The local `main` moved from `e14b006b2` to `51999a283`,
+  a merge of commit `c741e9311` with `main`. The only shared file was the
+  generated render index, which was regenerated. `make check` passed on that
+  merge first, with 409 units and 2,140 rows (`20261231T224235Z-p4151197`).
+  Nothing was pushed.
 - **After landing.** No branch or worktree here carries a migration above 65 today. One that adds its own
   must take the next number after 1. Existing development databases are
   refused until they are reset.
@@ -1283,7 +1284,7 @@ command exits, cache status and cleanup outcome. Do not include credentials.
 | 2026-12-31 | WS-11 | Reviewed the final diff, searched for leftovers, ran the final check and wrote the handoff. | `20261231T211150Z-p3294180` | Maintainer: section 14 decisions and landing |
 | 2026-12-31 | Audit and repairs | Reviewed the whole change again before a landing, found seven faults in tests, tools, records and the cutover guide, and repaired them. The schema did not change. | Section 14. `20261231T212540Z-p3509748` before the repairs, `20261231T215349Z-p3824042` after them. | Maintainer: decide on the clauses, then the other decisions of section 14 and the landing |
 | 2026-12-31 | Specification adoption | The maintainer adopted all ten changes of the clauses. Appendix J quotes the answer. Only documents changed. | `make lint-markdown`, pass | Maintainer: the equivalence sign-off and the landing |
-| 2026-12-31 | Sign-off and landing | The maintainer accepted the 85 differences and asked for the merge into the local `main`. | Section 14 | Commit, merge `main` into the branch, regenerate, `make check`, then move `main` |
+| 2026-12-31 | Sign-off and landing | The maintainer accepted the 85 differences and asked for the merge into the local `main`. | `20261231T224235Z-p4151197` on the merge `51999a283`, which is now the local `main` | Maintainer: 11.7, the first supported deployment artifact, and the reset of the development database |
 
 ### Decision and exception log
 
