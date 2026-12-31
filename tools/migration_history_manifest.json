@@ -386,6 +386,12 @@
       "filename": "00064_comparison_keys.sql",
       "sha256": "8d2eb2fce89a3e3b78a41a892dd017996d9ebdf20ae078708749244ea11a8d72",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 65,
+      "filename": "00065_report_composition_document_digest.sql",
+      "sha256": "9465544dbfe9b0b775246cea1a1f3a51b4fb0d5aa8f351a33d4212c0bcd8f745",
+      "historical_phase_shaped": false
     }
   ]
 }

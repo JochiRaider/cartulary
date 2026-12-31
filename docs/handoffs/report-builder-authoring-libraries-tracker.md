@@ -2588,9 +2588,27 @@ gap.
   A document changed in the database under an unchanged digest opened in
   the builder. An export does compare the two (`export_store.go`), and
   that deck's export ended in the panel's failure message. So a test that
-  compares digests alone does not show that content is equal. No
-  adopted sentence was searched for a rule on this, and nothing is
-  changed.
+  compares digests alone does not show that content is equal.
+  Examined on 2026-12-31, at the maintainer's word ("Look into it"), in
+  two runs of a throwaway test that changed a stored deck by SQL under
+  its old digest; the test is removed.
+  - Opening gives `200` with the altered document and the old digest.
+    Saving what was opened gives `200` and a new digest that matches, so
+    the alteration then looks sound and exports. Retiring gives `200`.
+    A save of the title alone fails with `composition_digest_mismatch`.
+  - An export started before a save had not ended after 16 seconds. By
+    reading, it is tried three times, with waits of 5 and 30 seconds.
+  - Table 6-G asks for the "REQ-RC-041 digest of `document`", which such
+    an answer does not hold. No adopted sentence says what a read does
+    then.
+  - The server does not write such a deck: it checks each document it
+    stores (REQ-RC-042). The database runs with page checksums, so a
+    damaged page does not give one either. A change by hand or a faulty
+    migration does. Nobody is kept out by it: who changes the document
+    may change the digest too.
+  - The SHA-256 of 4 MiB took 1.27 ms.
+  Repaired by WS-21 the same day (D-111): the database refuses such a
+  change. AL-16 (section 7.20) was drafted first and is not adopted.
 - **F-134. A Sankey's links are painted over its names.** Class: run,
   2026-12-30. Mermaid appends the names, each with a halo of the slide's
   paper, and then the links at half opacity. So no halo showed, and a
@@ -2675,6 +2693,28 @@ gap.
     list. So a rename would be seen there and not first in `make ci`.
   - What it would cost: one line and its generated copy, after which 37
     rows of `check` and 709 of `ci` run again once.
+- **F-141. The database can hold a deck's digest to its bytes.** Class:
+  read and run, 2026-12-31.
+  - `report_compositions` checks the length of `document_bytes` and the
+    form of `document_sha256`, and not that one is the digest of the
+    other. The export Job's frozen input and the stored export hold the
+    same pair with the same two checks (migration 55).
+  - One table already has the third check: Reference Pack's
+    `rp_portable_catalogs_bytes_ck` (migration 26).
+  - Tried on a table made like the deck's, in a scratch PostgreSQL 18.6
+    that is removed: with `encode(sha256(document_bytes), 'hex') =
+    document_sha256` as a check, changing the bytes alone and the digest
+    alone were both refused, for the superuser too. Changing both together
+    was not. Adding the check to a table that held an altered row failed.
+  - The check runs on every write of the row. A new title for a deck of
+    4 MiB took about 2 ms with it and under 0.2 ms without.
+  - A restore turns off triggers and foreign keys while it loads rows
+    (`session_replication_role`), and not checks. So a restored deck meets
+    it too.
+  - One test alters stored decks,
+    `TestCompositionSaveVerifiesPersistedDocument_Integration`, and one
+    seeds stored exports whose digest is made up. The second is a reason
+    to leave the two export tables as they are.
 
 ## 5. Gap register
 
@@ -4447,6 +4487,21 @@ D-13 settle the version and the marks.**
   versions the web client has. WS-13 waits on the answer.
   **Answered 2026-12-29: authorized.** "Authorize it (Recommended)",
   with the package and its exact version shown. What follows is D-101.
+- **Q-18. What is done about a deck changed outside the server?** Raised
+  by F-133 on 2026-12-31. Three forms.
+  - The database refuses the change: one check on `report_compositions`
+    (F-141). It needs a migration, which needs the maintainer's
+    authorization, and no adopted text changes. No deck becomes one that
+    does not open.
+  - The server refuses to give such a deck out: AL-16, with or without
+    AL-16b. It needs the unit's adoption and a build. The deck then does
+    not open, and nothing in the product brings it back.
+  - Neither. F-133 stays a recorded gap.
+  Recommended: the check in the database, alone. It stops both known
+  causes before an analyst meets them. The unit was drafted first, at the
+  maintainer's word, and F-141 was found while drafting it.
+  **Answered 2026-12-31: the database.** "Build the check", to a question
+  that named it as a new migration. What follows is D-111 and WS-21.
 
 ### 6.1 Settled by recommendation
 
@@ -5295,6 +5350,19 @@ changes it.
   K-68). The maintainer's answer was "Close it". The missing deck can give
   no stale or wrong result, and `make ci` runs the copy of the deck since
   F-102. Not chosen: listing the deck, for an earlier notice of a rename.
+- **D-111.** The database holds a deck's digest to its bytes, 2026-12-31
+  (Q-18, F-133, F-141). The maintainer authorized one migration, number
+  65, for the deck table. Its check refuses any write whose
+  `document_sha256` is not the SHA-256 of `document_bytes`.
+  - The server reads that refusal, on a create or a save, as REQ-RC-042's
+    mismatch, so the answer stays `409` with
+    `composition_digest_mismatch`. Its own comparison after the write
+    stays: it still finds an alteration that sets both together.
+  - A table that already holds an altered deck ends the migration. No
+    deployment holds a deck.
+  - Outside it: the export Job's frozen input and the stored exports,
+    which hold the same pair. The Job compares its input before it draws.
+    Not chosen: AL-16.
 
 ## 7. Specification units
 
@@ -5324,6 +5392,7 @@ and applied the same day (section 7.10).
 | AL-13 | Core 04 | REQ-04-046e's sentence on what the frame receives names the deck font files the frame draws with (AL-13a) and, for each diagram, members of its block (AL-13b, second form; found on the way). AC-684 does not change. | None | G-3 (Q-12) | Adopted and applied 2026-12-27; section 7.13 |
 | AL-14 | Core 01 §1; Core 04 §9.1A | AL-14a: a new Core 01 requirement, REQ-01-722: every `2xx` and `304` answer for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` is answered `304`, and no `304` is given on a date. A new Core 04 criterion for it, AC-703. AL-14b: the root document carries `Cache-Control: no-cache`. | None since Q-13 was answered on 2026-12-28 | G-3 (Q-13) | Adopted 2026-12-28 in both parts and committed on `main`; section 7.15 |
 | AL-15 | Core 04 §12.3.5; Core 04 §9.1A | AL-15a: a new Core 04 requirement, REQ-04-177: an application listener offers `h2` and `http/1.1`, a WebSocket opens over HTTP/1.1 only, and an HTTP/2 connection that has had no open request for 120 seconds receives `GOAWAY` and is closed. A new Core 04 criterion for it, AC-704. AL-15b: the limits of HTTP/1.1, 5 seconds for a request header and 120 seconds between requests. | None since K-54 was answered on 2026-12-28 | K-54 | Adopted 2026-12-28 in both parts, three passages corrected (D-69): Core 04 REQ-04-177 and AC-704. Committed on `main`; section 7.16 |
+| AL-16 | Composition NLSpec | AL-16a: a new REQ-RC-042a: a read, a retirement or a save without `document` compares the stored document with its stored digest, and a mismatch answers `409` with `composition_digest_mismatch` and no part of the deck; the builder says that the deck did not open. AL-16b: starting an export makes the same comparison. A minor version. | None | F-133 | Drafted 2026-12-31, not adopted: Q-18 was answered with WS-21; section 7.20 |
 
 ### 7.1 How the drafts are written and checked
 
@@ -8646,6 +8715,205 @@ found two faults and one rule the draft had missed.
   was downloaded to scratch space alone, its digest checked against the
   registry's, and none of it is in the tree.
 
+### 7.20 AL-16, a deck is given out only with its own digest (F-133)
+
+Drafted on 2026-12-31, at the maintainer's word ("Draft it"). Not
+adopted, not applied and not built: Q-18 was answered with the check in
+the database (D-111), and the draft stays as a record. `After` quotes the unchanged text a
+new passage follows, `Now` the text a passage replaces, and `Proposed`
+the unit's own words.
+
+Why adopted text changes. Composition Table 6-G already says that a
+resource view's `document_sha256` is the "REQ-RC-041 digest of
+`document`". An altered deck breaks that today, and no adopted sentence
+says what the server does then: REQ-RC-042 checks a document only in the
+transaction that stores it. Table 15-A gives the code for that case
+alone.
+
+Version class, the draft's reading and the maintainer's to confirm at
+adoption: a Composition minor, the next after the version the file holds
+at adoption, `2.15.0` as it stands. An existing code answers a new
+condition on routes that did not give it. A deck whose bytes and digest
+agree is answered as before. Contract major `3` has not been released
+and stays.
+
+The unit has two parts. AL-16a is the check before a deck leaves the
+server, with what the builder does on it. It stands alone. AL-16b is the
+same check when an export starts, and is offered only with AL-16a.
+
+#### AL-16a, reading, retiring and renaming
+
+In §1, one new sentence group after the last one of version 2.14.0.
+After:
+
+> was valid stays valid. It changes no route or error code. Cells copied from the
+> workbook or from a spreadsheet paste as a table (REQ-RC-109).
+
+Proposed:
+
+> Version 2.15.0 compares a stored deck with its digest before the deck leaves
+> the server (REQ-RC-042a). An existing validation code answers a mismatch, and a
+> deck whose digest matches is answered as before. It changes no member, route or
+> error code.
+
+The front matter's `document_version` becomes the next minor, `2.15.0`
+as the file stands; the apply script reads the number from the file.
+
+In §7, a new requirement after REQ-RC-042. After:
+
+> MUST fail the request with `409`, `error.code='conflict'` and validation code
+> `composition_digest_mismatch`, and nothing persists.
+
+Proposed:
+
+> **REQ-RC-042a**
+> Before the server answers a read, a retirement or a save without `document`
+> with a deck's resource view, it MUST compute the SHA-256 of the stored
+> canonical bytes and compare it with the stored `document_sha256`. A mismatch
+> MUST fail the request with `409`, `error.code='conflict'` and validation code
+> `composition_digest_mismatch`. The response then holds no part of the deck, and
+> nothing persists. For a retirement and a save, the check follows those of
+> `retired_at` and `base_draft_version`. It applies to a retired deck as to an
+> active one, so REQ-RC-027 does not keep a deck readable whose digest does not
+> match. The deck list returns the stored `document_sha256` without this check. A
+> save with `document` replaces the stored bytes and is bound by REQ-RC-042
+> alone.
+
+In §6, Table 6-A2, one new row. After:
+
+> | The deck is retired and the request saves or exports | `409` / `conflict` | `composition_resource_retired` | No change. |
+
+Proposed:
+
+> | The stored document fails the check of REQ-RC-042a | `409` / `conflict` | `composition_digest_mismatch` | No change. |
+
+In §12, REQ-RC-141, one new item. After:
+
+> - repeat a save whose answer was lost with the same `client_txn_id`;
+
+Proposed:
+
+> - on `composition_digest_mismatch` for a read, say that the deck did not open,
+>   and read it again only when the analyst asks; a deck that is already open
+>   stays open with its unsaved changes;
+
+In §15, Table 15-A. Now:
+
+> | `composition_digest_mismatch` | `409` | Stored bytes did not read back identically. |
+
+Proposed:
+
+> | `composition_digest_mismatch` | `409` | Stored bytes did not read back identically (REQ-RC-042), or a stored document does not match its stored digest (REQ-RC-042a). |
+
+In §16, Table 16-A, one new row after `RC-FIX-135`. Proposed:
+
+> | `RC-FIX-136` | An active and a retired deck, each once with its stored bytes and once with its stored digest changed outside the server. | Reading either deck, and renaming or retiring the active one, fails with `composition_digest_mismatch`, returns no part of the deck and changes nothing. The deck list still shows both. The builder says that the deck did not open and does not repeat the read by itself. A save of a whole document into the active deck succeeds, and the deck then opens. |
+
+#### AL-16b, starting an export
+
+In §11.1, REQ-RC-130. Now:
+
+> is active and that `base_draft_version` matches; refuse a deck with no slides
+> with `409` and `composition_export_empty`;
+
+Proposed:
+
+> is active and that `base_draft_version` matches; refuse a deck whose stored
+> document fails the comparison of REQ-RC-042a with `409` and
+> `composition_digest_mismatch`; refuse a deck with no slides with `409` and
+> `composition_export_empty`;
+
+In §16, Table 16-A, the row `RC-FIX-136` of AL-16a gains a sentence.
+After:
+
+> The deck list still shows both.
+
+Proposed:
+
+> Starting an export of the active deck fails with the same code and admits no
+> Job.
+
+#### What the maintainer should know before adopting
+
+1. What changes for an analyst. An altered deck no longer opens as if
+   nothing had happened, and no save makes the alteration look sound.
+   Today the builder saves an altered deck with a new, matching digest
+   once the analyst edits it.
+2. What it costs an analyst. The deck does not open at all, and no
+   action in the product brings it back. When the unit was offered, the
+   maintainer was told that the deck "would need restoring from a
+   backup". That is only half true: a backup restores a whole
+   deployment (AC-399), and incident bundles hold no decks
+   (REQ-RC-076a), so no restore brings back one deck. What does: a tab
+   that still has the deck open saves it whole, or whoever changed the
+   database undoes the change there.
+3. There is another way, found while drafting, that needs none of these
+   words: the database refuses the alteration itself. One check on the
+   table recomputes the digest from the bytes on every write, as
+   `rp_portable_catalogs_bytes_ck` does for Reference Pack. In a trial
+   (F-141) it refused a change of the bytes alone and of the digest
+   alone, also for the database's superuser. It covers the two causes known, a
+   change by hand and a faulty migration, before an analyst meets them,
+   and no deck becomes one that does not open. Neither way notices a
+   change that sets both together.
+4. The check in the database is a migration, which needs the
+   maintainer's authorization of its own.
+5. The draft's recommendation is the check in the database, without this
+   unit. With it, AL-16 guards only a table whose check someone removed.
+   Q-18 asks for the choice.
+6. Until AL-16 is built, if it is adopted, the product is behind it.
+
+#### Notes for the reader of the draft
+
+- Why `409` and not `500`. REQ-01-706 gives a failure that no typed
+  condition names `internal_error`, whose details are empty. The builder
+  repeats a read after any `500`, so an altered deck would show "Loading
+  the deck" without end. The code already names this condition for a
+  save.
+- Retiring is refused although it writes no document, because its answer
+  is the resource view, and that holds the document and its digest. Such
+  a deck then stays in the list. Letting it retire would need an answer
+  without a document, which Table 6-A does not have.
+- A save without `document` fails today with this code. The unit writes
+  that down.
+- An exact replay returns its receipt before any check of the deck's
+  state, as Table 6-A2 has it. The unit changes nothing there.
+- The deck list would have to read every document of the incident to
+  check each digest, up to 4 MiB for each deck.
+- Without AL-16b, an export of an altered deck starts and fails later.
+  By reading, the Job runs three attempts with waits of 5 and 30 seconds
+  and ends in the panel's general failure message.
+- For the build, if adopted. The read route's `409` declares no
+  `conflict` code today and gains it, with the generated client and a
+  line in the release change set. `savePolicy.ts` reads the code as a
+  lost answer and repeats the request, for a read as for a save; both
+  change. In an open deck a rename that meets this code repeats without
+  end today, and later edits wait behind it: `dispatch` sends the kept
+  request before any new one. Sending the whole document next would end
+  that and replace the altered bytes. This was read, not run.
+- The check of a document of 4 MiB took 1.27 ms (F-133).
+- The unit adds no row of Table 16-B, no term of the domain glossary and
+  no word of Design or the Core.
+
+#### Checks made, each run before its line was written
+
+- Read: Composition's front matter and §1, REQ-RC-020 to REQ-RC-034a
+  with Tables 6-A to 6-G, REQ-RC-036 to REQ-RC-042, REQ-RC-130,
+  REQ-RC-131, REQ-RC-140 to REQ-RC-142, §15, and §16's tables; Core 01
+  REQ-01-229, REQ-01-702's declarations and REQ-01-706; Extensions Table
+  14-B; the server's reads, saves, retirement and export start; the
+  builder's `savePolicy.ts`, `DeckController.ts` and `OpenDeck.tsx`.
+- A script parsed this section: 5 `After`, 2 `Now` and 8 `Proposed`
+  blocks. Each of the six quotes of adopted text occurs once in
+  Composition at `96be2f1c3`, white space normalized; the seventh stands
+  in AL-16a's own words. No proposed block stands there already, and none
+  holds a pattern of Design §2.1 that the script looked for.
+- `REQ-RC-042a` and `RC-FIX-136` stood in no tracked file. The code is
+  named in Composition twice and, outside the handoffs, the archive and
+  Appendix J, in no other document for a deck.
+- The trials are F-133's and F-141's. Not tried: the unit's own check,
+  because nothing is built.
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -8672,6 +8940,7 @@ found two faults and one rule the draft had missed.
 | WS-18 WebSocket answer over HTTP/2 | K-62 | None: Q-14 was answered on 2026-12-28, and no unit is needed (F-97, D-72) | DONE 2026-12-28, on `main` since the merge `c8e96db84`: commit `85050982b` on `rb-authoring-ws17-http2-offer`, above `7e0f6cb07`; `ws.Accept` answers a request that did not arrive over HTTP/1.x with a plain `400`, before the library; a case in the wrapper's registered test proves it over HTTP/2, and the cases beside it open a WebSocket over HTTP/1.1 as before. Owner `platform.ws`, outside the builder (F-98, D-73, K-65, section 12) |
 | WS-19 Package tool staging test | K-67 | None: K-67 was answered on 2026-12-28, and no unit is needed (F-101, D-76) | DONE 2026-12-28, on `main` since the fast-forward of that day: commit `c309dd686` on `rb-authoring-ws19-package-staging-test`. The fixture copy as one exported function with a reads directive, fixed staged names in place of arguments (D-77), and a case in the tool's own test that performs the copy. Proved by the row `package_readiness_contract`, three planted defects and the three smoke rows (F-102). Owner `harness.release`, outside the builder |
 | WS-20 WebSocket wrapper row in `make check` | K-65 | WS-19 committed, met 2026-12-28; no unit by the plan's reading of TH-HARNESS-REQ-066 (F-103) | DONE: built 2026-12-28 in the worktree, committed on 2026-12-29 as `a09138b64` and on `main` since that day: one word in the row's family file and the regenerated render index (D-78, F-105). Owner `platform.ws`, outside the builder |
+| WS-21 A deck's digest held by the database | F-133 | Q-18, answered 2026-12-31; no unit | DONE 2026-12-31: `830799245`, merged into `main` the same day (section 12) |
 | WS-V Closing validation | All | Every workstream above | DONE 2026-12-30 on `ebf8431dc` (section 12); `make release-check` passed later that day on `8bfda7936` |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -8973,6 +9242,9 @@ the maintainer's word:
 
 - K-69 is closed: another session repaired both waits, as G-74 of the
   other-surfaces tracker. Commit `0794a4596`, on `main` since 2026-12-31.
+- F-133, a deck changed outside the server opened as if it were sound:
+  repaired by WS-21, which has the database refuse the change. Commit
+  `830799245`, on `main` since 2026-12-31.
 - K-68 is closed without a change: the list that leaves the deck out
   decides no run and no cache (F-140, D-110).
 - K-71 is closed: the drawing row reads the ground of every
@@ -9050,8 +9322,9 @@ told of the move.
 
 #### Numbers
 
-Last used: F-140, D-110, K-79, Q-17, AL-15 for a unit and WS-20.
-`RC-FIX-135` is the last scenario number, taken by AL-9.
+Last used: F-141, D-111, K-79, Q-18, AL-16 for a unit and WS-21.
+`RC-FIX-135` is the last scenario number taken, by AL-9. The draft of
+AL-16 names `RC-FIX-136`.
 
 ## 9. Execution rules
 
@@ -12331,3 +12604,48 @@ lockfile holds 1.18.0.
   Committed the same day on `rb-authoring-k68-record`, cut at `753c37df9`,
   this tracker alone, and on `main` by a fast-forward, at the maintainer's
   word.
+- **2026-12-31, F-133 is examined and AL-16 drafted.** At the
+  maintainer's word ("Look into it", then "Draft it"). The draft has the
+  server refuse to give out a deck whose stored document does not match
+  its stored digest (section 7.20). While drafting it, a second way was
+  found: a check in the database that refuses the change itself (F-141).
+  Q-18 puts both to the maintainer. No specification file, code or
+  schema changed, and no row ran but the throwaway test of F-133.
+  New here: F-141, Q-18, AL-16.
+  Committed together with WS-21, below.
+- **2026-12-31, WS-21, the database holds a deck's digest.** At the
+  maintainer's word ("Build the check"). Built in the worktree on
+  `rb-authoring-ws21-deck-digest`, cut at `0e750373c`.
+  - Migration 65, `00065_report_composition_document_digest.sql`: the
+    check `report_compositions_document_digest_ck`. Its way back drops
+    it. Allocated to `reportcomposition`; two generated manifests follow.
+  - `store_mutations.go`: a create or a save that this check refuses
+    answers as REQ-RC-042's mismatch, as before.
+  - `TestCompositionSaveVerifiesPersistedDocument_Integration`: changing
+    the stored bytes alone and the digest alone by SQL is refused, and an
+    alteration that sets both together still fails a create, a save and a
+    rename. It failed on the old schema: the bytes were changed without an
+    error.
+  - Four planted faults, each caught: the server's reading of the refusal
+    removed; its comparison after the write removed; a check that compares
+    lengths only; a way back that leaves the check.
+  Run on the final files, all passed: the 17 server rows of this owner;
+  four builder browser rows (export, merge, lost connection, retained
+  exports); the 50 server rows of `module.recovery` and its browser row
+  that restores a deck; `app.migrate`; `make lint` for `go` and
+  `backend-boundary`; `make source-check CHECK=schema`; `make
+  migration-drift`; `make harness-contract SUITE=contract`. Run before the
+  last edit of `store_mutations.go`, which these do not read:
+  `module.database_migrations` and `platform.postgres` whole, `make lint
+  CHECK=scripts` and `make source-check CHECK=generated`.
+  Not run: the rest of the 1,062 rows that a new migration selects in
+  `make check`, because no other table or code changed; `make check` and
+  `make ci`.
+  New here: D-111, WS-21.
+  Committed the same day on that branch, the six files and this tracker
+  together, at the maintainer's word: `830799245`. On `main` since the
+  same day, at the maintainer's word, by a merge at `760560742`, which
+  had raised the memory claim of the shared test database. Run again on
+  the merged tree with the cache off, all passed: the 17 server rows of
+  this owner and `module.database_migrations` whole; and `make
+  source-check` for `schema` and `generated`.
