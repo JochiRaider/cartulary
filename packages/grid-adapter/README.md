@@ -175,6 +175,10 @@ only when `retainGridCellRange` accepts it. Value/version refreshes and appends
 outside the range can preserve selection. Group headers, collapsed rows, hidden
 fields and drafts are excluded. Read-only members gain no mutation rights.
 
+An editor closes with nothing to commit when its owner holds no edit of the cell
+(`GridEditorAdapter.hasEdit`): text it opened with is no edit, and neither is a
+caret the analyst placed. `commitEditorDraft` is the one place that asks.
+
 The editor session is the commit gate, and its answer is immediate:
 `GridEditCommitResult` is `admitted` or a refusal. An admitted edit closes its
 editor and the gesture begins at once; a refused edit keeps its exact draft, its

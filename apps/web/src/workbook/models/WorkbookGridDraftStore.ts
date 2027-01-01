@@ -86,6 +86,14 @@ export class WorkbookGridDraftStore {
       ? (this.drafts.get(workbookGridDraftKey(identity)) ?? null)
       : null;
   }
+  /**
+   * Whether the cell's open editor was edited. Without authority to edit the
+   * store takes no draft, so it cannot rule an edit out: the commit is then
+   * asked for, and refused in words.
+   */
+  hasEdit(identity: WorkbookGridDraftIdentity) {
+    return !this.canAuthor() || this.read(identity) !== null;
+  }
   update(
     identity: WorkbookGridDraftIdentity,
     row: WorkbookQueryRow,

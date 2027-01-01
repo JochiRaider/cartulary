@@ -6,6 +6,7 @@ import type { WorkbookOperationFailure } from "../mutations/workbookOperationOut
 import type { WorkbookPendingMutationPort } from "../ports/WorkbookPendingMutationPort";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { createWorkbookMutationRuntime } from "./createWorkbookMutationRuntime";
+import { pendingCellWriteKey } from "./pending/workbookPendingQueue";
 import { workbookCellWriteShown } from "./workbookCellWriteProjection";
 
 const incidentId = "10000000-0000-4000-8000-000000000001";
@@ -103,6 +104,27 @@ function fixture() {
     };
     runtime.explicitPatches.observeQuery(saved);
   };
+  /** A colleague's change arrives as an event. */
+  const change = (version: number, value: string) =>
+    runtime.explicitPatches.observeRecordChanged({
+      record_id: recordId,
+      row_version: version,
+      client_txn_id: `remote-${version}`,
+      change_set_id: `change-${version}`,
+      actor_user_id: "other",
+      changed_field_keys: [fieldKey],
+      affected_views: [
+        {
+          view_schema_id: timelineViewSchemaId,
+          change_kind: "patch",
+          patch_cells: {
+            record_id: recordId,
+            row_version: version,
+            cells: { [fieldKey]: { value } },
+          },
+        },
+      ],
+    });
   const pause = () => runtime.pendingQueue().model.pauseForAuthRecovery();
   const resume = () => {
     runtime.pendingQueue().model.resumeAfterAuthRecovery();
@@ -122,6 +144,7 @@ function fixture() {
     author,
     identity,
     observe,
+    change,
     pause,
     resume,
     reject,
@@ -327,31 +350,11 @@ describe("Committed grid autosave", () => {
 
   it("retains contiguous collaboration rows and refuses sparse gaps without altering captured replay", async () => {
     const f = fixture();
-    const change = (version: number, value: string) =>
-      f.runtime.explicitPatches.observeRecordChanged({
-        record_id: recordId,
-        row_version: version,
-        client_txn_id: `remote-${version}`,
-        change_set_id: `change-${version}`,
-        actor_user_id: "other",
-        changed_field_keys: [fieldKey],
-        affected_views: [
-          {
-            view_schema_id: timelineViewSchemaId,
-            change_kind: "patch",
-            patch_cells: {
-              record_id: recordId,
-              row_version: version,
-              cells: { [fieldKey]: { value } },
-            },
-          },
-        ],
-      });
-    change(2, "Remote two");
+    f.change(2, "Remote two");
     expect(
       f.runtime.explicitPatches.latestRow(recordId)?.cells[fieldKey]?.value,
     ).toBe("Remote two");
-    change(4, "Missing predecessor");
+    f.change(4, "Missing predecessor");
     expect(f.runtime.explicitPatches.latestVersion(recordId)).toBe(4);
     expect(f.runtime.explicitPatches.latestRow(recordId)?.row_version).toBe(2);
     f.pause();
@@ -539,6 +542,114 @@ describe("Committed grid autosave", () => {
     // A cell with nothing rejected has nothing to discard.
     f.runtime.discardGridEdit(f.identity());
     expect(queue().units).toEqual([]);
+    f.runtime.invalidate({ kind: "runtime_disposed" });
+  });
+
+  it("takes an edit back to the saved value as no change unless a write waits for the cell", async () => {
+    const f = fixture();
+    const queue = () => f.runtime.pendingQueue().model.snapshot();
+    const draft = () => f.runtime.gridDrafts.read(f.identity());
+    const saved = String(f.initial.cells[fieldKey]?.value);
+
+    // Nothing waits: no write, and the draft is answered.
+    expect(f.edit(saved)).toEqual({ kind: "unchanged" });
+    expect(draft()).toBeNull();
+    expect(queue().units).toEqual([]);
+
+    // The saved value is the latest one known, not the one the edit began on.
+    f.edit("Newly saved");
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(1));
+
+    // A write on its way would replace the saved value, so its return is sent.
+    f.pause();
+    expect(f.edit(saved).kind).toBe("admitted");
+    expect(draft()?.value).toBe(saved);
+    f.accept(0, 2);
+    await vi.waitFor(() =>
+      expect(f.runtime.explicitPatches.latestVersion(recordId)).toBe(2),
+    );
+    f.resume();
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(2));
+    f.accept(1, 3);
+    await vi.waitFor(() => expect(queue().units).toEqual([]));
+    f.edit("Newly saved");
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(3));
+    f.accept(2, 4);
+    await vi.waitFor(() => expect(queue().units).toEqual([]));
+    expect(f.edit("Newly saved")).toEqual({ kind: "unchanged" });
+    expect(f.execute).toHaveBeenCalledTimes(3);
+
+    // Back to the saved value, a rejected one is discarded and replay resumes.
+    f.edit("Refused");
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(4));
+    f.reject(3, "validation");
+    await vi.waitFor(() => expect(queue().halted).not.toBeNull());
+    expect(f.edit("Newly saved")).toEqual({ kind: "unchanged" });
+    expect(queue().halted).toBeNull();
+    expect(queue().units).toEqual([]);
+    expect(draft()).toBeNull();
+    expect(shownEdit(f.runtime)).toBeUndefined();
+
+    // In conflict the saved value is one of the answers, not no answer.
+    f.edit("Mine");
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(5));
+    f.refuse(4, {
+      kind: "same_field_conflict",
+      message: "Test conflict",
+      conflict: {
+        record_id: recordId,
+        field_key: fieldKey,
+        conflict_token: "token",
+        conflict_resolution_class: "text_compare_merge",
+        base_row_version: 4,
+        current_row_version: 5,
+        client_value: "Mine",
+        server_value: "Newly saved",
+      },
+    });
+    await vi.waitFor(() =>
+      expect(f.runtime.getSnapshot().conflicts).toHaveLength(1),
+    );
+    expect(f.edit("Newly saved").kind).toBe("admitted");
+    f.runtime.invalidate({ kind: "runtime_disposed" });
+  });
+
+  it("settles an unsent edit whose text is saved already without a request", async () => {
+    const f = fixture();
+    const queue = () => f.runtime.pendingQueue().model.snapshot();
+    f.edit("A");
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(1));
+    // B and back to A wait behind the first write, which then saves A.
+    f.edit("B");
+    const again = f.edit("A");
+    if (again.kind !== "admitted") throw new Error("Expected admission");
+    f.accept(0, 2);
+    expect((await again.completion).kind).toBe("accepted");
+    expect(f.execute).toHaveBeenCalledTimes(1);
+    expect(queue().units).toEqual([]);
+    expect(f.runtime.gridDrafts.read(f.identity())).toBeNull();
+    expect(f.runtime.getSnapshot().primaryLabel).toBe("Saved");
+
+    // A paste on its way would replace the saved text, so its return is sent.
+    const paste = vi
+      .spyOn(f.runtime.batches, "cellWrites")
+      .mockReturnValue(
+        new Map([
+          [
+            pendingCellWriteKey(timelineViewSchemaId, recordId, fieldKey),
+            { kind: "pending", submitted: null },
+          ],
+        ]),
+      );
+    expect(f.edit("A").kind).toBe("admitted");
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(2));
+    f.accept(1, 3);
+    await vi.waitFor(() => expect(queue().units).toEqual([]));
+    paste.mockRestore();
+
+    // A newer version is known, but not its row: the saved text is unknown.
+    f.change(5, "A");
+    expect(f.edit("A").kind).toBe("admitted");
     f.runtime.invalidate({ kind: "runtime_disposed" });
   });
 });

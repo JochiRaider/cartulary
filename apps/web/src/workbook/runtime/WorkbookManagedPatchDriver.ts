@@ -6,7 +6,10 @@ import type {
   WorkbookGridDraftIdentity,
   WorkbookGridDraftStore,
 } from "../models/WorkbookGridDraftStore";
-import { workbookSavedFieldEqual } from "../models/workbookSavedValues";
+import {
+  workbookSavedFieldEqual,
+  workbookSavedValueIs,
+} from "../models/workbookSavedValues";
 import type { SecureTransactionIdPort } from "../mutations/secureTransactionId";
 import {
   authorityDenialReport,
@@ -19,6 +22,7 @@ import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import {
   type PendingReplayScope,
   type PendingReplayUnitState,
+  pendingCellWriteKey,
   rejectedCellWrite,
   resubmitsRejectedValue,
   unexplainedRejectionMessage,
@@ -32,6 +36,7 @@ import type {
 } from "./WorkbookMutationDriverRegistry";
 import type { WorkbookRetryScheduler } from "./WorkbookRetryScheduler";
 import type { WorkbookSurfaceRegistry } from "./WorkbookSurfaceRegistry";
+import type { WorkbookOperationCellWrites } from "./workbookCellWriteProjection";
 import type {
   WorkbookConflictEntry,
   workbookConflictEntry,
@@ -58,6 +63,8 @@ export type WorkbookPatchAdmission =
       /** Settles when the server answers; no surface waits on it. */
       readonly completion: Promise<WorkbookWriteSettlement>;
     }
+  /** The edit returned its cell to the saved value: there is no write. */
+  | { readonly kind: "unchanged" }
   | GridEditCommitRefusal;
 
 type PatchContributor = {
@@ -94,6 +101,11 @@ type WorkbookManagedPatchDriverOptions = {
   readonly emit: () => void;
   readonly executeMutation: WorkbookPendingMutationPort["execute"];
   readonly ledger: WorkbookClientTransactionLedger;
+  /** Writes outside the queue, such as a paste or an Inspector submission. */
+  readonly operations: () => readonly Pick<
+    WorkbookOperationCellWrites,
+    "cellWrites"
+  >[];
   readonly pendingRuntime: WorkbookPendingQueueRuntime;
   readonly requestDrain: () => void;
   /** Reports a replay denial under the revision its dispatch began in. */
@@ -164,6 +176,17 @@ class WorkbookManagedPatchDriverState
         kind: "validation_error",
         message: rejected.message ?? unexplainedRejectionMessage,
       };
+    const identity = {
+      viewSchemaId: request.viewSchemaId,
+      recordId: request.recordId,
+      fieldKey: request.fieldKey,
+    };
+    if (this.#returnsToSaved(request)) {
+      // This answers a rejected or refused value too, so that one goes.
+      this.#options.drafts.discard(identity);
+      this.discardUnsaved(identity);
+      return { kind: "unchanged" };
+    }
     const transactionId = this.#createTransactionId(request.viewSchemaId);
     const withdrawalId =
       rejected === null ? "" : this.#createTransactionId(request.viewSchemaId);
@@ -208,11 +231,6 @@ class WorkbookManagedPatchDriverState
           "This edit could not be queued. It is not saved yet.",
       };
     }
-    const identity = {
-      viewSchemaId: request.viewSchemaId,
-      recordId: request.recordId,
-      fieldKey: request.fieldKey,
-    };
     const retained = this.#options.drafts.read(identity);
     const completion = new Promise<WorkbookWriteSettlement>((settle) => {
       const contributors = this.#contributors.get(admission.unit.id) ?? [];
@@ -246,6 +264,99 @@ class WorkbookManagedPatchDriverState
     this.#options.emit();
     this.#options.requestDrain();
     return { kind: "admitted", unitId: admission.unit.id, completion };
+  }
+
+  /**
+   * Whether every change leaves its cell at the saved value. A write on its
+   * way would replace that value, so the return to it is then a change.
+   */
+  #returnsToSaved(request: WorkbookQueuedPatchRequest): boolean {
+    const facts = this.#options.pendingRuntime.model.cellWriteFacts();
+    const saved = this.#savedRow(request.recordId, request.baseline);
+    return (
+      saved !== null &&
+      request.changes.every((change) => {
+        const cell = {
+          viewSchemaId: request.viewSchemaId,
+          recordId: request.recordId,
+          fieldKey: change.field_key,
+        };
+        const queued = facts.get(
+          pendingCellWriteKey(cell.viewSchemaId, cell.recordId, cell.fieldKey),
+        );
+        return (
+          queued?.state !== "pending" &&
+          !this.#operationWrites(cell) &&
+          !this.#conflicted(cell) &&
+          "value" in change &&
+          workbookSavedValueIs(saved, change.field_key, change.value)
+        );
+      })
+    );
+  }
+
+  /**
+   * Whether an unsent write asks for what is saved already, as after an
+   * earlier write of the same text. The server refuses a patch that changes
+   * nothing, so the driver settles it here.
+   */
+  #savedAlready(unit: PendingReplayUnitState): boolean {
+    if (unit.identity.kind !== "patch" || unit.recordId === null) return false;
+    const { recordId, viewSchemaId } = unit;
+    const saved = this.#savedRow(recordId);
+    return (
+      saved !== null &&
+      unit.identity.changes.length > 0 &&
+      unit.identity.changes.every(
+        (change) =>
+          "value" in change &&
+          workbookSavedValueIs(saved, change.field_key, change.value) &&
+          !this.#operationWrites({
+            viewSchemaId,
+            recordId,
+            fieldKey: change.field_key,
+          }),
+      )
+    );
+  }
+
+  /** The record's saved row, unless a newer version is known without it. */
+  #savedRow(
+    recordId: string,
+    baseline?: WorkbookQueryRow,
+  ): WorkbookQueryRow | null {
+    const latest = this.#options.records.latestRow(recordId);
+    const row =
+      latest === null || latest.row_version < (baseline?.row_version ?? 0)
+        ? (baseline ?? null)
+        : latest;
+    const known = Math.max(
+      this.#options.records.latestVersion(recordId) ?? 0,
+      this.#predecessorVersions.get(recordId) ?? 0,
+    );
+    return row !== null && row.row_version >= known ? row : null;
+  }
+
+  #operationWrites(cell: WorkbookGridDraftIdentity): boolean {
+    const key = pendingCellWriteKey(
+      cell.viewSchemaId,
+      cell.recordId,
+      cell.fieldKey,
+    );
+    return this.#options
+      .operations()
+      .some((operation) => operation.cellWrites().has(key));
+  }
+
+  #conflicted(cell: WorkbookGridDraftIdentity): boolean {
+    return this.#options.conflicts
+      .entries()
+      .some(
+        ({ conflict, origin }) =>
+          origin.viewSchemaId === cell.viewSchemaId &&
+          conflict.record_id === cell.recordId &&
+          conflict.field_key === cell.fieldKey,
+      );
   }
 
   /** The analyst discarded a rejected or refused value at its cell. */
@@ -325,6 +436,15 @@ class WorkbookManagedPatchDriverState
     }
     const meta = this.#requestContextByUnitId.get(next.unit.id);
     if (meta === undefined) return;
+    if (
+      this.#savedAlready(next.unit) &&
+      this.#options.pendingRuntime.model.settleUnchanged(next.unit.id)
+    ) {
+      this.#settleAccepted(next.unit.id);
+      this.#options.emit();
+      this.#options.requestDrain();
+      return;
+    }
     const dispatch = this.#options.pendingRuntime.model.markDispatched(
       next.unit.id,
       (unit) => this.#prepareBase(unit),
@@ -343,8 +463,6 @@ class WorkbookManagedPatchDriverState
       row: result.value.row,
     });
     if (settlement.outcome === "success") {
-      this.#requestContextByUnitId.delete(settlement.unit.id);
-      this.#options.drivers.release(settlement.unit.id);
       const fields =
         result.value.row.record_id === settlement.unit.recordId &&
         settlement.unit.identity.kind === "patch"
@@ -374,15 +492,21 @@ class WorkbookManagedPatchDriverState
           contributor.baseline = { ...contributor.baseline, cells };
         }
       }
-      const contributors = this.#contributors.get(settlement.unit.id) ?? [];
-      for (const contributor of contributors)
-        this.#options.drafts.acknowledge(contributor.draft);
-      this.#settleContributors(settlement.unit.id, { kind: "accepted" });
-      this.#contributors.delete(settlement.unit.id);
+      this.#settleAccepted(settlement.unit.id);
       void this.#options.surfaces.refresh(meta.viewSchemaId);
     }
     this.#options.emit();
     this.#options.requestDrain();
+  }
+
+  /** What the unit asked for is saved: its drafts are answered. */
+  #settleAccepted(unitId: string): void {
+    this.#requestContextByUnitId.delete(unitId);
+    this.#options.drivers.release(unitId);
+    for (const contributor of this.#contributors.get(unitId) ?? [])
+      this.#options.drafts.acknowledge(contributor.draft);
+    this.#settleContributors(unitId, { kind: "accepted" });
+    this.#contributors.delete(unitId);
   }
 
   #createTransactionId(viewSchemaId: string): string | null {

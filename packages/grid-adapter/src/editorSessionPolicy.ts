@@ -1,7 +1,10 @@
 import type {
   GridCellAnchor,
   GridCellTarget,
+  GridEditCommitIntent,
+  GridEditCommitResult,
   GridEditorActivation,
+  GridEditorAdapter,
 } from "./core";
 import { sameGridCellAnchor } from "./semanticPresentation";
 
@@ -23,6 +26,20 @@ export type ActiveEditorSession = {
   readonly requestCommit: () => boolean;
   readonly target: PendingEditorSeed["anchor"];
 };
+
+/**
+ * Asks the owner to take an editor's edit. An editor nobody edited has nothing
+ * to write, whatever text it opened with and whatever its cell became since,
+ * so its owner is not asked (Core 03 REQ-03-300).
+ */
+export function commitEditorDraft<Row>(
+  adapter: GridEditorAdapter<Row>,
+  intent: GridEditCommitIntent<Row>,
+): GridEditCommitResult {
+  return adapter.hasEdit?.(intent.row) === false
+    ? { kind: "admitted" }
+    : adapter.commit(intent);
+}
 
 export function editorSeedForTarget(
   pending: PendingEditorSeed | null,

@@ -39,6 +39,7 @@ import {
   nativeEditorOwnsKey,
 } from "./domInteraction";
 import { bindGridEditorReveal } from "./editorReveal";
+import { commitEditorDraft } from "./editorSessionPolicy";
 import {
   type GridAdapterSemanticState,
   type GridResolvedSemanticState,
@@ -742,7 +743,10 @@ function SemanticGridEditor<Row>({
   const initialAttachment = useRef({ adapter, row, target, seed: editorSeed });
   useLayoutEffect(() => {
     const { adapter, row, target, seed } = initialAttachment.current;
-    if (seed?.hasValue) adapter.retainDraft?.(row, seed.value, target);
+    // A seed is an edit, such as the key that opened the editor. An editor
+    // mounted again carries its text and caret; its owner kept its edits.
+    if (seed?.hasValue && !seed.retained)
+      adapter.retainDraft?.(row, seed.value, target);
   }, []);
   useLayoutEffect(() => {
     const element = focusTargetRef.current;
@@ -808,7 +812,11 @@ function SemanticGridEditor<Row>({
           : draftValueOverride;
       let next: GridEditCommitResult;
       try {
-        next = adapter.commit({ draftValue: requestedDraft, row, target });
+        next = commitEditorDraft(adapter, {
+          draftValue: requestedDraft,
+          row,
+          target,
+        });
       } catch (error) {
         next = {
           kind: "rejected_mutation",

@@ -424,7 +424,7 @@ describe("Timeline editor draft registry", () => {
     hook.unmount();
   });
 
-  it("writes nothing for an untouched editor and sends the saved text typed back over a write on its way", () => {
+  it("sends the saved text typed back over a write on its way", () => {
     const row = committedRow();
     const registry = createTimelineEditorDraftRegistry();
     const runtime = createWorkbookMutationRuntime(
@@ -441,7 +441,7 @@ describe("Timeline editor draft registry", () => {
       .mockReturnValue(true);
     const synopsisField = "timeline.activity_synopsis_text";
     // A write from outside the queue, such as an Inspector's, is on its way.
-    let submitted: string | null = "on its way";
+    const submitted = "on its way";
     const rowsRef = { current: [row] };
     let txn = 0;
     const hook = renderHook(() =>
@@ -449,7 +449,7 @@ describe("Timeline editor draft registry", () => {
         captureActionBlocksRecord: () => false,
         cellWrites: {
           surface: () => (_recordId, fieldKey) =>
-            submitted === null || fieldKey !== synopsisField
+            fieldKey !== synopsisField
               ? null
               : { kind: "pending", submitted: { value: submitted } },
         },
@@ -481,19 +481,9 @@ describe("Timeline editor draft registry", () => {
         row.key,
         "activitySynopsisText",
         value,
-        registry.draftValue(synopsis) === undefined,
       );
     const sent = () =>
       enqueue.mock.calls.map((call) => call[0].payloadIntent.changes);
-
-    // Nothing typed: nothing to write, whatever the cell showed when the
-    // editor opened and whatever became of it since.
-    expect(leave("on its way")).toEqual({ kind: "admitted" });
-    submitted = null;
-    expect(leave("on its way")).toEqual({ kind: "admitted" });
-    submitted = "on its way";
-    expect(sent()).toEqual([]);
-    expect(registry.draftValue(synopsis)).toBeUndefined();
 
     // The saved text typed back is an edit: the write on its way would
     // otherwise replace it.

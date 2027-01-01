@@ -77,8 +77,6 @@ export type TimelineScalarSaveOptions = {
    */
   readonly departsToNextCreationRow?: boolean;
   readonly surface: TimelineScalarEditorSurface;
-  /** The value is the text an editor opened with: there is nothing to write. */
-  readonly untouched?: boolean | undefined;
 };
 
 export type TimelineRowMutationEditorPort = {

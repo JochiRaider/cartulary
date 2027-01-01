@@ -92,9 +92,16 @@ describe("Retained grid authoring", () => {
   });
   it("keeps readable rejected work on closure and role loss without granting mutation authority", () => {
     const store = fixture();
+    const unedited = { ...identity, fieldKey: "another.field" };
     store.update(identity, row(), "Retained");
+    expect(store.hasEdit(identity)).toBe(true);
+    expect(store.hasEdit(unedited)).toBe(false);
     store.setAuthority({ ...authority, closed: true });
     expect(store.canAuthor()).toBe(false);
+    // No draft is taken now, so an edit cannot be ruled out.
+    store.update(unedited, row(), "Typed");
+    expect(store.read(unedited)).toBeNull();
+    expect(store.hasEdit(unedited)).toBe(true);
     expect(store.read(identity)?.value).toBe("Retained");
     store.setAuthority({ ...authority, role: "viewer" });
     store.update(identity, row(), "Forbidden");

@@ -60,7 +60,6 @@ function resolveScalarSaveSnapshot({
   rowKey,
   rows,
   surface,
-  untouched,
 }: {
   readonly latestCommittedTimelineRow: (recordId: string) => WorkbookRow | null;
   readonly currentValue: string | undefined;
@@ -69,7 +68,6 @@ function resolveScalarSaveSnapshot({
   readonly rowKey: string;
   readonly rows: readonly WorkbookRow[];
   readonly surface: TimelineScalarEditorSurface;
-  readonly untouched: boolean;
 }) {
   const row =
     rows.find(
@@ -81,7 +79,6 @@ function resolveScalarSaveSnapshot({
   const retained = editorDraftRegistry.draftValueForFocusKey(focusKey);
   // Also capture callers that submit a DOM value without an input notification.
   if (
-    !untouched &&
     currentValue !== undefined &&
     currentValue !== retained &&
     (retained !== undefined || currentValue !== row.committedValues[focusField])
@@ -415,7 +412,6 @@ export function useTimelineMutationCommands({
       options: TimelineScalarSaveOptions,
       currentValue?: string,
     ): GridEditCommitResult => {
-      const untouched = options.untouched === true;
       const resolved = resolveScalarSaveSnapshot({
         currentValue,
         editorDraftRegistry,
@@ -424,7 +420,6 @@ export function useTimelineMutationCommands({
         rowKey,
         rows: rowsRef.current,
         surface: options.surface,
-        untouched,
       });
       if (resolved === null)
         return {
@@ -446,16 +441,7 @@ export function useTimelineMutationCommands({
           kind: "validation_error",
           message: focusRejection.message,
         };
-      const authored = withoutRejectedValues(resolved.row, rejected);
-      const snapshot = untouched
-        ? {
-            ...authored,
-            values: {
-              ...authored.values,
-              [focusField]: authored.committedValues[focusField],
-            },
-          }
-        : authored;
+      const snapshot = withoutRejectedValues(resolved.row, rejected);
       const effectiveRowKey = snapshot.key;
       // A creation row's write is usually admitted while it is typed, so the
       // row's latest authoring, not the call that admitted the write, says
@@ -499,9 +485,7 @@ export function useTimelineMutationCommands({
             `${snapshot.recordId}:${binding.fieldKey}`
           ] !== undefined,
         row: snapshot,
-        waiting: untouched
-          ? {}
-          : waitingTimelineScalar(snapshot, focusField, options.surface),
+        waiting: waitingTimelineScalar(snapshot, focusField, options.surface),
       });
       if (admission.kind !== "admit") {
         if (
@@ -512,7 +496,7 @@ export function useTimelineMutationCommands({
           editorDraftRegistry.deleteDraftForFocusKey(focusKey);
         }
         // Restoring the saved value discards the rejected or refused one.
-        if (admission.kind === "accepted_no_change" && !untouched)
+        if (admission.kind === "accepted_no_change")
           discardUnsavedWrite(effectiveRowKey, binding.fieldKey);
         return admission.kind === "rejected"
           ? admission.outcome

@@ -21,7 +21,7 @@ import {
   requireViewContract,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { applyStorageState } from "./support/auth/browserSession";
 import { revokeAllSessions } from "./support/auth/sessions";
@@ -515,6 +515,117 @@ test("A cell in conflict shows the saved value and its editor the draft on Timel
     await expectCellWriteSettled(cell(page, surface, id));
     await expect(display(page, surface, id)).toHaveText("From a peer");
     await held.dispose();
+  }
+});
+
+test("An editor with nothing changed writes nothing on Timeline, Hosts, Identities and Decisions", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  for (const surface of [
+    ...surfaces.map((entry) => ({
+      view: entry.view,
+      field: entry.field,
+      cells: (index: number): Record<string, string> =>
+        entry.identity === null
+          ? {}
+          : { [entry.identity]: `unchanged-${index}.example` },
+    })),
+    {
+      view: decisionsViewSchemaId,
+      field: "decision.summary",
+      cells: (): Record<string, string> => ({
+        "decision.decision_type": "containment",
+        "decision.rationale": "Evidence of an unchanged cell",
+        "decision.status": "proposed",
+      }),
+    },
+  ]) {
+    const incident = await createIncident(
+      page,
+      uniqueIncidentKey("UNCHANGED"),
+      "Unchanged editor evidence",
+    );
+    const rows = [];
+    for (const index of [0, 1, 2])
+      rows.push(
+        await createViewRow(page, incident, surface.view, {
+          client_txn_id: uniqueTxn("unchanged-row"),
+          [surface.field]: `${index} as saved`,
+          ...surface.cells(index),
+        }),
+      );
+    const first = required(rows[0]),
+      second = required(rows[1]),
+      last = required(rows[2]);
+    await openSurface(page, surface, incident);
+    const sent: unknown[] = [];
+    const count = (request: Request) => {
+      if (
+        request.method() === "PATCH" &&
+        request.url().includes("/api/v1/records/")
+      )
+        sent.push(request.postDataJSON().changes);
+    };
+    page.on("request", count);
+    const expectUntouched = async (value: string) => {
+      await expect(editor(page, surface, first.record_id)).toHaveCount(0);
+      await expect(display(page, surface, first.record_id)).toHaveText(value);
+      await expectCellWriteSettled(cell(page, surface, first.record_id));
+      await expect(page.getByTestId(saveStateTestId())).toHaveText("Saved");
+    };
+
+    // Opened and left: by Enter, by a press on another cell, and after the
+    // caret moved.
+    await (await open(page, surface, first.record_id)).press("Enter");
+    await expect(cell(page, surface, second.record_id)).toBeFocused();
+    await expectUntouched("0 as saved");
+    await open(page, surface, first.record_id);
+    await display(page, surface, last.record_id).click();
+    await expect(editor(page, surface, last.record_id)).toBeFocused();
+    await expectUntouched("0 as saved");
+    await editor(page, surface, last.record_id).press("Escape");
+    const moved = await open(page, surface, first.record_id);
+    await moved.press("Home");
+    await moved.press("Enter");
+    await expectUntouched("0 as saved");
+
+    // Typed and taken back: the text is the saved text again.
+    const restored = await open(page, surface, first.record_id);
+    await restored.press("End");
+    await page.keyboard.type("x");
+    await expect(restored).toHaveValue("0 as savedx");
+    await restored.press("Backspace");
+    await restored.press("Enter");
+    await expectUntouched("0 as saved");
+
+    // A peer's value arrives under the open editor. Leaving the editor writes
+    // nothing over it.
+    const row = page.getByTestId(gridRowTestId(surface.view, first.record_id));
+    await open(page, surface, first.record_id);
+    const peer = await patchRecord(page, first.record_id, {
+      view_schema_id: surface.view,
+      base_row_version: first.row_version,
+      client_txn_id: uniqueTxn("unchanged-peer"),
+      changes: [{ field_key: surface.field, value: "0 from a peer" }],
+    });
+    await expect(row).toHaveAttribute(
+      gridRowVersionAttribute,
+      String(peer.row_version),
+    );
+    await editor(page, surface, first.record_id).press("Enter");
+    await expectUntouched("0 from a peer");
+
+    // Writes leave in order, so one that had been admitted above would go
+    // before this edit.
+    const edited = await open(page, surface, first.record_id);
+    await edited.fill("0 changed");
+    await edited.press("Enter");
+    await expect
+      .poll(() => savedValue(page, surface, incident, first.record_id))
+      .toBe("0 changed");
+    expect(sent).toEqual([[{ field_key: surface.field, value: "0 changed" }]]);
+    page.off("request", count);
   }
 });
 

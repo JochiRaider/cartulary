@@ -1065,6 +1065,7 @@
         "titles": [
           "cycles a retained rectangle through production editing refusal departure and Escape",
           "grid-adapter captures clear from Delete and the action handle while retaining the range and native keys",
+          "grid-adapter closes an editor without an edit and leaves its owner alone through both semantic bindings",
           "grid-adapter compiles semantic row and cell state into private classes, markers, and ARIA",
           "grid-adapter detaches an unsubmitted editor for explicit browsing without committing or reopening it on return",
           "grid-adapter does not repeat seed retention on rerender and closes at once on an admitted commit",

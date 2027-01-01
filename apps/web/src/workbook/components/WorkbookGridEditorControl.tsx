@@ -72,6 +72,7 @@ export function workbookGridEditorAdapter<Row>({
         value === null ? null : String(value ?? ""),
       ),
     discardDraft: (row) => discardEdit(identity(row)),
+    hasEdit: (row) => drafts.hasEdit(identity(row)),
     commit: (intent) => {
       drafts.update(
         identity(intent.row),

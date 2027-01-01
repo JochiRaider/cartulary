@@ -2067,7 +2067,7 @@ test("Existing reference cell picker keeps keyboard browsing local and commits e
       ),
     );
   const field = "evidence.source_party_id";
-  const input = await activate(page, f.view, f.row.record_id, field);
+  const unedited = await activate(page, f.view, f.row.record_id, field);
   const writes: Record<string, unknown>[] = [];
   page.on("request", (request) => {
     if (
@@ -2076,10 +2076,17 @@ test("Existing reference cell picker keeps keyboard browsing local and commits e
     )
       writes.push(request.postDataJSON());
   });
-  await input.fill("");
+  // Nothing entered in the empty cell: there is nothing to refuse.
+  await unedited.press("Enter");
+  await expect(unedited).toHaveCount(0);
+  // Text that names no Party is refused here, and its editor stays.
+  const input = await activate(page, f.view, f.row.record_id, field);
+  await input.fill("no identifier");
   await input.press("Enter");
   await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute("aria-invalid", "true");
   expect(writes).toHaveLength(0);
+  await input.fill("");
   const trigger = input
     .locator("..")
     .getByRole("button", { name: "Choose source party", exact: true });

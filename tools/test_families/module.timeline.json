@@ -5042,7 +5042,7 @@
           "Timeline editor draft registry retains collection text across refresh and clears only the submitted version",
           "Timeline editor draft registry retains refused local values across surface detachment without retaining input references",
           "Timeline editor draft registry retires only captured revisions in the originating editor context",
-          "Timeline editor draft registry writes nothing for an untouched editor and sends the saved text typed back over a write on its way"
+          "Timeline editor draft registry sends the saved text typed back over a write on its way"
         ],
         "project_id": "browser-unit"
       },

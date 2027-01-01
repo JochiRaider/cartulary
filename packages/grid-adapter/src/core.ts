@@ -392,8 +392,8 @@ export type GridEditCommitRefusal =
 
 /**
  * A commit request's answer, given at once. `admitted` means the owner took
- * the write: the editor closes and departure proceeds without waiting for a
- * server. A refusal keeps the editor, its draft and its focus. What happens to
+ * the write, or that there was nothing to write: the editor closes and
+ * departure proceeds without waiting for a server. A refusal keeps the editor, its draft and its focus. What happens to
  * an admitted write afterwards belongs to its cell, through `getCellState`.
  */
 export type GridEditCommitResult =
@@ -449,6 +449,12 @@ export type GridEditorAdapter<Row> = {
       ) => void)
     | undefined;
   readonly discardDraft?: ((row: Row) => void) | undefined;
+  /**
+   * Whether the source owner holds an edit of the row's cell. An editor
+   * without one closes with nothing to commit. Without this answer every
+   * commit request goes to the owner.
+   */
+  readonly hasEdit?: ((row: Row) => boolean) | undefined;
   /** Draft value used by Backspace/Delete entry when this field permits clear. */
   readonly clearDraftValue?: unknown;
   readonly commit: (intent: GridEditCommitIntent<Row>) => GridEditCommitResult;

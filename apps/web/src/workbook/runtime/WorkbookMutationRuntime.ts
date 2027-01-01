@@ -117,6 +117,7 @@ import { WorkbookWriteCoordinator } from "./WorkbookWriteCoordinator";
 import {
   createWorkbookCellWriteProjection,
   type WorkbookCellWriteSource,
+  type WorkbookOperationCellWrites,
 } from "./workbookCellWriteProjection";
 import {
   buildWorkbookConflictResolutionPayload,
@@ -359,6 +360,11 @@ export class WorkbookMutationRuntime {
     this.surfaces.invalidate(viewSchemaId);
   }
 
+  /** The owners whose admitted work writes cells outside the queue. */
+  private cellWriteOperations(): readonly WorkbookOperationCellWrites[] {
+    return [this.batches, this.explicitPatches];
+  }
+
   hasPendingGridWrite(recordId: string): boolean {
     return (
       !this.retired &&
@@ -483,7 +489,7 @@ export class WorkbookMutationRuntime {
     this.cellWrites = createWorkbookCellWriteProjection({
       facts: () => this.pendingRuntime.model.cellWriteFacts(),
       conflicts: () => this.conflicts.entries(),
-      operations: () => [this.batches, this.explicitPatches],
+      operations: () => this.cellWriteOperations(),
       subscribe: (listener) => {
         const queue = this.pendingRuntime.model.subscribe(listener);
         const conflicts = this.conflicts.subscribe(listener);
@@ -640,6 +646,7 @@ export class WorkbookMutationRuntime {
       emit: () => this.emit(),
       executeMutation: (input) => this.dispatchPendingMutation(input),
       ledger: this.ledger,
+      operations: () => this.cellWriteOperations(),
       pendingRuntime: this.pendingRuntime,
       requestDrain: () => this.requestDrain(),
       retryScheduler: this.retryScheduler,

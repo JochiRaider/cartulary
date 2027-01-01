@@ -86,6 +86,7 @@ import {
 
 export { enterEditorLineBreak, gridEditorDepartureChord };
 
+import { commitEditorDraft } from "./editorSessionPolicy";
 import { GridOperationalStatePlane } from "./GridOperationalStatePlane";
 import { decideSemanticActiveCellTransition } from "./semanticActiveCellPolicy";
 import {
@@ -2140,7 +2141,7 @@ function TestGridEditor<Row>({
   const commit = useCallback(
     (draftValueOverride?: unknown): GridEditCommitResult => {
       if (closed.current) return { kind: "admitted" };
-      const next = adapter.commit({
+      const next = commitEditorDraft(adapter, {
         draftValue:
           draftValueOverride === undefined ? draftValue : draftValueOverride,
         row,

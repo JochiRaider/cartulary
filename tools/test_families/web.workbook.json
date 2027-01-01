@@ -1009,7 +1009,9 @@
           "Committed grid autosave replays the captured attempt after collaboration advances the record",
           "Committed grid autosave requests current authorization after denial without retiring readable raw work",
           "Committed grid autosave retains contiguous collaboration rows and refuses sparse gaps without altering captured replay",
-          "Committed grid autosave settles coalesced contributors without claiming superseded text was saved"
+          "Committed grid autosave settles an unsent edit whose text is saved already without a request",
+          "Committed grid autosave settles coalesced contributors without claiming superseded text was saved",
+          "Committed grid autosave takes an edit back to the saved value as no change unless a write waits for the cell"
         ],
         "project_id": "node-unit"
       },

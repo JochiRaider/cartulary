@@ -378,7 +378,10 @@ commit and land" WS-37 is one commit on `459715b93`, to which `main` is
 fast-forwarded; it is not pushed. On "Start WS-38" the five gaps of dead
 paths and one source, G-84 to G-88, are built (§11.18). On "Yes, commit and
 land" WS-38 is one commit on `6f5b33af6`, to which `main` is fast-forwarded;
-it is not pushed. Findings F-133 to F-136 are recorded there and not planned.
+it is not pushed. Findings F-133 to F-136 are recorded there. On "Fix F-133
+first" an editor in which nothing changed writes nothing on any surface
+(§11.19). On "Yes, commit and land" it is one commit on `62c8ad0f7`, to which
+`main` is fast-forwarded; it is not pushed. F-134 to F-136 are not planned.
 
 ## 1. How the walk was done
 
@@ -19483,7 +19486,8 @@ to the maintainer. These are added.
   and a gap that names a unit waits for its adoption.
 - **Implementation authorization.** On 2026-12-31 the maintainer started
   WS-34 and then WS-36 with its four repairs that change tests only, G-73,
-  G-74, G-76 and G-77, then G-75 and then G-78, and then WS-37 and WS-38. This section authorizes no
+  G-74, G-76 and G-77, then G-75 and then G-78, and then WS-37 and WS-38, and
+  on 2027-01-01 the repair of F-133. This section authorizes no
   other change to code, specifications, tests or goldens, and no commit.
 
 ### 11.10 Execution record
@@ -19508,6 +19512,8 @@ to the maintainer. These are added.
 | 2026-12-31 | "Yes, commit and land". | WS-37 is one commit, moved from `0e750373c` onto `459715b93`. Of the files it changes, the seven commits between the two touch three lists only: the browser batches, the source ownership and the render index. The first two joined without a conflict, `make generate` wrote the third, and the rest of the patch is the same. There the lints, the dead-code gate and the source checks pass, and so do the 795 rows of `make test-slice AFFECTED=check`, the six new browser rows, the row of the view bar and the three rows whose tests changed with `Esc`. The browser suites and the visual suite were not repeated there; no golden differs between the two bases. `main` is fast-forwarded to the commit. Nothing is pushed. |
 | 2027-01-01 | "Start WS-38". | §11.18. G-84 to G-88 are built. The unreached key model, the flag that was always false, the second handler for Enter and the second store for a value being saved are gone, each proved dead or doubled first; a cell in conflict on Hosts, Identities and the generic surfaces shows the saved value, and a Timeline editor opens on what its cell shows. The functional suite refused two versions of one rule of G-88, and the third passes. On the finished code the four browser suites pass, 643 rows, with the 604 affected rows of `make check`, the 26 further rows of `make ci` that the change reaches and the visual suite, with no golden changed. F-133 to F-136 are recorded and not planned. Nothing is committed. |
 | 2027-01-01 | "Yes, commit and land". | WS-38 is one commit, moved from `8e0f7ffad` onto `6f5b33af6`. Of the files it changes, the eight commits between the two touch three lists only: the workbook's rows, the browser batches and the render index. The first two joined without a conflict, `make generate` wrote the third, and the rest of the patch is the same. There the lints, the dead-code gate and the source checks pass, and so do the 604 rows of `make test-slice AFFECTED=check`, the two new browser rows and the two clipboard rows that had refused earlier versions of G-88. The browser suites and the visual suite were not repeated there; no golden differs between the two bases. `main` is fast-forwarded to the commit. Nothing is pushed. |
+| 2027-01-01 | "Fix F-133 first". | §11.19. An editor in which nothing changed writes nothing on any surface. The editor frame asks the owner of the draft whether there is an edit, and the shared driver takes an edit back to the saved value as no change unless a write waits for the cell; Timeline's own option for this is gone. The checks failed first, and each of the eighteen parts was switched off once and caught. The 560 affected rows of `make check`, the four browser suites, the 19 further rows of `make ci` that the change reaches and the visual suite pass, with no golden changed. One functional test had asked for the fault and is corrected. The words of F-134 on the other surfaces are corrected. Nothing is committed. |
+| 2027-01-01 | "Yes, commit and land". | The repair of F-133 is one commit, moved from `fe0b826d8` onto `a1777eb32`. Of the files it changes, the four commits between the two touch two lists only: the browser batches and the render index. The first joined without a conflict, `make generate` wrote the second, and the rest of the patch is the same. There the lints, the dead-code gate and the source checks pass, and so do the 599 rows of `make test-slice AFFECTED=check`, the seven browser rows on leaving a cell, with the new row and `reference_grid_commit` among them, and seven browser rows on Timeline's clipboard. The browser suites and the visual suite were not repeated there; the one golden that differs between the two bases is of Network Analysis. The commit then moved onto `62c8ad0f7`, which changes another thread's tracker only, and no row was repeated for it. `main` is fast-forwarded to the commit. Nothing is pushed. |
 
 ### 11.11 Specification units (WS-35)
 
@@ -20238,7 +20244,7 @@ other value is an edit.
 is changed by it.
 
 - **F-133. An editor left unchanged on Hosts writes, and its cell turns
-  invalid.** Open a cell, type nothing, press `Enter`: the client sends the
+  invalid.** Fixed in §11.19. Open a cell, type nothing, press `Enter`: the client sends the
   saved value, the server answers `400` with `no_effective_change`, the cell
   is marked invalid and the save state reads `Conflict`. Seen on Hosts with
   `main`'s product code too (`ws38-obs-3`, `ws38-obs-4`). By its cause it holds
@@ -20250,8 +20256,10 @@ is changed by it.
   the same field is sent at once with the same row version. The server takes
   the first and answers `409` to the second, and the analyst is asked to
   resolve a conflict with themselves. Seen on Timeline with `main`'s product
-  code too (`ws38-obs-2`, `ws38-obs-5`); by reading, the other surfaces' driver
-  does the same. Core 03 REQ-03-035 asks for the wait: "A same-record pending
+  code too (`ws38-obs-2`, `ws38-obs-5`). **Corrected in §11.19:** this said that
+  by reading the other surfaces' driver does the same. Read again, it does not:
+  there the runtime refuses the grid edit in words until the inspector's write
+  is answered, and the edit stays open. Core 03 REQ-03-035 asks for the wait: "A same-record pending
   write MUST NOT be considered safe for dependent dispatch until that committed
   version has been accepted". The inspector's writes already wait for the
   queue; the queue does not wait for them.
@@ -20293,3 +20301,72 @@ change, because their inputs cannot be stated, were not run: they test the
 tools, the stacks and the release lists, not the workbook. `make check` and `make ci` were not run as a whole.
 The runs above are on `8e0f7ffad`; what was run on the base it landed on is in
 §11.10.
+
+### 11.19 F-133: an editor in which nothing changed writes nothing, 2027-01-01
+
+On the maintainer's "Fix F-133 first". Built and run in the worktree
+`ws29-part-a` on `fe0b826d8`. No specification, schema or migration changes:
+Core 03 REQ-03-300 lets an editor close when "the commit needs no write".
+
+**The cause.** A grid's editor asked its owner to commit whatever text it
+held, edited or not. Timeline alone answered that question, in its own
+commands, with an option that only its editor set. The other surfaces sent the
+saved value, and the server refuses a change that changes nothing.
+
+**Two rules, each in one place.**
+
+1. **Nothing edited, nothing asked.** The owner of a cell's draft says whether
+   it holds an edit (`GridEditorAdapter.hasEdit`), and `commitEditorDraft` asks
+   it for both the product's editor frame and the test adapter. Without an edit
+   the editor closes. So a colleague's value that arrives under an open,
+   unedited editor is no longer overwritten on `Enter`. Timeline's own option
+   is gone. A caret that the analyst placed is no edit either, also when the
+   editor is mounted again because rows above it left; before, that kept a
+   draft of text nobody typed.
+2. **Back to the saved value is no change.** The shared driver
+   (`WorkbookManagedPatchDriver`) compares an edit with the latest saved row. It
+   sends nothing and ends the draft, and with it a value that the server
+   rejected. The return to the saved value is still sent while a write waits
+   for the cell, in the queue or from a paste, or while the cell is in
+   conflict: there it is an answer of its own. An unsent write whose values an
+   earlier write has saved settles without a request, as on Timeline since
+   G-88.
+
+**One test asked for the fault.** `reference_grid_commit` opened an empty
+Source Party, "filled" it with nothing, pressed `Enter` and expected the editor
+to stay with "Enter a valid value". Nothing had been entered, so there was
+nothing to refuse, and the editor now closes. What the step was for, that a
+value which is not valid here is not sent and keeps its editor, it had never
+tried: it now types such a value, and an unedited editor is a step of its own.
+
+**Limits.**
+
+- Text typed into an empty reference, time, number or choice cell and then
+  removed is still refused with "Enter a valid value": for these fields empty
+  text is no value, and clearing is an action of its own. `Escape` leaves.
+- Equal means the same stored value. A time that is spelled in another way
+  but names the same instant is still sent, and the server may refuse it.
+- A `no_effective_change` that the server does answer still shows as a
+  rejected value. That needs the saved row to have changed between the
+  driver's comparison and the server's.
+- Where a newer version of a record is known but not its values, an edit back
+  to the last known value is sent and then asks for review, as before.
+
+**Checks.** Each new check failed before the change, and each clause of the two
+rules was switched off once.
+
+| Run | Result |
+| --- | --- |
+| `f133-before-3`: the new browser row on the old code | Hosts marks the cell invalid after `Enter` with nothing typed |
+| `f133-after-3`: the same row, on Timeline, Hosts, Identities and Decisions | Passes: opened and left by `Enter` and by a press, a caret moved, text typed and taken back, a colleague's value under the open editor, and then one real edit, which is the only write sent |
+| Parts switched off one by one: sixteen in unit tests, two in the browser row | Each is caught |
+| `f133-affected`, `make test-slice AFFECTED=check` | 560 of 560 rows pass |
+| `f133-f1-functional`, `-stateful`, `-accessibility`, `-support` | 489 of 490, 78 of 78, 61 of 61 and 16 of 16 rows pass; `reference_grid_commit` fails |
+| `f133-ref-1`: that row with its test corrected, and the new row | Both pass |
+| `f133-left-*`: the rows that only `make ci` holds and the change reaches, by owner | 19 of 19 pass |
+| `f133-v1-visual`, without an update | 60 of 60 rows pass; no golden changed |
+| `make generate`; `make lint` with `CHECK=types`, `frontend` and `frontend-boundary`; `make source-check` with `CHECK=catalog`, `generated` and `schema`; `make frontend-fallow-static`; `make lint-markdown` | Pass on the finished code |
+
+`make check` and `make ci` were not run as a whole. The browser row covers
+four of the surfaces; the other generic ones share Decisions' code. The runs
+above are on `fe0b826d8`; what was run on the base it landed on is in §11.10.

@@ -12,13 +12,12 @@ export function createTimelineScalarGridCommitAdapter(
     rowKey: string,
     focusField: keyof RowValues,
     currentValue: string,
-    untouched = false,
   ): GridEditCommitResult => {
     const surface: TimelineScalarEditorSurface = "grid";
     return queueScalarSave(
       rowKey,
       focusField,
-      { continueOnFreshDraft: false, surface, untouched },
+      { continueOnFreshDraft: false, surface },
       currentValue,
     );
   };

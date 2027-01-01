@@ -80,9 +80,10 @@ does not wait for the server. A collection departure moves on admission in the
 same way; ordinary source saves retain their existing continuity path.
 Cancellation never interrupts an admitted write.
 
-The editor of a committed cell keeps every edit as a draft. Without one it
-commits as `untouched`, and nothing is written, whatever text it opened with.
-Any other value is an edit, such as a paste over a selected cell. An edit equal to
+The editor of a committed cell keeps every edit as a draft, and its `hasEdit`
+says whether there is one. Without one the grid closes the editor and no commit
+arrives here. Every value that does arrive is an edit, such as a paste over a
+selected cell. An edit equal to
 the saved value is no change, unless a write on its way stores another value in
 the cell: then it is sent, or that write would replace it. The text of a write
 on its way typed again is authoring of its own (Core 03 REQ-03-111); the driver

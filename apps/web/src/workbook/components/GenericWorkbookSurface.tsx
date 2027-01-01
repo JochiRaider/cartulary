@@ -310,7 +310,9 @@ export function ContractWorkbookSurface({
         surfaceLabel: contract.title,
         viewSchemaId: contract.viewSchemaId,
       });
-      return admission.kind === "admitted" ? { kind: "admitted" } : admission;
+      return admission.kind === "admitted" || admission.kind === "unchanged"
+        ? { kind: "admitted" }
+        : admission;
     },
     [contract, mutationRuntime, rows, sheetRef],
   );

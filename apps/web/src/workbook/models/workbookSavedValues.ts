@@ -10,6 +10,18 @@ function canonical(value: unknown): unknown {
     );
   return value ?? null;
 }
+/** Whether the row's saved cell holds this value; false for an unknown cell. */
+export function workbookSavedValueIs(
+  row: WorkbookQueryRow,
+  field: string,
+  value: unknown,
+): boolean {
+  const cell = row.cells[field];
+  return (
+    cell !== undefined &&
+    JSON.stringify(canonical(cell.value)) === JSON.stringify(canonical(value))
+  );
+}
 export function workbookSavedFieldEqual(
   a: WorkbookQueryRow,
   b: WorkbookQueryRow,

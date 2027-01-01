@@ -208,19 +208,19 @@ export function useTimelineColumnAssembly({
                   ...(timelineContract.fieldMap[binding.fieldKey]?.clearable
                     ? { clearDraftValue: "" }
                     : {}),
-                  // The editor keeps every edit as a draft. Without one its
-                  // text is the text it opened with: nothing to write.
                   commit: (intent) =>
                     commitScalarGridEdit(
                       intent.row.key,
                       binding.key,
                       String(intent.draftValue ?? ""),
-                      editorDraftRegistry.draftValue({
-                        field: binding.key,
-                        rowKey: intent.row.key,
-                        surface: "grid",
-                      }) === undefined,
                     ),
+                  // The editor keeps every edit as a draft.
+                  hasEdit: (row) =>
+                    editorDraftRegistry.draftValue({
+                      field: binding.key,
+                      rowKey: row.key,
+                      surface: "grid",
+                    }) !== undefined,
                   initialDraftValue: (row) =>
                     editorDraftRegistry.draftValue({
                       field: binding.key,

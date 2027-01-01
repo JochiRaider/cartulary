@@ -625,7 +625,9 @@ export function EntityWorkbookSurface({
         surfaceLabel: contract.title,
         viewSchemaId: contract.viewSchemaId,
       });
-      return outcome.kind === "admitted" ? { kind: "admitted" } : outcome;
+      return outcome.kind === "admitted" || outcome.kind === "unchanged"
+        ? { kind: "admitted" }
+        : outcome;
     },
     [contract, mutationRuntime, rows, sheetRef],
   );

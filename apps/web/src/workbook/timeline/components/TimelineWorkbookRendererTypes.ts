@@ -47,8 +47,6 @@ export type TimelineScalarGridCommit = (
   rowKey: string,
   field: keyof RowValues,
   value: string,
-  /** Only an editor left as it opened says so; any other value is an edit. */
-  untouched?: boolean,
 ) => GridEditCommitResult;
 
 export type RegisterTimelineInput = (

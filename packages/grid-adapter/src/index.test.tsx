@@ -1400,6 +1400,116 @@ describe("grid-adapter", () => {
     }
   });
 
+  it("closes an editor without an edit and leaves its owner alone through both semantic bindings", async () => {
+    for (const { Grid, name } of semanticContractBindings) {
+      const handle = createRef<GridHandle>();
+      const commit = vi.fn(() => ({ kind: "admitted" as const }));
+      const onActiveCellChange = vi.fn();
+      const edits = new Map<string, unknown>();
+      const retainDraft = vi.fn((row: HarnessRow, value: unknown) => {
+        edits.set(row.label, value);
+      });
+      const row = (recordId: string, label: string) => ({
+        data: { label, state: "open" },
+        kind: "data" as const,
+        mutationIdentity: {
+          kind: "core_row_version" as const,
+          baseRowVersion: 1,
+        },
+        rowIdentity: { kind: "core_record" as const, recordId },
+      });
+      const grid = (rows: readonly GridDataRow<HarnessRow>[]) => (
+        <Grid
+          ref={handle}
+          columns={[
+            {
+              contractWritable: true,
+              editor: {
+                commit,
+                hasEdit: (row: HarnessRow) => edits.has(row.label),
+                initialDraftValue: (row: HarnessRow) =>
+                  edits.get(row.label) ?? row.label,
+                renderEditor: (context) => (
+                  <input
+                    aria-label={`Unchanged editor ${name}`}
+                    ref={context.focusTargetRef}
+                    value={String(context.draftValue)}
+                    onChange={(event) =>
+                      context.setDraftValue(event.currentTarget.value)
+                    }
+                  />
+                ),
+                retainDraft,
+              },
+              fieldKey: "label",
+              label: "Label",
+              renderCell: ({ row }) => row.label,
+            },
+          ]}
+          dataRows={rows}
+          onActiveCellChange={onActiveCellChange}
+          surface={testSurface}
+        />
+      );
+      const top = row("unchanged-0", "Top"),
+        from = row("unchanged-1", "Alpha"),
+        below = row("unchanged-2", "Beta");
+      const view = render(grid([top, from, below]));
+      const editor = () =>
+        screen.findByRole<HTMLInputElement>("textbox", {
+          name: `Unchanged editor ${name}`,
+        });
+      const leave = async () => {
+        fireEvent.keyDown(await editor(), { key: "Enter" });
+        await waitFor(() =>
+          expect(
+            screen.queryByRole("textbox", { name: `Unchanged editor ${name}` }),
+          ).toBeNull(),
+        );
+        await waitFor(() =>
+          expect(onActiveCellChange).toHaveBeenLastCalledWith(
+            gridAnchor("unchanged-2", "label"),
+          ),
+        );
+      };
+      const anchor = gridAnchor("unchanged-1", "label");
+
+      // Enter leads to the next row, and there was nothing to write.
+      expect(handle.current?.activateEdit(anchor)).toBe(true);
+      await leave();
+      expect(commit).not.toHaveBeenCalled();
+
+      // A caret the analyst placed is no edit, also where the editor is
+      // mounted again because a row above it left.
+      expect(handle.current?.activateEdit(anchor)).toBe(true);
+      const placed = await editor();
+      placed.setSelectionRange(2, 2);
+      fireEvent.select(placed);
+      view.rerender(grid([from, below]));
+      await leave();
+      expect(retainDraft).not.toHaveBeenCalled();
+      expect(commit).not.toHaveBeenCalled();
+
+      // The owner decides what its edit is worth, equal text included.
+      expect(handle.current?.activateEdit(anchor)).toBe(true);
+      fireEvent.change(await editor(), { target: { value: "Alpha x" } });
+      fireEvent.change(await editor(), { target: { value: "Alpha" } });
+      await leave();
+      expect(commit).toHaveBeenCalledTimes(1);
+      expect(commit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ draftValue: "Alpha" }),
+      );
+
+      // So is an edit the owner kept from an earlier editor.
+      expect(handle.current?.activateEdit(anchor)).toBe(true);
+      await leave();
+      expect(commit).toHaveBeenCalledTimes(2);
+
+      view.unmount();
+      cleanup();
+    }
+  });
+
   it("renders, selects, and focuses extension resources without Core identities", async () => {
     const handle = createRef<GridHandle>();
     const onSelectRow = vi.fn();
