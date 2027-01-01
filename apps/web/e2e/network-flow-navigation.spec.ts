@@ -438,6 +438,36 @@ test("Network Analysis keeps the active table's tab whole in the strip of tables
           tab.right <= room.right + 0.5,
       };
     });
+  // How far the focused tab's ring reaches, and the sides on which the strip
+  // or a part about it cuts the ring.
+  const focusRing = () =>
+    page.evaluate(() => {
+      const focused = document.activeElement as HTMLElement;
+      const { outlineOffset, outlineStyle, outlineWidth } =
+        getComputedStyle(focused);
+      const reach =
+        Number.parseFloat(outlineOffset) + Number.parseFloat(outlineWidth);
+      const tab = focused.getBoundingClientRect();
+      const cut: string[] = [];
+      for (
+        let part = focused.parentElement;
+        part !== null;
+        part = part.parentElement
+      ) {
+        const { overflowX, overflowY } = getComputedStyle(part);
+        if (overflowX === "visible" && overflowY === "visible") continue;
+        const room = part.getBoundingClientRect();
+        for (const [side, over] of [
+          ["left", room.left - (tab.left - reach)],
+          ["right", tab.right + reach - room.right],
+          ["top", room.top - (tab.top - reach)],
+          ["bottom", tab.bottom + reach - room.bottom],
+        ] as const)
+          if (over > 0.5) cut.push(`${side} by ${part.tagName} ${over}`);
+      }
+      return { cut, outlineStyle, reach };
+    });
+  const wholeRing = { cut: [], outlineStyle: "solid", reach: 4 };
   const inView = (letter: string) => ({
     active: [`table-${letter}`],
     overflows: true,
@@ -461,6 +491,10 @@ test("Network Analysis keeps the active table's tab whole in the strip of tables
 
   // An import makes its table the active one, and its tab is the last.
   await importTable("a");
+  await tab("a").focus();
+  await page.keyboard.press("Home");
+  await expect(tab("a")).toBeFocused();
+  expect(await focusRing()).toEqual(wholeRing);
   for (const [letter, width, height] of [
     ["b", 768, 640],
     ["c", 768, 720],
@@ -527,15 +561,21 @@ test("Network Analysis keeps the active table's tab whole in the strip of tables
   await page.mouse.click(cut.x + 12, cut.y + cut.height / 2);
   await expect.poll(read).toEqual(inView("c"));
   await tab("c").focus();
+  // The fifth tab is cut when its turn comes, once on its right and once on
+  // its left.
   for (const [key, letter] of [
+    ["ArrowRight", "d"],
+    ["ArrowRight", "e"],
     ["End", "g"],
     ["ArrowLeft", "f"],
+    ["ArrowLeft", "e"],
     ["Home", "a"],
     ["ArrowRight", "b"],
   ] as const) {
     await page.keyboard.press(key);
     await expect.poll(read).toEqual(inView(letter));
     await expect(tab(letter)).toBeFocused();
+    expect(await focusRing()).toEqual(wholeRing);
   }
 
   // A shorter name changes the size of the active tab, and a deletion makes

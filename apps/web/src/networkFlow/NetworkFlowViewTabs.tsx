@@ -25,13 +25,15 @@ function followTabListKey(
 
 /**
  * Scrolls a strip of tabs, and nothing else, by the least that shows a tab
- * whole. A tab wider than the strip shows its start.
+ * whole between the strip's paddings, which hold the tab's focus ring. A tab
+ * wider than that shows its start.
  */
 function showWhole(strip: HTMLElement, tab: Element): void {
   const room = strip.getBoundingClientRect();
   const { left, right } = tab.getBoundingClientRect();
-  const before = left - room.left;
-  const after = right - room.right;
+  const { paddingLeft, paddingRight } = getComputedStyle(strip);
+  const before = left - room.left - Number.parseFloat(paddingLeft);
+  const after = right - room.right + Number.parseFloat(paddingRight);
   if (before < 0) strip.scrollLeft += before;
   else if (after > 0) strip.scrollLeft += Math.min(Math.ceil(after), before);
 }

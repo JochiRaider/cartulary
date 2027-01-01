@@ -5,6 +5,8 @@ import { ViewTabs } from "./NetworkFlowViewTabs";
 /** jsdom lays nothing out: every tab takes 200 px, and the strip shows 300. */
 const tabWidth = 200;
 let stripWidth = 300;
+/** The room that the strip leaves about its tabs, on every side. */
+let stripPadding = 0;
 
 const observers = new Set<StripObserver>();
 class StripObserver {
@@ -44,6 +46,7 @@ function resize(element: Element) {
 
 beforeEach(() => {
   stripWidth = 300;
+  stripPadding = 0;
   vi.stubGlobal("ResizeObserver", StripObserver);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
@@ -51,7 +54,8 @@ beforeEach(() => {
       if (strip === null || this === strip)
         return new DOMRect(0, 0, stripWidth, 24);
       const index = Array.from(strip.children).indexOf(this);
-      return new DOMRect(index * tabWidth - strip.scrollLeft, 0, tabWidth, 24);
+      const left = stripPadding + index * tabWidth - strip.scrollLeft;
+      return new DOMRect(left, 0, tabWidth, 24);
     },
   );
 });
@@ -77,7 +81,7 @@ function strip(selected: string | null, names: readonly string[]) {
       label="Tables"
       panelId="panel"
       selected={selected}
-      style={{ overflowX: "auto" }}
+      style={{ overflowX: "auto", padding: `${stripPadding}px` }}
       tabs={tabsOf(names)}
       onSelect={() => {}}
     />
@@ -113,6 +117,16 @@ describe("Network Flow tab list", () => {
     view.rerender(strip("d", names));
     startObservers();
     expect(list.scrollLeft).toBe(600);
+
+    // A strip with a padding shows the tab between its paddings.
+    stripWidth = 300;
+    stripPadding = 4;
+    view.rerender(strip("b", names));
+    startObservers();
+    expect(list.scrollLeft).toBe(200);
+    view.rerender(strip("c", names));
+    startObservers();
+    expect(list.scrollLeft).toBe(308);
 
     expect(scrolledIntoView).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(document.body);

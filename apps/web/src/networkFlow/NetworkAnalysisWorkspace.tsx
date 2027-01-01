@@ -1501,13 +1501,16 @@ const diagnosticsSummaryStyle = {
 
 // The tab strip takes its tabs' inline size, so that the commands give way to
 // it. It scrolls only where a whole line cannot hold its tabs, and then keeps
-// the active table's tab in view.
+// the active table's tab in view. What scrolls also clips, so the padding holds
+// a tab's focus ring, and the margin takes that room back from the line.
 const tabsStyle = {
   display: "flex",
   flex: "0 1 auto",
   gap: "var(--ct-spacing-xs)",
+  margin: "calc(-1 * var(--ct-spacing-xs))",
   minWidth: 0,
   overflowX: "auto",
+  padding: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 
 const tabCountStyle = {

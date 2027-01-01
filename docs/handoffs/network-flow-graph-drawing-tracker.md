@@ -125,7 +125,9 @@ repairs G-21 and G-27, and found G-28. WS-19 and WS-20 are built and landed
 together (sections 8.25 and 8.26): they repair G-20 and G-25, and found
 G-29. WS-21 is built and landed (section 8.27): it repairs G-24. WS-22 is
 built and landed (section 8.28): it repairs G-23 and G-26. WS-23 is built
-and landed (section 8.29): it repairs G-22, and found G-30.
+and landed (section 8.29): it repairs G-22, and found G-30, which is
+repaired and landed too (section 8.30). WS-V3 closed the plan on 2027-01-01 (section
+8.31): all of it passed. No workstream of section 8 is left to do.
 
 Open:
 
@@ -136,8 +138,6 @@ Open:
   (section 8.18), which the maintainer may overturn.
 - WS-22's three choices (section 8.28), which the maintainer may overturn.
 - WS-23's two readings (section 8.29), which the maintainer may overturn.
-- G-30, found by WS-23 and in no plan: the strip of tables cuts the focus
-  ring of its tabs.
 - WS-21's choices (section 8.27), which the maintainer may overturn.
 - WS-20's two choices (section 8.26), which the maintainer may overturn.
 - G-29, found by WS-20 and in no plan: answers that the platform and other
@@ -1171,7 +1171,7 @@ section 8.26). Not built, and in no plan.**
 - Risk if left: small. A caller has the code either way.
 
 **G-30. The strip of tables cuts the focus ring of its tabs (found by WS-23,
-section 8.29). Not built, and in no plan.**
+section 8.29). CLOSED on 2027-01-01: built and landed (section 8.30).**
 
 - Finding: the strip scrolls, so it clips what lies outside its box, and a
   tab's focus ring lies 2 px outside the tab. Seen in the browser at 1280 by
@@ -2805,7 +2805,7 @@ free number:
 | WS-22 One popover part | G-23, G-26 | GD-11, WS-21 | DONE: built and landed 2027-01-01 (section 8.28) |
 | WS-23 The active tab in view | G-22 | GD-12, WS-21 | DONE 2027-01-01 (section 8.29) |
 | WS-24 The arrowhead's hit area and the loop's reach | G-21, G-27 | Q-21 for G-21; nothing for G-27 | DONE: built and landed 2026-12-31 (section 8.24) |
-| WS-V3 Closing validation and handoff | G-20 to G-27 | Every one of WS-17 to WS-24 that is built | PLANNED (section 8.22) |
+| WS-V3 Closing validation and handoff | G-20 to G-27 | Every one of WS-17 to WS-24 that is built | DONE 2027-01-01 (section 8.31) |
 
 WS-1 is one step and not several, for two reasons. A package with no
 importer and a module that only tests reach both fail the dead-code pass,
@@ -7010,8 +7010,8 @@ workstream. No module boundary moves: the words, the popover and the head
 stay in Network Flow's folders. No generated file is edited by hand, and
 no workstream's name reaches the product.
 
-**To take it up.** WS-17 to WS-24 are done. WS-V3 comes next and closes the
-plan.
+**To take it up.** Nothing is left: WS-17 to WS-24 and WS-V3 are done. What
+stays open is listed at the head.
 
 ### 8.23 WS-17 results
 
@@ -7688,6 +7688,189 @@ among them: its ten goldens match as they are.
 **Not run.** The full `make check`, the whole visual suite, the performance
 measurements, and most `ci`-only rows of other owners. WS-V3 covers them.
 
+### 8.30 G-30: room for the tabs' focus ring
+
+At the maintainer's "Fix G-30 first, then run WS-V3". **Status: BUILT and
+LANDED on 2027-01-01.** It was built in the worktree `nf-graph-ws1` on
+`84c9fea15`, and landed on `854e3e832` in one commit with WS-V3's record.
+
+**What an analyst sees.** A table's tab that has the keyboard's focus shows
+its whole ring: with one table, at the strip's two ends, and on a tab that
+the strip has just scrolled to. No row of the header moves or changes its
+height.
+
+**What is built.** The strip has 4 px of padding, which hold the ring, and a
+margin of -4 px, which takes that room back from the line. `ViewTabs` shows
+its chosen tab whole between the strip's paddings. The three other tab lists
+do not scroll, so nothing cuts their rings, and they are as they were.
+
+**Tests.** The browser row `table_strip` reads the ring of the focused tab
+with one table and after each of seven keys. It compares the ring with the
+box of the strip and of every part about it that clips. Two of the keys reach
+a tab that the strip cuts, one on each side. The row fails without the
+padding, on all four sides, and when the tab list ignores the padding at the
+strip's start or at its end. An ignored padding passed at first, because
+every key led to a tab that was whole already or last; the two keys were
+added for it. A unit test holds the amount of the scroll beside a padding,
+and catches the same two faults.
+
+**Checks.** On `84c9fea15` with the repair in it: `make lint` with
+`CHECK=types`, `frontend`, `frontend-boundary` and `scripts`,
+`make lint-markdown`, `make source-check` with `CHECK=generated`, `catalog`
+and `schema`, and `make frontend-fallow-static` pass. So do the affected set
+(141 rows), the module's other browser rows with `table_strip` (37), two rows
+of extensions, two of imports and one of the workbook, ten repeats of
+`table_strip`, and the 20 drawing rows, run last and alone. The ten goldens
+of Network Analysis match as they are. WS-V3 (section 8.31) then ran on
+`854e3e832` with the same repair in it.
+
+### 8.31 WS-V3 results
+
+At the maintainer's "Fix G-30 first, then run WS-V3". **Status: DONE on
+2027-01-01.** The validation itself changed no product file. It ran with G-30's
+repair in the tree, which then landed as it was validated.
+
+**What was validated.** The main line's `854e3e832` with the repair of
+section 8.30, in the worktree `nf-graph-ws1`. The digest of the uncommitted
+code was the same before and after each part. The work since WS-V2 is five
+landed commits, `2331ac506`, `e14b006b2`, `341a252b0`, `71748601d` and
+`6f6d63ad0`, and the repair: 122 paths that are not documents.
+
+**Sizing.** `make test-affected` over the 122 paths: 1,696 rows of `check`
+and 2,483 of `ci`. All 787 that only `ci` holds ran.
+
+| Run | Result |
+| --- | --- |
+| `make test-slice SUITE=beyond-check` (`wsv3-beyond`) | 823 of 823 rows pass, in 34 minutes. It holds 759 of the 787 |
+| `make test-slice AFFECTED=check` over the 122 paths, beside it (`wsv3-affected`) | 1,696 of 1,696 rows pass, in 25 minutes |
+| The other 28 rows, one slice per owner, `harness.browser` last (`wsv3-left-*`, seven owners) | 28 pass |
+| `make browser-e2e SUITE=visual` with the probe of section 8.10 (`wsv3-probe`) | 60 of 60 rows pass |
+| `make check` (`wsv3-check`) | Pass: 2,141 rows, in 125 s |
+| The six measurement rows of Network Flow and the server's graph query row, in turn (`wsv3-m-*`) | 7 pass |
+| `make go-gosec-audit`, and `make test-slice OPERATION=harness.release_inventory_artifacts` | Pass |
+
+Nothing failed. One thing was run twice, the server's measurement, because
+other runs were beside the first.
+
+**What holds each gap.** The "Passes when" of each entry in section 5, word for
+word, and the rows that hold it. Each of these rows ran in this validation and
+passed. The clauses about a mutation were shown in each workstream's own
+section and were not run again.
+
+- **G-20.** "for each two limits a selection passes at once, every order of
+  its rows gives the same reason and the same `actual`, in both ways of
+  aggregating; `actual` for digits is that of the whole sum; no check of a
+  result's limit is left in the row composer; and a mutation that judges edges
+  before vertices, or a partial sum, fails." Held by
+  `module.networkflow.unit.bounded_graph_aggregation_and_selectors`, with
+  `NF-FIX-008` and `NF-FIX-028`. That the composer judges no limit was read in
+  the code (section 8.25).
+- **G-21.** "a press 5 CSS px or more outside a thick line's arrowhead selects
+  nothing, on both sides and at three places along the head; a press 3 CSS px
+  outside it selects the line; no pixel of the drawing's goldens changes; and
+  the library's own head fails the first of these." Held by
+  `module.networkflow.browser_stateful.graph_drawing_loops`. It asks for an
+  answer 1 to 2 px outside the head and for none 5 to 6 px outside, not at 3
+  px, because of G-28 (section 8.24). The goldens: the strict comparison
+  below.
+- **G-22.** "after an import of a table whose tab does not fit, that tab lies
+  whole inside the strip and is marked, at every supported size; the same
+  after a choice by command and after the window narrows; an analyst's own
+  scroll of the strip stands until one of these; nothing but the strip
+  scrolls; and a browser row holds it." Held by
+  `module.networkflow.browser_stateful.table_strip` and
+  `web.networkflow.regression.view_tabs`.
+- **G-23.** "opening any of the four changes no box below its row, at every
+  supported size and in every view that has it; its content is reachable
+  whole; and a mutation that lays it out in the flow fails." Held by
+  `module.networkflow.browser_stateful.view_popovers`.
+- **G-24.** "a refused first graph names the limit and a way under it, shows
+  no code, claims no earlier query and offers no `Retry graph`; a refused
+  later graph says that the earlier one still applies; a unit test over the
+  whole registry finds words for each code with no code, reason token or limit
+  key in them; and a failed build of a saved graph is worded by the same
+  module." Held by `module.networkflow.browser_stateful.graph_refusal` and
+  `web.networkflow.regression.failure_words`.
+- **G-25.** "for every route code of the registry the answer's text is not
+  empty, is not the code and holds no underscore; the fixtures differ from
+  today's in the text alone, but for what G-20 changes and for the details of
+  three cases of `NF-FIX-010` (section 8.26); and `internal_error` is
+  unchanged." Held by
+  `module.networkflow.unit.network_flow_selector_covers_every_route_local_e_5288e318ae`,
+  over the whole registry;
+  `platform.httpruntime.unit.central_admission_runs_an_owner_s_declared_gate_210ffd2098`,
+  for the answers that the platform gives; the rows of the eleven fixtures
+  (section 8.26).
+- **G-26.** "with each of the four open, Escape closes it alone and focus is
+  on its control; a second Escape closes the query controls; and a mutation
+  that drops the handler fails." Held by
+  `module.networkflow.browser_stateful.view_popovers` and
+  `web.networkflow.regression.popover`. A second Escape closes the query
+  controls where their command opened them, as GD-11 has it.
+- **G-27.** "a directed loop is drawn and answers a press at the least and the
+  greatest line width, on the smallest and the largest vertex, in both rows of
+  Design's table of sizes; two loops at one vertex do not cover each other; a
+  loop at the edge of a fitted drawing lies inside the region; and the
+  library's own reach fails the first of these." Held by
+  `module.networkflow.browser_stateful.graph_drawing_loops` and
+  `web.networkflow.regression.graph_drawing_marks`.
+- **G-30**, which the plan did not have:
+  `module.networkflow.browser_stateful.table_strip` and
+  `web.networkflow.regression.view_tabs` (section 8.30).
+
+G-28 and G-29 stay open and are in no plan.
+
+**Strict comparison of the goldens.** The probe was removed after the run,
+with the file's digest what it was before. Of 279 captures, 221 are pixel for
+pixel their goldens, 50 differ nowhere by more than 12 of 255 levels, and
+eight differ by more.
+
+- Nine of the ten Network Analysis goldens are pixel for pixel the captures,
+  and `network-flow-analysis-saved-graph-result` differs by one level at
+  most. The red speck that section 8.21 found in it is gone: another
+  session's `da5d6a288` replaced it.
+- None of the eight is this plan's. Three, `decision-supersession-review-narrow`
+  and the two `workbook-view-bar-maximum-pressure` ones, hold the older shape
+  of the small arrow beside `Return`, which that same commit changed. They
+  pass, and were left to their owner. The other five differ by more than 12
+  levels in 1 to 100 pixels, and by 37 at most.
+
+**The measurements.** One run each, but two of the server's, beside the
+earlier figures.
+
+| Figure | WS-V2 (section 8.21) | Now |
+| --- | --- | --- |
+| A graph of 400,000 rows, asked of the server | 3.4 to 3.9 s | 3.5 to 3.9 s |
+| The same with example row references | 5.0 s | 5.3 s |
+| Press to the finished drawing at the caps | 6.4 s | 5.5 s |
+| The same for a saved result | 8.8 s | 8.6 s |
+| What the browser receives for it | 28.3 MB | 4.6 MB |
+| One drag step | 341 ms | 356 ms |
+| One wheel step | 1,204 ms | 1,065 ms |
+| Press to the selection drawn | 1,069 ms, four pictures | 857 ms, three |
+
+The answer is smaller because another plan's `84c9fea15` compresses it. The
+server's time holds WS-19's judging of the limits and that compression.
+Its first run gave 4.0 to 4.4 s, and 5.8 s with references, beside runs of
+other sessions. The figures above are from a second run, which had at most one
+other run beside it.
+
+**Handoff.** The guide of `apps/web/src/networkFlow` lacked two files of this
+plan, `graphDrawingPointer.ts` and `NetworkFlowViewTabs.test.tsx`. Both have
+their entries now, and every entry names a file that exists.
+`internal/modules/networkflow` has no guide of its own. The main checkout
+holds no uncommitted file of this plan.
+
+**Not run, and why.**
+
+- `make ci` as one command on this tree. Another session's run passed on
+  `84c9fea15` (`main-ci-4`, cross-owner tracker), which holds all of this
+  plan but G-30's repair. That run also holds `harness.deployable_shape`,
+  which has no target of its own.
+- `make release-check`.
+- The planted faults of each workstream again. Each is recorded with its
+  workstream.
+
 ## 9. Risks
 
 | Risk | Effect | Handling |
@@ -8339,3 +8522,12 @@ measurements, and most `ci`-only rows of other owners. WS-V3 covers them.
   by scrolling the strip alone (G-22). Found on the way: the strip cuts the
   focus ring of its tabs (G-30). Check: section 8.29. Next: WS-V3, on the
   maintainer's word.
+- **2027-01-01. G-30 built (section 8.30).** On the maintainer's "Fix G-30
+  first, then run WS-V3". The strip of tables leaves room for the focus ring
+  of its tabs. Check: section 8.30. Next: WS-V3 on the same tree.
+- **2027-01-01. WS-V3 done (section 8.31).** On the maintainer's "Fix G-30
+  first, then run WS-V3". On `854e3e832` with G-30's repair in the tree:
+  2,483 rows that the plan's changes reach, the visual suite, `make check`
+  and seven measurement rows pass, and nothing failed. G-30 and this record
+  landed in one commit on the maintainer's "Yes, Land the focus ring fix and
+  WS-V3's record on main". Nothing of the plan is left.
