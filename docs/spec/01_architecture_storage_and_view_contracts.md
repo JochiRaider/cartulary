@@ -1197,8 +1197,8 @@ Profiles: base
 Verified by: AC-175..AC-180, AC-186..AC-187, AC-370, AC-427, AC-552
 
 **REQ-01-033**
-Implementations that claim an extension profile MUST add that profile's route family under the same versioned root rather than overloading base workbook routes. This includes, at minimum, `/api/v1/import-sessions/*`, `/api/v1/incidents/{incident_id}/committed-sources/*`, `/api/v1/reference-packs/*`, `/api/v1/incidents/{incident_id}/report-compositions/*`, `/api/v1/snapshots/*`, `/api/v1/releases/*`, `/api/v1/incidents/{incident_id}/releases`, `/api/v1/incidents/{incident_id}/retained-report-artifacts/*`, `/api/v1/incident-bundles/*`, `/api/v1/auth/providers/*`, `/api/v1/auth/oidc/*`, `/api/v1/auth/saml/*`, and `/api/v1/users/{user_id}/auth-bindings*` for the corresponding claimed extension profiles.
-Profiles: base, import, snapshot_reporting, incident_portability, reference_pack, enterprise_authentication
+Implementations that claim an extension profile MUST add that profile's route family under the same versioned root rather than overloading base workbook routes. This includes, at minimum, `/api/v1/import-sessions/*`, `/api/v1/incidents/{incident_id}/committed-sources/*`, `/api/v1/reference-packs/*`, `/api/v1/incidents/{incident_id}/report-compositions/*`, `/api/v1/snapshots/*`, `/api/v1/releases/*`, `/api/v1/incidents/{incident_id}/releases`, `/api/v1/incidents/{incident_id}/retained-report-artifacts/*`, `/api/v1/incident-bundles/*`, `/api/v1/incidents/{incident_id}/outbound-messages/*`, `/api/v1/auth/providers/*`, `/api/v1/auth/oidc/*`, `/api/v1/auth/saml/*`, and `/api/v1/users/{user_id}/auth-bindings*` for the corresponding claimed extension profiles.
+Profiles: base, import, snapshot_reporting, incident_portability, reference_pack, enterprise_authentication, outbound_messaging
 Verified by: AC-175..AC-180, AC-186..AC-187, AC-262, AC-266, AC-270, AC-273, AC-348, AC-370..AC-371, AC-427
 
 Core 01 §17 and §20 are the primary owners for the public route inventory, request and response defaults, omitted-versus-`null` behavior, route-scoped idempotency, family-specific error registries, and durable terminal-state representation for those extension families.
@@ -1222,6 +1222,7 @@ Verified by: AC-370, AC-427, EXT-AC-156..EXT-AC-157
 - `import`
 - `incident_portability`
 - `network_flow_activity`
+- `outbound_messaging`
 - `reference_pack`
 - `snapshot_reporting`
 
@@ -1248,6 +1249,8 @@ Verified by: AC-370, AC-427, EXT-AC-156..EXT-AC-157
   - `/api/v1/incident-bundles`
 - `network_flow_activity`
   - `/api/v1/incidents/{incident_id}/network-flow`
+- `outbound_messaging`
+  - `/api/v1/incidents/{incident_id}/outbound-messages`
 - `reference_pack`
   - `/api/v1/reference-packs`
 - `snapshot_reporting`
@@ -3766,9 +3769,11 @@ When an incident is `closed`, current-profile operation families MUST behave as 
 | Mention resolution | Rejected with `409` and `error.code = incident_closed`. |
 | Blob-slot creation or evidence attachment for the incident | Rejected with `409` and `error.code = incident_closed`. |
 | Import apply or any job that commits authoritative incident source state | Rejected or terminally failed with `error.code = incident_closed`. |
+| Outbound message list and read | Allowed. |
+| Outbound message preview and new send | Rejected with `409` and `error.code = incident_closed`. An accepted message whose attempt has not started ends without a request. |
 
-This matrix constrains authoritative incident source-state mutation only. Authorized reads and derived reporting operations continue to work according to their ordinary route and extension-profile requirements.
-Profiles: base, import, snapshot_reporting, incident_portability
+This matrix constrains authoritative incident source-state mutation only. Authorized reads and derived reporting operations continue to work according to their ordinary route and extension-profile requirements. The outbound-message rows constrain new disclosure, not source-state mutation.
+Profiles: base, import, snapshot_reporting, incident_portability, outbound_messaging
 Verified by: AC-422, AC-424, AC-426, AC-616
 
 **REQ-01-591**
@@ -4468,7 +4473,7 @@ Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-
 | `row_version_conflict` | `409` | `false` | The supplied `base_row_version` or `base_mention_row_version` is stale relative to authoritative current state on a strict row-version route, or an ordinary record patch could not evaluate its field-level stale window because required revision history was missing or unusable. For restore, this includes a stale tombstone `row_version`. |  |  |  |
 | `incident_key_conflict` | `409` | `false` | The normalized `incident_key` conflicts with an existing incident. |  |  |  |
 | `incident_version_conflict` | `409` | `false` | The supplied `base_incident_version` is stale. |  |  |  |
-| `incident_closed` | `409` | `false` | The addressed incident is currently closed and the route is not allowed to commit authoritative incident source state while closed. | REQ-01-590, REQ-01-591 | base, import, snapshot_reporting, incident_portability | AC-421..AC-424, AC-426, AC-616 |
+| `incident_closed` | `409` | `false` | The addressed incident is currently closed and the route is not allowed to commit authoritative incident source state, or to send an outbound message, while closed. | REQ-01-590, REQ-01-591 | base, import, snapshot_reporting, incident_portability, outbound_messaging | AC-421..AC-424, AC-426, AC-616 |
 | `same_field_conflict` | `409` | `false` | Another committed write touched the same writable `field_key`; the response MUST include the conflict object defined by Core 03 §3.3.4. | REQ-01-235 | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
 | `illegal_transition` | `409` | `false` | The requested lifecycle transition is not allowed for the current persisted state or guard condition. | REQ-01-588 | base | AC-419..AC-421, AC-425 |
 | `record_deleted_use_restore` | `409` | `false` | The caller targeted a currently soft-deleted record with an operation that requires the record to be restored first. |  |  |  |
@@ -4544,6 +4549,11 @@ Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-
 | `incident_bundle_not_found` | `404` | `false` | No visible export descriptor exists for the supplied `bundle_id`, or the export request's `incident_id` names no incident the caller can see (REQ-01-704). |  |  |  |
 | `incident_bundle_export_rejected` | `409` | `false` | Whole-incident export found the incident unexportable: a referenced blob has no stored object, a source family's declared invariant fails on the stored state, an extension profile's state is not portable or no claimed participant can export it, or the bundle would exceed an archive limit. `error.details.reason_code` MUST use the `incident_bundle_export_rejected` registry in §3.3.6.2. |  |  |  |
 | `incident_bundle_import_rejected` | `409` | `false` | Whole-incident import failed closed because bundle-member validation, integrity validation, or incident-identity collision checks did not pass. `error.details.reason_code` MUST use the `incident_bundle_import_rejected` registry in §3.3.6.2. Capability activation attempts instead use `extension_capability_not_supported`. |  |  |  |
+| `invalid_outbound_message_request` | `400` | `false` | An outbound-message preview or send request is malformed, omits a required member, includes an unknown member, holds a value or text its contract does not admit, or is too long for the destination once encoded. `error.details.reason_code` MUST use the `invalid_outbound_message_request` registry in §3.3.6.2. | REQ-01-728 | outbound_messaging | OM-AC-04, OM-AC-06, OM-AC-07, OM-AC-09, OM-AC-15 |
+| `outbound_message_not_found` | `404` | `false` | No outbound message of the addressed incident has the supplied identifier. `error.details` is empty. | REQ-01-728 | outbound_messaging | OM-AC-04, OM-AC-06, OM-AC-07, OM-AC-09, OM-AC-15 |
+| `outbound_message_rejected` | `409` | `false` | A well-formed preview or send does not meet a send condition of the Outbound Messaging NLSpec. `error.details.reason_code` MUST use the `outbound_message_rejected` registry in §3.3.6.2. | REQ-01-728 | outbound_messaging | OM-AC-04, OM-AC-06, OM-AC-07, OM-AC-09, OM-AC-15 |
+| `outbound_message_failed` | `409` | `false` | An accepted outbound message was not sent. `error.details.reason_code` MUST use the `outbound_message_failed` registry in §3.3.6.2. It appears only as a common Job `error_summary.code`, never as a route response. | REQ-01-728 | outbound_messaging | OM-AC-04, OM-AC-06, OM-AC-07, OM-AC-09, OM-AC-15 |
+| `outbound_message_outcome_unknown` | `409` | `false` | Nothing proves whether the service accepted an outbound message. `error.details.reason_code` MUST use the `outbound_message_outcome_unknown` registry in §3.3.6.2. It appears only as a common Job `error_summary.code`, never as a route response. | REQ-01-728 | outbound_messaging | OM-AC-04, OM-AC-06, OM-AC-07, OM-AC-09, OM-AC-15 |
 
 For public evidence and blob routes, `object_store_unavailable` and `object_store_access_rejected` apply only after authentication, authorization, route-shape validation, idempotency conflict checks, and visible authoritative evidence/blob state checks that can be completed without object-store access. They are valid for blob-slot upload-target creation, evidence attach finalization when object bytes or metadata must be verified, preview-handle or download-handle issuance when object bytes or metadata must be verified, and evidence-handle redemption. Route-specific errors such as `invalid_blob_create_request`, `blob_create_rejected`, `evidence_attach_rejected`, and `evidence_access_unavailable` take precedence when they more specifically describe request shape or authoritative evidence/blob state.
 
@@ -5221,6 +5231,53 @@ When more than one applies, the admission gate reports the first of
 | `reversible_change_set_limit_exceeded` | The bundle holds a reversible retained change set above the Core 02 REQ-02-277 safety ceiling. |
 | `staged_upload_unavailable` | The upload the import admitted is no longer stored, as after a restore from a backup, which does not capture uploads. Submitting the bundle again starts a new import. |
 
+`invalid_outbound_message_request` `error.details.reason_code` values:
+
+| `reason_code` | Canonical meaning |
+| --- | --- |
+| `malformed_body` | The body is not one JSON object without duplicate members. |
+| `unknown_member` | The body holds a member its contract does not name. Details carry `field`. |
+| `missing_member` | A required member is absent. Details carry `field`. |
+| `invalid_value` | A member is null, has the wrong type, or is outside its contract. Details carry `field`. |
+| `invalid_text` | `message_text` breaks its text contract. Details carry `field`. |
+| `text_too_long_for_destination` | The encoded text exceeds the destination's limit. Details carry `wire_length` and `wire_length_limit`. |
+
+`outbound_message_rejected` `error.details.reason_code` values:
+
+| `reason_code` | Canonical meaning |
+| --- | --- |
+| `source_record_unavailable` | The source record is not a current Communications Log row of this incident. The answer does not say why. |
+| `source_record_privileged` | The source record has a privilege tag. |
+| `preview_stale` | The supplied row version or preview digest is not the current one. |
+| `destination_unavailable` | No enabled destination has the supplied key. |
+| `incident_tlp_unset` | The incident has no TLP marking. |
+| `tlp_above_destination_limit` | The incident's TLP marking is above the destination's maximum. Details carry `incident_tlp` and `maximum_tlp`. |
+| `pending_limit_reached` | The user or the deployment has too many unfinished messages. |
+
+`outbound_message_failed` `error.details.reason_code` values:
+
+| `reason_code` | Canonical meaning |
+| --- | --- |
+| `expired` | Too much time passed between the send and the attempt. |
+| `submitter_not_authorized` | The submitting user is no longer active or no longer has the role to send. |
+| `incident_closed` | The incident was closed before the attempt. |
+| `source_record_unavailable` | The source record was deleted before the attempt. |
+| `source_record_privileged` | The source record received a privilege tag before the attempt. |
+| `incident_tlp_changed` | The incident's TLP marking changed before the attempt. |
+| `server_restarted` | The server restarted before the attempt. |
+| `destination_unreachable` | No connection could be opened. |
+| `destination_tls_failed` | The service's certificate or TLS parameters were not acceptable. |
+| `destination_rate_limited` | The service refused the message because of its rate limit. |
+| `destination_refused` | The service refused the message. |
+
+`outbound_message_outcome_unknown` `error.details.reason_code` values:
+
+| `reason_code` | Canonical meaning |
+| --- | --- |
+| `no_confirmation` | The request was sent or partly sent, and no usable answer arrived. |
+| `interrupted` | The server stopped or lost the attempt while sending. |
+| `restored_from_backup` | The message was unfinished in a restored backup. |
+
 #### 3.3.7 Pagination and cursor contract
 
 **REQ-01-240**
@@ -5496,9 +5553,9 @@ replacement; Core terminal-receipt behavior remains as declared by its route.
 - `result_summary` and `error_summary` are mutually exclusive. On non-terminal states, both MUST be `null`. On `succeeded` and `canceled`, `result_summary` is required and `error_summary` MUST be `null`. On `failed`, `error_summary` is required and `result_summary` MUST be `null`. When `status = canceled`, `result_summary.code` MUST be exactly `job_canceled`.
 - `result_summary` MUST be compact and generic: `{ code, message, resource_refs? }`. `result_summary.code` is registry-backed, not opaque. When `status = succeeded`, `result_summary.code` MUST use one of the stable success codes declared by the adopted initiating route owner; Core initiating families are defined in §17 and Network Flow saved-graph success is owned by NF-REQ-170c. `result_summary.message` remains operator-visible text only, and clients MUST NOT branch protocol behavior on its contents.
 - Every recognized Job kind MUST bind one immutable terminal-success contract containing its exact result schema, permitted success-code set and resource-reference cardinalities. The code set MUST contain 1–64 distinct ASCII tokens matching `[a-z][a-z0-9_]{0,63}`, sorted by ascending UTF-8 bytes, and MUST equal the adopted initiating owner's successful outcomes. `job_canceled` MUST NOT appear in a success-code set. Resource declarations MUST state explicit minimum and maximum counts; live success publication and retained-success/proof admission MUST reject undeclared codes, undeclared kinds and counts outside those bounds before mutation. This shared structural validation MUST remain pure and MUST NOT resolve resource existence, authorize access or invoke an inactive profile. Owner semantic validation remains responsible for the actual resource association. The current base projection is `cartulary.base_job_catalog.v2`, with explicit `terminal_result_schema_id`, `terminal_success_codes` and `resource_ref_contracts` for every base kind; no absent-policy or handler-name default is permitted. Extensions §22 owns its corresponding current job-kind projection.
-- `resource_refs[]` is a compact, non-exhaustive navigation summary of durable outputs or newly relevant durable resources, not a deep result payload. The current-profile closed `resource_refs[].kind` vocabulary is exactly `incident`, `import_session`, `snapshot`, `release`, `composition_export`, `reference_pack_version`, `incident_bundle`, `network_flow_table`, and `network_flow_graph_view`. Current-profile emissions MUST NOT use `job`, `blob`, `preview_handle`, `download_handle`, `saved_view`, `view_schema`, or free-form family-defined kinds. `network_flow_graph_view` refs MUST identify the declaration ID and canonical `/api/v1/incidents/{incident_id}/network-flow/graph-views/{graph_view_id}` read route, only while Network Flow is claimed. `network_flow_table` refs MUST be emitted only by an adopted and claimed Network Flow Activity import apply path and MUST NOT be emitted while `network_flow_activity` is unclaimed. `composition_export` refs MUST be emitted only by the report-composition export Job (REQ-01-479a) and MUST identify the export and its `/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/exports/{export_id}` read route.
+- `resource_refs[]` is a compact, non-exhaustive navigation summary of durable outputs or newly relevant durable resources, not a deep result payload. The current-profile closed `resource_refs[].kind` vocabulary is exactly `incident`, `import_session`, `snapshot`, `release`, `composition_export`, `reference_pack_version`, `incident_bundle`, `network_flow_table`, `network_flow_graph_view`, and `outbound_message`. Current-profile emissions MUST NOT use `job`, `blob`, `preview_handle`, `download_handle`, `saved_view`, `view_schema`, or free-form family-defined kinds. `network_flow_graph_view` refs MUST identify the declaration ID and canonical `/api/v1/incidents/{incident_id}/network-flow/graph-views/{graph_view_id}` read route, only while Network Flow is claimed. `network_flow_table` refs MUST be emitted only by an adopted and claimed Network Flow Activity import apply path and MUST NOT be emitted while `network_flow_activity` is unclaimed. `composition_export` refs MUST be emitted only by the report-composition export Job (REQ-01-479a) and MUST identify the export and its `/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/exports/{export_id}` read route. `outbound_message` refs MUST be emitted only by the delivery Job `outbound_messaging.deliver_v1` and MUST identify the message and its `/api/v1/incidents/{incident_id}/outbound-messages/{outbound_message_id}` read route.
 - `resource_refs[].route` is the canonical same-origin `GET` path for the referenced durable resource. It MUST begin with `/api/v1/`, MUST use the canonical public read route for that durable resource, and MUST NOT include a query string or fragment. It MUST NOT be a UI-local route, a presigned URL, a preview handle, a download handle, or the job-status route. Clients MAY dereference `route` or resolve the target by `kind` and `id`, but they MUST treat `route` as opaque.
-- For `incident`, `import_session`, `snapshot`, `release`, `composition_export`, `incident_bundle`, `network_flow_table`, and `network_flow_graph_view`, `resource_refs[].id` MUST equal the existing public identifier for that resource kind. For `reference_pack_version`, `route` is required and `id` MUST equal the exact canonical `route` string.
+- For `incident`, `import_session`, `snapshot`, `release`, `composition_export`, `incident_bundle`, `network_flow_table`, `network_flow_graph_view`, and `outbound_message`, `resource_refs[].id` MUST equal the existing public identifier for that resource kind. For `reference_pack_version`, `route` is required and `id` MUST equal the exact canonical `route` string.
 - Although `route` remains optional in the abstract job shell for forward compatibility, every current-profile `resource_ref` emitted by the route families in §17 MUST include `route`. If more than one current-profile ref is emitted, ordering MUST be deterministic. For `reference_packs_refreshed`, emitted refs MUST sort by `route asc`. Clients MUST ignore unknown future `kind` values rather than fail job rendering, even though current-profile servers are closed to the allowlist above.
 - `error_summary` MUST be compact and generic: `{ code, message, retryable, details? }`, where `details` is an optional JSON object. The common job resource MUST NOT carry job-family-specific deep result payloads.
 - `POST /api/v1/jobs/{job_id}/cancel` MUST require a JSON object containing required `client_txn_id` and optional `reason`. For idempotency comparison, omitted `reason` and explicit JSON `null` for `reason` compare equal. A cancel request body that is not a JSON object, omits required `client_txn_id`, or includes unknown top-level members MUST fail with `400` and `error.code = invalid_mutation_payload`.
@@ -5540,6 +5597,15 @@ on the target, so its release consumes no failure. A restored non-terminal Job
 whose failure count already reaches the maximum is not resumable and fails the
 restore.
 
+**REQ-01-729**
+The restore transaction MUST end every restored outbound message that is
+`queued` or `sending` as `unknown` with reason `restored_from_backup`,
+whether or not the profile is claimed on the target. Its Job then ends
+without an attempt. This is an exception to the rule that a restored
+non-terminal Job resumes, because the message may already have been sent.
+Profiles: base, outbound_messaging
+Verified by: AC-718
+
 #### 3.3.10 WebSocket collaboration stream
 
 **REQ-01-250**
@@ -5557,7 +5623,7 @@ The live-update stream MUST use a bounded message family rather than a second mu
 - incident-scoped `job_progress` events,
 - heartbeat messages: `ping`, `pong`,
 - terminal `error` or `session_revoked` events.
-Profiles: base, snapshot_reporting, network_flow_activity
+Profiles: base, snapshot_reporting, network_flow_activity, outbound_messaging
 Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-252**
@@ -5567,7 +5633,7 @@ Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-252A**
 A replayable `extension_resource_changed` event MUST identify one claimed extension profile, one extension-owned incident resource, and one invalidation outcome. The event MUST NOT identify a Core `record_id`, `view_schema_id`, saved-view object, storage table, or visible label as the resource identity. It exists to invalidate extension workspace state after owner-approved changes such as rename, soft delete, and authorization loss; it MUST NOT be used as a sparse row patch or as a second read API.
-Profiles: base, network_flow_activity, snapshot_reporting
+Profiles: base, network_flow_activity, snapshot_reporting, outbound_messaging
 Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-253**
@@ -5718,7 +5784,7 @@ The minimum server-to-client message set MUST be:
 - `ping`,
 - `error`,
 - `session_revoked`.
-Profiles: base, snapshot_reporting, network_flow_activity
+Profiles: base, snapshot_reporting, network_flow_activity, outbound_messaging
 Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-264**
@@ -5753,10 +5819,10 @@ Profiles: base
 Verified by: AC-129, AC-131..AC-136, AC-156..AC-163, AC-368, AC-564
 
 **REQ-01-267A**
-`extension_resource_changed.payload` MUST include `extension_profile_id`, `resource_kind`, `resource_id`, `change_kind`, and `reason_code`. `extension_profile_id` MUST be a claimed extension-profile identifier. `resource_kind` MUST be an owner-defined extension resource kind; Network Flow Activity registers `network_flow_table`, `network_flow_graph_view`, and `network_flow_indicator_binding` within their adopted Network Flow scopes, and Snapshot and Reporting registers `snapshot_reporting.report_composition` under Report Composition NLSpec 2.0.0 REQ-RC-140. `resource_id` MUST be the owner-defined stable resource identifier and MUST NOT be a `record_id`, `view_schema_id`, `saved_view_id`, import unit locator, visible label, route, or storage identifier. `change_kind` MUST be one of `invalidate` or `remove`. `reason_code` MUST be one of `renamed`, `soft_deleted`, `authorization_lost`, or an owner-declared future additive reason that clients can safely treat as `invalidate`.
+`extension_resource_changed.payload` MUST include `extension_profile_id`, `resource_kind`, `resource_id`, `change_kind`, and `reason_code`. `extension_profile_id` MUST be a claimed extension-profile identifier. `resource_kind` MUST be an owner-defined extension resource kind; Network Flow Activity registers `network_flow_table`, `network_flow_graph_view`, and `network_flow_indicator_binding` within their adopted Network Flow scopes, and Snapshot and Reporting registers `snapshot_reporting.report_composition` under Report Composition NLSpec 2.0.0 REQ-RC-140. Outbound Messaging registers `outbound_messaging.outbound_message`. `resource_id` MUST be the owner-defined stable resource identifier and MUST NOT be a `record_id`, `view_schema_id`, `saved_view_id`, import unit locator, visible label, route, or storage identifier. `change_kind` MUST be one of `invalidate` or `remove`. `reason_code` MUST be one of `renamed`, `soft_deleted`, `authorization_lost`, or an owner-declared future additive reason that clients can safely treat as `invalidate`.
 
 An `extension_resource_changed` event MAY include `workspace_refs[]`. When present, every item MUST be an `extension_workspace` `sheet_ref` for the same `extension_profile_id`, sorted by `workspace_key asc`, and duplicate workspace keys are forbidden. The event MUST NOT include raw row values, source bytes, import-source locators, cursor payloads, graph payloads, old labels, new labels, or authorization diagnostics. Rename is represented by `change_kind='invalidate'` and `reason_code='renamed'`; soft delete and authorization loss are represented by `change_kind='remove'` with their matching reason codes.
-Profiles: base, network_flow_activity, snapshot_reporting
+Profiles: base, network_flow_activity, snapshot_reporting, outbound_messaging
 Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-268**
@@ -5774,7 +5840,7 @@ The protocol MUST define two delivery classes:
 
 - replayable ordered messages: `record_changed`, `job_progress`, and `extension_resource_changed` when admitted by a claimed extension profile,
 - ephemeral non-replayable messages: `hello_ack`, `resume_ack`, `presence_snapshot`, `presence_delta`, `ping`, `error`, `session_revoked`.
-Profiles: base, snapshot_reporting, network_flow_activity
+Profiles: base, snapshot_reporting, network_flow_activity, outbound_messaging
 Verified by: AC-129, AC-131..AC-136, AC-156..AC-163
 
 **REQ-01-271**
@@ -6844,7 +6910,7 @@ of `inspector_config_v1`, not a capability, not a route, and not an Extensions
 contribution. Claiming or unclaiming a profile MUST NOT change any emitted
 `inspector_config_v1`, any owner fragment, or any binding digest.
 
-Each entry is one closed `record_context_entry_v2` object:
+Each entry is one closed `record_context_entry_v3` object:
 
 | Member | Rule |
 | --- | --- |
@@ -6858,8 +6924,9 @@ Each entry is one closed `record_context_entry_v2` object:
 | `destination` | Exactly one of `{ "kind": "incident_control", "control_key": <key> }` or `{ "kind": "extension_workspace", "workspace_key": <key>, "entry_target": <token> }`. |
 | `minimum_incident_role` | Presentation hint. A client MAY omit an entry that the caller's role cannot use. The destination still decides. |
 | `closed_incident` | `available` or `unavailable`. |
+| `egress_class` | Exactly `none` or `explicit_send`. |
 
-`record_context_entry_v2` replaces `record_context_entry_v1` with no alias.
+`record_context_entry_v3` replaces `record_context_entry_v2` with no alias.
 The shape change alters no emitted `inspector_config_v1`, no owner fragment,
 and no descriptor or binding digest.
 
@@ -6869,7 +6936,9 @@ projection MUST fail when it does not. A row MUST NOT name a component, URL,
 label-derived identity, storage name, or callback. An entry never mutates
 state, never requires confirmation, and carries no executable content. The
 closed current `control_key` vocabulary is exactly `committed_sources`, the
-committed-source list and detail presentation of Core 03 REQ-03-324.
+committed-source list and detail presentation of Core 03 REQ-03-324, and
+`outbound_messages`, the control that the Outbound Messaging NLSpec owns and
+Core 03 REQ-03-328 admits.
 
 A new kind, seed field key, control key, or entry target needs a Core 01
 amendment. A row whose destination a profile owns additionally needs that
@@ -6882,7 +6951,7 @@ The closed vocabularies are Core-owned:
 | --- | --- |
 | Seed, eligibility, and destination kinds | As the member table states. |
 | Seed field keys | `indicator.normalized_value`. |
-| `control_key` | `committed_sources`. |
+| `control_key` | `committed_sources`, `outbound_messages`. |
 | `(profile_id, workspace_key, entry_target)` | `(network_flow_activity, network_analysis, network_flow.endpoint_ip)`, declared by Network Flow Activity NF-REQ-054g. |
 
 A source-preserving free-text field MUST NOT be added to the seed field keys.
@@ -6939,18 +7008,30 @@ under its own contract, and MUST NOT widen its result when the seed does not
 resolve. A profile route accepts a Core record identifier only where that
 profile's owner contract already admits one.
 
-The current-profile registry has exactly two rows:
+The current-profile registry has exactly three rows:
 
-| `profile_id` | `entry_key` | `route_family` | `source_view_schema_ids[]` | `seed` | `eligibility` | `destination` | Role hint | Closed incident |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `import` | `committed_sources_for_record` | `/api/v1/incidents/{incident_id}/committed-sources` | Every surface in the generated Import view-schema target registry | Selected record id, supplied as the `record_id` list-query member of REQ-01-685 | `always` | `incident_control` / `committed_sources` | `editor` | `available` |
-| `network_flow_activity` | `flows_for_ip_indicator` | `/api/v1/incidents/{incident_id}/network-flow` | `cartulary.view.indicators.v1` | Field value `indicator.normalized_value` | `field_in` `indicator.indicator_type` `[ipv4_addr, ipv6_addr]` | `extension_workspace` / `network_analysis`, entry target `network_flow.endpoint_ip` | `viewer` | `unavailable` |
+| `profile_id` | `entry_key` | `route_family` | `source_view_schema_ids[]` | `seed` | `eligibility` | `destination` | Role hint | Closed incident | `egress_class` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `import` | `committed_sources_for_record` | `/api/v1/incidents/{incident_id}/committed-sources` | Every surface in the generated Import view-schema target registry | Selected record id, supplied as the `record_id` list-query member of REQ-01-685 | `always` | `incident_control` / `committed_sources` | `editor` | `available` | `none` |
+| `network_flow_activity` | `flows_for_ip_indicator` | `/api/v1/incidents/{incident_id}/network-flow` | `cartulary.view.indicators.v1` | Field value `indicator.normalized_value` | `field_in` `indicator.indicator_type` `[ipv4_addr, ipv6_addr]` | `extension_workspace` / `network_analysis`, entry target `network_flow.endpoint_ip` | `viewer` | `unavailable` | `none` |
+| `outbound_messaging` | `send_communication` | `/api/v1/incidents/{incident_id}/outbound-messages` | `cartulary.view.comm_log.v1` | Selected record id, supplied as the `source_record_id` query member | `always` | `incident_control` / `outbound_messages` | `viewer` | `available` | `explicit_send` |
 
 The Network Flow row carries the label hint `Open in Network Analysis` and the
 outcome description "Flows with this address as either endpoint". The
 workspace applies the seed under Network Flow Activity NF-REQ-054g. The row is
 `unavailable` in a closed incident because every Network Flow operation
 requires an open incident.
+
+The Outbound Messaging row carries the label hint `Send to an outside channel`
+and the outcome description "Write a message to Slack or Discord and review it
+before it is sent".
+
+A row with `egress_class='explicit_send'` names a destination in which a
+user can start owner-declared egress. Rendering and activating the entry
+MUST send nothing outside the deployment. Transmission MUST need the
+review and the separate send action of the owner's contract. A generated
+projection MUST fail when such a row names a profile whose `egress_mode`
+is not `owner_declared`.
 
 Hosts and Timeline are not sources of that row. Hosts declare no IP field, and
 `timeline.ip_address_text` is source-preserving free text, which the seed
@@ -6962,8 +7043,8 @@ full view row, so the seed needs no read and cannot go stale.
 No other entry is defined. External enrichment, reference-pack lookup, report
 citation, flow-binding read-back, and graph exploration over workbook records
 are not current-profile entries.
-Profiles: base, import, network_flow_activity
-Verified by: AC-624, AC-625, AC-626, AC-641, AC-642, AC-643, AC-644, AC-645, AC-646, AC-647
+Profiles: base, import, network_flow_activity, outbound_messaging
+Verified by: AC-624, AC-625, AC-626, AC-641, AC-642, AC-643, AC-644, AC-645, AC-646, AC-647, OM-AC-01, OM-AC-16
 
 #### 7.4.1C Coordination source context for contextual creation
 
@@ -12774,6 +12855,7 @@ The implementation MUST execute the following long-running operations as backgro
 - reference-pack import, verification, and refresh,
 - snapshot generation,
 - report builds,
+- delivery of an outbound message when the Outbound Messaging Extension Profile is implemented,
 - evidence processing, including blob hashing, scanning, preview generation, thumbnailing, and metadata extraction.
 
 This rule applies to admitted interactive operations. Bulk projection rebuild
@@ -12783,7 +12865,7 @@ predicate. Import's projection work remains inside its Job and measured user
 workflow. Source-owned graph or other extension operations retain their own
 admission and Job contracts; the internal Graph Projection engine does not gain
 a public route or worker through this requirement.
-Profiles: base, snapshot_reporting, reference_pack
+Profiles: base, snapshot_reporting, reference_pack, outbound_messaging
 Verified by: AC-030, AC-033, AC-046, AC-129, AC-169
 
 **REQ-01-452a — Evidence blob verification**
@@ -12910,7 +12992,8 @@ kind set, and `max_active_attempts_per_process`. The complete runnable selection
 MUST assign every admitted job kind to exactly one worker contract and MUST
 reject a missing, duplicate, empty, unknown, or cross-handler assignment before
 readiness. Existing non-graph workers have a per-process maximum of `8` active
-attempts; `network_flow_activity.graph_view_worker_v1` has a maximum of `1`.
+attempts; `network_flow_activity.graph_view_worker_v1` and
+`outbound_messaging.deliver_worker_v1` have a maximum of `1`.
 These values are packaging facts, not deployment configuration. A hardcoded
 job-to-worker switch or a handler-local semaphore is not conformant.
 
@@ -13509,6 +13592,7 @@ Contract tables. The tables in §17 are the compact owner-local route-family con
 | Snapshot and Reporting | `/api/v1/incidents/{incident_id}/report-compositions`, `/api/v1/snapshots`, `/api/v1/releases`, `/api/v1/incidents/{incident_id}/releases`, `/api/v1/incidents/{incident_id}/retained-report-artifacts` | Yes for mutations | No | Snapshot create, release create, and report-composition export use job or attempt identity as declared by the owner specs; release approve, publish, and invalidate are synchronous | `snapshot`, `release`, `report_composition`, and `report_composition_export` resources |
 | Reference Pack | `/api/v1/reference-packs` | Yes | Yes for `POST /api/v1/reference-packs/import` | Import, reverify, and refresh are background jobs; activate, disable, and remove complete synchronously | `reference_pack_version` resource |
 | Incident Portability | `/api/v1/incident-bundles` | Yes | Yes for `POST /api/v1/incident-bundles/import` | Export and import use the common job resource | `incident_bundle` export descriptor on export; imported `incident` on success |
+| Outbound Messaging | `/api/v1/incidents/{incident_id}/outbound-messages` | Yes for the send route; preview changes nothing and takes none | No | Delivery is a background job; the send returns the committed message and a common job reference | `outbound_message` resource |
 
 
 **REQ-01-467**
@@ -14929,6 +15013,20 @@ the final decision; no public or durable reference to that object may remain.
 Profiles: incident_portability
 Verified by: AC-276, AC-327..AC-328, AC-332, AC-442, AC-490, AC-497, AC-502, AC-544, AC-618, AC-670, AC-676..AC-677
 
+### 17.6 Outbound Messaging Extension Profile public contract
+
+**REQ-01-728**
+The Outbound Messaging NLSpec (`docs/outbound-messaging-nlspec.md`) owns the
+route family `/api/v1/incidents/{incident_id}/outbound-messages`: its routes,
+roles, bodies, send conditions, message states, reason codes, Job result and
+retention. Core 01 owns only the public envelope, paging, the idempotency
+substrate, the Job resource, the error registry and reserved-family discovery
+for it. The send route returns its committed message and one
+`cartulary.common_job_reference.v1` with `202`, which is the receipt that
+REQ-01-248 admits in place of the full Job resource.
+Profiles: outbound_messaging
+Verified by: OM-AC-04, OM-AC-06, OM-AC-07, OM-AC-09, OM-AC-15
+
 ## 18. Writable-string contract registry
 
 **REQ-01-487**
@@ -15522,7 +15620,9 @@ belong to the Network Flow owner fragment, not the Core job fragment. Common
 Jobs owns execution mechanics for both families. Snapshot/Reporting owns its
 job and worker facts in the adopted Reporting NLSpec, except the
 report-composition export Job `snapshot_reporting.composition_export_v1`,
-whose job and worker facts Report Composition NLSpec 2.0.0 §11 owns.
+whose job and worker facts Report Composition NLSpec 2.0.0 §11 owns. The
+Outbound Messaging NLSpec §8 owns the job and worker facts of
+`outbound_messaging.deliver_v1`.
 
 Profiles: base, import, incident_portability, reference_pack, snapshot_reporting
 Verified by: EXT-AC-051..EXT-AC-053, EXT-AC-080, EXT-AC-088, EXT-AC-115, EXT-AC-158

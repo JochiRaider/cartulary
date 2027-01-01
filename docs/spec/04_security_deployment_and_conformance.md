@@ -605,9 +605,11 @@ For the current profile, `deployment_admin` authorization is exactly:
 | Read or modify incident data | Insufficient by itself; ordinary incident membership and role remain required. |
 | Network Flow Activity routes under `/api/v1/incidents/{incident_id}/network-flow` when the extension is claimed | Not required and insufficient by itself; current incident membership and the Network Flow route-family role matrix are required. |
 | Report Composition routes under `/api/v1/incidents/{incident_id}/report-compositions` when Snapshot and Reporting is claimed | Not required and insufficient by itself; current incident membership and the route-family roles of Report Composition NLSpec 2.0.0 §6 are required (REQ-04-046h). |
+| Outbound Messaging routes under `/api/v1/incidents/{incident_id}/outbound-messages` when the extension is claimed | Not required and insufficient by itself; current incident membership and the route roles of the Outbound Messaging NLSpec are required. |
 | Manage incident memberships | Insufficient by itself; current incident role `admin` is required. |
 | Read extension-claim discovery | Not required; any authenticated session may read it. |
 | Configure enterprise providers | Not a runtime capability; startup configuration only through `enterprise_authentication.provider_manifest_path`. |
+| Configure outbound destinations | Not a runtime capability; startup configuration only through `outbound_messaging.destination_manifest_path`. |
 | Invoke recovery CLI | Not a runtime capability and not authorized by `deployment_admin`; local operator authorization applies. |
 | Invoke `operator reference-pack import` when `reference_pack` is claimed | Not a runtime capability and not authorized by `deployment_admin`; local operator authorization applies. |
 
@@ -662,10 +664,16 @@ Extensions Table 24-A for that flow. It MUST be server-mediated, MUST start
 only on an explicit per-request action that shows the destination and the
 exact value before transmission, MUST be asynchronous and cancellable, MUST be
 audited, and MUST return results as a profile-owned overlay that changes no
-Core field. No current registry row may name such a flow, and an
-egress-bearing entry class needs its own Core 01 amendment.
-Profiles: base
-Verified by: AC-453, AC-460, AC-648
+Core field. No current registry row may name an enrichment flow.
+
+An outbound message MAY leave the deployment only under the claimed
+Outbound Messaging profile. It MUST be server-mediated, MUST start only on
+an explicit action for that one message after the user has seen its
+destination and exact text, MUST be audited, and MUST change no Core
+record. Its entry carries `egress_class='explicit_send'` under Core 01
+REQ-01-711. The list above otherwise applies to it unchanged.
+Profiles: base, outbound_messaging
+Verified by: AC-453, AC-460, AC-648, OM-AC-01, OM-AC-02, OM-AC-05
 
 **REQ-04-127a**
 Related-record opening and surface
@@ -1285,6 +1293,14 @@ Network Flow retry and recovery behavior MUST preserve exact audit occurrence co
 Profiles: network_flow_activity
 Verified by: AC-476
 
+**REQ-04-179**
+Outbound-message audit occurrences MUST be incident-scoped and immutable. Each
+MUST commit in the transaction that commits the state it describes and MUST
+follow the closed table of the Outbound Messaging NLSpec section 12. None may
+hold message text, a webhook URL or a response of the service.
+Profiles: outbound_messaging
+Verified by: AC-717
+
 **REQ-04-086**
 Password change, password reset, TOTP begin, TOTP complete, TOTP reset, and explicit revoke-all session actions MUST be auditable deployment-local administrative events. Deployment-local audit or idempotency state for these routes MUST NOT retain `current_password`, `new_password`, `secret_base32`, `otpauth_uri`, or raw `bootstrap_token` in cleartext.
 Profiles: base
@@ -1661,11 +1677,11 @@ Verified by: AC-048
 
 | STRIDE class | Minimum project-specific scope | Required control direction |
 | --- | --- | --- |
-| Spoofing | analyst sessions, provider-backed identities, explicit system-process actors, object-store upload/download capabilities, SeaweedFS S3 endpoint identity, reverse-proxy trust boundary, direct-upload target scope, telemetry exporter endpoint identity, same-origin browser diagnostics | authenticated sessions, stable internal user mapping, explicit system actors, short-lived operation-scoped object access, configured object-store endpoints only, direct-upload targets bound to one pending blob slot, explicit configured telemetry endpoints only, no environment-driven telemetry egress, no browser direct export |
+| Spoofing | analyst sessions, provider-backed identities, explicit system-process actors, object-store upload/download capabilities, SeaweedFS S3 endpoint identity, reverse-proxy trust boundary, direct-upload target scope, telemetry exporter endpoint identity, same-origin browser diagnostics, outbound destination identity | authenticated sessions, stable internal user mapping, explicit system actors, short-lived operation-scoped object access, configured object-store endpoints only, direct-upload targets bound to one pending blob slot, explicit configured telemetry endpoints only, no environment-driven telemetry egress, no browser direct export |
 | Tampering | incident records, revisions, object blobs, object overwrite or delete attempts, object metadata drift, backup manifests, backup artifacts, restore-verification extracts, reference packs, snapshots, exports, telemetry config, generated telemetry constants, telemetry source snapshot, golden telemetry corpus, retained telemetry artifacts | row-versioned writes, immutable change sets, write-once product evidence keys, blob hashes, SHA-256 backup proofs, fail-closed integrity verification, immutable published snapshots, source-snapshot validation, generated-constant drift checks, artifact integrity checks |
-| Repudiation | edits, imports, rollbacks, pack activation, export generation, evidence lifecycle actions, direct-upload issuance and attach finalization, object-store dependency failures, migration copy and validation events, backup and restore verification, telemetry config changes, exporter failures | attributed append-only history with actor, timestamp, source, and reversible mutation detail, application attach audit as authoritative, object-store logs as diagnostics only, attributed deployment-config changes, retained migration and backup/restore summaries, retained telemetry conformance summaries |
-| Information disclosure | evidence blobs, direct-upload targets, same-origin evidence handles, raw object keys, storage refs, bucket names, SeaweedFS admin, filer, master, volume, WebDAV, and debug surfaces, backup artifacts, restore-verification extracts, migration ledgers, exports, previews, secrets, portable runtime roots, exporter headers, incident-derived telemetry, local diagnostics, raw telemetry captures | incident-scoped authorization, same-origin preview/download handles, no raw backend identifiers in public responses, secret isolation, untrusted-content rendering rules, self-contained outputs, encrypted flyaway storage, operator-private artifact redaction, forbidden-value tests, secret redaction, admin/debug surface non-exposure by default, raw capture retention outside committed source |
-| Denial of service | oversized evidence, archive bombs, pathological imports, expensive report or preview jobs, object-store prefix listing abuse, storage exhaustion, repeated range reads, startup probe cleanup failures, exporter retry loops, processor queues, telemetry self-diagnostics | size and decompression limits, background-job isolation, cancellation, bounded hot-path retrieval, no user-facing object-store listing primitive, storage quotas or operational capacity controls, bounded range behavior, deterministic probe cleanup, bounded telemetry queues, retry cutoff, non-blocking hot path, recursion guard |
+| Repudiation | edits, imports, rollbacks, pack activation, export generation, evidence lifecycle actions, direct-upload issuance and attach finalization, object-store dependency failures, migration copy and validation events, backup and restore verification, telemetry config changes, exporter failures, outbound messages and their outcome | attributed append-only history with actor, timestamp, source, and reversible mutation detail, application attach audit as authoritative, object-store logs as diagnostics only, attributed deployment-config changes, retained migration and backup/restore summaries, retained telemetry conformance summaries |
+| Information disclosure | evidence blobs, direct-upload targets, same-origin evidence handles, raw object keys, storage refs, bucket names, SeaweedFS admin, filer, master, volume, WebDAV, and debug surfaces, backup artifacts, restore-verification extracts, migration ledgers, exports, previews, secrets, portable runtime roots, exporter headers, incident-derived telemetry, local diagnostics, raw telemetry captures, webhook URLs, messages sent to the wrong channel, and content above a destination's TLP limit | incident-scoped authorization, same-origin preview/download handles, no raw backend identifiers in public responses, secret isolation, untrusted-content rendering rules, self-contained outputs, encrypted flyaway storage, operator-private artifact redaction, forbidden-value tests, secret redaction, admin/debug surface non-exposure by default, raw capture retention outside committed source |
+| Denial of service | oversized evidence, archive bombs, pathological imports, expensive report or preview jobs, object-store prefix listing abuse, storage exhaustion, repeated range reads, startup probe cleanup failures, exporter retry loops, processor queues, telemetry self-diagnostics, outbound message floods | size and decompression limits, background-job isolation, cancellation, bounded hot-path retrieval, no user-facing object-store listing primitive, storage quotas or operational capacity controls, bounded range behavior, deterministic probe cleanup, bounded telemetry queues, retry cutoff, non-blocking hot path, recursion guard |
 | Elevation of privilege | user-controlled record or blob identifiers, destructive operations, job-worker storage access, wildcard object-store credentials, anonymous bucket access, exposed SeaweedFS admin APIs, wildcard CORS, default-service confusion, telemetry test hooks, browser telemetry configuration, environment autoconfiguration | server-side authorization derived from object ownership, role gates for destructive actions, least-privilege worker credentials, no anonymous default object-store access, no wildcard bucket credentials for product runtime, restrictive upload CORS, no admin API exposure in ordinary deployments, explicit service references, no runtime deterministic telemetry test hook, no browser telemetry config, environment containment |
 
 When an adopted OpenTelemetry subsystem is present, the telemetry portion of this threat model also covers the surfaces below. Each row names the OpenTelemetry NLSpec acceptance criteria that verify its control. The rows do not by themselves create a Core 05 publication claim.
@@ -2572,6 +2588,25 @@ Definition of Done:
   `claim:network_flow_activity` passes, and the claim of NF-REQ-179 passes.
   - Claim: `network_flow_activity`
 
+#### 9.0.8 Outbound Messaging claim manifest
+
+An Outbound Messaging claim requires a passing Base claim, every requirement
+block tagged `outbound_messaging`, and the claim of OM-REQ-110 in
+`docs/outbound-messaging-nlspec.md`.
+
+Definition of Done:
+
+- prerequisite claim: Base
+- additional requirement selector: `profile:outbound_messaging`
+- additional criterion selector: `claim:outbound_messaging`
+- companion claim: OM-REQ-110, every criterion and live check of section 15 of
+  the Outbound Messaging NLSpec
+- **AC-715**: An Outbound Messaging claim is conformant only when the Base claim
+  passes, every requirement selected by `profile:outbound_messaging` is
+  implemented, every criterion selected by `claim:outbound_messaging` passes,
+  and the claim of OM-REQ-110 passes.
+  - Claim: `outbound_messaging`
+
 ### 9.1 Base Profile criteria
 
 - **AC-001**: An analyst can create a new timeline row by typing into a blank grid cell and pressing Enter, with no modal and no required form.
@@ -3476,6 +3511,22 @@ These criteria provide direct runtime-family verification for substantive base-p
   - Claim: `network_flow_activity`
 - **AC-647**: Return restores the surface, record, query, and scroll position. A failed activation pushes no origin.
   - Claim: `network_flow_activity`
+
+### 9.1C Outbound Messaging Extension Profile criteria
+
+- **AC-716**: With the Outbound Messaging profile unclaimed, a destination
+  manifest path stops startup. With it claimed, a missing or invalid manifest
+  stops startup before readiness with the reason code of REQ-04-077, and no
+  output holds a webhook URL.
+  - Claim: `outbound_messaging`
+- **AC-717**: Each accepted outbound message has exactly one requested and
+  exactly one final audit occurrence. Previews, rejections and replays have
+  none.
+  - Claim: `outbound_messaging`
+- **AC-718**: Restoring a backup that holds `queued` and `sending` outbound
+  messages ends them as `unknown` and sends nothing, with the profile claimed
+  and unclaimed on the target.
+  - Claim: `outbound_messaging`
 
 ### 9.2 Import Extension Profile criteria
 
@@ -4590,7 +4641,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 
 
-- **AC-370**: `GET /api/v1/extensions` succeeds for an authenticated current session, including one with `is_deployment_admin=false` and zero current incident memberships. The route returns the common success envelope with `data.extensions[]` ordered by `profile_id asc`; the exact current-profile set is `enterprise_authentication`, `import`, `incident_portability`, `network_flow_activity`, `reference_pack`, and `snapshot_reporting`; each item contains exactly `profile_id`, `claimable`, `claimed`, `contract_major`, `route_families[]`, `workspace_keys[]`, and `capabilities[]`; `network_flow_activity` uses major `11`, workspace `network_analysis`, its validated published claim state, and an empty capability array; every other capability array is empty; each route family matches Core 01 and is ordered ascending; compatible decoders ignore unknown additive members but never execute them; pagination members fail with `400 error.code='invalid_pagination_request'` and `error.details.reason_code='pagination_not_supported'`; and the route discloses no provider secrets, provider claim maps, implementation/document versions, registry digests, or live extension-family payload.
+- **AC-370**: `GET /api/v1/extensions` succeeds for an authenticated current session, including one with `is_deployment_admin=false` and zero current incident memberships. The route returns the common success envelope with `data.extensions[]` ordered by `profile_id asc`; the exact current-profile set is `enterprise_authentication`, `import`, `incident_portability`, `network_flow_activity`, `outbound_messaging`, `reference_pack`, and `snapshot_reporting`; each item contains exactly `profile_id`, `claimable`, `claimed`, `contract_major`, `route_families[]`, `workspace_keys[]`, and `capabilities[]`; `network_flow_activity` uses major `11`, workspace `network_analysis`, its validated published claim state, and an empty capability array; every other capability array is empty; each route family matches Core 01 and is ordered ascending; compatible decoders ignore unknown additive members but never execute them; pagination members fail with `400 error.code='invalid_pagination_request'` and `error.details.reason_code='pagination_not_supported'`; and the route discloses no provider secrets, provider claim maps, implementation/document versions, registry digests, or live extension-family payload.
   - Claim: `base`
 - **AC-371**: When `GET /api/v1/extensions` reports one or more items with `claimed=false`, probing each such profile's declared `route_families[]` root and one descendant route under that same family returns `404 error.code='extension_profile_not_claimed'`, `error.retryable=false`, and `error.details` containing the matching `profile_id` and canonical matched `route_family`. That result is returned before family-specific authorization or policy evaluation for the unclaimed family; a path outside all reserved base and extension families does not use `extension_profile_not_claimed`; and a valid path inside a claimed extension family does not use `extension_profile_not_claimed` solely because the family currently has zero resources or because ordinary family authorization later denies access.
   - Claim: `base`
@@ -5338,7 +5389,7 @@ capture, conflict, queue, saved-view and authorization criteria apply.
   - Claim: `base`
 - **AC-640**: No emitted configuration carries a normalization, bulk-mention, custody, or MITRE key. Resolution, merge, and candidate results are identical for a `stub` and a `canonical` fixture.
   - Claim: `base`
-- **AC-641**: Record-context registry generation fails for each of: an undeclared workspace key, an undeclared entry target, a seed field outside the list, an eligibility value outside the field registry, and an unknown kind.
+- **AC-641**: Record-context registry generation fails for each of: an undeclared workspace key, an undeclared entry target, a seed field outside the list, an eligibility value outside the field registry, an unknown kind, and an `explicit_send` row whose profile is not `owner_declared`.
   - Claim: `base`
 - **AC-642**: Every emitted `inspector_config_v1`, owner fragment, and descriptor digest is byte-identical before and after the entry shape changes.
   - Claim: `base`
@@ -5942,6 +5993,19 @@ Provider-definition configuration MUST NOT create, delete, rotate, or retire any
 Profiles: enterprise_authentication
 Verified by: AC-298, AC-352, AC-427, AC-435..AC-436
 
+#### 12.3.4A Outbound Messaging claim and destination manifest
+
+**REQ-04-178**
+`outbound_messaging.claimed` activates the Outbound Messaging profile;
+omission means `false`. `outbound_messaging.destination_manifest_path` is
+required when it is `true` and invalid otherwise. Path, file, JSON, secret
+and failure rules are those of REQ-04-115 and REQ-04-116, with the
+`outbound_manifest_*` reason codes of REQ-04-077. The Outbound
+Messaging NLSpec owns the manifest's members. Webhook URLs are secrets and
+exist only behind `secret_ref_v1`.
+Profiles: outbound_messaging
+Verified by: AC-716
+
 #### 12.3.5 Application public origin
 
 **REQ-04-110**
@@ -6222,6 +6286,15 @@ Deployment-configuration validation failures MUST surface the top-level error co
 - `provider_manifest_referenced_file_invalid`,
 - `provider_type_change_not_supported`,
 - `provider_manifest_persist_failed`,
+- `outbound_manifest_path_missing`,
+- `outbound_manifest_not_readable`,
+- `outbound_manifest_not_regular_file`,
+- `outbound_manifest_encoding_invalid`,
+- `outbound_manifest_parse_error`,
+- `outbound_manifest_schema_invalid`,
+- `outbound_manifest_secret_ref_invalid`,
+- `outbound_manifest_secret_missing`,
+- `outbound_manifest_webhook_url_invalid`,
 - `network_flow_cursor_key_missing`,
 - `network_flow_cursor_key_invalid`,
 - `network_flow_cursor_key_id_conflict`,
@@ -6250,7 +6323,7 @@ Deployment-configuration validation failures MUST surface the top-level error co
 
 `invalid_telemetry_config` is valid only when an adopted OpenTelemetry NLSpec is active. It MUST be used only for syntactically invalid adopted `telemetry.*` keys, invalid explicit `null`, invalid enum values, invalid cross-key combinations, unsafe telemetry header declarations, invalid endpoint values, and forbidden environment-passthrough attempts. These failures still surface under top-level `error.code='invalid_deployment_config'`.
 Profiles: base
-Verified by: AC-294, AC-295, AC-296, AC-298, AC-320, AC-433, AC-434, AC-435, AC-526
+Verified by: AC-294, AC-295, AC-296, AC-298, AC-320, AC-433, AC-434, AC-435, AC-526, AC-716
 
 **REQ-04-078**
 Validation of the effective deployment configuration MUST complete before any HTTP listener, WebSocket listener, or background-job runner starts. Invalid deployment configuration MUST cause non-zero process exit. The implementation MUST NOT partially start and then discover deployment-configuration invalidity later during analyst workflow.

@@ -4256,7 +4256,7 @@ Each eligible entry contributes one command in the Follow up family under the
 REQ-03-319 derivation, and Commands MUST NOT hold a separate registry of
 profile entries. Imported-record provenance navigation under REQ-03-324 is the
 `committed_sources_for_record` entry. The Details panel MUST NOT present it.
-Profiles: base, import, network_flow_activity
+Profiles: base, import, network_flow_activity, outbound_messaging
 Verified by: AC-624, AC-625, AC-626, AC-627, AC-644, AC-647
 
 **REQ-03-322**
@@ -4640,3 +4640,16 @@ record or scroll position. The source presentation does not depend on the lifeti
 of Import sessions or jobs.
 Profiles: import
 Verified by: AC-626, AC-629
+
+## 23. Outbound message control
+
+**REQ-03-328**
+The claimed Outbound Messaging profile MUST expose the `outbound_messages`
+incident control. It is reached from a saved Communications Log row through
+the `send_communication` entry. Its two steps, its wording and its focus
+rules are those of the Outbound Messaging NLSpec section 11. Dismissal
+MUST restore the originating surface, selected record, query and scroll
+position. Sending MUST NOT create, change or complete a Communications Log
+row, and the client MUST NOT offer to do so as part of sending.
+Profiles: outbound_messaging
+Verified by: OM-AC-16

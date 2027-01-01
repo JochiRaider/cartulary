@@ -1,5 +1,5 @@
 ---
-version: 0.30.0
+version: 0.31.0
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -525,6 +525,10 @@ popovers, and the active table's tab lies whole inside the strip of tables
 (§13.1). Three acceptance criteria are added (§18.3). It adds no token,
 component variant or fixture. `contracts/design/presentation.v2.json` gains
 the new family with the build.
+Version 0.31.0 adds the entry and the dialog for an outbound message to
+§12.7A, under the Appendix J record "Outbound Messaging OM-1 and OM-3". It
+adds one contract paragraph and no token, component variant, fixture or
+acceptance criterion.
 
 ## 2. Normative language and statement classes
 
@@ -2998,7 +3002,8 @@ inspector-specific rows.
 
 Core restatement. Owner: Core 01 §7.4.1A, REQ-01-615a, REQ-01-674, REQ-01-709,
 REQ-01-711, REQ-01-712, REQ-01-713; Core 03 §2.3A, REQ-03-319, REQ-03-320, REQ-03-321,
-REQ-03-322, REQ-03-325, REQ-03-326. Those owners define which commands and
+REQ-03-322, REQ-03-325, REQ-03-326, REQ-03-328; Outbound Messaging NLSpec §11.
+Those owners define which commands and
 regions exist, what each one does, and when a record-context entry is
 eligible. This section governs only their presentation.
 
@@ -3092,6 +3097,15 @@ removable endpoint filter and states the table scope its result covers.
 
 External dependency. Network Flow Activity NF-REQ-054g owns the rest of that
 arrival state, including the seeded result and its grouping by table.
+
+Design contract. On a saved Communications Log row the open in group carries
+the row `Send to an outside channel`. It opens a dialog with the steps Write
+and Review. Review shows the destination, its audience, the TLP marking and
+the exact text in one inert block that keeps its line breaks, followed by one
+sentence that the service can read the message and that it cannot be recalled.
+The send button names the destination. It is the only primary action of the
+step and does not take initial focus. The unknown state uses the warning
+treatment, never the success or error treatment.
 
 Design contract. From an adjacent dock, the destination owner takes focus
 after admission. From a narrow-viewport overlay, the overlay closes before

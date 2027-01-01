@@ -4,7 +4,7 @@ status: adopted/current
 document_class: nlspec
 profile: base
 schema_id: cartulary.extensions_subsystem_nlspec.v1
-document_version: 0.14.15
+document_version: 0.14.16
 contract_major: 2
 ---
 
@@ -12,7 +12,9 @@ contract_major: 2
 
 The 2026-11-08 coordinated amendment adopts Reference Pack 0.5.0 / profile major 4. Configuration shape/namespace and lifecycle Jobs remain v2; pack contract v3, generic dataset v1, sets/catalogs v3 and consumer bindings are owned by Reference Pack. No predecessor reader or conversion is admitted.
 
-Version `0.14.15` is adopted/current by the maintainer's adoption of report builder unit SU-26, recorded in Appendix J. It is a coordinated patch: EXT-AC-159 bounds `snapshot_reporting.composition_export_worker_v1` at one active attempt per process, as Report Composition 2.4.0 REQ-RC-131 requires. No contract major, route or schema changes.
+Version `0.14.16` is adopted/current by the maintainer's adoption of Outbound Messaging unit OM-1, recorded in Appendix J. It is a coordinated patch: Tables 6-A and 6-B name the new profile `outbound_messaging` at contract major `1`, and EXT-AC-159 bounds `outbound_messaging.deliver_worker_v1` at one active attempt per process, as the Outbound Messaging NLSpec requires. Extensions contract major 2 and every Extensions schema and algorithm are unchanged. The generated registry, owner-fragment, client-support and integrity artifacts change when the profile is built, because the registry gains a descriptor.
+
+Version `0.14.15` was adopted by the maintainer's adoption of report builder unit SU-26, recorded in Appendix J. It is a coordinated patch: EXT-AC-159 bounds `snapshot_reporting.composition_export_worker_v1` at one active attempt per process, as Report Composition 2.4.0 REQ-RC-131 requires. No contract major, route or schema changes.
 
 Version `0.14.14` was adopted by the maintainer's adoption of report builder unit SU-8 part (b), recorded in Appendix J. It is a coordinated patch: Table 6-A, EXT-REQ-211 and EXT-AC-156 name workspace `report_builder` for `snapshot_reporting`, which Core 03 REQ-03-011A and Report Composition NLSpec 2.1.0 REQ-RC-140 declare. Under Table 14-B a new additive workspace is a minor of the profile owner's document and keeps the contract major, so `snapshot_reporting` stays at major `3`. A separate correction in the same version makes EXT-REQ-211 name Network Flow contract major `11`, the major of Table 6-A, Core 00 and the authored owner fragments; it said `10`. Extensions contract major 2 and every Extensions schema and algorithm are unchanged. The generated registry, owner-fragment, client-support and integrity artifacts change because the Snapshot and Reporting descriptor gains a workspace.
 
@@ -631,6 +633,7 @@ Verified by: EXT-AC-003, EXT-AC-004, EXT-AC-011, EXT-AC-016, EXT-AC-024, EXT-AC-
 | `import` | `true` | `1` | `import.claimed` | `/api/v1/import-sessions`; `/api/v1/incidents/{incident_id}/committed-sources` | `[]` | none |
 | `incident_portability` | `true` | `1` | `incident_portability.claimed` | `/api/v1/incident-bundles` | `[]` | none |
 | `network_flow_activity` | `true` | `11` | `network_flow_activity.claimed` | `/api/v1/incidents/{incident_id}/network-flow` | `["network_analysis"]` | `import`, major `1` |
+| `outbound_messaging` | `true` | `1` | `outbound_messaging.claimed` | `/api/v1/incidents/{incident_id}/outbound-messages` | `[]` | none |
 | `reference_pack` | `true` | `4` | `reference_pack.claimed` | `/api/v1/reference-packs` | `[]` | none |
 | `snapshot_reporting` | `true` | `3` | `snapshot_reporting.claimed` | `/api/v1/incidents/{incident_id}/releases`; `/api/v1/incidents/{incident_id}/report-compositions`; `/api/v1/incidents/{incident_id}/retained-report-artifacts`; `/api/v1/releases`; `/api/v1/snapshots` | `["report_builder"]` | none |
 
@@ -642,6 +645,7 @@ Verified by: EXT-AC-003, EXT-AC-004, EXT-AC-011, EXT-AC-016, EXT-AC-024, EXT-AC-
 | `import` | `core_managed` | `none` | `no_authoritative_incident_state` | `no_participation` |
 | `incident_portability` | `core_managed` | `none` | `no_authoritative_incident_state` | `no_participation` |
 | `network_flow_activity` | `extension_versioned`, current `7`, minimum `7`, lineage `network_flow_activity.state_v1`, `empty_state_policy=allowed`, initialization `empty` | `none` | `participant` | `participant` |
+| `outbound_messaging` | `core_managed` | `owner_declared` | `no_authoritative_incident_state` | `no_participation` |
 | `reference_pack` | `core_managed` | `owner_declared` | `no_authoritative_incident_state` | `no_participation` |
 | `snapshot_reporting` | `core_managed` | `none` | `no_authoritative_incident_state` | `participant` |
 
@@ -4411,7 +4415,7 @@ The implementation and coordinated specification set are conformant only when ev
 | `EXT-AC-156` | The standard client registry covers every claimable workspace profile including the current Network Flow major adopted by NF-REQ-006a and workspace `network_analysis` and Snapshot and Reporting major `3` and workspace `report_builder`, and linearized reservation, stale/current generation, concurrency, rollover, authorization loss, and Base identity preservation are exact. |
 | `EXT-AC-157` | Every capability surface emits `[]`; nonempty facts, arrays, and activation attempts are rejected with `extension_capability_not_supported` and execute no behavior. |
 | `EXT-AC-158` | A preparation/activation operation failing before `serving` prevents publication and exits `2` under EXT-REQ-214 unless an admitted fatal condition occurs. Unexpected termination after a mandatory component becomes prepared invokes fatal shutdown and exits `70` before bind, before serving or while serving. Confirmed lease loss and other admitted fatal-integrity conditions also exit `70` during startup. State and committed jobs are preserved, ordinary operation failure does not imply component loss, and fatal components never restart in-process. |
-| `EXT-AC-159` | Generated worker runtime contracts assign every runnable job kind exactly once, enforce maximum `1` for Network Flow graph materialization and Report Composition's deck export (`snapshot_reporting.composition_export_worker_v1`) and `8` for the other existing workers, reject malformed or duplicate assignments before readiness, and let non-saturated worker kinds progress while another kind is saturated. |
+| `EXT-AC-159` | Generated worker runtime contracts assign every runnable job kind exactly once, enforce maximum `1` for Network Flow graph materialization, Report Composition's deck export (`snapshot_reporting.composition_export_worker_v1`) and outbound message delivery (`outbound_messaging.deliver_worker_v1`) and `8` for the other existing workers, reject malformed or duplicate assignments before readiness, and let non-saturated worker kinds progress while another kind is saturated. |
 | `EXT-AC-160` | State-registry and runtime evidence distinguish executable migrations from inert ledger definitions; fresh state 7 initializes normally, and state 1/2/3/4/5/6 rejects unchanged at claim. Structural restore preserves exact current-codec state without profile semantic execution; invalid retained diagnostics or v1 graph declarations fail subsequent claim before publication. No failed structural restore serves. Historical ledger facts expose no executable migration into state 7. |
 
 # 29. Coordinated adoption gates and required companion amendments

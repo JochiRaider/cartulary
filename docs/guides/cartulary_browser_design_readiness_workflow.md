@@ -357,9 +357,9 @@ failed refresh, uncertain mutation, and authorization loss. Refresh recovery mus
 not resend an accepted write. Existing fixtures are the repeatable route to states
 that cannot safely or reliably be created during ordinary manual interaction.
 
-## Cover all six current extension profiles
+## Cover all seven current extension profiles
 
-Core 00 §4.2 recognizes exactly six profiles. The following is review navigation,
+Core 00 §4.2 recognizes exactly seven profiles. The following is review navigation,
 not a replacement profile or test-row registry. Use current owner catalogs to
 select evidence; source modules and verification owner IDs can differ.
 
@@ -369,6 +369,7 @@ select evidence; source modules and verification owner IDs can differ.
 | Incident Portability — Core 01 portability owner | Claimed; deployment-admin import from Deployment administration → Incident import. | Real bundle admission, queued/running/terminal jobs, cancellation, observation recovery, access confirmation and Open. Use `module.incidentbundles` and incident-import browser rows. | Backend export and descriptor coverage do not imply an export browser UI or permission to access every incident. |
 | Reference Pack — Core 01 reference-data owner | Claimed; Deployment administration → Reference packs. | Catalog/search/filtering, staged import, activate/disable/reverify, exact-scope refresh, retained jobs and recovery. Use `module.reference_data`. | The subsystem NLSpec remains draft. Its proposed formats and workflows are not current setup requirements. |
 | Network Flow Activity — adopted Network Flow and Graph Projection NLSpecs | Claimed with Import dependency and distinct generated key material; Network Analysis tab. | Import/mapping, tables, query pages, temporal graphs, contributors, saved graphs, explicit indicator linking, local selection/focus and stale recovery. Use `module.networkflow`, `web.networkflow`, and applicable graph owner evidence. | The `default` comparison omits this workspace. Graph labels and coordinates do not replace semantic identities. |
+| Outbound Messaging — adopted Outbound Messaging NLSpec | Claimed with a destination manifest; a saved Communications Log row → Send to an outside channel. | None yet. The NLSpec's section 15 names the checks. | Adopted on 2027-01-01 and not built yet. |
 | Enterprise Authentication — Core 01/Core 04 | Presentation fixtures, or a separately configured claimed deployment with valid OIDC/SAML provider manifest. Anonymous sign-in and existing Account/Users controls. | Provider discovery/begin, local fallback, session/root convergence, accessible errors and recovery. Use `module.auth` and its enterprise browser selectors. | Existing presentation fixtures simulate provider responses. They do not exercise a real IdP or prove OIDC/SAML verification. |
 | Snapshot/Reporting — adopted Reporting and Report Composition NLSpecs | Claimed, valid template/source inputs, and authorized incident access. | Use `module.reporting` and `module.reportcomposition` owner evidence for snapshots, compositions, immutable versions, render/release and outputs. Record applicable output inspection separately. | The current frontend has no report-composition workspace. A passing backend slice or an API resource is not browser design coverage; record this product-surface gap. |
 
