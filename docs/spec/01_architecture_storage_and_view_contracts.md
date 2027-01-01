@@ -30,7 +30,9 @@ build's client asset-set manifest (Extensions EXT-REQ-220). Every
 `2xx` and `304` response for a static file MUST carry `ETag` with the
 quoted value `sha256:<digest>`, where `<digest>` is the `sha256` of
 the file's row, and `Cache-Control: no-cache`, and MUST NOT carry
-`Last-Modified`. A `GET` or `HEAD` request whose `If-None-Match`
+`Last-Modified`. The entity tag is strong, except in a response that
+answers with the file's gzip form (REQ-01-726), where it is the weak
+tag of the same value, `W/"sha256:<digest>"`. A `GET` or `HEAD` request whose `If-None-Match`
 matches that entity tag (RFC 9110 §13.1.2) MUST receive `304` with no
 body in place of the file. A request without such a match MUST NOT
 receive `304`, and `If-Modified-Since` MUST NOT be evaluated: a date
@@ -45,6 +47,73 @@ that a browser asks at each load for the document that names the
 current build's files.
 Profiles: base
 Verified by: AC-703
+
+**REQ-01-726 — The content coding of an answer**
+The server MUST send every HTTP answer without a content coding (RFC
+9110 §8.4), except a static file's as this requirement says and an
+operation's as REQ-01-727 says. `gzip` is the only coding it applies.
+
+*Static files.* A static file (REQ-01-722) has a gzip form when that
+form is at least one tenth shorter than the file, so a file whose own
+format is compressed has none. Packaging the browser build makes the
+form, and no request compresses a static file. The form decodes to
+exactly the bytes of the file's manifest row; startup validation MUST
+prove that and refuse a build where it fails. The form is a
+representation of the file: it has no address and no manifest row of its
+own.
+
+For a file with a gzip form, a `GET` or `HEAD` request that prefers
+gzip MUST be answered with that form, with `Content-Encoding: gzip` and
+the form's length in `Content-Length`. Every other request MUST be
+answered with the file itself and no `Content-Encoding`. `Content-Type`
+is the file's in both answers, and both, with every `206` and `304`
+response for the file, MUST carry `Vary: Accept-Encoding`.
+
+*Preference.* A request prefers gzip when its `Accept-Encoding` gives
+`gzip` a weight above zero that is not below the weight it gives
+`identity` by name. `x-gzip` is read as `gzip`, and `*` stands for
+`gzip` when neither is named. A request without the field, with a field
+that does not parse or with a `Range` field does not prefer gzip. The
+server MUST NOT refuse a request for its `Accept-Encoding`.
+Profiles: base
+Verified by: AC-713
+
+**REQ-01-727 — The content coding of an operation's answer**
+An operation's `200` answer has a gzip form only when its owner's route
+contract declares the coding `gzip` for it and its owner's specification
+names it with the grounds below. Core declares it for no operation of its
+own. A declared operation MUST answer a request that prefers gzip
+(REQ-01-726) with that form and `Content-Encoding: gzip`, and every other
+request with the body itself. Both answers carry `Vary: Accept-Encoding`,
+and the form decodes to exactly the body. Every other status of the
+operation is answered without a coding.
+
+The platform's one writer of operation answers applies the coding from
+the declaration. An operation's own code MUST NOT code an answer or read
+`Accept-Encoding`.
+
+The length of a coded body tells an observer of the connection how much
+of its text repeats, and so can confirm a guess at text the body holds.
+An owner MUST NOT declare the coding for an operation unless all of these
+hold for every `200` answer its closed schema admits:
+
+- *No secret.* No member holds a credential, a key, a session, CSRF,
+  invitation or enrolment token, or another value that grants access to
+  whoever knows it.
+- *No guessing.* Nobody who may not read the answer can choose text that
+  it repeats and change that text at will from one request to the next:
+  not with the request, because another site cannot send it under the
+  user's session with text of its own, and not by writing what the answer
+  reads.
+- *A measured gain.* For the largest answer the operation's default
+  limits admit, the form is at most half as long as the body, and the
+  processor time and the memory of making it and the time to receive the
+  answer were measured with the coding and without it.
+
+A change that ends one of these for a declared operation MUST end its
+declaration.
+Profiles: base
+Verified by: AC-714
 
 Microservice decomposition is out of scope for current conformance.
 

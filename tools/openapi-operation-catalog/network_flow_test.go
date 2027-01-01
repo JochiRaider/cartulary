@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -105,9 +106,13 @@ func TestNetworkFlowRouteProjection(t *testing.T) {
 	if !reflect.DeepEqual(routes, want) {
 		t.Fatalf("projection = %#v\nwant %#v", routes, want)
 	}
+	routes[0].GzipSuccess = true
 	generated, err := renderNetworkFlow(routes)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if count := bytes.Count(generated, []byte("GzipSuccess: true},")); count != 1 {
+		t.Fatalf("generated routes that declare a content coding = %d, want the one of two", count)
 	}
 	for _, fragment := range []string{
 		`{RouteID: "fx.tables.list", OwnerID: "module.fixture", Availability: "fixture_profile", Method: "GET"`,
@@ -200,6 +205,13 @@ func TestNetworkFlowRouteProjection(t *testing.T) {
 		{"forbidden body with schema", func(routes, _, _, _ map[string]any) {
 			route(routes, 1)["request_schema_id"] = "fixture.list_request.v1"
 		}, "forbids a body but declares request schema"},
+		{"unknown content coding", func(_, policy, _, _ map[string]any) {
+			policy["operations"].([]any)[0].(map[string]any)["success_content_coding"] = "br"
+		}, `declares the content coding "br", want gzip or none`},
+		{"content coding without a 200 answer", func(routes, policy, _, _ map[string]any) {
+			route(routes, 1)["success_http_statuses"] = []any{202}
+			policy["operations"].([]any)[0].(map[string]any)["success_content_coding"] = "gzip"
+		}, "declares a content coding for a 200 answer it does not give"},
 		{"unknown body policy", func(_, policy, _, _ map[string]any) {
 			policy["operations"].([]any)[0].(map[string]any)["body"] = "optional"
 		}, `has body policy "optional"`},
@@ -243,6 +255,17 @@ func TestNetworkFlowRouteProjection(t *testing.T) {
 		}
 		if bodies != 13 {
 			t.Fatalf("routes with a body declaration = %d, want 13", bodies)
+		}
+		// NF-REQ-226 names these two and its grounds for them. A third needs
+		// its own review first (Core 01 REQ-01-727).
+		var coded []string
+		for _, route := range routes {
+			if route.GzipSuccess {
+				coded = append(coded, route.RouteID)
+			}
+		}
+		if want := []string{"nf.graph_views.result", "nf.graphs.query"}; !slices.Equal(coded, want) {
+			t.Fatalf("routes that declare a content coding = %q, want %q", coded, want)
 		}
 	})
 }

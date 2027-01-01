@@ -1,7 +1,7 @@
 ---
 title: Network Flow Activity NLSpec
 status: adopted/current
-document_version: 11.6.0
+document_version: 11.7.0
 contract_major: 11
 profile_id: network_flow_activity
 document_class: nlspec
@@ -9,7 +9,18 @@ document_class: nlspec
 
 ## 1. Status, scope, authority, and extension profile
 
-Version `11.6.0` is adopted/current. The maintainer adopted it on 2026-12-31
+Version `11.7.0` is adopted/current. The maintainer adopted it on 2027-01-01,
+with the approval of compressed data answers for operations on an explicit
+list, the graph answer first, once each has passed a security review. NF-REQ-226
+declares the content coding `gzip` of Core 01 REQ-01-727 for the `200` answers of
+`nf.graphs.query` and `nf.graph_views.result`, with its grounds. Table 1-A gains a
+minor-version class for such a declaration, and NF-AC-133 is added. NF-REQ-181
+names this document version. Contract major 11, state 7, configuration major 2,
+every route, wire contract, schema identifier, row object, digest, limit value,
+error code, reason token and closed wire token, and every earlier requirement and
+acceptance-criterion identifier, are unchanged.
+
+Version `11.6.0` was adopted on 2026-12-31
 with the answer "Adopt GD-9 (Recommended)", given to the question whether to
 adopt unit GD-9 of the Network Flow graph drawing plan. NF-REQ-138 orders all
 six limits of a graph and has every answer independent of the order in which
@@ -240,6 +251,7 @@ Network Flow MUST NOT define or emit profile-local contract-discovery metadata. 
 | Changed durable storage form of retained state, with a new logical row contract version, that every read rebuilds into unchanged routes, wire members, schemas, persisted resources, identifiers, digests, error codes and closed tokens | Increment minor version. |
 | Raised Table 20-A resource-limit default, within that limit's unchanged minimum and maximum, that changes no route, wire member, schema, state, error code, or closed token | Increment minor version. |
 | A Core platform admission rule that applies to every public JSON operation and adds no Network Flow route, wire member, schema, state, error code, or closed token | Increment minor version. |
+| The content coding of Core 01 REQ-01-727, declared for the success answer of an existing route, that changes no route, status, decoded body, schema, error answer, or stored resource | Increment minor version. |
 | An error answer brought to adopted text, in the limit an over-limit request names, the `actual` it reports, or the human-readable summary of Core 01 REQ-01-229, that changes no route, status, error code, reason token, wire member, schema, accepted result, or stored resource | Increment minor version. |
 | Any other changed default, limit, ordering, normalization, identity, digest, lifecycle, authorization, disclosure, or audit behavior | Increment contract major and every affected schema or algorithm ID. |
 | Changed source aliases, requiredness, transform, empty-value policy, or timestamp interpretation | Introduce a new immutable `source_profile_id`; do not mutate the prior profile. |
@@ -3231,6 +3243,13 @@ A route not listed in Table 17-A is unavailable in v1. The implementation MUST N
 
 All successful GET, PATCH, DELETE, and read-query routes in Table 17-A return HTTP `200`. `nf.indicator_links.create` returns `201` when it inserts a binding and `200` when it reuses an existing binding under a new idempotency key. Exact replay returns the original committed status and body. Error HTTP status is the exact Table 21-B mapping; a route MUST NOT select status by implementation exception class.
 
+**NF-REQ-226**
+`nf.graphs.query` and `nf.graph_views.result` declare the content coding `gzip` of Core 01 REQ-01-727 for their `200` answers. No other route of Table 17-A declares a content coding. The grounds that Core 01 REQ-01-727 requires are:
+
+- No secret. `cartulary.network_flow.graph_query_result.v3` and `cartulary.network_flow.graph_view_result.v6` hold identifiers, digests, endpoint addresses, ports, protocols, counters, times, limits, closed tokens, the accepted semantic query, and a saved graph's display name. None of them grants access to whoever knows it: every route of Table 17-A is decided by the session and the incident role.
+- No guessing. Another site cannot send either request under the user's session with text of its own: `nf.graphs.query` admits only a JSON request body (Core 01 REQ-01-724), and `nf.graph_views.result` admits neither a body nor a query parameter. What the answers read is written by incident members, who may read them, or comes from imported traffic records, whose text reaches an answer only when a member imports a file.
+- A measured gain. For a graph of 5,000 vertices and 10,000 edges, the defaults of Table 20-A, the form is less than one fifth as long as the body.
+
 ### 17.3 Source profile list
 
 **NF-REQ-154**
@@ -4231,6 +4250,7 @@ require one row, selector, or fixture annotation per criterion.
 | `NF-AC-129` | A row query sorted by `network_flow_table_order` returns each table's rows contiguously, with tables in workspace order, on a fixture whose table identifier order differs from its creation order. A continuation that crosses a table boundary returns no duplicate and no gap, and a seeded result groups its matches in that order. |
 | `NF-AC-131` | For one accepted result the graph drawing holds exactly the objects of the object lists for the same result and bucket, with each edge in exactly one line and each `unknown` line undirected. A press on a vertex or on a one-edge line issues the contributor query of NF-REQ-168 or NF-REQ-169 with the stable selector and no position, label, or line value; a press on a several-edge line lists its edges and issues no request. A selection made in either presentation shows in the other. A vertex present in two buckets has one position in both, two layouts of one result give the same positions, and no request, stored resource, or browser storage holds a position. With no usable graphics context, after an unrestored context loss, and for a result over 5,000 vertices or 10,000 edges, the panel states the reason, draws no part of the result, and keeps the object lists working. Computing positions does not change the status-strip token. |
 | `NF-AC-132` | For each two limits of NF-REQ-138 that one selection exceeds at once, every order of its source rows returns the reason of the earlier limit and the same `actual`, with and without time buckets, and no partial output. |
+| `NF-AC-133` | With `Accept-Encoding: gzip`, `nf.graphs.query` and `nf.graph_views.result` answer `200` with `Content-Encoding: gzip` and `Vary: Accept-Encoding`, and the body decodes to the answer given without the coding for the same accepted source. Their error answers, and every answer of the other routes of Table 17-A, carry no `Content-Encoding`. |
 
 
 ## 24. Core amendments and adoption blocker checklist
@@ -4265,7 +4285,7 @@ This NLSpec may remain `adopted/current` only while the adoption checklist in Ta
 
 **NF-REQ-181**
 The primary owner document identity is
-`cartulary.network_flow_activity.current.v11`, version `11.6.0`. Its runtime
+`cartulary.network_flow_activity.current.v11`, version `11.7.0`. Its runtime
 dependency is `profile_id='import'`, `required_contract_major=1`, bound to the
 exact Import owner manifest version and digest selected by the Extensions
 dependency declaration set. The recognized profile is claimable at contract

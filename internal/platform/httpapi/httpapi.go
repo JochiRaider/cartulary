@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"path"
 	"strconv"
@@ -76,19 +77,58 @@ func registerAssets(mux *http.ServeMux, build staticFileSource) error {
 	return nil
 }
 
-// serveStaticFile answers one static file as Core 01 REQ-01-722 requires. Its
-// validator is the digest of its manifest row, and a browser is told to ask
-// before it reuses a copy. The file has no date: every build's files carry
-// the same one, so a date cannot tell one build's file from another's.
-// http.ServeContent answers a matching If-None-Match with 304 from the ETag
-// set here, and with the zero time it sends no Last-Modified and reads no
-// If-Modified-Since.
+// serveStaticFile answers one static file as Core 01 REQ-01-722 and
+// REQ-01-726 require. Its validator is the digest of its manifest row, and a
+// browser is told to ask before it reuses a copy. The file has no date: every
+// build's files carry the same one, so a date cannot tell one build's file
+// from another's. http.ServeContent answers a matching If-None-Match with 304
+// from the ETag set here, and with the zero time it sends no Last-Modified and
+// reads no If-Modified-Since.
+//
+// A request that prefers gzip receives the form that packaging made, where
+// there is one. The two forms share one digest, so the coded one's tag is
+// weak: it names the same file and not the same bytes (RFC 9110 §8.8.1).
 func serveStaticFile(w http.ResponseWriter, r *http.Request, file webassets.StaticFile) {
-	w.Header().Set("ETag", `"sha256:`+file.SHA256+`"`)
+	contentType, err := staticContentType(file)
+	if err != nil {
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	tag := `"sha256:` + file.SHA256 + `"`
+	content := &staticContent{length: file.ByteLength, open: file.Open}
+	if file.Gzip != nil {
+		w.Header().Set("Vary", "Accept-Encoding")
+		if prefersGzip(r) {
+			tag = "W/" + tag
+			content = &staticContent{length: file.Gzip.ByteLength, open: file.Gzip.Open}
+			w = gzipAnswer{w}
+		}
+	}
+	w.Header().Set("ETag", tag)
 	w.Header().Set("Cache-Control", "no-cache")
-	content := &staticContent{file: file}
+	w.Header().Set("Content-Type", contentType)
 	defer content.close()
 	http.ServeContent(w, r, path.Base(file.LogicalPath), time.Time{}, content)
+}
+
+// staticContentType is the file's type from its name, or else from its first
+// bytes. It reads the file and never its gzip form, so both are answered with
+// one type.
+func staticContentType(file webassets.StaticFile) (string, error) {
+	if named := mime.TypeByExtension(path.Ext(file.LogicalPath)); named != "" {
+		return named, nil
+	}
+	reader, err := file.Open()
+	if err != nil {
+		return "", err
+	}
+	defer reader.Close()
+	start := make([]byte, 512) // all that http.DetectContentType considers
+	n, err := io.ReadFull(reader, start)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return "", err
+	}
+	return http.DetectContentType(start[:n]), nil
 }
 
 // staticContent is a static file's bytes for http.ServeContent, which seeks to
@@ -96,7 +136,8 @@ func serveStaticFile(w http.ResponseWriter, r *http.Request, file webassets.Stat
 // its start, so a read behind the opened position opens the file again, and a
 // read ahead of it reads up to there first.
 type staticContent struct {
-	file   webassets.StaticFile
+	length int64
+	open   func() (io.ReadCloser, error)
 	offset int64         // where the next Read starts
 	reader io.ReadCloser // the opened file, nil until the first Read
 	opened int64         // how far reader has read
@@ -108,7 +149,7 @@ func (c *staticContent) Seek(offset int64, whence int) (int64, error) {
 	case io.SeekCurrent:
 		offset += c.offset
 	case io.SeekEnd:
-		offset += c.file.ByteLength
+		offset += c.length
 	default:
 		return 0, errors.New("static file: unknown seek origin")
 	}
@@ -120,12 +161,12 @@ func (c *staticContent) Seek(offset int64, whence int) (int64, error) {
 }
 
 func (c *staticContent) Read(p []byte) (int, error) {
-	if c.offset >= c.file.ByteLength {
+	if c.offset >= c.length {
 		return 0, io.EOF
 	}
 	if c.reader == nil || c.opened > c.offset {
 		c.close()
-		reader, err := c.file.Open()
+		reader, err := c.open()
 		if err != nil {
 			return 0, err
 		}
@@ -562,10 +603,14 @@ func WriteSuccessWithPaging(w http.ResponseWriter, r *http.Request, status int, 
 }
 
 func WriteSuccessWithMeta(w http.ResponseWriter, r *http.Request, status int, data any, meta EnvelopeMeta) error {
-	return writeJSON(w, status, SuccessEnvelope{
-		Data: data,
-		Meta: meta,
-	})
+	envelope := SuccessEnvelope{Data: data, Meta: meta}
+	if metadata, resolved := OperationMetadataFromContext(r.Context()); resolved && metadata.GzipSuccess && status == http.StatusOK {
+		w.Header().Set("Vary", "Accept-Encoding")
+		if prefersGzip(r) {
+			return writeGzipJSON(w, envelope)
+		}
+	}
+	return writeJSON(w, status, envelope)
 }
 
 func WriteError(w http.ResponseWriter, r *http.Request, status int, code string, message string, details map[string]any) error {
@@ -655,7 +700,10 @@ func nextRequestID() string {
 func writeJSON(w http.ResponseWriter, status int, payload any) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
+	return encodeJSON(w, payload)
+}
 
+func encodeJSON(w io.Writer, payload any) error {
 	encoder := json.NewEncoder(w)
 	encoder.SetEscapeHTML(false)
 	return encoder.Encode(payload)

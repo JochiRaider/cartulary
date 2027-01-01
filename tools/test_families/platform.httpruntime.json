@@ -343,7 +343,10 @@
       "selector": {
         "package": "./internal/platform/httpapi",
         "tests": [
-          "TestRegisterAssets_AnswersStaticFilesByManifestDigest"
+          "TestPrefersGzip_ReadsAcceptEncoding",
+          "TestRegisterAssets_AnswersGzipFormWhenPreferred",
+          "TestRegisterAssets_AnswersStaticFilesByManifestDigest",
+          "TestWriteSuccess_CodesOnlyDeclaredAnswers"
         ]
       },
       "evidence_class": "unit",

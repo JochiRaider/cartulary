@@ -3,10 +3,12 @@ package webassets_test
 import (
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi/webassets"
 	"github.com/JochiRaider/cartulary/internal/testutil/browserbuild"
 	"io"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -148,5 +150,101 @@ func TestStaticFileUsesArchiveWhenPresent(t *testing.T) {
 func TestReadIndexHTMLRejectsMissingFinalPackage(t *testing.T) {
 	if _, err := webassets.Load(fstest.MapFS{"assets/fallback/index.html": {Data: []byte("fallback")}}); err == nil {
 		t.Fatal("missing final package admitted")
+	}
+}
+
+// A file's gzip form is the archive's own deflate stream as one gzip member,
+// and a file that it does not make a tenth shorter has none (Core 01
+// REQ-01-726). A stream that does not decode to the file's row refuses the
+// build, also where the archive's own reader would overlook it.
+func TestStaticFileGzipForm(t *testing.T) {
+	text := bytes.Repeat([]byte("export const value = 'fixture';\n"), 64)
+	noise := make([]byte, 4096) // as a compressed font: nothing repeats
+	state := uint32(1)
+	for i := range noise {
+		state = state*1664525 + 1013904223
+		noise[i] = byte(state >> 24)
+	}
+	static := map[string][]byte{
+		"assets/app.js": text, "assets/face.woff2": noise, "assets/tiny.js": []byte("export{};"), "assets/empty.txt": {},
+		// Both forms are shorter than their files: one by less than a tenth,
+		// and one by more.
+		"assets/under.bin": append(slices.Clone(noise), make([]byte, 400)...),
+		"assets/over.bin":  append(slices.Clone(noise), make([]byte, 600)...),
+	}
+	files := browserbuild.FilesOf(t, static)
+	b, err := webassets.Load(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name := range static {
+		file, ok := b.StaticFile(name)
+		if !ok || (file.Gzip != nil) != (name == "assets/app.js" || name == "assets/over.bin") {
+			t.Fatalf("%s: a static file %v, a gzip form %v", name, ok, file.Gzip != nil)
+		}
+	}
+	file, _ := b.StaticFile("assets/app.js")
+	for range 2 { // every Open reads from the start
+		reader, err := file.Gzip.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		form, err := io.ReadAll(reader)
+		if closeErr := reader.Close(); err != nil || closeErr != nil || int64(len(form)) != file.Gzip.ByteLength {
+			t.Fatalf("gzip form: %d bytes, want %d: %v %v", len(form), file.Gzip.ByteLength, err, closeErr)
+		}
+		member, err := gzip.NewReader(bytes.NewReader(form))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body, err := io.ReadAll(member); err != nil || !bytes.Equal(body, text) {
+			t.Fatalf("the gzip form decodes to %d bytes, want the file's %d: %v", len(body), len(text), err)
+		}
+	}
+
+	// The same build with one entry's stream changed, in an archive that
+	// states the change.
+	for name, change := range map[string]func(*zip.FileHeader, []byte) []byte{
+		"unchanged":                  func(_ *zip.FileHeader, stream []byte) []byte { return stream },
+		"bytes after the stream":     func(_ *zip.FileHeader, stream []byte) []byte { return append(stream, "trailing"...) },
+		"no checksum in the archive": func(header *zip.FileHeader, stream []byte) []byte { header.CRC32 = 0; return stream },
+		"a stream cut short":         func(_ *zip.FileHeader, stream []byte) []byte { return stream[:len(stream)-4] },
+	} {
+		original := files["assets/generated/web-assets.zip"].Data
+		source, err := zip.NewReader(bytes.NewReader(original), int64(len(original)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rebuilt bytes.Buffer
+		writer := zip.NewWriter(&rebuilt)
+		for _, entry := range source.File {
+			raw, err := entry.OpenRaw()
+			if err != nil {
+				t.Fatal(err)
+			}
+			stream, err := io.ReadAll(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			header := entry.FileHeader
+			if entry.Name == "assets/app.js" {
+				stream = change(&header, stream)
+				header.CompressedSize64 = uint64(len(stream))
+			}
+			target, err := writer.CreateRaw(&header)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := target.Write(stream); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		changed := fstest.MapFS{"assets/generated/web-assets.zip": {Data: rebuilt.Bytes()}}
+		if _, err := webassets.Load(changed); (err == nil) != (name == "unchanged") {
+			t.Errorf("%s: load: %v", name, err)
+		}
 	}
 }

@@ -3404,14 +3404,40 @@ These criteria provide direct runtime-family verification for substantive base-p
   reachable security operation uses MD5.
   - Claim: `base`
 - **AC-703**: For a static file of the packaged browser build, `GET`
-  and `HEAD` answer `200` with `ETag` equal to the quoted `sha256:`
-  digest of the file's row in the client asset-set manifest,
-  `Cache-Control: no-cache` and no `Last-Modified`. The same request
+  and `HEAD` without `Accept-Encoding` answer `200` with `ETag` equal
+  to the quoted `sha256:` digest of the file's row in the client
+  asset-set manifest, `Cache-Control: no-cache` and no
+  `Last-Modified`. The same request
   with that entity tag in `If-None-Match` answers `304` with the same
   two headers and no body. With another digest's entity tag in
   `If-None-Match`, and with `If-Modified-Since` alone at any date,
   `GET` answers `200` with the file.
   `GET /` answers `200` with `Cache-Control: no-cache`.
+  - Claim: `base`
+- **AC-713**: For a static file with a gzip form, `GET` and `HEAD` with
+  `Accept-Encoding: gzip` answer `200` with `Content-Encoding: gzip`,
+  `Vary: Accept-Encoding`, the weak entity tag of the file's row, the
+  file's `Content-Type` and the form's `Content-Length`, and the decoded
+  body is the file. The same request with either form's entity tag in
+  `If-None-Match` answers `304` with that entity tag, `Cache-Control`
+  and `Vary`, and no body. Without `Accept-Encoding`, with `gzip;q=0`,
+  with `identity` given a higher weight, with a field that does not
+  parse and with a `Range`, the answer is the file or the part, with
+  `Vary` and no `Content-Encoding`. A file whose gzip form is not one
+  tenth shorter is answered without `Content-Encoding` whatever the
+  request accepts, and so are `GET /` and an address without a file. A
+  browser build whose gzip form does not decode to its manifest row does
+  not start.
+  - Claim: `base`
+- **AC-714**: An operation whose route contract declares the coding `gzip`
+  answers a request with `Accept-Encoding: gzip` with `200`,
+  `Content-Encoding: gzip`, `Vary: Accept-Encoding` and a body that
+  decodes to the body it answers without the coding. Without
+  `Accept-Encoding` and with `gzip;q=0` it answers that body with `Vary`
+  and no `Content-Encoding`. Its error answers, and every answer of an
+  operation without the declaration, have no `Content-Encoding` whatever
+  the request accepts. The operations that declare it are exactly those
+  their owners' specifications name, and no operation of Core is one.
   - Claim: `base`
 - **AC-704**: An application listener's handshake selects `h2` for a
   client that offers `h2` and `http/1.1`, and the listener answers that

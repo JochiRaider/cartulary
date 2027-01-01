@@ -2,11 +2,13 @@ package networkflow_test
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"reflect"
 	"slices"
@@ -1354,6 +1356,54 @@ func TestNetworkFlowTimeBucketSavedGraphLifecycle_Integration(t *testing.T) {
 		"schema_id": "cartulary.network_flow.graph_query_request.v3", "table_scope": map[string]any{"mode": "active_table", "active_table_id": table.TableID}, "aggregation": query["aggregation"], "time_range": query["time_range"],
 	}, httptestx.WithCookies(adminLogin.Session))
 	ephemeral := httptestx.RequireSuccessEnvelope(t, ephemeralResponse, http.StatusOK)["data"].(map[string]any)
+	// Both graph routes declare the gzip coding (NF-AC-133). Another route, and
+	// an error of these, are answered without one whatever the request accepts.
+	graphQueryPath := harness.Server.HTTP.URL + "/api/v1/incidents/" + incidentID.String() + "/network-flow/graphs/query"
+	graphQueryBody := map[string]any{"schema_id": "cartulary.network_flow.graph_query_request.v3", "table_scope": map[string]any{"mode": "active_table", "active_table_id": table.TableID}, "aggregation": query["aggregation"], "time_range": query["time_range"]}
+	missingTableBody := map[string]any{"schema_id": "cartulary.network_flow.graph_query_request.v3", "table_scope": map[string]any{"mode": "active_table", "active_table_id": "nft_" + strings.Repeat("0", 32)}, "aggregation": query["aggregation"]}
+	for _, asked := range []struct {
+		method, url string
+		body        map[string]any
+		status      int
+		coded       bool
+	}{
+		{http.MethodGet, resourcePath + "/result", nil, http.StatusOK, true},
+		{http.MethodPost, graphQueryPath, graphQueryBody, http.StatusOK, true},
+		{http.MethodPost, graphQueryPath, missingTableBody, http.StatusBadRequest, false},
+		{http.MethodGet, resourcePath, nil, http.StatusOK, false},
+	} {
+		answers := map[string][]byte{}
+		for _, accepted := range []string{"identity", "gzip"} {
+			// Naming the field keeps the client from decoding by itself, and one
+			// request ID gives both answers the same body.
+			var body any
+			if asked.body != nil {
+				body = asked.body
+			}
+			response := httptestx.DoJSON(t, http.DefaultClient, asked.method, asked.url, body, httptestx.WithCookies(adminLogin.Session), httptestx.WithHeader("Accept-Encoding", accepted), httptestx.WithHeader("X-Request-Id", "req-content-coding"))
+			var reader io.Reader = response.Body
+			coded := response.Header.Get("Content-Encoding") == "gzip"
+			if coded {
+				form, err := gzip.NewReader(response.Body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				reader = form
+			}
+			read, err := io.ReadAll(reader)
+			_ = response.Body.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if response.StatusCode != asked.status || coded != (asked.coded && accepted == "gzip") || (response.Header.Get("Vary") == "Accept-Encoding") != asked.coded {
+				t.Fatalf("%s %s as %s: status %d, Content-Encoding %q, Vary %q: %.300s", asked.method, asked.url, accepted, response.StatusCode, response.Header.Get("Content-Encoding"), response.Header.Get("Vary"), read)
+			}
+			answers[accepted] = read
+		}
+		if !bytes.Equal(answers["gzip"], answers["identity"]) {
+			t.Fatalf("%s %s: the decoded answer differs from the one without the coding", asked.method, asked.url)
+		}
+	}
 	if ephemeral["graph_query_digest"] != result["graph_query_digest"] || !reflect.DeepEqual(ephemeral["source_tables"], result["source_tables"]) {
 		t.Fatalf("temporal HTTP and worker source composition differs: %#v / %#v", ephemeral, result)
 	}

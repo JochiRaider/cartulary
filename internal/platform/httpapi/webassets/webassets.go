@@ -3,8 +3,10 @@ package webassets
 import (
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"embed"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -78,6 +80,67 @@ type StaticFile struct {
 	SHA256      string
 	// Open reads the file from its start.
 	Open func() (io.ReadCloser, error)
+	// Gzip is the file's gzip form, or nil when that form is not at least one
+	// tenth shorter than the file (Core 01 REQ-01-726). Load read the file's
+	// bytes through it, so it decodes to exactly what the row describes.
+	Gzip *GzipForm
+}
+
+// GzipForm is a static file as one gzip member. Packaging compressed it: the
+// member is the archive entry's own deflate stream between gzip's header and
+// trailer, so it takes no second copy of the file and no work per request.
+type GzipForm struct {
+	ByteLength int64
+	// Open reads the form from its start.
+	Open func() (io.ReadCloser, error)
+}
+
+// gzipHeader says deflate, no name, no time and an unknown system (RFC 1952
+// §2.3), so equal files have equal forms.
+var gzipHeader = []byte{0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255}
+
+// newGzipForm returns an archive entry's gzip form, or nil for an entry that
+// is not deflated.
+func newGzipForm(archive []byte, entry *zip.File) (*GzipForm, error) {
+	if entry.Method != zip.Deflate {
+		return nil, nil
+	}
+	start, err := entry.DataOffset()
+	if err != nil {
+		return nil, err
+	}
+	length := int64(len(archive))
+	if start < 0 || start > length || entry.CompressedSize64 > uint64(length-start) {
+		return nil, errors.New("client asset lies outside its archive")
+	}
+	trailer := binary.LittleEndian.AppendUint32(nil, entry.CRC32)
+	trailer = binary.LittleEndian.AppendUint32(trailer, uint32(entry.UncompressedSize64)) // #nosec G115 -- gzip's trailer holds the length modulo 2^32 (RFC 1952 §2.3.1).
+	deflated := archive[start : start+int64(entry.CompressedSize64)]                      // #nosec G115 -- bounded by the archive's length above.
+	return &GzipForm{
+		ByteLength: int64(len(gzipHeader) + len(deflated) + len(trailer)),
+		Open: func() (io.ReadCloser, error) {
+			return io.NopCloser(io.MultiReader(bytes.NewReader(gzipHeader), bytes.NewReader(deflated), bytes.NewReader(trailer))), nil
+		},
+	}, nil
+}
+
+// worthSending reports whether the form is at least one tenth shorter than a
+// file of the given length (Core 01 REQ-01-726).
+func (f *GzipForm) worthSending(fileLength int64) bool {
+	return f != nil && 10*f.ByteLength <= 9*fileLength
+}
+
+// openVerified reads an archive entry through its gzip form when it has one,
+// so that reading it also proves the form.
+func openVerified(entry *zip.File, form *GzipForm) (io.ReadCloser, error) {
+	if form == nil {
+		return entry.Open()
+	}
+	member, err := form.Open()
+	if err != nil {
+		return nil, err
+	}
+	return gzip.NewReader(member)
 }
 
 // StaticFile returns the static file at a logical path such as
@@ -200,7 +263,7 @@ func Load(files fs.FS) (*Build, error) {
 	if template.SchemaID != "cartulary.client_bootstrap_template.v1" || strings.Count(template.HTML, "</head>") != 1 {
 		return nil, errors.New("browser bootstrap template is invalid")
 	}
-	b.static, err = validateClientBuildContracts(archive, b.contracts)
+	b.static, err = validateClientBuildContracts(archive, archiveBytes, b.contracts)
 	if err != nil {
 		return nil, err
 	}
@@ -225,7 +288,7 @@ func digest(body []byte) string { sum := sha256.Sum256(body); return hex.EncodeT
 // validateClientBuildContracts admits the build's manifest, archive and
 // support registry together, and returns the build's static files: one for
 // each manifest row, whose archived bytes it has compared with that row.
-func validateClientBuildContracts(archive *zip.Reader, contracts Contracts) (map[string]StaticFile, error) {
+func validateClientBuildContracts(archive *zip.Reader, archiveBytes []byte, contracts Contracts) (map[string]StaticFile, error) {
 	manifestBytes := contracts.AssetManifestJSON
 	var manifest clientAssetManifest
 	if err := decodeCanonicalJSON(manifestBytes, 16_777_216, &manifest); err != nil {
@@ -236,6 +299,7 @@ func validateClientBuildContracts(archive *zip.Reader, contracts Contracts) (map
 	}
 	archiveAssets := make(map[string]clientAssetManifestRow, len(archive.File))
 	archiveEntries := make(map[string]*zip.File, len(archive.File))
+	gzipForms := make(map[string]*GzipForm, len(archive.File))
 	seenNames := map[string]bool{}
 	private := map[string]bool{"_contracts/client-asset-set-manifest.json": true, "_contracts/client-extension-support-registry.json": true, "_contracts/client-bootstrap-template.json": true, "_contracts/extension-registry-integrity.json": true, "_contracts/extension-registry-integrity.sha256": true}
 	for _, file := range archive.File {
@@ -258,7 +322,11 @@ func validateClientBuildContracts(archive *zip.Reader, contracts Contracts) (map
 		if _, duplicate := archiveAssets[file.Name]; duplicate {
 			return nil, fmt.Errorf("duplicate archived client asset %q", file.Name)
 		}
-		reader, err := file.Open()
+		form, err := newGzipForm(archiveBytes, file)
+		if err != nil {
+			return nil, err
+		}
+		reader, err := openVerified(file, form)
 		if err != nil {
 			return nil, err
 		}
@@ -276,6 +344,9 @@ func validateClientBuildContracts(archive *zip.Reader, contracts Contracts) (map
 		}
 		archiveAssets[file.Name] = clientAssetManifestRow{ByteLength: length, LogicalPath: file.Name, SHA256: hex.EncodeToString(hash.Sum(nil))}
 		archiveEntries[file.Name] = file
+		if form.worthSending(length) {
+			gzipForms[file.Name] = form
+		}
 	}
 	static := make(map[string]StaticFile, len(manifest.Assets))
 	previousPath := ""
@@ -287,7 +358,7 @@ func validateClientBuildContracts(archive *zip.Reader, contracts Contracts) (map
 		if !ok || actual != row {
 			return nil, fmt.Errorf("client asset manifest mismatch for %q", row.LogicalPath)
 		}
-		static[row.LogicalPath] = StaticFile{LogicalPath: row.LogicalPath, ByteLength: row.ByteLength, SHA256: row.SHA256, Open: archiveEntries[row.LogicalPath].Open}
+		static[row.LogicalPath] = StaticFile{LogicalPath: row.LogicalPath, ByteLength: row.ByteLength, SHA256: row.SHA256, Open: archiveEntries[row.LogicalPath].Open, Gzip: gzipForms[row.LogicalPath]}
 		delete(archiveAssets, row.LogicalPath)
 		previousPath = row.LogicalPath
 	}

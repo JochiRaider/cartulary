@@ -1,6 +1,8 @@
 package serverprocess
 
 import (
+	"bytes"
+	"compress/gzip"
 	"io"
 	"net/http"
 	"regexp"
@@ -73,5 +75,41 @@ func TestServerEmbeddedFrontendAssets_ProcessSmoke(t *testing.T) {
 	}
 	if len(assetBody) == 0 {
 		t.Fatalf("expected non-empty embedded asset body for %s", assetMatch[1])
+	}
+
+	// The build's entry script arrives in the gzip form its packaging made when
+	// the request accepts it, and as itself when it does not (Core 01
+	// REQ-01-726). Naming the field keeps the client from decoding by itself.
+	script := regexp.MustCompile(`src="(/assets/[^"]+\.js)"`).FindStringSubmatch(string(rootBody))
+	if len(script) < 2 {
+		t.Fatal("the root names no script")
+	}
+	bodies := map[string][]byte{}
+	for _, accepted := range []string{"gzip", "identity"} {
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.BaseURL+script[1], nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Accept-Encoding", accepted)
+		response, err := client.Do(request)
+		if err != nil {
+			t.Fatalf("request %s as %s: %v", script[1], accepted, err)
+		}
+		body, err := io.ReadAll(response.Body)
+		_ = response.Body.Close()
+		if err != nil || response.StatusCode != http.StatusOK || response.ContentLength != int64(len(body)) {
+			t.Fatalf("%s as %s: status %d, length %d of %d: %v", script[1], accepted, response.StatusCode, len(body), response.ContentLength, err)
+		}
+		if coded := response.Header.Get("Content-Encoding") == "gzip"; coded != (accepted == "gzip") || response.Header.Get("Vary") != "Accept-Encoding" {
+			t.Fatalf("%s as %s: Content-Encoding %q, Vary %q", script[1], accepted, response.Header.Get("Content-Encoding"), response.Header.Get("Vary"))
+		}
+		bodies[accepted] = body
+	}
+	member, err := gzip.NewReader(bytes.NewReader(bodies["gzip"]))
+	if err != nil {
+		t.Fatalf("read the script's gzip form: %v", err)
+	}
+	if decoded, err := io.ReadAll(member); err != nil || !bytes.Equal(decoded, bodies["identity"]) || len(bodies["gzip"]) >= len(decoded) {
+		t.Fatalf("the script's gzip form of %d bytes decodes to %d, want the file's %d: %v", len(bodies["gzip"]), len(decoded), len(bodies["identity"]), err)
 	}
 }

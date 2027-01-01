@@ -10,6 +10,8 @@ import (
 	contractsgen "github.com/JochiRaider/cartulary/internal/gen/contractextensions"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi/webassets"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -24,7 +26,16 @@ func New(t testing.TB) *webassets.Build {
 	}
 	return b
 }
+
+// Files is the package of a build with one small script.
 func Files(t testing.TB) fstest.MapFS {
+	t.Helper()
+	return FilesOf(t, map[string][]byte{"assets/app.js": []byte("console.log('fixture');")})
+}
+
+// FilesOf is the package of a build with the given static files, by logical
+// path. Its bootstrap names assets/app.js, whatever the files are.
+func FilesOf(t testing.TB, static map[string][]byte) fstest.MapFS {
 	t.Helper()
 	canonical := func(v any) []byte {
 		b, err := canonicaljson.MarshalExtension(v)
@@ -40,8 +51,12 @@ func Files(t testing.TB) fstest.MapFS {
 		}
 		return b.(map[string]any)
 	}
-	asset := []byte("console.log('fixture');")
-	manifest := canonical(map[string]any{"schema_id": "cartulary.client_asset_set_manifest.v1", "assets": []any{map[string]any{"logical_path": "assets/app.js", "byte_length": len(asset), "sha256": SHA(asset)}}})
+	names := slices.Sorted(maps.Keys(static))
+	assets := make([]any, 0, len(names))
+	for _, name := range names {
+		assets = append(assets, map[string]any{"logical_path": name, "byte_length": len(static[name]), "sha256": SHA(static[name])})
+	}
+	manifest := canonical(map[string]any{"schema_id": "cartulary.client_asset_set_manifest.v1", "assets": assets})
 	template := canonical(map[string]any{"schema_id": "cartulary.client_bootstrap_template.v1", "html_utf8": `<!doctype html><html><head><script src="/assets/app.js"></script></head><body></body></html>`})
 	const prefix = "contracts/extensions/generated/"
 	support := decode(contractsgen.Index[prefix+"client-support-registry.json"].JSON)
@@ -71,12 +86,14 @@ func Files(t testing.TB) fstest.MapFS {
 	rootBytes := canonical(root)
 	var archive bytes.Buffer
 	writer := zip.NewWriter(&archive)
-	f, err := writer.Create("assets/app.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.Write(asset); err != nil {
-		t.Fatal(err)
+	for _, name := range names {
+		f, err := writer.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Write(static[name]); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)

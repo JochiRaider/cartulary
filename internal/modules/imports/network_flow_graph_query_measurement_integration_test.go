@@ -1,6 +1,7 @@
 package imports_test
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -15,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -24,6 +26,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtureartifacts"
+	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
 // The graph query measurement is informative evidence for one question: what
@@ -265,8 +268,10 @@ type graphQueryObservation struct {
 	HeadersMS          float64 `json:"response_headers_ms"`
 	BodyMS             float64 `json:"response_body_ms"`
 	ResponseBytes      int     `json:"response_bytes"`
-	// What the answer would be on the wire were it sent compressed.
-	ResponseGzipBytes int                       `json:"response_gzip_bytes"`
+	// The answer as it crossed the wire: in gzip form for the request that
+	// accepts one (Core 01 REQ-01-727), and as itself for the others.
+	ContentCoding     string                    `json:"content_coding"`
+	WireBytes         int                       `json:"wire_bytes"`
 	Vertices          int                       `json:"vertices"`
 	Edges             int                       `json:"edges"`
 	ExampleRowRefs    int                       `json:"example_row_refs"`
@@ -278,6 +283,8 @@ type graphQueryObservation struct {
 	ProcessRSSBefore uint64 `json:"process_resident_before_bytes"`
 	ProcessPeakRSS   uint64 `json:"process_peak_resident_bytes"`
 	PeakIsOfRequest  bool   `json:"peak_is_of_request"`
+	// Processor time of the same process from the request to its last byte.
+	ProcessCPUMS float64 `json:"process_cpu_ms"`
 }
 
 // graphRowReadPlan is PostgreSQL's own account of one statement: the time to
@@ -371,10 +378,10 @@ func TestNetworkFlowDefaultLimitGraphQueryMeasurement(t *testing.T) {
 	evidence.RowsAnalyzedBefore = analyzed()
 
 	var rowRead *graphRead
-	ask := func(name string, examples bool) {
+	ask := func(name string, examples bool, accepted string) {
 		var observation graphQueryObservation
 		reads := capture.during(func() {
-			observation = measureGraphQuery(t, h.Server.HTTP.URL, login, incident, tableID, name, examples)
+			observation = measureGraphQuery(t, h.Server.HTTP.URL, login, incident, tableID, name, examples, accepted)
 		})
 		for i := range reads {
 			read := &reads[i]
@@ -388,17 +395,18 @@ func TestNetworkFlowDefaultLimitGraphQueryMeasurement(t *testing.T) {
 			}
 		}
 		evidence.Queries = append(evidence.Queries, observation)
-		t.Logf("graph query %s: headers=%.0fms body=%.0fms bytes=%d gzip=%d vertices=%d edges=%d example_refs=%d row_reads=%+v",
-			observation.Query, observation.HeadersMS, observation.BodyMS, observation.ResponseBytes, observation.ResponseGzipBytes, observation.Vertices, observation.Edges, observation.ExampleRowRefs, observation.RowReads)
+		t.Logf("graph query %s: headers=%.0fms body=%.0fms bytes=%d coding=%s wire=%d vertices=%d edges=%d example_refs=%d row_reads=%+v",
+			observation.Query, observation.HeadersMS, observation.BodyMS, observation.ResponseBytes, observation.ContentCoding, observation.WireBytes, observation.Vertices, observation.Edges, observation.ExampleRowRefs, observation.RowReads)
 		if len(observation.RowReads) != 1 || observation.RowReads[0].Rows != source.rows {
 			t.Fatalf("graph query %s read its rows with %d statements of at least %d rows; want one of %d rows", name, len(observation.RowReads), graphMeasurementRowRead, source.rows)
 		}
 	}
 	// The Graph view asks without example row references. The second
 	// request repeats the first with the rows already read once.
-	ask("default_graph_first", false)
-	ask("default_graph_repeated", false)
-	ask("default_graph_with_example_row_refs", true)
+	ask("default_graph_first", false, "identity")
+	ask("default_graph_repeated", false, "identity")
+	ask("default_graph_in_gzip_form", false, "gzip")
+	ask("default_graph_with_example_row_refs", true, "identity")
 	evidence.RowReadPlans = append(evidence.RowReadPlans, planGraphRowRead(t, capture.db, "as_the_server_ran_it", rowRead.sql, rowRead.args, source.rows))
 
 	// The same once the table's statistics exist, as they do some time
@@ -406,11 +414,11 @@ func TestNetworkFlowDefaultLimitGraphQueryMeasurement(t *testing.T) {
 	if _, err := h.DB.ExecContext(t.Context(), `ANALYZE public.network_flow_rows`); err != nil {
 		t.Fatalf("analyze the rows table: %v", err)
 	}
-	ask("default_graph_after_analyze", false)
+	ask("default_graph_after_analyze", false, "identity")
 	evidence.RowReadPlans = append(evidence.RowReadPlans, planGraphRowRead(t, capture.db, "as_the_server_ran_it_after_analyze", rowRead.sql, rowRead.args, source.rows))
 }
 
-func measureGraphQuery(t *testing.T, serverURL string, login authcookietest.AuthCookies, incident, tableID, name string, examples bool) graphQueryObservation {
+func measureGraphQuery(t *testing.T, serverURL string, login authcookietest.AuthCookies, incident, tableID, name string, examples bool, accepted string) graphQueryObservation {
 	t.Helper()
 	body := map[string]any{
 		"schema_id":   "cartulary.network_flow.graph_query_request.v3",
@@ -423,14 +431,33 @@ func measureGraphQuery(t *testing.T, serverURL string, login authcookietest.Auth
 	residentBefore := graphMeasurementStatus("VmRSS:")
 	// Writing 5 asks the kernel to start the process's peak again from here.
 	peakReset := os.WriteFile("/proc/self/clear_refs", []byte("5"), 0o200) == nil
+	processorBefore := graphMeasurementProcessorTime(t)
 	started := time.Now()
-	resp := doImportJSON(t, serverURL, login, http.MethodPost, "/api/v1/incidents/"+incident+"/network-flow/graphs/query", body)
+	// Naming Accept-Encoding keeps the client from decoding by itself.
+	resp := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, serverURL+"/api/v1/incidents/"+incident+"/network-flow/graphs/query", body,
+		httptestx.WithCookies(login.Session), httptestx.WithHeader("Accept-Encoding", accepted))
 	headers := time.Since(started)
 	defer func() { _ = resp.Body.Close() }()
-	raw, err := io.ReadAll(resp.Body)
+	wire, err := io.ReadAll(resp.Body)
 	total := time.Since(started)
+	processor := graphMeasurementProcessorTime(t) - processorBefore
+	residentPeak := graphMeasurementStatus("VmHWM:")
 	if err != nil {
 		t.Fatalf("read graph query %s after %v: %v", name, total.Round(time.Millisecond), err)
+	}
+	raw, coding := wire, "identity"
+	if resp.Header.Get("Content-Encoding") == "gzip" {
+		coding = "gzip"
+		form, err := gzip.NewReader(bytes.NewReader(wire))
+		if err != nil {
+			t.Fatalf("read the gzip form of graph query %s: %v", name, err)
+		}
+		if raw, err = io.ReadAll(form); err != nil {
+			t.Fatalf("decode graph query %s: %v", name, err)
+		}
+	}
+	if resp.StatusCode == http.StatusOK && coding != accepted {
+		t.Fatalf("graph query %s was sent as %s to a request that prefers %s", name, coding, accepted)
 	}
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("graph query %s answered %d after %v: %.400s", name, resp.StatusCode, total.Round(time.Millisecond), raw)
@@ -451,9 +478,10 @@ func measureGraphQuery(t *testing.T, serverURL string, login authcookietest.Auth
 	}
 	observation := graphQueryObservation{
 		Query: name, IncludeExampleRefs: examples,
-		HeadersMS: milliseconds(headers), BodyMS: milliseconds(total), ResponseBytes: len(raw), ResponseGzipBytes: gzipLength(t, raw),
+		HeadersMS: milliseconds(headers), BodyMS: milliseconds(total), ResponseBytes: len(raw), ContentCoding: coding, WireBytes: len(wire),
 		Vertices: len(envelope.Data.Projection.Vertices), Edges: len(envelope.Data.Projection.Edges),
-		ProcessRSSBefore: residentBefore, ProcessPeakRSS: graphMeasurementStatus("VmHWM:"), PeakIsOfRequest: peakReset,
+		ProcessRSSBefore: residentBefore, ProcessPeakRSS: residentPeak, PeakIsOfRequest: peakReset,
+		ProcessCPUMS: milliseconds(processor),
 	}
 	for _, annotation := range envelope.Data.EdgeAnnotations {
 		observation.ExampleRowRefs += len(annotation.ExampleRowRefs)
@@ -467,24 +495,14 @@ func measureGraphQuery(t *testing.T, serverURL string, login authcookietest.Auth
 	return observation
 }
 
-func gzipLength(t *testing.T, raw []byte) int {
+// graphMeasurementProcessorTime is what this process has used so far.
+func graphMeasurementProcessorTime(t *testing.T) time.Duration {
 	t.Helper()
-	var counted countingWriter
-	compressor := gzip.NewWriter(&counted)
-	if _, err := compressor.Write(raw); err != nil {
-		t.Fatalf("compress the answer: %v", err)
+	var usage syscall.Rusage
+	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &usage); err != nil {
+		t.Fatalf("read the process's processor time: %v", err)
 	}
-	if err := compressor.Close(); err != nil {
-		t.Fatalf("compress the answer: %v", err)
-	}
-	return int(counted)
-}
-
-type countingWriter int
-
-func (w *countingWriter) Write(p []byte) (int, error) {
-	*w += countingWriter(len(p))
-	return len(p), nil
+	return time.Duration(usage.Utime.Nano() + usage.Stime.Nano())
 }
 
 // planGraphRowRead has PostgreSQL run and time one statement with the

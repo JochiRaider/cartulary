@@ -969,6 +969,7 @@
           "TestReadBrowserRootHTMLValidatesAndInjectsBuildBoundSupport",
           "TestReadIndexHTMLRejectsMissingFinalPackage",
           "TestReadIndexHTMLUsesArchiveWhenPresent",
+          "TestStaticFileGzipForm",
           "TestStaticFileUsesArchiveWhenPresent"
         ]
       },

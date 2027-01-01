@@ -6,7 +6,9 @@ Sessions of 2026-12-27 and 2026-12-28 UTC, main checkout, first read at `main@82
 
 **Five decisions (2026-12-30).** §20 records the owner's answers to the five questions that the second plan left open, the units adopted for them (SP-1 of the Parties tracker, CK-1, RV-4, RV-5 and IB-2), what is built, with migration 64, and what stays open. The work is committed on `main` as one commit, the one that adds this sentence.
 
-**Received (2026-12-30).** §21 holds an item from the Network Flow graph drawing plan for the owner of the server's HTTP answers: whether a large answer is compressed on the wire. Nothing is planned or built for it.
+**Received (2026-12-30).** §21 holds an item from the Network Flow graph drawing plan for the owner of the server's HTTP answers: whether a large answer is compressed on the wire. The owner decided it on 2027-01-01, and §21.6 to §21.11 record what is adopted, built and measured. The work is committed on `main` as one commit, the one that adds this sentence.
+
+**Deferred (2027-01-01).** §22 holds one cleanup item for the next appropriate schema change: the last two `citext` columns.
 
 ## 1. Scope and source
 
@@ -2296,16 +2298,16 @@ The owner's message begins "I approve all five decisions, subject to the followi
 ### 20.8 What stays open
 
 - **Run on planted collisions only.** The audit of migration 64 has met no collision outside a test, because no database outside tests exists. On a database that holds one, the migration stops, and a person decides which value changes. There is no tool for that decision, and none is planned.
-- **`citext` stays.** `identities.email` and `identity_grid_projection.email` are still `citext`, so the extension is still required. REQ-02-270 gives an Identity's identifiers a normalizer of their own, and no comparison of accounts, tags or aliases reads those columns. Changing them needs a further authorization.
+- **`citext` stays.** `identities.email` and `identity_grid_projection.email` are still `citext`, so the extension is still required. REQ-02-270 gives an Identity's identifiers a normalizer of their own, and no comparison of accounts, tags or aliases reads those columns. Changing them needs a further authorization. The owner deferred the change on 2027-01-01, and §22 is the cleanup item.
 - **The shared test database (F-83).** Closed on 2026-12-31: its claim is 3,072 MB (§17.10).
 - **Read, not run.** No client path sends an incomplete Party, Task, Decision or Artifact source; the refusals were proved with planted history rows.
 - **Not run by this thread:** the visual suite. `make ci` passes on the commit (`main-ci-2`) and holds every affected row; `make release-check` passes on `main@4e9135794` (`main-release-1`), which holds the commit (§17.10).
 
-## 21. An item from the Network Flow graph drawing plan (received 2026-12-30, not planned)
+## 21. The content coding of HTTP answers (received 2026-12-30, decided and built 2027-01-01)
 
 ### 21.1 What is handed over
 
-The question is whether the server compresses a large HTTP answer. It is Q-17 of [the Network Flow graph drawing tracker](network-flow-graph-drawing-tracker.md), whose section 8.8 holds the runs. On 2026-12-30 the maintainer chose to hand it to the platform's owner and to build nothing in that plan. It stands here because no tracker is the platform's own, and this one settled the last rule that binds every JSON route (WS-20, the media type of a request body). Nothing is planned, drafted or built for it here.
+The question is whether the server compresses a large HTTP answer. It is Q-17 of [the Network Flow graph drawing tracker](network-flow-graph-drawing-tracker.md), whose section 8.8 holds the runs. On 2026-12-30 the maintainer chose to hand it to the platform's owner and to build nothing in that plan. It stands here because no tracker is the platform's own, and this one settled the last rule that binds every JSON route (WS-20, the media type of a request body). §21.1 to §21.5 are the item as it was received, and they describe the code before this work. §21.6 and the sections after it are what followed.
 
 ### 21.2 What was measured
 
@@ -2352,3 +2354,114 @@ What a first reading found, for whoever takes it up:
 3. Where the rule stands. An adopted sentence comes first, since the Core is silent, and then a unit for the code.
 
 These are not equal in risk: static files alone need no judgment on secrets, and every answer needs one for each route. The drawing plan recommends none of them. Leaving it costs an analyst on a slow link the transfer above for each large graph, and nothing fails.
+
+### 21.6 The owner's decision (2027-01-01)
+
+The owner approved compression in two phases, owned by the platform layer: static files at once, made when the build is packaged; then data answers, after an investigation, behind an explicit list and a security review of each route, the graph answer first. The message sets these conditions: the normative text first; content negotiation, correct caching and an uncompressed fallback; no coding of formats that are already compressed unless a measurement shows a gain; no answer that combines a secret with text an attacker chose; the WebSocket's restriction kept; one central implementation; and measurements of size, latency, processor time and memory. Appendix J holds the record.
+
+### 21.7 What is adopted and built
+
+| Part | Specification | Code |
+| --- | --- | --- |
+| The rule | Core 01 REQ-01-726: an HTTP answer has no content coding, except a static file's and a declared operation's. `gzip` is the only coding. The same requirement says when a request prefers it. | `prefersGzip` in `internal/platform/httpapi/content_coding.go`, the one reader of `Accept-Encoding` |
+| Static files | REQ-01-726, one sentence of REQ-01-722, AC-703 and AC-713 | `webassets` makes each form from the package's own archive: the archive already holds every file deflated, so a form is that stream between gzip's header and trailer. There is no second copy and no work per request. Startup reads every file through its form and refuses a build where the two differ. |
+| Declared operations | Core 01 REQ-01-727 and AC-714; Network Flow 11.7.0, NF-REQ-226 and NF-AC-133 | `success_content_coding` in Network Flow's operation policy, generated into its route catalog, read by `WriteSuccessWithMeta`, the one writer of success answers. No handler knows of it. |
+
+**Brotli and Zstandard are not used.** Go's standard library encodes neither. Each needs a further library and a second copy of every static file.
+
+**Caching.** The file keeps its strong entity tag. The coded answer carries the weak form of the same tag, so a browser that holds either form is answered `304`. Both answers say `Vary: Accept-Encoding`. A request for a range receives the file's own bytes.
+
+**The WebSocket** keeps its rule (Core 01 REQ-01-277A) and its setting; neither file was touched.
+
+### 21.8 What was measured
+
+One host, 2027-01-01; every figure is from a run unless it says otherwise. The static files are those of the package built from this tree on `main@71748601d`, compressed at the highest level. The slow links are simulated at the server's socket. The graph is the synthetic one of §21.2, so an analyst's graph may compress less well.
+
+| Static files | Without | With |
+| --- | --- | --- |
+| The 72 files that have a form | 17,696,058 bytes | 5,791,634 bytes |
+| First page, 15 files | 4,932,167 bytes | 913,227 bytes |
+| The same at 20 megabits a second | 2,002 ms | 368 ms |
+| Server processor time for that page | 7.1 ms | 0.3 ms |
+| Server memory allocated for that page | 481 KiB | 346 KiB |
+| The diagram frame | 2,973,762 bytes, 1,324 ms at 20 megabits a second | 799,001 bytes, 352 ms |
+
+The server uses less processor time with the form than without it, because it no longer inflates the archive for each request. Loading and checking the whole build at startup takes about 80 ms; it was not compared with the time before this work.
+
+| The graph answer at the default limits | Without | With |
+| --- | --- | --- |
+| Bytes sent | 28,456,414 | 4,589,536 (16 percent) |
+| From the request to the last byte, browserless client on the same host | 4,127 ms | 3,959 ms |
+| Server and client processor time for the whole request | 3,722 ms | 3,553 ms |
+| Peak memory of that process | 579 MB | 525 MB |
+| Sending alone at 20 megabits a second | 11,383 ms, arithmetic | 2,120 ms |
+| Sending alone at 100 megabits a second | 2,709 ms | 404 ms |
+| Sending alone at 1 gigabit a second | 255 ms | 61 ms |
+| Sending alone on the same host | 5 ms | 60 ms |
+
+The second to fourth rows are one request each, and their differences are within what two runs of the same request differ by: coding costs about 61 ms of a request that takes about 4 s. Each writer holds about 800 KiB while it works, and the writers are reused. The fastest level is used. The levels 3, 6 and 9 took 73, 117 and 236 ms, and the best of them saved 0.7 percent of the answer.
+
+### 21.9 The security review of the two operations
+
+The concern is §21.4's: a coded length tells an observer how much of a text repeats. REQ-01-727 asks for three grounds, and NF-REQ-226 states them for `nf.graphs.query` and `nf.graph_views.result`.
+
+| Ground | Finding |
+| --- | --- |
+| No secret | Every member of both result schemas was read, and a real answer was searched. They hold identifiers, digests, addresses, ports, counters, times, limits, the accepted query and a graph's display name. None of them grants access to someone who knows it. |
+| No guessing | Another site cannot send the query under an analyst's session: the route admits only `application/json` (REQ-01-724), which a browser does not send across sites without permission, and the server gives none. The saved result takes neither a body nor a query parameter. Imported traffic is the one text an outsider can influence, and it reaches an answer only when a member imports a file, so it cannot be changed from one request to the next. |
+| A measured gain | §21.8: 16 percent of the length, where the rule asks for at most half. |
+
+A correction to what this work first assumed: the graph query does not require the CSRF token. Its protection against another site is the media type rule above and the session cookie's `SameSite=Lax`.
+
+**Routes that stay out.** No operation of Core is declared, and a test holds the list to these two. The answers that §21.4 names as carrying a secret or a capability are therefore never coded: the TOTP setup, evidence handles, conflict tokens and page cursors. The next candidate needs its own declaration, its own grounds and its own measurement.
+
+### 21.10 Checks
+
+| Check | Result |
+| --- | --- |
+| Every `make check` row the change reaches, 1,071 rows (`gz-affected1`) | Pass |
+| Chosen `ci`-only rows, 106 (`gz4-*`): 52 Network Flow and 34 report builder and extension browser rows, which load coded files and coded graph answers in Chromium; five packaged server rows; 15 rows of the harness and the OpenAPI document that read the changed schema | Pass |
+| The measurement row, which now asks the real server for the coded answer (`gz2-meas`) | Pass |
+| `lint` for Go and the backend boundary; `source-check` for generated files, schemas and the catalog; `lint-markdown` | Pass |
+
+**Proof that the tests notice.** Twenty faults were planted one at a time, without changing the tree. Seventeen were caught at once. The other three showed two gaps: no test held the one-tenth threshold, and only a service-backed test followed a declaration from the catalog to the writer. Two cases were added, and every fault is caught now.
+
+**Not run.** `make ci` and `make release-check`. About 560 further browser rows that only `make ci` runs load the same static files; the 86 above stand for them. The visual suite was not run, since no pixel depends on a coding.
+
+### 21.11 What stays open
+
+- **A proxy in front (§21.5, point 2).** The owner's message does not speak of it. A deployment's own reverse proxy can compress any answer, the excluded ones too, and would undo the list. No sentence forbids it. Two ways are open: a deployment rule in Core 04 §8.2 that such a proxy does not compress API answers, or `Cache-Control: no-transform` on them, which tells a proxy so itself. Neither is drafted.
+- **The length still says something.** An observer of the connection learns from a coded length how much a graph repeats. The grounds make a guess impossible to steer; they do not hide the length.
+- **Slightly slower on one host.** At the largest graph the coding costs about 55 ms on a connection with no delay, and it gains from 1 gigabit a second downwards.
+- **Not measured:** a real analyst's graph, many large answers at once, and a real slow network.
+
+## 22. Cleanup item for the next schema change: the last two `citext` columns (deferred 2027-01-01)
+
+**Decision.** The owner deferred this on 2027-01-01 until the next appropriate schema change. Nothing is authorized or written: no migration, no change of the baseline. The migration needs an authorization by number when its time comes.
+
+**End state.** `identities.email` and `identity_grid_projection.email` are `text`. REQ-02-270 keeps deciding when two identifiers are one. When nothing depends on `citext` any more, the extension stops being a prerequisite.
+
+**Nothing relies on the type today.** Read on `main@71748601d`: no product statement compares either column as `citext`. A read casts the value to `text` or passes it on unchanged, a sort goes through the shared fold over `::text`, and the claim function reads `email::text`. In the trial's database only the two columns depended on the type.
+
+**A trial on a throwaway database** (run 2027-01-01 on PostgreSQL 18.6 with the baseline and ten identities, among them mixed case, accents, `ß`, `İ` and an empty address; nothing of it is in the tree):
+
+| Question | Result |
+| --- | --- |
+| Is `ALTER COLUMN email TYPE text` enough? | No. It fails on `identities`, because the trigger `identities_sync_active_identifier_claims_update` names the column. The trigger is dropped and created again in the same step, and set to `ENABLE ALWAYS` again. |
+| Comparison behaviour | The nine active claims are the same rows before and after. An edit of letter case alone still refreshes a claim. A second identity with the same address in another case is still refused. |
+| Stored values and order | Every value is the same, letter case included, and so is the grid's order. Neither table is rewritten. |
+| Projection consistency | No row of the projection differs from its source, before or after. |
+| Reversibility | The reverse statements bring back the same schema, by comparison of two schema dumps, and the same rows. |
+| Can the extension then go? | `DROP EXTENSION citext` succeeds once both columns are `text`. |
+
+**The one trap.** A bare comparison or sort on the column changes its meaning with the type: in the trial a bare `=` across letter case went from true to false, and a bare sort put capitals first. A statement added before the change must cast or fold, as today's do.
+
+**The extension outlives the migration.** The baseline file creates both columns as `citext`, and its first step refuses a database without the extension. Every new database runs that file first, so a later migration cannot remove the prerequisite while the baseline stays as it is. The two parts of the end state therefore come at different times: the columns with the next appropriate migration, and the prerequisite with the next baseline that replaces this one.
+
+**Work of the migration.**
+
+1. It follows `internal/AGENTS.md`: the change that adds the first `00002` also builds the upgrade operation of Core 01 §2.1A. The cleanup joins a change that needs a migration anyway and is no reason for the first one.
+2. Up: the trigger, both columns, the trigger again. Down: the reverse. The two overrides for `public.citext` in `sqlc.yaml` go.
+3. Registered tests repeat the trial's questions: claims, a change of case alone, the refusal of a duplicate, the grid's order, projection against source, and the round trip on populated rows.
+
+**Work that waits for the next baseline.** The prerequisite goes from Core 01 §2.1A, the two paragraphs of Core 04 that name the extensions, the Testing Harness NLSpec and the DDL examples of Appendix C; from `deploy/mvp/postgres-provision.sql`, `migration_state.go`, `internal/testutil/pgcontract/steps.go`, the catalog generator and its ownership manifest; from the threat model's entry; and from the tests that name the extension.

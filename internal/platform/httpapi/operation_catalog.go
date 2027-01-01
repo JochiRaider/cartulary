@@ -45,6 +45,10 @@ type ContractOperation struct {
 	// an operation is not an OpenAPI operation, declares no ErrorCodes, and is
 	// outside the undeclared-code guard and its coverage records.
 	ErrorCodeRegistry string
+	// GzipSuccess marks an operation whose owner declares the gzip coding for
+	// its 200 answer, on the grounds that Core 01 REQ-01-727 asks for. This is
+	// the whole list: no other operation's answer is coded.
+	GzipSuccess bool
 }
 
 // PathParameter is one path parameter's declared format, its pattern with
@@ -76,6 +80,8 @@ type OperationMetadata struct {
 	JSONBody *JSONBodyDeclaration
 	// ErrorCodeRegistry is the operation's ContractOperation.ErrorCodeRegistry.
 	ErrorCodeRegistry string
+	// GzipSuccess is the operation's ContractOperation.GzipSuccess.
+	GzipSuccess bool
 }
 
 // GovernedByDeclaredErrorCodes reports whether Core 01 REQ-01-702 governs the
@@ -350,7 +356,7 @@ func withOperationMetadata(operation ContractOperation, handler http.HandlerFunc
 	metadata := OperationMetadata{
 		OwnerID: operation.OwnerID, OperationID: operation.OperationID, Availability: operation.Availability,
 		ErrorCodes: cloneErrorCodes(operation.ErrorCodes), ErrorCodeRegistry: operation.ErrorCodeRegistry,
-		JSONBody: cloneJSONBody(operation.JSONBody),
+		JSONBody: cloneJSONBody(operation.JSONBody), GzipSuccess: operation.GzipSuccess,
 	}
 	for _, alternative := range operation.Security {
 		cookie, csrf := false, false
@@ -650,6 +656,7 @@ func networkFlowContractOperations() []ContractOperation {
 			OwnerGate:         route.OwnerGate,
 			ErrorCodeRegistry: route.ErrorRegistry,
 			JSONBody:          networkFlowJSONBody(route.RequestBody),
+			GzipSuccess:       route.GzipSuccess,
 		})
 	}
 	return operations

@@ -208,6 +208,9 @@
               "required",
               "forbidden"
             ]
+          },
+          "success_content_coding": {
+            "const": "gzip"
           }
         }
       }

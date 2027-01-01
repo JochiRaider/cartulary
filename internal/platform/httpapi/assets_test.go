@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -16,7 +17,8 @@ import (
 
 // fixtureBuild is a browser build's static files by logical path, each with
 // the digest its manifest row would hold. That digest is not the hash of the
-// file's bytes, so a server that computed a validator of its own fails.
+// file's bytes, so a server that computed a validator of its own fails. A file
+// that gzip makes a tenth shorter has that form, as in a packaged build.
 type fixtureBuild map[string]string
 
 func (b fixtureBuild) StaticFile(logicalPath string) (webassets.StaticFile, bool) {
@@ -24,12 +26,19 @@ func (b fixtureBuild) StaticFile(logicalPath string) (webassets.StaticFile, bool
 	if !ok {
 		return webassets.StaticFile{}, false
 	}
-	return webassets.StaticFile{
+	file := webassets.StaticFile{
 		LogicalPath: logicalPath,
 		ByteLength:  int64(len(body)),
 		SHA256:      fixtureDigest(logicalPath),
 		Open:        func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(body)), nil },
-	}, true
+	}
+	if form := gzipForm(body); 10*len(form) <= 9*len(body) {
+		file.Gzip = &webassets.GzipForm{
+			ByteLength: int64(len(form)),
+			Open:       func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(form)), nil },
+		}
+	}
+	return file, true
 }
 
 // numberedLines is text of the given length in which no two places read

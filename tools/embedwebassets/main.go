@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -505,6 +506,11 @@ func archiveName(sourceRoot, current string, isDir bool) (string, error) {
 
 func writeZip(writer io.Writer, entries []archiveEntry) error {
 	zipWriter := zip.NewWriter(writer)
+	// The server sends an entry's deflate stream to a browser as it stands here
+	// (Core 01 REQ-01-726), so each file is compressed once and as far as it goes.
+	zipWriter.RegisterCompressor(zip.Deflate, func(entry io.Writer) (io.WriteCloser, error) {
+		return flate.NewWriter(entry, flate.BestCompression)
+	})
 	for _, entry := range entries {
 		header := &zip.FileHeader{
 			Name:     entry.name,
