@@ -254,24 +254,11 @@
       "description": "Backend-only Tasks/Decisions source catalog and generated owner policy bindings."
     },
     {
-      "family_id": "database-migrations",
-      "contract_root": "contracts/database-migrations",
-      "generation_status": "active",
-      "go_name": "DatabaseMigrationArtifacts",
-      "output_order": 15,
-      "generated_outputs": [
-        "internal/gen/contractdatabasemigrations/artifacts_gen.go"
-      ],
-      "typescript_projections": [],
-      "activation_dependency_ids": [],
-      "description": "Backend-only Database Migrations evidence schema and v2-only conformance fixtures."
-    },
-    {
       "family_id": "performance",
       "contract_root": "contracts/performance",
       "generation_status": "active",
       "go_name": "PerformanceArtifacts",
-      "output_order": 16,
+      "output_order": 15,
       "generated_outputs": [
         "internal/gen/contractperformance/artifacts_gen.go"
       ],
@@ -284,7 +271,7 @@
       "contract_root": "contracts/entities",
       "generation_status": "active",
       "go_name": "EntitiesArtifacts",
-      "output_order": 17,
+      "output_order": 16,
       "generated_outputs": [
         "internal/gen/contractentities/artifacts_gen.go",
         "packages/protocol-ts/src/generated/entity-identifier-unicode.ts",
@@ -312,7 +299,7 @@
       "contract_root": "contracts/parties",
       "generation_status": "active",
       "go_name": "PartiesArtifacts",
-      "output_order": 18,
+      "output_order": 17,
       "generated_outputs": [
         "internal/gen/contractparties/artifacts_gen.go",
         "internal/gen/partypolicy/registry_gen.go"
@@ -326,7 +313,7 @@
       "contract_root": "contracts/string-contracts",
       "generation_status": "active",
       "go_name": "StringContractArtifacts",
-      "output_order": 19,
+      "output_order": 18,
       "generated_outputs": [
         "internal/gen/contractstringcontracts/artifacts_gen.go",
         "internal/gen/stringcontracts/string_contract_registry_gen.go",
@@ -351,7 +338,7 @@
       "contract_root": "contracts/view-references",
       "generation_status": "active",
       "go_name": "ViewReferenceArtifacts",
-      "output_order": 20,
+      "output_order": 19,
       "generated_outputs": [
         "internal/gen/contractviewreferences/artifacts_gen.go",
         "packages/protocol-ts/src/generated/view-reference-registry.ts"
@@ -372,7 +359,7 @@
       "contract_root": "contracts/reference-packs",
       "generation_status": "active",
       "go_name": "ReferencePackArtifacts",
-      "output_order": 21,
+      "output_order": 20,
       "generated_outputs": [
         "internal/gen/contractreferencepacks/artifacts_gen.go"
       ],
@@ -385,7 +372,7 @@
       "contract_root": "contracts/reporting",
       "generation_status": "active",
       "go_name": "ReportingArtifacts",
-      "output_order": 22,
+      "output_order": 21,
       "generated_outputs": [
         "internal/gen/contractreporting/artifacts_gen.go"
       ],
@@ -398,7 +385,7 @@
       "contract_root": "contracts/reference-pack-fixtures",
       "generation_status": "active",
       "go_name": "ReferencePackFixtureArtifacts",
-      "output_order": 23,
+      "output_order": 22,
       "generated_outputs": [
         "internal/gen/contractreferencepackfixtures/artifacts_gen.go"
       ],
@@ -411,7 +398,7 @@
       "contract_root": "contracts/cryptography",
       "generation_status": "active",
       "go_name": "CryptographyArtifacts",
-      "output_order": 24,
+      "output_order": 23,
       "generated_outputs": [
         "internal/gen/contractcryptography/artifacts_gen.go"
       ],
@@ -424,7 +411,7 @@
       "contract_root": "contracts/jobs",
       "generation_status": "active",
       "go_name": "JobArtifacts",
-      "output_order": 25,
+      "output_order": 24,
       "generated_outputs": [
         "internal/gen/contractjobs/artifacts_gen.go"
       ],
@@ -437,7 +424,7 @@
       "contract_root": "contracts/indicators",
       "generation_status": "active",
       "go_name": "IndicatorArtifacts",
-      "output_order": 26,
+      "output_order": 25,
       "generated_outputs": [
         "internal/gen/contractindicators/artifacts_gen.go",
         "internal/gen/contractindicators/indicator_types_gen.go"
@@ -451,7 +438,7 @@
       "contract_root": "contracts/evidence",
       "generation_status": "active",
       "go_name": "EvidenceArtifacts",
-      "output_order": 27,
+      "output_order": 26,
       "generated_outputs": [
         "internal/gen/contractevidence/anchor_matrix_gen.go",
         "internal/gen/contractevidence/artifacts_gen.go"

@@ -363,14 +363,16 @@ child.on("error",()=>process.exit(12));child.on("close",()=>process.exit(12));
         assert.equal(result.error,undefined);return {...result,exit_code:result.status};
       };
       if (scenario === "snapshot-caller") {
-        const { loadPerformanceFixtureSnapshotRegistry, postgresMigrationDigest, snapshotKey } = await import("../performance-fixture/index.mjs");
+        const { loadPerformanceFixtureSnapshotRegistry, snapshotKey } = await import("../performance-fixture/index.mjs");
         const profile = loadPerformanceFixtureSnapshotRegistry(root).profiles.get("timeline_large_grid_snapshot_v2");
-        const key = snapshotKey(profile, postgresMigrationDigest(root));
+        const migrationDigest = "a".repeat(64);
+        const key = snapshotKey(profile, migrationDigest);
         const executable = path.join(fixture, "fixture-builder");
         for (const status of [0, 7]) {
           fs.writeFileSync(executable, `#!${process.execPath}\nif (${status} !== 0) process.stderr.write("fixture primary failure\\n"); process.exitCode = ${status};\n`, { mode: 0o700 });
           const outcome = await execute(["tools/harness/performance-fixture/snapshot-builder-cli.mjs", "--fixture-profile", profile.fixture_profile_id, "--snapshot-key", key], {
             CARTULARY_TEST_SERVICES_BIN: executable,
+            CARTULARY_FIXTURE_MIGRATION_DIGEST: migrationDigest,
             CARTULARY_FIXTURE_SNAPSHOT_BUILDER_UNIT_ID: "fixture-builder-contract",
           });
           assert.equal(outcome.exit_code, status === 0 ? 12 : 1, JSON.stringify(outcome));

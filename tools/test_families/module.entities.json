@@ -707,6 +707,33 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.entities.integration.deleted_alias_key",
+      "owner_id": "module.entities",
+      "family_id": "module.entities.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.entities.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/entities",
+        "tests": [
+          "TestEntityAliasKeyOfADeletedAlias_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
+    },
+    {
       "row_id": "module.entities.integration.entity_party_assignment_writes_preserve_authorit_9fb842a70d",
       "owner_id": "module.entities",
       "family_id": "module.entities.integration",

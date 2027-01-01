@@ -9,13 +9,8 @@ import (
 
 func TestPublicSurfaceAndLedgerReaderCapability(t *testing.T) {
 	readerType := reflect.TypeOf((*LedgerReader)(nil)).Elem()
-	if readerType.NumMethod() != 2 {
-		t.Fatalf("LedgerReader method count = %d, want 2", readerType.NumMethod())
-	}
-	for index, name := range []string{"Query", "QueryRow"} {
-		if got := readerType.Method(index).Name; got != name {
-			t.Fatalf("LedgerReader method %d = %q, want %q", index, got, name)
-		}
+	if readerType.NumMethod() != 1 || readerType.Method(0).Name != "QueryRow" {
+		t.Fatalf("unexpected LedgerReader surface: %v", readerType)
 	}
 
 	sourceType := reflect.TypeOf(Source{})

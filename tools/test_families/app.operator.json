@@ -3,35 +3,6 @@
   "owner_id": "app.operator",
   "rows": [
     {
-      "row_id": "app.operator.integration.migration_evidence_transport_and_resource_lifecy_6f6f81a872",
-      "owner_id": "app.operator",
-      "family_id": "app.operator.integration",
-      "collaborator_ids": [
-        "platform.postgres"
-      ],
-      "verification_ids": [
-        "app.operator.verification.behavior_contract"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/app/operator",
-        "tests": [
-          "TestMigrationEvidenceTransport_Integration"
-        ]
-      },
-      "evidence_class": "integration",
-      "runtime_profile_id": "default",
-      "resource_profile_id": "io_heavy",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "postgres_migration",
-      "aggregate_placement": "standard",
-      "service_dependencies": [
-        "postgres"
-      ],
-      "postgres_isolation": "exclusive"
-    },
-    {
       "row_id": "app.operator.integration.reference_pack_retained_admission",
       "owner_id": "app.operator",
       "family_id": "app.operator.integration",
@@ -176,33 +147,6 @@
           "TestOperatorCollaborationRequeueArgs_U_RejectsClosedGrammarMatrix",
           "TestOperatorCollaborationRequeueArgs_U_StrictCanonicalGrammar",
           "TestOperatorCollaborationRequeueCommand_U_V2DeliveryAndClosure"
-        ]
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
-      "row_id": "app.operator.unit.migration_evidence_cli_transport_and_redaction_906768574c",
-      "owner_id": "app.operator",
-      "family_id": "app.operator.unit",
-      "collaborator_ids": [
-        "platform.postgres"
-      ],
-      "verification_ids": [
-        "app.operator.verification.behavior_contract"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/app/operator",
-        "tests": [
-          "TestMigrationEvidenceTransport_Unit"
         ]
       },
       "evidence_class": "unit",

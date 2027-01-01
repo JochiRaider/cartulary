@@ -44,7 +44,7 @@ func TestCryptoAdmissionFreshConcurrentAndReadOnly_Integration(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			errs <- migrations.ApplyWithCryptoAdmission(ctx, db, guard, source, emptyCryptoDependencies)
+			errs <- migrations.Apply(ctx, db, guard, source, emptyCryptoDependencies)
 		}()
 	}
 	wg.Wait()
@@ -83,7 +83,7 @@ func TestCryptoAdmissionFreshConcurrentAndReadOnly_Integration(t *testing.T) {
 	if err := migrations.RequireApplicationCryptoFormat(ctx, reader); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
 		t.Fatalf("read-only missing identity: %v", err)
 	}
-	if err := migrations.ApplyWithCryptoAdmission(ctx, db, guard, source, emptyCryptoDependencies); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
+	if err := migrations.Apply(ctx, db, guard, source, emptyCryptoDependencies); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
 		t.Fatalf("missing identity = %v", err)
 	}
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM public.application_crypto_format`).Scan(&count); err != nil || count != 0 {
@@ -118,7 +118,7 @@ func TestCryptoAdmissionExternalStateRecheck_Integration(t *testing.T) {
 				}
 				return nil
 			}
-			if err := migrations.ApplyWithCryptoAdmission(context.Background(), db, guard, source, inspect); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
+			if err := migrations.Apply(context.Background(), db, guard, source, inspect); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
 				t.Fatalf("external rejection: %v", err)
 			}
 			if calls != rejectOn {
@@ -168,7 +168,7 @@ func TestCryptoAdmissionRejectsRetainedState_Integration(t *testing.T) {
 			if _, err := db.ExecContext(ctx, statement); err != nil {
 				t.Fatal(err)
 			}
-			if err := migrations.ApplyWithCryptoAdmission(ctx, db, guard, source, emptyCryptoDependencies); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
+			if err := migrations.Apply(ctx, db, guard, source, emptyCryptoDependencies); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
 				t.Fatalf("retained state = %v", err)
 			}
 			var lineage bool
@@ -198,10 +198,10 @@ func TestCryptoAdmissionCanceledEmptyRetry_Integration(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := migrations.ApplyWithCryptoAdmission(ctx, db, guard, source, emptyCryptoDependencies); !errors.Is(err, context.Canceled) {
+	if err := migrations.Apply(ctx, db, guard, source, emptyCryptoDependencies); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation = %v", err)
 	}
-	if err := migrations.ApplyWithCryptoAdmission(context.Background(), db, guard, source, emptyCryptoDependencies); err != nil {
+	if err := migrations.Apply(context.Background(), db, guard, source, emptyCryptoDependencies); err != nil {
 		t.Fatalf("empty retry = %v", err)
 	}
 }
@@ -235,23 +235,23 @@ INSERT INTO public.goose_db_version (version_id, is_applied) SELECT version, tru
 				t.Fatal(err)
 			}
 			defer guard.Close()
-			migrate := func(source *migrations.Source) error {
-				return migrations.ApplyWithCryptoAdmission(t.Context(), db, guard, source, emptyCryptoDependencies)
+			migrateWith := func(source *migrations.Source) error {
+				return migrations.Apply(t.Context(), db, guard, source, emptyCryptoDependencies)
 			}
-			if err := migrate(canonical); err != nil {
+			if err := migrateWith(canonical); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.ExecContext(t.Context(), test.change); err != nil {
 				t.Fatal(err)
 			}
 			if test.refusedFrom != 0 {
-				report := requireRefusedUnchanged(t, db, func() error { return migrate(later) })
+				report := requireRefusedUnchanged(t, db, func() error { return migrateWith(later) })
 				if report.FromVersion != test.refusedFrom || report.ToVersion != head+1 {
 					t.Fatalf("unexpected remediation range: %#v", report)
 				}
 				return
 			}
-			if err := migrate(later); err != nil {
+			if err := migrateWith(later); err != nil {
 				t.Fatalf("pending migration refused: %v", err)
 			}
 			assertMigrationHead(t, db, head+1)
@@ -264,11 +264,7 @@ INSERT INTO public.goose_db_version (version_id, is_applied) SELECT version, tru
 func TestCryptoAdmissionInterruptedInitializationRejectsRetry_Integration(t *testing.T) {
 	h := pgtest.Start(t)
 	for name, failing := range map[string]*migrations.Source{
-		"first statement": testMigrationSource(t, `-- +goose Up
-SELECT 1 / 0;
--- +goose Down
-SELECT 1;
-`),
+		"first statement":        smallCatalog(t, "SELECT 1 / 0;\n"+emptyDown),
 		"after the whole schema": baselineFailingAtItsEnd(t),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -284,7 +280,7 @@ SELECT 1;
 			}
 			defer guard.Close()
 			ctx := context.Background()
-			if err := migrations.ApplyWithCryptoAdmission(ctx, db, guard, failing, emptyCryptoDependencies); err == nil {
+			if err := migrations.Apply(ctx, db, guard, failing, emptyCryptoDependencies); err == nil {
 				t.Fatal("failed migration admitted")
 			}
 			requireLedgerAlone(t, db)
@@ -292,7 +288,7 @@ SELECT 1;
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := migrations.ApplyWithCryptoAdmission(ctx, db, guard, canonical, emptyCryptoDependencies); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
+			if err := migrations.Apply(ctx, db, guard, canonical, emptyCryptoDependencies); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
 				t.Fatalf("interrupted retry = %v", err)
 			}
 			requireLedgerAlone(t, db)
@@ -380,7 +376,7 @@ func TestCryptoAdmissionConnectionLossNeverPublishesIdentity_Integration(t *test
 		t.Fatal(err)
 	}
 	result := make(chan error, 1)
-	go func() { result <- migrations.ApplyWithCryptoAdmission(ctx, db, guard, source, emptyCryptoDependencies) }()
+	go func() { result <- migrations.Apply(ctx, db, guard, source, emptyCryptoDependencies) }()
 	settled := false
 	defer func() {
 		cancel()
@@ -425,7 +421,7 @@ func TestCryptoAdmissionConnectionLossNeverPublishesIdentity_Integration(t *test
 		t.Fatal(err)
 	}
 	defer retryGuard.Close()
-	if err := migrations.ApplyWithCryptoAdmission(ctx, db, retryGuard, source, emptyCryptoDependencies); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
+	if err := migrations.Apply(ctx, db, retryGuard, source, emptyCryptoDependencies); !errors.Is(err, migrations.ErrIncompatibleCryptoState) {
 		t.Fatalf("lost-session retry = %v", err)
 	}
 	if err := unlock(); err != nil {
@@ -442,6 +438,107 @@ func TestCryptoAdmissionConnectionLossNeverPublishesIdentity_Integration(t *test
 	}
 	if count != 0 {
 		t.Fatal("lost admission session published format identity")
+	}
+}
+
+// The admission session writes the ledger, so a target stops looking empty while
+// it is still excluded. Here the work pool has no free session at that time.
+func TestCryptoAdmissionOwnsTheLedger_Integration(t *testing.T) {
+	h := pgtest.Start(t)
+	db := h.EmptyMigrationDatabaseT(t).SQL()
+	db.SetMaxOpenConns(1)
+	admin := openAdminDatabase(t, h.AdminDSN(), migrationScratchDatabaseName(t, db))
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	admission, source, result := admissionHandle(t, db), ledgerCatalog(t, 1), make(chan error, 1)
+	taken := make(chan *sql.Conn, 1)
+	takeWorkSession := sync.OnceValue(func() error {
+		session, err := db.Conn(ctx)
+		taken <- session
+		return err
+	})
+	go func() {
+		result <- migrations.Apply(ctx, db, admission, source, func(context.Context) error { return takeWorkSession() })
+	}()
+	session := <-taken
+	if session == nil {
+		t.Fatal(<-result)
+	}
+	defer session.Close()
+	for present := false; !present; time.Sleep(10 * time.Millisecond) {
+		if err := admin.QueryRowContext(ctx, `SELECT to_regclass('public.goose_db_version') IS NOT NULL`).Scan(&present); err != nil {
+			t.Fatalf("the admission session wrote no ledger: %v", err)
+		}
+	}
+	if err := session.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-result; err != nil {
+		t.Fatal(err)
+	}
+	assertMigrationHead(t, db, 1)
+}
+
+// A migration that waits for its own lock has been admitted already. What
+// happens to the database or to the admission session in the meantime must
+// still decide the result.
+func TestApplyWhileItsTargetChanges_Integration(t *testing.T) {
+	for _, test := range []struct {
+		name, interfere string
+		reason          string
+		head            int64
+	}{
+		{"lineage changed", `UPDATE public.schema_migration_lineage SET lineage_id = 'cartulary.prod_ddl_rebaseline.v5'`, "historical_migration_lineage", 1},
+		{"admission session lost", `SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND granted AND objid = 4097083627 AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`, "migration_database_unavailable", 2},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := pgtest.Start(t)
+			db := h.EmptyMigrationDatabaseT(t).SQL()
+			applySource(t, db, ledgerCatalog(t, 1))
+			admin := openAdminDatabase(t, h.AdminDSN(), migrationScratchDatabaseName(t, db))
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
+			holder, err := admin.Conn(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer holder.Close()
+			if _, err := holder.ExecContext(ctx, `SELECT pg_advisory_lock(4097083626::bigint)`); err != nil {
+				t.Fatal(err)
+			}
+			source, admission, result := ledgerCatalog(t, 2), admissionHandle(t, db), make(chan error, 1)
+			go func() { result <- migrations.Apply(ctx, db, admission, source, emptyCryptoDependencies) }()
+			// The session that asks for the migration lock is not the one that
+			// holds the admission lock.
+			for waiting := false; !waiting; {
+				if err := admin.QueryRowContext(ctx, `
+SELECT EXISTS (SELECT 1 FROM pg_stat_activity AS session
+                WHERE session.datname = current_database() AND session.pid <> pg_backend_pid()
+                  AND session.query LIKE '%pg_try_advisory_lock%'
+                  AND EXISTS (SELECT 1 FROM pg_locks AS held
+                               WHERE held.locktype = 'advisory' AND held.granted AND held.objid = 4097083627
+                                 AND held.database = session.datid AND held.pid <> session.pid))`).Scan(&waiting); err != nil {
+					t.Fatal(err)
+				}
+				select {
+				case err := <-result:
+					t.Fatalf("migration did not wait: %v", err)
+				case <-time.After(10 * time.Millisecond):
+				}
+			}
+			if _, err := admin.ExecContext(ctx, test.interfere); err != nil {
+				t.Fatal(err)
+			}
+			if err := migrationFixtureUnlock(holder, 4097083626)(); err != nil {
+				t.Fatal(err)
+			}
+			var failure migrations.MigrationFailure
+			if err := <-result; !errors.As(err, &failure) || failure.ReasonCode() != test.reason {
+				t.Fatalf("migration answered %v, want %s", err, test.reason)
+			}
+			assertMigrationHead(t, db, test.head)
+			requireNoMigrationAdvisoryLocks(t, db)
+		})
 	}
 }
 

@@ -41,7 +41,7 @@ func defaultTemplateOperations() templateOperations {
 		drop:   postgrescleanup.DropOwnedDatabaseWithObservation,
 		open:   pgtest.OpenPurposeDatabase,
 		initialize: func(ctx context.Context, db *sql.DB, dsn string, source *database_migrations.Source) error {
-			return initializeFreshDatabase(ctx, db, dsn, source, pgtest.OpenPurposeDatabase)
+			return pgtest.InitializeFreshDatabase(ctx, db, dsn, source, pgtest.OpenPurposeDatabase)
 		},
 		close: (*sql.DB).Close,
 		seal:  sealTemplate,

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { collectCatalogObjects } from "../../../database-migrations/catalog-objects.mjs";
 import { requireCatalogPolicy } from "../../../database-migrations/catalog-policy.mjs";
@@ -21,6 +21,7 @@ import {
 } from "../../contract/json-shape.mjs";
 import validateSchemaObjectOwnershipManifest from "../../contract/generated/schema-validators/validateCartularySchemaObjectOwnershipManifest.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
+import { validateMigrationHistory, validateMigrationHistoryManifestShape } from "./migration-history.mjs";
 
 const schemaID = validateSchemaObjectOwnershipManifest.schemaID;
 const manifestKeys = new Set([
@@ -72,29 +73,17 @@ export function validateSchemaObjectOwnershipManifestShape(file) {
 export function validateSchemaObjectOwnership(root) {
   const manifestFile = path.join(root, "tools/schema_object_ownership_manifest.json");
   const manifest = validateSchemaObjectOwnershipManifestShape(manifestFile);
-  const migrationAllocation = canonicalMigrationAllocation(manifestFile);
-  const migrationDir = path.join(root, manifest.migration_root);
-  const actualFiles = readdirSync(migrationDir)
-    .filter((filename) => /^\d{5}_.+\.sql$/u.test(filename))
-    .sort((left, right) => left.localeCompare(right));
-  const allocatedFiles = [...migrationAllocation.values()];
-  if (JSON.stringify(actualFiles) !== JSON.stringify(allocatedFiles)) {
-    throw new Error(`${migrationDir} must match the canonical migration-history allocation`);
-  }
-
+  const migrations = validateMigrationHistory(root);
   const entryByID = new Map(manifest.entries.map((entry) => [entry.object_id, entry]));
   const authoredByIdentity = new Map(
     manifest.entries
       .filter((entry) => entry.management_class === "cartulary_authored")
       .map((entry) => [`${entry.object_kind}:${entry.qualified_name}`, entry]),
   );
-  const migrationSources = actualFiles.map((filename, index) => ({
-    version: index + 1, filename, source: readFileSync(path.join(migrationDir, filename), "utf8"),
-  }));
-  requireCatalogPolicy(migrationSources);
-  requireForeignKeyCoverage(collectForeignKeyCoverage(migrationSources), manifest.entries);
-  requireNoRedundantIndex(migrationSources);
-  const observed = collectCatalogObjects(migrationSources);
+  requireCatalogPolicy(migrations);
+  requireForeignKeyCoverage(collectForeignKeyCoverage(migrations), manifest.entries);
+  requireNoRedundantIndex(migrations);
+  const observed = collectCatalogObjects(migrations);
   const missing = [...observed.keys()].filter((identity) => !authoredByIdentity.has(identity));
   const stale = [...authoredByIdentity.keys()].filter((identity) => !observed.has(identity));
   if (missing.length > 0 || stale.length > 0) {
@@ -219,19 +208,7 @@ function validateEntry(entry, label, ownerSet, migrationAllocation) {
 
 function canonicalMigrationAllocation(ownershipManifestFile) {
   const historyFile = path.join(path.dirname(ownershipManifestFile), "migration_history_manifest.json");
-  const history = readJsonObject(historyFile, historyFile);
-  const entries = requireArray(history.entries, `${historyFile}.entries`, { nonEmpty: true });
-  const allocation = new Map();
-  for (const [index, rawEntry] of entries.entries()) {
-    const entry = requireObject(rawEntry, `${historyFile}.entries[${index}]`);
-    const version = requireInteger(entry.version, `${historyFile}.entries[${index}].version`, { min: 1 });
-    const filename = requireString(entry.filename, `${historyFile}.entries[${index}].filename`);
-    if (version !== index + 1 || allocation.has(version)) {
-      throw new Error(`${historyFile}.entries must be uniquely contiguous by version`);
-    }
-    allocation.set(version, filename);
-  }
-  return allocation;
+  return new Map(validateMigrationHistoryManifestShape(historyFile).entries.map((entry) => [entry.version, entry.filename]));
 }
 
 function validateApproval(rawApproval, label, sourceOwner) {

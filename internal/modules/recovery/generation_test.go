@@ -56,6 +56,31 @@ func TestRecoveryGenerationRegistryOwnsOneExactCurrentGeneration_Unit(t *testing
 	}
 }
 
+// TestGenerationWithARebuildThatNobodyRunsDoesNotLoad_Unit takes the workbook
+// rebuild off the list of later rebuilds. The current catalog then names one
+// that no step carries out, and neither a capture nor a restore may start.
+func TestGenerationWithARebuildThatNobodyRunsDoesNotLoad_Unit(t *testing.T) {
+	generation, err := loadCurrentRecoveryGeneration()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range laterRebuilds {
+		if _, err := PostgresDerivedRebuild(id); !errors.Is(err, ErrUnsupportedPostgresRebuild) {
+			t.Fatalf("%s runs both in the restore transaction and after it: %v", id, err)
+		}
+	}
+	all := laterRebuilds
+	t.Cleanup(func() { laterRebuilds = all })
+	laterRebuilds = all[:1]
+	_, err = newRestoreService(unreadBackupStorage{}, generation.stateCatalog, &ExtensionBackupCatalog{}, testReleasePosition)
+	if !errors.Is(err, ErrInvalidBackup) || !errors.Is(err, ErrUnsupportedPostgresRebuild) || !strings.Contains(err.Error(), all[1]) {
+		t.Fatalf("restore service for a rebuild that nobody runs: %v", err)
+	}
+}
+
+// unreadBackupStorage fails a test that reads or writes an artifact.
+type unreadBackupStorage struct{ StreamingBackupStorage }
+
 func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t *testing.T) {
 	generation, err := loadCurrentRecoveryGeneration()
 	if err != nil {
@@ -174,7 +199,7 @@ func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t 
 	if err := service.validateObjectManifest(integrity, generation, objects); err != nil {
 		t.Fatalf("validate generation object families: %v", err)
 	}
-	if !slices.Contains(RequiredRestoreAlgorithmIDs(generation.stateCatalog), generation.graph.AlgorithmID) {
+	if !slices.Contains(rebuildAlgorithmIDs(generation.stateCatalog), generation.graph.AlgorithmID) {
 		t.Fatalf("selected generation catalog omits Graph algorithm %s", generation.graph.AlgorithmID)
 	}
 	if !generation.identity().AdmitsRestoreGeneration(RestoreGenerationEvidence{TargetGenerationID: uuid.New(), RecoveryStateCatalogSHA256: projected.CatalogDigestSHA256, CodecRegistrySHA256: projected.CodecRegistrySHA256}) {

@@ -18,6 +18,7 @@ import (
 // names this generation exactly.
 type recoveryGeneration struct {
 	stateCatalog        *recoverystate.Catalog
+	transactionRebuilds []string
 	codecRegistrySHA256 string
 	graph               graphProjectionRestoreArtifacts
 	registrySchemaID    string
@@ -84,6 +85,10 @@ func loadRecoveryGeneration(projected contractrecovery.RecoveryGeneration) (*rec
 	if catalog.DigestSHA256() != projected.CatalogDigestSHA256 {
 		return nil, fmt.Errorf("%w: generation %s catalog digest mismatch", ErrInvalidBackup, projected.GenerationID)
 	}
+	rebuilds, err := transactionRebuilds(catalog)
+	if err != nil {
+		return nil, fmt.Errorf("%w: generation %s: %w", ErrInvalidBackup, projected.GenerationID, err)
+	}
 	codecSchemaIDs := append([]string(nil), projected.CodecSchemaIDs...)
 	requiredCodecs := contractrecovery.RequiredCodecSchemaIDs()
 	emittedCodecs := []string{BackupArtifactEnvelopeV3SchemaID, BackupIntegrityManifestV5SchemaID,
@@ -123,6 +128,7 @@ func loadRecoveryGeneration(projected contractrecovery.RecoveryGeneration) (*rec
 	}
 	return &recoveryGeneration{
 		stateCatalog:        catalog,
+		transactionRebuilds: rebuilds,
 		codecRegistrySHA256: projected.CodecRegistrySHA256,
 		registrySchemaID:    projected.GraphSourceRegistrySchemaID,
 		bindingSchemaID:     projected.GraphImplementationBindingSchemaID,

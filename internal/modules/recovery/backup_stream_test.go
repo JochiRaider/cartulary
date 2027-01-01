@@ -9,7 +9,6 @@ import (
 	"errors"
 	"io"
 	"slices"
-	"sort"
 	"testing"
 	"time"
 
@@ -165,7 +164,6 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 		exerciseTransferBeyondRetiredCount(t, key, stateCatalog, wantArtifactProofs)
 	})
 
-	algorithmIDs := recovery.RequiredRestoreAlgorithmIDs(stateCatalog)
 	verified, err := recovery.NewBackupCatalog(nil, streamingStorage, emptyExtensionBackupCatalog(t), stateCatalog, currentMigrationPosition(t)).VerifyBackupSet(ctx, transferBackupSet(captured))
 	if err != nil {
 		t.Fatalf("verify backup: %v", err)
@@ -199,9 +197,10 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 		string(got[0]) != string(currentGraphRows[0]) {
 		t.Fatalf("fresh state-4 backup did not restore current Network Flow semantics exactly: %#v", got)
 	}
-	sort.Strings(target.algorithms)
-	if got, want := target.algorithms, algorithmIDs; !equalStrings(got, want) {
-		t.Fatalf("restore algorithms = %v, want %v", got, want)
+	if want := []string{
+		"entities.restore_active_identifier_claims.v1", "indicators.restore_active_identities.v1", "parties.restore_active_key_claims.v1",
+	}; !slices.Equal(target.algorithms, want) {
+		t.Fatalf("rebuilds in the restore transaction = %v, want %v", target.algorithms, want)
 	}
 	// Only an object write labels its own stage. The runner labels every other
 	// failure of this pass as the PostgreSQL stage.
@@ -374,18 +373,6 @@ func (mutation *restoreMutationFake) RunCatalogAlgorithm(
 ) error {
 	mutation.algorithms = append(mutation.algorithms, algorithmID)
 	return nil
-}
-
-func equalStrings(left []string, right []string) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for index := range left {
-		if left[index] != right[index] {
-			return false
-		}
-	}
-	return true
 }
 
 func emptyExtensionBackupCatalog(t testing.TB) *recovery.ExtensionBackupCatalog {

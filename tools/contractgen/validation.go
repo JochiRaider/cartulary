@@ -133,8 +133,6 @@ func validateContractInput(familyDir, relativePath string, value any) error {
 		return validateEvidenceContractInput(relativePath, value)
 	case "tasksdecisions":
 		return validateTasksDecisionsContractInput(relativePath, value)
-	case "database-migrations":
-		return validateDatabaseMigrationsContractInput(relativePath, value)
 	default:
 		return nil
 	}
@@ -161,9 +159,6 @@ func validateContractFamily(root, familyDir string) error {
 	}
 	if familyDir == "tasksdecisions" {
 		return validateTasksDecisionsSourceCatalogFamily(root)
-	}
-	if familyDir == "database-migrations" {
-		return validateDatabaseMigrationsContractFamily(root)
 	}
 	if familyDir == "indicators" {
 		return validateIndicatorsContractFamily(root)

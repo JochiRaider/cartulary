@@ -20,7 +20,7 @@ import (
 var generatedContractConsumers = map[string][]string{
 	"openapi": {}, "errors": {}, "graph-projection": {},
 	"audit": {}, "imports": {}, "collaboration": {}, "view-inspector": {},
-	"database-migrations": {}, "performance": {}, "parties": {},
+	"performance": {}, "parties": {},
 	"string-contracts": {}, "view-references": {}, "reporting": {},
 	"reference-pack-fixtures": {}, "cryptography": {},
 	"ws":              {"internal/modules/collaboration/protocol"},

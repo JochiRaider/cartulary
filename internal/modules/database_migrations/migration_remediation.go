@@ -55,57 +55,34 @@ func (err *migrationRemediationError) RemediationReportJSON() string {
 	return string(encoded)
 }
 
-type migrationLineageState struct {
-	TablePresent bool
-	ObservedIDs  []string
-}
-
-func (state migrationLineageState) HasExactExpected(lineageID string) bool {
-	return state.TablePresent && len(state.ObservedIDs) == 1 && state.ObservedIDs[0] == lineageID
-}
-
-func newMigrationLineageRemediationError(
-	source *Source,
-	state migrationLineageState,
-	currentVersion int64,
-	targetVersion int64,
-	repositoryHeadVersion int64,
-) error {
-	return &migrationRemediationError{
-		report: migrationLineageRemediationReport(source, state, currentVersion, targetVersion, repositoryHeadVersion),
-	}
-}
-
-func migrationLineageRemediationReport(source *Source, state migrationLineageState, currentVersion int64, targetVersion int64, repositoryHeadVersion int64) migrationRemediationReport {
+// newMigrationLineageRemediationError reports a database that source cannot
+// continue. The only way on is the whole catalog, so the report's target is the
+// head of source.
+func newMigrationLineageRemediationError(source *Source, snapshot migrationStateSnapshot, currentVersion int64) error {
 	var rawValue *string
-	if len(state.ObservedIDs) > 0 {
-		raw := state.ObservedIDs[0]
-		rawValue = &raw
+	if len(snapshot.LineageIDs) > 0 {
+		rawValue = &snapshot.LineageIDs[0]
 	}
-	observedIDs := append([]string{}, state.ObservedIDs...)
-
-	return migrationRemediationReport{
+	return &migrationRemediationError{report: migrationRemediationReport{
 		SchemaID:    migrationRemediationSchemaID,
-		Boundary:    sourceLineageBoundary(source),
+		Boundary:    source.lineageBoundary,
 		FromVersion: currentVersion,
-		ToVersion:   targetVersion,
-		Findings: []migrationRemediationFinding{
-			{
-				Field:    "schema_migration_lineage",
-				RawValue: rawValue,
-				RawValuePair: migrationRemediationFacts{
-					CurrentVersion:        currentVersion,
-					ExpectedLineageID:     sourceLineageID(source),
-					LineageTablePresent:   state.TablePresent,
-					ObservedLineageIDs:    observedIDs,
-					RepositoryHeadVersion: repositoryHeadVersion,
-					TargetVersion:         targetVersion,
-				},
-				ReasonCode:      reasonHistoricalMigrationLineage,
-				RemediationHint: historicalMigrationLineageHint,
+		ToVersion:   source.headVersion(),
+		Findings: []migrationRemediationFinding{{
+			Field:    "schema_migration_lineage",
+			RawValue: rawValue,
+			RawValuePair: migrationRemediationFacts{
+				CurrentVersion:        currentVersion,
+				ExpectedLineageID:     source.lineageID,
+				LineageTablePresent:   snapshot.LineageTablePresent,
+				ObservedLineageIDs:    append([]string{}, snapshot.LineageIDs...),
+				RepositoryHeadVersion: source.headVersion(),
+				TargetVersion:         source.headVersion(),
 			},
-		},
-	}
+			ReasonCode:      reasonHistoricalMigrationLineage,
+			RemediationHint: historicalMigrationLineageHint,
+		}},
+	}}
 }
 
 var _ RemediationReporter = (*migrationRemediationError)(nil)

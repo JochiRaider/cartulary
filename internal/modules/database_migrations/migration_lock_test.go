@@ -112,6 +112,10 @@ func TestValidatingSessionLockerBoundsDetachedUnlock(t *testing.T) {
 }
 
 func TestMigrationOperationTimeouts(t *testing.T) {
+	// Another release must wait for the same locks, so their keys never change.
+	if migrationLockID != 4097083626 || admissionLockID != 4097083627 {
+		t.Fatalf("advisory locks = %d / %d", migrationLockID, admissionLockID)
+	}
 	if migrationLockTimeout != 5*time.Minute || migrationUnlockTimeout != 30*time.Second {
 		t.Fatalf("migration lock ceilings = %s / %s", migrationLockTimeout, migrationUnlockTimeout)
 	}
@@ -132,9 +136,9 @@ func (failure multipleProviderErrors) Unwrap() []error {
 func TestProviderFailureNormalizationPreservesPrimaryError(t *testing.T) {
 	primary := errors.New("SELECT secret FROM private_relation")
 	cleanup := newMigrationFailure(reasonSchemaMigrationCleanupFailed, errors.New("private server detail"))
-	err := normalizeProviderFailure(multipleProviderErrors{errors: []error{primary, cleanup}})
+	err := normalizeProviderFailure(t.Context(), multipleProviderErrors{errors: []error{primary, cleanup}})
 	requireMigrationFailureReason(t, err, reasonSchemaMigrationExecutionFailed)
 
-	err = normalizeProviderFailure(multipleProviderErrors{errors: []error{cleanup}})
+	err = normalizeProviderFailure(t.Context(), multipleProviderErrors{errors: []error{cleanup}})
 	requireMigrationFailureReason(t, err, reasonSchemaMigrationCleanupFailed)
 }

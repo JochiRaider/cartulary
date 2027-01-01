@@ -759,15 +759,6 @@
         "unit-artifacts/operation-harness.go_vulncheck/govulncheck-output.jsonstream"
       ]
     },
-    "harness.goose_toolchain": {
-      "needs": [
-        "harness.toolchain_drift"
-      ],
-      "estimated_work_ms": 1000,
-      "resource_profile_id": "standard",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
     "harness.gosec_toolchain": {
       "needs": [
         "harness.toolchain_drift"
@@ -2644,16 +2635,6 @@
         "graph_entry": true
       },
       "kind": "policy"
-    },
-    "harness.goose_toolchain": {
-      "report_key": "goose-toolchain",
-      "execution": {
-        "prerequisites": [
-          "$(GOOSE_BIN)"
-        ],
-        "type": "artifact_binding"
-      },
-      "kind": "artifact"
     },
     "harness.gosec_toolchain": {
       "report_key": "gosec-toolchain",
@@ -4657,7 +4638,6 @@
         "prerequisites": [
           "$(CYCLONEDX_GOMOD_BIN)",
           "$(FRONTEND_INSTALL_RECEIPT)",
-          "$(GOOSE_BIN)",
           "$(GOSEC_BIN)",
           "$(GOVULNCHECK_BIN)",
           "$(HARNESS_RUNTIME_BIN)",

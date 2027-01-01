@@ -1,13 +1,11 @@
 {
-  "schema_id": "cartulary.migration_history_manifest.v1",
+  "schema_id": "cartulary.migration_history_manifest.v2",
   "migration_root": "db/migrations",
-  "immutable_through_version": 0,
   "entries": [
     {
       "version": 1,
       "filename": "00001_initial_schema.sql",
-      "sha256": "69995fa1536b46bdbddbf6e73a1e2427c6125fde12ec857c7920a97768a34934",
-      "historical_phase_shaped": false
+      "sha256": "69995fa1536b46bdbddbf6e73a1e2427c6125fde12ec857c7920a97768a34934"
     }
   ]
 }

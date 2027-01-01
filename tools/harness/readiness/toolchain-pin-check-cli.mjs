@@ -153,13 +153,6 @@ function checkGoMod(root, mismatches, expected) {
   checkEqual(
     mismatches,
     file,
-    "github.com/pressly/goose/v3",
-    expected.tools.goose?.split("@")[1],
-    matchLine(goMod, /^\s*github\.com\/pressly\/goose\/v3\s+(\S+)/m),
-  );
-  checkEqual(
-    mismatches,
-    file,
     "github.com/testcontainers/testcontainers-go",
     expected.testcontainersGoVersion,
     matchLine(goMod, /^\s*github\.com\/testcontainers\/testcontainers-go\s+(\S+)/m),

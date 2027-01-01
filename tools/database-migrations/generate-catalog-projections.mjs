@@ -1,41 +1,13 @@
-import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { collectCatalogObjects } from "./catalog-objects.mjs";
 import { requireCatalogPolicy } from "./catalog-policy.mjs";
+import { migrationRoot, readMigrationCatalog } from "./migration-catalog.mjs";
 import { allocateOwnership } from "./owner-allocation.mjs";
 import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoRedundantIndex } from "./foreign-key-coverage.mjs";
 import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
 
 const root = process.cwd();
-const migrationRoot = path.join(root, "db/migrations");
-const migrationFiles = readdirSync(migrationRoot)
-  .filter((name) => /^\d{5}_.+\.sql$/u.test(name))
-  .sort((left, right) => left.localeCompare(right));
-
-for (const [index, filename] of migrationFiles.entries()) {
-  const version = Number.parseInt(filename.slice(0, 5), 10);
-  if (version !== index + 1) {
-    throw new Error(`migration catalog must be contiguous at version ${index + 1}; found ${filename}`);
-  }
-}
-if (migrationFiles.length === 0) throw new Error("migration catalog is empty");
-
-const history = {
-  schema_id: "cartulary.migration_history_manifest.v1",
-  migration_root: "db/migrations",
-  immutable_through_version: 0,
-  entries: migrationFiles.map((filename, index) => {
-    const body = readFileSync(path.join(migrationRoot, filename));
-    return {
-      version: index + 1,
-      filename,
-      sha256: createHash("sha256").update(body).digest("hex"),
-      historical_phase_shaped: false,
-    };
-  }),
-};
-
 const recoveryCatalog = JSON.parse(
   readFileSync(path.join(root, "contracts/recovery/fixtures/recovery-state-catalog.v3.json"), "utf8"),
 );
@@ -47,15 +19,13 @@ const queryText = readdirSync(path.join(root, "db/queries"), { recursive: true }
   .map((entry) => readFileSync(path.join(root, "db/queries", entry), "utf8"))
   .join("\n");
 
-const migrationSources = migrationFiles.map((filename, index) => ({
-  version: index + 1, filename, source: readFileSync(path.join(migrationRoot, filename), "utf8"),
-}));
-requireCatalogPolicy(migrationSources);
-const objects = collectCatalogObjects(migrationSources);
+const migrations = readMigrationCatalog(root);
+requireCatalogPolicy(migrations);
+const objects = collectCatalogObjects(migrations);
 const ownership = allocateOwnership(objects, recoveryCatalog);
-const coverage = collectForeignKeyCoverage(migrationSources);
+const coverage = collectForeignKeyCoverage(migrations);
 requireForeignKeyCoverage(coverage);
-requireNoRedundantIndex(migrationSources);
+requireNoRedundantIndex(migrations);
 const coveredNames = new Set(coverage.map((fk) => fk.name));
 const entries = [
   externalObject("schema.public", "schema", "public", "administrator_managed", "schema_usage", "schema_usage"),
@@ -85,7 +55,7 @@ const entries = [
 
 const manifest = {
   schema_id: "cartulary.schema_object_ownership_manifest.v2",
-  migration_root: "db/migrations",
+  migration_root: migrationRoot,
   supported_postgres_major: 18,
   application_schemas: ["public"],
   goose_ledger: "public.goose_db_version",
@@ -94,10 +64,7 @@ const manifest = {
   entries,
 };
 requireForeignKeyCoverage(coverage, entries);
-validateSchemaSync(history.schema_id, history);
 validateSchemaSync(manifest.schema_id, manifest);
-// Validate the complete projection before replacing either generated document.
-writeJSON("tools/migration_history_manifest.json", history);
 writeJSON("tools/schema_object_ownership_manifest.json", manifest);
 
 function toManifestEntry(object, { owner, profile }) {

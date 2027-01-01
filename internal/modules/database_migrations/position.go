@@ -15,7 +15,7 @@ func SourcePosition(source *Source) (Position, error) {
 	if err := validateSource(source); err != nil {
 		return Position{}, newMigrationFailure(reasonMigrationSourceInvalid, err)
 	}
-	return Position{LineageID: sourceLineageID(source), Version: sourceHeadVersion(source)}, nil
+	return Position{LineageID: source.lineageID, Version: source.headVersion()}, nil
 }
 
 // ReadPosition reads the position of the database behind reader. It compares
@@ -30,7 +30,7 @@ func ReadPosition(ctx context.Context, reader LedgerReader) (Position, error) {
 	if reader == nil {
 		return Position{}, newMigrationFailure(reasonMigrationDatabaseUnavailable, nil)
 	}
-	snapshot, err := readPGXMigrationState(ctx, reader)
+	snapshot, err := readMigrationState(pgxStateRows(ctx, reader))
 	if err != nil {
 		return Position{}, newMigrationFailure(reasonMigrationDatabaseUnavailable, err)
 	}
@@ -41,7 +41,7 @@ func ReadPosition(ctx context.Context, reader LedgerReader) (Position, error) {
 	if version == 0 {
 		return Position{}, newMigrationFailure(reasonSchemaMigrationRequired, nil)
 	}
-	if !snapshot.LineageTablePresent || len(snapshot.LineageIDs) != 1 || snapshot.LineageIDs[0] == "" {
+	if len(snapshot.LineageIDs) != 1 || snapshot.LineageIDs[0] == "" {
 		return Position{}, invalidMigrationHistory()
 	}
 	return Position{LineageID: snapshot.LineageIDs[0], Version: version}, nil

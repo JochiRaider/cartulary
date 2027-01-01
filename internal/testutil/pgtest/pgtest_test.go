@@ -57,13 +57,13 @@ SELECT EXISTS (
 	if err != nil {
 		t.Fatalf("load canonical migration source: %v", err)
 	}
-	inspection, err := database_migrations.InspectSource(source)
+	position, err := database_migrations.SourcePosition(source)
 	if err != nil {
-		t.Fatalf("inspect canonical migration source: %v", err)
+		t.Fatalf("position of the canonical migration source: %v", err)
 	}
 	var applied int64
-	if err := db.QueryRowContext(context.Background(), `SELECT max(version_id) FROM public.goose_db_version WHERE is_applied`).Scan(&applied); err != nil || applied != inspection.MaxVersion {
-		t.Fatalf("applied migration version = %d, %v; want canonical %d", applied, err, inspection.MaxVersion)
+	if err := db.QueryRowContext(context.Background(), `SELECT max(version_id) FROM public.goose_db_version WHERE is_applied`).Scan(&applied); err != nil || applied != position.Version {
+		t.Fatalf("applied migration version = %d, %v; want canonical %d", applied, err, position.Version)
 	}
 	var format string
 	if err := db.QueryRowContext(context.Background(), `SELECT format_id FROM public.application_crypto_format WHERE singleton`).Scan(&format); err != nil || format != database_migrations.ApplicationCryptoFormat {

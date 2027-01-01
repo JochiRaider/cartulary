@@ -51,12 +51,14 @@
       "selector": {
         "package": "./internal/modules/database_migrations",
         "tests": [
+          "TestApplyWhileItsTargetChanges_Integration",
           "TestCryptoAdmissionCanceledEmptyRetry_Integration",
           "TestCryptoAdmissionConnectionLossNeverPublishesIdentity_Integration",
           "TestCryptoAdmissionExternalStateRecheck_Integration",
           "TestCryptoAdmissionFreshConcurrentAndReadOnly_Integration",
           "TestCryptoAdmissionInterruptedInitializationRejectsRetry_Integration",
           "TestCryptoAdmissionOfAdmittedDatabase_Integration",
+          "TestCryptoAdmissionOwnsTheLedger_Integration",
           "TestCryptoAdmissionRejectsRetainedState_Integration"
         ]
       },
@@ -72,36 +74,6 @@
       ],
       "postgres_isolation": "exclusive",
       "estimated_work_ms": 16000
-    },
-    {
-      "row_id": "module.database_migrations.integration.migration_evidence_database_semantics",
-      "owner_id": "module.database_migrations",
-      "family_id": "module.database_migrations.integration",
-      "collaborator_ids": [
-        "app.operator"
-      ],
-      "verification_ids": [
-        "module.database_migrations.verification.behavior_contract",
-        "module.database_migrations.verification.migration_mechanics"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/app/operator",
-        "tests": [
-          "TestMigrationEvidenceSemantics_Integration"
-        ]
-      },
-      "evidence_class": "integration",
-      "runtime_profile_id": "default",
-      "resource_profile_id": "io_heavy",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "postgres_migration",
-      "aggregate_placement": "standard",
-      "service_dependencies": [
-        "postgres"
-      ],
-      "postgres_isolation": "exclusive"
     },
     {
       "row_id": "module.database_migrations.integration.production_ddl_recurrence",
@@ -122,14 +94,10 @@
           "TestCatalogComparisonReportsEachPlantedDifference_Integration",
           "TestConsolidatedBaselineIntegrity_Integration",
           "TestForeignKeyCoverageUsesInstalledIndexKeys_Integration",
-          "TestImportSourceIndexPreservesAssociationsAndPrivileges_Integration",
-          "TestInstalledTextKeys_Integration",
-          "TestInstalledTimelineTagLabels_Integration",
           "TestLaterMigrationOnPopulatedBaseline_Integration",
           "TestProductionDDLCatalogManifestParity_Integration",
           "TestProductionDDLContaminationFailsBeforeMutation_Integration",
-          "TestProductionDDLExtensionPrerequisiteMatrix_Integration",
-          "TestReferencePackGenericIndexStorageBound_Integration"
+          "TestProductionDDLExtensionPrerequisiteMatrix_Integration"
         ]
       },
       "evidence_class": "integration",
@@ -182,37 +150,6 @@
       "estimated_work_ms": 17000
     },
     {
-      "row_id": "module.database_migrations.integration.recovery_target_control_distinguishes_fresh_init_d379ae733e",
-      "owner_id": "module.database_migrations",
-      "family_id": "module.database_migrations.integration",
-      "collaborator_ids": [
-        "app.migrate",
-        "module.recovery"
-      ],
-      "verification_ids": [
-        "module.database_migrations.verification.migration_mechanics"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/modules/database_migrations",
-        "tests": [
-          "TestRecoveryTargetControlInitializationAndPrivileges_Integration"
-        ]
-      },
-      "evidence_class": "integration",
-      "runtime_profile_id": "default",
-      "resource_profile_id": "io_heavy",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "postgres_migration",
-      "aggregate_placement": "standard",
-      "service_dependencies": [
-        "postgres"
-      ],
-      "postgres_isolation": "exclusive",
-      "estimated_work_ms": 3000
-    },
-    {
       "row_id": "module.database_migrations.integration.schema_bootstrap",
       "owner_id": "module.database_migrations",
       "family_id": "module.database_migrations.integration",
@@ -237,10 +174,6 @@
       "aggregate_placement": "standard",
       "service_dependencies": [
         "postgres"
-      ],
-      "preparation_operations": [
-        "harness.build_migrate",
-        "harness.goose_toolchain"
       ],
       "postgres_isolation": "exclusive"
     },
@@ -303,91 +236,9 @@
           "TestClassifyMigrationStateMatrix",
           "TestMigrationRemediationReportContracts",
           "TestSchemaReadinessRejectsInvalidSourceAndNilPool",
+          "TestSharedMigrationCases",
           "TestSourceConstructionRejectsInvalidCatalogs",
           "TestSourceSnapshotIsImmutable"
-        ]
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
-      "row_id": "module.database_migrations.unit.migration_evidence_projection_semantics",
-      "owner_id": "module.database_migrations",
-      "family_id": "module.database_migrations.unit",
-      "collaborator_ids": [
-        "app.operator"
-      ],
-      "verification_ids": [
-        "module.database_migrations.verification.behavior_contract",
-        "module.database_migrations.verification.migration_mechanics"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/app/operator",
-        "tests": [
-          "TestMigrationEvidenceSemantics_Unit"
-        ]
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
-      "row_id": "module.database_migrations.unit.migration_evidence_source_audit",
-      "owner_id": "module.database_migrations",
-      "family_id": "module.database_migrations.unit",
-      "collaborator_ids": [
-        "app.operator"
-      ],
-      "verification_ids": [
-        "module.database_migrations.verification.migration_mechanics"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/modules/database_migrations/migrationevidence",
-        "tests": [
-          "TestMigrationEvidenceInputDefaultsAndBindingNormalization",
-          "TestMigrationEvidenceManifestFailuresDoNotDiscloseLocators",
-          "TestMigrationEvidenceSourceAuditReportsReachableFindings"
-        ]
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
-      "row_id": "module.database_migrations.unit.owner_private_provider_policy",
-      "owner_id": "module.database_migrations",
-      "family_id": "module.database_migrations.unit",
-      "collaborator_ids": [],
-      "verification_ids": [
-        "module.database_migrations.verification.migration_mechanics"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/modules/database_migrations/sourcecatalog",
-        "tests": [
-          "TestNewProviderContract",
-          "TestSessionLockerPolicy"
         ]
       },
       "evidence_class": "unit",

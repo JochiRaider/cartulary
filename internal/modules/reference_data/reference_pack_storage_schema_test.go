@@ -11,6 +11,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/gen/contractreferencepacks"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data/contractadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -77,6 +78,37 @@ func TestReferencePackStorageReferenceHeadSchemaContract_Integration(t *testing.
 			t.Fatalf("an undefined operation kind must fail the kind constraint, got %v", err)
 		}
 	})
+}
+
+// The probe copies the stored checks without the foreign keys, so the bound is
+// tested without records that an importer made.
+func TestReferencePackGenericIndexStorageBound_Integration(t *testing.T) {
+	ctx := t.Context()
+	db := pgtest.Start(t).BeginRollbackDBT(t, "reference-pack-generic-index-bound")
+	if _, err := db.Exec(ctx, `CREATE TEMPORARY TABLE generic_index_bound_probe (LIKE public.reference_pack_indexes INCLUDING CONSTRAINTS) ON COMMIT DROP`); err != nil {
+		t.Fatal(err)
+	}
+	for _, size := range []int{0, 1, 1048577, 4194303, 4194304} {
+		attempt, err := db.BeginTx(ctx, pgx.TxOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = attempt.Exec(ctx, `INSERT INTO generic_index_bound_probe (index_id, entry_kind, entry_id, canonical_item)
+VALUES ('00000000-0000-0000-0000-000000000001', 'object', 'object:1', decode(repeat('78', $1), 'hex'))`, size)
+		if rollbackErr := attempt.Rollback(ctx); rollbackErr != nil {
+			t.Fatal(rollbackErr)
+		}
+		if size >= 1 && size <= 4194303 {
+			if err != nil {
+				t.Fatalf("an item of %d bytes was refused: %v", size, err)
+			}
+			continue
+		}
+		var rejected *pgconn.PgError
+		if !errors.As(err, &rejected) || rejected.ConstraintName != "rp_indexes_ck3" {
+			t.Fatalf("an item of %d bytes: got %v, want a refusal by rp_indexes_ck3", size, err)
+		}
+	}
 }
 
 // storedValues returns, sorted, the closed list of strings that one CHECK

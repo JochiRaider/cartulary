@@ -1,14 +1,12 @@
 package pgschema
 
 import (
+	"fmt"
+	"runtime/debug"
 	"strings"
 
 	dbmigrations "github.com/JochiRaider/cartulary/db/migrations"
 	database_migrations "github.com/JochiRaider/cartulary/internal/modules/database_migrations"
-)
-
-const (
-	runnerIdentity = "cartulary-postgres-migrate/goose/v3.27.0"
 )
 
 // Hash returns a stable hash of the migration inputs that define the current
@@ -18,7 +16,26 @@ func Hash() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return database_migrations.SchemaHash(source, runnerIdentity)
+	version, err := libraryVersion()
+	if err != nil {
+		return "", err
+	}
+	return database_migrations.SchemaHash(source, version)
+}
+
+// libraryVersion is the version of Goose that this program was built with, and so
+// the one that runs its migrations. Another version makes another schema key, so no
+// database that the earlier one prepared is used again.
+func libraryVersion() (string, error) {
+	const library = "github.com/pressly/goose/v3"
+	if build, ok := debug.ReadBuildInfo(); ok {
+		for _, dependency := range build.Deps {
+			if dependency.Path == library && dependency.Replace == nil {
+				return dependency.Version, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("this program does not record a released version of %s", library)
 }
 
 func MustHash() string {

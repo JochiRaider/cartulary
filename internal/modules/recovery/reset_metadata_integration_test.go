@@ -45,7 +45,7 @@ func TestVerificationResetPreservesMigrationIdentity_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, algorithm := range []string{"entities.restore_active_identifier_claims.v1", "parties.restore_active_key_claims.v1"} {
+	for _, algorithm := range []string{"entities.restore_active_identifier_claims.v1", "indicators.restore_active_identities.v1", "parties.restore_active_key_claims.v1"} {
 		if err := recovery.RebuildPostgresDerivedState(ctx, rebuildTx, algorithm); err != nil {
 			t.Fatal(err)
 		}

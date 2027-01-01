@@ -27,10 +27,8 @@ function parseArgs(argv) {
 
 try {
   const options = parseArgs(process.argv.slice(2));
-  const result = validateMigrationHistory(options.root);
-  console.log(
-    `migration history check passed: ${result.migrationCount} migrations, immutable through ${result.immutableThroughVersion}`,
-  );
+  const migrations = validateMigrationHistory(options.root);
+  console.log(`migration history check passed: ${migrations.length} migrations match their record`);
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   console.error(`migration history check failed: ${message}`);

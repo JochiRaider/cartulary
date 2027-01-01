@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
@@ -23,7 +21,6 @@ const registrySchemaID = validatePerformanceFixtureSnapshotOwner.schemaID;
 //cartulary:reads tools/performance_fixture_snapshot_owner.json
 const defaultRegistryPath = "tools/performance_fixture_snapshot_owner.json";
 const defaultBuilderPolicyPath = "tools/performance_fixture_builder_policy.json";
-const migrationRunnerIdentity = "cartulary-postgres-migrate/goose/v3.27.0";
 const supportedArtifactPolicyGenerations = new Set([
   [
     validatePerformanceFixtureSnapshotKey.schemaID,
@@ -395,33 +392,4 @@ export function snapshotKey(profile, migrationDigest) {
 
 export function canonicalSnapshotKeyInput(profile, migrationDigest) {
   return canonicalJSONString(snapshotKeyEnvelope(profile, migrationDigest));
-}
-
-export function postgresMigrationDigest(root) {
-  const migrationRoot = path.join(root, "db", "migrations");
-  const entries = readdirSync(migrationRoot, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && /^[0-9]{5}_[a-z0-9]+(?:_[a-z0-9]+)*\.sql$/u.test(entry.name))
-    .map((entry) => entry.name)
-    .sort(compareASCII);
-  if (entries.length === 0) {
-    throw new Error("canonical migration source is empty");
-  }
-  const versions = new Set();
-  for (const [index, filename] of entries.entries()) {
-    const version = Number(filename.slice(0, 5));
-    if (version !== index + 1 || versions.has(version)) {
-      throw new Error("canonical migration versions must be contiguous and unique");
-    }
-    versions.add(version);
-  }
-  const hash = createHash("sha256");
-  hash.update(migrationRunnerIdentity);
-  hash.update(Buffer.from([0]));
-  for (const filename of entries) {
-    hash.update(filename);
-    hash.update(Buffer.from([0]));
-    hash.update(readFileSync(path.join(migrationRoot, filename)));
-    hash.update(Buffer.from([0]));
-  }
-  return hash.digest("hex");
 }

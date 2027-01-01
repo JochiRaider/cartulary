@@ -378,9 +378,9 @@ func (verified *VerifiedBackup) Restore(ctx context.Context, target AtomicRestor
 				return restoreStageFailure(RestoreStepObjectStoreRestore, err)
 			}
 		}
-		for _, algorithmID := range RequiredRestoreAlgorithmIDs(generation.stateCatalog) {
+		for _, algorithmID := range generation.transactionRebuilds {
 			if err := mutation.RunCatalogAlgorithm(ctx, algorithmID); err != nil {
-				return fmt.Errorf("run catalog restore algorithm %s: %w", algorithmID, err)
+				return fmt.Errorf("run restore rebuild %s: %w", algorithmID, err)
 			}
 		}
 		return nil

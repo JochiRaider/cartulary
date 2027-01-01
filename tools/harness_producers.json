@@ -118,14 +118,6 @@
       "tool": "sqlc"
     },
     {
-      "id": "goose",
-      "kind": "go_tool",
-      "binding": "GOOSE_BIN",
-      "directory": "toolbin",
-      "label": "bootstrap goose tool",
-      "tool": "goose"
-    },
-    {
       "id": "staticcheck",
       "kind": "go_tool",
       "binding": "STATICCHECK_BIN",

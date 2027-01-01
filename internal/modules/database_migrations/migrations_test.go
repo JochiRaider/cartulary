@@ -5,12 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	dbmigrations "github.com/JochiRaider/cartulary/db/migrations"
@@ -19,50 +16,51 @@ import (
 )
 
 func TestApplyCancelsLongRunningMigration(t *testing.T) {
-	postgresHarness := pgtest.Start(t)
-	db := postgresHarness.EmptyMigrationDatabaseT(t).SQL()
-
-	migrationDir := t.TempDir()
-	migrationPath := filepath.Join(migrationDir, "00001_sleep.sql")
-	if err := os.WriteFile(migrationPath, []byte(`-- +goose Up
-SELECT pg_sleep(10);
--- +goose Down
-SELECT 1;
-`), 0o600); err != nil {
-		t.Fatalf("write sleep migration: %v", err)
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	harness := pgtest.Start(t)
+	db := harness.EmptyMigrationDatabaseT(t).SQL()
+	source := smallCatalog(t, "SELECT pg_sleep(60);\n"+emptyDown)
+	admission := admissionHandle(t, db)
+	// Only an administrator sees what another session waits for.
+	admin := openAdminDatabase(t, harness.AdminDSN(), migrationScratchDatabaseName(t, db))
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-
-	source, err := postgres.BuildCanonicalEmbedded(os.DirFS(migrationDir), ".")
-	if err != nil {
-		t.Fatalf("construct cancellation migration source: %v", err)
+	result := make(chan error, 1)
+	go func() { result <- postgres.Apply(ctx, db, admission, source, emptyCryptoDependencies) }()
+	for running := false; !running; {
+		if err := admin.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep')`).Scan(&running); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case err := <-result:
+			t.Fatalf("migration ended before its long statement: %v", err)
+		case <-time.After(10 * time.Millisecond):
+		}
 	}
-	err = postgres.Apply(ctx, db, source)
-	if err == nil {
-		t.Fatal("expected migration cancellation error")
-	}
-	if !errors.Is(err, context.DeadlineExceeded) {
+	cancel()
+	err := <-result
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context cancellation migration error, got %v", err)
 	}
 	requireExternalMigrationFailureReason(t, err, "schema_migration_execution_failed")
+	requireNoMigrationAdvisoryLocks(t, db)
 }
 
+// The migration runs once, under both locks: its own session holds one, and the
+// admission session holds the other.
 func TestConcurrentApplyLocking(t *testing.T) {
-	for iteration := 0; iteration < 3; iteration++ {
+	for iteration := range 3 {
 		t.Run(fmt.Sprintf("iteration-%d", iteration+1), func(t *testing.T) {
-			postgresHarness := pgtest.Start(t)
-			db := postgresHarness.EmptyMigrationDatabaseT(t).SQL()
-
-			source := testMigrationSource(t, `-- +goose Up
--- +goose StatementBegin
+			db := pgtest.Start(t).EmptyMigrationDatabaseT(t).SQL()
+			source := smallCatalog(t, `-- +goose StatementBegin
 DO $$
 BEGIN
     IF NOT pg_advisory_unlock(4097083626::bigint) THEN
         RAISE EXCEPTION 'execution lock missing';
     END IF;
     PERFORM pg_advisory_lock(4097083626::bigint);
+    IF pg_try_advisory_lock(4097083627::bigint) THEN
+        RAISE EXCEPTION 'admission lock missing';
+    END IF;
 END
 $$;
 -- +goose StatementEnd
@@ -72,91 +70,76 @@ INSERT INTO migration_lock_probe (singleton) VALUES (true);
 -- +goose Down
 DROP TABLE migration_lock_probe;
 `)
-			dbOne := db
-			dbTwo := db
-			start := make(chan struct{})
-			errorsByApply := make([]error, 2)
+			start, errorsByApply := make(chan struct{}), make([]error, 2)
 			var wait sync.WaitGroup
-			for index, db := range []*sql.DB{dbOne, dbTwo} {
-				index := index
-				db := db
-				wait.Add(1)
-				go func() {
-					defer wait.Done()
+			for index := range errorsByApply {
+				admission := admissionHandle(t, db)
+				wait.Go(func() {
 					<-start
-					errorsByApply[index] = postgres.Apply(context.Background(), db, source)
-				}()
+					errorsByApply[index] = postgres.Apply(t.Context(), db, admission, source, emptyCryptoDependencies)
+				})
 			}
 			close(start)
 			wait.Wait()
-			for index, applyErr := range errorsByApply {
-				if applyErr != nil {
-					var version int64
-					_ = dbOne.QueryRowContext(context.Background(), `SELECT COALESCE(MAX(version_id), -1) FROM goose_db_version WHERE is_applied`).Scan(&version)
-					t.Fatalf("concurrent apply %d: %v (observed version %d)", index+1, applyErr, version)
-				}
+			if err := errors.Join(errorsByApply...); err != nil {
+				t.Fatalf("concurrent apply: %v", err)
 			}
-
-			var probeRows int
-			if err := dbOne.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM migration_lock_probe`).Scan(&probeRows); err != nil {
-				t.Fatalf("inspect lock probe: %v", err)
-			}
-			if probeRows != 1 {
-				t.Fatalf("lock probe row count = %d", probeRows)
-			}
-			if err := dbOne.PingContext(context.Background()); err != nil {
-				t.Fatalf("caller-owned database was closed: %v", err)
-			}
+			assertMigrationHead(t, db, 1)
+			assertCount(t, db, `SELECT count(*) FROM migration_lock_probe`, 1)
+			requireNoMigrationAdvisoryLocks(t, db)
 		})
 	}
 }
 
+// Another process may hold either lock. Waiting for it ends with the context,
+// leaves the database as it was, and a new attempt succeeds.
 func TestApplyCancellationWhileWaitingForLock(t *testing.T) {
-	postgresHarness := pgtest.Start(t)
-	db := postgresHarness.EmptyMigrationDatabaseT(t).SQL()
-	holder, err := db.Conn(context.Background())
-	if err != nil {
-		t.Fatalf("open lock holder: %v", err)
-	}
-	defer holder.Close()
-	if _, err := holder.ExecContext(context.Background(), `SELECT pg_advisory_lock($1)`, int64(4097083626)); err != nil {
-		t.Fatalf("hold migration lock: %v", err)
-	}
-	unlock := migrationFixtureUnlock(holder, 4097083626)
-	defer func() {
-		if err := unlock(); err != nil {
-			t.Errorf("settle migration lock holder: %v", err)
-		}
-	}()
+	for name, key := range map[string]int64{"migration lock": 4097083626, "admission lock": 4097083627} {
+		t.Run(name, func(t *testing.T) {
+			db := pgtest.Start(t).EmptyMigrationDatabaseT(t).SQL()
+			applySource(t, db, ledgerCatalog(t, 1))
+			holder, err := db.Conn(t.Context())
+			if err != nil {
+				t.Fatalf("open lock holder: %v", err)
+			}
+			defer holder.Close()
+			if _, err := holder.ExecContext(t.Context(), `SELECT pg_advisory_lock($1)`, key); err != nil {
+				t.Fatalf("hold lock: %v", err)
+			}
+			unlock := migrationFixtureUnlock(holder, key)
+			defer func() {
+				if err := unlock(); err != nil {
+					t.Errorf("settle lock holder: %v", err)
+				}
+			}()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
-	defer cancel()
-	err = postgres.Apply(ctx, db, testMigrationSource(t, validExternalMigrationBody))
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("lock wait did not retain deadline identity: %v", err)
-	}
-	requireExternalMigrationFailureReason(t, err, "migration_lock_acquisition_failed")
+			source, admission := ledgerCatalog(t, 2), admissionHandle(t, db)
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+			defer cancel()
+			err = postgres.Apply(ctx, db, admission, source, emptyCryptoDependencies)
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("lock wait did not retain deadline identity: %v", err)
+			}
+			requireExternalMigrationFailureReason(t, err, "migration_lock_acquisition_failed")
+			assertMigrationHead(t, db, 1)
 
-	if err := unlock(); err != nil {
-		t.Fatalf("release migration lock: %v", err)
-	}
-	if err := postgres.Apply(context.Background(), db, testMigrationSource(t, validExternalMigrationBody)); err != nil {
-		t.Fatalf("apply after lock cancellation: %v", err)
+			if err := unlock(); err != nil {
+				t.Fatalf("release lock: %v", err)
+			}
+			applySource(t, db, source)
+			assertMigrationHead(t, db, 2)
+		})
 	}
 }
 
 func TestApplyExecutionFailureIsSafeAndReleasesLock(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
 	db := postgresHarness.EmptyMigrationDatabaseT(t).SQL()
-	source := testMigrationSource(t, `-- +goose Up
-SELECT secret_bind_payload FROM deliberately_missing_sensitive_relation;
--- +goose Down
-SELECT 1;
-`)
+	source := smallCatalog(t, "SELECT secret_bind_payload FROM deliberately_missing_sensitive_relation;\n"+emptyDown)
 
-	err := postgres.Apply(context.Background(), db, source)
+	err := migrate(t, db, source)
 	requireExternalMigrationFailureReason(t, err, "schema_migration_execution_failed")
-	for _, forbidden := range []string{"secret_bind_payload", "deliberately_missing_sensitive_relation", "00001_test.sql"} {
+	for _, forbidden := range []string{"secret_bind_payload", "deliberately_missing_sensitive_relation", "00001_first.sql"} {
 		if strings.Contains(err.Error(), forbidden) {
 			t.Fatalf("safe migration error disclosed %q: %q", forbidden, err.Error())
 		}
@@ -175,7 +158,7 @@ func TestApplyPreflightFailureReleasesLock(t *testing.T) {
 		t.Fatalf("load canonical migration source: %v", err)
 	}
 
-	err = postgres.Apply(context.Background(), db, source)
+	err = migrate(t, db, source)
 	var remediation postgres.RemediationReporter
 	if !errors.As(err, &remediation) {
 		t.Fatalf("expected remediation reporter, got %T: %v", err, err)
@@ -189,19 +172,7 @@ func TestApplyPreflightFailureReleasesLock(t *testing.T) {
 func TestApplyFailedPostconditionReleasesLock(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
 	db := postgresHarness.EmptyMigrationDatabaseT(t).SQL()
-	source, err := postgres.BuildCanonicalEmbedded(fstest.MapFS{
-		"00001_lineage.sql": &fstest.MapFile{Data: []byte(`-- +goose Up
-CREATE TABLE schema_migration_lineage (
-    lineage_id text PRIMARY KEY,
-    applied_at timestamp with time zone DEFAULT now() NOT NULL,
-    description text NOT NULL
-);
-INSERT INTO schema_migration_lineage (lineage_id, description)
-VALUES ('cartulary.prod_ddl_rebaseline.v6', 'Migration locking integration test.');
--- +goose Down
-DROP TABLE schema_migration_lineage;
-`)},
-		"00002_suppress.sql": &fstest.MapFile{Data: []byte(`-- +goose Up
+	source := smallCatalog(t, emptyDown, `-- +goose Up
 -- +goose StatementBegin
 CREATE FUNCTION suppress_migration_version() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -217,61 +188,11 @@ WHEN (NEW.version_id = 2)
 EXECUTE FUNCTION suppress_migration_version();
 -- +goose Down
 DROP FUNCTION suppress_migration_version();
-`)},
-	}, ".")
-	if err != nil {
-		t.Fatalf("construct failed-postcondition source: %v", err)
-	}
+`)
 
-	err = postgres.Apply(context.Background(), db, source)
+	err := migrate(t, db, source)
 	requireExternalMigrationFailureReason(t, err, "schema_migration_postcondition_failed")
 	requireNoMigrationAdvisoryLocks(t, db)
-}
-
-func testMigrationSource(t testing.TB, body string) *postgres.Source {
-	t.Helper()
-	body = strings.Replace(body, "-- +goose Up\n", `-- +goose Up
-CREATE TABLE IF NOT EXISTS schema_migration_lineage (
-    lineage_id text PRIMARY KEY,
-    applied_at timestamp with time zone DEFAULT now() NOT NULL,
-    description text NOT NULL
-);
-INSERT INTO schema_migration_lineage (lineage_id, description)
-VALUES ('cartulary.prod_ddl_rebaseline.v6', 'Migration locking integration test.')
-ON CONFLICT (lineage_id) DO NOTHING;
-`, 1)
-	source, err := postgres.BuildCanonicalEmbedded(
-		fstest.MapFS{"00001_test.sql": &fstest.MapFile{Data: []byte(body)}},
-		".",
-	)
-	if err != nil {
-		t.Fatalf("construct test source: %v", err)
-	}
-	return source
-}
-
-func TestReferencePackGenericIndexStorageBound_Integration(t *testing.T) {
-	database := pgtest.Start(t).MigrationDatabaseT(t)
-	db := database.SQL()
-	// Copy the installed checks without foreign keys, so this verifies the
-	// storage boundary independently of importer-generated records.
-	if _, err := db.ExecContext(t.Context(), `CREATE TABLE generic_index_bound_probe
-        (LIKE public.reference_pack_indexes INCLUDING CONSTRAINTS)`); err != nil {
-		t.Fatal(err)
-	}
-	for _, size := range []int{0, 1, 1048577, 4194303, 4194304} {
-		_, err := db.ExecContext(t.Context(), `INSERT INTO generic_index_bound_probe
-            (index_id, entry_kind, entry_id, canonical_item)
-            VALUES ('00000000-0000-0000-0000-000000000001', 'object', 'object:1',
-                    decode(repeat('78', $1), 'hex'))`, size)
-		admitted := size >= 1 && size <= 4194303
-		if (err == nil) != admitted {
-			t.Fatalf("stored row bytes %d: admitted=%t, error=%v", size, admitted, err)
-		}
-		if err != nil && !strings.Contains(err.Error(), "rp_indexes_ck3") {
-			t.Fatalf("wrong constraint for %d bytes: %v", size, err)
-		}
-	}
 }
 
 func assertMigrationHead(t testing.TB, db *sql.DB, want int64) {
@@ -290,8 +211,6 @@ func migrationLedger(t testing.TB, db *sql.DB) string {
 	}
 	return ledger
 }
-
-const validExternalMigrationBody = "-- +goose Up\nSELECT 1;\n-- +goose Down\nSELECT 1;\n"
 
 func requireExternalMigrationFailureReason(t testing.TB, err error, want string) {
 	t.Helper()

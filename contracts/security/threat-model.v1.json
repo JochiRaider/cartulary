@@ -1337,9 +1337,9 @@
           ]
         },
         {
-          "row_id": "module.database_migrations.integration.schema_bootstrap",
+          "row_id": "module.imports.integration.source_storage_schema",
           "tests": [
-            "TestSchemaBootstrap_Integration"
+            "TestImportSessionSourceStorage_Integration"
           ]
         },
         {
@@ -3616,19 +3616,13 @@
       ],
       "threat": "Migration or object-store init denied.",
       "controls": [
-        "Goose ledger; optional migration evidence capture."
+        "Goose ledger."
       ],
       "verification_hooks": [
         {
-          "row_id": "app.operator.integration.migration_evidence_transport_and_resource_lifecy_6f6f81a872",
+          "row_id": "module.database_migrations.integration.schema_readiness_matrix",
           "tests": [
-            "TestMigrationEvidenceTransport_Integration"
-          ]
-        },
-        {
-          "row_id": "module.database_migrations.integration.migration_evidence_database_semantics",
-          "tests": [
-            "TestMigrationEvidenceSemantics_Integration"
+            "TestReadPositionReadsTheLedgerOfADatabase"
           ]
         }
       ],

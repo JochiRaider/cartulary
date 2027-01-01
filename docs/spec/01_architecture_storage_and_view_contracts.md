@@ -176,15 +176,17 @@ Verified by: AC-529, AC-539, AC-552, AC-558, AC-560, AC-564, AC-568
 
 The authored migrations are schema-evolution and database-contract infrastructure for the modular monolith. They are not a domain module and MUST NOT become a second source of product behavior outside the owning Core or adopted subsystem specification.
 
-The current project is pre-production. Transition from another DDL lineage to the current one is reset-only. Within the current lineage, owner-authorized changes MUST append contiguous migrations under REQ-01-661, preserving the baseline and previously authored increments. Catalog projections MUST be regenerated from those inputs. The migration-history manifest MUST declare `immutable_through_version=0`: this pre-production catalog does not establish a protected deployed-production history boundary, and the value gives no permission to rewrite an accepted migration. Disposable databases MAY be recreated. An explicitly adopted current-line owner contract MAY require preservation and transformation of retained current-line data; it does not authorize conversion from another DDL lineage. Once a production migration baseline is established, applied history remains append-only unless the relevant owner authorizes a separate reset or rebaseline contract.
+The current project is pre-production. Transition from another DDL lineage to the current one is reset-only. Within the current lineage, owner-authorized changes MUST append contiguous migrations under REQ-01-661, preserving the baseline and previously authored increments. Catalog projections MUST be regenerated from those inputs. The migration-history manifest MUST be an authored record with one entry for each migration: its version, its filename and the SHA-256 of its bytes. No generator writes it. Repository checks MUST fail when the version, filename or bytes of a migration differ from its entry, when a migration has no entry, and when an entry has no migration. A migration is accepted when its change lands on the repository's main line. An accepted migration and its entry MUST NOT change. Disposable databases MAY be recreated. An explicitly adopted current-line owner contract MAY require preservation and transformation of retained current-line data; it does not authorize conversion from another DDL lineage. Migration history is append-only. Only an owner-authorized reset or rebaseline contract under a new lineage replaces it.
 
-When an owner-authorized production DDL rebaseline is adopted, the runnable migration line MUST identify its lineage in the database and repository migration source. The current production DDL lineage is `cartulary.prod_ddl_rebaseline.v6`; its pre-production immutable boundary is `0`, and its baseline is version `1`. The authored migration catalog determines the current repository head, including owner-authorized increments. A database with an earlier Cartulary lineage, another lineage, unmarked nonzero Goose history, or pre-existing Cartulary application objects is not an upgrade source, whatever version it records. After cryptographic-state admission under REQ-04-164, repository migration tooling MUST reject it before executing authored DDL with boundary `prod_ddl_rebaseline_v6`, reason code `historical_migration_lineage`, and the exact remediation hint `Destroy and recreate this database, then apply the Production DDL Rebaseline v6 catalog from version 1.` The hint is diagnostic text for an operator, and no component acts on it.
+When an owner-authorized production DDL rebaseline is adopted, the runnable migration line MUST identify its lineage in the database and repository migration source. The current production DDL lineage is `cartulary.prod_ddl_rebaseline.v6`; its baseline is version `1`. The authored migration catalog determines the current repository head, including owner-authorized increments. A database with an earlier Cartulary lineage, another lineage, unmarked nonzero Goose history, or pre-existing Cartulary application objects is not an upgrade source, whatever version it records. After cryptographic-state admission under REQ-04-164, repository migration tooling MUST reject it before executing authored DDL with boundary `prod_ddl_rebaseline_v6`, reason code `historical_migration_lineage`, and the exact remediation hint `Destroy and recreate this database, then apply the Production DDL Rebaseline v6 catalog from version 1.` The hint is diagnostic text for an operator, and no component acts on it.
 
 The transition from a previous lineage is pre-production and reset-only. It defines no export/import transition, row transformation, data bridge, compatibility view, dual catalog, downgrade, automatic remediation, or retained executable previous-lineage source. A requirement to preserve previous-lineage database content blocks that transition and requires a separately adopted data-migration contract. Current-line owner-authorized increments follow REQ-01-661 and their adopted data-preservation obligations.
 
 Data written under a previous lineage therefore never reaches the current schema. Where an owner or subsystem document has such data rejected, deleted or converted before or during a migration, this refusal is the whole of that duty: migration tooling MUST NOT run an owner-specific check, deletion or conversion for it, and no migration carries one. Data that the current lineage can hold keeps the owner's full duty, which a later increment that makes such data invalid discharges under REQ-01-661.
 
 An upgrade of the database is a later increment applied to a database of the current lineage. A requirement or criterion that names a valid upgrade, or invalid rows that block a migration, applies to each increment that touches its subject. It has no case while the baseline is the only version.
+
+A release MUST NOT apply a later increment to a populated database as part of an ordinary start. The package's `start` operation MUST refuse a current-line database below the release's migration head with reason `schema_migration_required`, before it migrates, and MUST leave the database and the stored objects unchanged. A separate package operation that the operator invokes explicitly performs the upgrade in this order: stop the application; prove a retained backup that the earlier release captured after that stop, at the database's current position, and verified by a restore; apply the pending increments; prove the migration head; capture and verify a new backup at that position; and only then allow serving. When an increment fails, the increments before it stay applied, nothing serves, and the operation reports the position reached. The way back is a restore of the proved backup with the earlier release into a fresh installation. A pristine database is not populated, and `start` applies the complete catalog to it. These rules have no case while the baseline is the only version.
 
 After read-only cryptographic-state admission under REQ-04-164, server startup MUST verify the configured database is on the current production DDL lineage and at the repository migration head before object-store setup, bootstrap mutation, WebSocket setup, background-job runner setup, HTTP handler construction, or readiness. A current-line database behind the repository head MUST fail startup with `invalid_deployment_config` and reason code `schema_migration_required`; a current-line database ahead of the repository head MUST fail startup with reason code `schema_version_ahead`; a database from an unmarked or different migration line MUST surface the same `cartulary.migration_remediation_report.v1` remediation report used by repository migration tooling.
 
@@ -214,14 +216,14 @@ Every schema object family created or mutated by authored migrations MUST have o
 
 An object's logical owner MUST NOT be derived from the migration version, file, section or position that defines it. A table's owner is the one its owner catalog names. A constraint, index or trigger has the owner of its table, and for a foreign key that is the referencing table. A routine, view or sequence has an explicitly authored owner. The manifest's extension-profile label of an object is that of its owner, and a trigger's is that of the owner of the function it executes. An object without a resolvable owner fails generation; it is never given a default.
 
-Migration filenames and production schema names SHOULD describe the durable owner behavior rather than an implementation phase. The migration-history evidence reports a phase-shaped filename above the immutable-through version as the warning `future_phase_shaped_filename` (Table 2.1A-B).
+Migration filenames and production schema names SHOULD describe the durable owner behavior rather than an implementation phase.
 
 **REQ-01-657**
 The internal `database_migrations` refinement owns repository migration-source
 identity and inspection, production apply-to-head execution, cross-process
 migration-runner coordination, migration-history classification, lineage and
 repository-head readiness, typed safe failures, typed remediation,
-migration-history evidence, migration recovery metadata, and the narrow
+migration recovery metadata, and the narrow
 read-only migration-ledger capability. Its production surface MUST NOT expose
 generic Goose command grammar, version-targeted apply, rollback, filesystem
 discovery, or caller-selected migration sources.
@@ -237,114 +239,13 @@ embedded authored catalog. A catalog that fails validation MUST be reported as
 a typed safe failure of this contract and MUST NOT end the process abnormally.
 The source MUST NOT expose filesystem accessors.
 
-The migration-history evidence schema is
-`cartulary.migration_history_evidence.v2`. An evidence document is one closed
-JSON object with the members of Table 2.1A-A, and every object inside it is
-closed. Producers and validators MUST NOT emit, accept, translate, or
-advertise another version. Evidence MUST NOT contain an absolute path,
-repository-relative manifest path, embedded filesystem root, working
-directory, path-derived identifier, or other filesystem locator.
-`manifest.migration_root` is an opaque logical identity copied from the
-authored manifest; producers and consumers MUST NOT resolve, join, or
-advertise it as a filesystem locator.
-
-Evidence compares the authored migration-history manifest, the embedded
-migration source and the migration ledger of the bound database. The
-manifest carries a schema identifier, a migration root, an immutable-through
-version and one entry for each migration version, with a filename and a
-SHA-256. Evidence is a report: it authorizes no change to migration history,
-and collecting it changes neither the database nor the source.
-
-**Table 2.1A-A. Members of the evidence document**
-
-| Object | Member | Presence | Type and constraint | Value |
-| --- | --- | --- | --- | --- |
-| Evidence | `schema_id` | Required | Constant | `cartulary.migration_history_evidence.v2` |
-| Evidence | `collected_at` | Required | UTC timestamp ending in `Z` | The collection time: the caller's as-of time when one is given, otherwise the producer's current time |
-| Evidence | `evidence_only` | Required | Constant `true` | States that the document is a report |
-| Evidence | `rewrite_authorized` | Required | Constant `false` | States that the document authorizes no change to migration history |
-| Evidence | `database_binding` | Required | Database binding object | The binding of the inspected database |
-| Evidence | `manifest` | Required | Manifest object | A summary of the authored manifest |
-| Evidence | `source_audit` | Required | Array of source audit objects | One object for each migration of the embedded source, in ascending version order |
-| Evidence | `goose_ledger` | Required | Ledger object | The state of the database's migration ledger |
-| Evidence | `findings` | Required | Array of finding objects | The findings of Table 2.1A-B, in the order stated after it |
-| Database binding | `binding_kind` | Required | String matching `^[a-z][a-z0-9_]*$` | The configured database storage binding kind, without surrounding whitespace |
-| Database binding | `service_ref` | Optional | String matching `^[A-Za-z0-9._:@+-]+$` | The configured service reference, without surrounding whitespace; absent when the configuration gives none |
-| Manifest | `schema_id` | Required | String matching `^[A-Za-z0-9._-]+$` | The manifest's schema identifier |
-| Manifest | `sha256` | Required | 64 lowercase hexadecimal characters | SHA-256 of the manifest's bytes |
-| Manifest | `migration_root` | Required | Constant `db/migrations` | The manifest's migration root |
-| Manifest | `immutable_through_version` | Required | Integer, minimum 0 | The manifest's immutable-through version; 0 protects no version |
-| Manifest | `expected_min_version`, `expected_max_version` | Required | Integers, minimum 0 | The lowest and the highest version among the manifest's entries; both 0 when it has no entry |
-| Manifest | `expected_version_count` | Required | Integer, minimum 0 | The number of manifest entries |
-| Source audit | `version` | Required | Integer, minimum 1 | The migration's version |
-| Source audit | `filename` | Required | String matching `^[0-9]{5}_[a-z0-9]+(?:_[a-z0-9]+)*\.sql$` | The migration's filename |
-| Source audit | `sha256` | Required | 64 lowercase hexadecimal characters | SHA-256 of the migration file's bytes |
-| Source audit | `has_goose_up`, `has_goose_down` | Required | Booleans | Whether the file has an Up marker and a Down marker |
-| Source audit | `phase_shaped_name` | Required | Boolean | True when the filename without `.sql` has a segment, bounded by `_` or an end of the name, that is `phase` followed by one or more digits |
-| Source audit | `immutability_class` | Required | `protected` or `current` | `protected` when the immutable-through version is above 0 and the version is at or below it; otherwise `current` |
-| Source audit | `manifest_filename`, `manifest_sha256` | Optional; present together | As `filename` and `sha256` | The filename and SHA-256 of the manifest entry for the same version; absent when the manifest has no such entry |
-| Source audit | `manifest_hash_matches` | Required | Boolean | True only when the manifest has an entry for the version and its SHA-256 equals `sha256` |
-| Ledger | `metadata_present` | Required | Boolean | Whether the database has the ledger table `public.goose_db_version` |
-| Ledger | `row_count` | Required | Integer, minimum 0 | The number of ledger rows; 0 when `metadata_present` is false |
-| Ledger | `latest_effective_states` | Required | Null when `metadata_present` is false; otherwise an array of state objects | One object for each version in the ledger, taken from the row with the highest ledger `id` for that version, in ascending version order |
-| Ledger | `current_effective_applied_version` | Required | Integer, minimum 0 | The highest version whose state is applied; 0 when there is none or `metadata_present` is false |
-| State | `version` | Required | Integer | A ledger version |
-| State | `is_applied` | Required | Boolean | Whether that row marks the version applied |
-| State | `tstamp` | Required | UTC timestamp ending in `Z` | That row's timestamp |
-| Finding | `severity` | Required | `blocking`, `warning` or `info` | As Table 2.1A-B |
-| Finding | `reason_code` | Required | One of the sixteen codes named in and after Table 2.1A-B | As Table 2.1A-B |
-| Finding | `version` | Optional | Integer, minimum 1 | The version the finding concerns; absent where Table 2.1A-B says none |
-| Finding | `filename` | Optional | As `filename` of a source audit object | The filename the finding concerns; absent where Table 2.1A-B says none |
-| Finding | `detail` | Required | 1 to 1,024 characters, with no `/` and no `\` | Explanatory text; its wording is not specified |
-
-**Table 2.1A-B. Findings**
-
-| Reason code | Severity | Raised when | `version` | `filename` |
-| --- | --- | --- | --- | --- |
-| `manifest_schema_unsupported` | blocking | The manifest's schema identifier is not `cartulary.migration_history_manifest.v1` | None | None |
-| `manifest_duplicate_version` | blocking | A manifest entry repeats the version of an earlier entry; one finding for each such entry | That version | That entry's filename |
-| `manifest_version_gap` | blocking | The distinct manifest versions, in ascending order, are not 1, 2, 3 and so on; one finding, for the first version in that order that breaks the sequence | That version | The filename of the first entry with that version |
-| `source_version_not_in_manifest` | blocking | A source migration's version has no manifest entry | The migration's version | The migration's filename |
-| `manifest_filename_mismatch` | blocking | The manifest entry for a source migration's version has a different filename | The migration's version | The migration's filename |
-| `manifest_hash_mismatch` | blocking | The manifest entry for a source migration's version has the same filename and a different SHA-256 | The migration's version | The migration's filename |
-| `future_phase_shaped_filename` | warning | A source migration above the immutable-through version has a phase-shaped name | The migration's version | The migration's filename |
-| `manifest_version_not_in_source` | blocking | A manifest entry's version is not in the source | The entry's version | The entry's filename |
-| `migration_metadata_missing` | blocking | `metadata_present` is false | None | None |
-| `db_version_not_in_manifest` | blocking | A ledger version other than 0 has no manifest entry | That version | None |
-| `db_applied_version_gap` | blocking | A version from 1 to `current_effective_applied_version` has no state, or a state that is not applied; one finding, for the lowest such version | That version | None |
-| `protected_boundary_applied` | info | The immutable-through version is above 0 and `current_effective_applied_version` is at or above it | The immutable-through version | None |
-
-For one source migration at most one of `source_version_not_in_manifest`,
-`manifest_filename_mismatch` and `manifest_hash_mismatch` is raised. The
-closed reason-code set also holds `source_filename_invalid`,
-`source_duplicate_version`, `source_marker_missing` and `source_version_gap`.
-Source construction rejects those four conditions before evidence is
-collected, so no evidence document carries them. `findings` is ordered by
-ascending `version`, with a finding that has no version first; then by
-ascending `reason_code`; then by ascending `filename`, with a finding that
-has no filename first.
-
-No evidence document is produced when the database binding fails its
-constraints; when the manifest is absent, unreadable, not exactly one JSON
-object of the manifest's closed shape, or holds a schema identifier,
-migration root, filename or SHA-256 that fails the constraints of Table
-2.1A-A; when the source fails inspection; or when the ledger cannot be read.
-
-The logical Operator command `operator migration-evidence capture` collects
-evidence through the runtime database binding and closes the database
-resources it opened. On success it writes exactly one evidence object
-followed by one LF to standard output and exits `0`. When no evidence
-document is produced it writes nothing to standard output and exits `1`.
-Invalid arguments exit `2` before any database access. Standard error
-carries no configuration value, driver text, filesystem path or writer
-error text.
-
 Production apply MUST validate the source and borrowed database capability,
-serialize cooperating processes with the repository migration advisory lock,
-classify state while locked before execution, reclassify on the exact session
-that executes the migrations after that session acquires the lock, and prove
-the final
-locked postcondition before success. Lock acquisition and detached release MUST
+serialize cooperating processes with the admission advisory lock, which one
+session holds from the first classification to the final postcondition; execute
+the migrations under the separate migration advisory lock; classify state under
+the admission lock before execution; reclassify on the exact session that
+executes the migrations after that session acquires the migration lock; and
+prove the final postcondition under the admission lock before success. Lock acquisition and detached release MUST
 be bounded and cancellation-aware, all post-acquisition exits MUST use the same
 release path, and a primary failure MUST NOT be hidden by cleanup failure.
 Migration execution MUST use one invocation-local provider with the global Go
@@ -369,9 +270,9 @@ accept, resolve, retain, log, serialize, or expose a raw DSN, credential,
 database-root path, secret-bearing settings or binding object, or service
 secret. It MUST NOT own PostgreSQL connectivity, generic query or transaction
 ports, PostgreSQL telemetry, application transport, recovery orchestration,
-source-owner schema meaning, authored SQL, or test-only targeted migration
-mechanics. Disposable migration-scratch history construction belongs to the
-Testing Harness owner and MUST NOT create a production rollback contract.
+source-owner schema meaning, or authored SQL. A test that needs another version
+reaches it on a disposable database through the owner's own test helper
+(TH-HARNESS-REQ-810). That helper MUST NOT create a production rollback contract.
 Physical package placement, migration SQL placement, test placement, and
 verification routing do not transfer this lifecycle ownership.
 Profiles: base
@@ -420,9 +321,7 @@ rolling it back.
 A multi-step scratch rollback commits each successful step independently; rejection
 of a later step MUST NOT be described as restoring the starting head.
 
-The migration-history evidence contract is
-`cartulary.migration_history_evidence.v2`; the remediation contract is
-`cartulary.migration_remediation_report.v1`. Catalog bytes, hashes, digests,
+The remediation contract is `cartulary.migration_remediation_report.v1`. Catalog bytes, hashes, digests,
 and corresponding goldens advance with owner-authorized appended migrations.
 Existing authored migration bytes MUST remain unchanged. Recovery MUST retain
 the exact table set and classifications from its current owner catalog,
@@ -433,12 +332,8 @@ Reporting owns authoritative-required `reporting_render_failure_records`, whose
 `job_id` is its primary key and a restrictive reference to Jobs. Required
 `record_json` stores canonical REQ-RPT-131 bytes bounded at 2 MiB; required
 `record_sha256` stores their schema-domain digest. Recovery preserves these exact
-rows even while Reporting is unclaimed. The superseded private-payload
-`render_failure_summary` and `render_failure_sha256` columns have no current
-reader and are absent from the baseline.
+rows even while Reporting is unclaimed.
 
-The current catalog excludes `graph_projection_result_leases`; the baseline
-never creates it.
 The Recovery target admission required by REQ-04-113 is an expressly
 authorized startup lifecycle change. It adds no public product route or
 incident payload. SQLC output may change

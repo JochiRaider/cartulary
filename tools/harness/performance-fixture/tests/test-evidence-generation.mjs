@@ -4,7 +4,7 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
 import { validateSchemaSync } from "../../contract/schema-registry.mjs";
-import { canonicalSnapshotKeyInput, groupRowsByPerformanceFixture, loadPerformanceFixtureSnapshotRegistry, postgresMigrationDigest, snapshotKey, snapshotKeyEnvelope } from "../index.mjs";
+import { canonicalSnapshotKeyInput, groupRowsByPerformanceFixture, loadPerformanceFixtureSnapshotRegistry, snapshotKey, snapshotKeyEnvelope } from "../index.mjs";
 import { renderPerformanceFixtureKeyVectors, renderPerformanceFixtureProfilesGo } from "../../generated-artifacts/performance/performance-contracts.mjs";
 import { validateFixtureProfile } from "../../test-catalog/index.mjs";
 import { createContractTestContext } from "../../tests/contract-test-context.mjs";
@@ -20,6 +20,7 @@ import validatePerformanceFixtureSnapshotLease from "../../contract/generated/sc
 import validatePerformanceFixtureSnapshotOwner from "../../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotOwner.cjs";
 import validateWebE2eStackLease from "../../contract/generated/schema-validators/validateCartularyWebE2eStackLease.cjs";
 import { assertSchema } from "../../contract/schema-validation.mjs";
+import { currentSchemaDigest } from "../../../database-migrations/schema-digest.mjs";
 import { frontendMeasurementAggregate } from "../../test-support/documents.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 function assertPerformanceEvidenceGenerationBoundary() {
@@ -82,7 +83,7 @@ function assertPerformanceFixtureSnapshotContract(context) {
   const profile = fixtureProfiles.profiles.get("timeline_large_grid_snapshot_v2");
   assert.ok(profile);
   assert.match(profile.source_contract_digest, /^[a-f0-9]{64}$/u);
-  const migrationDigest = postgresMigrationDigest(root);
+  const migrationDigest = currentSchemaDigest(root);
   const envelope = snapshotKeyEnvelope(profile, migrationDigest);
   validateSchemaSync(envelope.schema_id, envelope);
   assert.match(snapshotKey(profile, migrationDigest), /^[a-f0-9]{64}$/u);

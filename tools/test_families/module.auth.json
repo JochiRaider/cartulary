@@ -918,6 +918,33 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.auth.integration.account_address_key",
+      "owner_id": "module.auth",
+      "family_id": "module.auth.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.auth.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/auth",
+        "tests": [
+          "TestAccountAddressKey_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
+    },
+    {
       "row_id": "module.auth.integration.actor_fixtures_share_preparation_while_owning_in_64d66bfd0d",
       "owner_id": "module.auth",
       "family_id": "module.auth.integration",

@@ -346,6 +346,57 @@ WHERE namespace.nspname = 'public'
 	}
 }
 
+func TestForeignKeyCoverageUsesInstalledIndexKeys_Integration(t *testing.T) {
+	db := pgtest.Start(t).MigrationDatabaseT(t).SQL()
+	for _, statement := range []string{
+		`CREATE TABLE public.coverage_parent (a int, b int, PRIMARY KEY(a,b))`,
+		`CREATE TABLE public.coverage_child (a int,b int,c int, CONSTRAINT coverage_fk FOREIGN KEY(a,b) REFERENCES public.coverage_parent(a,b))`,
+	} {
+		if _, err := db.ExecContext(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		definition string
+		covered    bool
+	}{
+		{"(a,b)", true}, {"(a,b,c)", true}, {"(b,a)", false}, {"(a,c,b)", false},
+		{"(a) INCLUDE (b)", false}, {"(a,b) WHERE a IS NOT NULL", false}, {"((a+0),b)", false},
+		{"(a,b) INCLUDE (c)", true}, {"(a,b,(c+1))", true},
+	} {
+		t.Run(tc.definition, func(t *testing.T) {
+			if _, err := db.ExecContext(t.Context(), "CREATE INDEX coverage_candidate ON public.coverage_child "+tc.definition); err != nil {
+				t.Fatal(err)
+			}
+			if got := queryForeignKeyCoverage(t, db)["public.coverage_child.coverage_fk"]; got != tc.covered {
+				t.Errorf("coverage=%t, want %t", got, tc.covered)
+			}
+			if _, err := db.ExecContext(t.Context(), `DROP INDEX public.coverage_candidate`); err != nil {
+				t.Fatal(err)
+			}
+			if queryForeignKeyCoverage(t, db)["public.coverage_child.coverage_fk"] {
+				t.Fatal("dropped index still covers FK")
+			}
+		})
+	}
+	for _, definition := range []string{"(a,b) INCLUDE (c)", "(a,b,(c+1))"} {
+		t.Run("drop_dependency_"+definition, func(t *testing.T) {
+			if _, err := db.ExecContext(t.Context(), "CREATE INDEX coverage_candidate ON public.coverage_child "+definition); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.ExecContext(t.Context(), `ALTER TABLE public.coverage_child DROP COLUMN c`); err != nil {
+				t.Fatal(err)
+			}
+			if queryForeignKeyCoverage(t, db)["public.coverage_child.coverage_fk"] {
+				t.Fatal("index with dropped dependency still covers FK")
+			}
+			if _, err := db.ExecContext(t.Context(), `ALTER TABLE public.coverage_child ADD COLUMN c int`); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func queryForeignKeyCoverage(t testing.TB, db *sql.DB) map[string]bool {
 	t.Helper()
 	rows, err := db.QueryContext(t.Context(), `

@@ -726,6 +726,36 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.recovery.integration.target_state_privileges",
+      "owner_id": "module.recovery",
+      "family_id": "module.recovery.integration",
+      "collaborator_ids": [
+        "module.database_migrations",
+        "platform.postgres"
+      ],
+      "verification_ids": [
+        "module.recovery.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/recovery",
+        "tests": [
+          "TestRecoveryTargetControlInitializationAndPrivileges_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.recovery.integration.veris_recovery",
       "owner_id": "module.recovery",
       "family_id": "module.recovery.integration",
@@ -1217,6 +1247,7 @@
         "package": "./internal/modules/recovery",
         "tests": [
           "TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit",
+          "TestGenerationWithARebuildThatNobodyRunsDoesNotLoad_Unit",
           "TestGraphRestoreArtifactsFailClosedWhenMissingOrUnselected_Unit",
           "TestGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit",
           "TestGraphRestoreArtifactsResolveOnlyCurrent_Unit",
