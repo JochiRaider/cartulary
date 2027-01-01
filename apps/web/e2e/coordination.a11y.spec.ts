@@ -36,6 +36,7 @@ import {
   taskRequestsViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { expectAllInteractiveControlsNamed } from "./support/accessibility/assertions";
 import { expectVisibleSemanticGridCellFocus } from "./support/accessibility/grid";
@@ -770,23 +771,42 @@ test("a11y.contextual-create target fields reference cancellation and retained r
   }
 });
 
-test("a11y.coordination all target fields source review and uncertain recovery support keyboard and narrow layouts", async ({
-  page,
-}, testInfo) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const variant of ["comm_log", "handoff", "status_review", "lesson"]) {
-    const f = await openCoordinationFixture(page, variant);
-    const submit = f.form.getByTestId(
-      genericCreateSubmitTestId(f.target.viewSchemaId),
-    );
-    await submit.focus();
-    await submit.press("Enter");
-    await expect(f.form.getByRole("alert").first()).toBeVisible();
-    await fillCoordinationMinimum(f);
-    for (const viewport of [
-      { width: 1280, height: 720 },
-      { width: 390, height: 480 },
-    ]) {
+const coordinationBaseSize = { width: 1280, height: 720 };
+const coordinationNarrowSize = { width: 390, height: 480 };
+const coordinationRecoveryProfiles = [
+  { width: 1280, height: 720, zoom: "" },
+  { width: 390, height: 320, zoom: "" },
+  { width: 1280, height: 720, zoom: "200%" },
+];
+
+/** Opens a form that refuses an empty submit, then fills what it requires. */
+async function openRefusedCoordinationForm(page: Page, variant: string) {
+  const f = await openCoordinationFixture(page, variant);
+  const submit = f.form.getByTestId(
+    genericCreateSubmitTestId(f.target.viewSchemaId),
+  );
+  await submit.focus();
+  await submit.press("Enter");
+  await expect(f.form.getByRole("alert").first()).toBeVisible();
+  await fillCoordinationMinimum(f);
+  return { f, submit };
+}
+
+// Every form is read at both sizes. The size it is opened and filled at is
+// stated here: one target opens at the base size, the others at the narrow one.
+for (const { variant, opensAt } of [
+  { variant: "comm_log", opensAt: coordinationBaseSize },
+  { variant: "handoff", opensAt: coordinationNarrowSize },
+  { variant: "status_review", opensAt: coordinationNarrowSize },
+  { variant: "lesson", opensAt: coordinationNarrowSize },
+]) {
+  test(`a11y.coordination ${variant} target fields and source review support keyboard and narrow layouts`, async ({
+    page,
+  }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await viewportSettlesAt(page, opensAt);
+    const { f, submit } = await openRefusedCoordinationForm(page, variant);
+    for (const viewport of [coordinationBaseSize, coordinationNarrowSize]) {
       await viewportSettlesAt(page, viewport);
       for (const field of f.target.fields.filter(
         (field) => field.createWritable,
@@ -828,84 +848,92 @@ test("a11y.coordination all target fields source review and uncertain recovery s
       .press("Escape");
     await expect(choose).toBeFocused();
     await expectAllInteractiveControlsNamed(page);
-    if (variant === "lesson") {
-      const { recovery, summary } = await retainCoordinationUncertainResult(
-        page,
-        f,
-      );
-      const recover = recovery.getByRole("button", {
-        name: "Send again",
-        exact: true,
-      });
-      for (const profile of [
-        { width: 1280, height: 720, zoom: "" },
-        { width: 390, height: 320, zoom: "" },
-        { width: 1280, height: 720, zoom: "200%" },
-      ]) {
-        await viewportSettlesAt(page, {
-          width: profile.width,
-          height: profile.height,
-        });
-        await withPresentation(page, { zoom: profile.zoom }, async () => {
-          await expectDecisionControlReachable(page, recover);
-          await expectVisibleFocus(recover);
-          await expect(recover).toBeInViewport();
-          await expect(page.getByTestId(saveStateTestId())).toBeInViewport();
-          const bounds = await recovery.evaluate((panel) => {
-            const host = panel.closest<HTMLElement>(
-              '[aria-label="Workbook recovery"]',
-            );
-            if (!host) throw new Error("Missing shell recovery host");
-            const parent = host.parentElement;
-            const box = host.getBoundingClientRect();
-            const available = parent?.getBoundingClientRect();
-            return {
-              contained:
-                available !== undefined &&
-                box.top >= available.top &&
-                box.bottom <= available.bottom + 1,
-              internalScroll: getComputedStyle(host).overflowY,
-              documentFits:
-                document.documentElement.scrollHeight <=
-                document.documentElement.clientHeight + 1,
-            };
-          });
-          expect(bounds.contained).toBe(true);
-          expect(bounds.internalScroll).toBe("auto");
-          expect(bounds.documentFits).toBe(true);
-        });
-      }
+  });
+}
 
-      await viewportSettlesAt(page, { width: 390, height: 480 });
-      await testInfo.attach("coordination-recovery-tree", {
-        body: await recovery.ariaSnapshot(),
-        contentType: "text/plain",
+test("a11y.coordination uncertain result recovery supports keyboard and narrow layouts", async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await viewportSettlesAt(page, coordinationNarrowSize);
+  const { f } = await openRefusedCoordinationForm(page, "lesson");
+  const { recovery, summary } = await retainCoordinationUncertainResult(
+    page,
+    f,
+  );
+  const recover = recovery.getByRole("button", {
+    name: "Send again",
+    exact: true,
+  });
+  for (const profile of coordinationRecoveryProfiles) {
+    await viewportSettlesAt(page, {
+      width: profile.width,
+      height: profile.height,
+    });
+    await withPresentation(page, { zoom: profile.zoom }, async () => {
+      await expectDecisionControlReachable(page, recover);
+      await expectVisibleFocus(recover);
+      await expect(recover).toBeInViewport();
+      await expect(page.getByTestId(saveStateTestId())).toBeInViewport();
+      const bounds = await recovery.evaluate((panel) => {
+        const host = panel.closest<HTMLElement>(
+          '[aria-label="Workbook recovery"]',
+        );
+        if (!host) throw new Error("Missing shell recovery host");
+        const parent = host.parentElement;
+        const box = host.getBoundingClientRect();
+        const available = parent?.getBoundingClientRect();
+        return {
+          contained:
+            available !== undefined &&
+            box.top >= available.top &&
+            box.bottom <= available.bottom + 1,
+          internalScroll: getComputedStyle(host).overflowY,
+          documentFits:
+            document.documentElement.scrollHeight <=
+            document.documentElement.clientHeight + 1,
+        };
       });
-      await recover.press("Escape");
-      await expect(summary).toBeFocused();
-      await expect(recovery).not.toBeVisible();
-      const systemViews = page.getByRole("button", {
-        name: "More views",
-        exact: true,
-      });
-      const account = page.getByRole("button", {
-        name: "Account and application navigation",
-        exact: true,
-      });
-      await expectDecisionControlReachable(page, systemViews);
-      await expectVisibleFocus(systemViews);
-      await expectDecisionControlReachable(page, account);
-      await expectVisibleFocus(account);
-      await account.press("Enter");
-      await expect(
-        page.getByRole("menuitem", { name: "Incidents", exact: true }),
-      ).toBeFocused();
-      await page.keyboard.press("Escape");
-      await expect(account).toBeFocused();
-    }
+      expect(bounds.contained).toBe(true);
+      expect(bounds.internalScroll).toBe("auto");
+      expect(bounds.documentFits).toBe(true);
+    });
   }
 
-  // Retained editable content and acknowledged read-recovery share the same bounds.
+  await viewportSettlesAt(page, coordinationNarrowSize);
+  await testInfo.attach("coordination-recovery-tree", {
+    body: await recovery.ariaSnapshot(),
+    contentType: "text/plain",
+  });
+  await recover.press("Escape");
+  await expect(summary).toBeFocused();
+  await expect(recovery).not.toBeVisible();
+  const systemViews = page.getByRole("button", {
+    name: "More views",
+    exact: true,
+  });
+  const account = page.getByRole("button", {
+    name: "Account and application navigation",
+    exact: true,
+  });
+  await expectDecisionControlReachable(page, systemViews);
+  await expectVisibleFocus(systemViews);
+  await expectDecisionControlReachable(page, account);
+  await expectVisibleFocus(account);
+  await account.press("Enter");
+  await expect(
+    page.getByRole("menuitem", { name: "Incidents", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(account).toBeFocused();
+});
+
+// Retained editable content and acknowledged read-recovery share the same bounds.
+test("a11y.coordination retained draft and refresh recovery support keyboard and narrow layouts", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await viewportSettlesAt(page, coordinationNarrowSize);
   const f = await openCoordinationFixture(page, "lesson");
   await fillCoordinationMinimum(f);
   await page.getByTestId(workbookInspectorCloseButtonTestId(f.view)).click();
@@ -918,11 +946,7 @@ test("a11y.coordination all target fields source review and uncertain recovery s
     .getByRole("button", { name: "Resume Coordination draft", exact: true })
     .click();
   const checkRecoveryControls = async () => {
-    for (const profile of [
-      { width: 1280, height: 720, zoom: "" },
-      { width: 390, height: 320, zoom: "" },
-      { width: 1280, height: 720, zoom: "200%" },
-    ]) {
+    for (const profile of coordinationRecoveryProfiles) {
       await viewportSettlesAt(page, {
         width: profile.width,
         height: profile.height,

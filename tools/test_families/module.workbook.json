@@ -213,10 +213,20 @@
         "project_id": "chromium",
         "stage": "accessibility",
         "scenario_ids": [
-          "scenario_541aa15a895d"
+          "scenario_coordination_a11y_comm_log",
+          "scenario_coordination_a11y_handoff",
+          "scenario_coordination_a11y_lesson",
+          "scenario_coordination_a11y_retained_recovery",
+          "scenario_coordination_a11y_status_review",
+          "scenario_coordination_a11y_uncertain_recovery"
         ],
         "titles": [
-          "a11y.coordination all target fields source review and uncertain recovery support keyboard and narrow layouts"
+          "a11y.coordination comm_log target fields and source review support keyboard and narrow layouts",
+          "a11y.coordination handoff target fields and source review support keyboard and narrow layouts",
+          "a11y.coordination lesson target fields and source review support keyboard and narrow layouts",
+          "a11y.coordination retained draft and refresh recovery support keyboard and narrow layouts",
+          "a11y.coordination status_review target fields and source review support keyboard and narrow layouts",
+          "a11y.coordination uncertain result recovery supports keyboard and narrow layouts"
         ]
       },
       "evidence_class": "accessibility",
