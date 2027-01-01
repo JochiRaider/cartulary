@@ -3,6 +3,7 @@ import {
   type CollectionFieldKey,
   hasCollectionDraft,
   inputFocusKey,
+  type RowValues,
   timelineCollectionBindings,
   timelineScalarBindings,
   timelineScalarEditorSurfaces,
@@ -24,11 +25,22 @@ function buildCollectionActions(
   return actions.length < 1 ? null : { kind: "collection_actions_v1", actions };
 }
 
-export function buildScalarPatchIntent(row: WorkbookRow, clientTxnId: string) {
+/**
+ * The row's text changes. A field is unchanged where it holds its saved value
+ * and no write on its way, whose value `waiting` holds, stores another. The
+ * text of such a write typed again is an edit of its own: an equal-valued
+ * newer gesture is authoring (Core 03 REQ-03-111).
+ */
+export function buildScalarPatchIntent(
+  row: WorkbookRow,
+  clientTxnId: string,
+  waiting: Partial<RowValues> = {},
+) {
   const changes = timelineScalarBindings
     .flatMap((field) => {
       const current = row.values[field.key];
-      return current === row.committedValues[field.key]
+      return current === row.committedValues[field.key] &&
+        current === (waiting[field.key] ?? current)
         ? []
         : [{ field_key: field.fieldKey, value: current }];
     })

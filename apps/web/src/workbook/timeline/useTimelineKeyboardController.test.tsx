@@ -94,9 +94,6 @@ function controller(
       updateScope: vi.fn(),
     },
     handleTimelineGridContextKeyDown: vi.fn(),
-    navigateTimelineFocusAnchor: vi.fn((_anchor, intent) =>
-      calls.push(`navigate-${intent.key}-${intent.shiftKey}`),
-    ),
     navigateTimelineDraftFocus: vi.fn((_rowKey, _fieldKey, intent) =>
       calls.push(`navigate-${intent.key}-${intent.shiftKey}`),
     ),
@@ -104,9 +101,7 @@ function controller(
     prepareTimelineCollectionNavigation: vi.fn(
       () => () => calls.push("collection-navigate"),
     ),
-    discardRejectedCollectionEdit: vi.fn(() =>
-      calls.push("discard-rejected-collection"),
-    ),
+    discardUnsavedWrite: vi.fn(() => calls.push("discard-rejected-collection")),
     queueCollectionSave: vi.fn<
       Parameters<typeof useTimelineKeyboardController>[0]["queueCollectionSave"]
     >(() => {
@@ -119,7 +114,6 @@ function controller(
       calls.push("save-scalar");
       return overrides.admission ?? { kind: "admitted" };
     }),
-    recordTiming: vi.fn(() => calls.push("timing")),
     restoreTimelineFocusAnchor: vi.fn(() => calls.push("restore-focus")),
     setInspectorMessage: vi.fn((feedback) =>
       calls.push(
@@ -170,7 +164,6 @@ describe("useTimelineKeyboardController", () => {
       {
         continueOnFreshDraft: false,
         departsToNextCreationRow: false,
-        preserveInputFocus: false,
         surface: "grid",
       },
       "Edited summary",
@@ -246,7 +239,6 @@ describe("useTimelineKeyboardController", () => {
       {
         continueOnFreshDraft: false,
         departsToNextCreationRow: true,
-        preserveInputFocus: false,
         surface: "grid",
       },
       "Edited summary",
@@ -338,7 +330,7 @@ describe("useTimelineKeyboardController", () => {
     act(() =>
       result.current.commands.onCollectionEditorKeyDown(
         enter,
-        "row-key",
+        { surface: "grid", rowKey: "row-key" },
         "timeline.host_refs",
         "hostRefs",
       ),
@@ -347,11 +339,10 @@ describe("useTimelineKeyboardController", () => {
     expect(enter.stopPropagation).toHaveBeenCalledOnce();
     expect(calls).toEqual(["save-collection", "collection-navigate"]);
     expect(mocks.queueCollectionSave).toHaveBeenCalledWith(
-      "row-key",
+      { surface: "grid", rowKey: "row-key" },
       "timeline.host_refs",
       "hostRefs",
       "host mention",
-      "grid",
       { callerDeparts: true, departsToNextCreationRow: false },
     );
     // Enter from the creation row moves nothing at admission either.
@@ -359,18 +350,17 @@ describe("useTimelineKeyboardController", () => {
     act(() =>
       creationRow.result.current.commands.onCollectionEditorKeyDown(
         keyboardEvent({ currentTarget: input, key: "Enter" }),
-        "draft-1",
+        { surface: "grid", rowKey: "draft-1" },
         "timeline.host_refs",
         "hostRefs",
       ),
     );
     expect(creationRow.calls).toEqual(["save-collection"]);
     expect(creationRow.mocks.queueCollectionSave).toHaveBeenCalledWith(
-      "draft-1",
+      { surface: "grid", rowKey: "draft-1" },
       "timeline.host_refs",
       "hostRefs",
       "host mention",
-      "grid",
       { callerDeparts: true, departsToNextCreationRow: true },
     );
     // A refused commit keeps the input and its focus.
@@ -381,7 +371,7 @@ describe("useTimelineKeyboardController", () => {
     act(() =>
       refused.result.current.commands.onCollectionEditorKeyDown(
         keyboardEvent({ currentTarget: input, key: "Enter" }),
-        "row-key",
+        { surface: "grid", rowKey: "row-key" },
         "timeline.host_refs",
         "hostRefs",
       ),
@@ -397,7 +387,7 @@ describe("useTimelineKeyboardController", () => {
     act(() =>
       result.current.commands.onCollectionEditorKeyDown(
         escapeEvent,
-        "row-key",
+        { surface: "grid", rowKey: "row-key" },
         "timeline.host_refs",
         "hostRefs",
       ),
@@ -416,7 +406,7 @@ describe("useTimelineKeyboardController", () => {
     act(() =>
       result.current.commands.onCollectionEditorKeyDown(
         quickLink,
-        "row-key",
+        { surface: "grid", rowKey: "row-key" },
         "timeline.host_refs",
         "hostRefs",
       ),

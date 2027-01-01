@@ -1,62 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  mapTimelineScalarEditorIntent,
-  mapTimelineWorkAreaInspectorIntent,
-} from "./timelineKeyboardIntentModel";
+import { mapTimelineWorkAreaInspectorIntent } from "./timelineKeyboardIntentModel";
 
 describe("Timeline keyboard intent mapping", () => {
-  it("maps scalar navigation without performing focus or save effects", () => {
-    // Escape is the editor's own, and the Inspector's inside the Inspector.
-    expect(
-      mapTimelineScalarEditorIntent({
-        event: { key: "Escape" },
-        focusField: "activitySynopsisText",
-        hasCommittedAnchor: true,
-      }),
-    ).toEqual({
-      kind: "none",
-      preventDefault: false,
-      stopPropagation: false,
-    });
-    expect(
-      mapTimelineScalarEditorIntent({
-        event: { key: "ArrowRight", shiftKey: true },
-        focusField: "activitySynopsisText",
-        hasCommittedAnchor: true,
-      }),
-    ).toEqual({
-      kind: "none",
-      preventDefault: true,
-      stopPropagation: true,
-    });
-    expect(
-      mapTimelineScalarEditorIntent({
-        event: { key: "Tab" },
-        focusField: "activitySynopsisText",
-        hasCommittedAnchor: true,
-      }),
-    ).toMatchObject({
-      kind: "save",
-      navigateAfterSave: null,
-      preserveInputFocus: false,
-      preventDefault: true,
-      stopPropagation: true,
-    });
-    expect(
-      mapTimelineScalarEditorIntent({
-        event: { key: "Enter" },
-        focusField: "activitySynopsisText",
-        hasCommittedAnchor: false,
-      }),
-    ).toMatchObject({
-      kind: "save",
-      preserveInputFocus: true,
-      preventDefault: true,
-      recordBlankRowTiming: true,
-      stopPropagation: true,
-    });
-  });
-
   it("maps work-area shortcuts to semantic panel and mention intent", () => {
     const row = {
       collectionValues: {

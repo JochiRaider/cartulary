@@ -293,11 +293,10 @@ describe("Timeline Find integration", () => {
       });
       expect(f.input.queueCollectionSave).toHaveBeenCalledOnce();
       expect(f.input.queueCollectionSave).toHaveBeenCalledWith(
-        "one",
+        { surface: "grid", rowKey: "one" },
         "timeline.tags",
         "tags",
         "pending tag",
-        "grid",
         { callerDeparts: true },
       );
       expect(f.navigateToCell).toHaveBeenCalledOnce();

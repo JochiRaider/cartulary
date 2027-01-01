@@ -397,7 +397,6 @@ it("waits for Task autosave receipt and source verification without waiting for 
       baseRowVersion: 7,
       fieldKey: "task.title",
       changes: [{ field_key: "task.title", value: "Queued title" }],
-      localValue: "Queued title",
       rowLabel: "Task",
       surfaceLabel: "Tasks",
     }).kind,

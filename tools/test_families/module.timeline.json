@@ -4997,7 +4997,6 @@
       "selector": {
         "file": "apps/web/src/workbook/timeline/models/timelineKeyboardIntentModel.node.test.ts",
         "titles": [
-          "Timeline keyboard intent mapping maps scalar navigation without performing focus or save effects",
           "Timeline keyboard intent mapping maps work-area shortcuts to semantic panel and mention intent"
         ],
         "project_id": "node-unit"
@@ -5042,7 +5041,8 @@
           "Timeline editor draft registry retains authoring baselines across remount and requires review only for relevant changes",
           "Timeline editor draft registry retains collection text across refresh and clears only the submitted version",
           "Timeline editor draft registry retains refused local values across surface detachment without retaining input references",
-          "Timeline editor draft registry retires only captured revisions in the originating editor context"
+          "Timeline editor draft registry retires only captured revisions in the originating editor context",
+          "Timeline editor draft registry writes nothing for an untouched editor and sends the saved text typed back over a write on its way"
         ],
         "project_id": "browser-unit"
       },

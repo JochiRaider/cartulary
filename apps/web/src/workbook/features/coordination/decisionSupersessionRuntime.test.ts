@@ -48,7 +48,6 @@ it("Decision runtime coordinates queued and direct writes without clearing unrel
       baseRowVersion: 4,
       changes: [{ field_key: "decision.rationale", value: "Earlier draft" }],
       fieldKey: "decision.rationale",
-      localValue: "Earlier draft",
       recordId: decisionTargetId,
       rowLabel: "Target",
       surfaceLabel: "Decisions",
@@ -62,7 +61,6 @@ it("Decision runtime coordinates queued and direct writes without clearing unrel
     const unrelated = {
       ...patch,
       recordId: "unrelated",
-      localValue: "Unrelated draft",
     };
     runtime.enqueuePatch(unrelated);
     const review = decisionReview("proposed", owner.getSnapshot().generation);
@@ -122,11 +120,10 @@ it("Decision runtime coordinates queued and direct writes without clearing unrel
       execute.mock.calls.some(
         ([input]) => input.unit.recordId === "unrelated",
       ) ||
-        runtime.visibleEdit(
-          decisionViewId,
+        runtime.cellWrites.surface(decisionViewId)(
           "unrelated",
           "decision.rationale",
-        ) !== undefined,
+        ) !== null,
     ).toBe(true);
     runtime.invalidate({ kind: "runtime_disposed" });
   }

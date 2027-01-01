@@ -13,7 +13,6 @@ import {
 } from "../../components/WorkbookPresenceMarkers";
 import { workbookRelationshipChipBaseStyle } from "../../components/WorkbookRelationshipChip";
 import type { WorkbookCellWriteReader } from "../../hooks/useWorkbookCellWriteState";
-import { workbookCellWriteShown } from "../../runtime/workbookCellWriteProjection";
 import { stringifyGridValue } from "../../utils/workbookValueFormat";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import {
@@ -23,7 +22,7 @@ import {
   type TimelineScalarEditorSurface,
 } from "../models/timelineFieldRegistry";
 import {
-  readTimelineCellValue,
+  readTimelineShownValue,
   timelineCellEditorName,
   type WorkbookRow,
 } from "../models/timelineRowModel";
@@ -138,15 +137,14 @@ export function useTimelineScalarRenderers({
         row.recordId === null ? null : `${row.recordId}:${binding.fieldKey}`;
       const localConflict =
         conflictKey === null ? undefined : conflictQueue[conflictKey];
+      const current = readCurrentRow?.(row) ?? row;
       const content = (
         <>
           <TimelineScalarEditor
             key={inputFocusKey(row.key, binding.key, gridSurface)}
             accessibleLabel={timelineCellEditorName(label, row)}
             blockedByConflict={localConflict !== undefined}
-            committedValue={
-              (readCurrentRow?.(row) ?? row).committedValues[binding.key]
-            }
+            committedValue={current.committedValues[binding.key]}
             controlId={controlId}
             dataTestId={dataTestId}
             editorDraftRegistry={editorDraftRegistry}
@@ -197,11 +195,22 @@ export function useTimelineScalarRenderers({
             registerInput={registerInput}
             rowKey={row.key}
             rowRecordId={row.recordId}
+            shownValue={
+              row.recordId === null
+                ? current.committedValues[binding.key]
+                : stringifyGridValue(
+                    readTimelineShownValue(
+                      current,
+                      binding.fieldKey,
+                      cellWriteState,
+                    ),
+                  )
+            }
           />
           {!readOnly && row.recordId !== null ? (
             <TimelineDraftReview
               registry={editorDraftRegistry}
-              row={readCurrentRow?.(row) ?? row}
+              row={current}
               field={binding.key}
               label={label}
             />
@@ -228,6 +237,7 @@ export function useTimelineScalarRenderers({
       );
     },
     [
+      cellWriteState,
       conflictMark,
       conflictQueue,
       editingPresenceForCell,
@@ -274,19 +284,9 @@ export function useTimelineScalarRenderers({
 
   const renderTimelineScalarCell = useCallback(
     (row: WorkbookRow, binding: TimelineScalarBinding) => {
-      // An admitted or rejected write shows what was submitted, where the
-      // client holds it; the cell's marker says it is not saved (Design
-      // §8.2).
-      const shown =
-        row.recordId === null
-          ? null
-          : workbookCellWriteShown(
-              cellWriteState(row.recordId, binding.fieldKey),
-            );
+      // The cell's marker says where the shown value is not saved.
       const text = stringifyGridValue(
-        shown
-          ? shown.value
-          : readTimelineCellValue(row.rawRow, binding.fieldKey),
+        readTimelineShownValue(row, binding.fieldKey, cellWriteState),
       );
       return (
         <WorkbookPresenceCellLayout

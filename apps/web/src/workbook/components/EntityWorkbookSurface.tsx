@@ -620,7 +620,6 @@ export function EntityWorkbookSurface({
         changes: [change],
         fieldKey,
         focusKey: `${target.recordId}:${fieldKey}`,
-        localValue: draftValue,
         recordId: target.recordId,
         rowLabel: genericRowLabel(contract, current.rawRow),
         surfaceLabel: contract.title,
@@ -660,20 +659,9 @@ export function EntityWorkbookSurface({
   const entityColumns: readonly GridColumn<EntityRow>[] =
     visibleEntityAnchorColumns.map((column) => {
       const field = contract.fieldMap[column.fieldKey];
-      // What the cell shows in place of its row's own value: a queued edit,
-      // else the value a pending write submitted.
-      const shownCell = (row: EntityRow) => {
-        const local = mutationRuntime.visibleEdit(
-          contract.viewSchemaId,
-          row.recordId,
-          column.fieldKey,
-        );
-        return local === undefined
-          ? workbookCellWriteShown(
-              cellWriteState(row.recordId, column.fieldKey),
-            )
-          : { value: local };
-      };
+      // What the cell shows in place of its row's own value.
+      const shownCell = (row: EntityRow) =>
+        workbookCellWriteShown(cellWriteState(row.recordId, column.fieldKey));
       const displayedValue = (row: EntityRow) =>
         (shownCell(row) ?? row.rawRow.cells[column.fieldKey])?.value;
       return {
@@ -689,8 +677,7 @@ export function EntityWorkbookSurface({
         editor:
           field?.gridEditable === true
             ? workbookGridEditorAdapter({
-                discardRejectedWrite: (cell) =>
-                  mutationRuntime.discardRejectedCellWrite(cell),
+                discardEdit: (cell) => mutationRuntime.discardGridEdit(cell),
                 drafts: mutationRuntime.gridDrafts,
                 viewSchemaId: contract.viewSchemaId,
                 readRow: (row: EntityRow) => row.rawRow,
@@ -740,12 +727,6 @@ export function EntityWorkbookSurface({
             />
           );
         },
-        isCellContentCommitted: (row) =>
-          mutationRuntime.visibleEdit(
-            contract.viewSchemaId,
-            row.recordId,
-            column.fieldKey,
-          ) === undefined,
         renderCell: ({ row }) => {
           const shown = shownCell(row);
           return (
@@ -857,6 +838,7 @@ export function EntityWorkbookSurface({
           <div>
             <WorkbookUnavailableGridDrafts
               store={mutationRuntime.gridDrafts}
+              discardEdit={(cell) => mutationRuntime.discardGridEdit(cell)}
               contract={contract}
               recordIds={rows.map((row) => row.recordId)}
               fieldKeys={entityColumns.map((column) => column.fieldKey)}

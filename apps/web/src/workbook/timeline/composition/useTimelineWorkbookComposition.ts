@@ -255,7 +255,6 @@ export function useTimelineWorkbookComposition({
       bulkTagReadiness: foundation.ports.bulkTagReadiness,
       clipboardPastePort: foundation.ports.clipboardPaste,
       pendingSavesRefs: foundation.refs.pendingSaves,
-      recordTiming: foundation.commands.recordTiming,
       rows: foundation.snapshot.rows,
       rowsRef: foundation.refs.rows,
       setOperationError: foundation.commands.lifecycle.setOperationError,
@@ -268,8 +267,6 @@ export function useTimelineWorkbookComposition({
         grid.commands.anchors.prepareTimelineCollectionNavigation,
       navigateTimelineDraftFocus:
         grid.commands.anchors.navigateTimelineDraftFocus,
-      navigateTimelineFocusAnchor:
-        grid.commands.anchors.navigateTimelineFocusAnchor,
       resolveTimelinePasteTargetResolution:
         grid.commands.anchors.resolveTimelinePasteTargetResolution,
       resolveTimelineDraftPasteTargetResolution:
@@ -295,8 +292,7 @@ export function useTimelineWorkbookComposition({
       captureCreatedBatchPresentation:
         mutation.commands.save.captureCreatedBatchPresentation,
       commitScalarGridEdit: mutation.commands.mutation.commitScalarGridEdit,
-      discardRejectedCollectionEdit:
-        mutation.commands.mutation.discardRejectedCollectionEdit,
+      discardUnsavedWrite: mutation.commands.mutation.discardUnsavedWrite,
       discardScalarGridEdit: mutation.commands.mutation.discardScalarGridEdit,
       mutationCommands: runtime.mutationCommands,
       queueCollectionSave: mutation.commands.mutation.queueCollectionSave,

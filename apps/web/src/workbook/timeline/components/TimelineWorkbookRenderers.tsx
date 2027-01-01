@@ -142,6 +142,7 @@ export function useTimelineWorkbookRenderers({
     commitScalarGridEdit,
     discardScalarGridEdit,
     editorDraftRegistry,
+    cellWriteState,
     gridShellWidth,
     readCurrentRow,
     renderTimelineCollectionInput,

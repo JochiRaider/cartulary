@@ -3,12 +3,18 @@ import { useCallback, useMemo } from "react";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { WorkbookWriteSettlement } from "../../mutations/workbookWriteSettlement";
 import {
+  cellWriteAwaitsAnalyst,
   type PendingCellWriteFact,
   type PendingReplayUnitInput,
   rejectedCellWrite,
   resubmitsRejectedValue,
   unexplainedRejectionMessage,
 } from "../../runtime/pending/workbookPendingQueue";
+import {
+  type WorkbookCellWriteSource,
+  workbookCellWriteShown,
+} from "../../runtime/workbookCellWriteProjection";
+import { stringifyGridValue } from "../../utils/workbookValueFormat";
 import { createTimelineScalarGridCommitAdapter } from "../adapters/createTimelineScalarGridCommitAdapter";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import type { LocalConflictState } from "../models/timelineConflictState";
@@ -35,7 +41,11 @@ import {
   planTimelineScalarMutation,
 } from "../models/timelineMutationQueueAdmission";
 import type { TimelinePendingSavesRefs } from "../models/timelinePendingSaves";
-import type { WorkbookRow } from "../models/timelineRowModel";
+import {
+  type TimelineCollectionTarget,
+  timelineCollectionTargetRowKey,
+  type WorkbookRow,
+} from "../models/timelineRowModel";
 
 type ViewportContinuityRequest =
   | { readonly kind: "input"; readonly focusKey: string }
@@ -50,6 +60,7 @@ function resolveScalarSaveSnapshot({
   rowKey,
   rows,
   surface,
+  untouched,
 }: {
   readonly latestCommittedTimelineRow: (recordId: string) => WorkbookRow | null;
   readonly currentValue: string | undefined;
@@ -58,6 +69,7 @@ function resolveScalarSaveSnapshot({
   readonly rowKey: string;
   readonly rows: readonly WorkbookRow[];
   readonly surface: TimelineScalarEditorSurface;
+  readonly untouched: boolean;
 }) {
   const row =
     rows.find(
@@ -69,6 +81,7 @@ function resolveScalarSaveSnapshot({
   const retained = editorDraftRegistry.draftValueForFocusKey(focusKey);
   // Also capture callers that submit a DOM value without an input notification.
   if (
+    !untouched &&
     currentValue !== undefined &&
     currentValue !== retained &&
     (retained !== undefined || currentValue !== row.committedValues[focusField])
@@ -155,13 +168,14 @@ function resubmittedTimelineAuthoring(
 
 export function useTimelineMutationCommands({
   captureActionBlocksRecord,
+  cellWrites,
   beginViewportContinuity,
   clearViewportContinuity,
   clientInstanceId,
   conflictQueueRef,
   editorDraftRegistry,
   enqueuePendingReplayUnit,
-  withdrawRejectedCellWrite,
+  discardUnsavedCellWrite,
   incidentId,
   latestCommittedTimelineRow,
   nextClientTxnId,
@@ -170,6 +184,8 @@ export function useTimelineMutationCommands({
   rowStoreCommands,
 }: {
   readonly captureActionBlocksRecord: (recordId: string) => boolean;
+  /** The unsaved write on each cell, which an edit is compared with. */
+  readonly cellWrites: Pick<WorkbookCellWriteSource, "surface">;
   readonly beginViewportContinuity: (
     request: ViewportContinuityRequest,
   ) => number;
@@ -185,8 +201,8 @@ export function useTimelineMutationCommands({
     onSettled?: ((outcome: WorkbookWriteSettlement) => void) | undefined,
   ) => boolean;
 
-  /** Takes a cell's rejected value out of the write replay is halted on. */
-  readonly withdrawRejectedCellWrite: (
+  /** Drops a cell's value the server rejected or the full queue refused. */
+  readonly discardUnsavedCellWrite: (
     recordId: string,
     fieldKey: string,
   ) => boolean;
@@ -205,12 +221,10 @@ export function useTimelineMutationCommands({
       detectAutoResolution,
       mutationSignature,
       payloadIntent,
-      promoteToCommittedRowInspect,
       rowKey,
       rowSnapshot,
       surface,
       viewportContinuityToken,
-      visibleEdit,
       onSettled,
     }: {
       readonly clientTxnId: string;
@@ -218,12 +232,10 @@ export function useTimelineMutationCommands({
       readonly detectAutoResolution: boolean;
       readonly mutationSignature: string;
       readonly payloadIntent: PendingReplayUnitInput["payloadIntent"];
-      readonly promoteToCommittedRowInspect: boolean;
       readonly rowKey: string;
       readonly rowSnapshot: WorkbookRow;
       readonly surface: TimelineScalarEditorSurface;
       readonly viewportContinuityToken: number | undefined;
-      readonly visibleEdit?: PendingReplayUnitInput["visibleEdit"];
       readonly onSettled?:
         | ((outcome: WorkbookWriteSettlement) => void)
         | undefined;
@@ -276,11 +288,9 @@ export function useTimelineMutationCommands({
           enqueueOrder: pendingSavesRefs.pendingReplayOrderRef.current,
           operationClass: "hot_path",
           status: "queued",
-          ...(visibleEdit === undefined ? {} : { visibleEdit }),
           rowSnapshot,
           continueOnFreshDraft,
           detectAutoResolution,
-          promoteToCommittedRowInspect,
           viewportContinuityToken,
         },
         onSettled,
@@ -333,6 +343,69 @@ export function useTimelineMutationCommands({
     [pendingSavesRefs],
   );
 
+  // The analyst answered a write the server rejected or the full queue
+  // refused, by a correction or by discarding it: its value leaves the queue.
+  const discardUnsavedWrite = useCallback(
+    (rowKey: string, fieldKey: string) => {
+      const resolvedKey = editorDraftRegistry.resolveRowKey(rowKey);
+      const recordId =
+        rowsRef.current.find((row) => row.key === resolvedKey)?.recordId ??
+        latestCommittedTimelineRow(resolvedKey)?.recordId ??
+        null;
+      if (
+        recordId !== null &&
+        cellWriteAwaitsAnalyst(
+          pendingSavesRefs.pendingQueueRef.current.model.cellWriteFacts(),
+          { viewSchemaId: timelineViewSchemaId, recordId, fieldKey },
+        )
+      )
+        discardUnsavedCellWrite(recordId, fieldKey);
+    },
+    [
+      editorDraftRegistry,
+      latestCommittedTimelineRow,
+      pendingSavesRefs,
+      rowsRef,
+      discardUnsavedCellWrite,
+    ],
+  );
+
+  /**
+   * The value that a write on its way stores in the edited cell. The cell
+   * shows it, so an edit that returns to the saved value is a change, and one
+   * that returns to this value is none. A rejected or refused value is on its
+   * way nowhere.
+   */
+  const waitingTimelineScalar = useCallback(
+    (
+      row: WorkbookRow,
+      focusField: keyof RowValues,
+      surface: TimelineScalarEditorSurface,
+    ): Partial<RowValues> => {
+      if (surface !== "grid" || row.recordId === null) return {};
+      const cell = {
+        viewSchemaId: timelineViewSchemaId,
+        recordId: row.recordId,
+        fieldKey: timelineScalarBindingForValueKey(focusField).fieldKey,
+      };
+      const shown = cellWriteAwaitsAnalyst(
+        pendingSavesRefs.pendingQueueRef.current.model.cellWriteFacts(),
+        cell,
+      )
+        ? null
+        : workbookCellWriteShown(
+            cellWrites.surface(timelineViewSchemaId)(
+              cell.recordId,
+              cell.fieldKey,
+            ),
+          );
+      return shown === null
+        ? {}
+        : { [focusField]: stringifyGridValue(shown.value) };
+    },
+    [cellWrites, pendingSavesRefs],
+  );
+
   // Answers at once: the queue took the write, or the reason it did not. The
   // server's later answer reaches the cell through the runtime's projection.
   const queueScalarSave = useCallback(
@@ -342,6 +415,7 @@ export function useTimelineMutationCommands({
       options: TimelineScalarSaveOptions,
       currentValue?: string,
     ): GridEditCommitResult => {
+      const untouched = options.untouched === true;
       const resolved = resolveScalarSaveSnapshot({
         currentValue,
         editorDraftRegistry,
@@ -350,6 +424,7 @@ export function useTimelineMutationCommands({
         rowKey,
         rows: rowsRef.current,
         surface: options.surface,
+        untouched,
       });
       if (resolved === null)
         return {
@@ -371,7 +446,16 @@ export function useTimelineMutationCommands({
           kind: "validation_error",
           message: focusRejection.message,
         };
-      const snapshot = withoutRejectedValues(resolved.row, rejected);
+      const authored = withoutRejectedValues(resolved.row, rejected);
+      const snapshot = untouched
+        ? {
+            ...authored,
+            values: {
+              ...authored.values,
+              [focusField]: authored.committedValues[focusField],
+            },
+          }
+        : authored;
       const effectiveRowKey = snapshot.key;
       // A creation row's write is usually admitted while it is typed, so the
       // row's latest authoring, not the call that admitted the write, says
@@ -409,13 +493,15 @@ export function useTimelineMutationCommands({
           options.allowZeroFieldCreate === true ||
           (snapshot.recordId === null && createQueuedForRow(effectiveRowKey)),
         clientTxnId,
-        focusField,
         hasConflict:
           snapshot.recordId !== null &&
           conflictQueueRef.current[
             `${snapshot.recordId}:${binding.fieldKey}`
           ] !== undefined,
         row: snapshot,
+        waiting: untouched
+          ? {}
+          : waitingTimelineScalar(snapshot, focusField, options.surface),
       });
       if (admission.kind !== "admit") {
         if (
@@ -425,13 +511,9 @@ export function useTimelineMutationCommands({
         ) {
           editorDraftRegistry.deleteDraftForFocusKey(focusKey);
         }
-        // Restoring the saved value discards the rejected one.
-        if (
-          admission.kind === "accepted_no_change" &&
-          focusRejection !== undefined &&
-          snapshot.recordId !== null
-        )
-          withdrawRejectedCellWrite(snapshot.recordId, binding.fieldKey);
+        // Restoring the saved value discards the rejected or refused one.
+        if (admission.kind === "accepted_no_change" && !untouched)
+          discardUnsavedWrite(effectiveRowKey, binding.fieldKey);
         return admission.kind === "rejected"
           ? admission.outcome
           : { kind: "admitted" };
@@ -441,8 +523,7 @@ export function useTimelineMutationCommands({
       > = { revisions };
       pendingSavesRefs.scalarCommits.set(settlementKey, commit);
       const viewportContinuityToken = beginViewportContinuity(
-        options.preserveInputFocus ||
-          departsToNextCreationRow ||
+        departsToNextCreationRow ||
           (snapshot.recordId === null &&
             editorDraftRegistry.inputElementForFocusKey(focusKey) ===
               document.activeElement)
@@ -469,15 +550,10 @@ export function useTimelineMutationCommands({
           clientTxnId,
         ]),
         payloadIntent: admission.payloadIntent,
-        promoteToCommittedRowInspect: false,
         rowKey: effectiveRowKey,
         surface: options.surface,
         rowSnapshot: snapshot,
         viewportContinuityToken,
-        visibleEdit: {
-          rowKey: effectiveRowKey,
-          ...admission.visibleEdit,
-        },
         onSettled: (outcome) => {
           commit.outcome = outcome;
         },
@@ -496,16 +572,12 @@ export function useTimelineMutationCommands({
         });
       // The correction is admitted, so the rejected value it replaces leaves
       // the halted write and replay resumes.
-      if (
-        result.kind === "admitted" &&
-        focusRejection !== undefined &&
-        snapshot.recordId !== null
-      )
-        withdrawRejectedCellWrite(snapshot.recordId, binding.fieldKey);
+      if (result.kind === "admitted")
+        discardUnsavedWrite(effectiveRowKey, binding.fieldKey);
       return result;
     },
     [
-      withdrawRejectedCellWrite,
+      discardUnsavedWrite,
       beginViewportContinuity,
       conflictQueueRef,
       createQueuedForRow,
@@ -516,6 +588,7 @@ export function useTimelineMutationCommands({
       nextClientTxnId,
       pendingSavesRefs,
       rowsRef,
+      waitingTimelineScalar,
     ],
   );
 
@@ -524,35 +597,8 @@ export function useTimelineMutationCommands({
     [queueScalarSave],
   );
 
-  // The analyst answered a rejected write at its cell, by a correction or
-  // by cancelling: the rejected value leaves the queue.
-  const withdrawRejectedWrite = useCallback(
-    (rowKey: string, fieldKey: string) => {
-      const resolvedKey = editorDraftRegistry.resolveRowKey(rowKey);
-      const recordId =
-        rowsRef.current.find((row) => row.key === resolvedKey)?.recordId ??
-        latestCommittedTimelineRow(resolvedKey)?.recordId ??
-        null;
-      if (
-        recordId !== null &&
-        rejectedCellWrite(
-          pendingSavesRefs.pendingQueueRef.current.model.cellWriteFacts(),
-          { viewSchemaId: timelineViewSchemaId, recordId, fieldKey },
-        ) !== null
-      )
-        withdrawRejectedCellWrite(recordId, fieldKey);
-    },
-    [
-      editorDraftRegistry,
-      latestCommittedTimelineRow,
-      pendingSavesRefs,
-      rowsRef,
-      withdrawRejectedCellWrite,
-    ],
-  );
-
-  // Cancelling a cell's editor discards its draft, and with it a value the
-  // server rejected for that cell.
+  // Cancelling a cell's editor discards its draft, and with it a value that
+  // was rejected or refused for that cell.
   const discardScalarGridEdit = useCallback(
     (rowKey: string, focusField: keyof RowValues) => {
       editorDraftRegistry.deleteDraft({
@@ -560,30 +606,24 @@ export function useTimelineMutationCommands({
         rowKey,
         surface: "grid",
       });
-      withdrawRejectedWrite(
+      discardUnsavedWrite(
         rowKey,
         timelineScalarBindingForValueKey(focusField).fieldKey,
       );
     },
-    [editorDraftRegistry, withdrawRejectedWrite],
-  );
-
-  // Escape clears a collection input; a rejected action goes with its text.
-  const discardRejectedCollectionEdit = useCallback(
-    (rowKey: string, fieldKey: CollectionFieldKey) =>
-      withdrawRejectedWrite(rowKey, fieldKey),
-    [withdrawRejectedWrite],
+    [discardUnsavedWrite, editorDraftRegistry],
   );
 
   const queueCollectionSave = useCallback(
     (
-      rowKey: string,
+      target: TimelineCollectionTarget,
       fieldKey: CollectionFieldKey,
       focusField: CollectionDraftKey,
       draftValueOverride?: string,
-      surface: TimelineScalarEditorSurface = "grid",
       options: TimelineCollectionSaveOptions = {},
     ): GridEditCommitResult => {
+      const { surface } = target;
+      const rowKey = timelineCollectionTargetRowKey(target);
       const callerDeparts = options.callerDeparts === true;
       const focusKey = inputFocusKey(
         editorDraftRegistry.resolveRowKey(rowKey),
@@ -702,8 +742,6 @@ export function useTimelineMutationCommands({
           commit.revision,
         ]),
         payloadIntent: admission.payloadIntent,
-        promoteToCommittedRowInspect:
-          surface === "inspector" && snapshot.recordId === null,
         rowKey: effectiveSnapshot.key,
         onSettled: (outcome) => {
           commit.outcome = outcome;
@@ -711,7 +749,6 @@ export function useTimelineMutationCommands({
         surface,
         rowSnapshot: effectiveSnapshot,
         viewportContinuityToken,
-        visibleEdit: { rowKey, ...admission.visibleEdit },
       });
       if (
         result.kind !== "admitted" &&
@@ -720,7 +757,7 @@ export function useTimelineMutationCommands({
         pendingSavesRefs.collectionCommits.delete(focusKey);
       // A new action on the cell replaces the one its rejection refused.
       if (result.kind === "admitted")
-        withdrawRejectedWrite(effectiveSnapshot.key, fieldKey);
+        discardUnsavedWrite(effectiveSnapshot.key, fieldKey);
       if (
         result.kind === "admitted" &&
         departsToNextCreationRow &&
@@ -733,7 +770,7 @@ export function useTimelineMutationCommands({
       return result;
     },
     [
-      withdrawRejectedWrite,
+      discardUnsavedWrite,
       beginViewportContinuity,
       createQueuedForRow,
       departToNextCreationRow,
@@ -749,8 +786,8 @@ export function useTimelineMutationCommands({
   return {
     commands: {
       commitScalarGridEdit,
-      discardRejectedCollectionEdit,
       discardScalarGridEdit,
+      discardUnsavedWrite,
       queueCollectionSave,
       queueScalarSave,
     },

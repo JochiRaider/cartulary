@@ -10,7 +10,7 @@ import type {
   RowValues,
   TimelineScalarEditorSurface,
 } from "./timelineFieldRegistry";
-import type { WorkbookRow } from "./timelineRowModel";
+import type { TimelineCollectionTarget, WorkbookRow } from "./timelineRowModel";
 
 export type TimelineMutableRef<T> = {
   current: T;
@@ -76,8 +76,9 @@ export type TimelineScalarSaveOptions = {
    * same field the focus, unless the analyst has done something newer.
    */
   readonly departsToNextCreationRow?: boolean;
-  readonly preserveInputFocus: boolean;
   readonly surface: TimelineScalarEditorSurface;
+  /** The value is the text an editor opened with: there is nothing to write. */
+  readonly untouched?: boolean | undefined;
 };
 
 export type TimelineRowMutationEditorPort = {
@@ -106,7 +107,6 @@ export type TimelineReplayAdmissionContext = {
   rowSnapshot: WorkbookRow;
   continueOnFreshDraft: boolean;
   detectAutoResolution: boolean;
-  promoteToCommittedRowInspect: boolean;
   viewportContinuityToken: number | undefined;
 };
 
@@ -147,16 +147,15 @@ export type TimelineQueueScalarSave = (
   options: TimelineScalarSaveOptions,
   currentValue?: string,
 ) => GridEditCommitResult;
-/** Discards the action its cell's rejection refused, if there is one. */
-export type TimelineDiscardRejectedCollectionEdit = (
+/** Discards a cell's value that was rejected or refused, if there is one. */
+export type TimelineDiscardUnsavedWrite = (
   rowKey: string,
-  field: CollectionFieldKey,
+  fieldKey: string,
 ) => void;
 export type TimelineQueueCollectionSave = (
-  rowKey: string,
+  target: TimelineCollectionTarget,
   field: CollectionFieldKey,
   draft: CollectionDraftKey,
   currentValue?: string,
-  surface?: TimelineScalarEditorSurface,
   options?: TimelineCollectionSaveOptions,
 ) => GridEditCommitResult;

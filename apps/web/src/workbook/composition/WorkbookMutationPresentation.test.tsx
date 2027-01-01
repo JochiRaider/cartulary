@@ -186,7 +186,6 @@ describe("Workbook committed presentation", () => {
       baseRowVersion: 1,
       changes: [{ field_key: "summary", value: "local" }],
       fieldKey: "summary",
-      localValue: "local",
       recordId: "record",
       rowLabel: "Row",
       surfaceLabel: "Notes",

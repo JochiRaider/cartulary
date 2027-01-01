@@ -43,6 +43,9 @@ deduplication entry can retire while the exact authoring revision remains.
 A later explicit commit can retry that unsubmitted work; submitted failures and
 uncertain requests keep their existing recovery and transaction identities.
 
+An unsent scalar unit whose values equal the saved ones settles without a
+request, unless an Inspector write on its way stores another value in the cell.
+
 A `client_txn_conflict` halt does not settle its logical editor command. Queue recovery owns
 attention while the original command remains pending; Retry or Discard settles
 it once. Sending a rejection followed by acceptance to a Promise loses the later

@@ -6,10 +6,20 @@ import type { WorkbookOperationFailure } from "../mutations/workbookOperationOut
 import type { WorkbookPendingMutationPort } from "../ports/WorkbookPendingMutationPort";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { createWorkbookMutationRuntime } from "./createWorkbookMutationRuntime";
+import { workbookCellWriteShown } from "./workbookCellWriteProjection";
 
 const incidentId = "10000000-0000-4000-8000-000000000001";
 const recordId = "20000000-0000-4000-8000-000000000001";
 const fieldKey = "timeline.activity_synopsis_text";
+
+type WorkbookRuntime = ReturnType<typeof createWorkbookMutationRuntime>;
+
+/** What the cell shows in place of its saved value. */
+function shownEdit(runtime: WorkbookRuntime) {
+  return workbookCellWriteShown(
+    runtime.cellWrites.surface(timelineViewSchemaId)(recordId, fieldKey),
+  )?.value;
+}
 
 function fixture() {
   let sequence = 0;
@@ -57,7 +67,6 @@ function fixture() {
       baseRowVersion: 1,
       changes: [{ field_key: field, value }],
       fieldKey: field,
-      localValue: value,
       recordId,
       rowLabel: "Event",
       surfaceLabel: "Timeline",
@@ -137,9 +146,7 @@ describe("Committed grid autosave", () => {
     f.edit("B");
     f.accept(0, 2);
     await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(2));
-    expect(
-      f.runtime.visibleEdit(timelineViewSchemaId, recordId, fieldKey),
-    ).toBe("B");
+    expect(shownEdit(f.runtime)).toBe("B");
     f.accept(1, 3);
     await vi.waitFor(() =>
       expect(f.runtime.pendingQueue().model.snapshot().units).toHaveLength(0),
@@ -407,10 +414,13 @@ describe("Committed grid autosave", () => {
     expect(f.edit("Refused").kind).toBe("rejected_mutation");
     f.accept(0, 2);
     await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(2));
-    expect(
-      f.runtime.visibleEdit(timelineViewSchemaId, recordId, fieldKey),
-    ).toBe("Refused");
+    expect(shownEdit(f.runtime)).toBe("Refused");
     expect(f.runtime.gridDrafts.read(f.identity())?.value).toBe("Refused");
+    // Discarding the edit at its cell ends the refusal: the queue's newest
+    // write on the cell shows again.
+    f.runtime.discardGridEdit(f.identity());
+    expect(shownEdit(f.runtime)).toBe("Queued 62");
+    expect(f.runtime.gridDrafts.read(f.identity())).toBeNull();
     f.runtime.invalidate({ kind: "runtime_disposed" });
   });
 
@@ -455,9 +465,7 @@ describe("Committed grid autosave", () => {
     );
     expect((await f.runtime.discardBlockedEdit()).ok).toBe(true);
     await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(2));
-    expect(
-      f.runtime.visibleEdit(timelineViewSchemaId, recordId, fieldKey),
-    ).toBe("B");
+    expect(shownEdit(f.runtime)).toBe("B");
     expect(f.runtime.gridDrafts.read(f.identity())?.value).toBe("B");
     f.accept(1, 2);
     if (b.kind !== "admitted") throw new Error("Expected admission");
@@ -470,8 +478,7 @@ describe("Committed grid autosave", () => {
     const queue = () => f.runtime.pendingQueue().model.snapshot();
     const cell = () =>
       f.runtime.cellWrites.surface(timelineViewSchemaId)(recordId, fieldKey);
-    const shown = () =>
-      f.runtime.visibleEdit(timelineViewSchemaId, recordId, fieldKey);
+    const shown = () => shownEdit(f.runtime);
     f.edit("Too long");
     await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(1));
     f.reject(0, "validation");
@@ -517,8 +524,7 @@ describe("Committed grid autosave", () => {
     const later = f.edit("Later", "timeline.source_text");
     f.reject(2, "validation");
     await vi.waitFor(() => expect(cell()?.kind).toBe("rejected"));
-    f.runtime.gridDrafts.discard(f.identity());
-    f.runtime.discardRejectedCellWrite(f.identity());
+    f.runtime.discardGridEdit(f.identity());
     expect(cell()).toBeNull();
     expect(shown()).toBeUndefined();
     expect(queue().halted).toBeNull();
@@ -531,7 +537,7 @@ describe("Committed grid autosave", () => {
     expect(await later.completion).toEqual({ kind: "accepted" });
 
     // A cell with nothing rejected has nothing to discard.
-    f.runtime.discardRejectedCellWrite(f.identity());
+    f.runtime.discardGridEdit(f.identity());
     expect(queue().units).toEqual([]);
     f.runtime.invalidate({ kind: "runtime_disposed" });
   });

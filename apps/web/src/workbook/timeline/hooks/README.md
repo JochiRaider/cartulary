@@ -17,7 +17,7 @@ Hooks execute owner-local effects over semantic capabilities and pure
 | [useTimelineGridAnchorController.ts](useTimelineGridAnchorController.ts) | Resolves Timeline grid anchors, paste targets, selected cells, and focus anchors across committed and draft rows. |
 | [useTimelineGridInteractions.ts](useTimelineGridInteractions.ts) | Coordinates Timeline grid refs, keyboard helpers, and grid interaction commands. |
 | [useTimelineRowActionMenu.ts](useTimelineRowActionMenu.ts) | Owns committed-cell menu admission, semantic focus return, and dismissal independently of Inspector selection. The return goes through the shared grid return and keeps the analyst's range and the grid's scroll position. An Inspector opened from the menu is declared as invoked from the menu's cell. |
-| [useTimelineKeyboardController.ts](useTimelineKeyboardController.ts) | Owns Timeline scalar/collection editor keys, grid navigation/range commands, work-area shortcuts, event consumption, and focus priority. |
+| [useTimelineKeyboardController.ts](useTimelineKeyboardController.ts) | Owns Timeline collection and new-row editor keys, grid navigation/range commands, work-area shortcuts, event consumption, and focus priority. |
 | [useTimelineViewportContinuityController.ts](useTimelineViewportContinuityController.ts) | Owns one cancellable presentation lifetime across semantic focus, owned scrolling, geometry stabilization, registered-input recovery and named refresh barriers. |
 
 ## Queries and committed rows
@@ -79,6 +79,14 @@ continuity owner's pending restoration and reveals its semantic destination; it
 does not wait for the server. A collection departure moves on admission in the
 same way; ordinary source saves retain their existing continuity path.
 Cancellation never interrupts an admitted write.
+
+The editor of a committed cell keeps every edit as a draft. Without one it
+commits as `untouched`, and nothing is written, whatever text it opened with.
+Any other value is an edit, such as a paste over a selected cell. An edit equal to
+the saved value is no change, unless a write on its way stores another value in
+the cell: then it is sent, or that write would replace it. The text of a write
+on its way typed again is authoring of its own (Core 03 REQ-03-111); the driver
+settles it without a request where its predecessor already stored it.
 
 ## Cell state and rejected writes
 

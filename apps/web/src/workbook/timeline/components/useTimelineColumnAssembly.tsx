@@ -5,6 +5,7 @@ import {
   type ViewContract,
 } from "@cartulary/view-contracts";
 import { useMemo } from "react";
+import type { WorkbookCellWriteReader } from "../../hooks/useWorkbookCellWriteState";
 import { buildEvidenceCountDisplayViewModel } from "../../models/evidenceLifecycleViewModel";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import { stringifyGridValue } from "../../utils/workbookValueFormat";
@@ -16,6 +17,7 @@ import {
 } from "../models/timelineLayoutPolicy";
 import {
   readTimelineCellValue,
+  readTimelineShownValue,
   type WorkbookRow,
 } from "../models/timelineRowModel";
 import type {
@@ -32,6 +34,7 @@ const timelineVisibleFieldKeys = timelineVisibleBindings.map(
 );
 
 export function useTimelineColumnAssembly({
+  cellWriteState,
   commitScalarGridEdit,
   discardScalarGridEdit,
   editorDraftRegistry,
@@ -44,6 +47,7 @@ export function useTimelineColumnAssembly({
   timelineBindingLabel,
   timelineContract,
 }: {
+  readonly cellWriteState: WorkbookCellWriteReader;
   readonly commitScalarGridEdit: TimelineScalarGridCommit;
   readonly discardScalarGridEdit: TimelineScalarGridDiscard;
   readonly editorDraftRegistry: TimelineEditorDraftRegistry;
@@ -75,7 +79,10 @@ export function useTimelineColumnAssembly({
             return renderTimelineScalarCell(row, binding);
           }
           if (binding.kind === "collection") {
-            return renderTimelineCollectionInput(row, binding);
+            return renderTimelineCollectionInput(
+              { surface: "grid", row },
+              binding,
+            );
           }
           if (binding.fieldKey === "timeline.evidence_count") {
             const countDisplay = buildEvidenceCountDisplayViewModel({
@@ -189,7 +196,11 @@ export function useTimelineColumnAssembly({
                   focusTargetRef,
                 )
               : binding.kind === "collection"
-                ? renderTimelineCollectionInput(row, binding, focusTargetRef)
+                ? renderTimelineCollectionInput(
+                    { surface: "grid", row },
+                    binding,
+                    focusTargetRef,
+                  )
                 : renderCell(row),
           editor:
             binding.kind === "scalar"
@@ -197,18 +208,30 @@ export function useTimelineColumnAssembly({
                   ...(timelineContract.fieldMap[binding.fieldKey]?.clearable
                     ? { clearDraftValue: "" }
                     : {}),
+                  // The editor keeps every edit as a draft. Without one its
+                  // text is the text it opened with: nothing to write.
                   commit: (intent) =>
                     commitScalarGridEdit(
                       intent.row.key,
                       binding.key,
                       String(intent.draftValue ?? ""),
+                      editorDraftRegistry.draftValue({
+                        field: binding.key,
+                        rowKey: intent.row.key,
+                        surface: "grid",
+                      }) === undefined,
                     ),
                   initialDraftValue: (row) =>
                     editorDraftRegistry.draftValue({
                       field: binding.key,
                       rowKey: row.key,
                       surface: "grid",
-                    }) ?? readTimelineCellValue(row.rawRow, binding.fieldKey),
+                    }) ??
+                    readTimelineShownValue(
+                      row,
+                      binding.fieldKey,
+                      cellWriteState,
+                    ),
                   discardDraft: (row) =>
                     discardScalarGridEdit(row.key, binding.key),
                   retainDraft: (row, value, _target, options) =>
@@ -238,6 +261,7 @@ export function useTimelineColumnAssembly({
         };
       }),
     [
+      cellWriteState,
       commitScalarGridEdit,
       discardScalarGridEdit,
       editorDraftRegistry,

@@ -110,8 +110,8 @@ import {
 } from "./semanticDataState";
 import { createSemanticFocusRequests } from "./semanticFocusRequest";
 import {
+  decideEditorDeparture,
   decideSemanticGridKey,
-  decideSpreadsheetNavigation,
   normalizeGridKey,
   type SemanticGridDecision,
 } from "./semanticKeyboardPolicy";
@@ -1253,33 +1253,21 @@ function useSemanticDataGrid<Row>(
       if (editor !== null && !sameGridCellAnchor(editor.target, target))
         return null;
       const model = semanticPresentationRef.current;
-      const decision =
-        keyboardNavigation === "spreadsheet"
-          ? decideSpreadsheetNavigation(
-              model,
-              target,
-              {
-                key: action.kind === "exit" ? "Tab" : "Enter",
-                shiftKey:
-                  action.kind === "exit"
-                    ? action.backwards
-                    : action.rowDelta < 0,
-              },
-              draftFieldKeysRef.current,
-              cellRangeSelection?.keyboardEntry === "cycle"
-                ? cellRangeRef.current
-                : null,
-            )
-          : action.kind === "exit"
-            ? { kind: "exit_grid" as const, backwards: action.backwards }
-            : {
-                kind: "navigate" as const,
-                range: null,
-                target:
-                  navigateSemanticPresentation(model, target, {
-                    key: action.rowDelta < 0 ? "ArrowUp" : "ArrowDown",
-                  }) ?? target,
-              };
+      const decision = decideEditorDeparture(
+        model,
+        target,
+        action.kind === "exit"
+          ? { key: "Tab", shiftKey: action.backwards }
+          : { key: "Enter", shiftKey: action.rowDelta < 0 },
+        {
+          keyboardNavigation,
+          draftFieldKeys: draftFieldKeysRef.current,
+          range:
+            cellRangeSelection?.keyboardEntry === "cycle"
+              ? cellRangeRef.current
+              : null,
+        },
+      );
       const capturedPresentation = presentationPort.getSnapshot();
       const capturedState = navigationState.current;
       return () => {

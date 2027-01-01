@@ -10,10 +10,10 @@ export type TimelineAcceptedContinuity =
     }
   | {
       readonly kind: "advance";
-      readonly target:
-        | { readonly kind: "input"; readonly focusKey: string }
-        | { readonly kind: "row-inspect"; readonly recordId: string }
-        | null;
+      readonly target: {
+        readonly kind: "input";
+        readonly focusKey: string;
+      } | null;
     };
 
 export type TimelineAcceptedMutationEffects = {
@@ -27,7 +27,6 @@ export function planTimelineAcceptedMutationEffects({
   continueOnFreshDraft,
   freshDraftFocusField,
   projection,
-  promoteToCommittedRowInspect,
   selectedRowId,
 }: {
   readonly committed: WorkbookRow;
@@ -35,7 +34,6 @@ export function planTimelineAcceptedMutationEffects({
   /** The field that takes focus in the next creation row; its first otherwise. */
   readonly freshDraftFocusField?: FocusFieldKey | undefined;
   readonly projection: TimelineAcceptedProjection;
-  readonly promoteToCommittedRowInspect: boolean;
   readonly selectedRowId: string | null;
 }): TimelineAcceptedMutationEffects {
   const recordId = committed.recordId;
@@ -65,9 +63,7 @@ export function planTimelineAcceptedMutationEffects({
           target:
             continueOnFreshDraft && draftFocusKey !== null
               ? { kind: "input", focusKey: draftFocusKey }
-              : promoteToCommittedRowInspect && recordId !== null
-                ? { kind: "row-inspect", recordId }
-                : null,
+              : null,
         };
   return {
     continuity,

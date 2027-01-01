@@ -363,7 +363,6 @@ export class WorkbookTimelineMutationOwner {
             rowSnapshot: row,
             continueOnFreshDraft: true,
             detectAutoResolution: false,
-            promoteToCommittedRowInspect: false,
             viewportContinuityToken: undefined,
           },
           () => {
@@ -493,8 +492,8 @@ export class WorkbookTimelineMutationOwner {
   readonly retryBlockedEdit = (id: string) => this.driver.retryBlockedEdit(id);
   readonly discardBlockedEdit = (id: string) =>
     this.driver.discardBlockedEdit(id);
-  readonly withdrawRejectedCellWrite = (recordId: string, fieldKey: string) =>
-    this.driver.withdrawRejectedCellWrite(recordId, fieldKey);
+  readonly discardUnsavedCellWrite = (recordId: string, fieldKey: string) =>
+    this.driver.discardUnsavedCellWrite(recordId, fieldKey);
   setAuthority(
     authority: Parameters<TimelineBulkTagAuthoring["setAuthority"]>[0],
   ) {

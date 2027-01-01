@@ -8,10 +8,11 @@ import type {
 } from "../../mutations/workbookOperationOutcome";
 import type { WorkbookWriteSettlement } from "../../mutations/workbookWriteSettlement";
 import type { WorkbookPendingMutationAccepted } from "../../ports/WorkbookPendingMutationPort";
-import type {
-  PendingReplaySettlement,
-  PendingReplayUnitInput,
-  PendingReplayUnitState,
+import {
+  type PendingReplaySettlement,
+  type PendingReplayUnitInput,
+  type PendingReplayUnitState,
+  pendingCellWriteKey,
 } from "../../runtime/pending/workbookPendingQueue";
 import type { WorkbookMutationOwnerEnvelope } from "../../runtime/WorkbookMutationDriverRegistry";
 import type { WorkbookMutationRuntime } from "../../runtime/WorkbookMutationRuntime";
@@ -24,6 +25,7 @@ import {
   refreshBlocksWorkbookPendingUnit,
   type WorkbookPendingQueueRuntime,
 } from "../../runtime/workbookPendingReplayRuntime";
+import { stringifyGridValue } from "../../utils/workbookValueFormat";
 import type {
   TimelineReplayContext,
   TimelineRowStoreCommands,
@@ -117,7 +119,6 @@ export type TimelineMutationDriverPorts = {
       detectAutoResolution?: boolean;
       previousRow?: WorkbookRow;
       operationId?: string;
-      promoteToCommittedRowInspect?: boolean;
       viewportContinuityToken?: number;
     },
   ) => WorkbookRow;
@@ -276,7 +277,6 @@ export function createTimelineMutationDriver(
       rowSnapshot,
       continueOnFreshDraft,
       detectAutoResolution,
-      promoteToCommittedRowInspect,
       viewportContinuityToken,
       ...input
     } = unit;
@@ -309,7 +309,6 @@ export function createTimelineMutationDriver(
       rowSnapshot,
       continueOnFreshDraft,
       detectAutoResolution,
-      promoteToCommittedRowInspect,
       viewportContinuityToken,
     };
     const pendingInput: PendingReplayUnitInput = {
@@ -472,26 +471,30 @@ export function createTimelineMutationDriver(
   };
 
   /**
-   * Takes one cell's rejected value out of the halted unit: its analyst
-   * corrected or discarded it at the cell. The unit's other fields, if any,
-   * go on under a new request identity.
+   * Drops a cell's value that the full queue refused or the server rejected:
+   * its analyst corrected or discarded it at the cell. A rejected value leaves
+   * the halted unit, whose other fields, if any, go on under a new request
+   * identity.
    */
-  const withdrawRejectedCellWrite = (
+  const discardUnsavedCellWrite = (
     recordId: string,
     fieldKey: string,
   ): boolean => {
     const pending = pendingSavesRefs.pendingQueueRef.current;
+    const cell = { viewSchemaId: timelineViewSchemaId, recordId, fieldKey };
+    const refused = pending.model.discardRefusedWrite(cell);
+    if (refused) publishPendingQueueState();
     let replacementClientTxnId: string;
     try {
       replacementClientTxnId = mutationCommands.createConflictRecoveryId();
     } catch {
-      return false;
+      return refused;
     }
     const withdrawal = pending.model.withdrawRejectedChange(
-      { viewSchemaId: timelineViewSchemaId, recordId, fieldKey },
+      cell,
       replacementClientTxnId,
     );
-    if (!withdrawal.withdrawn) return false;
+    if (!withdrawal.withdrawn) return refused;
     const { remaining, unit } = withdrawal;
     const meta = contextByUnitId.get(unit.id);
     if (remaining === null) {
@@ -791,7 +794,6 @@ export function createTimelineMutationDriver(
           detectAutoResolution: meta.detectAutoResolution,
           previousRow: meta.rowSnapshot,
           operationId: unit.clientTxnId,
-          promoteToCommittedRowInspect: meta.promoteToCommittedRowInspect,
           ...(meta.viewportContinuityToken === undefined
             ? {}
             : { viewportContinuityToken: meta.viewportContinuityToken }),
@@ -1035,6 +1037,24 @@ export function createTimelineMutationDriver(
     }
   };
 
+  /** Whether an Inspector write on the cell stores another value than this. */
+  const explicitWriteStoresOther = (
+    recordId: string | null,
+    change: { readonly field_key: string; readonly value?: unknown },
+  ): boolean => {
+    if (recordId === null) return false;
+    const submitted = mutationRuntime.explicitPatches
+      .cellWrites()
+      .get(
+        pendingCellWriteKey(timelineViewSchemaId, recordId, change.field_key),
+      )?.submitted;
+    return (
+      submitted !== undefined &&
+      submitted !== null &&
+      stringifyGridValue(submitted.value) !== change.value
+    );
+  };
+
   const replayPendingQueue = async (
     expectedUnit: PendingReplayUnitState,
     envelope: Extract<
@@ -1103,6 +1123,7 @@ export function createTimelineMutationDriver(
     // An own accepted predecessor may make a later, distinct scalar gesture
     // unchanged. Only unsent scalar work with a verified current baseline can
     // settle here; uncertain captured requests must always replay unchanged.
+    // A cell an Inspector write is changing holds more than its saved value.
     if (
       !captured &&
       currentRow &&
@@ -1115,7 +1136,8 @@ export function createTimelineMutationDriver(
           "value" in change &&
           change.value === currentRow.committedValues[binding.key] &&
           meta.rowSnapshot.committedValues[binding.key] ===
-            currentRow.committedValues[binding.key]
+            currentRow.committedValues[binding.key] &&
+          !explicitWriteStoresOther(currentRow.recordId, change)
         );
       }) &&
       pending.model.settleUnchanged(unit.id)
@@ -1192,6 +1214,6 @@ export function createTimelineMutationDriver(
     discardBlockedEdit,
     enqueuePendingReplayUnit,
     retryBlockedEdit,
-    withdrawRejectedCellWrite,
+    discardUnsavedCellWrite,
   };
 }

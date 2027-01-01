@@ -288,7 +288,6 @@ describe("WorkbookCollaborationCoordinator", () => {
         ),
         continueOnFreshDraft: false,
         detectAutoResolution: false,
-        promoteToCommittedRowInspect: false,
         viewportContinuityToken: 0,
       });
     const query = deferred<void>();
@@ -692,7 +691,6 @@ describe("WorkbookCollaborationCoordinator", () => {
           },
         ],
         fieldKey: "timeline.activity_synopsis_text",
-        localValue: "Pending through revocation",
         recordId: "record-1",
         rowLabel: "Timeline row",
         surfaceLabel: "Timeline",
@@ -749,7 +747,6 @@ describe("WorkbookCollaborationCoordinator", () => {
           },
         ],
         fieldKey: "timeline.activity_synopsis_text",
-        localValue: "Retained private draft",
         recordId: "record-1",
         rowLabel: "Timeline row",
         surfaceLabel: "Timeline",

@@ -15,6 +15,7 @@ import {
   timelineCollectionBindings,
 } from "../models/timelineFieldRegistry";
 import {
+  type CommittedWorkbookRow,
   readTimelineCellValue,
   type WorkbookRow,
 } from "../models/timelineRowModel";
@@ -88,7 +89,7 @@ export function useTimelineWorkbookInspectorSections({
   );
 
   const renderRelationshipEditor = useCallback(
-    (row: WorkbookRow, fieldKey: CollectionFieldKey) => {
+    (row: CommittedWorkbookRow, fieldKey: CollectionFieldKey) => {
       const binding = timelineCollectionBindings.find(
         (candidate) => candidate.fieldKey === fieldKey,
       );
@@ -97,10 +98,8 @@ export function useTimelineWorkbookInspectorSections({
           `Missing Timeline collection contribution: ${fieldKey}`,
         );
       return renderTimelineCollectionInput(
-        row,
+        { surface: "inspector", row },
         binding,
-        undefined,
-        "inspector",
       );
     },
     [renderTimelineCollectionInput],

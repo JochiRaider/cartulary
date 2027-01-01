@@ -5,6 +5,7 @@ import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import { WorkbookLocalDraftStore } from "../../models/WorkbookLocalDraftStore";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import { createWorkbookMutationRuntime } from "../../runtime/createWorkbookMutationRuntime";
+import { pendingReplayCapacity } from "../../runtime/pending/workbookPendingQueue";
 import { useTimelineMutationCommands } from "../hooks/useTimelineMutationCommands";
 import { TimelineCaptureLifecycle } from "../models/TimelineCaptureLifecycle";
 import { timelinePendingSavesRefsFor } from "../models/timelinePendingSaves";
@@ -76,13 +77,14 @@ describe("Timeline editor draft registry", () => {
     const hook = renderHook(() =>
       useTimelineMutationCommands({
         captureActionBlocksRecord: () => false,
+        cellWrites: runtime.cellWrites,
         beginViewportContinuity: () => 1,
         clearViewportContinuity: vi.fn(),
         clientInstanceId: "test",
         conflictQueueRef: { current: {} },
         editorDraftRegistry: registry,
         enqueuePendingReplayUnit: enqueue,
-        withdrawRejectedCellWrite: () => false,
+        discardUnsavedCellWrite: () => false,
         incidentId: "incident",
         latestCommittedTimelineRow: (id) => (id === row.recordId ? row : null),
         nextClientTxnId: () => String(++txn),
@@ -109,11 +111,12 @@ describe("Timeline editor draft registry", () => {
     const inspector = { ...grid, surface: "inspector" as const };
     const save = (value: string, surface: "grid" | "inspector" = "grid") =>
       hook.result.current.commands.queueCollectionSave(
-        row.key,
+        surface === "grid"
+          ? { surface, rowKey: row.key }
+          : { surface, recordId },
         "timeline.host_refs",
         "hostRefs",
         value,
-        surface,
       );
     registry.setDraft(grid, "raw Ω");
     const captured = registry.captureRow(
@@ -167,7 +170,6 @@ describe("Timeline editor draft registry", () => {
         {
           surface: "grid",
           continueOnFreshDraft: false,
-          preserveInputFocus: false,
         },
         "Unknown retained work",
       ),
@@ -214,13 +216,14 @@ describe("Timeline editor draft registry", () => {
     const hook = renderHook(() =>
       useTimelineMutationCommands({
         captureActionBlocksRecord: () => false,
+        cellWrites: runtime.cellWrites,
         beginViewportContinuity: () => 1,
         clearViewportContinuity: vi.fn(),
         clientInstanceId: "test",
         conflictQueueRef: { current: {} },
         editorDraftRegistry: registry,
         enqueuePendingReplayUnit: enqueue,
-        withdrawRejectedCellWrite: withdraw,
+        discardUnsavedCellWrite: withdraw,
         incidentId: "incident",
         latestCommittedTimelineRow: (id) => (id === row.recordId ? row : null),
         nextClientTxnId: () => String(++txn),
@@ -254,7 +257,6 @@ describe("Timeline editor draft registry", () => {
         field,
         {
           continueOnFreshDraft: false,
-          preserveInputFocus: false,
           surface: "grid",
         },
         value,
@@ -308,6 +310,7 @@ describe("Timeline editor draft registry", () => {
     // A write to another field of the row leaves the refused value out, and
     // leaves it on its cell.
     registry.setDraft(synopsis, "too long");
+    registry.setDraft({ ...synopsis, field: "analystText" }, "Analyst");
     expect(save("Analyst", "analystText")).toEqual({ kind: "admitted" });
     expect(enqueue.mock.calls[0]?.[0].payloadIntent.changes).toEqual([
       { field_key: "timeline.analyst_text", value: "Analyst" },
@@ -364,25 +367,166 @@ describe("Timeline editor draft registry", () => {
       status: 422,
       error: { code: "terminal", message: "refused" },
     });
-    hook.result.current.commands.discardRejectedCollectionEdit(
+    hook.result.current.commands.discardUnsavedWrite(
       row.key,
-      "timeline.activity_tags" as never,
+      "timeline.activity_tags",
     );
     expect(withdraw).toHaveBeenCalledTimes(3);
     expect(
       hook.result.current.commands.queueCollectionSave(
-        row.key,
+        { surface: "grid", rowKey: row.key },
         "timeline.host_refs",
         "hostRefs",
         "host-b",
       ),
     ).toEqual({ kind: "admitted" });
     expect(withdraw).toHaveBeenLastCalledWith(recordId, "timeline.host_refs");
-    hook.result.current.commands.discardRejectedCollectionEdit(
+    hook.result.current.commands.discardUnsavedWrite(
       row.key,
       "timeline.host_refs",
     );
     expect(withdraw).toHaveBeenCalledTimes(5);
+
+    // The same gestures end a write that the full queue refused.
+    model.discardHaltedUnit("refused-hosts");
+    const wait = (rowKey: string, target: string, value: string) =>
+      model.admit({
+        id: `waiting-${rowKey}`,
+        kind: "patch",
+        source: "autosave",
+        incidentId: "incident",
+        clientInstanceId: "test",
+        viewSchemaId: timelineViewSchemaId,
+        rowKey,
+        recordId: target,
+        payloadIntent: {
+          base_row_version: 3,
+          changes: [{ field_key: synopsisField, value }],
+        },
+        clientTxnId: `waiting-${rowKey}`,
+        coalesceKey: `record:${target}`,
+        enqueueOrder: 3,
+      });
+    for (let index = 0; index < pendingReplayCapacity; index += 1)
+      expect(wait(`other-${index}`, `other-${index}`, "waiting").status).toBe(
+        "accepted",
+      );
+    expect(wait(row.key, recordId, "one too many").status).toBe("refused");
+    registry.setDraft(synopsis, "one too many");
+    hook.result.current.commands.discardScalarGridEdit(
+      row.key,
+      "activitySynopsisText",
+    );
+    expect(withdraw).toHaveBeenCalledTimes(6);
+    expect(save("authoritative value")).toEqual({ kind: "admitted" });
+    expect(withdraw).toHaveBeenCalledTimes(7);
+    expect(withdraw).toHaveBeenLastCalledWith(recordId, synopsisField);
+    hook.unmount();
+  });
+
+  it("writes nothing for an untouched editor and sends the saved text typed back over a write on its way", () => {
+    const row = committedRow();
+    const registry = createTimelineEditorDraftRegistry();
+    const runtime = createWorkbookMutationRuntime(
+      { incidentId: "incident", clientInstanceId: "test" },
+      { create: () => "id" },
+      { execute: vi.fn() },
+    );
+    const enqueue = vi
+      .fn<
+        Parameters<
+          typeof useTimelineMutationCommands
+        >[0]["enqueuePendingReplayUnit"]
+      >()
+      .mockReturnValue(true);
+    const synopsisField = "timeline.activity_synopsis_text";
+    // A write from outside the queue, such as an Inspector's, is on its way.
+    let submitted: string | null = "on its way";
+    const rowsRef = { current: [row] };
+    let txn = 0;
+    const hook = renderHook(() =>
+      useTimelineMutationCommands({
+        captureActionBlocksRecord: () => false,
+        cellWrites: {
+          surface: () => (_recordId, fieldKey) =>
+            submitted === null || fieldKey !== synopsisField
+              ? null
+              : { kind: "pending", submitted: { value: submitted } },
+        },
+        beginViewportContinuity: () => 1,
+        clearViewportContinuity: vi.fn(),
+        clientInstanceId: "test",
+        conflictQueueRef: { current: {} },
+        editorDraftRegistry: registry,
+        enqueuePendingReplayUnit: enqueue,
+        discardUnsavedCellWrite: () => true,
+        incidentId: "incident",
+        latestCommittedTimelineRow: (id) => (id === row.recordId ? row : null),
+        nextClientTxnId: () => String(++txn),
+        pendingSavesRefs: timelinePendingSavesRefsFor(
+          runtime,
+          runtime.pendingQueue(),
+        ),
+        rowsRef,
+        rowStoreCommands: { replaceRows: vi.fn(), updateRows: vi.fn() },
+      }),
+    );
+    const synopsis = {
+      rowKey: row.key,
+      field: "activitySynopsisText" as const,
+      surface: "grid" as const,
+    };
+    const leave = (value: string) =>
+      hook.result.current.commands.commitScalarGridEdit(
+        row.key,
+        "activitySynopsisText",
+        value,
+        registry.draftValue(synopsis) === undefined,
+      );
+    const sent = () =>
+      enqueue.mock.calls.map((call) => call[0].payloadIntent.changes);
+
+    // Nothing typed: nothing to write, whatever the cell showed when the
+    // editor opened and whatever became of it since.
+    expect(leave("on its way")).toEqual({ kind: "admitted" });
+    submitted = null;
+    expect(leave("on its way")).toEqual({ kind: "admitted" });
+    submitted = "on its way";
+    expect(sent()).toEqual([]);
+    expect(registry.draftValue(synopsis)).toBeUndefined();
+
+    // The saved text typed back is an edit: the write on its way would
+    // otherwise replace it.
+    registry.setDraft(synopsis, "authoritative value");
+    expect(leave("authoritative value")).toEqual({ kind: "admitted" });
+    const typedBack = [
+      { field_key: synopsisField, value: "authoritative value" },
+    ];
+    expect(sent()).toEqual([typedBack]);
+
+    // The same text typed again is authoring of its own, and the open editor
+    // keeps it (Core 03 REQ-03-111).
+    registry.setDraft(synopsis, "on its way");
+    expect(leave("on its way")).toEqual({ kind: "admitted" });
+    expect(sent()).toEqual([
+      typedBack,
+      [{ field_key: synopsisField, value: "on its way" }],
+    ]);
+    expect(registry.draftValue(synopsis)).toBe("on its way");
+
+    // A value from elsewhere, as a paste over the selected cell, needs no
+    // draft to be an edit.
+    registry.deleteDraft(synopsis);
+    expect(
+      hook.result.current.commands.commitScalarGridEdit(
+        row.key,
+        "activitySynopsisText",
+        "pasted",
+      ),
+    ).toEqual({ kind: "admitted" });
+    expect(sent().at(-1)).toEqual([
+      { field_key: synopsisField, value: "pasted" },
+    ]);
     hook.unmount();
   });
 
@@ -406,13 +550,14 @@ describe("Timeline editor draft registry", () => {
     const hook = renderHook(() =>
       useTimelineMutationCommands({
         captureActionBlocksRecord: () => false,
+        cellWrites: runtime.cellWrites,
         beginViewportContinuity: () => 1,
         clearViewportContinuity: vi.fn(),
         clientInstanceId: "test",
         conflictQueueRef: { current: {} },
         editorDraftRegistry: registry,
         enqueuePendingReplayUnit: enqueue,
-        withdrawRejectedCellWrite: () => false,
+        discardUnsavedCellWrite: () => false,
         incidentId: "incident",
         latestCommittedTimelineRow: (id) => (id === row.recordId ? row : null),
         nextClientTxnId: () => String(++txn),
@@ -441,7 +586,7 @@ describe("Timeline editor draft registry", () => {
       hook.result.current.commands.queueScalarSave(
         row.key,
         "activitySynopsisText",
-        { continueOnFreshDraft: false, preserveInputFocus: false, surface },
+        { continueOnFreshDraft: false, surface },
         value,
       );
     registry.setDraft(grid, "raw Ω");

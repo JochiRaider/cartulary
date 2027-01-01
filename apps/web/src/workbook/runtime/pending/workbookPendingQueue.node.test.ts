@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { classifyWorkbookOperationFailure } from "../../adapters/workbookOperationErrorPolicy";
 import { workbookPendingMutationFailureResult } from "../workbookPendingMutationSettlement";
 import {
+  cellWriteAwaitsAnalyst,
   createWorkbookPendingQueueModel,
   deriveWorkbookSaveState,
   type PendingQueueAdmissionResult,
@@ -10,7 +11,6 @@ import {
   type PendingReplaySource,
   type PendingReplayUnitInput,
   type PendingReplayUnitState,
-  type PendingReplayVisibleEdit,
   pendingCellWriteKey,
   pendingReplayCapacity,
   rejectedCellWrite,
@@ -172,7 +172,6 @@ function createUnit(options: {
   readonly payloadIntent?: Record<string, unknown>;
   readonly operationClass?: PendingReplayOperationClass;
   readonly presentationHint?: PendingReplayPresentationHint;
-  readonly visibleEdit?: PendingReplayVisibleEdit;
 }): PendingReplayUnitInput {
   const payloadIntent = options.payloadIntent ?? {
     client_txn_id: options.clientTxnId,
@@ -198,9 +197,6 @@ function createUnit(options: {
   if (options.presentationHint !== undefined) {
     unit.presentationHint = options.presentationHint;
   }
-  if (options.visibleEdit !== undefined) {
-    unit.visibleEdit = options.visibleEdit;
-  }
   return unit;
 }
 
@@ -216,7 +212,6 @@ function patchUnit(options: {
   readonly actionPayload?: unknown;
   readonly operationClass?: PendingReplayOperationClass;
   readonly presentationHint?: PendingReplayPresentationHint;
-  readonly visibleEdit?: PendingReplayVisibleEdit;
 }): PendingReplayUnitInput {
   const fieldKey = options.fieldKey ?? "timeline.activity_synopsis_text";
   const change =
@@ -247,9 +242,6 @@ function patchUnit(options: {
   }
   if (options.presentationHint !== undefined) {
     unit.presentationHint = options.presentationHint;
-  }
-  if (options.visibleEdit !== undefined) {
-    unit.visibleEdit = options.visibleEdit;
   }
   return unit;
 }
@@ -566,7 +558,12 @@ describe("pending queue unit model", () => {
       throw new Error("expected scope mismatch refusal");
     }
     expect(foreignIncidentAdmission.refusedReason).toBe("scope_mismatch");
-    expect(foreignIncidentAdmission.preserveVisibleEditAsUnsaved).toBe(false);
+    // Only the full queue keeps a refused value for its cell.
+    expect(
+      [...queue.cellWriteFacts().values()].filter(
+        (fact) => fact.state === "refused",
+      ),
+    ).toEqual([]);
   });
 
   it("admits row-create, row-patch, and paste-derived replay units with semantic mutation identity", () => {
@@ -734,11 +731,6 @@ describe("pending queue unit model", () => {
           clientTxnId: txnId,
           recordId: `record-${index}`,
           order: index,
-          visibleEdit: {
-            rowKey: `row-record-${index}`,
-            fieldKey: "timeline.activity_synopsis_text",
-            value: `visible ${index}`,
-          },
         }),
       );
       expectAccepted(admission);
@@ -750,11 +742,7 @@ describe("pending queue unit model", () => {
         clientTxnId: "txn-65",
         recordId: "record-65",
         order: 65,
-        visibleEdit: {
-          rowKey: "row-record-65",
-          fieldKey: "timeline.activity_synopsis_text",
-          value: "visible overflow value",
-        },
+        value: "visible overflow value",
       }),
     );
     expect(overflow.accepted).toBe(false);
@@ -763,19 +751,63 @@ describe("pending queue unit model", () => {
       throw new Error("expected overflow refusal");
     }
     expect(overflow.refusedReason).toBe("capacity");
-    expect(overflow.preserveVisibleEditAsUnsaved).toBe(true);
     expect(overflow.primarySaveStateInput).toBe("Conflict");
     expect(overflow.snapshot.overflow).toEqual({
       message: "Too many edits are waiting. This edit is not saved yet.",
       refused_unit_id: "unit-txn-65",
-      preserve_visible_edit_as_unsaved: true,
       view_schema_id: viewSchemaId,
-      visible_edit: {
-        rowKey: "row-record-65",
-        fieldKey: "timeline.activity_synopsis_text",
-        value: "visible overflow value",
-      },
     });
+    const refusedCell = {
+      viewSchemaId,
+      recordId: "record-65",
+      fieldKey: "timeline.activity_synopsis_text",
+    };
+    const fact = (cell = refusedCell) =>
+      queue
+        .cellWriteFacts()
+        .get(
+          pendingCellWriteKey(cell.viewSchemaId, cell.recordId, cell.fieldKey),
+        );
+    // The cell keeps the value nothing will send, and says why.
+    const refusedFact = {
+      ...refusedCell,
+      unitId: "unit-txn-65",
+      state: "refused",
+      message: "Too many edits are waiting. This edit is not saved yet.",
+      submitted: { value: "visible overflow value" },
+    };
+    expect(fact()).toEqual(refusedFact);
+    expect(cellWriteAwaitsAnalyst(queue.cellWriteFacts(), refusedCell)).toBe(
+      true,
+    );
+    // A write may carry a value the queue already holds for another cell of
+    // its row. That one is waiting; only the new value was refused.
+    const heldCell = { ...refusedCell, recordId: "record-1" };
+    const newCell = { ...heldCell, fieldKey: "timeline.source_text" };
+    const wider = patchUnit({
+      clientTxnId: "txn-wider",
+      recordId: "record-1",
+      order: 66,
+    });
+    expect(
+      queue.admit({
+        ...wider,
+        payloadIntent: {
+          ...wider.payloadIntent,
+          changes: [
+            { field_key: heldCell.fieldKey, value: "txn-01" },
+            { field_key: newCell.fieldKey, value: "new" },
+          ],
+        },
+      }).status,
+    ).toBe("refused");
+    expect(fact(heldCell)?.state).toBe("pending");
+    expect(cellWriteAwaitsAnalyst(queue.cellWriteFacts(), heldCell)).toBe(
+      false,
+    );
+    expect(fact(newCell)?.state).toBe("refused");
+    expect(queue.discardRefusedWrite(newCell)).toBe(true);
+    expect(fact(newCell)).toBeUndefined();
     expect(queue.snapshot().units.map((unit) => unit.clientTxnId)).toEqual(
       admittedTxnIds,
     );
@@ -798,6 +830,25 @@ describe("pending queue unit model", () => {
     }
     expect(replayedTxnIds).toEqual(admittedTxnIds);
     expect(queue.snapshot().units).toHaveLength(0);
+
+    // Room in the queue sends nothing by itself: the refused value stays on
+    // its cell until the cell's next edit is taken, or until its discard.
+    expect(fact()).toEqual(refusedFact);
+    expectAccepted(
+      queue.admit(
+        patchUnit({
+          clientTxnId: "txn-66",
+          recordId: "record-65",
+          order: 67,
+          value: "second try",
+        }),
+      ),
+    );
+    expect(fact()).toMatchObject({
+      state: "pending",
+      submitted: { value: "second try" },
+    });
+    expect(queue.discardRefusedWrite(refusedCell)).toBe(false);
   });
 
   it("coalesces only same-draft creates and contiguous same-record patches", () => {
@@ -2171,12 +2222,6 @@ describe("save-state unit model", () => {
     const overflow = {
       message: "Too many edits are waiting. This edit is not saved yet.",
       refused_unit_id: "unit-overflow",
-      preserve_visible_edit_as_unsaved: true,
-      visible_edit: {
-        rowKey: "row-overflow",
-        fieldKey: "timeline.activity_synopsis_text",
-        value: "overflow draft",
-      },
     } as const;
     const halted = {
       unit_id: "unit-halted",
@@ -2288,8 +2333,6 @@ describe("save-state unit model", () => {
       overflow: {
         message: "Too many edits are waiting. This edit is not saved yet.",
         refused_unit_id: "unit-overflow",
-        preserve_visible_edit_as_unsaved: true,
-        visible_edit: null,
       },
     });
     expect(overflowPresentation.primaryLabel).toBe("Conflict");
@@ -2551,11 +2594,6 @@ describe("conflict anchoring and resolver state unit model", () => {
             recordType: "timeline-visible-label",
             sortRank: 99,
             visibleRowIndex: 99,
-          },
-          visibleEdit: {
-            rowKey: "visible-row-99",
-            fieldKey: "timeline.activity_synopsis_text",
-            value: "Local anchored draft",
           },
         }),
       ),

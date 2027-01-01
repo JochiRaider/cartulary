@@ -43,7 +43,6 @@ import type { WorkbookClockPort } from "./workbookRuntimePorts";
 type WorkbookManagedPatchRequestContext = {
   readonly fieldKey: string;
   readonly focusKey: string | null;
-  readonly localValue: unknown;
   readonly rowLabel: string;
   readonly surfaceLabel: string;
   readonly viewSchemaId: string;
@@ -63,7 +62,6 @@ export type WorkbookPatchAdmission =
 
 type PatchContributor = {
   readonly fieldKey: string;
-  readonly overlayRevision: number;
   readonly draft: WorkbookGridDraftCapture | null;
   baseline: WorkbookQueryRow | null;
   readonly dependencies: readonly string[];
@@ -77,7 +75,6 @@ export type WorkbookQueuedPatchRequest = {
   readonly changes: readonly RecordPatchChange[];
   readonly fieldKey: string;
   readonly focusKey?: string | null | undefined;
-  readonly localValue: unknown;
   readonly recordId: string;
   readonly rowLabel: string;
   readonly surfaceLabel: string;
@@ -107,7 +104,7 @@ type WorkbookManagedPatchDriverOptions = {
   readonly transactionIds: SecureTransactionIdPort;
 };
 
-/** Owns managed-patch admission, dispatch, settlement, and local projection. */
+/** Owns managed-patch admission, dispatch and settlement. */
 class WorkbookManagedPatchDriverState
   implements WorkbookManagedPatchMutationDriver
 {
@@ -116,32 +113,17 @@ class WorkbookManagedPatchDriverState
     string,
     WorkbookManagedPatchRequestContext
   >();
-  readonly #visibleEdits = new Map<
-    string,
-    { value: unknown; revision: number }
-  >();
   readonly #contributors = new Map<string, PatchContributor[]>();
   readonly #predecessorVersions = new Map<string, number>();
   readonly #conflictContributors = new Map<
     string,
-    { unit: PendingReplayUnitState; contributors: PatchContributor[] }
+    readonly PatchContributor[]
   >();
-  #revision = 0;
   #disposed = false;
   readonly #options: WorkbookManagedPatchDriverOptions;
 
   constructor(options: WorkbookManagedPatchDriverOptions) {
     this.#options = options;
-  }
-
-  visibleEdit(
-    viewSchemaId: string,
-    recordId: string,
-    fieldKey: string,
-  ): unknown | undefined {
-    return this.#visibleEdits.get(
-      this.#visibleEditKey(viewSchemaId, recordId, fieldKey),
-    )?.value;
   }
 
   dispose(): void {
@@ -156,7 +138,6 @@ class WorkbookManagedPatchDriverState
     this.#conflictContributors.clear();
     this.#predecessorVersions.clear();
     this.#requestContextByUnitId.clear();
-    this.#visibleEdits.clear();
   }
 
   enqueue(request: WorkbookQueuedPatchRequest): WorkbookPatchAdmission {
@@ -217,19 +198,8 @@ class WorkbookManagedPatchDriverState
           ? {}
           : { sheetRef: request.sheetRef }),
       },
-      visibleEdit: {
-        rowKey: request.recordId,
-        fieldKey: request.fieldKey,
-        value: request.localValue,
-      },
     });
     if (!admission.accepted && admission.status !== "duplicate") {
-      if (
-        admission.status === "refused" &&
-        admission.preserveVisibleEditAsUnsaved
-      ) {
-        this.#setVisibleEdit(request);
-      }
       this.#options.emit();
       return {
         kind: "rejected_mutation",
@@ -238,7 +208,6 @@ class WorkbookManagedPatchDriverState
           "This edit could not be queued. It is not saved yet.",
       };
     }
-    const overlayRevision = this.#setVisibleEdit(request);
     const identity = {
       viewSchemaId: request.viewSchemaId,
       recordId: request.recordId,
@@ -249,7 +218,6 @@ class WorkbookManagedPatchDriverState
       const contributors = this.#contributors.get(admission.unit.id) ?? [];
       contributors.push({
         fieldKey: request.fieldKey,
-        overlayRevision,
         draft: this.#options.drafts.capture(identity),
         baseline: structuredClone(
           retained?.baseline ?? request.baseline ?? null,
@@ -266,7 +234,6 @@ class WorkbookManagedPatchDriverState
     this.#requestContextByUnitId.set(admission.unit.id, {
       fieldKey: request.fieldKey,
       focusKey: request.focusKey ?? null,
-      localValue: request.localValue,
       rowLabel: request.rowLabel,
       surfaceLabel: request.surfaceLabel,
       sheetRef: request.sheetRef,
@@ -281,12 +248,15 @@ class WorkbookManagedPatchDriverState
     return { kind: "admitted", unitId: admission.unit.id, completion };
   }
 
-  /** The analyst discarded a rejected value at its cell. */
-  discardRejected(cell: WorkbookGridDraftIdentity): boolean {
+  /** The analyst discarded a rejected or refused value at its cell. */
+  discardUnsaved(cell: WorkbookGridDraftIdentity): boolean {
     if (this.#disposed) return false;
+    const refused =
+      this.#options.pendingRuntime.model.discardRefusedWrite(cell);
     const withdrawalId = this.#createTransactionId(cell.viewSchemaId);
-    if (withdrawalId === null || !this.#withdrawRejected(cell, withdrawalId))
-      return false;
+    const withdrawn =
+      withdrawalId !== null && this.#withdrawRejected(cell, withdrawalId);
+    if (!refused && !withdrawn) return false;
     this.#options.emit();
     this.#options.requestDrain();
     return true;
@@ -302,12 +272,6 @@ class WorkbookManagedPatchDriverState
     );
     if (!result.withdrawn) return false;
     const contributors = this.#contributors.get(result.unit.id) ?? [];
-    // The rejected value leaves the cell unless a newer value replaced it.
-    this.#clearContributorEdits(
-      result.unit,
-      contributors.filter((item) => item.fieldKey === cell.fieldKey),
-      cell.viewSchemaId,
-    );
     if (result.remaining === null) {
       this.#requestContextByUnitId.delete(result.unit.id);
       this.#options.drivers.release(result.unit.id);
@@ -326,7 +290,6 @@ class WorkbookManagedPatchDriverState
     const meta = this.#requestContextByUnitId.get(unit.id);
     this.#requestContextByUnitId.delete(unit.id);
     this.#options.drivers.release(unit.id);
-    this.#clearVisibleEditsForUnit(unit, meta?.viewSchemaId);
     this.#settleContributors(unit.id, {
       kind: "rejected_mutation",
       message:
@@ -336,11 +299,10 @@ class WorkbookManagedPatchDriverState
     return meta;
   }
 
-  clearVisibleConflict(conflict: WorkbookConflictEntry): void {
-    const captured = this.#conflictContributors.get(conflict.key);
-    if (!captured) return;
-    this.#clearContributorEdits(captured.unit, captured.contributors);
-    for (const contributor of captured.contributors)
+  /** The conflict was resolved, so the drafts behind it are answered. */
+  acknowledgeConflict(conflict: WorkbookConflictEntry): void {
+    const contributors = this.#conflictContributors.get(conflict.key) ?? [];
+    for (const contributor of contributors)
       this.#options.drafts.acknowledge(contributor.draft);
     this.#conflictContributors.delete(conflict.key);
   }
@@ -383,7 +345,6 @@ class WorkbookManagedPatchDriverState
     if (settlement.outcome === "success") {
       this.#requestContextByUnitId.delete(settlement.unit.id);
       this.#options.drivers.release(settlement.unit.id);
-      this.#clearVisibleEditsForUnit(settlement.unit, meta.viewSchemaId);
       const fields =
         result.value.row.record_id === settlement.unit.recordId &&
         settlement.unit.identity.kind === "patch"
@@ -434,19 +395,6 @@ class WorkbookManagedPatchDriverState
     } catch {
       return null;
     }
-  }
-
-  #setVisibleEdit(request: WorkbookQueuedPatchRequest): number {
-    const revision = ++this.#revision;
-    this.#visibleEdits.set(
-      this.#visibleEditKey(
-        request.viewSchemaId,
-        request.recordId,
-        request.fieldKey,
-      ),
-      { value: request.localValue, revision },
-    );
-    return revision;
   }
 
   #prepareBase(unit: PendingReplayUnitState): number | null {
@@ -602,10 +550,10 @@ class WorkbookManagedPatchDriverState
       sheetRef: meta.sheetRef,
       viewSchemaId: meta.viewSchemaId,
     });
-    this.#conflictContributors.set(entry.key, {
-      unit: conflictUnit,
-      contributors: this.#contributors.get(conflictUnit.id) ?? [],
-    });
+    this.#conflictContributors.set(
+      entry.key,
+      this.#contributors.get(conflictUnit.id) ?? [],
+    );
     this.#options.conflicts.setRefresh(entry.key, async () => {
       let clientTxnId: string;
       try {
@@ -646,41 +594,6 @@ class WorkbookManagedPatchDriverState
       });
     });
   }
-
-  #visibleEditKey(
-    viewSchemaId: string,
-    recordId: string,
-    fieldKey: string,
-  ): string {
-    return `${viewSchemaId}\u0000${recordId}\u0000${fieldKey}`;
-  }
-
-  #clearVisibleEditsForUnit(
-    unit: PendingReplayUnitState,
-    viewSchemaId = unit.viewSchemaId,
-  ): void {
-    this.#clearContributorEdits(
-      unit,
-      this.#contributors.get(unit.id) ?? [],
-      viewSchemaId,
-    );
-  }
-
-  #clearContributorEdits(
-    unit: PendingReplayUnitState,
-    contributors: readonly PatchContributor[],
-    viewSchemaId = unit.viewSchemaId,
-  ) {
-    for (const contributor of contributors) {
-      const key = this.#visibleEditKey(
-        viewSchemaId,
-        unit.recordId ?? unit.rowKey,
-        contributor.fieldKey,
-      );
-      if (this.#visibleEdits.get(key)?.revision === contributor.overlayRevision)
-        this.#visibleEdits.delete(key);
-    }
-  }
 }
 
 export function createWorkbookManagedPatchDriver(
@@ -690,14 +603,12 @@ export function createWorkbookManagedPatchDriver(
   return {
     kind: state.kind,
     dispose: () => state.dispose(),
-    visibleEdit: (viewSchemaId: string, recordId: string, fieldKey: string) =>
-      state.visibleEdit(viewSchemaId, recordId, fieldKey),
     enqueue: (request: WorkbookQueuedPatchRequest) => state.enqueue(request),
     discard: (unit: PendingReplayUnitState) => state.discard(unit),
-    discardRejected: (cell: WorkbookGridDraftIdentity) =>
-      state.discardRejected(cell),
-    clearVisibleConflict: (conflict: WorkbookConflictEntry) =>
-      state.clearVisibleConflict(conflict),
+    discardUnsaved: (cell: WorkbookGridDraftIdentity) =>
+      state.discardUnsaved(cell),
+    acknowledgeConflict: (conflict: WorkbookConflictEntry) =>
+      state.acknowledgeConflict(conflict),
     drain: (
       unit: PendingReplayUnitState,
       envelope: Extract<
@@ -707,11 +618,10 @@ export function createWorkbookManagedPatchDriver(
     ) => state.drain(unit, envelope),
   } satisfies WorkbookManagedPatchMutationDriver & {
     readonly dispose: typeof state.dispose;
-    readonly visibleEdit: typeof state.visibleEdit;
     readonly enqueue: typeof state.enqueue;
     readonly discard: typeof state.discard;
-    readonly discardRejected: typeof state.discardRejected;
-    readonly clearVisibleConflict: typeof state.clearVisibleConflict;
+    readonly discardUnsaved: typeof state.discardUnsaved;
+    readonly acknowledgeConflict: typeof state.acknowledgeConflict;
   };
 }
 

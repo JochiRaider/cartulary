@@ -45,7 +45,6 @@ type TimelineMutationApplyOptions = {
   readonly continueOnFreshDraft?: boolean;
   /** The creation row's departure to the next one, if its row recorded one. */
   readonly freshDraftDeparture?: TimelineFreshDraftDeparture;
-  readonly promoteToCommittedRowInspect?: boolean;
   readonly viewportContinuityToken?: number;
 };
 
@@ -233,8 +232,6 @@ export function useTimelineRowMutationCoordinator({
         continueOnFreshDraft,
         freshDraftFocusField: departure?.field,
         projection,
-        promoteToCommittedRowInspect:
-          options.promoteToCommittedRowInspect === true,
         selectedRowId: selectedRowIdRef.current,
       });
       if (effects.selectionUpdate !== null) {

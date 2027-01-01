@@ -105,11 +105,12 @@ export function useTimelineFindSource(input: {
               if (
                 value !== "" &&
                 current.queueCollectionSave(
-                  editor.rowKey,
+                  editor.surface === "grid"
+                    ? { surface: "grid", rowKey: editor.rowKey }
+                    : { surface: "inspector", recordId: row.recordId },
                   collection.fieldKey,
                   collection.draftKey,
                   value,
-                  editor.surface,
                   { callerDeparts: true },
                 ).kind !== "admitted"
               ) {

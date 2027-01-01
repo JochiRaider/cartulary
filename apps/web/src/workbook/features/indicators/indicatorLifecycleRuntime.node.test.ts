@@ -43,7 +43,6 @@ it("Lifecycle runtime waits for same-record edits and requires review of their a
     baseRowVersion: 1,
     changes: [{ field_key: "indicator.notes", value: "Earlier" }],
     fieldKey: "indicator.notes",
-    localValue: "Earlier",
     recordId: lifecycleIndicator,
     rowLabel: "Indicator",
     surfaceLabel: "Indicators",

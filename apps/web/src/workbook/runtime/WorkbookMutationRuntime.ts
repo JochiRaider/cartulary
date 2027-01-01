@@ -1067,14 +1067,6 @@ export class WorkbookMutationRuntime {
     return this.pendingRuntime;
   }
 
-  visibleEdit(
-    viewSchemaId: string,
-    recordId: string,
-    fieldKey: string,
-  ): unknown | undefined {
-    return this.managedPatches.visibleEdit(viewSchemaId, recordId, fieldKey);
-  }
-
   getSnapshot = (): WorkbookMutationSnapshot => this.snapshot;
   getPendingRecoverySnapshot = () =>
     this.pendingRuntime.model.pendingUnitFacts();
@@ -1253,11 +1245,13 @@ export class WorkbookMutationRuntime {
   }
 
   /**
-   * The analyst discarded a rejected value at its cell: it leaves the halted
-   * write, and replay resumes once that write holds no rejected value.
+   * The analyst discarded a cell's edit: its draft goes, and with it a value
+   * the full queue refused or the server rejected. A rejected value leaves the
+   * halted write, and replay resumes once that write holds no other.
    */
-  discardRejectedCellWrite(cell: WorkbookGridDraftIdentity): void {
-    this.managedPatches.discardRejected(cell);
+  discardGridEdit(cell: WorkbookGridDraftIdentity): void {
+    this.gridDrafts.discard(cell);
+    this.managedPatches.discardUnsaved(cell);
   }
 
   updateConflictDraft(key: string, mergedDraft: string): void {
@@ -1297,7 +1291,7 @@ export class WorkbookMutationRuntime {
   clearConflict(key: string): void {
     const conflict = this.conflicts.clear(key);
     if (conflict !== undefined) {
-      this.managedPatches.clearVisibleConflict(conflict);
+      this.managedPatches.acknowledgeConflict(conflict);
       const drafts = this.localEditorDrafts.get(conflict.origin.viewSchemaId);
       if (drafts)
         for (const [key, revision] of conflict.draftRevisions ?? []) {

@@ -14,10 +14,18 @@ import { timelineViewSchemaId } from "../models/workbookSurfaceRegistry";
 import { createWorkbookMutationRuntime } from "./createWorkbookMutationRuntime";
 import type { WorkbookMutationRuntime } from "./WorkbookMutationRuntime";
 import { WorkbookMutationRuntimeRegistry } from "./WorkbookMutationRuntimeRegistry";
+import { workbookCellWriteShown } from "./workbookCellWriteProjection";
 import { browserWorkbookRuntimeDependencies } from "./workbookRuntimePorts";
 
 const incidentId = "10000000-0000-4000-8000-000000000001";
 const recordId = "20000000-0000-4000-8000-000000000001";
+
+/** What a cell shows in place of its saved value. */
+function shownEdit(runtime: WorkbookMutationRuntime, fieldKey: string) {
+  return workbookCellWriteShown(
+    runtime.cellWrites.surface(timelineViewSchemaId)(recordId, fieldKey),
+  )?.value;
+}
 
 const transactionIds = {
   create: (prefix: string) => `${prefix}-txn`,
@@ -76,7 +84,6 @@ describe("WorkbookMutationRuntime", () => {
         },
       ],
       fieldKey: "timeline.activity_synopsis_text",
-      localValue: "Previous account",
       recordId,
       rowLabel: "Task",
       surfaceLabel: "Timeline",
@@ -89,11 +96,7 @@ describe("WorkbookMutationRuntime", () => {
     for (let i = 0; i < 12; ++i) await Promise.resolve();
     expect(runtime.pendingQueue().model.snapshot().units).toEqual([]);
     expect(
-      runtime.visibleEdit(
-        timelineViewSchemaId,
-        recordId,
-        "timeline.activity_synopsis_text",
-      ),
+      shownEdit(runtime, "timeline.activity_synopsis_text"),
     ).toBeUndefined();
     expect(refresh).not.toHaveBeenCalled();
     registry.dispose();
@@ -123,7 +126,6 @@ describe("WorkbookMutationRuntime", () => {
         },
       ],
       fieldKey: "timeline.activity_synopsis_text",
-      localValue: "Private draft",
       recordId,
       rowLabel: "Task 1",
       surfaceLabel: "Tasks",
@@ -133,15 +135,11 @@ describe("WorkbookMutationRuntime", () => {
     expect(runtime.pendingQueue().model.snapshot().units).toHaveLength(1);
     expect(runtime.getSnapshot().authPaused).toBe(true);
     expect(registry.acquire(scope, create)).toBe(runtime);
-    expect(
-      runtime.visibleEdit(timelineViewSchemaId, recordId, edit.fieldKey),
-    ).toBe("Private draft");
+    expect(shownEdit(runtime, edit.fieldKey)).toBe("Private draft");
     expect(fetchMock).not.toHaveBeenCalled();
     registry.replaceAccount();
     expect(runtime.pendingQueue().model.snapshot().units).toEqual([]);
-    expect(
-      runtime.visibleEdit(timelineViewSchemaId, recordId, edit.fieldKey),
-    ).toBeUndefined();
+    expect(shownEdit(runtime, edit.fieldKey)).toBeUndefined();
     expect(runtime.enqueuePatch(edit).kind).toBe("rejected_mutation");
     const replacement = registry.acquire(scope, create);
     expect(replacement).not.toBe(runtime);
@@ -178,7 +176,6 @@ describe("WorkbookMutationRuntime", () => {
           },
         ],
         fieldKey: "timeline.activity_synopsis_text",
-        localValue: "Local title",
         recordId,
         rowLabel: "Task 1",
         surfaceLabel: "Tasks",
@@ -233,7 +230,6 @@ describe("WorkbookMutationRuntime", () => {
           },
         ],
         fieldKey: "timeline.activity_synopsis_text",
-        localValue: "Local title",
         recordId,
         rowLabel: "Task 1",
         surfaceLabel: "Tasks",
@@ -241,13 +237,9 @@ describe("WorkbookMutationRuntime", () => {
       }),
     ).toMatchObject({ kind: "admitted" });
     expect(runtime.getSnapshot().primaryLabel).toBe("Syncing");
-    expect(
-      runtime.visibleEdit(
-        timelineViewSchemaId,
-        recordId,
-        "timeline.activity_synopsis_text",
-      ),
-    ).toBe("Local title");
+    expect(shownEdit(runtime, "timeline.activity_synopsis_text")).toBe(
+      "Local title",
+    );
 
     unregister();
     await vi.waitFor(() => expect(releaseRequest.current).not.toBeNull());
@@ -261,11 +253,7 @@ describe("WorkbookMutationRuntime", () => {
     runtime.registerSurface(timelineViewSchemaId, returnRefresh);
     await vi.waitFor(() => expect(returnRefresh).toHaveBeenCalledOnce());
     expect(
-      runtime.visibleEdit(
-        timelineViewSchemaId,
-        recordId,
-        "timeline.activity_synopsis_text",
-      ),
+      shownEdit(runtime, "timeline.activity_synopsis_text"),
     ).toBeUndefined();
   });
 
@@ -300,7 +288,6 @@ describe("WorkbookMutationRuntime", () => {
         },
       ],
       fieldKey: "timeline.activity_synopsis_text",
-      localValue: "First",
       recordId,
       rowLabel: "Task 1",
       surfaceLabel: "Tasks",
@@ -315,7 +302,6 @@ describe("WorkbookMutationRuntime", () => {
         },
       ],
       fieldKey: "timeline.activity_synopsis_text",
-      localValue: "Second",
       recordId,
       rowLabel: "Task 1",
       surfaceLabel: "Tasks",
@@ -323,13 +309,9 @@ describe("WorkbookMutationRuntime", () => {
     });
 
     expect(runtime.pendingQueue().model.snapshot().units).toHaveLength(1);
-    expect(
-      runtime.visibleEdit(
-        timelineViewSchemaId,
-        recordId,
-        "timeline.activity_synopsis_text",
-      ),
-    ).toBe("Second");
+    expect(shownEdit(runtime, "timeline.activity_synopsis_text")).toBe(
+      "Second",
+    );
     await vi.waitFor(() => expect(releaseRequest.current).not.toBeNull());
     releaseRequest.current?.();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
@@ -393,7 +375,6 @@ describe("WorkbookMutationRuntime", () => {
         },
       ],
       fieldKey: "timeline.activity_synopsis_text",
-      localValue: "Local draft",
       recordId,
       rowLabel: "Timeline row",
       surfaceLabel: "Timeline",
@@ -599,7 +580,6 @@ describe("WorkbookMutationRuntime", () => {
           },
         ],
         fieldKey: "timeline.activity_synopsis_text",
-        localValue: "Queued while uncertain",
         recordId,
         rowLabel: "Task",
         surfaceLabel: "Timeline",

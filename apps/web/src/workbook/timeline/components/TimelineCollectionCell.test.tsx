@@ -35,7 +35,12 @@ import { createTimelineEditorDraftRegistry } from "../editing/useTimelineEditorD
 import { createTimelineInspectorElementRegistry } from "../focus/timelineInspectorElementRegistry";
 import { useTimelineMentionActions } from "../hooks/useTimelineMentionActions";
 import { timelineCollectionBindings } from "../models/timelineFieldRegistry";
-import { createDraftRow, rowFromApi } from "../models/timelineRowModel";
+import {
+  type CommittedWorkbookRow,
+  createDraftRow,
+  isCommittedWorkbookRow,
+  rowFromApi,
+} from "../models/timelineRowModel";
 import {
   buildInspectorMentions,
   type CollectionItem,
@@ -54,9 +59,19 @@ function inspectionRegistry() {
   });
 }
 
-function fixture(
-  registry = inspectionRegistry(),
-): ComponentProps<typeof TimelineCollectionCell> {
+/** The Inspector's row, which the server has answered with. */
+function savedRow(row: Parameters<typeof rowFromApi>[0]): CommittedWorkbookRow {
+  const saved = rowFromApi(row);
+  if (!isCommittedWorkbookRow(saved)) throw new Error("Expected a saved row");
+  return saved;
+}
+
+function fixture(registry = inspectionRegistry()): ComponentProps<
+  typeof TimelineCollectionCell
+> & {
+  readonly surface: "grid";
+  readonly row: CommittedWorkbookRow;
+} {
   const draft = createDraftRow(1);
   return {
     editorDraftRegistry: createTimelineEditorDraftRegistry(),
@@ -178,14 +193,14 @@ function tagRemovalFixture(
     readOnly?: boolean;
     visibleRecordId?: string;
   }) {
-    const [row, setRow] = useState(rowFromApi(initial));
+    const [row, setRow] = useState(savedRow(initial));
     return (
       <TimelineCollectionCell
         {...base}
         row={
           visibleRecordId === tagRecordId
             ? row
-            : rowFromApi(savedTagRow(1, ["beta"], visibleRecordId))
+            : savedRow(savedTagRow(1, ["beta"], visibleRecordId))
         }
         surface="inspector"
         readOnly={readOnly}
@@ -194,7 +209,7 @@ function tagRemovalFixture(
           drafts,
           sheetRef: { kind: "view_schema", id: timelineViewSchemaId },
           presentation: "timeline",
-          accepted: (_key, mutation) => setRow(rowFromApi(mutation.row)),
+          accepted: (_key, mutation) => setRow(savedRow(mutation.row)),
         }}
       />
     );
@@ -215,6 +230,7 @@ describe("Timeline collection inspection", () => {
   it("declares explicit collection authoring without scalar editors for all Timeline action fields", () => {
     const { result } = renderHook(() =>
       useTimelineColumnAssembly({
+        cellWriteState: () => null,
         commitScalarGridEdit: () => ({ kind: "admitted" }),
         discardScalarGridEdit: () => undefined,
         editorDraftRegistry: createTimelineEditorDraftRegistry(),

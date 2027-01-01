@@ -17,10 +17,14 @@ reopening cannot replay them. Settlement or explicit discard removes those units
 and only an empty reopened queue permits fresh work through ordinary authority
 checks. Retirement is permanent and cannot be reversed by late callbacks.
 
-The model also projects unsaved work by cell (`cellWrites`): each queued or
+The model also projects unsaved work by cell (`cellWriteFacts`): each queued or
 dispatched change of a committed record is `pending`, and each change a
 terminal failure rejected is `rejected` with the failure's validation message
 when it has one. A rejected value is never sent again.
+A change the full queue refused is `refused`: its value is kept for the cell to
+show, and no unit of the queue holds it. An admitted write on the cell replaces
+it and `discardRefusedWrite` drops it. `cellWriteAwaitsAnalyst` is true of a
+rejected and of a refused write, neither of which is on its way.
 `withdrawRejectedChange` removes one rejected change from the halted unit when
 its cell is corrected or discarded; the unit is then dropped if it is empty, or
 sent again under a new transaction identity once no rejected change remains.

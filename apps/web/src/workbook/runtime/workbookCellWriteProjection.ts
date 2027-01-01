@@ -9,9 +9,10 @@ import type { WorkbookConflictEntry } from "./workbookConflictModel";
 /**
  * A write on a committed cell that the surface's rows do not show, whether or
  * not an editor is mounted. It follows the write: pending from admission
- * until the server answers, rejected while a terminal failure halts replay on
- * it, and conflicted while a same-field conflict is unresolved (Core 03
- * REQ-03-300).
+ * until the server answers, and also where the full queue refused it and its
+ * analyst has not edited or discarded it (REQ-03-099); rejected while a
+ * terminal failure halts replay on it; and conflicted while a same-field
+ * conflict is unresolved (Core 03 REQ-03-300).
  */
 export type WorkbookCellWriteState =
   | {
@@ -52,7 +53,7 @@ export type WorkbookOperationCellWrites = {
 /**
  * What a cell shows in place of its row's own value, or null for the row's
  * value: a pending or rejected write shows the value it submitted, where the
- * client holds it (Design §8.2).
+ * client holds it, and a cell in conflict keeps the saved one (Design §8.2).
  */
 export function workbookCellWriteShown(
   state: WorkbookCellWriteState | null,

@@ -546,7 +546,6 @@ describe("Timeline bulk tag interaction", () => {
       rowSnapshot: selectedRow,
       continueOnFreshDraft: false,
       detectAutoResolution: false,
-      promoteToCommittedRowInspect: false,
       viewportContinuityToken: undefined,
     });
     expect(readiness.blockingReason(selection)).toBeNull();

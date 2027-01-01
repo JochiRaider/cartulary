@@ -6,6 +6,7 @@ import {
 import {
   act,
   cleanup,
+  createEvent,
   fireEvent,
   render,
   screen,
@@ -17,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeGridClipboard } from "./clipboardCodec";
 import {
   assertGridRows,
+  type GridCellAnchor,
   type GridCellStateInput,
   type GridEditorRenderContext,
   type SemanticDataGridProps,
@@ -1247,7 +1249,8 @@ describe("grid-adapter", () => {
           kind: "validation_error",
           message: "Correct the contract value.",
         })
-        .mockReturnValueOnce({ kind: "admitted" });
+        .mockReturnValue({ kind: "admitted" });
+      const onActiveCellChange = vi.fn();
       const view = render(
         <Grid
           ref={handle}
@@ -1298,12 +1301,22 @@ describe("grid-adapter", () => {
               },
               rowIdentity: { kind: "core_record", recordId: "contract-1" },
             },
+            {
+              data: { label: "Beta", state: "open" },
+              kind: "data",
+              mutationIdentity: {
+                kind: "core_row_version",
+                baseRowVersion: 1,
+              },
+              rowIdentity: { kind: "core_record", recordId: "contract-2" },
+            },
           ]}
           draftRow={{
             data: { label: "", state: "open" },
             kind: "draft",
           }}
           getCellState={() => ({ invalid: { message: "Earlier rejection." } })}
+          onActiveCellChange={onActiveCellChange}
           surface={testSurface}
         />,
       );
@@ -1349,6 +1362,37 @@ describe("grid-adapter", () => {
         expect(
           screen.queryByRole("textbox", { name: `Contract editor ${name}` }),
         ).toBeNull(),
+      );
+
+      // Enter commits from the grid's own editor frame, so an editor needs no
+      // handler of its own: the next row's cell takes focus, and Shift+Enter
+      // goes back.
+      const press = async (from: GridCellAnchor, shiftKey: boolean) => {
+        expect(handle.current?.activateEdit(from)).toBe(true);
+        const key = createEvent.keyDown(
+          await screen.findByRole("textbox", {
+            name: `Contract editor ${name}`,
+          }),
+          { key: "Enter", shiftKey },
+        );
+        fireEvent(document.activeElement as HTMLElement, key);
+        expect(key.defaultPrevented).toBe(true);
+        await waitFor(() =>
+          expect(
+            screen.queryByRole("textbox", { name: `Contract editor ${name}` }),
+          ).toBeNull(),
+        );
+      };
+      const below = gridAnchor("contract-2", "label");
+      await press(anchor, false);
+      expect(commit).toHaveBeenCalledTimes(3);
+      await waitFor(() =>
+        expect(onActiveCellChange).toHaveBeenLastCalledWith(below),
+      );
+      await press(below, true);
+      expect(commit).toHaveBeenCalledTimes(4);
+      await waitFor(() =>
+        expect(onActiveCellChange).toHaveBeenLastCalledWith(anchor),
       );
 
       view.unmount();

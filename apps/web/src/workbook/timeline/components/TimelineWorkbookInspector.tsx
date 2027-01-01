@@ -34,7 +34,11 @@ import {
   type CollectionFieldKey,
   timelineCollectionBindings,
 } from "../models/timelineFieldRegistry";
-import type { WorkbookRow } from "../models/timelineRowModel";
+import {
+  type CommittedWorkbookRow,
+  isCommittedWorkbookRow,
+  type WorkbookRow,
+} from "../models/timelineRowModel";
 import type { InspectorMention } from "../models/workbookMentionChips";
 import type { TimelineInspectorDetailsOwner } from "./TimelineInspectorDetails";
 import type { TimelineMentionActions } from "./TimelineMentionActionControls";
@@ -112,7 +116,7 @@ export function TimelineWorkbookInspector({
     feature: InspectorFeatureGroup,
   ) => ReactNode;
   readonly renderRelationshipEditor: (
-    row: WorkbookRow,
+    row: CommittedWorkbookRow,
     fieldKey: CollectionFieldKey,
   ) => ReactNode;
   readonly renderFeatureWorkflow: (featureGroupKey: string) => ReactNode;
@@ -263,7 +267,10 @@ export function TimelineWorkbookInspector({
     ),
     feedback: localFeedback(panelId),
   });
-  const liveRow = subject?.kind === "live" ? selectedRow : null;
+  const liveRow =
+    selectedRow !== null && isCommittedWorkbookRow(selectedRow)
+      ? selectedRow
+      : null;
   const relationships =
     liveRow === null ? null : (
       <TimelineMentionsPanel

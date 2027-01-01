@@ -45,12 +45,6 @@ export type PendingReplayOperationClass =
   | "hot_path"
   | "non_hot_path";
 
-export type PendingReplayVisibleEdit = {
-  rowKey: string;
-  fieldKey: string;
-  value: unknown;
-};
-
 export type PendingReplayUnitBase = {
   id: string;
   kind: PendingReplayKind;
@@ -71,7 +65,6 @@ export type PendingReplayUnitInput = PendingReplayUnitBase & {
   mutationSignature?: string;
   operationClass?: PendingReplayOperationClass;
   status?: PendingReplayStatus;
-  visibleEdit?: PendingReplayVisibleEdit;
 };
 
 export type PendingReplayCanonicalChange = Record<string, unknown> & {
@@ -230,8 +223,6 @@ export type PendingReplayHalt = {
 export type PendingReplayOverflow = {
   message: string;
   refused_unit_id: string;
-  preserve_visible_edit_as_unsaved: true;
-  visible_edit: PendingReplayVisibleEdit | null;
   view_schema_id?: string;
 };
 
@@ -262,17 +253,19 @@ type PendingUnitFact = Readonly<
 >;
 
 /**
- * What the queue knows about one committed cell: its write is waiting, or the
- * write that carried it was rejected and replay is halted on it. `submitted`
- * holds the value of a scalar change and is null for an action payload. A
- * same-field conflict leaves the queue and is not here.
+ * What the queue knows about one committed cell. Its write is waiting
+ * (`pending`); or the server rejected the write that carried it and replay is
+ * halted on it (`rejected`); or the full queue refused it, so nothing will
+ * send it until its analyst edits or discards the cell (`refused`).
+ * `submitted` holds the value of a scalar change and is null for an action
+ * payload. A same-field conflict leaves the queue and is not here.
  */
 export type PendingCellWriteFact = Readonly<{
   viewSchemaId: string;
   recordId: string;
   fieldKey: string;
   unitId: string;
-  state: "pending" | "rejected";
+  state: "pending" | "rejected" | "refused";
   message: string | null;
   submitted: Readonly<{ value: unknown }> | null;
 }>;
@@ -318,6 +311,35 @@ function rejectedChanges(
   return namedChanges.length > 0 ? namedChanges : changes;
 }
 
+/** One fact for each cell a patch unit writes, by `pendingCellWriteKey`. */
+function patchCellFacts(
+  unit: PendingReplayUnitState,
+  state: PendingCellWriteFact["state"],
+  message: string | null,
+): ReadonlyMap<string, PendingCellWriteFact> {
+  const facts = new Map<string, PendingCellWriteFact>();
+  const { recordId } = unit;
+  if (unit.identity.kind !== "patch" || recordId === null) return facts;
+  for (const change of unit.identity.changes) {
+    if (change.field_key === "") continue;
+    facts.set(
+      pendingCellWriteKey(unit.viewSchemaId, recordId, change.field_key),
+      Object.freeze({
+        viewSchemaId: unit.viewSchemaId,
+        recordId,
+        fieldKey: change.field_key,
+        unitId: unit.id,
+        state,
+        message,
+        submitted: Object.hasOwn(change, "value")
+          ? Object.freeze({ value: change.value })
+          : null,
+      }),
+    );
+  }
+  return facts;
+}
+
 /** The wording for a rejected value whose failure states no reason. */
 export const unexplainedRejectionMessage = "This edit was not saved.";
 
@@ -336,6 +358,17 @@ export function rejectedCellWrite(
     pendingCellWriteKey(cell.viewSchemaId, cell.recordId, cell.fieldKey),
   );
   return fact?.state === "rejected" ? fact : null;
+}
+
+/** Whether a cell's write waits for its analyst, and not for the server. */
+export function cellWriteAwaitsAnalyst(
+  facts: ReadonlyMap<string, PendingCellWriteFact>,
+  cell: PendingCellIdentity,
+): boolean {
+  const fact = facts.get(
+    pendingCellWriteKey(cell.viewSchemaId, cell.recordId, cell.fieldKey),
+  );
+  return fact !== undefined && fact.state !== "pending";
 }
 
 /**
@@ -394,7 +427,6 @@ export type PendingQueueAdmissionResult =
       status: "refused";
       refusedReason: "capacity" | "scope_mismatch" | "runtime_retired";
       refusedUnit: PendingReplayUnitState;
-      preserveVisibleEditAsUnsaved: boolean;
       primarySaveStateInput: PendingReplayPrimarySaveState;
       overflowMessage: string | null;
       snapshot: PendingQueueSnapshot;
@@ -512,16 +544,6 @@ function cloneJSONRecord(
   value: Record<string, unknown>,
 ): Record<string, unknown> {
   return stableJSONRecord(value);
-}
-
-function cloneVisibleEdit(
-  value: PendingReplayVisibleEdit,
-): PendingReplayVisibleEdit {
-  return {
-    fieldKey: value.fieldKey,
-    rowKey: value.rowKey,
-    value: stableJSONValue(value.value),
-  };
 }
 
 function clonePresentationHint(
@@ -843,9 +865,6 @@ function cloneOverflow(value: PendingReplayOverflow): PendingReplayOverflow {
   return {
     message: value.message,
     refused_unit_id: value.refused_unit_id,
-    preserve_visible_edit_as_unsaved: true,
-    visible_edit:
-      value.visible_edit === null ? null : cloneVisibleEdit(value.visible_edit),
     ...(value.view_schema_id === undefined
       ? {}
       : { view_schema_id: value.view_schema_id }),
@@ -1141,6 +1160,8 @@ class WorkbookPendingQueueState {
     | "reopened_with_retained_work"
     | "retired" = "open";
   private overflow: PendingReplayOverflow | null = null;
+  /** By `pendingCellWriteKey`, until the cell's next edit or its discard. */
+  private readonly refusedCellWrites = new Map<string, PendingCellWriteFact>();
   private sameFieldConflicts: readonly PendingReplaySameFieldConflict[] = [];
   private statusObservation: {
     readonly source: PendingQueueStatusFacts;
@@ -1258,46 +1279,31 @@ class WorkbookPendingQueueState {
     return this.pendingUnitObservation;
   }
 
-  /** Per-cell state of queued and rejected patch writes, in FIFO order. */
+  /** Per-cell state of queued, refused and rejected patch writes. */
   cellWriteFacts(): ReadonlyMap<string, PendingCellWriteFact> {
+    // A later unit's change to the same cell is the newer pending value, and
+    // a refused one is newer than every write the queue already held.
     const facts = new Map<string, PendingCellWriteFact>();
-    const record = (
-      unit: PendingReplayUnitState,
-      change: PendingReplayCanonicalChange,
-      state: PendingCellWriteFact["state"],
-      message: string | null,
-    ) => {
-      if (unit.recordId === null || change.field_key === "") return;
-      facts.set(
-        pendingCellWriteKey(unit.viewSchemaId, unit.recordId, change.field_key),
-        Object.freeze({
-          viewSchemaId: unit.viewSchemaId,
-          recordId: unit.recordId,
-          fieldKey: change.field_key,
-          unitId: unit.id,
-          state,
-          message,
-          submitted: Object.hasOwn(change, "value")
-            ? Object.freeze({ value: change.value })
-            : null,
-        }),
-      );
-    };
-    // A later unit's change to the same cell is the newer pending value.
-    for (const unit of this.units) {
-      if (unit.identity.kind !== "patch") continue;
-      for (const change of unit.identity.changes)
-        record(unit, change, "pending", null);
-    }
+    for (const unit of this.units)
+      for (const [key, fact] of patchCellFacts(unit, "pending", null))
+        facts.set(key, fact);
+    for (const [key, fact] of this.refusedCellWrites) facts.set(key, fact);
     // The rejection blocks replay, so it stays on its cell over newer work.
     const halted = this.halted;
     const haltedUnit =
       halted === null
         ? undefined
         : this.units.find((unit) => unit.id === halted.unit_id);
-    if (halted !== null && haltedUnit !== undefined)
-      for (const change of rejectedChanges(haltedUnit, halted))
-        record(haltedUnit, change, "rejected", halted.rejection);
+    if (halted !== null && haltedUnit !== undefined) {
+      const rejected = rejectedChanges(haltedUnit, halted);
+      for (const [key, fact] of patchCellFacts(
+        haltedUnit,
+        "rejected",
+        halted.rejection,
+      ))
+        if (rejected.some((change) => change.field_key === fact.fieldKey))
+          facts.set(key, fact);
+    }
     const signature = JSON.stringify(
       [...facts].map(([key, fact]) => [
         key,
@@ -1336,7 +1342,6 @@ class WorkbookPendingQueueState {
         refusedReason:
           this.lifecycle === "retired" ? "runtime_retired" : "scope_mismatch",
         refusedUnit: cloneUnit(unit),
-        preserveVisibleEditAsUnsaved: false,
         primarySaveStateInput: this.snapshot().primarySaveStateInput,
         overflowMessage: null,
         snapshot: this.snapshot(),
@@ -1351,6 +1356,7 @@ class WorkbookPendingQueueState {
         ? latestForRow
         : undefined;
     if (duplicate && !this.boundaryUnits.has(duplicate)) {
+      this.endRefusals(unit);
       return {
         accepted: false,
         status: "duplicate",
@@ -1376,6 +1382,7 @@ class WorkbookPendingQueueState {
         lastUnit.payloadIntent,
       );
       lastUnit.identity = buildPendingReplayMutationIdentity(lastUnit);
+      this.endRefusals(unit);
       return {
         accepted: true,
         status: "coalesced",
@@ -1386,23 +1393,17 @@ class WorkbookPendingQueueState {
     }
 
     if (this.units.length >= pendingReplayCapacity) {
-      const visibleEdit =
-        input.visibleEdit === undefined
-          ? null
-          : cloneVisibleEdit(input.visibleEdit);
       this.overflow = {
         message: "Too many edits are waiting. This edit is not saved yet.",
         refused_unit_id: unit.id,
-        preserve_visible_edit_as_unsaved: true,
-        visible_edit: visibleEdit,
         view_schema_id: unit.viewSchemaId,
       };
+      this.refuseCellWrites(unit, this.overflow.message);
       return {
         accepted: false,
         status: "refused",
         refusedReason: "capacity",
         refusedUnit: cloneUnit(unit),
-        preserveVisibleEditAsUnsaved: true,
         primarySaveStateInput: "Conflict",
         overflowMessage: this.overflow.message,
         snapshot: this.snapshot(),
@@ -1410,6 +1411,7 @@ class WorkbookPendingQueueState {
     }
 
     this.units.push(unit);
+    this.endRefusals(unit);
     this.describeIncidentClosureWork();
     return {
       accepted: true,
@@ -1417,6 +1419,40 @@ class WorkbookPendingQueueState {
       unit: cloneUnit(unit),
       snapshot: this.snapshot(),
     };
+  }
+
+  /**
+   * Keeps what a refused write would have stored, for its cells. A change the
+   * queue already holds with the same value is not lost, so it stays pending.
+   */
+  private refuseCellWrites(
+    unit: PendingReplayUnitState,
+    message: string,
+  ): void {
+    const held = this.cellWriteFacts();
+    for (const [key, fact] of patchCellFacts(unit, "refused", message)) {
+      const waiting = held.get(key);
+      if (
+        waiting?.state === "pending" &&
+        fact.submitted !== null &&
+        stableStringify(waiting.submitted) === stableStringify(fact.submitted)
+      )
+        continue;
+      this.refusedCellWrites.set(key, fact);
+    }
+  }
+
+  /** A newer edit of these cells was taken, so their refusal is answered. */
+  private endRefusals(unit: PendingReplayUnitState): void {
+    for (const key of patchCellFacts(unit, "pending", null).keys())
+      this.refusedCellWrites.delete(key);
+  }
+
+  /** The analyst discarded the value the full queue refused for one cell. */
+  discardRefusedWrite(cell: PendingCellIdentity): boolean {
+    return this.refusedCellWrites.delete(
+      pendingCellWriteKey(cell.viewSchemaId, cell.recordId, cell.fieldKey),
+    );
   }
 
   peekNextQueued(): PendingReplayDispatch | null {
@@ -1919,6 +1955,7 @@ class WorkbookPendingQueueState {
     this.units = [];
     this.halted = null;
     this.overflow = null;
+    this.refusedCellWrites.clear();
     this.sameFieldConflicts = [];
     return this.snapshot();
   }
@@ -1978,6 +2015,8 @@ export function createWorkbookPendingQueueModel(scope: PendingReplayScope) {
       publish(() =>
         state.retryHaltedWithNewClientTxnId(unitId, newClientTxnId),
       ),
+    discardRefusedWrite: (cell: PendingCellIdentity) =>
+      publish(() => state.discardRefusedWrite(cell)),
     withdrawRejectedChange: (
       cell: PendingCellIdentity,
       newClientTxnId: string,

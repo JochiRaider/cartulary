@@ -1,20 +1,14 @@
-import {
-  type GridCellTarget,
-  type GridEditCommitResult,
-  type GridEditorAdapter,
-  gridEditorDepartureChord,
+import type {
+  GridCellTarget,
+  GridEditCommitResult,
+  GridEditorAdapter,
 } from "@cartulary/grid-adapter";
 import { workbookGridEditorTestId } from "@cartulary/ui-contracts";
 import {
   getReferenceFieldContract,
   type ViewFieldContract,
 } from "@cartulary/view-contracts";
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useSyncExternalStore,
-} from "react";
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 import { Button, FieldGroup } from "../../shared/controls/controls";
 import type { WorkbookCollaborationCoordinator } from "../collaboration/WorkbookCollaborationCoordinator";
 import {
@@ -40,7 +34,7 @@ export function workbookGridEditorAdapter<Row>({
   field,
   readValue,
   collaboration,
-  discardRejectedWrite,
+  discardEdit,
   drafts,
   readRow,
   readCurrentRow,
@@ -55,8 +49,8 @@ export function workbookGridEditorAdapter<Row>({
   readonly field: ViewFieldContract;
   readonly readValue: (row: Row) => unknown;
   readonly collaboration?: WorkbookCollaborationCoordinator | undefined;
-  /** Cancelling the editor of a rejected cell discards its rejected value. */
-  readonly discardRejectedWrite: (cell: WorkbookGridDraftIdentity) => void;
+  /** Discards the cell's draft and a value its write was turned down with. */
+  readonly discardEdit: (cell: WorkbookGridDraftIdentity) => void;
   readonly drafts: WorkbookGridDraftStore;
   readonly readRow: (row: Row) => WorkbookQueryRow;
   readonly readCurrentRow?: (row: Row) => WorkbookQueryRow;
@@ -77,10 +71,7 @@ export function workbookGridEditorAdapter<Row>({
         readRow(row),
         value === null ? null : String(value ?? ""),
       ),
-    discardDraft: (row) => {
-      drafts.discard(identity(row));
-      discardRejectedWrite(identity(row));
-    },
+    discardDraft: (row) => discardEdit(identity(row)),
     commit: (intent) => {
       drafts.update(
         identity(intent.row),
@@ -112,27 +103,6 @@ export function workbookGridEditorAdapter<Row>({
         field.label,
         rowName(readRow(context.row)),
       );
-      const commitOnEnter = (event: KeyboardEvent<HTMLFieldSetElement>) => {
-        if (event.defaultPrevented || event.nativeEvent.isComposing) return;
-        if (event.target instanceof HTMLSelectElement && event.key === "Enter")
-          return;
-        if (
-          event.target instanceof Element &&
-          event.target.closest(
-            "[data-grid-editor-toolbar], [data-grid-editor-interaction]",
-          )
-        )
-          return;
-        if (event.key === "Escape") {
-          event.preventDefault();
-          context.cancel();
-          return;
-        }
-        if (gridEditorDepartureChord(event) === "Enter") {
-          event.preventDefault();
-          context.commit();
-        }
-      };
       const content = (
         <>
           {reference ? (
@@ -216,7 +186,6 @@ export function workbookGridEditorAdapter<Row>({
           aria-label={`Edit ${field.label}`}
           aria-keyshortcuts="Alt+ArrowDown"
           data-grid-editor-kind={workbookGridEditorKind(field)}
-          onKeyDown={commitOnEnter}
         >
           {collaboration === undefined ||
           context.target.rowIdentity.kind !== "core_record" ? (

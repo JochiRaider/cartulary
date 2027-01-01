@@ -39,7 +39,6 @@ type TimelineInteractionCompositionInput = {
     readonly bulkTagReadiness: BulkInput["readiness"];
     readonly clipboardPastePort: ClipboardInput["clipboardPaste"];
     readonly pendingSavesRefs: TimelinePendingSavesRefs;
-    readonly recordTiming: KeyboardInput["recordTiming"];
     readonly rows: readonly WorkbookRow[];
     readonly rowsRef: BulkInput["rowsRef"];
     readonly setOperationError: (
@@ -53,7 +52,6 @@ type TimelineInteractionCompositionInput = {
     readonly focusDraftRow: () => void;
     readonly prepareTimelineCollectionNavigation: KeyboardInput["prepareTimelineCollectionNavigation"];
     readonly navigateTimelineDraftFocus: KeyboardInput["navigateTimelineDraftFocus"];
-    readonly navigateTimelineFocusAnchor: KeyboardInput["navigateTimelineFocusAnchor"];
     readonly resolveTimelinePasteTargetResolution: ClipboardInput["resolveTimelinePasteTargetResolution"];
     readonly resolveTimelineDraftPasteTargetResolution: ClipboardInput["resolveTimelineDraftPasteTargetResolution"];
     readonly restoreTimelineFocusAnchor: (
@@ -79,7 +77,7 @@ type TimelineInteractionCompositionInput = {
     readonly captureCreatedBatchPresentation: ClipboardInput["captureCreatedBatchPresentation"];
     readonly activateConflict: (key: string | null) => void;
     readonly commitScalarGridEdit: MutationCommandOutput["commitScalarGridEdit"];
-    readonly discardRejectedCollectionEdit: MutationCommandOutput["discardRejectedCollectionEdit"];
+    readonly discardUnsavedWrite: MutationCommandOutput["discardUnsavedWrite"];
     readonly discardScalarGridEdit: MutationCommandOutput["discardScalarGridEdit"];
     readonly mutationCommands: TimelineWorkbookSurfaceRuntime["mutationCommands"];
     readonly queueCollectionSave: KeyboardInput["queueCollectionSave"];
@@ -142,7 +140,6 @@ export function useTimelineInteractionComposition({
         focusField,
         {
           continueOnFreshDraft: false,
-          preserveInputFocus: false,
           surface,
         },
         currentValue,
@@ -157,12 +154,10 @@ export function useTimelineInteractionComposition({
     currentTimelineAnchorFor: grid.currentTimelineAnchorFor,
     elementRegistry: inspector.elementRegistry,
     handleTimelineGridContextKeyDown: workflow.handleTimelineGridContextKeyDown,
-    navigateTimelineFocusAnchor: grid.navigateTimelineFocusAnchor,
     onSpaceEvidence,
-    discardRejectedCollectionEdit: mutation.discardRejectedCollectionEdit,
+    discardUnsavedWrite: mutation.discardUnsavedWrite,
     queueCollectionSave: mutation.queueCollectionSave,
     queueScalarSave: mutation.queueScalarSave,
-    recordTiming: foundation.recordTiming,
     restoreTimelineFocusAnchor: grid.restoreTimelineFocusAnchor,
     setInspectorMessage: inspector.publishFeedback,
     setIsInspectorOpen: inspector.setOpen,
@@ -282,7 +277,6 @@ export function useTimelineInteractionComposition({
       mutation.queueScalarSave(activeRow.key, "activitySynopsisText", {
         allowZeroFieldCreate: true,
         continueOnFreshDraft: true,
-        preserveInputFocus: false,
         surface: "grid",
       });
     },
@@ -294,6 +288,7 @@ export function useTimelineInteractionComposition({
         activateConflictCell: mutation.activateConflict,
         commitScalarGridEdit: mutation.commitScalarGridEdit,
         discardScalarGridEdit: mutation.discardScalarGridEdit,
+        discardUnsavedWrite: mutation.discardUnsavedWrite,
         handleBlur,
         handleCollectionKeyDown: keyboard.onCollectionEditorKeyDown,
         handleKeyDown: keyboard.onScalarEditorKeyDown,

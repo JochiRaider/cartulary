@@ -13,7 +13,10 @@ import {
   fieldFillStyle,
   TextArea,
 } from "../../shared/controls/controls";
-import type { WorkbookGridDraftStore } from "../models/WorkbookGridDraftStore";
+import type {
+  WorkbookGridDraftIdentity,
+  WorkbookGridDraftStore,
+} from "../models/WorkbookGridDraftStore";
 import { focusWorkbookShellFallback } from "./workbookFocusFallback";
 
 export type ParkedGridDraft = {
@@ -264,6 +267,7 @@ export function WorkbookParkedGridDrafts({
 
 export function WorkbookUnavailableGridDrafts({
   store,
+  discardEdit,
   contract,
   recordIds,
   fieldKeys,
@@ -271,6 +275,8 @@ export function WorkbookUnavailableGridDrafts({
   gridHandleRef,
 }: {
   readonly store: WorkbookGridDraftStore;
+  /** Discards a cell's edit as its editor does. */
+  readonly discardEdit: (cell: WorkbookGridDraftIdentity) => void;
   readonly contract: ViewContract;
   readonly recordIds: readonly string[];
   readonly fieldKeys: readonly string[];
@@ -294,7 +300,7 @@ export function WorkbookUnavailableGridDrafts({
             label: field?.label ?? identity.fieldKey,
             value: draft.value,
             reason,
-            discard: () => store.discard(identity),
+            discard: () => discardEdit(identity),
           },
         ]
       : [];

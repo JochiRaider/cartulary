@@ -305,7 +305,6 @@ export function ContractWorkbookSurface({
         changes: [change],
         fieldKey,
         focusKey: `${target.recordId}:${fieldKey}`,
-        localValue: draftValue,
         recordId: target.recordId,
         rowLabel: genericRowLabel(contract, current),
         surfaceLabel: contract.title,
@@ -524,15 +523,8 @@ export function ContractWorkbookSurface({
   const columns: readonly GridColumn<WorkbookQueryRow>[] =
     visibleAnchorColumns.map((column) => {
       const field = contract.fieldMap[column.fieldKey];
-      // A queued edit, else the value a pending write submitted, else the
-      // row's own value.
+      // The value a pending write submitted, else the row's own value.
       const displayedValue = (row: WorkbookQueryRow) => {
-        const local = mutationRuntime.visibleEdit(
-          contract.viewSchemaId,
-          row.record_id,
-          column.fieldKey,
-        );
-        if (local !== undefined) return local;
         // A submitted record reference is an identifier; the cell shows a
         // label, which comes with the server's answer.
         const submitted =
@@ -558,8 +550,7 @@ export function ContractWorkbookSurface({
         editor:
           field?.gridEditable === true
             ? workbookGridEditorAdapter({
-                discardRejectedWrite: (cell) =>
-                  mutationRuntime.discardRejectedCellWrite(cell),
+                discardEdit: (cell) => mutationRuntime.discardGridEdit(cell),
                 drafts: mutationRuntime.gridDrafts,
                 viewSchemaId: contract.viewSchemaId,
                 readRow: (row: WorkbookQueryRow) => row,
@@ -610,12 +601,6 @@ export function ContractWorkbookSurface({
             />
           );
         },
-        isCellContentCommitted: (row) =>
-          mutationRuntime.visibleEdit(
-            contract.viewSchemaId,
-            row.record_id,
-            column.fieldKey,
-          ) === undefined,
         renderCell: ({ row }) => {
           return (
             <WorkbookContinuityCell
@@ -796,6 +781,7 @@ export function ContractWorkbookSurface({
           <div>
             <WorkbookUnavailableGridDrafts
               store={mutationRuntime.gridDrafts}
+              discardEdit={(cell) => mutationRuntime.discardGridEdit(cell)}
               contract={contract}
               recordIds={rows.map((row) => row.record_id)}
               fieldKeys={columns.map((column) => column.fieldKey)}

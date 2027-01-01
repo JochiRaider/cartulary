@@ -35,6 +35,7 @@ import {
 } from "../components/TimelineWorkbookStyles";
 import type { TimelineWorkbookCompositionResult } from "../composition/useTimelineWorkbookComposition";
 import type { TimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
+import type { TimelineDiscardUnsavedWrite } from "../models/timelineControllerPorts";
 import { timelineRelationshipLabel } from "../models/timelineFieldRegistry";
 import { timelineGroupLabel } from "../models/timelineLayoutPolicy";
 import type { WorkbookRow } from "../models/timelineRowModel";
@@ -132,6 +133,7 @@ export function useTimelineWorkbookPresentation({
     activateConflictCell,
     commitScalarGridEdit,
     discardScalarGridEdit,
+    discardUnsavedWrite,
     handleBlur,
     handleCollectionKeyDown,
     handleKeyDown,
@@ -506,6 +508,7 @@ export function useTimelineWorkbookPresentation({
         !loadAccessLost && currentIncidentRole ? (
           <TimelineParkedGridDrafts
             registry={editorDraftRegistry}
+            discardUnsavedWrite={discardUnsavedWrite}
             canEdit={interactionMode.kind === "editable" && !incidentClosed}
             rows={rows}
             fieldKeys={visibleTimelineColumns.map((column) => column.fieldKey)}
@@ -647,6 +650,7 @@ export type TimelineWorkbookPresentationModel = ReturnType<
 
 function TimelineParkedGridDrafts({
   registry,
+  discardUnsavedWrite,
   canEdit,
   rows,
   fieldKeys,
@@ -654,6 +658,7 @@ function TimelineParkedGridDrafts({
   gridHandleRef,
 }: {
   registry: TimelineEditorDraftRegistry;
+  discardUnsavedWrite: TimelineDiscardUnsavedWrite;
   canEdit: boolean;
   rows: readonly WorkbookRow[];
   fieldKeys: readonly string[];
@@ -682,6 +687,11 @@ function TimelineParkedGridDrafts({
                   timelineContract.fieldMap[draft.fieldKey]?.label ??
                   draft.fieldKey,
                 reason,
+                // Discards the cell's edit as its editor does.
+                discard: () => {
+                  draft.discard();
+                  discardUnsavedWrite(draft.rowKey, draft.fieldKey);
+                },
               },
             ]
           : [];

@@ -1,11 +1,7 @@
 import type { GridEditCommitRefusal } from "@cartulary/grid-adapter";
 import type { PendingReplayPayloadIntent } from "../../runtime/pending/workbookPendingQueue";
 import { buildStableMutationSignature } from "../../runtime/pending/workbookPendingQueue";
-import {
-  type CollectionFieldKey,
-  type RowValues,
-  timelineScalarBindingForValueKey,
-} from "./timelineFieldRegistry";
+import type { CollectionFieldKey, RowValues } from "./timelineFieldRegistry";
 import {
   buildCollectionPatchIntent,
   buildCreatePayload,
@@ -18,10 +14,6 @@ export type TimelineMutationAdmission =
       readonly kind: "admit";
       readonly mutationSignature: string;
       readonly payloadIntent: PendingReplayPayloadIntent;
-      readonly visibleEdit: {
-        readonly fieldKey: string;
-        readonly value: unknown;
-      };
     }
   | { readonly kind: "accepted_no_change" }
   | {
@@ -32,15 +24,15 @@ export type TimelineMutationAdmission =
 export function planTimelineScalarMutation({
   allowZeroFieldCreate,
   clientTxnId,
-  focusField,
   hasConflict,
   row,
+  waiting,
 }: {
   readonly allowZeroFieldCreate: boolean;
   readonly clientTxnId: string;
-  readonly focusField: keyof RowValues;
   readonly hasConflict: boolean;
   readonly row: WorkbookRow;
+  readonly waiting: Partial<RowValues>;
 }): TimelineMutationAdmission {
   if (hasConflict) {
     return {
@@ -54,19 +46,10 @@ export function planTimelineScalarMutation({
   const payloadIntent =
     row.recordId === null
       ? buildCreatePayload(row, clientTxnId, { allowZeroFieldCreate })
-      : buildScalarPatchIntent(row, clientTxnId);
+      : buildScalarPatchIntent(row, clientTxnId, waiting);
   if (payloadIntent === null) return { kind: "accepted_no_change" };
   const mutationSignature = buildStableMutationSignature(payloadIntent);
-  const binding = timelineScalarBindingForValueKey(focusField);
-  return {
-    kind: "admit",
-    mutationSignature,
-    payloadIntent,
-    visibleEdit: {
-      fieldKey: binding.fieldKey,
-      value: row.values[focusField],
-    },
-  };
+  return { kind: "admit", mutationSignature, payloadIntent };
 }
 
 export function planTimelineCollectionMutation({
@@ -86,10 +69,5 @@ export function planTimelineCollectionMutation({
       : buildCollectionPatchIntent(fieldKey, draftValue, clientTxnId);
   if (payloadIntent === null) return { kind: "accepted_no_change" };
   const mutationSignature = buildStableMutationSignature(payloadIntent);
-  return {
-    kind: "admit",
-    mutationSignature,
-    payloadIntent,
-    visibleEdit: { fieldKey, value: draftValue },
-  };
+  return { kind: "admit", mutationSignature, payloadIntent };
 }

@@ -984,7 +984,6 @@ describe("workbook collaboration coverage", () => {
             },
           ],
           fieldKey: "timeline.activity_synopsis_text",
-          localValue: value,
           recordId,
           rowLabel: recordId,
           surfaceLabel: "Timeline",

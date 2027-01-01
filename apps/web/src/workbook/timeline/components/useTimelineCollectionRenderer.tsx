@@ -4,14 +4,13 @@ import type { TimelineInspectorElementRegistry } from "../focus/timelineInspecto
 import type {
   CollectionFieldKey,
   TimelineCollectionBinding,
-  TimelineScalarEditorSurface,
 } from "../models/timelineFieldRegistry";
-import type { WorkbookRow } from "../models/timelineRowModel";
 import { TimelineCollectionCell } from "./TimelineCollectionCell";
 import type { TimelineInspectorDetailsOwner } from "./TimelineInspectorDetails";
 import type {
   RegisterTimelineInput,
   TimelineCollectionKeyDown,
+  TimelineCollectionPlacement,
   TimelineCollectionSave,
   TimelineEntityIndex,
 } from "./TimelineWorkbookRendererTypes";
@@ -52,13 +51,12 @@ export function useTimelineCollectionRenderer({
 }) {
   return useCallback(
     (
-      row: WorkbookRow,
+      placement: TimelineCollectionPlacement,
       binding: TimelineCollectionBinding,
       focusTargetRef?: (element: HTMLInputElement | null) => void,
-      surface: TimelineScalarEditorSurface = "grid",
     ) => (
       <TimelineCollectionCell
-        surface={surface}
+        {...placement}
         isInspectionControlTarget={elementRegistry.isInspectionControlTarget}
         registerCollectionItem={elementRegistry.registerCollectionItem}
         registerTrigger={elementRegistry.registerCollectionTrigger}
@@ -73,9 +71,10 @@ export function useTimelineCollectionRenderer({
         label={timelineBindingLabel(binding.fieldKey)}
         queueCollectionSave={queueCollectionSave}
         readOnly={readOnly}
-        tagRemovalOwner={surface === "inspector" ? tagRemovalOwner : undefined}
+        tagRemovalOwner={
+          placement.surface === "inspector" ? tagRemovalOwner : undefined
+        }
         registerInput={registerInput}
-        row={row}
         updateTimelineSurfaceFocusAnchor={updateTimelineSurfaceFocusAnchor}
       />
     ),

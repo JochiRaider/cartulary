@@ -4,7 +4,10 @@ import { deferred } from "../../../testing/fetchMockTestSupport";
 import { timelineRow } from "../../../testing/workbookFixtureData";
 import type { WorkbookPendingMutationPort } from "../../ports/WorkbookPendingMutationPort";
 import { createWorkbookMutationRuntime } from "../../runtime/createWorkbookMutationRuntime";
-import { buildStableMutationSignature } from "../../runtime/pending/workbookPendingQueue";
+import {
+  buildStableMutationSignature,
+  pendingCellWriteKey,
+} from "../../runtime/pending/workbookPendingQueue";
 import type { WorkbookMutationRuntime } from "../../runtime/WorkbookMutationRuntime";
 import { createTimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import { inputFocusKey } from "../models/timelineFieldRegistry";
@@ -142,13 +145,13 @@ function fixture() {
       rowSnapshot,
       continueOnFreshDraft: false,
       detectAutoResolution: true,
-      promoteToCommittedRowInspect: false,
       viewportContinuityToken: undefined,
     });
   /** A grid edit of one scalar field, as its cell editor commits it. */
   const editInGrid = (
     field: "activitySynopsisText" | "rawActivityText",
     value: string,
+    waiting?: Parameters<typeof buildScalarPatchIntent>[2],
   ) => {
     drafts.setDraft(
       { rowKey: saved.key, field, surface: "grid" },
@@ -159,7 +162,11 @@ function fixture() {
     const authored = drafts.materializeRow(current(), { surface: "grid" });
     rowsRef.current = [authored];
     const clientTxnId = ids.create("ordinary");
-    const payloadIntent = buildScalarPatchIntent(authored, clientTxnId);
+    const payloadIntent = buildScalarPatchIntent(
+      authored,
+      clientTxnId,
+      waiting,
+    );
     if (!payloadIntent) throw new Error("Expected a scalar change");
     return admit("grid", payloadIntent, authored, clientTxnId);
   };
@@ -267,6 +274,34 @@ it("a joined write registers a conflict where its own field was edited", async (
     expect([...(revisions?.keys() ?? [])]).toEqual(
       field === "tags" ? [] : [inputFocusKey(f.saved.key, field, surface)],
     );
+  }
+});
+
+it("the saved text typed back is sent while an Inspector write changes the cell", async () => {
+  const saved = "Saved synopsis";
+  for (const [inspectorWrites, sent] of [
+    // Another field's write leaves this cell at its saved value.
+    [fieldKeys.rawActivityText, false],
+    ["timeline.activity_synopsis_text", true],
+  ] as const) {
+    const f = fixture();
+    vi.spyOn(f.runtime.explicitPatches, "cellWrites").mockReturnValue(
+      new Map([
+        [
+          pendingCellWriteKey(timelineViewSchemaId, recordId, inspectorWrites),
+          { kind: "pending", submitted: { value: "From the Inspector" } },
+        ],
+      ]),
+    );
+    f.editInGrid("activitySynopsisText", saved, {
+      activitySynopsisText: "From the Inspector",
+    });
+    await vi.waitFor(() =>
+      expect(
+        f.pending.pendingQueueRef.current.model.snapshot().queuedCount,
+      ).toBe(0),
+    );
+    expect(f.execute).toHaveBeenCalledTimes(sent ? 1 : 0);
   }
 });
 

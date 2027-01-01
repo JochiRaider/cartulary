@@ -36,7 +36,7 @@ Settlement uses that capture to preserve newer authoring.
 | [timelineCommittedVersionLedger.ts](timelineCommittedVersionLedger.ts) | Monotonic committed row/version high-water ledger with reference-preserving acceptance. |
 | [timelineLoadMachine.node.test.ts](timelineLoadMachine.node.test.ts) | Exhaustive load-subject, lifecycle, mutation-race, retry-bound, failure, access-loss, and obligation-join transition evidence. |
 | [timelineLoadMachine.ts](timelineLoadMachine.ts) | Pure incident/surface/query/generation/mutation-epoch/source-obligation transitions with explicit load effects. |
-| [timelineRowModel.ts](timelineRowModel.ts) | Timeline row envelope decoding, normalization, materialization, and sparse-patch application. `timelineCellEditorName` names a grid cell's editor by its field and the row's saved synopsis, never by an identifier. |
+| [timelineRowModel.ts](timelineRowModel.ts) | Timeline row envelope decoding, normalization, materialization, and sparse-patch application. `readTimelineShownValue` is the value a cell shows and its editor opens with. `timelineCellEditorName` names a grid cell's editor by its field and the row's saved synopsis, never by an identifier. |
 | [timelineRowsModel.node.test.ts](timelineRowsModel.node.test.ts) | Tests for Timeline grid-row materialization. |
 | [timelineRowsModel.ts](timelineRowsModel.ts) | Timeline row collection helpers, stable grid identities, and readable bulk-selection context derived from committed synopsis/time. |
 | [timelineWorkbookRuntime.node.test.ts](timelineWorkbookRuntime.node.test.ts) | Deterministic lifecycle transition traces for load, refresh, save, conflict, and recovery state. |
@@ -55,8 +55,8 @@ Settlement uses that capture to preserve newer authoring.
 | [timelineCollectionPresentation.ts](timelineCollectionPresentation.ts) | Discriminated relationship/tag collection items, overflow identity, and accessible hidden labels. |
 | [timelineControllerPorts.ts](timelineControllerPorts.ts) | Neutral capability-port, row-store, committed-record-idle, context-menu-position, and replay contracts shared by isolated Timeline controllers. |
 | [timelineFieldRegistry.ts](timelineFieldRegistry.ts) | Exhaustive Timeline scalar, collection, readonly, inspector, and focus binding registry. |
-| [timelineKeyboardIntentModel.node.test.ts](timelineKeyboardIntentModel.node.test.ts) | Tests scalar and collection keyboard intent mapping independently of focus or save effects. |
-| [timelineKeyboardIntentModel.ts](timelineKeyboardIntentModel.ts) | Pure mapping of editor and work-area key events to semantic Timeline intents. |
+| [timelineKeyboardIntentModel.node.test.ts](timelineKeyboardIntentModel.node.test.ts) | Tests the mapping of work-area shortcuts to panel and mention intents. |
+| [timelineKeyboardIntentModel.ts](timelineKeyboardIntentModel.ts) | Pure mapping of work-area shortcuts to the Inspector panel or mention they open. An editor's keys are handled by its controller. |
 | [timelineLayoutPolicy.ts](timelineLayoutPolicy.ts) | Pure Timeline grouping labels and base/expanded column-width policy. |
 | [timelineModelBoundaries.node.test.ts](timelineModelBoundaries.node.test.ts) | Tests for Timeline row, payload, binding, normalization, and display helpers. |
 | [timelineViewportContinuityModel.node.test.ts](timelineViewportContinuityModel.node.test.ts) | Tests for viewport continuity and refresh barrier helpers. |

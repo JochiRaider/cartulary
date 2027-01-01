@@ -1537,6 +1537,120 @@ test("An inspector submission marks its grid cell until the server answers", asy
   }
 });
 
+test("A Timeline cell editor opens on the text its cell shows while the server holds the write", async ({
+  page,
+}) => {
+  const f = await timelineSubmissionFixture(page, () => undefined);
+  const inspector = await f.edit();
+  const id = f.first.record_id;
+  const grid = committedGridCell(page, id, f.field);
+  const shown = page.getByTestId(rowCellTestId(id, f.field));
+  const editor = page.getByTestId(
+    timelineScalarEditorTestId({
+      fieldKey: f.field,
+      recordId: id,
+      surface: "grid",
+    }),
+  );
+  // Each write of the record waits for its own release, in the order sent.
+  const sent: unknown[] = [];
+  const answers = Array.from({ length: 4 }, () => responseBarrier(page));
+  const reached = Array.from({ length: 4 }, () => responseBarrier(page));
+  const held = await installOwnedRoute(
+    page,
+    `**/api/v1/records/${id}`,
+    async (route) => {
+      if (route.request().method() !== "PATCH") {
+        await route.fallback();
+        return;
+      }
+      const index = sent.length;
+      const value = route.request().postDataJSON().changes[0]?.value;
+      sent.push(value);
+      reached[index]?.release();
+      const answer = answers[index];
+      if (!answer) throw new Error(`Unexpected write of ${String(value)}`);
+      if (!(await awaitResponseBarrier(route, answer.promise))) return;
+      if (value === "Refused by the server")
+        await fulfillOperationError(
+          route,
+          "patchRecord",
+          400,
+          "invalid_mutation_payload",
+          { requestId: "timeline-editor-refusal" },
+        );
+      else await route.continue();
+    },
+    () => {
+      for (const barrier of [...answers, ...reached]) barrier.cancel();
+    },
+  );
+  const submit = async (value: string) => {
+    await inspector.fill(value);
+    await page
+      .getByTestId(genericEditSubmitTestId(timelineViewSchemaId))
+      .click();
+  };
+  const open = async () => {
+    await shown.click();
+    await expect(editor).toBeFocused();
+  };
+
+  await submit("Submitted from the inspector");
+  await reached[0]?.promise;
+  await expectCellWriteMarker(grid, "pending");
+  await expect(shown).toHaveText("Submitted from the inspector");
+  // The analyst reads the submitted text, so the editor starts from it.
+  await open();
+  await expect(editor).toHaveValue("Submitted from the inspector");
+  // Left as it was, it writes nothing.
+  await editor.press("Enter");
+  await expect(editor).toHaveCount(0);
+  await expectCellWriteMarker(grid, "pending");
+  await expect(shown).toHaveText("Submitted from the inspector");
+  expect(sent).toEqual(["Submitted from the inspector"]);
+
+  answers[0]?.release();
+  await expectCellWriteSettled(grid);
+
+  // A refusal that arrives while the editor is open leaves its text, and is
+  // shown where the write was made.
+  await submit("Refused by the server");
+  await reached[1]?.promise;
+  await open();
+  await expect(editor).toHaveValue("Refused by the server");
+  answers[1]?.release();
+  await expect(
+    page.getByTestId(timelineInspectorTestId()).getByRole("alert"),
+  ).toBeVisible();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue("Refused by the server");
+  await editor.press("Enter");
+  await expect(editor).toHaveCount(0);
+  await expectCellWriteSettled(grid);
+  await expect(shown).toHaveText("Submitted from the inspector");
+  expect(sent).toHaveLength(2);
+
+  // The saved text typed back over the submitted one is an edit: the cell
+  // shows it and it is sent.
+  await submit("Submitted again");
+  await reached[2]?.promise;
+  await open();
+  await expect(editor).toHaveValue("Submitted again");
+  await editor.fill("Submitted from the inspector");
+  await editor.press("Enter");
+  await expect(editor).toHaveCount(0);
+  await expect(shown).toHaveText("Submitted from the inspector");
+  await expectCellWriteMarker(grid, "pending");
+  answers[2]?.release();
+  await reached[3]?.promise;
+  expect(sent.slice(2)).toEqual([
+    "Submitted again",
+    "Submitted from the inspector",
+  ]);
+  await held.dispose();
+});
+
 test("Inspector field editors attach in place and a compact row submits on Enter", async ({
   page,
 }) => {

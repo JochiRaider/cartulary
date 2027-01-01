@@ -7,6 +7,10 @@ import { workbookCellEditorName } from "../../models/workbookGridState";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import { preserveWorkbookRowObservation } from "../../query/workbookRowObservation";
+import {
+  type WorkbookCellWriteState,
+  workbookCellWriteShown,
+} from "../../runtime/workbookCellWriteProjection";
 import type { RowValues } from "./timelineFieldRegistry";
 import {
   type CollectionItem,
@@ -47,6 +51,31 @@ export type WorkbookRow = WorkbookVersionedRecord & {
   /** Canonical accepted cells; display strings and pending work never rewrite them. */
   readonly rawRow: TimelineApiRow | null;
 };
+
+/** A row the server holds: everything but the creation row. */
+export type CommittedWorkbookRow = WorkbookRow & { readonly recordId: string };
+
+export function isCommittedWorkbookRow(
+  row: WorkbookRow,
+): row is CommittedWorkbookRow {
+  return row.recordId !== null;
+}
+
+/**
+ * The row and the editor a collection draft was typed in. The Inspector edits
+ * saved records only, so its target names one; the grid's row may be the
+ * creation row, which has no record yet.
+ */
+export type TimelineCollectionTarget =
+  | { readonly surface: "grid"; readonly rowKey: string }
+  | { readonly surface: "inspector"; readonly recordId: string };
+
+/** A saved row's key is its record identifier. */
+export function timelineCollectionTargetRowKey(
+  target: TimelineCollectionTarget,
+): string {
+  return target.surface === "grid" ? target.rowKey : target.recordId;
+}
 
 /**
  * The accessible name of a Timeline cell's editor: the workbook's cell editor
@@ -128,6 +157,28 @@ export function readTimelineCellValue(
   fieldKey: string,
 ): unknown {
   return row?.cells[fieldKey]?.value ?? null;
+}
+
+/**
+ * What a text cell shows: the value its unsaved write submitted, where the
+ * client holds it, else the saved one (Design §8.2). The cell and its editor
+ * both read this.
+ */
+export function readTimelineShownValue(
+  row: Pick<WorkbookRow, "rawRow" | "recordId">,
+  fieldKey: string,
+  cellWrite: (
+    recordId: string,
+    fieldKey: string,
+  ) => WorkbookCellWriteState | null,
+): unknown {
+  const shown =
+    row.recordId === null
+      ? null
+      : workbookCellWriteShown(cellWrite(row.recordId, fieldKey));
+  return shown === null
+    ? readTimelineCellValue(row.rawRow, fieldKey)
+    : shown.value;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

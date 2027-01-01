@@ -13,7 +13,11 @@ import type {
   TimelineScalarBinding,
   TimelineScalarEditorSurface,
 } from "../models/timelineFieldRegistry";
-import type { WorkbookRow } from "../models/timelineRowModel";
+import type {
+  CommittedWorkbookRow,
+  TimelineCollectionTarget,
+  WorkbookRow,
+} from "../models/timelineRowModel";
 
 export type TimelineEntityIndex = Record<string, { label: string }>;
 
@@ -43,6 +47,8 @@ export type TimelineScalarGridCommit = (
   rowKey: string,
   field: keyof RowValues,
   value: string,
+  /** Only an editor left as it opened says so; any other value is an edit. */
+  untouched?: boolean,
 ) => GridEditCommitResult;
 
 export type RegisterTimelineInput = (
@@ -53,28 +59,30 @@ export type RegisterTimelineInput = (
 ) => void;
 
 export type TimelineCollectionSave = (
-  rowKey: string,
+  target: TimelineCollectionTarget,
   fieldKey: CollectionFieldKey,
   focusField: CollectionDraftKey,
   draftValueOverride?: string,
-  surface?: TimelineScalarEditorSurface,
 ) => void;
 
 export type TimelineCollectionKeyDown = (
   event: ReactKeyboardEvent<HTMLInputElement>,
-  rowKey: string,
+  target: TimelineCollectionTarget,
   fieldKey: CollectionFieldKey,
   draftKey: CollectionDraftKey,
-  surface?: TimelineScalarEditorSurface,
 ) => void;
 
+/** The Inspector shows a saved record only, so its row has an identifier. */
+export type TimelineCollectionPlacement =
+  | { readonly surface: "grid"; readonly row: WorkbookRow }
+  | { readonly surface: "inspector"; readonly row: CommittedWorkbookRow };
+
 export type RenderTimelineCollectionInput = (
-  row: WorkbookRow,
+  placement: TimelineCollectionPlacement,
   binding: TimelineCollectionBinding,
   focusTargetRef?:
     | ((element: GridEditorFocusTarget | null) => void)
     | undefined,
-  surface?: TimelineScalarEditorSurface,
 ) => ReactNode;
 
 export type RenderTimelineGridEditor = (

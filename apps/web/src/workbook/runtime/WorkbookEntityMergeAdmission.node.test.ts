@@ -54,7 +54,6 @@ function setup(type: "host" | "identity") {
     baseRowVersion: recordId === review.loser.recordId ? 2 : 7,
     changes: [{ field_key: `${type}.display_name`, value: "Edited" }],
     fieldKey: `${type}.display_name`,
-    localValue: "Edited",
     recordId,
     rowLabel: "Entity",
     surfaceLabel: "Entities",

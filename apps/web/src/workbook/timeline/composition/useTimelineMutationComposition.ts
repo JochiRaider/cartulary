@@ -354,13 +354,14 @@ export function useTimelineMutationComposition({
   );
   const mutations = useTimelineMutationCommands({
     captureActionBlocksRecord,
+    cellWrites: mutationRuntime.cellWrites,
     beginViewportContinuity: grid.beginViewportContinuity,
     clearViewportContinuity: grid.clearViewportContinuity,
     clientInstanceId: mutationRuntime.scope.clientInstanceId,
     conflictQueueRef: rowMutations.refs.conflictQueueRef,
     editorDraftRegistry: foundation.editorDraftRegistry,
     enqueuePendingReplayUnit: replay.enqueuePendingReplayUnit,
-    withdrawRejectedCellWrite: replay.withdrawRejectedCellWrite,
+    discardUnsavedCellWrite: replay.discardUnsavedCellWrite,
     incidentId: incident.id,
     latestCommittedTimelineRow:
       rowMutations.commands.latestCommittedTimelineRow,

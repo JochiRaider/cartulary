@@ -1,5 +1,11 @@
 import { timelineScalarEditorTestId } from "@cartulary/ui-contracts";
-import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { createTimelineEditorDraftRegistry } from "../editing/useTimelineEditorDraftRegistry";
 import { TimelineScalarEditor } from "./TimelineScalarEditor";
@@ -24,6 +30,7 @@ it("TimelineScalarEditor preserves controlled draft read-only presence and commi
   });
   const props = {
     committedValue: "Committed",
+    shownValue: "Committed",
     editorDraftRegistry: registry,
     controlId: "timeline-editor-test",
     dataTestId,
@@ -130,6 +137,47 @@ it("TimelineScalarEditor preserves controlled draft read-only presence and commi
   fireEvent.input(input, { target: { value: "Ignored" } });
   expect(onDraftChange).not.toHaveBeenCalled();
   expect(input.readOnly).toBe(true);
+
+  // Opened on a cell whose write is on its way, an editor starts with the
+  // text the cell shows. The refusal of that write leaves the text alone; a
+  // newly saved value replaces it while nothing is typed.
+  const pendingTestId = `${dataTestId}-pending`;
+  const opened = {
+    ...props,
+    dataTestId: pendingTestId,
+    rowKey: "record-3",
+    rowRecordId: "record-3",
+  };
+  const pending = render(
+    <TimelineScalarEditor {...opened} shownValue="On its way" />,
+  );
+  const open = screen.getByTestId(pendingTestId) as HTMLTextAreaElement;
+  expect(open.value).toBe("On its way");
+  pending.rerender(<TimelineScalarEditor {...opened} />);
+  expect(open.value).toBe("On its way");
+  pending.rerender(
+    <TimelineScalarEditor
+      {...opened}
+      committedValue="From a peer"
+      shownValue="From a peer"
+    />,
+  );
+  expect(open.value).toBe("From a peer");
+  pending.unmount();
+
+  // Once edited, the editor does not go back to the text it opened with: a
+  // settled draft leaves the saved value.
+  const draft = {
+    rowKey: opened.rowKey,
+    field: "activitySynopsisText" as const,
+    surface: "grid" as const,
+  };
+  render(<TimelineScalarEditor {...opened} shownValue="On its way" />);
+  const edited = screen.getByTestId(pendingTestId) as HTMLTextAreaElement;
+  fireEvent.input(edited, { target: { value: "Typed" } });
+  expect(edited.value).toBe("Typed");
+  act(() => registry.deleteDraft(draft));
+  expect(edited.value).toBe("Committed");
 });
 
 it("TimelineScalarEditor leaves managed departure to the grid owner", () => {
@@ -145,6 +193,7 @@ it("TimelineScalarEditor leaves managed departure to the grid owner", () => {
   render(
     <TimelineScalarEditor
       committedValue={"Saved\r\nsecond line"}
+      shownValue={"Saved\r\nsecond line"}
       controlId="managed-editor"
       dataTestId={dataTestId}
       editorDraftRegistry={registry}

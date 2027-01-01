@@ -188,6 +188,38 @@ export function decideSemanticGridKey<Row>({
   };
 }
 
+/**
+ * Where Enter and Tab lead from a cell's editor, in every grid. Without
+ * spreadsheet keys Enter takes the next row's cell and Tab leaves the grid.
+ */
+export function decideEditorDeparture<Row>(
+  model: GridSemanticPresentationModel<Row>,
+  anchor: GridCellAnchor,
+  input: { readonly key: "Enter" | "Tab"; readonly shiftKey: boolean },
+  policy: {
+    readonly keyboardNavigation: "region" | "spreadsheet";
+    readonly draftFieldKeys: readonly string[];
+    readonly range: GridCellRange | null;
+  },
+): SemanticGridDecision {
+  if (policy.keyboardNavigation === "spreadsheet")
+    return decideSpreadsheetNavigation(
+      model,
+      anchor,
+      input,
+      policy.draftFieldKeys,
+      policy.range,
+    );
+  if (input.key === "Tab")
+    return { kind: "exit_grid", backwards: input.shiftKey };
+  const target = navigateSemanticPresentation(model, anchor, {
+    key: input.shiftKey ? "ArrowUp" : "ArrowDown",
+  });
+  return target === null
+    ? { kind: "ignore" }
+    : { kind: "navigate", range: null, target, timelineMeasurement: false };
+}
+
 export function decideSpreadsheetNavigation<Row>(
   model: GridSemanticPresentationModel<Row>,
   anchor: GridCellAnchor,

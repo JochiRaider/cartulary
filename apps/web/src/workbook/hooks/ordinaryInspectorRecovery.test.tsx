@@ -90,7 +90,6 @@ it("verifies committed versions through the source owner before capture and excl
       f.runtime.enqueuePatch({
         ...request,
         fieldKey: "note.body",
-        localValue: "Later grid text",
         rowLabel: "Note",
         surfaceLabel: "Notes",
       }).kind,

@@ -451,6 +451,73 @@ test("A rejection released after cell departure marks the cell and moves nothing
   }
 });
 
+test("A cell in conflict shows the saved value and its editor the draft on Timeline, Hosts and Decisions", async ({
+  page,
+}) => {
+  for (const surface of [
+    {
+      view: timelineViewSchemaId,
+      field: "timeline.activity_synopsis_text",
+      cells: {},
+    },
+    {
+      view: hostsViewSchemaId,
+      field: "host.display_name",
+      cells: { "host.hostname": "conflict.example" },
+    },
+    {
+      view: decisionsViewSchemaId,
+      field: "decision.summary",
+      cells: {
+        "decision.decision_type": "containment",
+        "decision.rationale": "Evidence of the saved value",
+        "decision.status": "proposed",
+      },
+    },
+  ]) {
+    const incident = await createIncident(
+      page,
+      uniqueIncidentKey("CONFLICT-CELL"),
+      "Conflicted cell evidence",
+    );
+    const row = await createViewRow(page, incident, surface.view, {
+      client_txn_id: uniqueTxn("conflict-cell"),
+      [surface.field]: "As saved",
+      ...surface.cells,
+    });
+    const id = row.record_id;
+    await openSurface(page, surface, incident);
+    const held = await holdPatch(page, id);
+    const input = await open(page, surface, id);
+    await input.fill("My draft");
+    await input.press("Enter");
+    await held.waitForHit;
+    await expectCellWriteMarker(cell(page, surface, id), "pending");
+    await expect(display(page, surface, id)).toHaveText("My draft");
+    await patchRecord(page, id, {
+      view_schema_id: surface.view,
+      base_row_version: row.row_version,
+      client_txn_id: uniqueTxn("conflict-cell-peer"),
+      changes: [{ field_key: surface.field, value: "From a peer" }],
+    });
+    held.release();
+    // The cell keeps the saved value visible; the draft is kept apart from it
+    // and comes back with the editor (Design §8.2).
+    await expectCellWriteMarker(cell(page, surface, id), "conflicted");
+    await expect(display(page, surface, id)).toHaveText("From a peer");
+    await display(page, surface, id).click();
+    await expect(editor(page, surface, id)).toHaveValue("My draft");
+    await editor(page, surface, id).press("Escape");
+    await expectCellWriteMarker(cell(page, surface, id), "conflicted");
+    await expect(display(page, surface, id)).toHaveText("From a peer");
+    await openRecoveryItem(page, /^Same-field conflict ·/);
+    await page.getByTestId(workbookConflictControlTestId("keep-saved")).click();
+    await expectCellWriteSettled(cell(page, surface, id));
+    await expect(display(page, surface, id)).toHaveText("From a peer");
+    await held.dispose();
+  }
+});
+
 test("A write paused for reauthentication stays pending until it is saved on Timeline, Hosts and Identities", async ({
   page,
   sessionTracker,

@@ -168,7 +168,6 @@ function fixture() {
         rowSnapshot: authored,
         continueOnFreshDraft: true,
         detectAutoResolution: false,
-        promoteToCommittedRowInspect: false,
         viewportContinuityToken: undefined,
       },
       onSettled,

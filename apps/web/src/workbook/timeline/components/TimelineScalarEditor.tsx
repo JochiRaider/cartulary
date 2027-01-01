@@ -58,9 +58,11 @@ export function TimelineScalarEditor({
   prompt,
   rowKey,
   rowRecordId,
+  shownValue,
 }: {
   readonly accessibleLabel?: string | undefined;
   readonly blockedByConflict?: boolean | undefined;
+  /** The saved value. It stands under any unsaved write of the cell. */
   readonly committedValue: string;
   readonly controlId: string;
   readonly dataTestId: string;
@@ -111,14 +113,30 @@ export function TimelineScalarEditor({
   readonly rowKey: string;
   readonly rowRecordId: string | null;
   readonly readOnly?: boolean | undefined;
+  /** What the cell shows: the value of its unsaved write, or the saved one. */
+  readonly shownValue: string;
 }) {
+  // The editor opens on what its cell shows. It keeps that text until the
+  // first edit and while the saved value under it stands, so a refusal of the
+  // write it opened on takes no text from it; a newly saved value replaces it,
+  // as it does in the cell. Once edited, the editor shows its draft, and the
+  // saved value where the draft is settled.
+  const [opened, setOpened] = useState(() =>
+    editorDraftRegistry.draftValue({ rowKey, field, surface }) === undefined
+      ? { over: committedValue, text: shownValue }
+      : null,
+  );
+  const startValue =
+    opened !== null && committedValue === opened.over
+      ? opened.text
+      : committedValue;
   const editorValue = useSyncExternalStore(
     editorDraftRegistry.subscribe,
     useCallback(
       () =>
         editorDraftRegistry.draftValue({ rowKey, field, surface }) ??
-        committedValue,
-      [editorDraftRegistry, rowKey, field, committedValue],
+        startValue,
+      [editorDraftRegistry, rowKey, field, startValue],
     ),
   );
   // The control holds line feeds only. A draft read from it keeps every line
@@ -126,6 +144,13 @@ export function TimelineScalarEditor({
   // the control's text.
   const draftFrom = (control: HTMLInputElement | HTMLTextAreaElement) =>
     storedTextAfterEdit(editorValue, control.value);
+  const publishEdit = (
+    value: string,
+    input: { readonly composing: boolean; readonly pasteCompleted: boolean },
+  ) => {
+    setOpened(null);
+    onDraftChange(rowKey, field, surface, value, input);
+  };
   const hasActiveEditRef = useRef(false);
   const [clipboardError, setClipboardError] = useState<string | null>(null);
 
@@ -175,7 +200,7 @@ export function TimelineScalarEditor({
     const native = event.nativeEvent;
     const value = draftFrom(event.currentTarget);
     setClipboardError(null);
-    onDraftChange(rowKey, field, surface, value, {
+    publishEdit(value, {
       composing:
         editorDraftRegistry.isComposing(rowKey) ||
         (native instanceof InputEvent && native.isComposing),
@@ -211,13 +236,13 @@ export function TimelineScalarEditor({
     if (readOnly) return;
     if (
       event.key === "Escape" &&
-      (editorValue !== committedValue || onCloseGridEditor !== undefined)
+      (editorValue !== startValue || onCloseGridEditor !== undefined)
     ) {
       event.preventDefault();
-      if (editorValue !== committedValue) {
-        onDraftChange(rowKey, field, surface, committedValue);
+      if (editorValue !== startValue) {
+        onDraftChange(rowKey, field, surface, startValue);
       }
-      onCloseGridEditor?.(false, committedValue);
+      onCloseGridEditor?.(false, startValue);
       return;
     }
     onKeyCommit(event, rowKey, field, surface, draftFrom(event.currentTarget));
@@ -259,7 +284,7 @@ export function TimelineScalarEditor({
     ) => {
       if (readOnly) return;
       editorDraftRegistry.beginComposition(rowKey);
-      onDraftChange(rowKey, field, surface, draftFrom(event.currentTarget), {
+      publishEdit(draftFrom(event.currentTarget), {
         composing: true,
         pasteCompleted: false,
       });
@@ -268,7 +293,7 @@ export function TimelineScalarEditor({
       event: ReactFormEvent<HTMLInputElement | HTMLTextAreaElement>,
     ) => {
       if (!readOnly)
-        onDraftChange(rowKey, field, surface, draftFrom(event.currentTarget), {
+        publishEdit(draftFrom(event.currentTarget), {
           composing: false,
           pasteCompleted: false,
         });

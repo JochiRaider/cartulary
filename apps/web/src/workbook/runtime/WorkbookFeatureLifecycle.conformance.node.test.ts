@@ -91,7 +91,6 @@ function queuedPatch(
     baseRowVersion,
     changes: [{ field_key: "timeline.activity_synopsis_text", value }],
     fieldKey: "timeline.activity_synopsis_text",
-    localValue: value,
     recordId,
     rowLabel: "Task",
     surfaceLabel: "Timeline",

@@ -375,7 +375,10 @@ way to change the size. On "Yes, commit and land" it is one commit on
 WS-37" the five gaps of focus and keys, G-79 to G-83, are built (§11.17). Unit
 OS-50 is drafted for the words of Core 03 on `Esc` and not adopted. On "Yes,
 commit and land" WS-37 is one commit on `459715b93`, to which `main` is
-fast-forwarded; it is not pushed.
+fast-forwarded; it is not pushed. On "Start WS-38" the five gaps of dead
+paths and one source, G-84 to G-88, are built (§11.18). On "Yes, commit and
+land" WS-38 is one commit on `6f5b33af6`, to which `main` is fast-forwarded;
+it is not pushed. Findings F-133 to F-136 are recorded there and not planned.
 
 ## 1. How the walk was done
 
@@ -18681,7 +18684,8 @@ visible. Built (§11.17).**
 
 #### Dead paths, and one source for a value being saved (WS-38)
 
-**G-84. The scalar editor's unreached key model goes (F-94). Removal.**
+**G-84. The scalar editor's unreached key model goes (F-94). Removal.
+Built (§11.18).**
 
 - Remediation: the navigation and save half of
   `timelineKeyboardIntentModel.ts` goes, with the executors in
@@ -18700,7 +18704,8 @@ visible. Built (§11.17).**
   shows no call of the removed answers; those rows, the mark that the
   performance contracts name, and the dead-code gate pass after the removal.
 
-**G-85. A flag that is always false goes (F-95). Removal, if proved.**
+**G-85. A flag that is always false goes (F-95). Removal, if proved. Built
+(§11.18).**
 
 - Remediation: `promoteToCommittedRowInspect` is deleted from the six files
   that set, carry and read it and from the tests that pass it, with the
@@ -18722,7 +18727,8 @@ visible. Built (§11.17).**
 - Passes when: the type holds, the Timeline's unit and browser rows pass,
   and no text search finds the name.
 
-**G-86. One handler for Enter in a grid editor (F-118). Removal.**
+**G-86. One handler for Enter in a grid editor (F-118). Removal. Built
+(§11.18), with its first criterion corrected.**
 
 - Remediation: the grid adapter's test version handles Enter and Tab in the
   capture phase for every grid, as the production one does. Then the Enter
@@ -18744,7 +18750,7 @@ visible. Built (§11.17).**
   that commit with Enter pass unchanged.
 
 **G-87. A cell reads its value being saved from one place (F-82). Traced
-(§11.12): rewritten. Structure, visible in a conflict.**
+(§11.12): rewritten. Structure, visible in a conflict. Built (§11.18).**
 
 - What the trace found: the driver holds a value and the projection does not
   in three cases. (1) An edit refused because the queue is full. The cell
@@ -18783,7 +18789,7 @@ visible. Built (§11.17).**
   G-46 pass on Hosts, a generic surface and Timeline.
 
 **G-88. A Timeline editor starts from the value its cell shows (F-81).
-Visible. D-38. After G-87.**
+Visible. D-38. After G-87. Built (§11.18), but for one sentence.**
 
 - Remediation: the scalar editor takes the shown value as its start and as
   what it compares its text with, as the other surfaces do. A Timeline cell
@@ -19471,12 +19477,13 @@ to the maintainer. These are added.
   traces made.
 - **Per-slice readiness.** WS-34 is done. Of WS-36, G-73, G-74, G-76 and
   G-77 are built (§11.13), and so are G-75 (§11.14) and G-78 (§11.16). WS-37
-  is built whole, G-79 to G-83 (§11.17). No gap
+  is built whole, G-79 to G-83 (§11.17), and so is WS-38, G-84 to G-88
+  (§11.18). No gap
   waits for a decision. Every later workstream follows the order of §11.5,
   and a gap that names a unit waits for its adoption.
 - **Implementation authorization.** On 2026-12-31 the maintainer started
   WS-34 and then WS-36 with its four repairs that change tests only, G-73,
-  G-74, G-76 and G-77, then G-75 and then G-78, and then WS-37. This section authorizes no
+  G-74, G-76 and G-77, then G-75 and then G-78, and then WS-37 and WS-38. This section authorizes no
   other change to code, specifications, tests or goldens, and no commit.
 
 ### 11.10 Execution record
@@ -19499,6 +19506,8 @@ to the maintainer. These are added.
 | 2026-12-31 | "Yes, commit and land". | G-78 is one commit, moved from `038b265b2` onto `96be2f1c3`. The four commits between the two touch none of its files, `make generate` changes nothing, and the patch is the same. There the lints and the source checks pass, and so do the 35 rows of `make test-slice AFFECTED=check`, the new row with the two others that prove the helper, and `web.design.accessibility.metadata_editing`, whose test `main` had repaired in between and which changes the size too. The browser suites were not repeated there. `main` is fast-forwarded to the commit. Nothing is pushed. |
 | 2026-12-31 | "Start WS-37". | §11.17. G-79 to G-83 are built, each with a check that failed first. A row's command keeps focus beside an inspector, the grid rests at its end when the window grows, `Esc` closes an inspector beside the grid only from inside, a press on a blank place moves no focus, and the options of Return are a menu. The four browser suites, the affected rows of `make check` and the 34 further rows of `make ci` that the change reaches pass; three browser tests changed with the rule for `Esc`. 81 goldens are replaced once, each for the new mark of the Return options. F-132 is recorded and not planned. Unit OS-50 is drafted and not adopted. Nothing is committed. |
 | 2026-12-31 | "Yes, commit and land". | WS-37 is one commit, moved from `0e750373c` onto `459715b93`. Of the files it changes, the seven commits between the two touch three lists only: the browser batches, the source ownership and the render index. The first two joined without a conflict, `make generate` wrote the third, and the rest of the patch is the same. There the lints, the dead-code gate and the source checks pass, and so do the 795 rows of `make test-slice AFFECTED=check`, the six new browser rows, the row of the view bar and the three rows whose tests changed with `Esc`. The browser suites and the visual suite were not repeated there; no golden differs between the two bases. `main` is fast-forwarded to the commit. Nothing is pushed. |
+| 2027-01-01 | "Start WS-38". | §11.18. G-84 to G-88 are built. The unreached key model, the flag that was always false, the second handler for Enter and the second store for a value being saved are gone, each proved dead or doubled first; a cell in conflict on Hosts, Identities and the generic surfaces shows the saved value, and a Timeline editor opens on what its cell shows. The functional suite refused two versions of one rule of G-88, and the third passes. On the finished code the four browser suites pass, 643 rows, with the 604 affected rows of `make check`, the 26 further rows of `make ci` that the change reaches and the visual suite, with no golden changed. F-133 to F-136 are recorded and not planned. Nothing is committed. |
+| 2027-01-01 | "Yes, commit and land". | WS-38 is one commit, moved from `8e0f7ffad` onto `6f5b33af6`. Of the files it changes, the eight commits between the two touch three lists only: the workbook's rows, the browser batches and the render index. The first two joined without a conflict, `make generate` wrote the third, and the rest of the patch is the same. There the lints, the dead-code gate and the source checks pass, and so do the 604 rows of `make test-slice AFFECTED=check`, the two new browser rows and the two clipboard rows that had refused earlier versions of G-88. The browser suites and the visual suite were not repeated there; no golden differs between the two bases. `main` is fast-forwarded to the commit. Nothing is pushed. |
 
 ### 11.11 Specification units (WS-35)
 
@@ -20162,3 +20171,125 @@ change, because their inputs cannot be stated, were not run; none of them
 reads what changed here. The functional and the stateful suite were not
 repeated whole after the 24 px of the trigger and the three test changes; the
 rows named above were. `make check` and `make ci` were not run as a whole.
+
+### 11.18 WS-38: dead paths and one source (G-84 to G-88), 2027-01-01
+
+On the maintainer's "Start WS-38". Built and run in the worktree
+`ws29-part-a` on `8e0f7ffad`, in the order of §11.5. No specification, schema
+or migration changes.
+
+**How a path was proved dead.** Before anything was removed, each candidate
+threw an error that names it. Every browser row fails on an uncaught error, so
+a row that reaches a candidate cannot pass. All 487 functional, 77 stateful
+and 61 accessibility rows ran on that build, and none met one of the errors.
+One accessibility row timed out beside other load and passed alone. The same
+errors were then widened to keys that do arrive, and the rows that press them
+failed: that is the control, for G-84 and G-86. G-85 has no such control. No
+row reached its branch even widened, so it rests on its type.
+
+**G-84, the unreached key model is gone.** The scalar half of
+`timelineKeyboardIntentModel.ts`, the executors only it called and its timing
+call are deleted, 13 files and about 370 lines net. What stays is the mapping
+of the work area's shortcuts.
+
+**G-85, the flag is gone.** The type holds: the inspector's collection save
+now takes a target that always has a record, every caller compiles, and so
+the flag was false wherever it was read.
+
+**G-86, one handler for Enter and Tab.** `decideEditorDeparture` states where
+the two keys lead. The product's editor frame and the test adapter both use
+it, and the handler in `WorkbookGridEditorControl.tsx` is gone, its `Escape`
+half too: an open native list keeps its own `Escape`, and the row that
+dismisses one passes. **Corrected:** F-118 said that the unit tests of the
+other surfaces commit through the second handler. They did not. With an error
+in both halves, 1,498 unit tests passed. The criterion "the unit tests fail"
+could therefore not be met as written; a new case runs both adapters over the
+same keys, fails with the old test adapter and passes with the repaired one.
+
+**G-87, one source for a value being saved.** The driver's `visibleEdit`
+store is gone. A write that the full queue refuses is a third state of the
+queue's facts, with its value, and ends at the next edit of the cell or at its
+discard. A cell of Hosts, Identities or a generic surface in a same-field
+conflict now shows the saved value; the analyst's text stays in the editor and
+the resolver. The change reached more files than the gap names, because the
+store's discard had its own path through the grid, the list of edits outside
+the view and the Timeline commands. They are one path now, and a discard from
+that list also ends a refused or a rejected value.
+
+**G-88, the editor starts from what its cell shows.** Cell and editor read
+`readTimelineShownValue`. An editor left as it was opened writes nothing. The
+text stays when the write it opened on is refused, until the first edit, and
+the refusal is shown where the write was made. The saved text typed back over
+a write on its way is an edit and is sent; before, it was dropped without a
+word and the other write won.
+
+One sentence of the gap is **not** built: that typing the pending text again
+counts as no change. A first version did that, and the functional suite
+refused it. Core 03 REQ-03-111 calls an "equal-valued newer gesture" authoring
+of its own. Such an edit is admitted as before, and the queue settles it
+without a request where its own earlier write stored the same text.
+
+The suite refused a second version too. It took any value without a draft for
+an untouched editor, so a paste over a selected cell, which has no draft, saved
+nothing. Now only the editor says that it is untouched, when it commits; any
+other value is an edit.
+
+**What the build found.** All four are older than this workstream, and none
+is changed by it.
+
+- **F-133. An editor left unchanged on Hosts writes, and its cell turns
+  invalid.** Open a cell, type nothing, press `Enter`: the client sends the
+  saved value, the server answers `400` with `no_effective_change`, the cell
+  is marked invalid and the save state reads `Conflict`. Seen on Hosts with
+  `main`'s product code too (`ws38-obs-3`, `ws38-obs-4`). By its cause it holds
+  on Identities and the generic surfaces. Timeline sends nothing. The gap's
+  words "as the other surfaces do" are wrong here. The repair is one rule in
+  one place: the editor frame commits nothing when no edit was made.
+- **F-134. A grid edit conflicts with the analyst's own inspector write.**
+  While the inspector's write of a record waits for its answer, a grid edit of
+  the same field is sent at once with the same row version. The server takes
+  the first and answers `409` to the second, and the analyst is asked to
+  resolve a conflict with themselves. Seen on Timeline with `main`'s product
+  code too (`ws38-obs-2`, `ws38-obs-5`); by reading, the other surfaces' driver
+  does the same. Core 03 REQ-03-035 asks for the wait: "A same-record pending
+  write MUST NOT be considered safe for dependent dispatch until that committed
+  version has been accepted". The inspector's writes already wait for the
+  queue; the queue does not wait for them.
+- **F-135. The notice of a full queue goes too early.** By reading only: the
+  next admitted write of any cell clears the overflow notice, though Core 03
+  REQ-03-099 keeps its status action until the refused work is handled. The
+  refused cell keeps its mark.
+- **F-136. A chosen button of the danger tone turns dark on dark when
+  pressed.** `danger:active` sets its own text colour and outweighs the rule
+  of the chosen button, whose pointer states name a background only. No
+  product button has both, so no analyst sees it. The browser row
+  `control_layer_pointer_states` asks for the right colour and still passes
+  almost always: it reads the colour before the transition has moved. It
+  failed once in this workstream's runs (`ws38-f2-functional`), showed the
+  dark text for ten seconds, and passed three times alone
+  (`ws38-ctl-1` to `-3`). The repair is the text colour in the chosen button's
+  pointer paint, and a check that reads after the transition.
+
+**Checks.** Each new check failed first, or fails with its part switched off.
+
+| Run | Result |
+| --- | --- |
+| The browser suites with the errors in place; the widened errors, `ws38-control-wb` and `-tl3` | No candidate is reached; the rows that press the widened keys fail on them |
+| `ws38-before-1`; `ws38-after-2`, `ws38-after-4`: the two new browser rows | Hosts shows "My draft" under a conflict, and the Timeline editor opens on the replaced text; both pass |
+| Parts switched off one by one: two of G-87, eight of G-88 | Each is caught |
+| `ws38-full-functional`, stopped at 399 rows; `ws38-clip-1` | `scalar_clipboard_continuity` refuses the first version of the G-88 rule; it passes with the second |
+| `ws38-f2-functional`; `ws38-clip-2` | 487 of 489 rows pass. `clipboard_fidelity` refuses the second version and passes with the third; `control_layer_pointer_states` is F-136 |
+| On the finished code: `ws38-f3-functional`, `-stateful`, `-accessibility`, `-support` | 489 of 489, 77 of 77, 61 of 61 and 16 of 16 rows pass |
+| `ws38-affected-2`, `make test-slice AFFECTED=check` | 604 of 604 rows pass |
+| `ws38-left-*`: the rows that only `make ci` holds and the change reaches, by owner | 26 of 26 pass |
+| `ws38-v1-visual`, without an update | 60 of 60 rows pass |
+| `make generate`; `make lint` with `CHECK=types`, `frontend` and `frontend-boundary`; `make source-check` with `CHECK=catalog`, `generated` and `schema`; `make frontend-fallow-static`; `make lint-markdown` | Pass on the finished code |
+
+**The goldens.** None changed.
+
+**Limits.** F-133 to F-135 were not tried on every surface; each says where
+it was seen and what was only read. 12 rows that `make ci` lists for every
+change, because their inputs cannot be stated, were not run: they test the
+tools, the stacks and the release lists, not the workbook. `make check` and `make ci` were not run as a whole.
+The runs above are on `8e0f7ffad`; what was run on the base it landed on is in
+§11.10.

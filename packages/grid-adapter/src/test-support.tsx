@@ -105,6 +105,7 @@ import {
 import { createSemanticFocusRequests } from "./semanticFocusRequest";
 import {
   activeMultiCellRange,
+  decideEditorDeparture,
   decideSemanticGridKey,
   decideSpreadsheetNavigation,
   normalizeGridKey,
@@ -1239,14 +1240,18 @@ function TestGridDataCell<Row>({
         <TestGridEditor
           invalid={cellState.invalid}
           prepareNavigation={(key, shiftKey) => {
-            const decision = decideSpreadsheetNavigation(
+            const decision = decideEditorDeparture(
               presentation,
               anchor,
               { key, shiftKey },
-              keyboardPolicy.draftFieldKeys(),
-              keyboardPolicy.rangeKeyboardEntry === "cycle"
-                ? rangeRef.current
-                : null,
+              {
+                keyboardNavigation: keyboardPolicy.mode,
+                draftFieldKeys: keyboardPolicy.draftFieldKeys(),
+                range:
+                  keyboardPolicy.rangeKeyboardEntry === "cycle"
+                    ? rangeRef.current
+                    : null,
+              },
             );
             return () => {
               if (decision.kind === "navigate")
@@ -1264,7 +1269,6 @@ function TestGridDataCell<Row>({
           }}
           seed={activeEditor?.seed}
           activation={activeEditor?.activation}
-          keyboardNavigation={keyboardPolicy.mode}
           adapter={column.editor}
           row={gridRow.data}
           target={{
@@ -2077,7 +2081,6 @@ function TestGridEditor<Row>({
   invalid,
   seed,
   activation,
-  keyboardNavigation,
   prepareNavigation,
   adapter,
   row,
@@ -2087,7 +2090,6 @@ function TestGridEditor<Row>({
   /** The cell's rejection, which an editor opened on it starts with. */
   readonly invalid: GridSemanticStateInput["invalid"];
   readonly seed?: unknown;
-  readonly keyboardNavigation: "region" | "spreadsheet";
   readonly activation?: GridEditorActivation | undefined;
   readonly prepareNavigation: (
     key: "Enter" | "Tab",
@@ -2212,10 +2214,7 @@ function TestGridEditor<Row>({
           event.stopPropagation();
           return;
         }
-        if (
-          keyboardNavigation === "spreadsheet" &&
-          (event.key === "Enter" || event.key === "Tab")
-        ) {
+        if (event.key === "Enter" || event.key === "Tab") {
           event.preventDefault();
           event.stopPropagation();
           const key = event.key;
@@ -2226,6 +2225,7 @@ function TestGridEditor<Row>({
         }
         if (event.key === "Escape") {
           event.preventDefault();
+          event.stopPropagation();
           closed.current = true;
           adapter.discardDraft?.(row);
           onClose();

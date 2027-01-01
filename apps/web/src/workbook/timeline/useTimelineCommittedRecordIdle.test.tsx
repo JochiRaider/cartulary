@@ -49,7 +49,6 @@ function fixture() {
       baseRowVersion: 1,
       changes: [{ field_key: "summary", value: "draft" }],
       fieldKey: "summary",
-      localValue: "draft",
       recordId,
       rowLabel: "Row",
       surfaceLabel: "Timeline",

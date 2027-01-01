@@ -38,19 +38,19 @@ import {
   hasCollectionDraft,
   inputFocusKey,
   type TimelineCollectionBinding,
-  type TimelineScalarEditorSurface,
 } from "../models/timelineFieldRegistry";
 import { buildTagRemovalChange } from "../models/timelineMutationIntents";
 import {
   normalizeTimelineFullRow,
   readTimelineTagItems,
+  type TimelineCollectionTarget,
   timelineCellEditorName,
-  type WorkbookRow,
 } from "../models/timelineRowModel";
 import type { TimelineInspectorDetailsOwner } from "./TimelineInspectorDetails";
 import type {
   RegisterTimelineInput,
   TimelineCollectionKeyDown,
+  TimelineCollectionPlacement,
   TimelineCollectionSave,
   TimelineEntityIndex,
 } from "./TimelineWorkbookRendererTypes";
@@ -93,13 +93,11 @@ type TimelineCollectionCellProps = {
     itemRef: string,
     element: HTMLElement | null,
   ) => void;
-  readonly row: WorkbookRow;
-  readonly surface: TimelineScalarEditorSurface;
   readonly updateTimelineSurfaceFocusAnchor: (
     recordId: string | null,
     fieldKey: string,
   ) => void;
-};
+} & TimelineCollectionPlacement;
 
 export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
   const { binding, label, row, surface } = props;
@@ -169,6 +167,10 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
     row,
   });
   const isInspector = surface === "inspector";
+  const target: TimelineCollectionTarget =
+    props.surface === "inspector"
+      ? { surface: "inspector", recordId: props.row.recordId }
+      : { surface: "grid", rowKey: row.key };
   const canRemoveTags =
     !props.readOnly &&
     (props.tagRemovalOwner === undefined || patchState.canSubmit);
@@ -698,11 +700,10 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
               return;
             }
             props.queueCollectionSave(
-              row.key,
+              target,
               binding.fieldKey,
               binding.draftKey,
               event.currentTarget.value,
-              surface,
             );
             if (
               !hasCollectionDraft(binding.fieldKey, event.currentTarget.value)
@@ -735,20 +736,18 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
               else if (row.recordId !== null)
                 props.handleCollectionKeyDown(
                   event,
-                  row.key,
+                  target,
                   binding.fieldKey,
                   binding.draftKey,
-                  surface,
                 );
               return;
             }
             if (!props.readOnly)
               props.handleCollectionKeyDown(
                 event,
-                row.key,
+                target,
                 binding.fieldKey,
                 binding.draftKey,
-                surface,
               );
             if (event.key !== "Tab" && event.key !== "Escape")
               event.stopPropagation();

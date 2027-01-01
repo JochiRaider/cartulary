@@ -219,6 +219,9 @@ the same decision before it commits the open editor; exact membership,
 scope, authority and newer input determine whether focus may apply.
 A refusal retains the original editor. Abandoning a destination does not cancel
 an admitted write. No traversal fetches records or includes creation drafts.
+`decideEditorDeparture` is the one rule for Enter and Tab in an open editor; the
+compiler's editor frame and the test adapter both apply it, and no editor
+control handles those keys itself.
 
 Printable entry and F2 retain valid geometry; F2 preserves the value and puts a
 supported text caret at the end. Native select Enter, reference popups, nested

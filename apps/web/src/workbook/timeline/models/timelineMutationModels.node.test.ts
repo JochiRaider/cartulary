@@ -76,26 +76,57 @@ describe("Timeline mutation models", () => {
       planTimelineScalarMutation({
         allowZeroFieldCreate: false,
         clientTxnId: "txn-1",
-        focusField: "activitySynopsisText",
         hasConflict: false,
         row: changed,
+        waiting: {},
       }),
     ).toMatchObject({
       kind: "admit",
-      visibleEdit: {
-        fieldKey: "timeline.activity_synopsis_text",
-        value: "changed",
+      payloadIntent: {
+        changes: [
+          { field_key: "timeline.activity_synopsis_text", value: "changed" },
+        ],
       },
     });
     expect(
       planTimelineScalarMutation({
         allowZeroFieldCreate: false,
         clientTxnId: "txn-2",
-        focusField: "activitySynopsisText",
         hasConflict: true,
         row: changed,
+        waiting: {},
       }),
     ).toMatchObject({ kind: "rejected", outcome: { kind: "conflict" } });
+    // A write on its way stores "changed": the saved text typed back over it
+    // is a change, and so is the same text typed again.
+    const waiting = { activitySynopsisText: "changed" };
+    const over = (next: typeof changed) =>
+      planTimelineScalarMutation({
+        allowZeroFieldCreate: false,
+        clientTxnId: "txn-waiting",
+        hasConflict: false,
+        row: next,
+        waiting,
+      });
+    expect(over(changed)).toMatchObject({
+      kind: "admit",
+      payloadIntent: {
+        changes: [
+          { field_key: "timeline.activity_synopsis_text", value: "changed" },
+        ],
+      },
+    });
+    expect(over(row)).toMatchObject({
+      kind: "admit",
+      payloadIntent: {
+        changes: [
+          {
+            field_key: "timeline.activity_synopsis_text",
+            value: row.committedValues.activitySynopsisText,
+          },
+        ],
+      },
+    });
     expect(
       planTimelineCollectionMutation({
         clientTxnId: "txn-3",
@@ -136,7 +167,6 @@ describe("Timeline mutation models", () => {
         committed,
         continueOnFreshDraft: true,
         projection,
-        promoteToCommittedRowInspect: false,
         selectedRowId: null,
       }),
     ).toMatchObject({
@@ -154,7 +184,6 @@ describe("Timeline mutation models", () => {
         continueOnFreshDraft: true,
         freshDraftFocusField: "hostRefs",
         projection,
-        promoteToCommittedRowInspect: false,
         selectedRowId: null,
       }).continuity,
     ).toEqual({

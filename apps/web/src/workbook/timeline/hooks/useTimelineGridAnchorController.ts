@@ -281,28 +281,6 @@ export function useTimelineGridAnchorController({
     [resolveTimelinePasteTargetResolution, rowsRef],
   );
 
-  const navigateTimelineFocusAnchor = useCallback(
-    (current: GridCellAnchor, intent: GridNavigationIntent) => {
-      const nextAnchor =
-        gridHandleRef.current?.moveFocus(current, intent) ?? null;
-      if (nextAnchor === null) {
-        updateWorkbookFocusAnchor(null);
-        return;
-      }
-      updateTimelineSurfaceFocusAnchor(
-        nextAnchor.rowIdentity.kind === "core_record"
-          ? nextAnchor.rowIdentity.recordId
-          : null,
-        nextAnchor.fieldKey,
-      );
-    },
-    [
-      gridHandleRef,
-      updateTimelineSurfaceFocusAnchor,
-      updateWorkbookFocusAnchor,
-    ],
-  );
-
   const prepareTimelineCollectionNavigation = useCallback(
     (rowKey: string, fieldKey: string, intent: GridNavigationIntent) => {
       const handle = gridHandleRef.current;
@@ -384,7 +362,6 @@ export function useTimelineGridAnchorController({
     captureCreatedPasteReveal,
     navigateTimelineDraftFocus,
     currentTimelineAnchorFor,
-    navigateTimelineFocusAnchor,
     resolveTimelinePasteTargetResolution,
     resolveTimelineDraftPasteTargetResolution,
     restoreTimelineFocusAnchor,
