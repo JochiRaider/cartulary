@@ -395,6 +395,16 @@
       "live": "assertive"
     },
     {
+      "family": "scope_limit_refusal",
+      "locus": "scope_controls_of_refused_request_and_its_result_region",
+      "retention": "retain_refused_request_draft_and_previously_accepted_result",
+      "actions": [
+        "open_narrowing_controls_where_available"
+      ],
+      "focus_effect": "no_automatic_move",
+      "live": "assertive"
+    },
+    {
       "family": "authentication_required",
       "locus": "same_surface_session_recovery_notice",
       "retention": "retain_local_unsent_work_and_previously_authorized_materialization",

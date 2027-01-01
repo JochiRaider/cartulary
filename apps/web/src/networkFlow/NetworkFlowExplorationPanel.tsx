@@ -39,6 +39,7 @@ import type {
   NetworkFlowGraphSelector,
   NetworkFlowTable,
 } from "./networkFlowClient";
+import type { NetworkFlowRequestError } from "./networkFlowErrors";
 import {
   type ExplorationAction,
   type ExplorationFocus,
@@ -79,6 +80,8 @@ export function NetworkFlowExplorationPanel({
   readonly status: {
     readonly loadState: NetworkFlowQueryLoadState;
     readonly stale: boolean;
+    /** Why the last query gave no graph; an earlier one may still show. */
+    readonly failure: NetworkFlowRequestError | null;
     readonly validationMessage: string | null;
   };
   readonly tables: readonly NetworkFlowTable[];
@@ -119,8 +122,14 @@ export function NetworkFlowExplorationPanel({
   const {
     loadState: graphLoadState,
     stale: graphStale,
+    failure,
     validationMessage,
   } = status;
+  const command = graphStale
+    ? "Recompute graph"
+    : failure !== null && repeatingCanHelp(failure)
+      ? "Retry graph"
+      : null;
   const contributorLoadState = contributorPage.loadState;
   const contributorLoadGenerationKey = contributorPage.loadGenerationKey;
   const contributorError = contributorPage.error;
@@ -295,23 +304,28 @@ export function NetworkFlowExplorationPanel({
               : graphStale
                 ? "Graph sources changed. Recompute to continue."
                 : graph
-                  ? "Graph ready"
-                  : graphLoadState === "error"
-                    ? "Graph computation failed."
-                    : "No graph"}
+                  ? failure === null
+                    ? "Graph ready"
+                    : "Earlier graph shown"
+                  : (failure?.brief ?? "No graph")}
           </span>
-          <span style={mutedTextStyle}>
-            Query totals:{" "}
-            {countNoun(graph?.source_table_refs.length ?? 0, "table", "tables")}{" "}
-            · {countNoun(resultCounts.vertices, "vertex", "vertices")} ·{" "}
-            {countNoun(resultCounts.edges, "edge", "edges")}
-          </span>
-          {graphStale || graphLoadState === "error" ? (
+          {failure !== null && graph === null ? null : (
+            <span style={mutedTextStyle}>
+              Query totals:{" "}
+              {countNoun(
+                graph?.source_table_refs.length ?? 0,
+                "table",
+                "tables",
+              )}{" "}
+              · {countNoun(resultCounts.vertices, "vertex", "vertices")} ·{" "}
+              {countNoun(resultCounts.edges, "edge", "edges")}
+            </span>
+          )}
+          {command === null ? null : (
             <Button tone="secondary" onClick={onRefreshGraph}>
-              <Icon id="refresh" size={14} />{" "}
-              {graphStale ? "Recompute graph" : "Retry graph"}
+              <Icon id="refresh" size={14} /> {command}
             </Button>
-          ) : null}
+          )}
         </div>
         {emptySet ? (
           <p className="network-flow-status">
@@ -480,13 +494,26 @@ export function NetworkFlowExplorationPanel({
             ? "Loading Network Flow graph."
             : graphStale
               ? "Graph sources changed. Recompute to continue."
-              : graphLoadState === "error"
-                ? "Graph computation failed."
-                : graph
+              : graph === null
+                ? "Network Flow graph unavailable."
+                : failure === null
                   ? "Network Flow graph ready. Select a vertex or edge to inspect contributors."
-                  : "Network Flow graph unavailable.")}
+                  : "The earlier Network Flow graph is shown.")}
       </GraphAnnouncement>
     </section>
+  );
+}
+
+/**
+ * Whether the same query can succeed when it is sent again (Design §10.8).
+ * One that is wrong as it stands or over a limit is changed instead, with the
+ * query controls whose command stands in the row above.
+ */
+function repeatingCanHelp({ retryAction }: NetworkFlowRequestError): boolean {
+  return (
+    retryAction !== "correct_request" &&
+    retryAction !== "reduce_scope_or_limits" &&
+    retryAction !== "do_not_retry"
   );
 }
 

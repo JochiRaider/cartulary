@@ -79,7 +79,6 @@ import {
   isNetworkFlowProtectedStateLoss,
   NetworkFlowRequestError,
   type NetworkFlowWorkspaceError,
-  networkFlowErrorMessage,
 } from "./networkFlowErrors";
 import { networkFlowImportStatus } from "./networkFlowImportState";
 import {
@@ -373,7 +372,7 @@ function NetworkAnalysisWorkspaceContent({
   // The drawings' memory is the workspace's, so it outlives either panel
   // while that panel's result remains (NF-REQ-054h).
   const graphDrawing = useGraphPanelDrawing({
-    exploration: graphController.navigation.identity,
+    exploration: graphController.retainedIdentity,
     saved: savedGraphController.identity,
   });
   const importController = useNetworkFlowImportController({
@@ -609,7 +608,14 @@ function NetworkAnalysisWorkspaceContent({
     )
       statusItems.push({ kind: "state", text: importMessage });
   }
-  const errorText = networkFlowErrorMessage(visibleError);
+  // A failed query says itself in full where its result would stand, so the
+  // strip only names it.
+  const errorText =
+    visibleError instanceof NetworkFlowRequestError
+      ? visibleError === tableController.error
+        ? visibleError.message
+        : visibleError.brief
+      : visibleError;
   if (errorText) statusItems.push({ kind: "error", text: errorText });
   const blockingState = networkFlowWorkspaceBlockingState({
     canRead,
@@ -837,6 +843,9 @@ function NetworkAnalysisWorkspaceContent({
             appliedQuery={queryAuthoring.appliedRejected}
             issues={queryAuthoring.rejectedIssues}
             status={queryAuthoring.rejectedStatus}
+            earlier={
+              queryAuthoring.rejectedEarlier ? earlierQueryApplies : null
+            }
           />
         ) : (
           // One band serves the rows view and both surfaces of the Graph
@@ -865,6 +874,15 @@ function NetworkAnalysisWorkspaceContent({
             appliedQuery={queryAuthoring.appliedAccepted}
             issues={queryAuthoring.acceptedIssues}
             status={queryAuthoring.acceptedStatus}
+            earlier={
+              mode === "graph"
+                ? graphController.graph === null
+                  ? null
+                  : "The earlier graph still applies."
+                : queryAuthoring.acceptedEarlier
+                  ? earlierQueryApplies
+                  : null
+            }
             graphTabs={graphSurfaceTabs}
             graphApplied={
               <NetworkFlowAppliedGraphQuery
@@ -924,15 +942,15 @@ function NetworkAnalysisWorkspaceContent({
                       drawing={graphDrawing.saved}
                       tables={tableController.tables}
                       currentGraph={
-                        queryAuthoring.acceptedStatus === "applied"
-                          ? graphController.graph
-                          : null
+                        queryAuthoring.acceptedStatus === "pending"
+                          ? null
+                          : graphController.graph
                       }
                     />
                   ) : (
                     <NetworkFlowExplorationPanel
                       canLink={
-                        canLink && queryAuthoring.acceptedStatus === "applied"
+                        canLink && queryAuthoring.acceptedStatus !== "pending"
                       }
                       contributorPage={graphController.contributorPage}
                       drawing={graphDrawing.exploration}
@@ -940,6 +958,7 @@ function NetworkAnalysisWorkspaceContent({
                       status={{
                         loadState: graphController.graphLoadState,
                         stale: graphController.graphStale,
+                        failure: graphController.graphFailure,
                         validationMessage: graphController.validationMessage,
                       }}
                       tables={tableController.tables}
@@ -1052,6 +1071,9 @@ export function NetworkAnalysisWorkspace(props: NetworkAnalysisWorkspaceProps) {
   );
 }
 
+/** Beside a failed rows query: the query answered before it is still applied. */
+const earlierQueryApplies = "The last successful query still applies.";
+
 type NetworkFlowBlockingState =
   | { readonly kind: "lifecycle"; readonly message: string }
   | { readonly kind: "loading"; readonly message: string }
@@ -1089,8 +1111,9 @@ function networkFlowWorkspaceBlockingState(options: {
     return {
       kind: "unavailable",
       message:
-        networkFlowErrorMessage(options.error) ??
-        "Network Analysis is unavailable.",
+        (options.error instanceof NetworkFlowRequestError
+          ? options.error.message
+          : options.error) ?? "Network Analysis is unavailable.",
     };
   }
   return null;

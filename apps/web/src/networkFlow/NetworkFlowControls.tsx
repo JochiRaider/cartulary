@@ -326,6 +326,18 @@ export const networkFlowChromeCssText = `
 .${networkFlowChromeRootClassName} .network-flow-query-command {
   flex: none;
 }
+/* A refused query's reason, under the row and as wide as the band. */
+.${networkFlowChromeRootClassName} .network-flow-query-issues {
+  flex: 1 0 100%;
+  min-inline-size: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: ${cssToken("--ct-spacing-sm")};
+  overflow-wrap: anywhere;
+}
+.${networkFlowChromeRootClassName} .network-flow-query-issues > p {
+  margin: 0;
+}
 /* The applied graph scope and aggregation: the scope gives way, and the
    aggregation after it stays whole. */
 .${networkFlowChromeRootClassName} .network-flow-applied-graph-query {

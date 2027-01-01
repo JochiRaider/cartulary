@@ -593,8 +593,8 @@
     },
     "error_presentations": {
       "type": "array",
-      "minItems": 13,
-      "maxItems": 13,
+      "minItems": 14,
+      "maxItems": 14,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -616,6 +616,7 @@
               "queue_overflow",
               "stale_refresh",
               "initial_load_failure",
+              "scope_limit_refusal",
               "authentication_required",
               "permission_or_incident_access_loss",
               "incident_authorization_uncertain",

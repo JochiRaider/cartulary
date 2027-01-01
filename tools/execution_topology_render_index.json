@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:0b43c7fb440fbe4f7403929ffe875fd5fbde740c97241158c0b8438bacbfbd0c",
+  "input_digest": "sha256:5ec2b71ad3c968f39d9e66375016664e305ee645f8bd5613040faca389a95c6b",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -1097,7 +1097,7 @@
     {
       "path": "tools/harness/generated-artifacts/design-presentation/design-presentation.mjs",
       "role": "renderer_source",
-      "hash": "sha256:b9edd1405d76bc963eeb4e5b81bc8d5afba98fe5e534b56d5c464754944c5b8f"
+      "hash": "sha256:e64046d24f65775bf6df54a4a9e0232c3b8b9ab8bd32fb53c61887a8a49a71dc"
     },
     {
       "path": "tools/harness/generated-artifacts/design-tokens/design-token-cli.mjs",
@@ -1542,7 +1542,7 @@
     {
       "path": "tools/test_families/module.networkflow.json",
       "role": "test_family_manifest",
-      "hash": "sha256:717379d523bf07fdcb3832520283813fd58e64cd90783539ebb2ac455bdb339e"
+      "hash": "sha256:12efcc663fc32b5ad93075bb1280e5e8f2349f4b08dfe3b53fbae352f2d315ce"
     },
     {
       "path": "tools/test_families/module.parties.json",
@@ -1742,7 +1742,7 @@
     {
       "path": "tools/test_families/web.networkflow.json",
       "role": "test_family_manifest",
-      "hash": "sha256:fb7f2e7c85fd379f259774de0b5607269168ac25fa8e9e484cbbc8198fb21f13"
+      "hash": "sha256:6815e91081145d6e8ccd6c047740369b737bbefe7a14763abf3c4232d5cbfa2c"
     },
     {
       "path": "tools/test_families/web.workbook.json",
@@ -1766,7 +1766,7 @@
     }
   ],
   "outputs": {
-    "tools/browser_e2e_batch_manifest.json": "sha256:7ee00db7f0b6023446ce514c1d250c54814a5b983fedcc35c00b9e075fa1ab58",
+    "tools/browser_e2e_batch_manifest.json": "sha256:815c44a34a1aa3664fa5276ed6a685ee7a9df83ef0ede2c5191ee34967fa3862",
     "tools/scheduler_manifest.json": "sha256:e0a6b0776d9b0a783d99264afa25a10636cec566aeb8d44f52580b6131eb5e4d",
     "tools/task_surface_manifest.json": "sha256:e90395cfd399c0580ffcda720a04dc844beaeca21309ddbc14ad9ad154b3f246",
     "tools/task_surface.generated.mk": "sha256:5049f6bd42bdf5d27acbb3a961461e90cb19c9e4f37254a5ac2a253c6ed2d961",

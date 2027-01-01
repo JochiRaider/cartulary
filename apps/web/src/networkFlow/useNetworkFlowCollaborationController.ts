@@ -35,11 +35,6 @@ export function useNetworkFlowCollaborationController(options: {
               retryAction: "do_not_retry",
               retryable: false,
               status: closed ? 409 : session ? 401 : 403,
-              safeMessage: closed
-                ? "This incident is closed. Network Analysis is unavailable."
-                : session
-                  ? "Session recovery is required. Protected state is hidden."
-                  : "Network Analysis access changed. Protected data was cleared.",
             }),
           );
         } else if (change.changeKind === "remove") {

@@ -2472,6 +2472,159 @@ test("Network Analysis ends a selection in a saved graph with its time bucket, n
   expect(allAtRest(await settledMarks(page, 2))).toBe(true);
 });
 
+test("Network Analysis names the limit of a refused graph and a way under it, offers the query controls and no retry, and keeps an earlier graph shown", async ({
+  page,
+}) => {
+  await viewportSettlesAt(page, drawingSize);
+  await openClaimedNetworkAnalysis(page, "GNDRAWREFUSED");
+  // 2,600 flows between 5,200 addresses, over the default limit of 5,000
+  // vertices, and four hours later three flows between four.
+  const address = (n: number) => `10.1.${Math.floor(n / 250)}.${n % 250}`;
+  const flows = [
+    ...Array.from({ length: 2_600 }, (_, n) =>
+      flowBetween(0, n % 59, address(2 * n), address(2 * n + 1), 443),
+    ),
+    flow(4, 0, 1, 2, 443),
+    flow(4, 2, 2, 3, 443),
+    flow(4, 4, 3, 4, 53),
+  ];
+  await importNetworkFlowCSV(page, {
+    displayName: "many-addresses",
+    file: {
+      name: "many-addresses.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(`${[header, ...flows].join("\n")}\n`),
+    },
+  });
+  const workspace = page.getByTestId(networkAnalysisTestId("workspace"));
+  const panel = page.getByTestId(networkAnalysisTestId("graph-panel"));
+  const band = workspace.getByRole("region", { name: "Network Flow filters" });
+  const refusal = "The graph is over its limit of 5,000 vertices.";
+  const answered = async (press: () => Promise<void>, status: number) => {
+    const answer = page.waitForResponse((r) => graphRoute.test(r.url()));
+    await press();
+    expect((await answer).status()).toBe(status);
+  };
+  const expectRefused = async () => {
+    await expect(
+      band.getByText("Query failed.", { exact: true }),
+    ).toBeVisible();
+    await expect(band.getByRole("alert")).toContainText(
+      `${refusal} Narrow it with a filter, a shorter time window or fewer tables.`,
+    );
+    // The one command beside the reason opens what can be changed.
+    await expect(
+      workspace.getByRole("button", { name: "Query controls", exact: true }),
+    ).toBeVisible();
+    await expect(
+      workspace.getByRole("button", { name: /^(Retry|Recompute) graph$/u }),
+    ).toHaveCount(0);
+    // No code, reason token, limit key or server's text, seen or only heard.
+    const said = await workspace.evaluate((element) => element.outerHTML);
+    expect(said).not.toMatch(/network_flow_graph_limit|limit_exceeded/u);
+    expect(said).not.toMatch(/max_graph_vertices|exceeds one of its limits/u);
+  };
+
+  // The first graph: nothing before it applies.
+  await answered(
+    () => page.getByTestId(networkAnalysisTestId("mode-graph")).click(),
+    413,
+  );
+  await expectRefused();
+  await expect(panel.getByText(refusal, { exact: true })).toBeVisible();
+  await expect(workspace.getByText(/earlier|last successful/iu)).toHaveCount(0);
+  await expect(graphDrawingRegion(page)).toHaveCount(0);
+
+  // A shorter time window, as the reason says, gives a graph.
+  const command = band.getByRole("button", {
+    name: "Query controls",
+    exact: true,
+  });
+  await openGraphQueryControls(page);
+  await band
+    .getByRole("textbox", { name: "Flow overlap starts at" })
+    .fill("2026-07-10T04:00:00Z");
+  await answered(
+    () =>
+      band.getByRole("button", { name: "Apply query", exact: true }).click(),
+    200,
+  );
+  await settledMarks(page, 4);
+  await expect(band.getByRole("alert")).toHaveCount(0);
+  await expect(panel.getByText("Graph ready", { exact: true })).toBeVisible();
+
+  // A later graph refused: the earlier one still applies, and is shown where
+  // it stood, without another layout.
+  let layouts = 0;
+  page.on("worker", (worker) => {
+    if (layoutWorker.test(new URL(worker.url()).pathname)) layouts += 1;
+  });
+  await openGraphQueryControls(page);
+  await answered(
+    () =>
+      band.getByRole("button", { name: "Clear query", exact: true }).click(),
+    413,
+  );
+  await expectRefused();
+  await expect(
+    band
+      .getByRole("alert")
+      .getByText("The earlier graph still applies.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText("Earlier graph shown", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText("Query totals: 1 table · 4 vertices · 3 edges", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  // The draft that was refused is kept, in controls that are still open.
+  await expect(command).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(command).toHaveAttribute("aria-expanded", "false");
+  const marks = await settledMarks(page, 4);
+  expect(layouts).toBe(0);
+  const [mark] = marks.vertices;
+  if (!mark) throw new Error("No vertex is drawn");
+  const contributors = page.waitForResponse((r) =>
+    contributorRoute.test(r.url()),
+  );
+  await pressDrawing(page, mark);
+  expect((await contributors).status()).toBe(200);
+  await expect(
+    page.getByTestId(networkAnalysisTestId("contributor-drawer")),
+  ).toBeVisible();
+  // The reason is whole at every size, and nothing lies over the row's parts.
+  for (const [width, height] of supportedSizes) {
+    await viewportSettlesAt(page, { width, height });
+    await expectNetworkAnalysisGraphRoom(page, "exploration", "open");
+    const at = `${width}x${height}`;
+    const parts = [
+      band.getByRole("alert"),
+      band.getByText("Query failed.", { exact: true }),
+      band.locator("summary").filter({ hasText: "Applied filters" }),
+      command,
+    ];
+    const boxes = [];
+    for (const part of parts) {
+      await expect(part, at).toBeInViewport({ ratio: 1 });
+      const box = await part.boundingBox();
+      if (box === null) throw new Error(`A part of the row has no box, ${at}`);
+      boxes.push(box);
+    }
+    for (const [index, a] of boxes.entries())
+      for (const b of boxes.slice(index + 1))
+        expect(
+          a.x + a.width <= b.x + 0.5 ||
+            b.x + b.width <= a.x + 0.5 ||
+            a.y + a.height <= b.y + 0.5 ||
+            b.y + b.height <= a.y + 0.5,
+          `the row's parts lie apart, ${at}`,
+        ).toBe(true);
+  }
+});
+
 test("Network Analysis keeps the Graph view and the saved result viewer inside the work area at every supported size, with the query controls closed to one row", async ({
   page,
 }) => {

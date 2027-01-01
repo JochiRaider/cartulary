@@ -315,7 +315,6 @@ describe("useNetworkFlowPagedQuery", () => {
           reasonCode: "expired",
           retryAction: "restart_query",
           retryable: false,
-          safeMessage: "Invalid cursor.",
           status: 400,
         });
       }
@@ -386,7 +385,6 @@ describe("useNetworkFlowPagedQuery", () => {
           alpha.reject(
             new NetworkFlowRequestError({
               code: "authorization_denied",
-              safeMessage: "Access denied.",
               status: 403,
               retryAction: "do_not_retry",
               retryable: false,
@@ -454,7 +452,6 @@ function cursorError(reasonCode: string) {
     reasonCode,
     retryAction: "restart_query",
     retryable: false,
-    safeMessage: "Invalid cursor.",
     status: 400,
   });
 }

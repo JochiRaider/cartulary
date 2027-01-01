@@ -166,7 +166,6 @@ export class NetworkFlowTableController {
                 : "authorization_denied",
             retryAction: "do_not_retry",
             retryable: false,
-            safeMessage: error.message,
             status: error.reasonCode === "actor_mismatch" ? 401 : 403,
           }),
         );
@@ -974,7 +973,6 @@ export class NetworkFlowTableController {
             status: 401,
             retryAction: "do_not_retry",
             retryable: false,
-            safeMessage: "Session recovery is required.",
           }),
         );
       else if (change.reasonCode === "incident_closed")
@@ -984,7 +982,6 @@ export class NetworkFlowTableController {
             status: 409,
             retryAction: "do_not_retry",
             retryable: false,
-            safeMessage: "The incident is closed.",
           }),
         );
       else this.clearAuthorization();

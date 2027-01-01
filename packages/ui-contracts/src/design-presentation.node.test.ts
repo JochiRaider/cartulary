@@ -61,6 +61,7 @@ describe("design presentation projection", () => {
       "queue_overflow",
       "stale_refresh",
       "initial_load_failure",
+      "scope_limit_refusal",
       "authentication_required",
       "permission_or_incident_access_loss",
       "incident_authorization_uncertain",
@@ -68,9 +69,15 @@ describe("design presentation projection", () => {
       "evidence_preview_blocked",
       "unknown_future_error",
     ]);
-    expect(new Set(families).size).toBe(13);
+    expect(new Set(families).size).toBe(14);
     expect(cartularyErrorPresentation("unknown_future_error")).toMatchObject({
       actions: [],
+      live: "assertive",
+    });
+    // A request refused at a limit is never offered again as it is.
+    expect(cartularyErrorPresentation("scope_limit_refusal")).toMatchObject({
+      actions: ["open_narrowing_controls_where_available"],
+      focusEffect: "no_automatic_move",
       live: "assertive",
     });
     expect(cartularyErrorPresentation("client_txn_conflict")).toMatchObject({

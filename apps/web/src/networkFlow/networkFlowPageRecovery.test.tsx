@@ -12,7 +12,10 @@ import { readyExtensionAvailability } from "../testing/extensionAvailabilityTest
 import { explorationFixture } from "./explorationTestSupport";
 import { NetworkFlowTableController } from "./NetworkFlowTableController";
 import * as client from "./networkFlowClient";
-import { NetworkFlowRequestError } from "./networkFlowErrors";
+import {
+  NetworkFlowRequestError,
+  networkFlowRequestError,
+} from "./networkFlowErrors";
 import {
   defaultGraphQuerySettings,
   emptyNetworkFlowAcceptedQuery,
@@ -49,7 +52,6 @@ const expired = () =>
     reasonCode: "expired",
     retryAction: "restart_query",
     retryable: false,
-    safeMessage: "Expired cursor.",
     status: 400,
   });
 
@@ -112,7 +114,6 @@ describe("Network Flow page recovery boundaries", () => {
               code: "authorization_denied",
               retryAction: "do_not_retry",
               retryable: false,
-              safeMessage: "Denied.",
               status: 403,
             }),
           );
@@ -252,7 +253,6 @@ describe("Network Flow page recovery boundaries", () => {
         reasonCode: "digest_mismatch",
         retryAction: "refresh_resource",
         retryable: false,
-        safeMessage: "Graph changed.",
         status: 409,
       }),
     );
@@ -277,13 +277,167 @@ describe("Network Flow page recovery boundaries", () => {
         status: 409,
         retryable: false,
         retryAction: "refresh_resource",
-        safeMessage: "Source is inactive.",
       }),
     );
     act(() => hook.result.current.nextContributorPage());
     await waitFor(() => expect(hook.result.current.graphStale).toBe(true));
     expect(resourceRefresh).toHaveBeenCalledOnce();
     expect(options.onAuthorizationDenied).not.toHaveBeenCalled();
+  });
+
+  it("gives the accepted graph back when a later query is refused, and never one whose authority or source is gone", async () => {
+    const graph = explorationFixture(3, 4);
+    const refused = () =>
+      networkFlowRequestError(413, {
+        error: {
+          code: "network_flow_graph_limit_exceeded",
+          message: "graph exceeds one of its limits",
+          details: { reason_code: "vertex_limit_exceeded", limit: 5_000 },
+        },
+      });
+    const requests = vi.spyOn(client, "queryNetworkFlowGraph");
+    const setup = async () => {
+      const lifecycle = new NetworkFlowTableController();
+      const listeners: Parameters<typeof lifecycle.subscribeChanges>[0][] = [];
+      vi.spyOn(lifecycle, "subscribeChanges").mockImplementation((listener) => {
+        listeners.push(listener);
+        return () => {};
+      });
+      const options = {
+        settings: defaultGraphQuerySettings,
+        applicationRevision: 0,
+        revision: 1,
+        onQueryResult: vi.fn(),
+        tableLifecycle: lifecycle,
+        availability: readyExtensionAvailability(tableIncidentId),
+        activeTableId: tableId,
+        apiBase: undefined,
+        enabled: true,
+        incidentId: tableIncidentId,
+        readIdentity: "reader",
+        onError: vi.fn(),
+        onAuthorizationDenied: vi.fn(),
+        query: emptyNetworkFlowAcceptedQuery,
+        tables: [tableFixture()],
+      };
+      requests.mockReset().mockResolvedValueOnce(graph);
+      const hook = renderHook(
+        (props: typeof options) => useNetworkFlowGraphController(props),
+        { initialProps: options },
+      );
+      await waitFor(() => expect(hook.result.current.graph).toBe(graph));
+      return { hook, listeners, options };
+    };
+    const later = { applicationRevision: 1, revision: 2 };
+
+    // The first graph refused: nothing to give back.
+    const first = await setup();
+    const identity = first.hook.result.current.retainedIdentity;
+    expect(identity).not.toBeNull();
+    const pending =
+      deferredSavedGraph<
+        Awaited<ReturnType<typeof client.queryNetworkFlowGraph>>
+      >();
+    requests.mockImplementationOnce(() => pending.promise);
+    first.hook.rerender({ ...first.options, ...later });
+    // While the later query runs no graph is shown, and its place is kept.
+    await waitFor(() =>
+      expect(first.hook.result.current.graphLoadState).toBe("loading"),
+    );
+    expect(first.hook.result.current.graph).toBeNull();
+    expect(first.hook.result.current.retainedIdentity).toBe(identity);
+    pending.reject(refused());
+    await waitFor(() => expect(first.hook.result.current.graph).toBe(graph));
+    expect(first.hook.result.current.navigation.identity).toBe(identity);
+    expect(first.hook.result.current.graphLoadState).toBe("ready");
+    expect(first.hook.result.current.graphStale).toBe(false);
+    expect(first.hook.result.current.graphFailure?.code).toBe(
+      "network_flow_graph_limit_exceeded",
+    );
+    expect(first.options.onQueryResult).toHaveBeenLastCalledWith(
+      2,
+      first.hook.result.current.graphFailure,
+    );
+    expect(requests).toHaveBeenCalledTimes(2);
+    // An accepted query ends the failure and replaces the graph.
+    const next = explorationFixture(2, 1);
+    requests.mockResolvedValueOnce(next);
+    act(() => first.hook.result.current.refreshGraph());
+    await waitFor(() => expect(first.hook.result.current.graph).toBe(next));
+    expect(first.hook.result.current.graphFailure).toBeNull();
+    // Leaving the view gives the graph up, so entering it again is a first one.
+    first.hook.rerender({ ...first.options, ...later, enabled: false });
+    requests.mockRejectedValueOnce(refused());
+    first.hook.rerender({ ...first.options, ...later, revision: 3 });
+    await waitFor(() =>
+      expect(first.hook.result.current.graphLoadState).toBe("error"),
+    );
+    expect(first.hook.result.current.graph).toBeNull();
+    expect(first.hook.result.current.graphFailure).not.toBeNull();
+    expect(first.hook.result.current.retainedIdentity).toBeNull();
+    first.hook.unmount();
+
+    // Another reader is given nothing that the last one read.
+    const other = await setup();
+    requests.mockRejectedValueOnce(refused());
+    other.hook.rerender({
+      ...other.options,
+      ...later,
+      readIdentity: "another reader",
+    });
+    await waitFor(() =>
+      expect(other.hook.result.current.graphLoadState).toBe("error"),
+    );
+    expect(other.hook.result.current.graph).toBeNull();
+    other.hook.unmount();
+
+    // A failure that takes the access away gives nothing back either.
+    const denied = await setup();
+    requests.mockRejectedValueOnce(
+      networkFlowRequestError(403, {
+        error: { code: "authorization_denied", message: "denied" },
+      }),
+    );
+    denied.hook.rerender({ ...denied.options, ...later });
+    await waitFor(() =>
+      expect(denied.hook.result.current.graphLoadState).toBe("error"),
+    );
+    expect(denied.hook.result.current.graph).toBeNull();
+    denied.hook.unmount();
+
+    // A table that is deleted takes a graph made from it along, also while a
+    // later query over another table runs.
+    const [source = ""] = graph.semantic_query.selected_table_ids;
+    const removed = await setup();
+    const running =
+      deferredSavedGraph<
+        Awaited<ReturnType<typeof client.queryNetworkFlowGraph>>
+      >();
+    requests.mockImplementationOnce(() => running.promise);
+    const elsewhere = tableFixture("b");
+    removed.hook.rerender({
+      ...removed.options,
+      ...later,
+      activeTableId: elsewhere.network_flow_table_id,
+      tables: [tableFixture(), elsewhere],
+    });
+    await waitFor(() => expect(requests).toHaveBeenCalledTimes(2));
+    act(() => {
+      for (const listener of removed.listeners)
+        listener({
+          resourceKind: "network_flow_table",
+          resourceId: source,
+          changeKind: "remove",
+          reasonCode: "soft_deleted",
+        });
+    });
+    expect(removed.hook.result.current.graphStale).toBe(false);
+    running.reject(refused());
+    await waitFor(() =>
+      expect(removed.hook.result.current.graphLoadState).toBe("error"),
+    );
+    expect(removed.hook.result.current.graph).toBeNull();
+    removed.hook.unmount();
   });
 
   it("blocks queued page dispatch after current authority changes", async () => {
@@ -504,7 +658,6 @@ describe("Network Flow page recovery boundaries", () => {
                       status: 403,
                       retryable: false,
                       retryAction: "do_not_retry",
-                      safeMessage: "Denied.",
                     }),
               );
           });

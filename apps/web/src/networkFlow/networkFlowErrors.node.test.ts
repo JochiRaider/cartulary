@@ -46,7 +46,8 @@ describe("Network Flow structured errors", () => {
       retryAction: "do_not_retry",
       retryable: false,
       field: null,
-      message: "Request failed.",
+      message:
+        "The server's answer could not be read, so nothing in it was used.",
     });
     const error = networkFlowRequestError(400, {
       error: {
@@ -83,8 +84,26 @@ describe("Network Flow structured errors", () => {
       field: "cursor_token",
       retryAction: "restart_query",
       retryable: false,
-      message: "The cursor is invalid.",
+      brief: "This page of the list has expired.",
+      message:
+        "This page of the list has expired. Start it again from page one.",
     });
+    const refusal = (limit: unknown) =>
+      networkFlowRequestError(413, {
+        error: {
+          code: "network_flow_graph_limit_exceeded",
+          message: "graph exceeds one of its limits",
+          details: { reason_code: "vertex_limit_exceeded", limit },
+        },
+      });
+    expect(refusal(5_000).brief).toBe(
+      "The graph is over its limit of 5,000 vertices.",
+    );
+    // A limit that is no count is left out of the words.
+    for (const limit of [undefined, "5000", -1, 0.5])
+      expect(refusal(limit).brief).toBe(
+        "The graph has more vertices than a graph can have.",
+      );
   });
 
   it("uses exact structured authorization signals instead of message substrings", () => {
@@ -103,13 +122,13 @@ describe("Network Flow structured errors", () => {
   });
 
   it("falls back to status-safe text when the server message is unsafe", () => {
-    const error = networkFlowRequestError(500, {
+    const error = networkFlowRequestError(502, {
       error: {
         code: "network_flow_graph_projection_failed",
         message: "stack trace at /home/service/query.go",
       },
     });
-    expect(error.message).toBe("Request failed.");
+    expect(error.message).toBe("The graph could not be built.");
   });
 
   it("classifies lifecycle and hidden-resource failures for fail-closed clearing", () => {

@@ -39,6 +39,7 @@ describe("Network Flow query authoring integrity", () => {
         appliedQuery={query}
         issues={[]}
         status="applied"
+        earlier={null}
         onClear={vi.fn()}
         onApply={() => {
           const result = compileAcceptedDraft(draft);
@@ -67,6 +68,7 @@ describe("Network Flow query authoring integrity", () => {
         appliedQuery={query}
         issues={[]}
         status="applied"
+        earlier={null}
         onClear={vi.fn()}
         onApply={() => accepts}
       />,
@@ -122,6 +124,7 @@ describe("Network Flow query authoring integrity", () => {
         appliedQuery={query}
         issues={[]}
         status="applied"
+        earlier={null}
         onClear={vi.fn()}
         onApply={() => true}
         graphTabs={<div role="tablist" aria-label="Graph workspace mode" />}
@@ -161,5 +164,43 @@ describe("Network Flow query authoring integrity", () => {
     expect(command.getAttribute("aria-expanded")).toBe("false");
     rerender(controls(true));
     expect(command.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("claims an earlier query beside a failure only where one still applies, and gives the reason below its row", () => {
+    const query: NetworkFlowAcceptedQuery = {
+      filters: [],
+      sort: [],
+      timeWindow: null,
+    };
+    const controls = (earlier: string | null) => (
+      <NetworkFlowAcceptedQueryControls
+        graphMode
+        tableLabel="Table A"
+        draft={reconstructAcceptedQuery(query)}
+        onDraftChange={vi.fn()}
+        appliedQuery={query}
+        issues={[{ path: "query", message: "The graph is too large." }]}
+        status="failed"
+        earlier={earlier}
+        onClear={vi.fn()}
+        onApply={() => true}
+      />
+    );
+    const { rerender } = render(controls(null));
+    expect(screen.getByRole("alert").textContent).toBe(
+      "The graph is too large.",
+    );
+    expect(screen.getByText("Query failed.")).toBeTruthy();
+    rerender(controls("The earlier graph still applies."));
+    expect(screen.getByText("Query failed.")).toBeTruthy();
+    expect(
+      [...screen.getByRole("alert").children].map((line) => line.textContent),
+    ).toEqual(["The graph is too large.", "The earlier graph still applies."]);
+
+    // The reason stands below the row, which stays one line.
+    const row = screen.getByRole("button", {
+      name: "Query controls",
+    }).parentElement;
+    expect(row?.nextElementSibling).toBe(screen.getByRole("alert"));
   });
 });

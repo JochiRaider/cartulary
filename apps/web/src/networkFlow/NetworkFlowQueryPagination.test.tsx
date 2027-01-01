@@ -94,7 +94,7 @@ describe("Network Flow page feedback", () => {
       status: 0,
       retryable: true,
       retryAction: "retry_with_backoff",
-      safeMessage: "Connection failed.",
+      statement: "Connection failed.",
     });
     const page = {
       ...base,
@@ -137,7 +137,13 @@ describe("Network Flow page feedback", () => {
       rerender(
         <NetworkFlowQueryPagination
           focusList={vi.fn()}
-          page={{ ...page, canRefresh: false, canRestart: false, recovery }}
+          page={{
+            ...page,
+            canRefresh: false,
+            // A read refused at a limit is not offered again as it is.
+            canRestart: recovery === "reduce_scope",
+            recovery,
+          }}
           onRefreshResource={resource}
         />,
       );

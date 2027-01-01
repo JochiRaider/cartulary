@@ -22,19 +22,12 @@ export function pageFailureFeedback(
           ? `Could not load page ${attempt.destination}.`
           : "Results are unavailable.";
   const retained = page.pageNumber !== null;
-  const guidance =
-    page.recovery === "correct_request"
-      ? "Review the applied query and correct the request."
-      : page.recovery === "reduce_scope"
-        ? "Reduce the query scope or limits."
-        : "";
   return {
     retained,
     message: [
       failure,
       retained ? `Showing page ${page.pageNumber}.` : "",
       page.error?.message,
-      guidance,
     ]
       .filter(Boolean)
       .join(" "),
@@ -81,7 +74,9 @@ export function NetworkFlowQueryPagination({
         : {
             label: "Restart query",
             invoke: page.restart,
+            // A read refused at a limit is refused again (Design §10.8).
             enabled:
+              page.recovery !== "reduce_scope" &&
               page.canRestart &&
               (page.pageNumber !== null || page.failed !== null),
           };

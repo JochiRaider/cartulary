@@ -123,7 +123,7 @@ Q-22 and adopted GD-9 to GD-12, as Network Flow 11.6.0 and Design 0.30.0
 (sections 7.9 to 7.12). WS-24 is built and landed (section 8.24): it
 repairs G-21 and G-27, and found G-28. WS-19 and WS-20 are built and landed
 together (sections 8.25 and 8.26): they repair G-20 and G-25, and found
-G-29.
+G-29. WS-21 is built and landed (section 8.27): it repairs G-24.
 
 Open:
 
@@ -132,14 +132,17 @@ Open:
   view as well as the Graph view.
 - The readings and choices of the merge of rows that Q-19 decided
   (section 8.18), which the maintainer may overturn.
-- G-22, G-23, G-24 and G-26, each found and not built, with a plan in
-  section 8.22. Its decisions are made and its text is adopted, so WS-21 to
+- G-22, G-23 and G-26, each found and not built, with a plan in
+  section 8.22. Its decisions are made and its text is adopted, so WS-22 and
   WS-23 wait only for the maintainer's word to start.
+- WS-21's choices (section 8.27), which the maintainer may overturn.
 - WS-20's two choices (section 8.26), which the maintainer may overturn.
 - G-29, found by WS-20 and in no plan: answers that the platform and other
   modules build also send their code as the text.
 - G-28, found by WS-24 and in no plan: a line's hit area can lie 1 px
   beside its picture.
+- Two tests that can fail by their own timing, found at WS-21's landing and
+  not repaired (section 8.27).
 - WS-24's choices of where a loop lies (section 8.24), which the
   maintainer may overturn.
 - WS-9's three readings of GD-7, which the maintainer may overturn
@@ -985,8 +988,8 @@ section 8.17). Not built. Planned as WS-22, under GD-11.**
   reachable whole; and a mutation that lays it out in the flow fails.
 
 **G-24. A refused request names a code, not what to do (found by WS-16,
-section 8.20; widened 2026-12-31). Not built. Planned as WS-21, under
-GD-10.**
+section 8.20; widened 2026-12-31). Built by WS-21, under GD-10, and landed
+(section 8.27).**
 
 - Remediation: one module of the browser puts every Network Flow failure
   into words, from its typed code and reason. It is a record over the
@@ -2610,7 +2613,7 @@ Proposed, as a new row, with the next free number:
 
 Drafted on 2026-12-31 for G-24 (section 8.22). **Adopted 2026-12-31** as
 Design 0.30.0, with `D-AC-121`, under the Appendix J record "Network Flow
-graph drawing GD-9, GD-10, GD-11 and GD-12". WS-21 builds it. The `Now`
+graph drawing GD-9, GD-10, GD-11 and GD-12". WS-21 has built it (section 8.27). The `Now`
 quotes give Design 0.29.0, the text before adoption, and the `Proposed`
 blocks are in Design word for word. Read Design, not this section, for what
 governs.
@@ -2774,7 +2777,7 @@ free number:
 | WS-18 Specification units | G-20, G-22 to G-26 | WS-17; Q-20 to Q-22; the adoption of GD-9 to GD-12 by name | DONE 2026-12-31 (section 8.22): Network Flow 11.6.0, Design 0.30.0 |
 | WS-19 One judge of a graph's limits | G-20 | GD-9 | DONE: built and landed 2026-12-31 (section 8.25) |
 | WS-20 The server's error texts | G-25 | WS-19, Q-22 | DONE: built and landed 2026-12-31 (section 8.26) |
-| WS-21 Words and commands of a refusal | G-24 | GD-10 | PLANNED (section 8.22) |
+| WS-21 Words and commands of a refusal | G-24 | GD-10 | DONE 2026-12-31 (section 8.27) |
 | WS-22 One popover part | G-23, G-26 | GD-11, WS-21 | PLANNED (section 8.22) |
 | WS-23 The active tab in view | G-22 | GD-12, WS-21 | PLANNED (section 8.22) |
 | WS-24 The arrowhead's hit area and the loop's reach | G-21, G-27 | Q-21 for G-21; nothing for G-27 | DONE: built and landed 2026-12-31 (section 8.24) |
@@ -6983,8 +6986,8 @@ workstream. No module boundary moves: the words, the popover and the head
 stay in Network Flow's folders. No generated file is edited by hand, and
 no workstream's name reaches the product.
 
-**To take it up.** WS-17 to WS-20 and WS-24 are done. Nothing in WS-21 to
-WS-23 waits on a decision. WS-21 comes next.
+**To take it up.** WS-17 to WS-21 and WS-24 are done. Nothing in WS-22 or
+WS-23 waits on a decision. WS-22 comes next.
 
 ### 8.23 WS-17 results
 
@@ -7398,6 +7401,116 @@ only the words of an answer changed.
 where the workbook keeps focus. They share one file with this one, the
 generated index of the test catalog, which was built again. The checks above ran again on
 the replayed tree before main moved.
+
+### 8.27 WS-21 results
+
+At the maintainer's "Do step 1, then stop: WS-21: wording an analyst can act
+on for a refused graph, no Retry where it can't help". **Status: DONE on
+2026-12-31.** Built in the worktree `nf-graph-ws1` on `e14b006b2`, replayed
+onto `8e0f7ffad`, and landed in the commit that adds this section, on the
+maintainer's "Do step 1, then stop: Land WS-21 on main: one commit, replayed
+onto main's tip and rechecked".
+
+**What an analyst sees.** A first graph over the limit reads "Query failed."
+in the query row, and on a line of its own below it "The graph is over its
+limit of 5,000 vertices. Narrow it with a filter, a shorter time window or
+fewer tables." The panel and the status strip name the limit in short. There
+is no code, no `Retry graph` and no word of an earlier query. A later graph
+that is refused says the same and "The earlier graph still applies." The
+earlier graph is drawn where it stood, under "Earlier graph shown".
+
+**What is built.**
+
+- One module of words, `networkFlowFailureWords.ts`: a record over the
+  generated route codes and their reasons, with a sentence for what happened
+  and, where there is one, a way on. A route code without words does not
+  compile. Codes of other owners and those the browser makes have words too,
+  and a code that it does not know is worded by its status.
+- The request error takes its text from that module and carries the limit's
+  value. The server's own text is no longer read. The band, the panel, the
+  status strip, paging, the grid, the table commands and the saved graphs
+  all take their words from the error.
+- `Retry graph` shows only where the error's `retry_action` allows the same
+  query again. For the same reason `Restart query` is off for a page refused
+  at a limit, and a saved graph's dialog does not send a refused request
+  again until its name changes or it is opened anew. It keeps the name.
+- The last accepted graph is held while a later query runs and given back
+  when that query fails, with its layout and its place. It ends with the
+  reader, the incident, the access and the source tables it was read under.
+- The band claims an earlier query only where one was answered. `Clear
+  query` used to count as applied at once. It now applies when it is
+  answered, as any other query does.
+- A failure's reason stands below the query row. In the row, as before, it
+  lay under the `Query controls` command at 768 px and pushed the applied
+  filters out of the window.
+- The family `scope_limit_refusal` is in the design projection, its schema
+  and its generator, so the projection has all of Design's families again.
+
+**Where it differs from the plan.**
+
+- The panel has no `Query controls` in the place of `Retry graph`. The query
+  row directly above has that command, and the first build showed two of one
+  name, one above the other.
+- The error carries the limit's value alone. Nothing would show the key, the
+  count or the phase.
+- The mapping panel keeps the words of Imports, whose failures it shows. Only
+  the code and reason behind them are gone.
+- The browser row is refused by 2,600 flows between 5,200 addresses at the
+  default limit, not by a lowered one.
+
+**Choices the maintainer may overturn.**
+
+- An earlier graph that is given back can be selected in, linked and saved,
+  since it is a current answer to its own query. It comes back at its first
+  time bucket and its first page of lists.
+- A refusal that counts deleted tables or retired graphs names no way,
+  because an analyst has none (GD-10).
+
+**Tests.** `D-AC-121` is held by a new browser row,
+`module.networkflow.browser_stateful.graph_refusal`: a first graph refused,
+a shorter window that gives one, a cleared query refused with the earlier
+graph kept and not laid out again, and the parts of the row apart at six
+window sizes. It passes ten repeats of ten. A new unit row takes every code
+and reason of the packaged registry and finds words of its own for each,
+without an identifier or the server's text. Three more unit tests are new,
+on the panel, the band and the graph that is given back. Of 17 faults
+planted under the unit tests 16 were caught at once. The other, a limit's
+value that is not read, is caught since the unit test asks for it. Five
+faults planted in the page are caught by the browser row.
+
+**Found on the way.** The first full round had two failures, both in tests.
+One was a new check with a member's name misspelled. The other, of saved
+graphs, expected the server's own sentences on the page, which GD-10 rules
+out, and now expects the page's. The first ten repeats failed six times: the
+new row counted the drawn vertices while the open query controls lay over
+some of them. It counts them now when the controls are closed.
+
+**Checks.** Static: `make lint` with `CHECK=types`, `frontend`,
+`frontend-boundary` and `scripts`, `make source-check` with
+`CHECK=generated`, `catalog` and `schema`, `make frontend-fallow-static` and
+`make lint-markdown`. `make test-slice AFFECTED=check`: 707 rows, 656 of
+them from the cache of the round before. By name: the 54 browser rows of
+this module, its two visual rows among them, five browser rows of Extensions,
+Imports and Workbook that use Network Flow, and two rows of the import
+workflow in Design. All pass, and no golden changed. Not run: the whole
+`make check`, the whole visual suite, the measurements, and the other rows
+that only `ci` runs for other areas. WS-V3 has them.
+
+**The landing.** `main` had gained nine commits, and the one file they share
+with WS-21 is the generated index, which was built again. The checks above
+ran again on `8e0f7ffad`. Two rows failed in that round, beside another
+session's run. Neither failing line is of WS-21, each row passed alone, and
+neither test is repaired:
+
+- `module.networkflow.browser.cisco_flow_search_upload_builds_and_saves_the_co_06fe25b179`
+  waits for a refreshed graph with a predicate that reads each answer's
+  body. The run's trace shows the page end such a read for a newer one after
+  its status had come. The body is then gone, and the predicate throws where
+  it should pass on to the next answer. Alone it passed five of five.
+- `module.reportcomposition.frontend.screenshot_picker_lists_image_evidence_with_prev_f370d82a8b`
+  counts the observed previews as soon as the first button is found. It
+  found none of three. The likely cause, read and not proven, is that React
+  had not yet run the effect that observes them. Alone it passed ten of ten.
 
 ## 9. Risks
 
@@ -8032,3 +8145,9 @@ the replayed tree before main moved.
   frozen again, two of them together with WS-19. Found on the way: other
   owners' answers send their code as the text (G-29). Check: section 8.26.
   Next: WS-21, on the maintainer's word.
+- **2026-12-31. WS-21 built and landed (section 8.27).** On the maintainer's
+  "Do step 1, then stop", twice. The page words every Network Flow failure itself, from the
+  typed code and reason, names a refused graph's limit and a way under it,
+  offers `Retry graph` only where it can help, and gives an earlier graph
+  back after a refusal (G-24). Check: section 8.27. Next: WS-22, on the
+  maintainer's word.

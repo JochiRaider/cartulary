@@ -314,6 +314,34 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.networkflow.regression.failure_words",
+      "owner_id": "web.networkflow",
+      "family_id": "web.networkflow.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.networkflow.verification.extension_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/networkFlow/networkFlowFailureWords.node.test.ts",
+        "titles": [
+          "Network Flow failure words has words of its own for every route code and reason, without a code, reason token, limit key or the server's text",
+          "Network Flow failure words names a refused limit with its value and the way under it that the analyst has",
+          "Network Flow failure words words a saved graph's failed build by its stored reason, and codes it has no words for by their status"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.networkflow.regression.graph_drawing_arrangement",
       "owner_id": "web.networkflow",
       "family_id": "web.networkflow.regression",
@@ -417,6 +445,7 @@
         "titles": [
           "Graph panel presentations clears a selection and the list of a line's edges when the bucket changes",
           "Graph panel presentations closes the list of a line's edges when another result replaces the one it was opened in",
+          "Graph panel presentations names a refused graph's limit, offers a retry only where repeating can help, and names a graph that still applies",
           "Graph panel presentations selects a pressed vertex and a pressed line of one edge, and lists the edges of a line of several",
           "Graph panel presentations shows the drawing first where one can be made, with the objects of the lists, and keeps the analyst's choice",
           "Graph panel presentations shows the lists first where the browser cannot draw, states why under Drawing, and loads no drawing",
@@ -600,6 +629,7 @@
       "selector": {
         "file": "apps/web/src/networkFlow/NetworkFlowQueryControls.test.tsx",
         "titles": [
+          "Network Flow query authoring integrity claims an earlier query beside a failure only where one still applies, and gives the reason below its row",
           "Network Flow query authoring integrity closes the Graph view's controls at every size, names the applied graph query in their row, and enters each view with them closed",
           "Network Flow query authoring integrity opens the query controls from their command and returns focus to it on Apply and Escape",
           "Network Flow query authoring integrity retains protocol lists and complete counter predicates on unchanged Apply"
@@ -1332,6 +1362,7 @@
           "Network Flow page recovery boundaries discards late contributor success and authorization failure after selector replacement",
           "Network Flow page recovery boundaries fences late rows and diagnostics through incident actor role session and availability authority changes",
           "Network Flow page recovery boundaries gives accepted rows and diagnostics equivalent recovery without notifying authoring for pagination",
+          "Network Flow page recovery boundaries gives the accepted graph back when a later query is refused, and never one whose authority or source is gone",
           "Network Flow page recovery boundaries keeps draft context stable while fencing replaced role session and availability read identities",
           "Network Flow page recovery boundaries recovers contributor expiry on the same graph and routes stale composition through recomputation",
           "Network Flow page recovery boundaries rejects malformed counts table identities contributor bindings and row references"
