@@ -1,4 +1,7 @@
-import type { ViewRow } from "@cartulary/protocol-ts/http";
+import type {
+  HTTPOperationResponse,
+  ViewRow,
+} from "@cartulary/protocol-ts/http";
 import {
   assertGroupRowPresentationOnly,
   assertMountedGridRowCountAtMost,
@@ -74,6 +77,7 @@ import {
 } from "./support/runtime/fixtureIdentity";
 import { viewportSettlesAt } from "./support/runtime/viewportLayout";
 import { createTimelineFillers } from "./support/timeline/fixtures";
+import { acceptedBody } from "./support/transport/acceptedBody";
 import {
   holdBrowserRequest,
   installOwnedRoute,
@@ -226,29 +230,22 @@ async function waitForBrowserQueryWithRow(
 ) {
   let lastQueryStatus = "no matching query response observed";
   try {
-    await page.waitForResponse(
-      async (response) => {
+    await acceptedBody<HTTPOperationResponse<"queryWorkbookView">>(
+      page,
+      (url, response) => {
         if (
           response.request().method() !== "POST" ||
-          !response
-            .url()
-            .includes(
-              `/api/v1/incidents/${incidentId}/views/${viewSchemaId}/query`,
-            )
-        ) {
+          url.pathname !==
+            `/api/v1/incidents/${incidentId}/views/${viewSchemaId}/query`
+        )
           return false;
-        }
         lastQueryStatus = `HTTP ${response.status()}`;
-        if (!response.ok()) {
-          return false;
-        }
-        const body = (await response.json().catch(() => null)) as {
-          data?: { rows?: ViewRow[]; view_schema_id?: string };
-        } | null;
-        const rows = body?.data?.rows ?? [];
-        lastQueryStatus = `HTTP ${response.status()}; view_schema_id=${
-          body?.data?.view_schema_id ?? "missing"
-        }; rows=${rows.map((row) => row.record_id).join(",")}`;
+        return response.ok();
+      },
+      ({ data: { rows, view_schema_id } }) => {
+        lastQueryStatus = `HTTP 200; view_schema_id=${view_schema_id}; rows=${rows
+          .map((row) => row.record_id)
+          .join(",")}`;
         return rows.some((row) => row.record_id === recordId);
       },
       { timeout: 10_000 },

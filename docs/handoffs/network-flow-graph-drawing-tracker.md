@@ -127,10 +127,20 @@ G-29. WS-21 is built and landed (section 8.27): it repairs G-24. WS-22 is
 built and landed (section 8.28): it repairs G-23 and G-26. WS-23 is built
 and landed (section 8.29): it repairs G-22, and found G-30, which is
 repaired and landed too (section 8.30). WS-V3 closed the plan on 2027-01-01 (section
-8.31): all of it passed. No workstream of section 8 is left to do.
+8.31): all of it passed. With that no workstream of section 8 was left.
+
+Planned on 2027-01-01, at the maintainer's request: what the work above
+found and left, G-28, G-29 and two tests that can fail by their own timing,
+which are now G-31 and G-32. Section 8.32 has the plan, WS-25 to WS-29 and a
+closing WS-V4. WS-25 is built and landed (section 8.33): it repairs G-31 and
+G-32, and found G-33, a product fault of the Timeline, which it repairs too.
+Nothing else of the plan is built or adopted.
 
 Open:
 
+- Q-23 and the adoption of GD-13, which WS-27 puts to the maintainer. They
+  hold up G-29 alone (section 8.32).
+- WS-26, which waits on no decision.
 - WS-7's readings and choices (section 8.9), any of which the maintainer
   may overturn. The first of them changes the rows view and the rejected
   view as well as the Graph view.
@@ -140,12 +150,6 @@ Open:
 - WS-23's two readings (section 8.29), which the maintainer may overturn.
 - WS-21's choices (section 8.27), which the maintainer may overturn.
 - WS-20's two choices (section 8.26), which the maintainer may overturn.
-- G-29, found by WS-20 and in no plan: answers that the platform and other
-  modules build also send their code as the text.
-- G-28, found by WS-24 and in no plan: a line's hit area can lie 1 px
-  beside its picture.
-- Two tests that can fail by their own timing, found at WS-21's landing and
-  not repaired (section 8.27).
 - WS-24's choices of where a loop lies (section 8.24), which the
   maintainer may overturn.
 - WS-9's three readings of GD-7, which the maintainer may overturn
@@ -1129,46 +1133,99 @@ remediation below.**
   region; and the library's own reach fails the first of these.
 
 **G-28. A line's hit area can lie 1 px beside its picture (found by WS-24,
-section 8.24). Not built, and in no plan.**
+section 8.24). Planned: WS-26.**
 
-- Finding: the browser paints the drawing on whole pixels of the screen,
-  and the region may begin between two. The library measures the pointer
-  from the region's edge and then drops the fraction, so it can look up the
-  pixel beside the one under the pointer. On the scratch page a line's hit
-  area then reached about 2.5 CSS px on one side and 4.5 on the other,
-  where Design §13.1 says 4. The drawing corrects this for vertices, which
-  it finds itself (WS-8), and not for lines, which the library finds.
-- Not known: how often the region of the real page begins so. It depends on
-  the window's width and the heights of the rows above.
-- Remediation, not worked out: have the region begin on a whole pixel, or
-  correct the pointer before the library takes it. The first needs no
-  knowledge of the library.
-- Risk if left: small. A press misses or finds a line by at most 1 px more
-  than it should, on one side.
+- Finding, proven on the scratch page with the product's component: the
+  library looks up a pixel beside the one under the pointer, for two
+  reasons. The browser paints the canvas on whole pixels of the screen,
+  while the library measures the pointer from the box's own edge, which may
+  lie between two. And the library counts rows from the bottom and rounds
+  that count down, so a region that begins on a whole pixel is one row off
+  as well. At scale 1, for 5 of 7 places of the region tried, 9 to 15% of the
+  pixels that answer then give another answer than their own mark's.
+- **Corrected by that:** this entry said that a region on a whole pixel
+  would be enough. It would not. The case (22, 102) is one row off.
+- Remediation: lay the library's own pointer layer over the picture's
+  pixels, half a pixel of the screen before the picture begins. The layer
+  is the transparent element that the library measures from, it paints
+  nothing, and `getMouseLayer()` is public. The point that the library
+  reports is then the middle of the pixel under the pointer, for lines and
+  vertices alike, so the drawing's own correction
+  (`graphDrawingCanvasOffset`) goes and one rule is left.
+- Area: implementation (`GraphDrawingSurface.tsx` and
+  `graphDrawingPointer.ts`) and tests. No text changes: Design §13.1
+  already gives 4 CSS px.
+- Rationale: the fault is in where the library measures from, and this is
+  the one place that decides it. Every other form leaves a second rule
+  beside the library's (section 10).
+- Long-term benefit: one measure of the pointer for every mark. What is
+  drawn and what answers agree at any window width, row height and screen
+  scale, so no later change of the layout can bring the fault back.
+- Compatibility and migration: none. No stored state, link or test
+  identifier changes, and no golden, since nothing is painted otherwise.
+- Risk if left: small. A press misses or finds a line by 1 px of the
+  screen more than it should, on one side.
+- Passes when: with real mouse input on whole pixels of the screen, at
+  scales 1, 1.25, 1.5 and 2 and with the region at whole and at fractional
+  places, the pixel the library looks up is the one under the pointer; a
+  line answers 4 CSS px from its drawn edge on both sides, to within one
+  pixel of the screen; the vertex presses of `D-AC-118` still hold; drag and
+  wheel zoom keep the point under the pointer; and a browser row holds it.
 
 **G-29. Other owners' answers send their code as the text (found by WS-20,
-section 8.26). Not built, and in no plan.**
+section 8.26). Planned: WS-27 to WS-29.**
 
 - Finding: Core REQ-01-229 makes `error.message` a summary to read, for
-  every route. The platform builds its concealment answers
-  (`httpapi.NotFound`, 64 calls outside tests, 47 of them for
-  `incident_not_found`), `session_required` and
-  `invalid_pagination_request` without a text, and its writer sends the
-  code for it. Its central admission sends the code for a malformed
-  identifier of every route that the OpenAPI contract declares. `internal/modules/evidence/request_decoding.go` hands in the
-  code itself. The terminal messages of some jobs do the same
-  (`incidentbundles/job_outcome.go`, `reference_data/job_ports.go`); which
-  rule governs those was not looked up.
-- Area: implementation of the platform and of three modules, their tests,
-  and the fixtures that pin such a text. `NF-FIX-013` and `NF-FIX-025` are
-  two of them.
-- Remediation, not worked out: the platform's constructors take a text, or
-  read one table by code, and its writer has no fallback. A malformed
-  identifier and a missing resource must change together, since REQ-01-707
-  has their answers alike.
-- Not known: how many tests and fixtures of other owners pin such a text,
-  and whether the browser shows one.
-- Risk if left: small. A caller has the code either way.
+  every route. `httpapi.APIError` has a text that may be left out, and the
+  writer then sends the code. That writer exists 17 times: once in the
+  platform and copied into 16 packages. A scan of today's tree finds 136
+  errors built without a text and 60 calls of `httpapi.NotFound`, 45 of them
+  for `incident_not_found`. The platform sends the code itself for a
+  malformed identifier, an unknown route and a wrong method, and
+  `evidence/request_decoding.go` hands it in.
+- Analysts see it in the workbook. Its own error policy, run on such
+  answers, gives "row_version_conflict", "incident_closed" or
+  "authorization_denied" as the message, and its forms and panels show that
+  message. For `invalid_mutation_payload` it picks the code over the text by
+  itself (`workbookOperationErrorPolicy.ts`), because one decision compares
+  the message with that code (`WorkbookMutationRuntime.ts`, line 1500). The
+  sign-in, account and deployment users screens drop the server's text and
+  show words of their own.
+- Jobs: `incidentbundles/job_outcome.go` and `reference_data/job_ports.go`
+  send the code as a failed job's message. Core §3.3.9.1 asks only for a
+  message there, so no rule is broken. No screen was found that shows these
+  two.
+- Remediation: one text for each code, in the registry that already lists
+  every code, `contracts/errors/index.json`, as a new member `message` of
+  its 130 entries. The generator checks each text and writes a Go package
+  whose code values carry their text, as `mutationreason` does for reasons.
+  `APIError` takes such a value and loses its text member, so an error
+  without a text cannot be written down, and the 16 copies of the writer
+  go. Section 8.32 has the steps.
+- Area: specification (GD-13, for jobs and for what a text may not be),
+  implementation (the platform, 20 other packages' errors, the generator,
+  two places of the browser), tests, and two frozen fixtures, `NF-FIX-013` and
+  `NF-FIX-025`.
+- Rationale: the optional member with a fallback is the fault. As long as
+  it stands, each new route can repeat the breach unseen. A text at every
+  call would word one code many ways: `client_txn_conflict` has two today.
+  The registry's `summary` is not that text: it tells a developer when a
+  code applies, and 30 of the 130 name members or requirements.
+- Long-term benefit: a new code cannot be added without its text, and a new
+  route needs no writer. A malformed identifier and a missing resource,
+  which REQ-01-707 wants alike, have one text by construction.
+- Compatibility and migration: no status, code, detail, retry hint or
+  schema changes. Callers that compare the text break; the text was never a
+  promise, and GD-13 says so. No stored data changes, but a job that ended
+  before keeps its message.
+- Risk if left: an analyst reads a code where a sentence belongs, and the
+  copies drift further: some pass a conflict or a retry hint on, and some
+  drop it.
+- Passes when: no error answer and no failed job has its code, or any text
+  with an underscore, as its message, but for the `internal_error` of
+  REQ-01-229; a code without a text fails generation; one writer is left;
+  only `message` differs in the frozen fixtures; the workbook shows a
+  sentence; and nothing in the browser decides by an error's text.
 
 **G-30. The strip of tables cuts the focus ring of its tabs (found by WS-23,
 section 8.29). CLOSED on 2027-01-01: built and landed (section 8.30).**
@@ -1188,12 +1245,101 @@ section 8.29). CLOSED on 2027-01-01: built and landed (section 8.30).**
 - Risk if left: an analyst who works by keyboard does not see that focus is
   on a table's tab.
 
+**G-31. A browser test's wait ends when the page drops an answer (found at
+WS-21's landing, section 8.27). REPAIRED by WS-25 (section 8.33) and
+landed.**
+
+- Finding, proven in scratch: a wait whose condition reads an answer's body
+  fails by itself when the page drops that answer for a newer one
+  ("No data found for resource with given identifier"). The Cisco Flow
+  Search test has two such waits (`network-flow.spec.ts`, lines 2279 and
+  2292). Of 191 waits and listeners in the browser tests, one more reads a
+  body, in `keyboard.spec.ts`, and is guarded.
+- Remediation: a helper beside `settledRequest.ts` that looks at matching
+  answers by address and status, reads each body once, passes over one
+  that the page dropped, and returns the body it accepted. The three waits
+  use it. A body that arrives and is not what its contract says still
+  fails the test.
+- Area: tests.
+- Rationale: a guard at each wait would repair two lines and leave the next
+  author to know why. These tests also read the accepted answer a second
+  time, which can fail in the same way; a helper that returns the body ends
+  both.
+- Long-term benefit: one right way to wait for a state that the server
+  reports.
+- Compatibility and migration: none.
+- Risk if left: a run fails now and then on a busy computer, and someone
+  looks for a fault in the product.
+- Passes when: a scratch case that drops the first answer passes with the
+  helper and fails without it; no condition in the browser tests reads a
+  body; and the Cisco row passes ten repeats.
+
+**G-32. Nine unit tests read a screen before React has finished with it
+(one found at WS-21's landing, six by planning, two by WS-25). REPAIRED by
+WS-25 (section 8.33) and landed.**
+
+- Finding, proven by delaying React's scheduler from a scratch
+  configuration: a test that has found an element goes on at once, while an
+  effect of the same render may still be due. At 15 ms, 6 of the 2,011 unit
+  tests fail; at 60 ms, in the four files concerned, 7 do. With no delay
+  those files pass.
+
+| Test file | Lines that read too early |
+| --- | --- |
+| `reportBuilder/drawer/ScreenshotPicker.test.tsx` | 237, 263 |
+| `reportBuilder/editor/SlideEditor.test.tsx` | 2183, 2277, 2810 |
+| `networkFlow/NetworkAnalysisWorkspace.test.tsx` | 2101 |
+| `workbook/inspector/presentation/WorkbookInspectorPresentation.test.tsx` | 915 |
+| `workbook/navigation/useWorkbookWorkbench.test.tsx` (found by WS-25) | 232, 1115 |
+
+- Remediation: each test waits for the thing it reads. In the picker's
+  test support, `reveal()` waits until an element it matches is observed
+  and fails with a message where none is. Today it does nothing then, and
+  the test fails later for a reason that is not the cause.
+- Area: tests and one test support file. No product fault was found: the
+  picker shows its preview however late the effect runs.
+- Rationale: a longer timeout or a retry would hide the next one.
+- Long-term benefit: these tests stop depending on how busy the computer
+  is, and the delayed run finds the next such test on demand.
+- Compatibility and migration: none.
+- Risk if left: as for G-31.
+- Passes when: the whole unit suite passes with the scheduler delayed by 15
+  and by 60 ms, and a planted fault in each repaired behavior still fails
+  its test.
+
+**G-33. A tag can go to other Timeline records than the ticked ones (found
+by WS-25). REPAIRED by WS-25 (section 8.33) and landed.**
+
+- Finding, proven by a unit test with no delay: the bulk tag controller
+  (`useTimelineBulkTagController.ts`) kept the selection twice, as React's
+  state, which the screen shows, and as a record that an assignment reads.
+  The function that prunes departed rows wrote that record while React
+  applied it, which can be after a newer choice. In the moment between new
+  rows and the next render, a row that the analyst unticks still got the
+  tag, and rows that they tick were refused with "Select records to assign
+  this tag." It lasted until the rows or the selection changed again.
+- Rule broken: REQ-03-297 of Core 03, by which an assignment acts on "the
+  complete intended set". No text changes.
+- Remediation: one record. An assignment and its blocking reason read the
+  selection that the last render showed.
+- Area: implementation (browser) and tests.
+- Rationale: two records of one thing need an order between their writers,
+  and React promises none. A guard at the button would compare the two and
+  leave both.
+- Long-term benefit: what is ticked is what is tagged, by construction.
+- Compatibility and migration: none. No route, request or stored row
+  changes, and a tag already given stays.
+- Risk if left: rare and silent; a wrong tag on a record of an incident.
+- Passes when: the new unit test passes in both directions and fails on the
+  old controller, and the Timeline's bulk tag rows pass.
+
 ## 6. Decisions for the maintainer
 
 Q-1 to Q-11 and Q-13 are answered; WS-0 raised Q-8, WS-1 Q-9 and Q-10,
 WS-2 Q-11 and WS-4 Q-13. Q-12 and Q-14 to Q-19 are answered too, each in
 its entry, and so are Q-20 to Q-22, raised on 2026-12-31 by the plan of
-section 8.22. No decision is open. The maintainer answered Q-2 on 2026-12-27. Asked the same day "Take my
+section 8.22. Q-23, raised on 2027-01-01 by the plan of section 8.32, is
+open. The maintainer answered Q-2 on 2026-12-27. Asked the same day "Take my
 recommendations for the other six decisions?", the maintainer answered
 "Take them all", which settles Q-1 and Q-3 to Q-7 as recommended. No
 answer adopts specification text: each unit of section 7 is still adopted
@@ -1553,6 +1699,18 @@ by name.
   them are frozen again for G-20 in any case, and the repair is one table.
   **Answered on 2026-12-31: form A**, by the maintainer's "Yes, fix it
   here (Recommended)".
+
+- **Q-23. How far does the repair of error texts go (G-29)?** Raised on
+  2027-01-01 by the plan of section 8.32. Form A: every error answer of the
+  server and the two jobs, and the workbook shows the server's sentence for
+  a refused change. Three screens (account, deployment users, incident
+  landing) go on printing the code on a line of its own, as they do today,
+  and the workbook goes on naming a reason token after its sentence.
+  Form B: form A, and no code or reason token on any screen. That needs a
+  Design unit, and work and goldens in areas of other owners. Form C: it is
+  recorded and left. Recommendation: form A. It mends the breach of Core at
+  its cause. Whether a screen should name a code or a reason at all is a
+  question of its own, and nothing in form A stands in its way. **OPEN.**
 
 ### 6.1 Settled by recommendation
 
@@ -2773,6 +2931,43 @@ free number:
 
 > | `D-AC-123` | §13.1 | Responsive geometry test | With more tables than the strip holds, the active table's tab lies whole inside the strip and is marked after an import, after a choice of table and after the window narrows, and nothing but the strip has scrolled. | An active table with no marked tab in view, a page or a view that scrolls with the strip, or a strip that takes back an analyst's own scroll. |
 
+### 7.13 GD-13, the text of an error in Core 01
+
+Drafted on 2027-01-01 for G-29 (section 8.32). **NOT ADOPTED.** It follows
+form A or B of Q-23. The anchors were read in Core 01 on `352d39fbc`.
+Another session has an uncommitted change of Core 01, so WS-27 reads them
+again before it puts the unit to the maintainer.
+
+Why. REQ-01-229 asks for "a human-readable summary" and does not say that a
+code is none; 17 writers took it for one. For a failed job §3.3.9.1 names
+the message and asks nothing of it.
+
+What the unit leaves as it is. Every code, status, detail and retry hint;
+the fixed answer for `internal_error`; REQ-01-707's rule of what must be
+identical; and who words an error on a screen, which Design owns.
+
+Part 1, REQ-01-229, after the list of members and before the paragraph "For
+`error.code='internal_error'`". Proposed, as a new paragraph:
+
+> `error.message` MUST be text for a reader. It MUST NOT be the error code,
+> a reason token or another identifier of this contract, and a client MUST
+> NOT branch on its contents. The paragraph below states the one exception.
+
+Part 2, §3.3.9.1, after the item that begins "`error_summary` MUST be
+compact and generic". Proposed, as a new item:
+
+> - `error_summary.message` is operator-visible text. It MUST NOT be the
+>   `error_summary.code`, a reason token or another identifier of this
+>   contract, and a client MUST NOT branch on its contents.
+
+Part 2 makes no exception for `internal_error`: the exception of REQ-01-229
+is for the HTTP boundary, and a job's text can say that the work failed.
+WS-27 looks for a text or a test that says otherwise first.
+
+Part 3, an acceptance criterion with the next free number: every error code
+of the registry and every code a failed job can carry has a text that meets
+parts 1 and 2, and an answer to a request and a failed job each show it.
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -2806,6 +3001,12 @@ free number:
 | WS-23 The active tab in view | G-22 | GD-12, WS-21 | DONE 2027-01-01 (section 8.29) |
 | WS-24 The arrowhead's hit area and the loop's reach | G-21, G-27 | Q-21 for G-21; nothing for G-27 | DONE: built and landed 2026-12-31 (section 8.24) |
 | WS-V3 Closing validation and handoff | G-20 to G-27 | Every one of WS-17 to WS-24 that is built | DONE 2027-01-01 (section 8.31) |
+| WS-25 Tests that wait for what they read | G-31, G-32, G-33 | The maintainer's word to start | Built and landed 2027-01-01 (section 8.33) |
+| WS-26 One measure of the pointer | G-28 | The maintainer's word to start | Planned (section 8.32) |
+| WS-27 The decision and the text on error texts | G-29 | Q-23; the adoption of GD-13 by name | Planned (section 8.32) |
+| WS-28 One text for each error code | G-29 | WS-27 | Planned (section 8.32) |
+| WS-29 The workbook shows the sentence | G-29 | Q-23; best after WS-28 | Planned (section 8.32) |
+| WS-V4 Closing validation and handoff | G-28, G-29, G-31, G-32 | Every one of WS-25 to WS-29 that is built | Planned (section 8.32) |
 
 WS-1 is one step and not several, for two reasons. A package with no
 importer and a module that only tests reach both fail the dead-code pass,
@@ -7871,6 +8072,306 @@ holds no uncommitted file of this plan.
 - The planted faults of each workstream again. Each is recorded with its
   workstream.
 
+### 8.32 Remediation plan for G-28, G-29, G-31 and G-32
+
+Written on 2027-01-01 on `352d39fbc`, at the maintainer's request to "Plan a
+comprehensive end-to-end solution to these outstanding issues", which named
+G-28, G-29 and the two tests of section 8.27. Their entries became G-31 and
+G-32. **Status: WS-25 is BUILT and landed (section 8.33). The rest is
+PLANNED; nothing of it is built or adopted.** The change of the HTTP layer
+that WS-28 waited for is on `main` since the same day, as `0467590f6`.
+
+Section 5 holds, for each gap, the remediation, the area, the rationale, the
+long-term benefit, the compatibility and migration, the risk if left and
+what proves it done. Section 6 holds Q-23 and section 7.13 the proposed
+text. This section holds the order of work.
+
+**What was read, and what was run.** Read: every place under `internal/`
+that builds or writes an error, by script; `contracts/errors/index.json`
+and its generator; REQ-01-229, REQ-01-707 and §3.3.9.1 of Core 01; the
+pointer code of Sigma 4.1.4; and the two tests with their support. Run, all
+in scratch and with no file of the tree changed:
+
+- **The looked-up pixel, with real mouse input.** 45 positions in each of 12
+  cases, a browser started at each screen scale. "Off" is the shift from the
+  pixel under the pointer, across and down.
+
+| Scale | Region at whole px | At .3 and .7 | At .7 and .3 | With the layer moved |
+| --- | --- | --- | --- | --- |
+| 1 | 0, -1 | -1, 0 | 0, -1 | none off |
+| 1.25 | none off | 0, -1 | -1, 0 | none off |
+| 1.5 | 0, -1 in a third of them | -1, -1 | -1, -1 | none off |
+| 2 | 0, -1 | 0, -1 | -1, 0 | none off |
+
+- **A dropped answer.** The page drops the first answer after its headers
+  and asks again. The unguarded wait is rejected, the guarded one resolves
+  with the second answer.
+- **The unit suite with late effects.** 2,011 tests at 15 ms: 6 fail. The
+  four files concerned, at 0, 15 and 60 ms: 0, 4 and 7 fail. The two tests
+  that failed in the whole run and not alone at 15 ms fail alone at 60.
+- **What the workbook shows.** Its error policy, run on six answers whose
+  text is their code, gives that code as the message for all six.
+
+Two things a later probe should know. A scale that the test browser
+emulates places the picture otherwise than a browser started at that scale,
+so only the second counts. And at 1.5 a press at a whole CSS pixel can lie
+between two pixels of the screen, where no real mouse presses.
+
+Not run: any of it in the whole application, and the whole unit suite at 60
+ms.
+
+**Where each change belongs.**
+
+| Gap | Specification | Implementation | Tests | Documents and data |
+| --- | --- | --- | --- | --- |
+| G-28 The line's hit area | None; Design has the rule | Browser: the pointer layer's place, one measure for all marks | A row that measures both sides of a line at four scales | None |
+| G-29 Error texts | GD-13, Core 01 | Server: registry, generator, one writer. Browser: two places | Every code has a text; rows that quote a code | 2 fixtures frozen again |
+| G-31 The browser test's wait | None | None | One helper, three uses | None |
+| G-32 The unit tests' reads | None | None | Seven tests, one support file | None |
+
+**Order.**
+
+| Workstream | Gaps | Depends on | May run beside |
+| --- | --- | --- | --- |
+| WS-25 Tests that wait for what they read | G-31, G-32 | The word to start | WS-26, WS-27 |
+| WS-26 One measure of the pointer | G-28 | The word to start | WS-25, WS-27 |
+| WS-27 The decision and the text | G-29 | Q-23; GD-13 by name | WS-25, WS-26 |
+| WS-28 One text for each error code | G-29 | WS-27 | WS-26, WS-29 |
+| WS-29 The workbook shows the sentence | G-29 | Q-23; best after WS-28, whose sentences it shows | WS-26, WS-28 |
+| WS-V4 Closing validation and handoff | All | Every one above that is built | Nothing |
+
+WS-25 goes first. It is the smallest, it needs no decision, and every later
+run is more trustworthy for it. WS-26 is second, for the same reasons. If
+Q-23 is answered with form C, WS-27 to WS-29 end there and the others do not
+change. Each workstream is its own commit and landing, on the maintainer's
+word.
+
+**WS-25. Tests that wait for what they read.**
+`apps/web/e2e/support/transport/`, `network-flow.spec.ts`,
+`keyboard.spec.ts`, `drawerTestSupport.tsx` and the four files of G-32.
+
+1. Run the whole unit suite at 60 ms from the scratch configuration, and add
+   to G-32 what it finds. A test that only runs out of time is not one.
+2. The helper of G-31, tried on the scratch case first, then its three uses.
+   It tells a dropped body from a wrong one, and only passes over the first.
+3. `reveal()` waits, and the seven tests wait for what they read. No title
+   changes, so the catalog's rows stay.
+4. The delayed suite again at 15 and 60 ms; ten repeats of the Cisco row;
+   the affected rows; the static checks.
+
+- Risk: a wait that hides a fault of the product. Each repaired test is
+  shown to fail on a planted fault.
+- Exit: G-31's and G-32's criteria.
+
+**WS-26. One measure of the pointer.** `GraphDrawingSurface.tsx`,
+`graphDrawingPointer.ts` and their tests.
+
+1. The failing check first: a browser row that presses beside a straight, a
+   curved and a looped line, on both sides, with the region at whole and at
+   fractional places. It fails on today's build.
+2. Set the layer's place in one function, from the region's box and the
+   screen's scale. It runs before the library hears a pointer event, in the
+   capture phase of the listeners the region already has, and after a change
+   of size or scale. The library sets the layer's size and not its place.
+3. Vertices take the library's point as it is. `graphDrawingCanvasOffset`
+   and its unit test go; the unit test of the new function takes their
+   cases.
+4. Drag, wheel zoom, touch and the press on the region's outermost pixels,
+   where the layer then begins and ends up to one pixel of the screen
+   earlier.
+
+- Risk: the layer covers a control that lies at the region's edge. Step 4
+  looks at each.
+- Exit: G-28's criteria; the drawing's rows pass ten repeats, last and
+  alone; its goldens are the same to the pixel.
+
+**WS-27. The decision and the text.** Documents only.
+
+1. Put Q-23 and GD-13 to the maintainer, the anchors read again in Core 01.
+2. Apply what is adopted, with its Appendix J record and ledger row.
+3. Enter G-29 in the cross-owner tracker as an item received, so that the
+   owners of the 21 packages can see it. Another session has that file
+   pending on `main`, so this waits for it or for the maintainer's word.
+
+- Risk: another session's pending text in Core 01 and Appendix J. Section
+  2's recheck handles it, and a commit that leaves that text out.
+- Exit: `make lint-markdown` passes, and each adopted block is in its
+  document word for word.
+
+**WS-28. One text for each error code.** `contracts/errors/index.json`,
+`tools/contractgen`, a generated package under `internal/gen`,
+`internal/platform/httpapi`, and the 71 files that build an error.
+
+It starts only when the change of `internal/platform/httpapi`, of four
+modules' routes and of Core 01 that another session has pending on `main` is
+committed.
+
+1. Characterize. Record status, code, details, conflict and retry hint of
+   every error answer that the existing rows produce. Nothing but the text
+   may differ at the end.
+2. One writer. The platform's takes the conflict and the retry hint from
+   the error, and the 16 copies go. No behavior changes. Checkpoint: the
+   record of step 1, text included, is the same.
+3. The texts. `message` joins the 130 entries; 34 codes have some wording in
+   the server today, which is the starting point. The generator requires a
+   text of at most 240 characters, which is what the browser shows, with no
+   underscore or backquote, that is not its code. `internal_error` alone is
+   exempt. The list is put to the maintainer to read before it is used.
+4. The type. A generated value for each code carries its text. `APIError`
+   takes it in place of a string, and its text member goes. Network Flow
+   keeps its own table and makes its values from it by one constructor, as
+   do the control routes that only tests have; the constructor refuses a
+   bad text when the server starts. The conversion is done by a tool over
+   the syntax tree, so that it can run again on a new tip.
+5. The answers the platform gives itself: a malformed identifier, an
+   unknown route, a wrong method, a missing session. All read the same
+   value.
+6. The two jobs' writers read the same texts.
+7. Work out the new text of `NF-FIX-013` and `NF-FIX-025` from the registry,
+   freeze them, and show by script that only `message` moved.
+
+- Risk: a text that says more than its code. K-17 handles it.
+- Risk: specifics lost. A few errors word their cause, such as "exactly one
+  auth mode is allowed" and that of a malformed JSON body. Each goes to a detail that its code's contract
+  already has, or is named in the record as lost, as in section 8.26.
+- Exit: G-29's criteria for the server; no `if message == ""` is left; the
+  static checks, which include the boundary check and schema check, pass.
+
+**WS-29. The workbook shows the sentence.**
+`workbookOperationErrorPolicy.ts`, `WorkbookMutationRuntime.ts` and the
+tests that quote a code.
+
+1. The decision at line 1500 reads the failure's `publicCode`, which it
+   already carries, in place of its message. No behavior changes.
+2. The line of the policy that prefers the code for
+   `invalid_mutation_payload` goes.
+3. The browser row that expects that code (`assessments.recovery`) expects
+   the sentence. Rows and unit tests that model a server's answer with its
+   code as the text get a real one. A reason token after the sentence
+   stays, by form A, and with it what `parties.recovery` expects.
+4. Look at a stale change, a closed incident and a refused value in a
+   browser, before and after.
+
+- Risk: a golden that shows a code. The visual suite runs once here, since
+  the texts stand in areas of several owners.
+- Exit: G-29's criteria for the browser.
+
+**WS-V4. Closing validation and handoff.**
+
+1. The rows the changes reach, by owner, those that only `ci` runs
+   included. WS-28 reaches nearly every server owner, so this is most of
+   the suite.
+2. One `make check`, the whole visual suite, and the seven measurement rows
+   one at a time.
+3. One `make ci`, if the maintainer wants it in place of step 2's check:
+   WS-28 changes a contract input and a generator that many artifacts hold
+   a digest of, which is the concrete risk that asks for it.
+4. Handoff: this section's results, the module guides of `httpapi` and
+   `graphDrawing`, the open list at the head, the cross-owner item closed,
+   and the main checkout proven clean of this plan's files.
+
+- Exit: every "Passes when" of the four gaps is quoted with the row that
+  holds it, and what did not run is named.
+
+**Rules while it is built.** Those of section 8.22 hold. In short: a
+worktree; public Make targets; the smallest rows that cover a change; no
+generated file by hand; a planted fault for every new check; ten repeats for
+a new browser row; and nothing lands or is pushed without the maintainer's
+word.
+
+**What can drift.** The text of error answers and of two jobs' failures. No
+status, code, detail, retry hint, route, schema, stored row, digest of
+evidence or saved graph changes, and no migration is needed. The registry
+gains one member, and artifacts that hold its digest are made again.
+
+**The framework's criteria** (`RF-AC-001` to `010`). The targets are one
+browser component, one platform package with its callers, and test support.
+The files read are named above; left to read are the 71 files in full
+(WS-28), the library's touch path (WS-26) and the boundary rules for a new
+generated package (WS-28). Steps that keep behavior are apart from those
+that change it: WS-28's steps 1 and 2 come before its texts. Entry gates and
+checkpoints are the "Depends on" and "Exit" of each workstream. One module
+boundary moves, by WS-28: writing an error becomes the platform's alone. No
+workstream's name reaches the product.
+
+**To take it up.** Start with WS-25 or WS-26, in a worktree, on the
+maintainer's word. The probes are kept with the session that wrote this;
+each can be written again from the lines above.
+
+### 8.33 WS-25: tests that wait for what they read (G-31, G-32, G-33)
+
+Built on 2027-01-01 on `0467590f6`, on the maintainer's "Yes, Start the plan
+with WS-25, the tests that fail by their own timing". **Status: BUILT AND
+LANDED.**
+
+**What was found first.** The whole unit suite with React's scheduler 60 ms
+late: 2,011 tests, 10 fail. Seven were known. Two more read too early
+(`useWorkbookWorkbench.test.tsx`). The tenth, of the Timeline's bulk tag,
+was right: it had met a fault of the product, G-33. To make that test wait
+would have hidden it. WS-25 was planned as tests alone, and it repairs
+G-33 because its own exit asks for the whole suite to pass.
+
+**What was built.**
+
+- `acceptedBody` (`apps/web/e2e/support/transport/acceptedBody.ts`): it
+  looks at answers by address and status, reads each body once, passes over
+  one that the page dropped and returns the body it accepted. The Cisco
+  test uses it twice and the keyboard tests once. No wait in a browser test
+  reads a body in its own condition any more.
+- `reveal()` of the picker's test support waits until an item is observed,
+  and says so when none is.
+- The nine tests wait for what they read. In the slide editor an edit takes
+  the marks and the tools away until the slide is redrawn, as Design §13.2
+  has it, so those two tests wait for the tools to be available.
+- One record of the selection in `useTimelineBulkTagController.ts`, and one
+  new unit test, "assigns the tag to the records shown as selected when the
+  choice changes while new rows are applied".
+
+**The same fault elsewhere.** Of 167 state updaters in the web code, one
+more writes such a record, the Timeline's conflict queue
+(`useTimelineConflicts.ts`). All its writes go through React's own queue, so
+it ends on the right value, and it stays. This was read, not run.
+
+**Proofs.**
+
+| Proof | Result |
+| --- | --- |
+| Whole unit suite, effects 60 ms late | 2,012 of 2,012 pass; 10 failed before |
+| The same, 15 ms late | 2,012 of 2,012 pass; 6 failed before |
+| The same, 150 ms late, more than the plan asks | 2,011 pass; one test of many steps runs out of its 15 s (`networkFlowPageRecovery`), which is no early read |
+| The new unit test on the old controller | Fails in both directions |
+| A dropped answer, in scratch | The helper resolves with the next one; an unguarded wait is rejected |
+| A body that is no JSON, or of another shape | Fails the wait |
+| A planted fault for each repaired behavior | All 12 caught |
+
+**Checks in the worktree, all passing.** `make lint` with `CHECK=types`,
+`frontend` and `frontend-boundary`; `make source-check` with
+`CHECK=generated`, `catalog` and `schema`; `make frontend-fallow-static`;
+235 rows of `make test-slice AFFECTED=check` for the changed files; ten bulk
+tag and selection rows of the Timeline and both keyboard rows that use the
+helper, in a browser; and by `make test-stress` ten repeats of the Cisco row
+and ten of the picker's row.
+
+The Cisco row's first run did not start: another session's run on the same
+computer had just taken the port of its web server (run root
+`ws25-cisco-160341`, `resource_conflict`). Its ten repeats came after that.
+
+Not run: `make check`, the visual suite, and the rows of other owners that
+only `ci` runs, apart from those named. WS-V4 covers them.
+
+**The landing.** Replayed onto `47d03928a`, which changes 47 files of the
+workbook and shares one generated file with WS-25, built again. There the
+same checks pass: the static ones, 236 affected rows (17 of them from the
+cache), the ten Timeline rows, the two keyboard rows and the Cisco row in a
+browser. The whole unit suite with effects 60 ms late passes there too, all
+2,012 tests. That probe itself ends with an error code: a callback that it
+delays can run after its file's page is gone ("window is not defined", four
+times), which no test meets. Then replayed once more, onto `1dfe21c45`,
+which changes one other tracker alone. Not repeated: the repeats, the
+planted faults and the run at 15 ms.
+
+**To take it up.** WS-26.
+
 ## 9. Risks
 
 | Risk | Effect | Handling |
@@ -7890,6 +8391,9 @@ holds no uncommitted file of this plan.
 | K-13. A graph refused for its size takes longer than today. | An analyst who narrows by trial waits longer for each refusal. | WS-17's prototype: 0.8 s for vertices and 1.6 to 1.8 s for edges at 400,000 rows, against 0.6 s before (section 8.23). As built 0.9 s and 1.4 s, and 2.0 s for a refusal that needs every sum, under WS-19's bound of 2.5 s (section 8.25). |
 | K-14. Fixtures frozen again to fit the product. | A wrong answer becomes the expected one. | Section 8.22: the new answer is worked out from the source first, and a script shows that nothing but the two named members moved. |
 | K-15. The drawing's own arrowhead reads two names inside the library. | A new release breaks it. | The exact pin (D-1), one module, and a row that fails when the shader does not compile. |
+| K-16. The server's errors change in 21 packages at once (G-29). | Every session that touches a route meets it. | WS-28 starts when no other change of those files is pending, is converted by a tool that can run again on a new tip, and lands as soon as it passes. |
+| K-17. A sentence tells more than its code did. | An outsider learns whether a hidden thing exists. | One text for each code: what has one code has one text. The texts of concealing answers are reviewed as a list of their own. |
+| K-18. The pointer layer is a part of the library. | A release sets its place, and the drawing's is lost. | The exact pin (D-1), one place that sets it, and a row that measures the looked-up pixel. |
 
 ## 10. Considered and not planned
 
@@ -7934,6 +8438,23 @@ holds no uncommitted file of this plan.
 - **The interface's words in the error contract.** One source for the
   server's text and the browser's would tie each change of wording to a
   contract, and the two have different readers.
+
+- **A drawing region that begins on a whole pixel (G-28).** It leaves the
+  error of one row, and every later change above the region could undo it.
+- **A correction of the library's events, or a call of its private lookup
+  (G-28).** The first depends on the order of its listeners, the second on a
+  name that a release may drop.
+- **A text given at each place that raises an error (G-29).** About 200
+  places would word 130 codes, and nothing would hold them to one wording.
+- **The registry's `summary` as the text (G-29).** It tells a developer when
+  a code applies. Three are longer than the 240 characters the browser
+  shows, and 30 hold names of members or requirements.
+- **A check in test runs that looks at each answer's text (G-29).** With
+  the code's type it has nothing left to find.
+- **A lint rule against reading a body in a wait, or the delayed unit run as
+  a gate (G-31, G-32).** Each would be new blocking enforcement, which the
+  harness's specification has to ask for first, for three places in 191
+  and seven tests in 2,011. The delayed run stays a tool.
 
 ## 11. Execution record
 
@@ -8531,3 +9052,21 @@ holds no uncommitted file of this plan.
   and seven measurement rows pass, and nothing failed. G-30 and this record
   landed in one commit on the maintainer's "Yes, Land the focus ring fix and
   WS-V3's record on main". Nothing of the plan is left.
+- **2027-01-01. Plan written for G-28, G-29, G-31 and G-32 (section 8.32).**
+  At the maintainer's "Plan a comprehensive end-to-end solution to these
+  outstanding issues". Probed in scratch: where the library looks up the
+  pointer at four screen scales, a wait whose answer the page drops, and the
+  whole unit suite with React's scheduler delayed. The remedy recorded for
+  G-28 would not have worked and is replaced. Five more tests with the
+  picker's habit were found, and one more in its own file. No product, test
+  or adopted text is changed. Next: WS-25 or WS-26, on the maintainer's
+  word.
+- **2027-01-01. WS-25 built and landed (section 8.33).** At the
+  maintainer's "Yes, Start the plan with WS-25, the tests that fail by their
+  own timing". G-31 and G-32 are repaired: one helper for waits that read an
+  answer, and nine unit tests that wait for what they read. A tenth test had
+  met a fault of the product, G-33, by which a tag could go to other
+  Timeline records than the ticked ones; it is repaired with a test of its
+  own. The HTTP change that WS-28 waited for is on `main`. Landed in one
+  commit on the maintainer's "Land WS-25 on main, then continue with
+  WS-26". Next: WS-26.

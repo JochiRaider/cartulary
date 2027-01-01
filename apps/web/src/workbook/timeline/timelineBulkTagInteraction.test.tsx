@@ -1,6 +1,6 @@
 import { requireViewContract } from "@cartulary/view-contracts";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
   acceptedQueryMetadata,
@@ -375,6 +375,69 @@ describe("Timeline bulk tag interaction", () => {
     await waitFor(() =>
       expect(result.current.controls.selectedRecordIds.size).toBe(0),
     );
+  });
+
+  it("assigns the tag to the records shown as selected when the choice changes while new rows are applied", async () => {
+    const both: readonly string[] = ["first", "second"];
+    const unticking = { before: both, after: ["second"] };
+    const ticking = { before: [], after: both };
+    for (const { before, after } of [unticking, ticking]) {
+      const f = fixture();
+      const { result, rerender } = renderHook(
+        ({
+          choice,
+          rows,
+        }: {
+          choice: readonly string[];
+          rows: WorkbookRow[];
+        }) => {
+          // Another change pending in the component makes React apply what the
+          // controller's effect sets with the next render, not at once.
+          const [, setPending] = useState(rows);
+          useEffect(() => setPending(rows), [rows]);
+          const bulk = useBulkTagFixture(
+            {
+              context: { authorized: true, capabilityAvailable: true },
+              port: f.port,
+              authoring: f.authoring,
+              readiness: f.readiness,
+              precedingSaves: async () => {},
+              rows,
+              rowsRef: f.rowsRef,
+            },
+            f.query,
+          );
+          const { onSelectedRecordIdsChange } = bulk.snapshot.gridSelection;
+          // Runs after the controller's effect for the same rows, and before
+          // that render.
+          useEffect(
+            () => onSelectedRecordIdsChange(new Set(choice)),
+            [choice, onSelectedRecordIdsChange],
+          );
+          return bulk;
+        },
+        { initialProps: { choice: before, rows: f.rowsRef.current } },
+      );
+      await waitFor(() => expect(result.current.queryReady).toBe(true));
+      act(() =>
+        result.current.snapshot.gridSelection.onSelectedRecordIdsChange(
+          new Set(before),
+        ),
+      );
+      // The same rows in a new list: the controller looks at them again, and
+      // no later change of theirs follows.
+      rerender({ choice: after, rows: [...f.rowsRef.current] });
+      expect([...result.current.controls.selectedRecordIds]).toEqual(after);
+      expect(result.current.controls.getBlockingReason()).toBeNull();
+      act(() => {
+        expect(result.current.controls.assignTag("triaged", {}).kind).toBe(
+          "admitted",
+        );
+      });
+      expect(f.owner.getSnapshot().entries[0]?.plan.request.targets).toEqual(
+        after.map((id) => expect.objectContaining({ record_id: id })),
+      );
+    }
   });
 
   it("captures the complete set once per delivery and waits for prerequisites without retargeting", async () => {

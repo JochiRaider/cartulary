@@ -229,7 +229,11 @@ describe("workbench navigation admission", () => {
       notesViewSchemaId,
       workbookLayoutStateFromSavedViewLayoutJson(contract, capturedLayout),
     );
-    expect(f.hook.result.current.message).toContain("saved view changed");
+    await waitFor(() =>
+      expect(f.hook.result.current.message ?? "").toContain(
+        "saved view changed",
+      ),
+    );
     expect(f.session.getSnapshot().trail).toEqual([]);
   });
   it("retains Return on failed or cancelled reads and uses an explicit base fallback", async () => {
@@ -1111,8 +1115,8 @@ it("operational saved-view Return failure offers retry without unavailable fallb
     );
   });
   act(() => f.hook.result.current.returnToOrigin());
-  await waitFor(() => expect(f.session.getSnapshot().outcome).toBe("failed"));
-  expect(f.hook.result.current.retry).not.toBeNull();
+  await waitFor(() => expect(f.hook.result.current.retry).not.toBeNull());
+  expect(f.session.getSnapshot().outcome).toBe("failed");
   expect(f.hook.result.current.openBase).toBeNull();
   expect(f.session.getSnapshot().trail).toEqual([origin]);
 });

@@ -2098,7 +2098,7 @@ describe("NetworkAnalysisWorkspace", () => {
     );
     await user.click(
       within(
-        graph.getByRole("navigation", { name: "vertices navigation" }),
+        await graph.findByRole("navigation", { name: "vertices navigation" }),
       ).getByRole("button", { name: "Next" }),
     );
     const drawer = () =>

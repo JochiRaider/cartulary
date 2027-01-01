@@ -12,6 +12,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -912,10 +913,14 @@ describe("Workbook Inspector presentation", () => {
     expect(document.activeElement).toBe(copy);
     await user.keyboard("{Enter}");
     expect(write).toHaveBeenCalledWith(source);
-    expect(screen.getByRole("status").textContent).toBe("Copied saved value");
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Copied saved value",
+    );
     write.mockRejectedValueOnce(new Error("Clipboard unavailable"));
     await user.keyboard(" ");
-    expect(screen.getByRole("status").textContent).toContain("Copy failed");
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toContain("Copy failed"),
+    );
     expect(document.activeElement).toBe(copy);
     rerender(reading("host-b"));
     expect(screen.queryByRole("status")).toBeNull();

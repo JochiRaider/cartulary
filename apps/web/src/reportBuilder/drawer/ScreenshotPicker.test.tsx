@@ -233,7 +233,7 @@ describe("Report builder screenshot picker", () => {
       builderServices({ previews, evidence }),
     );
     await screen.findByText("Loading preview");
-    await act(async () => intersection.reveal());
+    await intersection.reveal();
     fireEvent.click(await screen.findByText("Retry preview of Screenshot 1"));
     await waitFor(() => expect(urls).toHaveLength(1));
     expect(onPick).not.toHaveBeenCalled();
@@ -260,14 +260,12 @@ describe("Report builder screenshot picker", () => {
     await screen.findByRole("button", { name: "Insert Screenshot 1" });
     expect(screen.getAllByText("Loading preview")).toHaveLength(3);
     expect(previews.issue).not.toHaveBeenCalled();
-    expect(intersection.observed()).toBe(3);
+    await waitFor(() => expect(intersection.observed()).toBe(3));
 
-    await act(async () =>
-      intersection.reveal(
-        (element) =>
-          element.closest("button")?.getAttribute("data-testid") ===
-          reportBuilderEvidenceTestId(record(1)),
-      ),
+    await intersection.reveal(
+      (element) =>
+        element.closest("button")?.getAttribute("data-testid") ===
+        reportBuilderEvidenceTestId(record(1)),
     );
     await waitFor(() =>
       expect(container.querySelector("img")?.getAttribute("src")).toBe(
@@ -277,7 +275,7 @@ describe("Report builder screenshot picker", () => {
     expect(previews.issue).toHaveBeenCalledTimes(1);
     expect(urls[0]?.type).toBe("image/png");
 
-    await act(async () => intersection.reveal());
+    await intersection.reveal();
     expect(
       await screen.findByText("The evidence record is not in this incident."),
     ).toBeTruthy();

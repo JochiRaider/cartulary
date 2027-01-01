@@ -4901,6 +4901,7 @@
       "selector": {
         "file": "apps/web/src/workbook/timeline/timelineBulkTagInteraction.test.tsx",
         "titles": [
+          "Timeline bulk tag interaction assigns the tag to the records shown as selected when the choice changes while new rows are applied",
           "Timeline bulk tag interaction captures the complete set once per delivery and waits for prerequisites without retargeting",
           "Timeline bulk tag interaction conceals same-account tag authoring and permanently retires it at security boundaries without status work",
           "Timeline bulk tag interaction keeps selection labels committed through retained drafts and updates selected identity after acceptance",

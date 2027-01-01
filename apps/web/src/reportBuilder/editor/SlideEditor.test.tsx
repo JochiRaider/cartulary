@@ -2180,7 +2180,9 @@ describe("slide canvas drawing editing", () => {
         "diagram_layout_failed",
       ),
     );
-    expect(screen.queryByTestId(reportBuilderTestId("drawing"))).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByTestId(reportBuilderTestId("drawing"))).toBeNull(),
+    );
     expect(
       screen
         .getByTestId(reportBuilderTestId("drawing-edit"))
@@ -2809,6 +2811,11 @@ describe("slide canvas image marks", () => {
   const part = (kind: "mark" | "cover", index: number) =>
     screen.getByTestId(reportBuilderImagePartTestId("b_5", kind, index));
   const draft = () => document.querySelector<HTMLElement>(".rb-image-draft");
+  /** An edit takes the marks and the tools away until the slide is redrawn. */
+  const redrawn = () =>
+    waitFor(() =>
+      expect(tool("image-arrow").hasAttribute("aria-disabled")).toBe(false),
+    );
   // The kit draws the 800 by 400 image 200 by 100 slide pixels at 40, 78:
   // four pixels of the image to a slide pixel.
   const picturedImage = async () => {
@@ -2936,6 +2943,7 @@ describe("slide canvas image marks", () => {
     expect(announce).toHaveBeenLastCalledWith("Cover 1 removed", "polite");
     await waitFor(() => expect(document.activeElement).toBe(select("b_5")));
     // Deleting a mark moves focus to the next.
+    await redrawn();
     part("mark", 0).focus();
     await user.keyboard("{Delete}");
     expect(announce).toHaveBeenLastCalledWith("Highlight 1 removed", "polite");
@@ -3011,6 +3019,7 @@ describe("slide canvas image marks", () => {
     expect(screen.queryByTestId(reportBuilderTestId("image-draw"))).toBeNull();
 
     // An arrow points the way it is drawn.
+    await redrawn();
     await user.click(tool("image-arrow"));
     fireEvent.pointerDown(tool("image-draw"), {
       button: 0,

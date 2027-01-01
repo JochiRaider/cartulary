@@ -1,7 +1,7 @@
 // A Report builder context for the drawer's tests: every service is a fake
 // the test can replace.
 
-import { render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { vi } from "vitest";
 
@@ -113,17 +113,26 @@ export function stubIntersection() {
   return {
     observed: () =>
       [...observers].reduce((sum, entry) => sum + entry.elements.size, 0),
-    reveal(match: (element: Element) => boolean = () => true) {
-      for (const entry of [...observers]) {
-        const entries = [...entry.elements]
-          .filter(match)
-          .map(
-            (target) =>
-              ({ target, isIntersecting: true }) as IntersectionObserverEntry,
-          );
-        if (entries.length > 0)
-          entry.callback(entries, {} as IntersectionObserver);
-      }
+    /** Scrolls matching items into view, once an effect observes one. */
+    async reveal(match: (element: Element) => boolean = () => true) {
+      const matching = () =>
+        [...observers].flatMap(({ callback, elements }) => {
+          const entries = [...elements]
+            .filter(match)
+            .map(
+              (target) =>
+                ({ target, isIntersecting: true }) as IntersectionObserverEntry,
+            );
+          return entries.length === 0 ? [] : [{ callback, entries }];
+        });
+      await waitFor(() => {
+        if (matching().length === 0)
+          throw new Error("No observed item matches the one to reveal");
+      });
+      await act(async () => {
+        for (const { callback, entries } of matching())
+          callback(entries, {} as IntersectionObserver);
+      });
     },
   };
 }

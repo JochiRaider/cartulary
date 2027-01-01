@@ -53,9 +53,9 @@ export function useTimelineBulkTagController(
   const [selectedRecordIds, setSelectedRecordIds] = useState<
     ReadonlySet<string>
   >(() => new Set());
-  const current = useRef({ input, browsing });
-  const selected = useRef(selectedRecordIds);
-  current.current = { input, browsing };
+  // The selection an assignment sends is the one this render shows.
+  const current = useRef({ input, browsing, selectedRecordIds });
+  current.current = { input, browsing, selectedRecordIds };
   const canAssign =
     input.context.authorized && input.context.capabilityAvailable;
 
@@ -69,14 +69,12 @@ export function useTimelineBulkTagController(
     );
     setSelectedRecordIds((previous) => {
       const next = new Set([...previous].filter((id) => members.has(id)));
-      selected.current = next.size === previous.size ? previous : next;
-      return selected.current;
+      return next.size === previous.size ? previous : next;
     });
   }, [canAssign, input.rows, queryMembers]);
 
   const changeSelectedRecordIds = useCallback((ids: ReadonlySet<string>) => {
-    selected.current = new Set(ids);
-    setSelectedRecordIds(selected.current);
+    setSelectedRecordIds(new Set(ids));
   }, []);
   const gridSelection = useMemo<GridCoreRecordBulkSelection<WorkbookRow>>(
     () => ({
@@ -90,16 +88,16 @@ export function useTimelineBulkTagController(
     [canAssign, changeSelectedRecordIds, selectedRecordIds, queryMembers],
   );
   const getBlockingReason = useCallback(() => {
-    const { input } = current.current;
+    const { input, selectedRecordIds } = current.current;
     if (
       !input.context.authorized ||
       !input.context.capabilityAvailable ||
       !authoring.getSnapshot()?.canEdit
     )
       return "Tag assignment is no longer available.";
-    if (selected.current.size === 0)
+    if (selectedRecordIds.size === 0)
       return "Select records to assign this tag.";
-    return input.readiness.blockingReason(selected.current);
+    return input.readiness.blockingReason(selectedRecordIds);
   }, [authoring]);
   const assignTag = useCallback(
     (
@@ -112,7 +110,7 @@ export function useTimelineBulkTagController(
           kind: "rejected",
           message: "Tags can no longer be edited. Nothing was sent.",
         };
-      const { input, browsing } = current.current;
+      const { input, browsing, selectedRecordIds } = current.current;
       const members = new Set(
         (
           browsing.find(timelineViewSchemaId)?.getSnapshot().accepted?.rows ??
@@ -123,7 +121,7 @@ export function useTimelineBulkTagController(
         context: input.context,
         rows: input.rowsRef.current,
         queryMembers: members,
-        selectedRecordIds: selected.current,
+        selectedRecordIds,
         tagName,
       });
       if (plan.kind === "reject")

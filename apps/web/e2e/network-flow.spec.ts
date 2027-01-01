@@ -1,5 +1,9 @@
 import { Buffer } from "node:buffer";
-import { networkFlowDecoders } from "@cartulary/protocol-ts/network-flow";
+import type { HTTPOperationResponse } from "@cartulary/protocol-ts/http";
+import {
+  type GraphViewGetV6,
+  networkFlowDecoders,
+} from "@cartulary/protocol-ts/network-flow";
 import {
   networkAnalysisEdgeTestIdPattern,
   networkAnalysisSavedGraphEdgeTestIdPattern,
@@ -31,6 +35,7 @@ import { uniqueTxn } from "./support/runtime/fixtureIdentity";
 import { settledExpansion } from "./support/runtime/settledAlternative";
 import { settledAttribute } from "./support/runtime/settledRead";
 import { viewportSettlesAt } from "./support/runtime/viewportLayout";
+import { acceptedBody } from "./support/transport/acceptedBody";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import {
   awaitResponseBarrier,
@@ -2276,44 +2281,37 @@ test("Network Analysis imports the original Cisco Flow Search example and saves 
 
     // An unchanged source/configuration may reuse the immutable result. Observe
     // the new completed generation, without requiring another result download.
-    const refreshed = fresh.waitForResponse(async (response) => {
-      if (
-        response.request().method() !== "GET" ||
-        !response.url().endsWith(`/graph-views/${savedIdentity.graphId}`) ||
-        response.status() !== 200
-      )
-        return false;
-      const current = (await response.json()).data.graph_view;
-      return (
+    const refreshed = acceptedBody<{ data: GraphViewGetV6 }>(
+      fresh,
+      (url, response) =>
+        response.request().method() === "GET" &&
+        url.pathname.endsWith(`/graph-views/${savedIdentity.graphId}`) &&
+        response.status() === 200,
+      ({ data: { graph_view: current } }) =>
         current.materialization_generation === savedIdentity.generation + 1 &&
-        current.state === "active"
-      );
-    });
-    const refreshFinished = fresh.waitForResponse(async (response) => {
-      if (
-        response.request().method() !== "GET" ||
-        !/\/api\/v1\/jobs\/[^/]+$/u.test(response.url()) ||
-        response.status() !== 200
-      )
-        return false;
-      const job = (await response.json()).data;
-      return (
+        current.state === "active",
+    );
+    const refreshFinished = acceptedBody<HTTPOperationResponse<"getJob">>(
+      fresh,
+      (url, response) =>
+        response.request().method() === "GET" &&
+        /\/api\/v1\/jobs\/[^/]+$/u.test(url.pathname) &&
+        response.status() === 200,
+      ({ data: job }) =>
         job.job_id !== savedIdentity.jobId &&
         job.status === "succeeded" &&
-        job.result_summary?.resource_refs?.some(
-          (ref: { id: string }) => ref.id === savedIdentity.graphId,
-        )
-      );
-    });
+        (job.result_summary?.resource_refs ?? []).some(
+          (ref) => ref.id === savedIdentity.graphId,
+        ),
+    );
     await reopenedPanel
       .getByRole("button", { name: "Refresh", exact: true })
       .click();
     await fresh
       .getByRole("button", { name: "Refresh graph", exact: true })
       .click();
-    const refreshedDeclaration = (await (await refreshed).json()).data
-      .graph_view;
-    const refreshJob = (await (await refreshFinished).json()).data;
+    const refreshedDeclaration = (await refreshed).data.graph_view;
+    const refreshJob = (await refreshFinished).data;
     expect(refreshedDeclaration.latest_job_id).toBe(refreshJob.job_id);
     expect(refreshedDeclaration.semantic_query).toEqual(
       declaration.semantic_query,
