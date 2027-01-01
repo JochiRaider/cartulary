@@ -135,7 +135,6 @@ func TestOperatorCommandRegistryContainsCanonicalPaths(t *testing.T) {
 		"restore latest",
 		"restore-verify latest",
 		"restore-verify due",
-		"migration-evidence capture",
 		"object-store init",
 		"reference-pack import",
 		"collaboration requeue",

@@ -2,12 +2,18 @@ package database_migrations
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"errors"
 	"io/fs"
+	"os"
+	"slices"
 	"testing"
 	"testing/fstest"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 const validMigrationBody = "-- +goose Up\nSELECT 1;\n-- +goose Down\nSELECT 1;\n"
@@ -32,18 +38,15 @@ func TestSourceConstructionRejectsInvalidCatalogs(t *testing.T) {
 		{name: "empty catalog", fsys: fstest.MapFS{"migrations": &fstest.MapFile{Mode: fs.ModeDir}}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
 		{name: "unexpected entry", fsys: fstest.MapFS{"migrations/.keep": &fstest.MapFile{}}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
 		{name: "unexpected directory", fsys: fstest.MapFS{"migrations/nested/00001_valid.sql": &fstest.MapFile{Data: []byte(validMigrationBody)}}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
-		{name: "invalid filename", fsys: fstest.MapFS{"migrations/1_bad.sql": &fstest.MapFile{Data: []byte(validMigrationBody)}}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
 		{name: "duplicate version", fsys: fstest.MapFS{
 			"migrations/00001_first.sql":  &fstest.MapFile{Data: []byte(validMigrationBody)},
 			"migrations/00001_second.sql": &fstest.MapFile{Data: []byte(validMigrationBody)},
 		}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
 		{name: "noncontiguous version", fsys: fstest.MapFS{"migrations/00002_second.sql": &fstest.MapFile{Data: []byte(validMigrationBody)}}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
-		{name: "missing down", fsys: fstest.MapFS{"migrations/00001_bad.sql": &fstest.MapFile{Data: []byte("-- +goose Up\nSELECT 1;\n")}}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
-		{name: "missing up", fsys: fstest.MapFS{"migrations/00001_bad.sql": &fstest.MapFile{Data: []byte("-- +goose Down\nSELECT 1;\n")}}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
-		{name: "repeated up", fsys: fstest.MapFS{"migrations/00001_bad.sql": &fstest.MapFile{Data: []byte("-- +goose Up\n-- +goose Up\n-- +goose Down\n")}}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
-		{name: "repeated down", fsys: fstest.MapFS{"migrations/00001_bad.sql": &fstest.MapFile{Data: []byte("-- +goose Up\n-- +goose Down\n-- +goose Down\n")}}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
-		{name: "unsupported directive", fsys: fstest.MapFS{"migrations/00001_bad.sql": &fstest.MapFile{Data: []byte("-- +goose Up\n-- +goose Future\n-- +goose Down\n")}}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
-		{name: "unbalanced block", fsys: fstest.MapFS{"migrations/00001_bad.sql": &fstest.MapFile{Data: []byte("-- +goose Up\n-- +goose StatementBegin\nSELECT 1;\n-- +goose Down\n")}}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
+		{name: "symbolic link", fsys: fstest.MapFS{
+			"elsewhere.sql":             &fstest.MapFile{Data: []byte(validMigrationBody)},
+			"migrations/00001_link.sql": &fstest.MapFile{Mode: fs.ModeSymlink, Data: []byte("../elsewhere.sql")},
+		}, root: "migrations", lineageID: "lineage", boundary: "boundary"},
 	}
 
 	for _, test := range tests {
@@ -60,6 +63,83 @@ func TestSourceConstructionRejectsInvalidCatalogs(t *testing.T) {
 	}
 }
 
+// TestSharedMigrationCases runs the cases that the authoring tools run too. A
+// file must be refused when it is written and when it is loaded, and the two
+// must name the same test databases.
+func TestSharedMigrationCases(t *testing.T) {
+	//cartulary:reads tools/database-migrations/shared-cases.json
+	body, err := os.ReadFile(checkout.Path(t, "tools/database-migrations/shared-cases.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases struct {
+		SchemaDigest struct {
+			LibraryVersion string `json:"library_version"`
+			Filename       string `json:"filename"`
+			Source         string `json:"source"`
+			SHA256         string `json:"sha256"`
+		} `json:"schema_digest"`
+		AcceptedFilenames []string          `json:"accepted_filenames"`
+		RefusedFilenames  []string          `json:"refused_filenames"`
+		AcceptedSources   map[string]string `json:"accepted_sources"`
+		RefusedSources    map[string]string `json:"refused_sources"`
+	}
+	if err := json.Unmarshal(body, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases.AcceptedFilenames) == 0 || len(cases.RefusedFilenames) == 0 || len(cases.AcceptedSources) == 0 || len(cases.RefusedSources) == 0 {
+		t.Fatal("the shared cases are incomplete")
+	}
+	for _, filename := range cases.AcceptedFilenames {
+		if !migrationFilenamePattern.MatchString(filename) {
+			t.Errorf("filename %q was refused", filename)
+		}
+	}
+	build := func(filename, source string) (*Source, error) {
+		return buildSource(fstest.MapFS{filename: &fstest.MapFile{Data: []byte(source)}}, ".", "lineage", "boundary")
+	}
+	for _, filename := range cases.RefusedFilenames {
+		if _, err := build(filename, validMigrationBody); err == nil {
+			t.Errorf("filename %q was accepted", filename)
+		}
+	}
+	for name, source := range cases.AcceptedSources {
+		if _, err := build("00001_case.sql", source); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, source := range cases.RefusedSources {
+		if _, err := build("00001_case.sql", source); err == nil {
+			t.Errorf("%s: the file was accepted", name)
+		}
+	}
+
+	example := cases.SchemaDigest
+	digest := func(version, filename, source string) string {
+		built, err := build(filename, source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hash, err := SchemaHash(built, version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hash
+	}
+	if got := digest(example.LibraryVersion, example.Filename, example.Source); got != example.SHA256 {
+		t.Fatalf("schema hash of the shared example = %s, want %s", got, example.SHA256)
+	}
+	for name, got := range map[string]string{
+		"library version": digest(example.LibraryVersion+"-next", example.Filename, example.Source),
+		"migration name":  digest(example.LibraryVersion, "00001_renamed.sql", example.Source),
+		"migration bytes": digest(example.LibraryVersion, example.Filename, example.Source+"\n"),
+	} {
+		if got == example.SHA256 {
+			t.Errorf("the schema hash does not depend on the %s", name)
+		}
+	}
+}
+
 func TestSourceSnapshotIsImmutable(t *testing.T) {
 	input := fstest.MapFS{"migrations/00001_valid.sql": &fstest.MapFile{Data: []byte(validMigrationBody)}}
 	source, err := buildSource(input, "migrations", "lineage", "boundary")
@@ -69,28 +149,15 @@ func TestSourceSnapshotIsImmutable(t *testing.T) {
 	input["migrations/00001_valid.sql"].Data = []byte("mutated")
 	delete(input, "migrations/00001_valid.sql")
 
-	inspection, err := InspectSource(source)
-	if err != nil {
-		t.Fatalf("inspect immutable source snapshot: %v", err)
-	}
-	wantDigest := "0ff0c7582e520452d3d905c2c5233fd9800f3cca64e60210e66d395314a637d7"
-	if len(inspection.Entries) != 1 || inspection.Entries[0].Filename != "00001_valid.sql" || inspection.Entries[0].SHA256 != wantDigest {
-		t.Fatalf("source snapshot changed after input mutation: %#v", inspection)
-	}
-	inspection.Entries[0].Filename = "mutated.sql"
-	inspection.Entries = nil
-	again, err := InspectSource(source)
-	if err != nil {
-		t.Fatalf("inspect source after projection mutation: %v", err)
-	}
-	if len(again.Entries) != 1 || again.Entries[0].Filename != "00001_valid.sql" {
-		t.Fatalf("inspection mutation reached source state: %#v", again)
+	want := []SourceFile{{Version: 1, Filename: "00001_valid.sql", SHA256: "0ff0c7582e520452d3d905c2c5233fd9800f3cca64e60210e66d395314a637d7"}}
+	if got := SourceFilesOf(source); !slices.Equal(got, want) {
+		t.Fatalf("source changed after input mutation: %#v", got)
 	}
 }
 
 func TestApplyRejectsInvalidInputsBeforeDatabaseAccess(t *testing.T) {
-	requireMigrationFailureReason(t, Apply(context.Background(), nil, nil), reasonMigrationSourceInvalid)
-	requireMigrationFailureReason(t, Apply(context.Background(), nil, &Source{}), reasonMigrationSourceInvalid)
+	requireMigrationFailureReason(t, Apply(context.Background(), nil, nil, nil, nil), reasonMigrationSourceInvalid)
+	requireMigrationFailureReason(t, Apply(context.Background(), nil, nil, &Source{}, nil), reasonMigrationSourceInvalid)
 	source, err := buildSource(
 		fstest.MapFS{"00001_valid.sql": &fstest.MapFile{Data: []byte(validMigrationBody)}},
 		".",
@@ -100,9 +167,19 @@ func TestApplyRejectsInvalidInputsBeforeDatabaseAccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construct valid source: %v", err)
 	}
-	requireMigrationFailureReason(t, Apply(context.Background(), nil, source), reasonMigrationDatabaseUnavailable)
+	work, admission, inspect := &sql.DB{}, &sql.DB{}, func(context.Context) error { return nil }
+	for name, err := range map[string]error{
+		"no work handle":      Apply(context.Background(), nil, admission, source, inspect),
+		"no admission handle": Apply(context.Background(), work, nil, source, inspect),
+		"one handle for both": Apply(context.Background(), work, work, source, inspect),
+		"no inspection":       Apply(context.Background(), work, admission, source, nil),
+	} {
+		t.Run(name, func(t *testing.T) {
+			requireMigrationFailureReason(t, err, reasonMigrationDatabaseUnavailable)
+		})
+	}
 	//lint:ignore SA1012 This contract test intentionally exercises the public nil-context guard.
-	requireMigrationFailureReason(t, Apply(nil, nil, source), reasonMigrationContextInvalid)
+	requireMigrationFailureReason(t, Apply(nil, nil, nil, source, nil), reasonMigrationContextInvalid)
 }
 
 func requireMigrationFailureReason(t testing.TB, err error, want string) {
@@ -151,24 +228,24 @@ func TestMigrationRemediationReportContracts(t *testing.T) {
 	}
 	tests := []struct {
 		name  string
-		state migrationLineageState
+		state migrationStateSnapshot
 		want  string
 	}{
 		{
 			name:  "missing",
-			state: migrationLineageState{},
+			state: migrationStateSnapshot{},
 			want:  `{"schema_id":"cartulary.migration_remediation_report.v1","boundary":"migration_lineage","from_version":1,"to_version":1,"findings":[{"field":"schema_migration_lineage","raw_value_pair":{"current_version":1,"expected_lineage_id":"cartulary.production.v1","lineage_table_present":false,"observed_lineage_ids":[],"repository_head_version":1,"target_version":1},"reason_code":"historical_migration_lineage","remediation_hint":"Destroy and recreate this database, then apply the Production DDL Rebaseline v6 catalog from version 1."}]}`,
 		},
 		{
 			name:  "wrong",
-			state: migrationLineageState{TablePresent: true, ObservedIDs: []string{"cartulary.legacy.v1"}},
+			state: migrationStateSnapshot{LineageTablePresent: true, LineageIDs: []string{"cartulary.legacy.v1"}},
 			want:  `{"schema_id":"cartulary.migration_remediation_report.v1","boundary":"migration_lineage","from_version":1,"to_version":1,"findings":[{"field":"schema_migration_lineage","raw_value":"cartulary.legacy.v1","raw_value_pair":{"current_version":1,"expected_lineage_id":"cartulary.production.v1","lineage_table_present":true,"observed_lineage_ids":["cartulary.legacy.v1"],"repository_head_version":1,"target_version":1},"reason_code":"historical_migration_lineage","remediation_hint":"Destroy and recreate this database, then apply the Production DDL Rebaseline v6 catalog from version 1."}]}`,
 		},
 		{
 			name: "mixed",
-			state: migrationLineageState{
-				TablePresent: true,
-				ObservedIDs:  []string{"cartulary.legacy.v1", "cartulary.production.v1"},
+			state: migrationStateSnapshot{
+				LineageTablePresent: true,
+				LineageIDs:          []string{"cartulary.legacy.v1", "cartulary.production.v1"},
 			},
 			want: `{"schema_id":"cartulary.migration_remediation_report.v1","boundary":"migration_lineage","from_version":1,"to_version":1,"findings":[{"field":"schema_migration_lineage","raw_value":"cartulary.legacy.v1","raw_value_pair":{"current_version":1,"expected_lineage_id":"cartulary.production.v1","lineage_table_present":true,"observed_lineage_ids":["cartulary.legacy.v1","cartulary.production.v1"],"repository_head_version":1,"target_version":1},"reason_code":"historical_migration_lineage","remediation_hint":"Destroy and recreate this database, then apply the Production DDL Rebaseline v6 catalog from version 1."}]}`,
 		},
@@ -176,7 +253,7 @@ func TestMigrationRemediationReportContracts(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			report := newMigrationLineageRemediationError(source, test.state, 1, 1, 1)
+			report := newMigrationLineageRemediationError(source, test.state, 1)
 			var reporter RemediationReporter
 			if !errors.As(report, &reporter) {
 				t.Fatalf("expected remediation reporter, got %T", report)

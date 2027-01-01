@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-
-	"github.com/JochiRaider/cartulary/internal/modules/database_migrations/sourcecatalog"
 )
 
 // ApplicationCryptoFormat identifies stored formats, independently of the binary's module version.
@@ -32,97 +30,8 @@ func RequireApplicationCryptoFormat(ctx context.Context, reader LedgerReader) er
 	return nil
 }
 
-// ApplyWithCryptoAdmission holds the migration exclusion boundary on a dedicated
-// admitted handle across Goose discovery, application, postconditions and identity
-// commit. The work and admission handles must be distinct pools for the same
-// database; keeping work separate prevents waiting initializers exhausting it.
-// Both handles are borrowed. PostgreSQL connectivity remains caller-owned.
-func ApplyWithCryptoAdmission(ctx context.Context, db, admissionDB *sql.DB, source *Source, inspectFreshDependencies func(context.Context) error) (retErr error) {
-	if ctx == nil {
-		return newMigrationFailure(reasonMigrationContextInvalid, errNilMigrateContext)
-	}
-	if err := ctx.Err(); err != nil {
-		return newMigrationFailure(reasonSchemaMigrationExecutionFailed, err)
-	}
-	if err := validateSource(source); err != nil {
-		return newMigrationFailure(reasonMigrationSourceInvalid, err)
-	}
-	if db == nil || admissionDB == nil || db == admissionDB || inspectFreshDependencies == nil {
-		return newMigrationFailure(reasonMigrationDatabaseUnavailable, nil)
-	}
-	delegate, err := sourcecatalog.NewInitializationLocker()
-	if err != nil {
-		return newMigrationFailure(reasonMigrationLockAcquisitionFailed, err)
-	}
-	conn, err := admissionDB.Conn(ctx)
-	if err != nil {
-		return newMigrationFailure(reasonMigrationDatabaseUnavailable, err)
-	}
-	defer func() {
-		if err := conn.Close(); retErr == nil && err != nil {
-			retErr = newMigrationFailure(reasonSchemaMigrationCleanupFailed, err)
-		}
-	}()
-	fresh := false
-	guard := &validatingSessionLocker{delegate: delegate, validate: func(ctx context.Context, conn *sql.Conn) error {
-		if err := sameCryptoTarget(ctx, conn, db); err != nil {
-			return err
-		}
-		var err error
-		fresh, err = inspectCryptoInitialization(ctx, conn)
-		if err != nil {
-			return err
-		}
-		_, err = migrationWorkNeeded(ctx, conn, source)
-		return err
-	}}
-	if err := guard.SessionLock(ctx, conn); err != nil {
-		return err
-	}
-	defer func() {
-		if recover() != nil {
-			retErr = newMigrationFailure(reasonSchemaMigrationExecutionFailed, nil)
-		}
-		if err := guard.SessionUnlock(ctx, conn); retErr == nil {
-			retErr = err
-		}
-	}()
-	// Establish the ledger on the admission session before handing work to the
-	// provider. Lost admission ownership now leaves retained, incompatible state;
-	// it cannot make the target appear empty to another initializer.
-	if fresh {
-		// Application composition supplies read-only inspection of its storage
-		// bindings. Recheck inside exclusion, before even provider discovery writes.
-		if err := inspectFreshDependencies(ctx); err != nil {
-			return ErrIncompatibleCryptoState
-		}
-		if err := sourcecatalog.InitializeLedger(ctx, conn); err != nil {
-			return newMigrationFailure(reasonSchemaMigrationExecutionFailed, err)
-		}
-	}
-	// Keep the provider's own session lock and postconditions. It serializes work
-	// even if the separate admission connection is lost during an operation.
-	if err := Apply(ctx, db, source); err != nil {
-		return err
-	}
-
-	if err := ctx.Err(); err != nil {
-		return newMigrationFailure(reasonSchemaMigrationExecutionFailed, err)
-	}
-	if err := verifyMigrationPostcondition(ctx, conn, source); err != nil {
-		return err
-	}
-	if fresh {
-		if err := inspectFreshDependencies(ctx); err != nil {
-			return ErrIncompatibleCryptoState
-		}
-		if _, err := conn.ExecContext(ctx, `INSERT INTO public.application_crypto_format (singleton,format_id) VALUES (true,$1)`, ApplicationCryptoFormat); err != nil {
-			return newMigrationFailure(reasonSchemaMigrationPostcondition, err)
-		}
-	}
-	return nil
-}
-
+// inspectCryptoInitialization reports whether the target is fresh. A target
+// that is neither fresh nor of the current format is refused.
 func inspectCryptoInitialization(ctx context.Context, conn *sql.Conn) (bool, error) {
 	var present bool
 	if err := conn.QueryRowContext(ctx, cryptoIdentityPresentSQL).Scan(&present); err != nil {

@@ -474,7 +474,7 @@ func collaborationV2TestRunner(
 		collaboration: collaborationExecutor{
 			transport: operatorTransport{stdout: stdout, stderr: stderr},
 			loadConfig: func(string) (configassembly.Loaded, error) {
-				return migrationEvidenceTestDeployment(t), nil
+				return operatorTestDeployment(t), nil
 			},
 			setupPostgres: func(context.Context, postgres.Settings) (operatorPostgresPool, error) {
 				if pool == nil {
@@ -532,6 +532,20 @@ func expiredContext() context.Context {
 	return ctx
 }
 
+func operatorTestDeployment(t testing.TB) configassembly.Loaded {
+	t.Helper()
+	return configtest.LoadFixture(t, []string{"config", "valid.toml"}, map[string]string{
+		"CARTULARY__DEPLOYMENT_PROFILE":                    "on_prem",
+		"CARTULARY__ROOTS__DATABASE_STORAGE__BINDING_KIND": "managed_service",
+		"CARTULARY__ROOTS__DATABASE_STORAGE__PATH":         "",
+		"CARTULARY__ROOTS__DATABASE_STORAGE__SERVICE_REF":  "postgres-primary",
+	})
+}
+
+type operatorFailRow struct{}
+
+func (operatorFailRow) Scan(...any) error { return errors.New("unexpected pool QueryRow") }
+
 type operatorFailWriter struct{}
 
 func (operatorFailWriter) Write([]byte) (int, error) {
@@ -555,7 +569,7 @@ func (*collaborationRequeueFakePool) Query(context.Context, string, ...any) (pgx
 }
 
 func (*collaborationRequeueFakePool) QueryRow(context.Context, string, ...any) pgx.Row {
-	return migrationEvidenceFakeRow{err: errors.New("unexpected pool QueryRow")}
+	return operatorFailRow{}
 }
 
 func (*collaborationRequeueFakePool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {

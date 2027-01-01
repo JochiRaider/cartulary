@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/gen/performancefixtureprofile"
 	fixture "github.com/JochiRaider/cartulary/internal/testutil/performancefixture"
 	"github.com/JochiRaider/cartulary/internal/testutil/performancefixturelifecycle"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
 
@@ -61,7 +62,6 @@ func TestPerformanceFixtureBuildArgumentsRequireCanonicalClosedIdentity(t *testi
 	args := []string{
 		"--fixture-profile", profile.FixtureProfileID,
 		"--snapshot-key", performanceFixtureTestKey,
-		"--migration-digest", strings.Repeat("a", 64),
 		"--source-contract-digest", profile.SourceContractDigest,
 		"--builder-unit-id", builder,
 		"--artifact-file", filepath.Join(t.TempDir(), "snapshot-build.json"),
@@ -70,14 +70,14 @@ func TestPerformanceFixtureBuildArgumentsRequireCanonicalClosedIdentity(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parsed.SnapshotKey != performanceFixtureTestKey || parsed.BuilderUnitID != builder {
+	if parsed.SnapshotKey != performanceFixtureTestKey || parsed.BuilderUnitID != builder || parsed.MigrationDigest != pgschema.MustHash() {
 		t.Fatalf("unexpected canonical builder identity: %#v", parsed)
 	}
 	for _, mutation := range []func([]string){
 		func(values []string) { values[1] = "unknown_profile_v1" },
 		func(values []string) { values[3] = strings.ToUpper(performanceFixtureTestKey) },
-		func(values []string) { values[9] = builder + "-diverged" },
-		func(values []string) { values[11] = "relative.json" },
+		func(values []string) { values[7] = builder + "-diverged" },
+		func(values []string) { values[9] = "relative.json" },
 	} {
 		candidate := append([]string(nil), args...)
 		mutation(candidate)

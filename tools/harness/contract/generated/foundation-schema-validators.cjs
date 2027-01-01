@@ -156,7 +156,7 @@ exports.foundationSchemaValidators = Object.freeze({
   get "cartulary.local_release_manifest.v1"() { return require("./schema-validators/validateCartularyLocalReleaseManifest.cjs"); },
   get "cartulary.local_release_receipt.v1"() { return require("./schema-validators/validateCartularyLocalReleaseReceipt.cjs"); },
   get "cartulary.measurement_policy.v1"() { return require("./schema-validators/validateCartularyMeasurementPolicy.cjs"); },
-  get "cartulary.migration_history_manifest.v1"() { return require("./schema-validators/validateCartularyMigrationHistoryManifest.cjs"); },
+  get "cartulary.migration_history_manifest.v2"() { return require("./schema-validators/validateCartularyMigrationHistoryManifest.cjs"); },
   get "cartulary.network_flow_contract_index.v5"() { return require("./schema-validators/validateCartularyNetworkFlowContractIndex.cjs"); },
   get "cartulary.network_flow_fixture_execution.v1"() { return require("./schema-validators/validateCartularyNetworkFlowFixtureExecution.cjs"); },
   get "cartulary.network_flow_fixture_manifest.v2"() { return require("./schema-validators/validateCartularyNetworkFlowFixtureManifest.cjs"); },

@@ -313,7 +313,7 @@ func testTemplateAdmissionCancellation(t *testing.T) {
 						return sql.Open("pgx", "postgres://unused/postgres")
 					}
 					ops.initialize = func(ctx context.Context, db *sql.DB, dsn string, source *database_migrations.Source) error {
-						return initializeFreshDatabase(ctx, db, dsn, source, stalled)
+						return pgtest.InitializeFreshDatabase(ctx, db, dsn, source, stalled)
 					}
 				}
 				ops.seal = func(context.Context, string, string) error { t.Error("failed admission reached sealing"); return nil }

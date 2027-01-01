@@ -238,6 +238,41 @@ VALUES ($1,'TAG','tag','Tag restore','active',$2,$2)`, incident, actor); err != 
 		}
 	})
 
+	// A restore starts the identity table empty. The catalog's own rebuild must
+	// fill it, whatever the triggers of the restored rows did.
+	t.Run("the catalog rebuild restores a live Indicator identity", func(t *testing.T) {
+		target, pool := newTarget(t, "indicator-rebuild")
+		err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.RestoreMutation) error {
+			tx := recovery.RestoreMutationTransactionForTest(m)
+			if _, err := tx.Exec(t.Context(), `
+INSERT INTO public.users(id,email,display_name,password_hash) VALUES('18600000-0000-4000-8000-000000000002','restore@example.test','Restore','unused');
+INSERT INTO public.incidents(id,incident_key,incident_key_canonical,title,status,created_by_user_id,updated_by_user_id)
+VALUES('18600000-0000-4000-8000-000000000001','RESTORE','restore','Restore','active','18600000-0000-4000-8000-000000000002','18600000-0000-4000-8000-000000000002');
+`); err != nil {
+				return err
+			}
+			envelopetest.InsertEnvelope(t, tx, envelopetest.Envelope{
+				RecordID:   uuid.MustParse("18600000-0000-4000-8000-000000000003"),
+				IncidentID: uuid.MustParse("18600000-0000-4000-8000-000000000001"),
+				RecordType: "indicator", CreatedBy: uuid.MustParse("18600000-0000-4000-8000-000000000002"),
+			})
+			if _, err := tx.Exec(t.Context(), `
+INSERT INTO public.indicators(record_id,incident_id,indicator_type,value_kind,display_value,normalized_value,dedupe_key)
+VALUES('18600000-0000-4000-8000-000000000003','18600000-0000-4000-8000-000000000001','domain_name','atomic','restore.example','restore.example','domain_name:restore.example');
+DELETE FROM public.indicator_active_identities;`); err != nil {
+				return err
+			}
+			return m.RunCatalogAlgorithm(t.Context(), "indicators.restore_active_identities.v1")
+		})
+		if err != nil {
+			t.Fatalf("restore with a rebuilt Indicator identity: %v", err)
+		}
+		var identities int
+		if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM public.indicator_active_identities WHERE indicator_record_id='18600000-0000-4000-8000-000000000003' AND dedupe_key='domain_name:restore.example'`).Scan(&identities); err != nil || identities != 1 {
+			t.Fatalf("restored Indicator identities = %d, want 1: %v", identities, err)
+		}
+	})
+
 	target, pool := newTarget(t, "foreign-key")
 	err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.RestoreMutation) error {
 		tx := recovery.RestoreMutationTransactionForTest(m)

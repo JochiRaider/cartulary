@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 
-	dbmigrations "github.com/JochiRaider/cartulary/db/migrations"
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
 	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
 	database_migrations "github.com/JochiRaider/cartulary/internal/modules/database_migrations"
@@ -20,12 +19,11 @@ import (
 )
 
 type operatorRunner struct {
-	stderr            io.Writer
-	recovery          recoveryExecutor
-	migrationEvidence migrationEvidenceExecutor
-	objectStore       objectStoreExecutor
-	collaboration     collaborationExecutor
-	referencePacks    referencePackExecutor
+	stderr         io.Writer
+	recovery       recoveryExecutor
+	objectStore    objectStoreExecutor
+	collaboration  collaborationExecutor
+	referencePacks referencePackExecutor
 }
 
 func RunOperatorCLIContext(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
@@ -84,13 +82,6 @@ func newOperatorRunner(stdout io.Writer, stderr io.Writer) operatorRunner {
 			setupObjectStore: setupObjectStore,
 			newBackupStorage: newBackupStorage,
 			now:              now,
-		},
-		migrationEvidence: migrationEvidenceExecutor{
-			transport:     transport,
-			loadConfig:    loadConfig,
-			setupPostgres: setupPostgres,
-			source:        dbmigrations.Source,
-			now:           now,
 		},
 		objectStore: objectStoreExecutor{
 			transport:               transport,
@@ -180,11 +171,6 @@ func (runner operatorRunner) commandRegistry() (operatorCommandRegistry, error) 
 			Usage:            "operator restore-verify due --source-config-file <path> --target-config-file <path> [--progress=jsonl]",
 			Run:              recoveryHandler,
 			InvalidNamespace: recoveryHandler,
-		},
-		{
-			Tokens: []string{"migration-evidence", "capture"},
-			Usage:  "operator migration-evidence capture [-source-config <path>] [-manifest <path>] [-as-of <RFC3339>]",
-			Run:    runner.migrationEvidence.runCommand,
 		},
 		{
 			Tokens: []string{"object-store", "init"},

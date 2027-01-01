@@ -15,27 +15,27 @@ import (
 func TestEnsureSchemaReadyAllowsCurrentHead(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
 	testDB := postgresHarness.PrepareIsolatedDatabaseT(t, "schema-ready-head")
+	db := openSchemaReadinessSQL(t, testDB.DSN)
 	pool := openSchemaReadinessPool(t, testDB.DSN)
 
-	if err := postgres.EnsureSchemaReady(context.Background(), pool, canonicalMigrationSource(t)); err != nil {
+	if err := ensureSchemaReady(t, db, pool, canonicalMigrationSource(t)); err != nil {
 		t.Fatalf("current head schema should be ready: %v", err)
 	}
 }
 
 func TestEnsureSchemaReadyRejectsEmptyDatabase(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
-	migrationDB := postgresHarness.EmptyMigrationDatabaseT(t)
-	databaseName := migrationScratchDatabaseName(t, migrationDB.SQL())
-	pool := openSchemaReadinessPoolForDatabase(t, postgresHarness.AdminDSN(), databaseName)
+	db := postgresHarness.EmptyMigrationDatabaseT(t).SQL()
+	pool := openSchemaReadinessPoolForDatabase(t, postgresHarness.AdminDSN(), migrationScratchDatabaseName(t, db))
 
-	err := postgres.EnsureSchemaReady(context.Background(), pool, canonicalMigrationSource(t))
+	err := ensureSchemaReady(t, db, pool, canonicalMigrationSource(t))
 	requireSchemaReadinessDiagnostic(t, err, "schema_migration_required")
 }
 
 func TestEnsureSchemaReadyRejectsBehindCurrentLine(t *testing.T) {
-	_, pool := ledgerDatabase(t, 1)
+	db, pool := ledgerDatabase(t, 1)
 
-	err := postgres.EnsureSchemaReady(context.Background(), pool, ledgerCatalog(t, 2))
+	err := ensureSchemaReady(t, db, pool, ledgerCatalog(t, 2))
 	requireSchemaReadinessDiagnostic(t, err, "schema_migration_required")
 }
 
@@ -50,7 +50,7 @@ func TestEnsureSchemaReadyRejectsAheadCurrentLine(t *testing.T) {
 		t.Fatalf("seed ahead migration version: %v", err)
 	}
 
-	err := postgres.EnsureSchemaReady(context.Background(), pool, canonicalMigrationSource(t))
+	err := ensureSchemaReady(t, db, pool, canonicalMigrationSource(t))
 	requireSchemaReadinessDiagnostic(t, err, "schema_version_ahead")
 }
 
@@ -65,7 +65,7 @@ func TestEnsureSchemaReadyRejectsHistoricalLineAboveHead(t *testing.T) {
 		t.Fatalf("seed historical migration line above head: %v", err)
 	}
 
-	report := requireMigrationRemediation(t, postgres.EnsureSchemaReady(context.Background(), pool, canonicalMigrationSource(t)))
+	report := requireMigrationRemediation(t, ensureSchemaReady(t, db, pool, canonicalMigrationSource(t)))
 	if report.Boundary != expectedCanonicalLineageBoundary || report.FromVersion != aheadVersion || report.ToVersion != repositoryHead {
 		t.Fatalf("unexpected remediation report: %#v", report)
 	}
@@ -85,7 +85,7 @@ VALUES ('cartulary.legacy_line.v1', 'legacy test line');
 		t.Fatalf("seed wrong lineage: %v", err)
 	}
 
-	report := requireMigrationRemediation(t, postgres.EnsureSchemaReady(context.Background(), pool, canonicalMigrationSource(t)))
+	report := requireMigrationRemediation(t, ensureSchemaReady(t, db, pool, canonicalMigrationSource(t)))
 	finding := report.Findings[0]
 	if finding.RawValue == nil || *finding.RawValue != "cartulary.legacy_line.v1" {
 		t.Fatalf("expected observed wrong lineage in raw_value: %#v", finding)
@@ -105,7 +105,7 @@ DROP TABLE schema_migration_lineage;
 	}
 	requireSchemaReadinessDiagnostic(
 		t,
-		postgres.EnsureSchemaReady(context.Background(), pool, canonicalMigrationSource(t)),
+		ensureSchemaReady(t, db, pool, canonicalMigrationSource(t)),
 		"schema_migration_required",
 	)
 }
@@ -138,7 +138,7 @@ VALUES ('cartulary.legacy_line.v1', 'legacy test line');
 			}
 			requireSchemaReadinessDiagnostic(
 				t,
-				postgres.EnsureSchemaReady(context.Background(), pool, source),
+				ensureSchemaReady(t, db, pool, source),
 				"schema_migration_history_invalid",
 			)
 		})
@@ -153,11 +153,21 @@ VALUES ('cartulary.legacy_line.v1', 'legacy test line');
 `); err != nil {
 		t.Fatalf("seed mixed migration lineage: %v", err)
 	}
-	report := requireMigrationRemediation(t, postgres.EnsureSchemaReady(context.Background(), pool, canonicalMigrationSource(t)))
+	report := requireMigrationRemediation(t, ensureSchemaReady(t, db, pool, canonicalMigrationSource(t)))
 	facts := report.Findings[0].RawValuePair
 	if len(facts.ObservedLineageIDs) != 2 || facts.ObservedLineageIDs[0] != "cartulary.legacy_line.v1" || facts.ObservedLineageIDs[1] != expectedCanonicalLineageID {
 		t.Fatalf("unexpected mixed lineage report: %#v", report)
 	}
+}
+
+// ensureSchemaReady judges a database as a server does, and holds that the
+// migrate command reads the same state from it.
+func ensureSchemaReady(t testing.TB, db *sql.DB, pool *pgxpool.Pool, source *postgres.Source) error {
+	t.Helper()
+	if agree, err := postgres.ReadersAgree(t.Context(), db, pool); err != nil || !agree {
+		t.Fatalf("the two drivers read one database differently: agree=%t err=%v", agree, err)
+	}
+	return postgres.EnsureSchemaReady(t.Context(), pool, source)
 }
 
 // ledgerDatabase returns a database that a number of versions of ledgerCatalog

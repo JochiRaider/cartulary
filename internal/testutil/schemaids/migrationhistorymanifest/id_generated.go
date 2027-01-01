@@ -4,4 +4,4 @@
 package migrationhistorymanifest
 
 // ID is the schema's current ID.
-const ID = "cartulary.migration_history_manifest.v1"
+const ID = "cartulary.migration_history_manifest.v2"

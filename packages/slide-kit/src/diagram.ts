@@ -1,5 +1,5 @@
 // Drawing one diagram block in a browser page (Report Composition §9): the
-// checks of §9.1, Mermaid's drawing with the deck profile and the placed
+// checks of §9.1, Mermaid's drawing with the deck profile and the kit's
 // layout, and conversion to passive SVG with the deck list (§9.4). Runs in
 // the page that shows the slide, so text is measured with the page's fonts.
 // The host supplies the pinned Mermaid; the kit imports nothing at run time.
@@ -18,8 +18,8 @@ import { type FlowchartPlaces, flowchartPlaces } from "./diagram-places.ts";
 import type { DiagramBody, Position } from "./document.ts";
 import { drawnText } from "./drawn-text.ts";
 import { misreadLine } from "./flowchart-model.ts";
-import { type MermaidLayoutParts, placedLayoutLoader } from "./layout.ts";
-import { deckMermaidProfile, placedLayoutName } from "./mermaid-profile.ts";
+import { type MermaidLayoutParts, slideLayoutLoader } from "./layout.ts";
+import { deckMermaidProfile } from "./mermaid-profile.ts";
 import { deckSVGList, materializePassiveSVG } from "./passive-svg.ts";
 import { planSankey, type SankeyGraph } from "./sankey-layout.ts";
 
@@ -245,7 +245,7 @@ function settleFlowLabels(
   root.setAttribute("width", `${width - narrower}`);
 }
 
-// One drawer per page: it registers the placed layout and the deck icon
+// One drawer per page: it registers the kit's layout and the deck icon
 // list once and draws one diagram at a time, because Mermaid's configuration
 // is global.
 export function createDiagramDrawer(
@@ -255,7 +255,7 @@ export function createDiagramDrawer(
 ): DiagramDrawer {
   let positions: readonly Position[] = [];
   mermaid.registerLayoutLoaders([
-    placedLayoutLoader(placedLayoutName, layoutParts, () => positions),
+    slideLayoutLoader(layoutParts, () => positions),
   ]);
   // The list's glyphs are inline data (REQ-RC-119). A pack with a loader
   // would fetch while drawing, and none is registered.
@@ -281,8 +281,6 @@ export function createDiagramDrawer(
     if (!type) return fault("diagram_type_unsupported");
     const keywords = checkDiagramKeywords(text, type);
     if (keywords) return { ok: false, fault: keywords };
-    const placed = type === "flowchart" && body.positions.length > 0;
-    mermaid.initialize(deckMermaidProfile({ placed }));
     let parsed: { type: string; db: unknown };
     try {
       parsed = await mermaid.mermaidAPI.getDiagramFromText(text);
@@ -299,7 +297,7 @@ export function createDiagramDrawer(
       mermaid.initialize(deckMermaidProfile({ sankey: plan }));
     }
     let svg: string;
-    positions = placed ? body.positions : [];
+    positions = type === "flowchart" ? body.positions : [];
     try {
       svg = (await mermaid.render(renderID, text)).svg;
     } catch {

@@ -166,7 +166,7 @@ export function drawSlide(
   const images: HTMLImageElement[] = [];
   const placements: Placement[] = [];
   const smallColumns: HTMLElement[] = [];
-  const fit: (() => void)[] = [];
+  const fit: ((room: number) => void)[] = [];
   const fill: (() => void)[] = [];
   root.replaceChildren();
   const style = document.createElement("style");
@@ -224,7 +224,7 @@ export function drawSlide(
   root.appendChild(page);
   // Sizes that depend on layout: blocks that fit their content first, then
   // the visuals inside shared space, then the marks on them.
-  for (const size of fit) size();
+  for (const size of fit) size(body.clientHeight);
   for (const column of smallColumns) fitSmallText(column, body.clientHeight);
   for (const size of fill) size();
   for (const placement of placements) drawMarks(document, placement, step);
@@ -242,8 +242,9 @@ interface Collect {
   urls: string[];
   images: HTMLImageElement[];
   placements: Placement[];
-  // Blocks that fit their content: sized from their width alone.
-  fit: (() => void)[];
+  // Blocks that fit their content: sized from their width and, for a diagram,
+  // the height of the slide's body.
+  fit: ((room: number) => void)[];
   // Visuals in a share of the free height, once every fitted block is sized.
   fill: (() => void)[];
 }
@@ -293,10 +294,13 @@ function drawDiagramBlock(
   svg.setAttribute("class", "drawing");
   frame.appendChild(svg);
   if (block.height === null)
-    collect.fit.push(() => {
-      // Fit its content: the drawing's own size, narrowed to the column.
+    collect.fit.push((room) => {
+      // Fit its content: the drawing's own size, narrowed to the column. One
+      // that would still be higher than the slide's body is drawn smaller,
+      // whole, where it would be cut at the slide's foot.
       const width = Math.min(element.clientWidth, visual.width);
-      element.style.height = `${(width * visual.height) / visual.width}px`;
+      const height = (width * visual.height) / visual.width;
+      element.style.height = `${Math.min(height, room)}px`;
     });
   collect.placements.push({
     frame,

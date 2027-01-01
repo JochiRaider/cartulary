@@ -36,23 +36,6 @@
     ],
     "restricted_imports": [
       {
-        "id": "database-migrations-sourcecatalog-import",
-        "match_kind": "exact",
-        "imports": [
-          "github.com/JochiRaider/cartulary/internal/modules/database_migrations/sourcecatalog"
-        ],
-        "scan_paths": [
-          "cmd/**",
-          "db/**",
-          "internal/**",
-          "tools/**"
-        ],
-        "allowed_paths": [
-          "internal/modules/database_migrations/**"
-        ],
-        "production_only": false
-      },
-      {
         "id": "production-no-pgtest-import",
         "match_kind": "exact",
         "imports": [
@@ -108,74 +91,12 @@
       {
         "id": "database-migrations-adapter-no-raw-exports",
         "symbols": [
-          "EmbeddedPath",
           "Files",
           "LineageBoundary",
           "LineageID"
         ],
         "scan_paths": [
           "db/migrations/**"
-        ],
-        "allowed_paths": [],
-        "production_only": true
-      },
-      {
-        "id": "database-migrations-no-generic-source-constructor",
-        "symbols": [
-          "NewSource"
-        ],
-        "scan_paths": [
-          "internal/modules/database_migrations/**"
-        ],
-        "allowed_paths": [],
-        "production_only": true
-      },
-      {
-        "id": "database-migrations-no-retired-state-helpers",
-        "symbols": [
-          "HasVersion",
-          "sourceHasVersion"
-        ],
-        "scan_paths": [
-          "internal/modules/database_migrations/**"
-        ],
-        "allowed_paths": [],
-        "production_only": false
-      },
-      {
-        "id": "database-migrations-single-lock-policy-owner",
-        "symbols": [
-          "migrationAdvisoryLockID",
-          "newMigrationSessionLocker"
-        ],
-        "scan_paths": [
-          "internal/modules/database_migrations/**"
-        ],
-        "allowed_paths": [
-          "internal/modules/database_migrations/sourcecatalog/**"
-        ],
-        "production_only": false
-      },
-      {
-        "id": "migration-evidence-no-exported-manifest-failure",
-        "symbols": [
-          "ManifestFailure"
-        ],
-        "scan_paths": [
-          "internal/modules/database_migrations/migrationevidence/**"
-        ],
-        "allowed_paths": [],
-        "production_only": false
-      },
-      {
-        "id": "pgtest-no-raw-migration-scratch-surface",
-        "symbols": [
-          "DropMigrationDatabase",
-          "NewMigrationDatabase",
-          "NewMigrationDatabaseT"
-        ],
-        "scan_paths": [
-          "internal/testutil/pgtest/**"
         ],
         "allowed_paths": [],
         "production_only": true
@@ -3098,8 +3019,7 @@
         "internal/modules/links/testsupport/performancefixture/*.go"
       ],
       "test_write_allowed_paths": [
-        "internal/modules/links/testsupport/*.go",
-        "internal/modules/links/testsupport/portability/*.go"
+        "internal/modules/links/testsupport/*.go"
       ],
       "lock_allowed_paths": [
         "internal/modules/links/internal/rowstore/*.go"

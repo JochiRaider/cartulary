@@ -23,6 +23,7 @@ import {
   deckFontAsset,
   deckFontSource,
 } from "../test-support/deck-font-files.ts";
+import { drawnFaults, mermaidParts } from "../test-support/drawn-lines.ts";
 import {
   badge,
   bold,
@@ -52,6 +53,7 @@ import {
   type Block,
   type CodeLanguage,
   codeLanguages,
+  type DiagramBlock,
   type DiagramBody,
   deckLimits,
   type ImageBlock,
@@ -91,13 +93,14 @@ import * as diagram from "/kit/diagram.ts";
 import * as slide from "/kit/slide.ts";
 import * as text from "/kit/text.ts";
 import * as fonts from "/kit/fonts.ts";
+import * as profile from "/kit/mermaid-profile.ts";
+import * as slideLayout from "/kit/layout.ts";
 globalThis.kit = {
   mermaid,
+  profile,
+  slideLayout,
   layout: {
-    clusterDb: common.clusterDb,
     createCommonLayoutRenderer: common.createCommonLayoutRenderer,
-    sortNodesByHierarchy: common.sortNodesByHierarchy,
-    measureDagreLayout: dagre.measureDagreLayout,
     prepareLayoutForDagre: dagre.prepareLayoutForDagre,
     runDagreLayoutCore: dagre.runDagreLayoutCore,
   },
@@ -119,6 +122,8 @@ interface KitGlobal {
     slide: typeof import("./slide.ts");
     text: typeof import("./text.ts");
     fonts: typeof import("./fonts.ts");
+    profile: typeof import("./mermaid-profile.ts");
+    slideLayout: typeof import("./layout.ts");
   };
   ran?: boolean;
 }
@@ -202,19 +207,23 @@ async function openKit(): Promise<{
 async function drawDiagrams(
   page: Page,
   items: { id: string; body: DiagramBody }[],
+  options: { places?: boolean } = {},
 ): Promise<DiagramResult[]> {
-  return page.evaluate(async (list) => {
-    const { kit } = globalThis as unknown as KitGlobal;
-    const drawer = kit.diagram.createDiagramDrawer(
-      document,
-      kit.mermaid,
-      kit.layout,
-    );
-    const results: DiagramResult[] = [];
-    for (const item of list)
-      results.push(await drawer.draw(item.body, item.id));
-    return results;
-  }, items);
+  return page.evaluate(
+    async ([list, options]) => {
+      const { kit } = globalThis as unknown as KitGlobal;
+      const drawer = kit.diagram.createDiagramDrawer(
+        document,
+        kit.mermaid,
+        kit.layout,
+      );
+      const results: DiagramResult[] = [];
+      for (const item of list)
+        results.push(await drawer.draw(item.body, item.id, options));
+      return results;
+    },
+    [items, options] as const,
+  );
 }
 
 // What tells one chart series or pie slice from the next, in order.
@@ -1766,9 +1775,9 @@ describe("slide kit drawing in Chromium", () => {
   });
 
   // Report Composition RC-FIX-126, as far as the kit draws: boxes that name
-  // icons of the deck icon list under ELK and with hand placement, a name
+  // icons of the deck icon list, arranged and placed by hand, a name
   // outside the list, and a participant's icon.
-  it("draws flowchart boxes with listed icons under ELK and with hand placement to the same bytes twice from the kit's own glyphs and colors, reveals and dims an icon box as any box, and refuses an unlisted icon, a participant's icon and a size no browser draws", async () => {
+  it("draws flowchart boxes with listed icons, arranged and placed by hand, to the same bytes twice from the kit's own glyphs and colors, reveals and dims an icon box as any box, and refuses an unlisted icon, a participant's icon and a size no browser draws", async () => {
     const { page, context, outside, errors } = await openKit();
     try {
       const map = [
@@ -1807,7 +1816,7 @@ describe("slide kit drawing in Chromium", () => {
         ),
       ].join("\n");
       const items = [
-        { id: "icons-elk", body: diagram(map) },
+        { id: "icons-arranged", body: diagram(map) },
         { id: "icons-placed", body: diagram(map, { positions }) },
         { id: "icons-every", body: diagram(every) },
       ];
@@ -1817,10 +1826,10 @@ describe("slide kit drawing in Chromium", () => {
       ).toEqual(["flowchart", "flowchart", "flowchart"]);
       // REQ-RC-113: a second drawing of each is the same bytes.
       expect(await drawDiagrams(page, items)).toEqual(first);
-      const [elk = "", placed = "", all = ""] = first.map((result) =>
+      const [arranged = "", placed = "", all = ""] = first.map((result) =>
         result.ok ? (result.svgs[0] ?? "") : "",
       );
-      expect(placed).not.toBe(elk);
+      expect(placed).not.toBe(arranged);
       // Each glyph is the kit's own data, drawn as shapes: every element of
       // every named icon is in the drawing as the kit holds it.
       const drawn = (svg: string, name: (typeof deckIconNames)[number]) =>
@@ -1832,13 +1841,13 @@ describe("slide kit drawing in Chromium", () => {
           ).test(svg),
         );
       for (const name of used) {
-        expect(drawn(elk, name), name).toBe(true);
+        expect(drawn(arranged, name), name).toBe(true);
         expect(drawn(placed, name), name).toBe(true);
       }
       for (const name of deckIconNames)
         expect(drawn(all, name), name).toBe(true);
       // The cylinder is a shape; no glyph is drawn that no box names.
-      expect(drawn(elk, "database")).toBe(false);
+      expect(drawn(arranged, "database")).toBe(false);
       // A hand-placed icon box is drawn with its centre at the given point.
       for (const position of positions)
         expect(placed, position.box).toContain(
@@ -1846,7 +1855,7 @@ describe("slide kit drawing in Chromium", () => {
         );
       // Nothing in an icon box is drawn from an address, a font glyph or an
       // image, and Mermaid's placeholder for an unknown icon is not drawn.
-      for (const svg of [elk, placed, all]) {
+      for (const svg of [arranged, placed, all]) {
         for (const active of [
           "<foreignObject",
           "href",
@@ -1864,7 +1873,7 @@ describe("slide kit drawing in Chromium", () => {
       // The deck's colors and no other. A glyph takes its box's line color:
       // grey on a box the analyst has not colored, and the color's own
       // line on a colored one.
-      const paints = await drawnPaints(page, [elk, placed, all]);
+      const paints = await drawnPaints(page, [arranged, placed, all]);
       expect(
         paints.map((paint) =>
           [
@@ -1902,7 +1911,7 @@ describe("slide kit drawing in Chromium", () => {
               ];
             }),
           ),
-        elk,
+        arranged,
       );
       expect(glyphStrokes).toEqual({
         Attacker: [`${ink.grey} none 2px`],
@@ -2057,6 +2066,212 @@ describe("slide kit drawing in Chromium", () => {
           .sort(),
       ]);
       expect(outside).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Report Composition RC-FIX-137, as far as the kit draws: what an analyst
+  // sees of the lines, boxes and names, read from Mermaid's own drawing, whose
+  // elements still say what they are.
+  it("leads the lines of flowcharts and state diagrams around every box that is not their end, shows every arrow and covers no name, and does the same twice", async () => {
+    const hosts = Array.from({ length: 80 }, (_, at) => at);
+    const crowded = (direction: string, groups: number) =>
+      [
+        `flowchart ${direction}`,
+        ...Array.from({ length: groups }, (_, group) => [
+          `  subgraph G${group}[Network segment ${group}]`,
+          ...hosts
+            .filter((at) => at % (groups + 1) === group)
+            .map((at) => `    N${at}[Host ${at}]`),
+          "  end",
+        ]).flat(),
+        // A tree over every host, and as many arrows again across it.
+        ...hosts
+          .slice(1)
+          .map((at) => `  N${Math.floor((at - 1) / 3)} --> N${at}`),
+        ...hosts
+          .slice(1)
+          .map(
+            (at) =>
+              `  N${(at * 7) % 80} -->${at % 9 === 0 ? "|step|" : ""} N${(at * 29 + 5) % 80}`,
+          ),
+      ].join("\n");
+    const zones = [
+      "flowchart LR",
+      "  subgraph outer[Headquarters and its branch offices]",
+      "    subgraph inner[Servers]",
+      "      direction TB",
+      "      A[Mail] --> B[Files] --> C[Directory]",
+      "      A --> C",
+      "    end",
+      "    D[Workstation] --> B",
+      "  end",
+      "  D --> outer",
+      "  outer --> C",
+      "  inner --> outer",
+      "  E[Attacker] -->|phish| D",
+      "  B -->|copy out| E",
+      "  E --> E",
+      "  E -->|again| D",
+    ].join("\n");
+    const states = [
+      "stateDiagram-v2",
+      "  [*] --> Active",
+      "  state Active {",
+      "    [*] --> Watching",
+      "    Watching --> Hunting: new lead",
+      "    Hunting --> Watching: nothing found",
+      "    Watching --> Resting",
+      "    Hunting --> Resting",
+      "    --",
+      "    [*] --> Logging",
+      "    Logging --> Logging: again",
+      "  }",
+      "  Active --> Contained: host isolated",
+      "  Hunting --> Contained",
+      "  Contained --> [*]",
+      "  note right of Contained: Two analysts",
+      "  note left of Hunting: Ends when the lead is cold",
+    ].join("\n");
+    const near = [
+      { box: "A", x: 420, y: 300 },
+      { box: "B", x: 420, y: 340 },
+      { box: "D", x: 560, y: 330 },
+      { box: "E", x: 420, y: 90 },
+    ];
+    const cases = [
+      { name: "down", text: crowded("TB", 0), positions: [] },
+      { name: "right, in groups", text: crowded("LR", 4), positions: [] },
+      { name: "zones", text: zones, positions: [] },
+      { name: "zones placed", text: zones, positions: near },
+      { name: "states", text: states, positions: [] },
+      {
+        name: "down placed",
+        text: crowded("TB", 0),
+        positions: hosts
+          .filter((at) => at % 5 === 0)
+          .map((at) => ({ box: `N${at}`, x: 90 + at * 30, y: 400 })),
+      },
+    ];
+    const { page, context, outside, errors } = await openKit();
+    try {
+      const found = [];
+      for (const item of cases) {
+        await page.evaluate(async ({ text, positions }) => {
+          const { kit } = globalThis as unknown as KitGlobal;
+          kit.mermaid.registerLayoutLoaders([
+            kit.slideLayout.slideLayoutLoader(kit.layout, () => positions),
+          ]);
+          kit.mermaid.initialize(kit.profile.deckMermaidProfile());
+          const { svg } = await kit.mermaid.render("drawn", text);
+          const holder = document.createElement("div");
+          document.body.replaceChildren(holder);
+          holder.innerHTML = svg;
+          const root = holder.querySelector("svg") as SVGSVGElement;
+          root.style.maxWidth = "none";
+          root.setAttribute("width", `${root.viewBox.baseVal.width}`);
+          root.setAttribute("height", `${root.viewBox.baseVal.height}`);
+        }, item);
+        const { covered, ...faults } = await page
+          .locator("svg")
+          .evaluate(drawnFaults, mermaidParts);
+        found.push({
+          name: item.name,
+          ...faults,
+          covered: item.positions.length > 0 ? [] : covered,
+        });
+      }
+      expect(found).toEqual(
+        [
+          { name: "down", boxes: 80, lines: 158 },
+          { name: "right, in groups", boxes: 80, lines: 158 },
+          { name: "zones", boxes: 5, lines: 11 },
+          { name: "zones placed", boxes: 5, lines: 11 },
+          { name: "states", boxes: 11, lines: 13 },
+          { name: "down placed", boxes: 80, lines: 158 },
+        ].map((item) => ({ ...item, wrong: [], covered: [] })),
+      );
+      // dagre keeps the kit's distance between two boxes, and beside a box the
+      // room for an arrow to itself and its label.
+      const gaps = await page.evaluate(async () => {
+        const { kit } = globalThis as unknown as KitGlobal;
+        kit.mermaid.initialize(kit.profile.deckMermaidProfile());
+        const gapsOf = async (text: string) => {
+          const { svg } = await kit.mermaid.render("drawn", text);
+          const holder = document.createElement("div");
+          document.body.replaceChildren(holder);
+          holder.innerHTML = svg;
+          const root = holder.querySelector("svg") as SVGSVGElement;
+          root.style.maxWidth = "none";
+          root.setAttribute("width", `${root.viewBox.baseVal.width}`);
+          const rects = [...root.querySelectorAll(".node")]
+            .map((node) => node.getBoundingClientRect())
+            .sort((a, b) => a.top - b.top || a.left - b.left)
+            .slice(0, 2) as [DOMRect, DOMRect];
+          return Math.round(rects[1].left - rects[0].right);
+        };
+        return [
+          await gapsOf("flowchart TB\n  A --> C\n  B --> C\n"),
+          await gapsOf(
+            "flowchart TB\n  A --> C\n  A -->|again and again| A\n  B --> C\n",
+          ),
+        ];
+      });
+      expect(gaps[0]).toBe(30);
+      expect(gaps[1]).toBeGreaterThan(150);
+
+      const items = cases.map(({ name, text, positions }) => ({
+        id: name.replaceAll(/\W/g, "-"),
+        body: diagram(text, { positions }),
+      }));
+      const drawn = await drawDiagrams(page, items);
+      expect(drawn.map((result) => result.ok)).toEqual(cases.map(() => true));
+      expect(await drawDiagrams(page, items)).toEqual(drawn);
+      expect(outside).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Report Composition RC-FIX-136.
+  it("moves no other box when one is placed by hand, and draws the same bytes again once it is not", async () => {
+    const text = [
+      "flowchart TD",
+      "  A[Alert] --> B{Known?}",
+      "  B --> C[Isolate]",
+      "  B --> D[Ask]",
+      "  subgraph G[Response]",
+      "    C --> E[Image]",
+      "  end",
+      "  D --> E",
+    ].join("\n");
+    const { page, context } = await openKit();
+    try {
+      const [before, placed, after] = await drawDiagrams(
+        page,
+        [[], [{ box: "C", x: 500, y: 40 }], []].map((positions) => ({
+          id: "moved",
+          body: diagram(text, { positions }),
+        })),
+        { places: true },
+      );
+      if (!before?.ok || !placed?.ok) throw new Error("refused");
+      expect(after).toEqual(before);
+      // The places of both drawings, each in its own view.
+      const boxes = (result: typeof before) =>
+        new Map(
+          result.places?.boxes.map(({ id, rect }) => [
+            id,
+            `${rect.x} ${rect.y} ${rect.width} ${rect.height}`,
+          ]),
+        );
+      const [was, is] = [boxes(before), boxes(placed)];
+      expect([...was.keys()].sort()).toEqual(["A", "B", "C", "D", "E"]);
+      expect([...was].filter(([id, rect]) => is.get(id) !== rect)).toEqual([
+        ["C", was.get("C")],
+      ]);
     } finally {
       await context.close();
     }
@@ -3382,6 +3597,103 @@ describe("slide kit drawing in Chromium", () => {
       expect(markX).toBeCloseTo((imageX ?? 0) + 100 * scale, 1);
       expect(markY).toBeCloseTo(imageTop + 100 * scale, 1);
       expect(markWidth).toBeCloseTo(400 * scale, 1);
+
+      // A diagram that fits its content keeps its own size while the slide has
+      // room for it. A higher one is drawn whole at the height of the slide's
+      // body, its mark with it, and is not cut at the slide's foot.
+      const diagram: DiagramBlock = {
+        block_id: "b_map",
+        kind: "diagram",
+        step: 0,
+        dimmed: false,
+        height: null,
+        sources: [],
+        text: null,
+        diagram: {
+          mermaid: "flowchart TB\n  A --> B\n",
+          positions: [],
+          reveals: [],
+          dimmed_boxes: [],
+          marks: [
+            {
+              kind: "box",
+              step: 0,
+              color: "red",
+              x: 0,
+              y: 1400,
+              w: 400,
+              h: 100,
+              text: "",
+            },
+          ],
+        },
+        image: null,
+      };
+      const drawnAt = (height: number) =>
+        page.evaluate(
+          ({ value, height }) => {
+            const global = globalThis as unknown as KitGlobal;
+            const host = document.createElement("div");
+            host.style.cssText =
+              "position: absolute; left: 0; top: 0; width: 1280px; height: 720px;";
+            document.body.appendChild(host);
+            const root = host.attachShadow({ mode: "open" });
+            const drawn = global.kit.slide.drawSlide(root, value, 0, {
+              diagrams: new Map([
+                [
+                  "b_map",
+                  {
+                    ok: true,
+                    type: "flowchart",
+                    svgs: [
+                      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 ${height}"/>`,
+                    ],
+                    revealSteps: [],
+                    places: null,
+                    misreadLine: null,
+                  },
+                ],
+              ]),
+              images: new Map(),
+            });
+            const box = (selector: string) => {
+              const rect = root
+                .querySelector(selector)
+                ?.getBoundingClientRect();
+              if (!rect) throw new Error(`missing ${selector}`);
+              return { top: rect.top, width: rect.width, height: rect.height };
+            };
+            const state = {
+              body: box(".body"),
+              drawing: box(".drawing"),
+              mark: box(".marks rect"),
+            };
+            drawn.dispose();
+            host.remove();
+            return state;
+          },
+          {
+            value: {
+              ...slide,
+              rows: [
+                { height: null, columns: [{ width: 12, blocks: [diagram] }] },
+              ],
+            },
+            height,
+          },
+        );
+      const short = await drawnAt(300);
+      expect(short.drawing.height).toBeCloseTo(300, 1);
+      const high = await drawnAt(1500);
+      expect(high.drawing.top).toBeCloseTo(high.body.top, 1);
+      // The body's height is taken in whole pixels.
+      expect(high.drawing.height).toBeCloseTo(high.body.height, 0);
+      const shown = high.drawing.height / 1500;
+      expect(high.mark.width).toBeCloseTo(400 * shown, 1);
+      expect(high.mark.top + high.mark.height).toBeCloseTo(
+        high.drawing.top + high.drawing.height,
+        1,
+      );
       expect(outside).toEqual([]);
     } finally {
       await context.close();

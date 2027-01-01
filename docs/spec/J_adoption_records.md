@@ -7526,6 +7526,48 @@ REQ-01-575 and REQ-01-648 already say. No requirement or criterion identifier,
 heading or trailer changes, and the documentation lint counts 1649 requirements,
 720 criteria and 11724 pairs with no finding, as before.
 
+Six units of the second single-baseline iteration were adopted on 2026-12-31.
+Their drafts, with the exact text, are §16.4 and §16.10 of the
+[single-baseline build
+tracker](../handoffs/postgres-single-baseline-build-tracker.md). SU-1 was
+adopted with the answer "Start iteration 2" to the question "Start iteration 2
+with my recommended decisions?", which named the new wording of AC-599 and
+REQ-01-657. The other four were put to the maintainer one by one with their
+text, and the answers were "Adopt SU-2 (Recommended)", "Adopt SU-3
+(Recommended)", "Adopt SU-4 (Recommended)" and "Adopt SU-5 (Recommended)". The
+wording is the drafter's.
+
+SU-1 corrects an omission of Production DDL Rebaseline v6. That adoption took
+version-targeted apply and rollback out of the Testing Harness, and AC-599 and
+REQ-01-657 still granted them. SU-2 removes two statements from REQ-01-661 about
+columns and a table that the schema does not have, and AC-599 names both
+advisory locks. The question on SU-2 spoke of three statements, but its text
+named the two that were removed.
+
+SU-3 ends `cartulary.migration_history_evidence.v2` and the Operator command
+`operator migration-evidence capture`. The command compared the built-in
+migrations with a repository file that the shipped image does not hold, and
+`migrate up` and server startup already report the state of a database. No
+release had shipped it, so no reader or converter stays. Core 00 REQ-00-069 and
+its matrix row, Core 01 §2.1A with its Tables 2.1A-A and 2.1A-B, REQ-01-657,
+REQ-01-661, AC-599, TH-HARNESS-REQ-065 and TH-HARNESS-AC-045 change with it.
+
+SU-4 makes the migration-history manifest an authored record and removes
+`immutable_through_version`. Before, a generator wrote the digests that the
+check compared, so an edit of an accepted migration passed after regeneration.
+
+SU-5 states how an installation that holds data moves to a later migration. An
+ordinary start refuses it, and a separate operation proves a backup first. The
+rule has no case while the baseline is the only version, and the operation is
+built with the first increment. No requirement or criterion identifier, heading
+or trailer changes.
+
+SU-6 followed the review of the finished iteration, with the answer "Adopt SU-6
+(Recommended)" to a question that showed its text. SU-3 had left "evidence
+remains v2" in AC-542, and SU-4 had left the immutable boundary in
+TH-HARNESS-AC-095. REQ-01-657 named one advisory lock for production apply and
+now names both, as AC-599 does.
+
 The maintainer's 2026-12-31 answer "Adopt both", given to the question "Adopt
 both parts of AL-17?", adopts unit AL-17, parts AL-17a and AL-17b, in section
 7.21 of the [report builder authoring libraries
@@ -7806,6 +7848,7 @@ records are in §J.1 or in the document the row names.
 | Other surfaces OS-49 | 2026-12-31 | Maintainer answer "Adopt OS-49", given to the question "Adopt unit OS-49 into Core 01 and Core 04?" | Core 01 REQ-01-594, the `started_at` and `completed_at` rows of the result table reworded and one paragraph added after the table; Core 04 AC-428, one clause added after its clause on encrypted journal records. A recovery result whose outcome a terminal journal record holds states that record's two times, in a first answer, a failure and an exact retry alike; any other result states when its invocation began and when its outcome was decided. No requirement, criterion, identifier, trailer, schema version, error code, registry row or Appendix F row changes, and no code changes with the adoption. The record is the 2026-12-31 "Adopt OS-49" paragraphs of §J.1. | None |
 | Cross-owner residual gaps F-83 | 2026-12-31 | Maintainer instruction "Raise the limit" and answer "3,072 MB (Recommended)" to the question whether to adopt the new figure | Testing Harness NLSpec, which carries no document version: TH-HARNESS-REQ-811, the claim of the `postgres_shared` profile, 3,072 MB in place of 1,792 MB, and the date and F-83 in the amendment mark of that paragraph. No other figure, requirement, criterion, identifier, trailer or schema changes; the execution topology carries the claim in the same change. The record is the 2026-12-31 "3,072 MB" paragraphs of §J.1. | None |
 | Production DDL Rebaseline v6 | 2026-12-31 | Maintainer direction of one fresh baseline with an accepted pre-production reset, and answer "Adopt all ten" to the question "Adopt all ten specification changes?" | Core 01 §2.1A, REQ-01-661, the Timeline tag paragraph of REQ-01-322, the canonical-facts paragraph that AC-529 verifies and one sentence of the bundle format 8 paragraph; Core 02, the lineage paragraph after REQ-02-254; Core 04 AC-533 and AC-542; Testing Harness NLSpec TH-HARNESS-REQ-810, the disposable-migration paragraphs of TH-HARNESS-REQ-811, TH-HARNESS-AC-094 and TH-HARNESS-AC-095, and one row each of the helper-family and runtime-surface tables; Reporting 2.0.2; Report Composition 2.14.1. One baseline migration at version 1 under lineage `cartulary.prod_ddl_rebaseline.v6`; a baseline Down section that refuses; ownership and profile labels independent of migration numbers; one refusal for all data of an earlier lineage. The record is the 2026-12-31 paragraphs of §J.1 that name Production DDL Rebaseline v6. | None |
+| Single-baseline iteration 2, SU-1 to SU-6 | 2026-12-31 | Maintainer answer "Start iteration 2" to the question "Start iteration 2 with my recommended decisions?" for SU-1, and the answers "Adopt SU-2 (Recommended)", "Adopt SU-3 (Recommended)", "Adopt SU-4 (Recommended)", "Adopt SU-5 (Recommended)" and "Adopt SU-6 (Recommended)" | Core 00 REQ-00-069 and its matrix row; Core 01 §2.1A, REQ-01-657 and REQ-01-661; Core 04 AC-542, AC-599 and the package lifecycle requirement; Testing Harness NLSpec TH-HARNESS-REQ-065, TH-HARNESS-AC-045, TH-HARNESS-AC-095 and the command table. The record is the 2026-12-31 paragraphs of §J.1 that name the second single-baseline iteration. | None |
 | Report builder authoring libraries AL-17 | 2026-12-31 | Maintainer answer "Adopt both", given to the question "Adopt both parts of AL-17?" | Report Composition 2.15.0: front matter, §1, two sentences of REQ-RC-112, REQ-RC-115, the new REQ-RC-115a, the `positions` row of the diagram body, and Table 16-A (`RC-FIX-126`, and the new `RC-FIX-136` and `RC-FIX-137`). Reporting 2.0.3: front matter, §1 and the last sentence of REQ-RPT-081. Flowcharts and state diagrams, in decks and in generated reports, use the slide kit's own layout on dagre in place of ELK; placing a box by hand moves no other; no line runs behind a box that is not one of its ends, every arrow is visible, and names and labels stay uncovered. No member, route, error code, schema identifier, criterion, trailer or Appendix F row changes. The record is the 2026-12-31 "Adopt both" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)

@@ -15,13 +15,8 @@ import {
   installDeckFonts,
   refusedStatementLine,
 } from "@cartulary/slide-kit";
+import { createCommonLayoutRenderer } from "mermaid/dist/chunks/mermaid.esm/chunk-WA6RL3DZ.mjs";
 import {
-  clusterDb,
-  createCommonLayoutRenderer,
-  sortNodesByHierarchy,
-} from "mermaid/dist/chunks/mermaid.esm/chunk-WA6RL3DZ.mjs";
-import {
-  measureDagreLayout,
   prepareLayoutForDagre,
   runDagreLayoutCore,
 } from "mermaid/dist/chunks/mermaid.esm/dagre-WMVPSHVI.mjs";
@@ -61,10 +56,7 @@ const fonts = new Promise<ReadonlyMap<string, ArrayBuffer>>((resolve) => {
 // A drawing that waits for the fonts answers for their failure.
 fonts.catch(() => undefined);
 const drawer = createDiagramDrawer(document, mermaid, {
-  clusterDb,
   createCommonLayoutRenderer,
-  sortNodesByHierarchy,
-  measureDagreLayout,
   prepareLayoutForDagre,
   runDagreLayoutCore,
 });

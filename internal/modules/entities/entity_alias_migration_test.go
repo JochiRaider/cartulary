@@ -93,6 +93,24 @@ INSERT INTO public.entity_aliases (
 	}
 }
 
+// TestEntityAliasKeyOfADeletedAlias_Integration proves that a deleted alias holds
+// no key, and that restoring it takes the key again.
+func TestEntityAliasKeyOfADeletedAlias_Integration(t *testing.T) {
+	ctx := t.Context()
+	db := pgtest.Start(t).BeginRollbackDBT(t, "entity-alias-deleted-key")
+	actorID, incidentID, recordID := seedAliasHeadHost(t, db)
+	deleted := uuid.New()
+	insertAliasHeadRow(t, db, deleted, incidentID, recordID, actorID, "Straße")
+	if _, err := db.Exec(ctx, `UPDATE public.entity_aliases SET deleted_at = now() WHERE entity_alias_id = $1`, deleted); err != nil {
+		t.Fatal(err)
+	}
+	insertAliasHeadRow(t, db, uuid.New(), incidentID, recordID, actorID, "STRASSE")
+	// The refusal ends the transaction of this test.
+	if _, err := db.Exec(ctx, `UPDATE public.entity_aliases SET deleted_at = NULL WHERE entity_alias_id = $1`, deleted); err == nil || !strings.Contains(err.Error(), "entity_aliases_record_unique_idx") {
+		t.Fatalf("restore of a deleted alias beside an equal one = %v, want entity_aliases_record_unique_idx", err)
+	}
+}
+
 func seedAliasHeadHost(t *testing.T, db dbport.DB) (uuid.UUID, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	actor := authstoretest.SeedActor(t, db, authstoretest.ActorAttributes{Email: "alias-head@example.test", DisplayName: "Alias Head"})

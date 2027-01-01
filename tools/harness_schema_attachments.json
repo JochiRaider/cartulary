@@ -1154,8 +1154,8 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.migration_history_manifest.v1",
-      "path": "tools/schemas/cartulary.migration_history_manifest.v1.schema.json",
+      "schema_id": "cartulary.migration_history_manifest.v2",
+      "path": "tools/schemas/cartulary.migration_history_manifest.v2.schema.json",
       "classification": "owner_input",
       "producer": "migration history owner",
       "validation": "harness.json_shape_check"

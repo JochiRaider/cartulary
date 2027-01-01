@@ -66,7 +66,7 @@ func TestPrepareDatabaseTemplateModeClonesWithoutMigrationReplay(t *testing.T) {
 	}
 
 	migrateCalls := 0
-	initialize := func(ctx context.Context, db *sql.DB, _ string, source *database_migrations.Source) error {
+	dbOps.initialize = func(context.Context, *sql.DB, string, *database_migrations.Source) error {
 		migrateCalls++
 		return nil
 	}
@@ -77,10 +77,6 @@ func TestPrepareDatabaseTemplateModeClonesWithoutMigrationReplay(t *testing.T) {
 		templateDB:  "suite_template",
 		suiteHash:   "suitehash",
 		processHash: "procaaaa",
-	}
-
-	dbOps.migrate = func(ctx context.Context, db *sql.DB, source *database_migrations.Source) error {
-		return initialize(ctx, db, "", source)
 	}
 
 	testDB, err := harness.PrepareDatabase(context.Background(), "bootstrap")

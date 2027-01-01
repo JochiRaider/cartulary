@@ -9,6 +9,11 @@ import { parser } from "@slidev/cli";
 import { PDFDocument } from "pdf-lib";
 import { chromium } from "playwright-chromium";
 import { expect, it, onTestFinished, vi } from "vitest";
+import {
+  drawnFaults,
+  mermaidParts,
+  sixBoxes,
+} from "../../slide-kit/test-support/drawn-lines.ts";
 import browserProfile from "./browser-profile.json" with { type: "json" };
 import { RenderFailure } from "./failure.ts";
 import { renderSlidevPDF } from "./slidev.ts";
@@ -232,11 +237,15 @@ async function expectInstalledLicenses(root: URL) {
   // Each of these is published with its license in a Markdown file only, and
   // an installation holds no Markdown: the text is installed under a plain
   // name.
-  for (const name of ["elkjs", "pdf-lib", "vite"])
+  for (const name of ["pdf-lib", "vite"])
     expect(
       licensed.some((entry) => entry.startsWith(`${name} `)),
       name,
     ).toBe(true);
+  // ELK is not under a permissive license, and no installation holds it.
+  expect(
+    [...licensed, ...unlicensed].filter((entry) => entry.startsWith("elkjs")),
+  ).toEqual([]);
   const copyrights = await readdir(new URL("usr/share/doc/", root));
   expect(copyrights.length).toBeGreaterThan(0);
   for (const name of copyrights)
@@ -330,6 +339,7 @@ it("Slidev renders packaged slides assets and diagrams with repeatable admitted 
     id: string | null;
     foreignObjects: number;
     labels: string[];
+    lines: ReturnType<typeof drawnFaults>[];
   }[] = [];
   const missingDiagramReadiness: unknown[] = [];
   const createContext = browser.newContext.bind(browser);
@@ -403,6 +413,11 @@ it("Slidev renders packaged slides assets and diagrams with repeatable admitted 
           id: count === 1 ? await diagrams.getAttribute("id") : null,
           foreignObjects: await diagrams.locator("foreignObject").count(),
           labels: await diagrams.locator("text").allTextContents(),
+          lines: await Promise.all(
+            (await diagrams.all()).map((drawn) =>
+              drawn.evaluate(drawnFaults, mermaidParts),
+            ),
+          ),
         });
         renderedHeadings.push(
           await page.locator(".print-slide-container h1").allTextContents(),
@@ -472,7 +487,7 @@ it("Slidev renders packaged slides assets and diagrams with repeatable admitted 
                 "twoslash: false\nlayout: cover",
               ) +
               "\n![Manual diagram](diagrams/manual.svg)\n" +
-              '\n---\nlayout: default\n---\n\n# Automatic diagram\n\n```mermaid\nflowchart TD\n n1["Diagram first"] --> n2["Diagram second"]\n```\n',
+              `\n---\nlayout: default\n---\n\n# Automatic diagram\n\n\`\`\`mermaid\n${sixBoxes}\`\`\`\n`,
             assets,
             admittedAt: "2026-10-14T01:02:03.123456Z",
             identitySHA256: "a".repeat(64),
@@ -492,7 +507,9 @@ it("Slidev renders packaged slides assets and diagrams with repeatable admitted 
         count: 1,
         id: "cartulary-diagram",
         foreignObjects: 0,
-        labels: ["Diagram first", "Diagram second"],
+        labels: [1, 2, 3, 4, 5, 6].map((box) => `Host ${box}`),
+        // REQ-RPT-081: a generated flowchart has the slide kit's layout.
+        lines: [{ boxes: 6, lines: 7, wrong: [], covered: [] }],
       })),
     );
     expect(renders[0]?.bytes).toEqual(renders[1]?.bytes);

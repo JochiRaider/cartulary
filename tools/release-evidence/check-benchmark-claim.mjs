@@ -17,7 +17,6 @@ import {
   activePerformanceFixtureProfile,
   loadPerformanceFixtureSnapshotRegistry,
   performanceFixturePredicateIDsForRows,
-  postgresMigrationDigest,
   snapshotKey,
   validateProfileMeasurementObservation,
 } from "../harness/performance-fixture/index.mjs";
@@ -31,6 +30,7 @@ import validateFrontendMeasurementSummary from "../harness/contract/generated/sc
 import validateHarnessRunManifest from "../harness/contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
 import validateHarnessRunSummary from "../harness/contract/generated/schema-validators/validateCartularyHarnessRunSummary.cjs";
 import { assertSchema } from "../harness/contract/schema-validation.mjs";
+import { currentSchemaDigest } from "../database-migrations/schema-digest.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const defaultManifest = path.join(repoRoot, ".cartulary/benchmark/benchmark_manifest.json");
@@ -167,7 +167,7 @@ export function validateBenchmarkManifest(manifest, manifestDir, { root = repoRo
     const registry = loadPerformanceFixtureSnapshotRegistry(root);
     const predicates = currentPredicates(root, registry);
     const catalog = loadTestCatalog(root);
-    const migrationDigest = postgresMigrationDigest(root);
+    const migrationDigest = currentSchemaDigest(root);
     const pins = readJSON(root, "tools/toolchain_pins.json", null).value;
     if (pins.schema_id !== "cartulary.toolchain_pins.v1" || !/^\d+\.\d+\.\d+$/u.test(pins.node_version) ||
         pins.ui_review?.playwright !== profile.environment.benchmark_harness_version) {

@@ -1357,6 +1357,7 @@
       "selector": {
         "package": "./internal/modules/reference_data",
         "tests": [
+          "TestReferencePackGenericIndexStorageBound_Integration",
           "TestReferencePackStorageReferenceHeadSchemaContract_Integration"
         ]
       },

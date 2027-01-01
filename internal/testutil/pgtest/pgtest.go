@@ -357,7 +357,7 @@ func (h *Harness) MigrationDatabaseT(t testing.TB) *MigrationDatabase {
 	}
 	migrationDB := h.issueMigrationDatabaseT(t)
 	migrationDuration, err := suiteservices.MeasureMigration(t.Context(), h.binding.environment(), func() error {
-		return h.databaseOperations().migrate(t.Context(), migrationDB.SQL(), source)
+		return h.databaseOperations().initialize(t.Context(), migrationDB.SQL(), migrationDB.database.DSN, source)
 	})
 	if err != nil {
 		t.Fatalf("migrate scratch database: %v", err)

@@ -58,7 +58,7 @@ func TestClassifyMigrationStateMatrix(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			classification, classifyErr := classifyMigrationState(test.source, test.snapshot)
+			state, classifyErr := classifyMigrationState(test.source, test.snapshot)
 			switch {
 			case test.wantRemediation:
 				var reporter RemediationReporter
@@ -71,8 +71,8 @@ func TestClassifyMigrationStateMatrix(t *testing.T) {
 				if classifyErr != nil {
 					t.Fatalf("classify state: %v", classifyErr)
 				}
-				if classification.State != test.wantState {
-					t.Fatalf("classification state = %d, want %d", classification.State, test.wantState)
+				if state != test.wantState {
+					t.Fatalf("classification state = %d, want %d", state, test.wantState)
 				}
 			}
 		})

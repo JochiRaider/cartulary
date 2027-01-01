@@ -13,6 +13,7 @@ import {
 } from "./browser-policy.ts";
 import { RenderFailure } from "./failure.ts";
 import { renderLiteralText } from "./literal-text.ts";
+import { arrangedMermaid, installedModules } from "./mermaid-build.ts";
 import { normalizeRenderedPDF, type PDFBinding } from "./pdf.ts";
 import { openSlidevHost, type SlidevHost } from "./slidev-host.ts";
 import {
@@ -50,10 +51,10 @@ export async function renderSlidevPDF(
   await mkdir(setup, { mode: 0o700 });
   await writeFile(
     path.join(setup, "mermaid-renderer.mjs"),
-    `import engine from ${JSON.stringify(fileURLToPath(import.meta.resolve("mermaid/dist/mermaid.esm.mjs")))};\n` +
+    arrangedMermaid(installedModules) +
       `export default () => async (source) => {\n` +
-      `  engine.initialize(${JSON.stringify(releaseMermaidProfile())});\n` +
-      `  try { return (await engine.render("cartulary-diagram", source)).svg; }\n` +
+      `  mermaid.initialize(${JSON.stringify(releaseMermaidProfile())});\n` +
+      `  try { return (await mermaid.render("cartulary-diagram", source)).svg; }\n` +
       `  catch {\n` +
       `    document.documentElement.setAttribute(${JSON.stringify(mermaidFailureAttribute)}, "true");\n` +
       `    throw new Error("mermaid_render_failed");\n` +

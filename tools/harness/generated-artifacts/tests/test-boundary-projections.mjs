@@ -7,6 +7,8 @@ import { registerJSONShapeTests } from "./test-json-shapes.mjs";
 import { catalogDDLSource } from "../../../database-migrations/catalog-ddl-source.mjs";
 import { collectCatalogObjects } from "../../../database-migrations/catalog-objects.mjs";
 import { catalogPolicyViolations, requireCatalogPolicy } from "../../../database-migrations/catalog-policy.mjs";
+import { migrationVersion, requireMigrationDirectives } from "../../../database-migrations/migration-catalog.mjs";
+import { schemaDigest } from "../../../database-migrations/schema-digest.mjs";
 import { allocateOwnership } from "../../../database-migrations/owner-allocation.mjs";
 import { collectForeignKeyCoverage, requireForeignKeyCoverage, requireNoRedundantIndex } from "../../../database-migrations/foreign-key-coverage.mjs";
 import { validateSchemaObjectOwnership, validateSchemaObjectOwnershipManifestShape } from "../database-contract-drift/schema-object-ownership.mjs";
@@ -213,6 +215,16 @@ export function registerBoundariesTests() {
     assert.equal(catalogDDLSource("-- end of file"), "              ");
     assert.equal(catalogDDLSource("SELECT $1, name$tag$ FROM public.real"), "SELECT $1, name$tag$ FROM public.real");
   });
+  // TestSharedMigrationCases runs the same file against the Go source.
+  test("migration_shared_cases: the tools judge a migration as the runner does", () => {
+    const cases = JSON.parse(readFileSync(path.join(root, "tools/database-migrations/shared-cases.json"), "utf8"));
+    for (const filename of cases.accepted_filenames) assert.doesNotThrow(() => migrationVersion(filename));
+    for (const filename of cases.refused_filenames) assert.throws(() => migrationVersion(filename), /must be named/u, filename);
+    for (const source of Object.values(cases.accepted_sources)) assert.doesNotThrow(() => requireMigrationDirectives("1.sql", source));
+    for (const [name, source] of Object.entries(cases.refused_sources)) assert.throws(() => requireMigrationDirectives("1.sql", source), /1\.sql (?:has an unsupported|must contain)/u, name);
+    const { library_version: version, filename, source, sha256 } = cases.schema_digest;
+    assert.equal(schemaDigest(version, [{ filename, source }]), sha256);
+  });
   test("migration_catalog_policy: each rule rejects its own violation", () => {
     const table = `-- +goose Up
 CREATE TABLE public.sample (
@@ -258,8 +270,6 @@ DROP FUNCTION public.sample_routine();
       column("parent_id bigint CONSTRAINT sample_parent_fkey REFERENCES public.parent(id) ON UPDATE NO ACTION ON DELETE NO ACTION"),
     ]) assert.deepEqual(catalogPolicyViolations(accepted), [], accepted);
     for (const [code, source] of [
-      ["marker_pair", change(table, "-- +goose Down\n", "")],
-      ["no_transaction", change(table, "-- +goose Up", "-- +goose Up\n-- +goose NO TRANSACTION")],
       ["permissive_create", before("CREATE UNIQUE INDEX IF NOT EXISTS sample_idx ON public.sample(id);")],
       ["permissive_create", before("ALTER TABLE public.sample ADD COLUMN IF NOT EXISTS extra text;")],
       ["permissive_create", change(table, "CREATE TABLE", "CREATE TABLE IF NOT EXISTS")],

@@ -37,7 +37,7 @@ ALTER TABLE public.users DROP CONSTRAINT users_later_probe_ck;
 DROP TABLE public.later_table;
 `)
 
-	requireExternalMigrationFailureReason(t, database_migrations.Apply(ctx, db, later), "schema_migration_execution_failed")
+	requireExternalMigrationFailureReason(t, migrate(t, db, later), "schema_migration_execution_failed")
 	assertMigrationHead(t, db, head+1)
 	assertCount(t, db, `SELECT count(*) FROM public.users WHERE later_probe = display_name`, 2)
 	assertCount(t, db, `SELECT count(*) FROM pg_catalog.pg_class WHERE relname = 'later_table'`, 0)

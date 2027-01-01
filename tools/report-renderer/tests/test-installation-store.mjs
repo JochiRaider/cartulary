@@ -13,6 +13,7 @@ import { collect, fileDigest, inventory, publishReceipt, recordKey, reusableInst
 // The pinned system packages' and the vendored deck faces' cases
 // (TH-HARNESS-AC-228) and the license texts' cases run with this file.
 import "./test-deck-faces.mjs";
+import "./test-elk.mjs";
 import "./test-notices.mjs";
 import "./test-system-packages.mjs";
 

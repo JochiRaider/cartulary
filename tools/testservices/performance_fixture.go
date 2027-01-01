@@ -11,6 +11,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/gen/performancefixtureprofile"
 	appfixture "github.com/JochiRaider/cartulary/internal/testutil/appsupport/performancefixture"
 	"github.com/JochiRaider/cartulary/internal/testutil/performancefixturelifecycle"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
 
@@ -90,16 +91,20 @@ func runBuildPerformanceFixture(args []string, env map[string]string) int {
 
 func parsePerformanceFixtureBuildArgs(args []string) (performancefixturelifecycle.BuildArgs, performancefixtureprofile.Profile, error) {
 	values, err := parseFlagPairs(args, map[string]struct{}{
-		"--fixture-profile": {}, "--snapshot-key": {}, "--migration-digest": {},
+		"--fixture-profile": {}, "--snapshot-key": {},
 		"--source-contract-digest": {}, "--builder-unit-id": {}, "--artifact-file": {},
 	})
+	if err != nil {
+		return performancefixturelifecycle.BuildArgs{}, performancefixtureprofile.Profile{}, err
+	}
+	migrations, err := pgschema.Hash()
 	if err != nil {
 		return performancefixturelifecycle.BuildArgs{}, performancefixtureprofile.Profile{}, err
 	}
 	result := performancefixturelifecycle.BuildArgs{
 		FixtureProfileID:     strings.TrimSpace(values["--fixture-profile"]),
 		SnapshotKey:          strings.TrimSpace(values["--snapshot-key"]),
-		MigrationDigest:      strings.TrimSpace(values["--migration-digest"]),
+		MigrationDigest:      migrations,
 		SourceContractDigest: strings.TrimSpace(values["--source-contract-digest"]),
 		BuilderUnitID:        strings.TrimSpace(values["--builder-unit-id"]),
 		ArtifactFile:         strings.TrimSpace(values["--artifact-file"]),

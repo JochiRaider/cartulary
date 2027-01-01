@@ -34,10 +34,7 @@ import { admitDeckSVG } from "/kit/admit-svg.ts";
 import { installDeckFonts } from "/kit/fonts.ts";
 await installDeckFonts(document, ${deckFontSource});
 const drawer = createDiagramDrawer(document, mermaid, {
-  clusterDb: common.clusterDb,
   createCommonLayoutRenderer: common.createCommonLayoutRenderer,
-  sortNodesByHierarchy: common.sortNodesByHierarchy,
-  measureDagreLayout: dagre.measureDagreLayout,
   prepareLayoutForDagre: dagre.prepareLayoutForDagre,
   runDagreLayoutCore: dagre.runDagreLayoutCore,
 });

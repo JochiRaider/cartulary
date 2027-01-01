@@ -637,7 +637,7 @@ describe("deck stage in the installed renderer", () => {
   // refuses the whole export, so a rendered outcome says each flowchart
   // drew its icons from the glyph data the installation holds; an icon
   // outside the list is among the refusals below.
-  it("exports flowcharts whose boxes name deck icons, laid out by ELK, placed by hand and with every icon of the list, twice to the same PDF, which is not the PDF of the same boxes without icons", async () => {
+  it("exports flowcharts whose boxes name deck icons, arranged and placed by hand and with every icon of the list, twice to the same PDF, which is not the PDF of the same boxes without icons", async () => {
     const kit = await installed();
     expect(deckIconList).toHaveLength(40);
     const deckOf = (icons: boolean) => {

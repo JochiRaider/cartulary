@@ -10,8 +10,6 @@ import (
 	"testing/fstest"
 
 	"github.com/pressly/goose/v3"
-
-	"github.com/JochiRaider/cartulary/internal/modules/database_migrations/sourcecatalog"
 )
 
 func TestApplyCanceledContextSkipsDatabaseAccess(t *testing.T) {
@@ -27,7 +25,7 @@ func TestApplyCanceledContextSkipsDatabaseAccess(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if err := Apply(ctx, nil, source); !errors.Is(err, context.Canceled) {
+	if err := Apply(ctx, nil, nil, source, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation error, got %v", err)
 	}
 }
@@ -64,12 +62,7 @@ func TestProviderSourceIsolation(t *testing.T) {
 			}
 			delete(files, testCase.migration)
 			files["migrations/00001_replacement.sql"] = &fstest.MapFile{Data: []byte(validMigrationBody)}
-			locker, err := sourcecatalog.NewSessionLocker()
-			if err != nil {
-				t.Errorf("%s: create provider locker: %v", testCase.name, err)
-				return
-			}
-			provider, err := sourcecatalog.NewProvider(&sql.DB{}, source, locker)
+			provider, err := ProviderFor(&sql.DB{}, source)
 			if err != nil {
 				t.Errorf("%s: create provider: %v", testCase.name, err)
 				return
@@ -94,11 +87,7 @@ func TestMigrationProviderUsesImmutableRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construct source: %v", err)
 	}
-	inspection, err := InspectSource(source)
-	if err != nil {
-		t.Fatalf("inspect rooted source: %v", err)
-	}
-	if len(inspection.Entries) != 1 || inspection.Entries[0].Filename != "00001_test.sql" {
-		t.Fatalf("unexpected rooted source entries: %#v", inspection.Entries)
+	if files := SourceFilesOf(source); len(files) != 1 || files[0].Filename != "00001_test.sql" {
+		t.Fatalf("unexpected rooted source files: %#v", files)
 	}
 }

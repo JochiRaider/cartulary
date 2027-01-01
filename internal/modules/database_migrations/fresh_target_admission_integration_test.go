@@ -11,11 +11,12 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 
 	dbmigrations "github.com/JochiRaider/cartulary/db/migrations"
-	database_migrations "github.com/JochiRaider/cartulary/internal/modules/database_migrations"
 	platformpostgres "github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
+// A target with objects but no identity is refused before its history is read.
+// One that carries the current identity gets the remediation report.
 func TestProductionDDLContaminationFailsBeforeMutation_Integration(t *testing.T) {
 	repositoryHead := canonicalRepositoryHead(t)
 	harness := pgtest.Start(t)
@@ -25,14 +26,17 @@ func TestProductionDDLContaminationFailsBeforeMutation_Integration(t *testing.T)
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := db.ExecContext(context.Background(), `CREATE TABLE public.s18_preexisting_cartulary_object (id bigint)`); err != nil {
+	if _, err := db.ExecContext(context.Background(), `
+CREATE TABLE public.s18_preexisting_cartulary_object (id bigint);
+CREATE TABLE public.application_crypto_format (singleton boolean PRIMARY KEY, format_id text NOT NULL);
+INSERT INTO public.application_crypto_format VALUES (true, 'cartulary.application_crypto_format.v1')`); err != nil {
 		t.Fatal(err)
 	}
 	source, err := dbmigrations.Source()
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = database_migrations.Apply(context.Background(), db, source)
+	err = migrate(t, db, source)
 	report := requireMigrationRemediation(t, err)
 	finding := report.Findings[0]
 	if report.FromVersion != 0 || report.ToVersion != repositoryHead ||
@@ -55,7 +59,7 @@ func TestProductionDDLExtensionPrerequisiteMatrix_Integration(t *testing.T) {
 		mutate string
 	}{
 		{name: "missing", mutate: `DROP EXTENSION %s`},
-		{name: "wrong schema", mutate: `CREATE SCHEMA s18_wrong_extension_schema; ALTER EXTENSION %s SET SCHEMA s18_wrong_extension_schema`},
+		{name: "wrong schema", mutate: `ALTER EXTENSION %s SET SCHEMA information_schema`},
 		{name: "wrong version", mutate: `UPDATE pg_catalog.pg_extension SET extversion = '0.0-test' WHERE extname = '%s'`},
 	}
 	for index := range 2 * len(tests) {
@@ -76,7 +80,7 @@ func TestProductionDDLExtensionPrerequisiteMatrix_Integration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = database_migrations.Apply(context.Background(), db, source)
+			err = migrate(t, db, source)
 			requireExternalMigrationFailureReason(t, err, "schema_extension_prerequisite_invalid")
 			var ledgerPresent, lineagePresent bool
 			if err := admin.QueryRowContext(context.Background(), `SELECT to_regclass('public.goose_db_version') IS NOT NULL, to_regclass('public.schema_migration_lineage') IS NOT NULL`).Scan(&ledgerPresent, &lineagePresent); err != nil {
@@ -108,7 +112,7 @@ func TestProductionDDLExtensionPrerequisiteMatrix_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := database_migrations.Apply(context.Background(), db, source); err != nil {
+		if err := migrate(t, db, source); err != nil {
 			t.Fatalf("valid extension prerequisites rejected: %v", err)
 		}
 		var head int

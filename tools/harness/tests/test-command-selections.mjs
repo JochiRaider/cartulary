@@ -46,7 +46,7 @@ test("installation operations produce their installations and artifacts before a
   // Registered producers, installations among them, run through the store
   // with the build's own caches.
   const full = buildOperationSequence(owner, "harness.bootstrap_full", environment);
-  assert.deepEqual(produced(full[0]).sort(), ["cyclonedx-gomod", "frontend-install", "goose", "gosec", "govulncheck", "harness-runtime", "playwright", "shellcheck", "sqlc", "staticcheck", "syft"]);
+  assert.deepEqual(produced(full[0]).sort(), ["cyclonedx-gomod", "frontend-install", "gosec", "govulncheck", "harness-runtime", "playwright", "shellcheck", "sqlc", "staticcheck", "syft"]);
   assert.equal(full[0].env.GOCACHE, environment.GO_CACHE_DIR);
   assert.deepEqual(full[0].directories, [environment.GO_CACHE_DIR, environment.GO_MOD_CACHE_DIR, environment.GO_TMP_DIR]);
   // A prerequisite that names no registered producer is refused: nothing is

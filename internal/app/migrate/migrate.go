@@ -38,7 +38,7 @@ func newMigrateRunner(stderr io.Writer) migrateRunner {
 			return loaded, nil
 		},
 		openSQL: postgres.OpenSQL,
-		apply:   database_migrations.ApplyWithCryptoAdmission,
+		apply:   database_migrations.Apply,
 		source:  dbmigrations.Source,
 	}
 }

@@ -4,12 +4,19 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performancefixturebuilddiagnostics"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/gen/performancefixtureprofile"
+	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	fixture "github.com/JochiRaider/cartulary/internal/testutil/performancefixture"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/performancefixturebuilddiagnostics"
+	"github.com/JochiRaider/cartulary/internal/testutil/suiteservices"
 )
 
 func TestOwnedNamesAreDeterministicAndBounded(t *testing.T) {
@@ -57,6 +64,18 @@ func TestArtifactsAreImmutableAndRedacted(t *testing.T) {
 		t.Fatalf("immutable artifact mode is %v", info.Mode())
 	}
 	profile := lifecycleTestProfile(t)
+	diverged := BuildArgs{
+		FixtureProfileID: profile.FixtureProfileID, SnapshotKey: performanceFixtureTestKey, MigrationDigest: strings.Repeat("a", 64),
+		SourceContractDigest: profile.SourceContractDigest, ArtifactFile: filepath.Join(t.TempDir(), "snapshot-build.json"),
+		BuilderUnitID: "fixture_snapshot:default:" + profile.FixtureProfileID + ":" + performanceFixtureTestKey,
+	}
+	planned := map[string]string{"CARTULARY_FIXTURE_MIGRATION_DIGEST": strings.Repeat("b", 64), suiteservices.PGAdminDSNEnv: "postgres://unused/postgres", suiteservices.PGTemplateDBEnv: "unused"}
+	unused := func(dbport.DB, objectstore.Store, authn.UserRecord, string, performancefixtureprofile.Profile) (*fixture.Assembler, error) {
+		return nil, errors.New("unused assembler")
+	}
+	if _, err := Build(t.Context(), planned, profile, diverged, unused); err == nil || !strings.Contains(err.Error(), "migration digest diverges") {
+		t.Fatalf("a builder with other migrations than the planner answered %v", err)
+	}
 	failed := FailedBuild(profile, BuildArgs{
 		FixtureProfileID:     profile.FixtureProfileID,
 		SnapshotKey:          performanceFixtureTestKey,

@@ -39,7 +39,6 @@ import {
 } from "../contract/json-shape.mjs";
 import {
   validateMigrationHistory,
-  validateMigrationHistoryEvidenceContracts,
   validateMigrationHistoryManifestShape,
   validateSchemaObjectOwnership,
   validateSchemaObjectOwnershipManifestShape,
@@ -1057,7 +1056,7 @@ export function validateContractFamilyRegistryShape(file) {
       if (!Array.isArray(entry.typescript_projections)) {
         throw new Error(`${label}.typescript_projections must be an array`);
       }
-      if (["openapi", "imports", "recovery", "tasksdecisions", "database-migrations", "parties"].includes(familyID) && entry.typescript_projections.length !== 0) {
+      if (["openapi", "imports", "recovery", "tasksdecisions", "parties"].includes(familyID) && entry.typescript_projections.length !== 0) {
         throw new Error(`${label}.typescript_projections must stay empty for protected backend-only inputs`);
       }
       // Workbook readiness consumes exact packaged timezone membership. Provenance
@@ -1181,9 +1180,6 @@ export function validateContractFamilyRegistryShape(file) {
   if (!familyIDs.includes("tasksdecisions")) {
     throw new Error(`${file}.families must declare tasksdecisions`);
   }
-  if (!familyIDs.includes("database-migrations")) {
-    throw new Error(`${file}.families must declare database-migrations`);
-  }
   if (!familyIDs.includes("performance")) {
     throw new Error(`${file}.families must declare performance`);
   }
@@ -1212,7 +1208,6 @@ export function validateContractFamilyRegistryShape(file) {
     "view-inspector",
     "artifacts",
     "tasksdecisions",
-    "database-migrations",
     "performance",
     "entities",
     "parties",
@@ -3940,7 +3935,6 @@ function validateSourceFacts(root, context) {
     repoFile(root, "contracts/network-flow/timezone/tzdb-2026c.provenance.json"),
   );
   validateMigrationHistory(root);
-  validateMigrationHistoryEvidenceContracts(root);
   validateSchemaObjectOwnership(root);
 }
 

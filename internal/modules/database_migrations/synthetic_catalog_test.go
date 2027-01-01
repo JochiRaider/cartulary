@@ -3,6 +3,7 @@ package database_migrations_test
 import (
 	"database/sql"
 	"fmt"
+	"net/url"
 	"os"
 	"path"
 	"strings"
@@ -10,8 +11,9 @@ import (
 	"testing/fstest"
 
 	database_migrations "github.com/JochiRaider/cartulary/internal/modules/database_migrations"
-	"github.com/JochiRaider/cartulary/internal/modules/database_migrations/sourcecatalog"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
 // A test that needs a version the canonical source does not hold builds that
@@ -22,18 +24,31 @@ import (
 // judge a migration history and not a schema.
 func ledgerCatalog(t testing.TB, versions int) *database_migrations.Source {
 	t.Helper()
-	files := fstest.MapFS{"00001_lineage.sql": {Data: []byte(`-- +goose Up
+	var later []string
+	for version := 2; version <= versions; version++ {
+		later = append(later, fmt.Sprintf("-- +goose Up\nCREATE TABLE public.step_%[1]d (id bigint);\n-- +goose Down\nDROP TABLE public.step_%[1]d;\n", version))
+	}
+	return smallCatalog(t, emptyDown, later...)
+}
+
+const emptyDown = "-- +goose Down\nSELECT 1;\n"
+
+// smallCatalog is a catalog of the current lineage whose first version holds
+// what every migrated database needs, the lineage and the table of the stored
+// format, and then the given statements and Down section.
+func smallCatalog(t testing.TB, first string, later ...string) *database_migrations.Source {
+	t.Helper()
+	files := fstest.MapFS{"00001_first.sql": {Data: []byte(`-- +goose Up
 CREATE TABLE public.schema_migration_lineage (
     lineage_id text PRIMARY KEY,
     applied_at timestamp with time zone DEFAULT now() NOT NULL,
     description text NOT NULL
 );
 INSERT INTO public.schema_migration_lineage (lineage_id, description) VALUES ('` + expectedCanonicalLineageID + `', 'Synthetic history.');
--- +goose Down
-DROP TABLE public.schema_migration_lineage;
-`)}}
-	for version := 2; version <= versions; version++ {
-		addMigration(files, version, fmt.Sprintf("-- +goose Up\nCREATE TABLE public.step_%[1]d (id bigint);\n-- +goose Down\nDROP TABLE public.step_%[1]d;\n", version))
+CREATE TABLE public.application_crypto_format (singleton boolean PRIMARY KEY, format_id text NOT NULL);
+` + first)}}
+	for _, body := range later {
+		addMigration(files, len(files)+1, body)
 	}
 	return syntheticSource(t, files)
 }
@@ -99,20 +114,39 @@ func syntheticSource(t testing.TB, files fstest.MapFS) *database_migrations.Sour
 
 func applySource(t testing.TB, db *sql.DB, source *database_migrations.Source) {
 	t.Helper()
-	if err := database_migrations.Apply(t.Context(), db, source); err != nil {
+	if err := migrate(t, db, source); err != nil {
 		t.Fatalf("apply migration source: %v", err)
 	}
+}
+
+// migrate runs the migration of the product on a test database.
+func migrate(t testing.TB, db *sql.DB, source *database_migrations.Source) error {
+	t.Helper()
+	return database_migrations.Apply(t.Context(), db, admissionHandle(t, db), source, emptyCryptoDependencies)
+}
+
+// admissionHandle opens the second handle that a migration of db needs. It
+// stays open until the test ends, so a lock that was not released still shows.
+func admissionHandle(t testing.TB, db *sql.DB) *sql.DB {
+	t.Helper()
+	target, err := url.Parse(pgtest.Start(t).AdminDSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	target.Path = "/" + migrationScratchDatabaseName(t, db)
+	admission, err := pgtest.OpenPurposeDatabase(t.Context(), target.String(), postgres.PurposeMigration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = admission.Close() })
+	return admission
 }
 
 // moveTo runs a source up or down to one version. The product has no such
 // operation, and no other test helper moves a database to a chosen version.
 func moveTo(t testing.TB, db *sql.DB, source *database_migrations.Source, version int64) error {
 	t.Helper()
-	locker, err := sourcecatalog.NewSessionLocker()
-	if err != nil {
-		t.Fatal(err)
-	}
-	provider, err := sourcecatalog.NewProvider(db, source, locker)
+	provider, err := database_migrations.ProviderFor(db, source)
 	if err != nil {
 		t.Fatal(err)
 	}

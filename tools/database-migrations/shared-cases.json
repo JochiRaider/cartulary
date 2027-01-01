@@ -1,0 +1,45 @@
+{
+  "schema_digest": {
+    "library_version": "v1.2.3",
+    "filename": "00001_fixture.sql",
+    "source": "-- +goose Up\nSELECT 1;\n-- +goose Down\nSELECT 1;\n",
+    "sha256": "18acf21213864011aeaba9f302467db9d4caca333bd97cd70066de259496b7d0"
+  },
+  "accepted_filenames": [
+    "00001_initial.sql",
+    "00002_add_2fa_column.sql"
+  ],
+  "refused_filenames": [
+    "1_bad.sql",
+    "00001_a__b.sql",
+    "00001_.sql",
+    "00001_Upper.sql",
+    "00001-dash.sql",
+    "00001_bad.sql.bak",
+    "00001.sql"
+  ],
+  "accepted_sources": {
+    "plain": "-- +goose Up\nSELECT 1;\n-- +goose Down\nSELECT 1;\n",
+    "statement blocks": "-- +goose Up\n-- +goose StatementBegin\nSELECT 1;\n-- +goose StatementEnd\n-- +goose Down\n-- +goose StatementBegin\nSELECT 1;\n-- +goose StatementEnd\n"
+  },
+  "refused_sources": {
+    "empty": "",
+    "missing up": "-- +goose Down\nSELECT 1;\n",
+    "missing down": "-- +goose Up\nSELECT 1;\n",
+    "repeated up": "-- +goose Up\n-- +goose Up\n-- +goose Down\n",
+    "repeated down": "-- +goose Up\n-- +goose Down\n-- +goose Down\n",
+    "down first": "-- +goose Down\n-- +goose Up\n",
+    "unknown directive": "-- +goose Up\n-- +goose Future\n-- +goose Down\n",
+    "outside a transaction": "-- +goose NO TRANSACTION\n-- +goose Up\n-- +goose Down\n",
+    "outside a transaction, no space": "--+goose NO TRANSACTION\n-- +goose Up\n-- +goose Down\n",
+    "outside a transaction, lower case": "--  +goose no transaction\n-- +goose Up\n-- +goose Down\n",
+    "environment variables": "-- +goose Up\n--+goose ENVSUB ON\n-- +goose Down\n",
+    "another spelling of up": "-- +goose UP\n-- +goose Down\n",
+    "indented directive": " -- +goose Up\n-- +goose Down\n",
+    "block before up": "-- +goose StatementBegin\n-- +goose StatementEnd\n-- +goose Up\n-- +goose Down\n",
+    "open block at down": "-- +goose Up\n-- +goose StatementBegin\nSELECT 1;\n-- +goose Down\n",
+    "open block at the end": "-- +goose Up\n-- +goose Down\n-- +goose StatementBegin\nSELECT 1;\n",
+    "nested block": "-- +goose Up\n-- +goose StatementBegin\n-- +goose StatementBegin\n-- +goose StatementEnd\n-- +goose Down\n",
+    "block end alone": "-- +goose Up\n-- +goose StatementEnd\n-- +goose Down\n"
+  }
+}

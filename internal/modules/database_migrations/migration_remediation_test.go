@@ -30,7 +30,7 @@ func TestMigrationLineagePreflightRejectsUnmarkedNonzeroDatabase(t *testing.T) {
 	}
 
 	report := requireRefusedUnchanged(t, db, func() error {
-		return postgres.Apply(t.Context(), db, ledgerCatalog(t, 2))
+		return migrate(t, db, ledgerCatalog(t, 2))
 	})
 	if report.SchemaID != "cartulary.migration_remediation_report.v1" ||
 		report.Boundary != expectedCanonicalLineageBoundary ||
@@ -60,7 +60,7 @@ func TestMigrationLineagePreflightRejectsPreviousLineages(t *testing.T) {
 				t.Fatal(err)
 			}
 			finding := requireRefusedUnchanged(t, db, func() error {
-				return postgres.Apply(t.Context(), db, ledgerCatalog(t, 2))
+				return migrate(t, db, ledgerCatalog(t, 2))
 			}).Findings[0]
 			if finding.RawValue == nil || *finding.RawValue != lineage {
 				t.Fatalf("unexpected observed lineage: %#v", finding)
@@ -121,7 +121,7 @@ VALUES ('cartulary.legacy_line.v1', 'legacy test line');
 			if err := db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM goose_db_version`).Scan(&beforeCount); err != nil {
 				t.Fatalf("count preflight ledger before apply: %v", err)
 			}
-			err := postgres.Apply(context.Background(), db, source)
+			err := migrate(t, db, source)
 			requireExternalMigrationFailureReason(t, err, test.wantReason)
 			var afterCount int
 			if err := db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM goose_db_version`).Scan(&afterCount); err != nil {

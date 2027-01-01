@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -237,10 +238,9 @@ func (runner *RestoreRunner) runProjectionRebuilds(ctx context.Context, target R
 	if !equalStringSlices(graphTables, graphrestore.RestoreGraphTableIDs()) || verification.GraphRestoreArtifacts.AlgorithmID != graphrestore.RestoreAlgorithmID {
 		return restorecontract.ProjectionRebuildResult{}, fmt.Errorf("%w: Graph Projection frozen catalog mismatch", ErrInvalidBackupArtifact)
 	}
-	required := RequiredRestoreAlgorithmIDs(verification.stateCatalog)
-	for _, id := range []string{graphrestore.RestoreAlgorithmID, "workbook.restore_projections.v1"} {
-		index := sort.SearchStrings(required, id)
-		if index == len(required) || required[index] != id {
+	required := rebuildAlgorithmIDs(verification.stateCatalog)
+	for _, id := range laterRebuilds {
+		if !slices.Contains(required, id) {
 			return restorecontract.ProjectionRebuildResult{}, fmt.Errorf("%w: required projection identity is unavailable", ErrInvalidBackupArtifact)
 		}
 	}
@@ -493,13 +493,7 @@ func (mutation *restoreMutation) RestoreObject(
 }
 
 func (mutation *restoreMutation) RunCatalogAlgorithm(ctx context.Context, algorithmID string) error {
-	err := RebuildPostgresDerivedState(ctx, mutation.tx, algorithmID)
-	if errors.Is(err, ErrUnsupportedPostgresRebuild) {
-		// Other excluded projections were invalidated by PreparePostgresTables;
-		// their owner rebuilders execute after authoritative state commits.
-		return nil
-	}
-	return err
+	return RebuildPostgresDerivedState(ctx, mutation.tx, algorithmID)
 }
 
 func restoreProjectionRebuildRequest(target RestoreTarget, backupSet BackupSet) restorecontract.ProjectionRebuildRequest {

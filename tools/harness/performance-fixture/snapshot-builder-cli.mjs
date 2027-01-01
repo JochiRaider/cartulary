@@ -11,7 +11,6 @@ import { CommandFailure, reportCommandFailure } from "../runtime/command-failure
 import { runPrivateCapturedProcess } from "../runtime/private-child-process.mjs";
 import {
   loadPerformanceFixtureSnapshotRegistry,
-  postgresMigrationDigest,
   snapshotKey,
 } from "./index.mjs";
 import validatePerformanceFixtureBuildDiagnostics from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureBuildDiagnostics.cjs";
@@ -79,7 +78,8 @@ export async function runSnapshotBuilder(argv) {
   const registry = loadPerformanceFixtureSnapshotRegistry(repoRoot);
   const profile = registry.profiles.get(args.fixtureProfileID);
   if (profile?.status !== "active") throw new Error("fixture profile is not active");
-  const migrationDigest = postgresMigrationDigest(repoRoot);
+  // The builder embeds the migrations and refuses a digest that is not theirs.
+  const migrationDigest = requiredEnv("CARTULARY_FIXTURE_MIGRATION_DIGEST");
   const expectedKey = snapshotKey(profile, migrationDigest);
   if (args.snapshotKey !== expectedKey) throw new Error("snapshot key does not match canonical profile input");
   const builderUnitID = requiredEnv("CARTULARY_FIXTURE_SNAPSHOT_BUILDER_UNIT_ID");
@@ -106,7 +106,6 @@ export async function runSnapshotBuilder(argv) {
     "build-performance-fixture",
     "--fixture-profile", profile.fixture_profile_id,
     "--snapshot-key", expectedKey,
-    "--migration-digest", migrationDigest,
     "--source-contract-digest", profile.source_contract_digest,
     "--builder-unit-id", builderUnitID,
     "--artifact-file", artifact,

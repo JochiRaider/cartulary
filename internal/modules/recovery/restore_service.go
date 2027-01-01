@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"hash"
 	"io"
-	"sort"
 
 	recoverystate "github.com/JochiRaider/cartulary/internal/platform/recoverystate"
 )
@@ -26,32 +25,6 @@ type RestoreMutation interface {
 
 type AtomicRestoreTarget interface {
 	WithAtomicRestore(context.Context, *recoverystate.Catalog, func(RestoreMutation) error) error
-}
-
-func RequiredRestoreAlgorithmIDs(stateCatalog *recoverystate.Catalog) []string {
-	if stateCatalog == nil {
-		return nil
-	}
-	seen := make(map[string]struct{})
-	for _, table := range stateCatalog.Document().Tables {
-		if table.AlgorithmID != nil {
-			seen[*table.AlgorithmID] = struct{}{}
-		}
-	}
-	for _, family := range stateCatalog.Document().ObjectFamilies {
-		if family.ValidationAlgorithmID != nil {
-			seen[*family.ValidationAlgorithmID] = struct{}{}
-		}
-		if family.RestoreAlgorithmID != nil {
-			seen[*family.RestoreAlgorithmID] = struct{}{}
-		}
-	}
-	result := make([]string, 0, len(seen))
-	for algorithmID := range seen {
-		result = append(result, algorithmID)
-	}
-	sort.Strings(result)
-	return result
 }
 
 type restoreService struct {

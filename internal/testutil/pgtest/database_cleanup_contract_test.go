@@ -68,9 +68,9 @@ func TestDatabaseFixtureCleanup(t *testing.T) {
 					opened, err = sql.Open("pgx", "postgres://unused/never_connected")
 					return opened, err
 				}
-				ops.migrate = func(_ context.Context, db *sql.DB, source *database_migrations.Source) error {
+				ops.initialize = func(_ context.Context, db *sql.DB, dsn string, source *database_migrations.Source) error {
 					migrations++
-					if kind != "scratch_head" || db != opened || source == nil {
+					if kind != "scratch_head" || db != opened || dsn != h.dsnFor(created) || source == nil {
 						t.Fatal("wrong scratch head migration")
 					}
 					return nil

@@ -23,7 +23,6 @@ const securityDefinerRoutines = new Set([
 ]);
 
 const forbiddenText = [
-  ["no_transaction", /--\s*\+GOOSE\s+NO\s+TRANSACTION/u],
   ["permissive_create", /\b(?:CREATE|ADD)\s+(?:[A-Z_]+\s+){0,3}IF\s+NOT\s+EXISTS\b/u],
   ["extension_install", /\bCREATE\s+EXTENSION\b/u],
   ["replacement_ddl", /\bCREATE\s+OR\s+REPLACE\b/u],
@@ -49,11 +48,6 @@ export function requireCatalogPolicy(migrations) {
 
 export function catalogPolicyViolations(body) {
   const violations = [];
-  const upMarkers = body.match(/^-- \+goose Up\s*$/gmu) ?? [];
-  const downMarkers = body.match(/^-- \+goose Down\s*$/gmu) ?? [];
-  if (upMarkers.length !== 1 || downMarkers.length !== 1 || body.indexOf("-- +goose Up") > body.indexOf("-- +goose Down")) {
-    violations.push("marker_pair");
-  }
   const upper = body.toUpperCase();
   for (const [code, pattern] of forbiddenText) {
     if (pattern.test(upper)) violations.push(code);

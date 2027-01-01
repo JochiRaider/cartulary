@@ -8,6 +8,10 @@ import {
   materializePassiveSVG,
   releaseSVGList,
 } from "../../slide-kit/src/passive-svg.ts";
+import {
+  drawnFaults,
+  sixBoxes,
+} from "../../slide-kit/test-support/drawn-lines.ts";
 import { renderMermaidSVG, validateMermaidSource } from "./mermaid.ts";
 
 const flowchart =
@@ -87,6 +91,11 @@ const renderCases = [
     source: sequence,
     labels: ["First participant", "Second participant", "Message"],
     arrowheads: 1,
+  },
+  {
+    source: sixBoxes,
+    labels: ["Host 1", "Host 6"],
+    arrowheads: 7,
   },
   ...vectors.cases.map((vector) => ({
     source: vector.source_lines.join("\n"),
@@ -232,6 +241,17 @@ it(
             .join(" ")
             .replace(/\s+/g, " ");
           for (const label of expectedLabels) expect(labels).toContain(label);
+          // REQ-RPT-081: a generated flowchart has the slide kit's layout.
+          if (source.startsWith("flowchart "))
+            expect(
+              (
+                await page.locator("svg").evaluate(drawnFaults, {
+                  // An arrow's label has a background, which has no outline.
+                  boxes: 'rect:not([stroke="none"])',
+                  lines: 'path[fill="none"]',
+                })
+              ).wrong,
+            ).toEqual([]);
         } finally {
           await page.close();
         }

@@ -891,7 +891,6 @@ function serviceSharedLogArtifacts(runRunRoot) {
       const suiteRoot = path.join(serviceRoot, suiteID);
       return [
         ["service_child_process_log", "child-process.log"],
-        ["service_goose_log", "goose.log"],
       ]
         .map(([role, filename]) => {
           const file = path.join(suiteRoot, filename);

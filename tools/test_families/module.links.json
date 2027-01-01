@@ -154,6 +154,36 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.links.integration.tag_text_keys",
+      "owner_id": "module.links",
+      "family_id": "module.links.integration",
+      "collaborator_ids": [
+        "module.recovery"
+      ],
+      "verification_ids": [
+        "module.links.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/links",
+        "tests": [
+          "TestTagTextKeys_Integration",
+          "TestTimelineTagLabels_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
+    },
+    {
       "row_id": "module.links.integration.the_record_reference_read_stops_at_cancellation_7f018fe604",
       "owner_id": "module.links",
       "family_id": "module.links.integration",

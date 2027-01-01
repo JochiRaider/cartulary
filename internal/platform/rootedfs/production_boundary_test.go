@@ -145,13 +145,6 @@ func TestProductionFilesystemEffectBoundary_Unit(t *testing.T) {
 			"ReadFile":  true,
 			"WriteFile": true,
 		},
-		"internal/modules/database_migrations/migrationevidence/evidence.go": {
-			"ReadFile": true,
-		},
-		"internal/modules/database_migrations/migrations.go": {
-			"MkdirAll": true,
-			"OpenFile": true,
-		},
 	}
 	violations := make([]string, 0)
 	for _, relativeRoot := range scanRoots {

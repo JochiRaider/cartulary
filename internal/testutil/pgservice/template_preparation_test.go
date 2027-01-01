@@ -360,7 +360,7 @@ func TestSeededGenerationsAdoptTemplateWithDistinctIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chain, err := database_migrations.InspectSource(source)
+	chain, err := database_migrations.SourcePosition(source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -420,8 +420,8 @@ func TestSeededGenerationsAdoptTemplateWithDistinctIdentity(t *testing.T) {
 		if err := db.QueryRowContext(ctx, `SELECT count(DISTINCT version_id) FILTER (WHERE version_id > 0 AND is_applied), coalesce(max(version_id), 0) FROM goose_db_version`).Scan(&applied, &latest); err != nil {
 			t.Fatal(err)
 		}
-		if applied != len(chain.Entries) || latest != chain.MaxVersion {
-			t.Fatalf("seeded clone carries %d migrations through %d, want %d through %d", applied, latest, len(chain.Entries), chain.MaxVersion)
+		if int64(applied) != chain.Version || latest != chain.Version {
+			t.Fatalf("seeded clone carries %d migrations through %d, want %d through %d", applied, latest, chain.Version, chain.Version)
 		}
 		closeCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()

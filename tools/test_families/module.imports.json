@@ -1310,6 +1310,36 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.imports.integration.source_storage_schema",
+      "owner_id": "module.imports",
+      "family_id": "module.imports.integration",
+      "collaborator_ids": [
+        "platform.postgres"
+      ],
+      "verification_ids": [
+        "module.imports.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/imports",
+        "tests": [
+          "TestCommittedSourceAssociationPrivileges_Integration",
+          "TestImportSessionSourceStorage_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.imports.integration.target_neutral_public_source_admission",
       "owner_id": "module.imports",
       "family_id": "module.imports.integration",

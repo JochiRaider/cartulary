@@ -3,5 +3,9 @@ packages:
   - packages/*
 storeDir: .pnpm-store
 confirmModulesPurge: false
+overrides:
+  # elkjs is under EPL-2.0, which is not a permissive license. The patch below
+  # takes the layouts that use it out of Mermaid.
+  mermaid>elkjs: "-"
 patchedDependencies:
   mermaid@12.2.0: packages/report-renderer/patches/mermaid@12.2.0.patch

@@ -46,127 +46,96 @@ assert_contains() {
   fi
 }
 
-sha256_file() {
-  local path="$1"
+write_migration() {
+  local file="$1"
+  local statement="$2"
 
-  sha256sum "$path" | awk '{print $1}'
+  printf -- '-- +goose Up\n%s\n-- +goose Down\nSELECT 1;\n' "$statement" >"$file"
 }
 
-make_history_repo() {
-  local dir="$1"
-  local second_name="${2:-00002_owner_repair.sql}"
-  local first_hash
-  local second_hash
+history_entry() {
+  local file="$1"
+  local name
 
-  mkdir -p "${dir}/db/migrations" "${dir}/tools"
-  cat >"${dir}/db/migrations/00001_bootstrap.sql" <<'SQL'
--- +goose Up
-SELECT 1;
--- +goose Down
-SELECT 1;
-SQL
-  cat >"${dir}/db/migrations/${second_name}" <<'SQL'
--- +goose Up
-SELECT 2;
--- +goose Down
-SELECT 2;
-SQL
-  first_hash="$(sha256_file "${dir}/db/migrations/00001_bootstrap.sql")"
-  second_hash="$(sha256_file "${dir}/db/migrations/${second_name}")"
-  cat >"${dir}/tools/migration_history_manifest.json" <<JSON
-{
-  "schema_id": "$(cartulary_schema_id migration_history_manifest)",
-  "migration_root": "db/migrations",
-  "immutable_through_version": 1,
-  "entries": [
-    {
-      "version": 1,
-      "filename": "00001_bootstrap.sql",
-      "sha256": "${first_hash}",
-      "historical_phase_shaped": false
-    },
-    {
-      "version": 2,
-      "filename": "${second_name}",
-      "sha256": "${second_hash}",
-      "historical_phase_shaped": false
-    }
-  ]
-}
-JSON
+  name="$(basename "$file")"
+  printf '{"version":%d,"filename":"%s","sha256":"%s"}' "$((10#${name%%_*}))" "$name" "$(sha256sum "$file" | awk '{print $1}')"
 }
 
-run_history_check() {
+write_history() {
   local repo="$1"
+  shift
+  local file
+  local entries=()
+
+  for file in "$@"; do
+    entries+=("$(history_entry "$file")")
+  done
+  (
+    IFS=,
+    printf '{"schema_id":"%s","migration_root":"db/migrations","entries":[%s]}\n' \
+      "$(cartulary_schema_id migration_history_manifest)" "${entries[*]}"
+  ) >"${repo}/tools/migration_history_manifest.json"
+}
+
+# Set `repo` to a scratch repository whose two migrations match their record.
+new_history_repo() {
+  repo="$(cartulary_harness_mktemp_dir check-migration-history.XXXXXX)"
+  cleanup_paths+=("$repo")
+  mkdir -p "${repo}/db/migrations" "${repo}/tools"
+  write_migration "${repo}/db/migrations/00001_bootstrap.sql" "SELECT 1;"
+  write_migration "${repo}/db/migrations/00002_owner_repair.sql" "SELECT 2;"
+  write_history "$repo" "${repo}"/db/migrations/*.sql
+}
+
+expect_history() {
+  local want_status="$1"
+  local needle="$2"
+  local label="$3"
   local output
-  local status
+  local status=0
 
-  set +e
-  output="$(node "${ROOT_DIR}/tools/harness/generated-artifacts/database-contract-drift/migration-history-cli.mjs" --root "$repo" 2>&1)"
-  status=$?
-  set -e
-
-  printf '%s' "$output" >"${repo}/history-output.log"
-  printf '%s' "$status" >"${repo}/history-status"
+  output="$(node "${ROOT_DIR}/tools/harness/generated-artifacts/database-contract-drift/migration-history-cli.mjs" --root "$repo" 2>&1)" || status=$?
+  assert_equals "$status" "$want_status" "${label} status"
+  assert_contains "$output" "$needle" "${label} output"
 }
 
-set_history_entry() {
-  local repo="$1"
-  local version="$2"
-  local field="$3"
-  local value="$4"
+new_history_repo
+expect_history 0 "migration history check passed: 2 migrations match their record" "matching record"
 
-  node - "$repo/tools/migration_history_manifest.json" "$version" "$field" "$value" <<'NODE'
-const [file, versionRaw, field, valueRaw] = process.argv.slice(2);
-const fs = require("node:fs");
-const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
-const version = Number.parseInt(versionRaw, 10);
-const entry = manifest.entries.find((candidate) => candidate.version === version);
-if (!entry) {
-  throw new Error(`missing migration history entry ${version}`);
-}
-entry[field] = field === "historical_phase_shaped" ? valueRaw === "true" : valueRaw;
-fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
-NODE
-}
+# An author copies the entry of a new migration from the refusal.
+write_migration "${repo}/db/migrations/00003_added.sql" "SELECT 3;"
+expect_history 1 "$(history_entry "${repo}/db/migrations/00003_added.sql")" "migration without an entry"
+write_history "$repo" "${repo}"/db/migrations/*.sql
+expect_history 0 "3 migrations match" "recorded new migration"
+rm "${repo}/db/migrations/00003_added.sql"
+expect_history 1 "records 00003_added.sql, which db/migrations does not hold" "entry without a migration"
 
-history_valid_dir="$(cartulary_harness_mktemp_dir check-migration-history-valid.XXXXXX)"
-cleanup_paths+=("$history_valid_dir")
-make_history_repo "$history_valid_dir"
-run_history_check "$history_valid_dir"
-assert_equals "$(cat "${history_valid_dir}/history-status")" "0" "valid history status"
-assert_contains "$(cat "${history_valid_dir}/history-output.log")" "migration history check passed: 2 migrations" "valid history output"
+new_history_repo
+mv "${repo}/db/migrations/00002_owner_repair.sql" "${repo}/db/migrations/00002_renamed.sql"
+expect_history 1 "records version 2 as 00002_owner_repair.sql, but db/migrations holds 00002_renamed.sql" "renamed migration"
 
-history_gap_dir="$(cartulary_harness_mktemp_dir check-migration-history-gap.XXXXXX)"
-cleanup_paths+=("$history_gap_dir")
-make_history_repo "$history_gap_dir"
-mv "${history_gap_dir}/db/migrations/00002_owner_repair.sql" "${history_gap_dir}/db/migrations/00003_owner_repair.sql"
-run_history_check "$history_gap_dir"
-assert_equals "$(cat "${history_gap_dir}/history-status")" "1" "history gap status"
-assert_contains "$(cat "${history_gap_dir}/history-output.log")" "creates migration version gap" "history gap diagnostic"
+new_history_repo
+mv "${repo}/db/migrations/00002_owner_repair.sql" "${repo}/db/migrations/00003_owner_repair.sql"
+expect_history 1 "expected 00002, found 00003_owner_repair.sql" "version gap"
 
-history_marker_dir="$(cartulary_harness_mktemp_dir check-migration-history-marker.XXXXXX)"
-cleanup_paths+=("$history_marker_dir")
-make_history_repo "$history_marker_dir"
-sed -i '/-- +goose Down/d' "${history_marker_dir}/db/migrations/00002_owner_repair.sql"
-second_hash="$(sha256_file "${history_marker_dir}/db/migrations/00002_owner_repair.sql")"
-set_history_entry "$history_marker_dir" 2 "sha256" "$second_hash"
-run_history_check "$history_marker_dir"
-assert_equals "$(cat "${history_marker_dir}/history-status")" "1" "history marker status"
-assert_contains "$(cat "${history_marker_dir}/history-output.log")" "must contain a '-- +goose Down' marker" "history marker diagnostic"
+for misnamed in 0003_short.sql 00003_doubled__separator.sql 00003_Capital.sql; do
+  new_history_repo
+  write_migration "${repo}/db/migrations/${misnamed}" "SELECT 3;"
+  expect_history 1 "${misnamed} must be named with five digits" "misnamed migration ${misnamed}"
+done
 
-history_hash_dir="$(cartulary_harness_mktemp_dir check-migration-history-hash.XXXXXX)"
-cleanup_paths+=("$history_hash_dir")
-make_history_repo "$history_hash_dir"
-set_history_entry "$history_hash_dir" 2 "sha256" "0000000000000000000000000000000000000000000000000000000000000000"
-run_history_check "$history_hash_dir"
-assert_equals "$(cat "${history_hash_dir}/history-status")" "1" "history hash status"
-assert_contains "$(cat "${history_hash_dir}/history-output.log")" "hash drift" "history hash diagnostic"
-
-history_phase_dir="$(cartulary_harness_mktemp_dir check-migration-history-phase.XXXXXX)"
-cleanup_paths+=("$history_phase_dir")
-make_history_repo "$history_phase_dir" "00002_phase12_owner_repair.sql"
-set_history_entry "$history_phase_dir" 2 "historical_phase_shaped" "true"
-run_history_check "$history_phase_dir"
-assert_equals "$(cat "${history_phase_dir}/history-status")" "1" "history future phase status"
-assert_contains "$(cat "${history_phase_dir}/history-output.log")" "uses a phase-shaped name after immutable historical migrations" "history future phase diagnostic"
+# A regeneration must not make an edited migration pass, so the real catalog is
+# edited and regenerated in a scratch repository.
+new_history_repo
+rm "${repo}"/db/migrations/*.sql
+mkdir -p "${repo}/contracts/recovery/fixtures"
+cp "${ROOT_DIR}"/db/migrations/*.sql "${repo}/db/migrations/"
+cp -R "${ROOT_DIR}/db/queries" "${repo}/db/queries"
+cp "${ROOT_DIR}/contracts/recovery/fixtures/recovery-state-catalog.v3.json" "${repo}/contracts/recovery/fixtures/"
+cp "${ROOT_DIR}/tools/migration_history_manifest.json" "${repo}/tools/"
+expect_history 0 "match their record" "accepted catalog"
+first_migration="$(find "${repo}/db/migrations" -name '00001_*.sql')"
+sed -i '0,/^-- +goose Up$/s//&\n-- edited after acceptance/' "$first_migration"
+(cd "$repo" && node "${ROOT_DIR}/tools/database-migrations/generate-catalog-projections.mjs")
+[[ -s "${repo}/tools/schema_object_ownership_manifest.json" ]] || fail "the scratch regeneration wrote no ownership manifest"
+expect_history 1 "An accepted migration never changes" "edited and regenerated migration"

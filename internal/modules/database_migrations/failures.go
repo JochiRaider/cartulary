@@ -81,33 +81,25 @@ func (failure *migrationFailure) Unwrap() error {
 	return failure.safeCause
 }
 
-func normalizeMigrationFailure(err error, fallbackReason string) error {
-	if err == nil {
-		return nil
+// normalizeProviderFailure closes an error of the Goose provider. Goose joins
+// the failure of its cleanup to the error that caused it, and the cause decides.
+func normalizeProviderFailure(ctx context.Context, err error) error {
+	for candidate := err; candidate != nil; candidate = errors.Unwrap(candidate) {
+		if many, ok := candidate.(interface{ Unwrap() []error }); ok {
+			if parts := many.Unwrap(); len(parts) > 0 && parts[0] != nil {
+				err = parts[0]
+			}
+			break
+		}
 	}
 	var failure MigrationFailure
 	if errors.As(err, &failure) {
 		return failure
 	}
-	return newMigrationFailure(fallbackReason, err)
-}
-
-func normalizeProviderFailure(err error) error {
-	if err == nil {
-		return nil
+	if ctx.Err() != nil {
+		err = ctx.Err()
 	}
-	for candidate := err; candidate != nil; candidate = errors.Unwrap(candidate) {
-		many, ok := candidate.(interface{ Unwrap() []error })
-		if !ok {
-			continue
-		}
-		parts := many.Unwrap()
-		if len(parts) > 0 && parts[0] != nil {
-			return normalizeMigrationFailure(parts[0], reasonSchemaMigrationExecutionFailed)
-		}
-		break
-	}
-	return normalizeMigrationFailure(err, reasonSchemaMigrationExecutionFailed)
+	return newMigrationFailure(reasonSchemaMigrationExecutionFailed, err)
 }
 
 var _ MigrationFailure = (*migrationFailure)(nil)
