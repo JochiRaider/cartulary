@@ -2839,6 +2839,28 @@ gap.
     event map fits its slide at 0.48 of its size, where ELK reached 0.38.
     The other rankings, its other way to break circles, a fixed alignment
     and wider ranks gained nothing clear over the 172 diagrams.
+- **F-151. The PDF renderer never loads `lightningcss`.** Class: read and
+  run in scratch, 2026-12-31 at `8e0f7ffad`, on copies of the built
+  renderer.
+  - Vite 8.3.4 loads it on demand in two cases: to minify the styles of a
+    production build, and when its configuration names it as the style
+    transformer. The renderer serves its pages from Vite's development
+    server and names no transformer. `@unhead/bundler` takes it too, as
+    an optional peer, for a minifier the renderer does not use.
+  - Without the package, the renderer's deck and report tests passed, and
+    a deck of six slides and a report exported to the same bytes as with
+    it. With a package in its place that records being loaded, nothing in
+    those tests loaded it; a production build of Vite did at once.
+  - Of the npm packages in the built renderer, `lightningcss` and its
+    binary were the only ones not under a permissive license. Two declare
+    none, `khroma` and `zigpty`; their texts are MIT. `caniuse-lite` is
+    CC-BY-4.0 and `argparse` Python's own license, which ask for notice
+    only.
+  - The web client is built by its own Vite, 8.0.8, whose `lightningcss`
+    1.32.0 minifies the styles. That one is a build tool and does not
+    ship.
+  - Chromium's own license file holds LGPL and MPL texts, so a rule that
+    reached what Chromium needs would rule out Chromium.
 
 ## 5. Gap register
 
@@ -4640,8 +4662,12 @@ D-13 settle the version and the marks.**
   on 2026-12-31 (F-142). `lightningcss` (MPL-2.0) comes with Slidev's
   Vite, and about a dozen system libraries under Chromium are LGPL or
   MPL. Recommended: leave the unchanged system libraries outside the
-  rule, and examine whether `lightningcss` can be left out. Neither has
-  been examined, and neither holds AL-17.
+  rule, and examine whether `lightningcss` can be left out. Neither holds
+  AL-17.
+  **Answered 2026-12-31 for `lightningcss`: it goes.** "Look into it", and
+  then "Yes" to "Take lightningcss out of the PDF renderer, in the
+  worktree?". What follows is D-116 and WS-23. For the system libraries
+  the recommendation stands and has no answer yet.
 
 ### 6.1 Settled by recommendation
 
@@ -5512,8 +5538,8 @@ changes it.
     reading of Q-5 is no longer owed. AL-17 is the specification change
     and WS-22 the build.
   - A package with a choice of licenses counts by its permissive one.
-  - Whether the rule reaches `lightningcss` and the renderer's system
-    libraries is Q-20.
+  - It reaches `lightningcss` (D-116). Whether it reaches the renderer's
+    system libraries is what is left of Q-20.
   - The maintainer added that the change also improves how diagrams are
     drawn. That is AL-17b.
 - **D-113.** One layout for every host, built on dagre's own ranks,
@@ -5549,6 +5575,17 @@ changes it.
   measures what is drawn, so it takes this in. No unit is needed. Blocks
   that share a column can still pass the foot together, as before, and no
   notice says so (REQ-RC-142 names the only ones).
+- **D-116.** `lightningcss` is left out of the renderer and nothing takes
+  its place, 2026-12-31 (Q-20, F-151). Two overrides in
+  `pnpm-workspace.yaml` keep it out of the lockfile.
+  - The override on Vite names the version, 8.3.4, so it does not reach
+    the web client's Vite, which needs the package to build.
+  - A later Vite would bring the package back. The installed license test
+    now reads the license of every npm package in the renderer and allows
+    permissive ones only, which covers this, `elkjs` and whatever comes
+    next. It replaces the test for `elkjs` by name.
+  - The renderer's producer takes the overrides from the lockfile. It held
+    a copy of them.
 
 ## 7. Specification units
 
@@ -9356,6 +9393,7 @@ Proposed:
 | WS-20 WebSocket wrapper row in `make check` | K-65 | WS-19 committed, met 2026-12-28; no unit by the plan's reading of TH-HARNESS-REQ-066 (F-103) | DONE: built 2026-12-28 in the worktree, committed on 2026-12-29 as `a09138b64` and on `main` since that day: one word in the row's family file and the regenerated render index (D-78, F-105). Owner `platform.ws`, outside the builder |
 | WS-21 A deck's digest held by the database | F-133 | Q-18, answered 2026-12-31; no unit | DONE 2026-12-31: `830799245`, merged into `main` the same day (section 12) |
 | WS-22 One permissive layout | D-112, F-142 to F-144 | AL-17 adopted (Q-19), met 2026-12-31 | DONE 2026-12-31: `9e45b686f`, merged into `main` the same day. `elkjs` is in nothing that ships, the slide kit's layout draws every flowchart and state diagram in decks and generated reports, and its lines meet REQ-RC-115a (F-145 to F-150, D-113 to D-115, section 12) |
+| WS-23 No `lightningcss` in the renderer | D-116, F-151 | Q-20 answered for it, met 2026-12-31 | DONE 2026-12-31: `4b96324cc`, merged into `main` the same day. Every npm package in the built renderer is under a permissive license, and the installed license test fails when one is not (section 12) |
 | WS-V Closing validation | All | Every workstream above | DONE 2026-12-30 on `ebf8431dc` (section 12); `make release-check` passed later that day on `8bfda7936` |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -9676,9 +9714,10 @@ the maintainer's word:
 - K-72 went with WS-10. K-57 stays open after the release check, which
   asks for two static files without a browser.
 
-WS-22, which builds AL-17, is on `main` since 2026-12-31, and no
-workstream is open. Waiting on an answer: how far the rule on licenses
-reaches (Q-20).
+WS-22, which builds AL-17, is on `main` since 2026-12-31. WS-23, which
+leaves `lightningcss` out of the PDF renderer, is there since the same
+day, and no workstream is open. Waiting on an answer: whether the rule on
+licenses reaches the renderer's system libraries (Q-20).
 
 Waiting on the maintainer, outside the steps: the review of the threat
 model for HTTP/2 (K-64);
@@ -13184,3 +13223,41 @@ lockfile holds 1.18.0.
   - Not run on the merged tree: the visual suite, whose inputs in the web
     client and the slide kit are those of the two clean passes above, and
     `make check`, `make ci` and `make release-check` as a whole.
+- **2026-12-31, WS-23 built: no `lightningcss` in the renderer.** At the
+  maintainer's word ("Yes", to "Take lightningcss out of the PDF renderer,
+  in the worktree?"). Built in the worktree on
+  `rb-authoring-ws23-renderer-licenses`, cut at `341a252b0`, and committed
+  there at the maintainer's word, in one commit with this entry
+  (`4b96324cc`). New here: F-151, D-116 and WS-23; Q-20 is answered in part.
+  - Changed: `pnpm-workspace.yaml` (two overrides), `pnpm-lock.yaml`
+    through `make frontend-lockfile-update` (the 12 packages of
+    `lightningcss` 1.33.0 leave, none comes), the renderer's producer,
+    which takes the overrides from the lockfile, and the installed license
+    test in `slidev.test.ts`.
+  - The license test was written first. On the renderer as it was it named
+    `lightningcss` and its binary and nothing else; on the rebuilt one it
+    passes.
+  - Passed: the six renderer rows of `module.reporting`, with the export
+    in the installed sandbox (run `20270101T040628Z-p2511573`); the five
+    of `module.reportcomposition` (run `20270101T040826Z-p2532086`); the
+    82 affected units of `make check` (run `20270101T040826Z-p2532085`);
+    nine browser rows that export PDFs from the builder (run
+    `20270101T041311Z-p2607302`); lint of types, frontend and scripts, and
+    the generated-file check.
+  - Not run: the release image and its smokes, the other browser rows the
+    lockfile reaches, and `make check`, `make ci` and `make release-check`
+    as a whole.
+- **2026-12-31, WS-23 merged into `main`.** At the maintainer's word
+  ("Merge the lightningcss removal into main"). `main` had gained four
+  commits of another session since WS-23 was cut (`cba88008b`, the split
+  of an accessibility test), so the merge was made in the worktree at
+  `main`'s tip, and `main` fast-forwards to it. Nothing conflicted and no
+  file was changed on both sides.
+  - On the merged tree these passed: the 82 affected units of `make
+    check` (run `20270101T042127Z-p2731526`), the generated-file check,
+    and the renderer rows of `module.reporting` and
+    `module.reportcomposition` (runs `20270101T042127Z-p2731525` and
+    `20270101T042132Z-p2732820`). The merge changed no input of the
+    renderer rows, so they were answered from the cache.
+  - Not run: the release image and its smokes, and `make check`, `make
+    ci` and `make release-check` as a whole.
