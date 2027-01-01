@@ -15,6 +15,7 @@ const expectedFamilies = Object.freeze([
   "queue_overflow",
   "stale_refresh",
   "initial_load_failure",
+  "scope_limit_refusal",
   "authentication_required",
   "permission_or_incident_access_loss",
   "incident_authorization_uncertain",

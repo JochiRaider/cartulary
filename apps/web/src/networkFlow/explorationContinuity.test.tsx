@@ -122,7 +122,6 @@ describe("Exploration continuity", () => {
             new NetworkFlowRequestError({
               code: "authorization_denied",
               status: 403,
-              safeMessage: "Denied",
               retryAction: "do_not_retry",
               retryable: false,
             }),

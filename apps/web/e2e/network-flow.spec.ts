@@ -1214,9 +1214,11 @@ test("Network Analysis saved graphs recover denied replay and withdrawn read aut
     .fill("Recovered evidence");
   await dialog.getByRole("button", { name: "Save graph", exact: true }).click();
   await dialog.getByRole("button", { name: "Send again" }).click();
+  // The page words the failure itself, and never with the server's text.
   await expect(dialog.getByRole("alert")).toContainText(
-    "Replay recovery request denied",
+    "You do not have permission for this in this incident.",
   );
+  await expect(dialog).not.toContainText("Replay recovery request denied");
   await expect(
     dialog.getByRole("textbox", { name: "Display name" }),
   ).toBeDisabled();
@@ -1299,7 +1301,7 @@ test("Network Analysis saved graphs recover denied replay and withdrawn read aut
   denyList = true;
   await panel.getByRole("button", { name: "Reload", exact: true }).click();
   await expect(panel.getByRole("alert")).toContainText(
-    "Current read access was withdrawn",
+    "You do not have permission for this in this incident.",
   );
   await expect(result).toHaveCount(0);
   await expect(contributors).toHaveCount(0);

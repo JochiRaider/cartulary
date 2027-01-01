@@ -1609,6 +1609,44 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.networkflow.browser_stateful.graph_refusal",
+      "owner_id": "module.networkflow",
+      "family_id": "module.networkflow.browser_stateful",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.graphprojection",
+        "web.networkflow"
+      ],
+      "verification_ids": [
+        "module.networkflow.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/network-flow-drawing.spec.ts",
+        "project_id": "chromium",
+        "stage": "stateful",
+        "scenario_ids": [
+          "network_flow_browser_stateful_graph_refusal"
+        ],
+        "titles": [
+          "Network Analysis names the limit of a refused graph and a way under it, offers the query controls and no retry, and keeps an earlier graph shown"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.networkflow.browser_stateful.graph_view_room",
       "owner_id": "module.networkflow",
       "family_id": "module.networkflow.browser_stateful",

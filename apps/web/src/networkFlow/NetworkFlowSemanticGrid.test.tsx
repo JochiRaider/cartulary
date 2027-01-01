@@ -167,7 +167,6 @@ describe("NetworkFlowSemanticGrid accessibility", () => {
       code: "authorization_denied",
       retryAction: "do_not_retry",
       retryable: false,
-      safeMessage: "You no longer have access to this incident.",
       status: 403,
     });
     render(
@@ -188,7 +187,7 @@ describe("NetworkFlowSemanticGrid accessibility", () => {
     );
 
     expect(screen.getByRole("alert").textContent).toContain(
-      "You no longer have access to this incident.",
+      "You do not have permission for this in this incident.",
     );
     expect(
       screen.queryByTestId(
@@ -207,7 +206,7 @@ describe("NetworkFlowSemanticGrid accessibility", () => {
       code: "network_flow_query_failed",
       retryAction: "retry_with_backoff",
       retryable: true,
-      safeMessage: "Network Flow refresh failed.",
+      statement: "Network Flow refresh failed.",
       status: 503,
     });
     render(

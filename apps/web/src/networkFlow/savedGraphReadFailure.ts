@@ -48,7 +48,7 @@ export function savedGraphReadFailure(
     code: unavailable
       ? "extension_workspace_unavailable"
       : invalid
-        ? "network_flow_invalid_response"
+        ? "network_flow_response_invalid"
         : stopped
           ? "network_flow_observation_stopped"
           : "network_flow_transport_failed",
@@ -56,7 +56,7 @@ export function savedGraphReadFailure(
     reasonCode: stopped ? caught.reason : null,
     retryAction: unavailable ? "refresh_resource" : "retry_with_backoff",
     retryable: !unavailable,
-    safeMessage: message,
+    statement: message,
   });
 }
 export function savedGraphReadDisposition(

@@ -40,6 +40,9 @@ type State = {
   rejectedRevision: number;
   acceptedStatus: QueryStatus;
   rejectedStatus: QueryStatus;
+  /** Whether the applied query has been answered, and was not only set. */
+  acceptedAnswered: boolean;
+  rejectedAnswered: boolean;
   acceptedIssues: readonly QueryIssue[];
   rejectedIssues: readonly QueryIssue[];
 };
@@ -62,6 +65,8 @@ const initial = (contextKey: string | null, navigation: string): State => ({
   rejectedRevision: 0,
   acceptedStatus: "applied",
   rejectedStatus: "applied",
+  acceptedAnswered: false,
+  rejectedAnswered: false,
   acceptedIssues: [],
   rejectedIssues: [],
 });
@@ -95,6 +100,8 @@ export function useNetworkFlowQueryAuthoring(options: {
       rejectedRevision: stored.rejectedRevision + 1,
       acceptedStatus: "applied",
       rejectedStatus: "applied",
+      acceptedAnswered: false,
+      rejectedAnswered: false,
       submittedAccepted: null,
       submittedRejected: null,
     };
@@ -213,6 +220,7 @@ export function useNetworkFlowQueryAuthoring(options: {
           appliedGraph:
             context.current.mode === "graph" ? v.graphSettings : v.appliedGraph,
           acceptedStatus: "applied",
+          acceptedAnswered: true,
           acceptedIssues:
             v.acceptedDraft === v.submittedAccepted ? [] : v.acceptedIssues,
         }));
@@ -236,6 +244,7 @@ export function useNetworkFlowQueryAuthoring(options: {
               ...v,
               appliedRejected: v.rejectedQuery,
               rejectedStatus: "applied",
+              rejectedAnswered: true,
               rejectedIssues:
                 v.rejectedDraft === v.submittedRejected ? [] : v.rejectedIssues,
             },
@@ -243,16 +252,21 @@ export function useNetworkFlowQueryAuthoring(options: {
     },
     [update],
   );
+  // A cleared query is applied once it is answered, as any other: refused, it
+  // leaves the one before it applied. The rows view asks no graph query, so
+  // nothing answers for the graph's settings there.
   const clearAccepted = useCallback(
     () =>
       update((s) => ({
         ...s,
         acceptedDraft: reconstructAcceptedQuery(emptyNetworkFlowAcceptedQuery),
         acceptedQuery: emptyNetworkFlowAcceptedQuery,
-        appliedAccepted: emptyNetworkFlowAcceptedQuery,
         graphDraft: defaultGraphQuerySettings,
         graphSettings: defaultGraphQuerySettings,
-        appliedGraph: defaultGraphQuerySettings,
+        appliedGraph:
+          context.current.mode === "graph"
+            ? s.appliedGraph
+            : defaultGraphQuerySettings,
         acceptedStatus: "pending",
         submittedAccepted: null,
         acceptedIssues: [],
@@ -267,7 +281,6 @@ export function useNetworkFlowQueryAuthoring(options: {
         ...s,
         rejectedDraft: reconstructRejectedQuery(emptyNetworkFlowRejectedQuery),
         rejectedQuery: emptyNetworkFlowRejectedQuery,
-        appliedRejected: emptyNetworkFlowRejectedQuery,
         rejectedStatus: "pending",
         submittedRejected: null,
         rejectedIssues: [],
@@ -323,6 +336,15 @@ export function useNetworkFlowQueryAuthoring(options: {
   );
   return {
     ...state,
+    /** Whether another query, answered before this one, is the applied one. */
+    acceptedEarlier:
+      state.acceptedAnswered &&
+      acceptedQueryIdentity(state.acceptedQuery) !==
+        acceptedQueryIdentity(state.appliedAccepted),
+    rejectedEarlier:
+      state.rejectedAnswered &&
+      JSON.stringify(state.rejectedQuery) !==
+        JSON.stringify(state.appliedRejected),
     graphDirty:
       graphQueryIdentity(state.graphDraft) !==
       graphQueryIdentity(state.appliedGraph),
@@ -373,12 +395,5 @@ function queryErrorIssue(
     submitted?.[candidatePath] !== draft[candidatePath]
       ? "query"
       : candidatePath;
-  return {
-    path,
-    message:
-      error.message +
-      (error.reasonCode
-        ? " (" + error.reasonCode.replaceAll("_", " ") + ")."
-        : ""),
-  };
+  return { path, message: error.message };
 }

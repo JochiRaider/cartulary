@@ -20,6 +20,7 @@ import {
 } from "./networkFlowClient";
 import {
   isNetworkFlowAuthorizationLoss,
+  isNetworkFlowProtectedStateLoss,
   type NetworkFlowRequestError,
   networkFlowErrorFromUnknown,
 } from "./networkFlowErrors";
@@ -142,6 +143,20 @@ export function useNetworkFlowGraphController({
   const [graphLoadState, setGraphLoadState] =
     useState<NetworkFlowQueryLoadState>("idle");
   const [graphGeneration, setGraphGeneration] = useState(0);
+  const [graphFailure, setGraphFailure] =
+    useState<NetworkFlowRequestError | null>(null);
+  // The last accepted graph. A changed query withdraws it from view while it
+  // runs; a query that then fails gives it back (Design §10.8). It ends with
+  // the authority it was read under and with the sources it was read from.
+  const graphOwner = JSON.stringify([apiBase, incidentId, readIdentity]);
+  const accepted = useRef<{
+    readonly identity: string | null;
+    readonly owner: string;
+    readonly result: NetworkFlowGraphResult;
+    readonly scopeMode: GraphQuerySettings["scopeMode"];
+  } | null>(null);
+  if (accepted.current !== null && accepted.current.owner !== graphOwner)
+    accepted.current = null;
   const graphControllerRef = useRef<AbortController | null>(null);
 
   const clearGraph = useCallback(() => {
@@ -149,7 +164,9 @@ export function useNetworkFlowGraphController({
     setGraphStale(false);
     graphControllerRef.current?.abort();
     clearContributors.current();
+    accepted.current = null;
     setGraph(null);
+    setGraphFailure(null);
     setGraphLoadState("idle");
   }, [setGraph]);
   const markGraphStale = useCallback(() => {
@@ -157,7 +174,9 @@ export function useNetworkFlowGraphController({
     clearContributors.current();
     staleRef.current = true;
     setGraphStale(true);
+    accepted.current = null;
     setGraph(null);
+    setGraphFailure(null);
     setGraphLoadState("error");
   }, [setGraph]);
   const derivedTableScope = useMemo<NetworkFlowTableScope | null>(() => {
@@ -222,8 +241,17 @@ export function useNetworkFlowGraphController({
     () =>
       tableLifecycle.subscribeChanges((change) => {
         if (
-          change.changeKind === "remove" &&
-          change.resourceKind === "network_flow_table" &&
+          change.changeKind !== "remove" ||
+          change.resourceKind !== "network_flow_table"
+        )
+          return;
+        if (
+          accepted.current?.result.semantic_query.selected_table_ids.includes(
+            change.resourceId,
+          )
+        )
+          accepted.current = null;
+        if (
           sourceState.current.displayed &&
           sourceState.current.ids.includes(change.resourceId)
         )
@@ -233,12 +261,19 @@ export function useNetworkFlowGraphController({
   );
   const previousMembership = useRef(tableIdsKey);
   useLayoutEffect(() => {
-    if (
-      previousMembership.current !== tableIdsKey &&
-      scopeMode === "all_active_tables" &&
-      sourceState.current.displayed
-    )
-      markGraphStale();
+    if (previousMembership.current !== tableIdsKey) {
+      const held = accepted.current;
+      const displayedScope =
+        navigationRef.current.result === null
+          ? scopeMode
+          : (held?.scopeMode ?? scopeMode);
+      if (held?.scopeMode === "all_active_tables") accepted.current = null;
+      if (
+        displayedScope === "all_active_tables" &&
+        sourceState.current.displayed
+      )
+        markGraphStale();
+    }
     previousMembership.current = tableIdsKey;
   }, [tableIdsKey, scopeMode, markGraphStale]);
 
@@ -297,7 +332,9 @@ export function useNetworkFlowGraphController({
       tableScope === null ||
       validationMessage !== null
     ) {
+      accepted.current = null;
       setGraph(null);
+      setGraphFailure(null);
       setGraphLoadState(graphStale && enabled ? "error" : "idle");
       return;
     }
@@ -319,6 +356,7 @@ export function useNetworkFlowGraphController({
       }
     };
     setGraph(null);
+    setGraphFailure(null);
     setGraphLoadState("loading");
     onError(null);
     void boundedRead(
@@ -352,6 +390,12 @@ export function useNetworkFlowGraphController({
           return;
         }
         setGraph(nextGraph);
+        accepted.current = {
+          identity: navigationRef.current.identity,
+          owner: graphOwner,
+          result: nextGraph,
+          scopeMode,
+        };
         setGraphLoadState("ready");
         onQueryResult(revision, null);
         if (accepts()) onError(null);
@@ -380,8 +424,12 @@ export function useNetworkFlowGraphController({
           if (accepts()) reportDenied?.();
         }
         if (!accepts()) return;
-        setGraph(null);
-        setGraphLoadState("error");
+        if (isNetworkFlowProtectedStateLoss(requestError))
+          accepted.current = null;
+        const earlier = accepted.current?.result ?? null;
+        setGraph(earlier);
+        setGraphFailure(requestError);
+        setGraphLoadState(earlier === null ? "error" : "ready");
         onQueryResult(revision, requestError);
         if (accepts()) onError(requestError);
       });
@@ -391,6 +439,7 @@ export function useNetworkFlowGraphController({
     setGraph,
     availability,
     graphContextKey,
+    graphOwner,
     isCurrentRead,
     onProtectedStateLoss,
     markGraphStale,
@@ -405,6 +454,7 @@ export function useNetworkFlowGraphController({
     onError,
     query,
     bucketWidthSeconds,
+    scopeMode,
     tableScope,
     validationMessage,
   ]);
@@ -548,10 +598,14 @@ export function useNetworkFlowGraphController({
     contributors: contributorPage.items,
     firstContributor: contributorPage.items[0] ?? null,
     graph,
+    /** Why the last query gave no graph; `graph` is then the earlier one. */
+    graphFailure,
     graphLoadState,
     markGraphStale,
     nextContributorPage: contributorPage.nextPage,
     previousContributorPage: contributorPage.previousPage,
+    /** The accepted graph's identity, also while a later query runs. */
+    retainedIdentity: accepted.current?.identity ?? navigation.identity,
     refreshGraph: () => {
       setGraph(null);
       staleRef.current = false;

@@ -25,7 +25,6 @@ function failure(code: string, status: number) {
   return new NetworkFlowRequestError({
     code,
     status,
-    safeMessage: code,
     retryAction: "refresh_resource",
     retryable: false,
   });
@@ -608,7 +607,7 @@ describe("Saved graph recovery boundaries", () => {
     await owner.navigation.loadResult();
     expect(owner.getSnapshot().navigation.identity).toBeNull();
     expect(owner.getSnapshot().navigation.resultError?.code).toBe(
-      "network_flow_invalid_response",
+      "network_flow_response_invalid",
     );
     transport.get.mockResolvedValue(changed);
     transport.navigation.result.mockResolvedValue(

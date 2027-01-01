@@ -189,7 +189,6 @@ describe("Table lifecycle operations", () => {
       reasonCode: "stale_version",
       retryAction: "refresh_resource",
       retryable: false,
-      safeMessage: "The table changed.",
     });
     const s = await setup(async (_attempt, _signal, dispatch) => {
       dispatch();
@@ -378,7 +377,6 @@ describe("Table lifecycle operations", () => {
         status: 409,
         retryable: false,
         retryAction: "do_not_retry",
-        safeMessage: "Closed",
       }),
     );
     expect(s.controller.getSnapshot().draft?.name).toBe("Renamed");
@@ -401,7 +399,6 @@ describe("Table lifecycle operations", () => {
       status: 403,
       retryable: false,
       retryAction: "do_not_retry",
-      safeMessage: "The current role does not permit rename.",
     });
     const s = await setup(async (_attempt, _signal, dispatch) => {
       dispatch();
@@ -487,7 +484,6 @@ describe("Table catalog continuity", () => {
       status: 404,
       retryable: false,
       retryAction: "do_not_retry",
-      safeMessage: "The table is gone.",
     });
     const refused = await setup(async (_attempt, _signal, dispatch) => {
       dispatch();

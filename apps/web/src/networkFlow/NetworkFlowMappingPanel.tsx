@@ -132,15 +132,7 @@ export function NetworkFlowMappingPanel({
               ? ` · Mapping: ${humanize(networkFlowImportMappingState(state) ?? "")}`
               : ""}
           </p>
-          {failure ? (
-            <p role="alert">
-              {importFailureMessage(failure)}{" "}
-              <span className="network-flow-mono">
-                ({failure.code}
-                {failure.reason ? `: ${failure.reason}` : ""})
-              </span>
-            </p>
-          ) : null}
+          {failure ? <p role="alert">{importFailureMessage(failure)}</p> : null}
           {write?.disposition === "uncertain" ? (
             <p>
               The {write.request.kind} request may have reached the server. It

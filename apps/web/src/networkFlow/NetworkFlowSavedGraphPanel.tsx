@@ -48,6 +48,7 @@ import {
   explorationPresentation,
   explorationVertexLimit as vertexPageSize,
 } from "./networkFlowExplorationNavigation";
+import { networkFlowBuildFailureText } from "./networkFlowFailureWords";
 import {
   graphSelectedEdge,
   graphSelectedVertex,
@@ -471,7 +472,9 @@ export function NetworkFlowSavedGraphPanel({
                   {bindingWithdrawn || controller.resultError
                     ? "Use the recovery action above to read the authorized result."
                     : controller.selectedGraph.last_failure_code !== null
-                      ? `The last attempt failed${controller.selectedGraph.last_failure_code ? ` (${controller.selectedGraph.last_failure_code})` : ""}. Refresh to retry.`
+                      ? networkFlowBuildFailureText(
+                          controller.selectedGraph.last_failure_code,
+                        )
                       : "The result appears when the graph has been built."}
                 </span>
               </div>
@@ -949,6 +952,9 @@ function SavedGraphDialog({
     operation.failure?.detail?.code === "network_flow_invalid_display_name";
   // The name is judged once the analyst has typed in it or submitted it.
   const nameFault = operation.nameEntered && !name.ok;
+  // A request refused at a limit is refused again as it is (Design §10.8).
+  const refusedAtLimit =
+    operation.failure?.detail?.retryAction === "reduce_scope_or_limits";
   const locked =
     operation.phase === "submitting" ||
     operation.phase === "uncertain" ||
@@ -1063,12 +1069,6 @@ function SavedGraphDialog({
               className="network-flow-status"
             >
               <p>{operation.failure.message}</p>
-              <p>
-                {operation.failure.category.replaceAll("_", " ")}
-                {operation.failure.detail?.reasonCode
-                  ? ` · ${operation.failure.detail.reasonCode}`
-                  : ""}
-              </p>
             </div>
           ) : null}
           {operation.phase === "submitting" ? (
@@ -1100,7 +1100,7 @@ function SavedGraphDialog({
               <Button
                 tone={kind === "retire" ? "danger" : "primary"}
                 type="submit"
-                disabled={locked}
+                disabled={locked || refusedAtLimit}
                 pending={operation.phase === "submitting"}
               >
                 {action}

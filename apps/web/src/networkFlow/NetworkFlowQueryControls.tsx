@@ -50,6 +50,8 @@ import {
 type Feedback = {
   readonly issues: readonly QueryIssue[];
   readonly status: "applied" | "pending" | "failed";
+  /** What still applies after a failure, where something does. */
+  readonly earlier: string | null;
 };
 function fieldLabel(field: string): string {
   return networkFlowColumnLabel(
@@ -99,6 +101,7 @@ export function NetworkFlowAcceptedQueryControls({
   graphDirty = false,
   temporal = false,
   tableLabel,
+  earlier,
 }: {
   readonly draft: NetworkFlowAcceptedDraft;
   readonly onDraftChange: (draft: NetworkFlowAcceptedDraft) => void;
@@ -198,6 +201,7 @@ export function NetworkFlowAcceptedQueryControls({
       leadOnly={leadOnly}
       rootRef={root}
       testId={networkAnalysisTestId("filters")}
+      notice={<DraftIssues earlier={earlier} issues={issues} status={status} />}
       summary={
         <>
           {!graphMode ? (
@@ -206,7 +210,6 @@ export function NetworkFlowAcceptedQueryControls({
             </span>
           ) : null}
           <DraftFeedback
-            issues={issues}
             status={status}
             dirty={dirty || (graphMode && graphDirty)}
           />
@@ -466,7 +469,8 @@ function useQueryControlsDisclosure(view = "") {
  * `closed` band has the closed form at every size. A `lead` shares the first
  * row while the row keeps a stated inline size beside it, and stands over it
  * otherwise. A band that is its lead alone renders no controls; the lead
- * keeps its place, and focus, when the controls come or go.
+ * keeps its place, and focus, when the controls come or go. A `notice` stands
+ * below the row, over the band's whole inline size, so the row stays one line.
  */
 function NetworkFlowQueryBand({
   children,
@@ -475,6 +479,7 @@ function NetworkFlowQueryBand({
   label,
   lead,
   leadOnly = false,
+  notice,
   rootRef,
   summary,
   testId,
@@ -485,6 +490,7 @@ function NetworkFlowQueryBand({
   readonly label: string;
   readonly lead?: ReactNode;
   readonly leadOnly?: boolean;
+  readonly notice: ReactNode;
   readonly rootRef: RefObject<HTMLElement | null>;
   readonly summary: ReactNode;
   readonly testId?: string | undefined;
@@ -524,6 +530,7 @@ function NetworkFlowQueryBand({
             </Button>
           </div>
         )}
+        {leadOnly ? null : notice}
       </div>
       {leadOnly ? null : (
         <div
@@ -807,29 +814,35 @@ function QueryList({
     </FieldGroup>
   );
 }
+/** The applied query's state, short enough for the band's one-line row. */
 function DraftFeedback({
-  issues,
   status,
   dirty,
-}: { readonly dirty: boolean } & Feedback) {
+}: { readonly dirty: boolean } & Pick<Feedback, "status">) {
   return (
-    <div className="network-flow-query-feedback">
-      <output>
-        {status === "pending"
-          ? "Applying query…"
-          : status === "failed"
-            ? "Query failed. The last successful query remains applied."
-            : dirty
-              ? "Unapplied draft changes."
-              : "Query applied."}
-      </output>
-      {issues.length ? (
-        <div role="alert">
-          {issues.map((issue) => (
-            <p key={issue.path + issue.message}>{issue.message}</p>
-          ))}
-        </div>
-      ) : null}
+    <output className="network-flow-query-feedback">
+      {status === "pending"
+        ? "Applying query…"
+        : status === "failed"
+          ? "Query failed."
+          : dirty
+            ? "Unapplied draft changes."
+            : "Query applied."}
+    </output>
+  );
+}
+/**
+ * What is wrong with the draft or the last query, and what still applies
+ * after a query that failed, below the row.
+ */
+function DraftIssues({ earlier, issues, status }: Feedback) {
+  const applies = status === "failed" ? earlier : null;
+  return issues.length === 0 && applies === null ? null : (
+    <div role="alert" className="network-flow-query-issues">
+      {issues.map((issue) => (
+        <p key={issue.path + issue.message}>{issue.message}</p>
+      ))}
+      {applies === null ? null : <p>{applies}</p>}
     </div>
   );
 }
@@ -840,6 +853,7 @@ export function NetworkFlowRejectedQueryControls({
   onClear,
   issues,
   status,
+  earlier,
   appliedQuery,
 }: {
   readonly draft: NetworkFlowRejectedDraft;
@@ -865,10 +879,10 @@ export function NetworkFlowRejectedQueryControls({
       disclosure={disclosure}
       label="Diagnostic filters"
       rootRef={root}
+      notice={<DraftIssues earlier={earlier} issues={issues} status={status} />}
       summary={
         <>
           <DraftFeedback
-            issues={issues}
             status={status}
             dirty={
               draft.lower !== String(appliedQuery.sourceRowRange?.gte ?? "") ||

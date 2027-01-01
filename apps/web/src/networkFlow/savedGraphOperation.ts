@@ -124,7 +124,7 @@ function savedGraphFailureCategory(
     case "network_flow_graph_view_not_materialized":
     case "network_flow_graph_query_stale":
       return "lifecycle";
-    case "network_flow_invalid_response":
+    case "network_flow_response_invalid":
       return "invalid_response";
     default:
       if (error.status === 401 || error.status === 403) return "authorization";

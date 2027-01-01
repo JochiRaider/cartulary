@@ -18,6 +18,11 @@ import {
 } from "./NetworkFlowExplorationPanel";
 import type { NetworkFlowGraphResult } from "./networkFlowClient";
 import {
+  type NetworkFlowRequestError,
+  networkFlowClientError,
+  networkFlowRequestError,
+} from "./networkFlowErrors";
+import {
   type ExplorationAction,
   type ExplorationNavigation,
   emptyExploration,
@@ -88,6 +93,7 @@ const page: ExplorationContributorPage = {
   restart: () => {},
 };
 
+const refresh = vi.fn();
 let state: ExplorationNavigation | null = null;
 let navigate: (action: ExplorationAction) => void = () => {};
 let showPanel: (shown: boolean) => void = () => {};
@@ -95,15 +101,17 @@ let showPanel: (shown: boolean) => void = () => {};
 function Subject({
   result,
   stale,
+  failure,
 }: {
-  readonly result: NetworkFlowGraphResult;
+  readonly result: NetworkFlowGraphResult | null;
   readonly stale: boolean;
+  readonly failure: NetworkFlowRequestError | null;
 }) {
   const [navigation, setNavigation] = useState(() =>
-    transitionExploration(emptyExploration("reader"), {
-      type: "accept",
-      result,
-    }),
+    transitionExploration(
+      emptyExploration("reader"),
+      result === null ? { type: "clear" } : { type: "accept", result },
+    ),
   );
   const [panelShown, setPanelShown] = useState(true);
   state = navigation;
@@ -115,22 +123,31 @@ function Subject({
     <NetworkFlowExplorationPanel
       navigation={navigation}
       contributorPage={page}
-      status={{ loadState: "ready", stale, validationMessage: null }}
+      status={{
+        loadState: result === null ? "error" : "ready",
+        stale,
+        failure,
+        validationMessage: null,
+      }}
       tables={[]}
       canLink={false}
       drawing={drawing}
       onNavigate={navigate}
-      onRefreshGraph={() => {}}
+      onRefreshGraph={refresh}
       onLinkEdge={() => {}}
       onLinkVertex={() => {}}
       isFocusCurrent={(intent) => explorationFocusCurrent(navigation, intent)}
     />
   ) : null;
 }
-function show(result: NetworkFlowGraphResult, stale = false) {
+function show(
+  result: NetworkFlowGraphResult | null,
+  stale = false,
+  failure: NetworkFlowRequestError | null = null,
+) {
   return render(
     <WorkbookRecoveryFixture>
-      <Subject result={result} stale={stale} />
+      <Subject result={result} stale={stale} failure={failure} />
     </WorkbookRecoveryFixture>,
   );
 }
@@ -152,9 +169,58 @@ afterEach(() => {
   surface.props = null;
   surface.shown = null;
   state = null;
+  vi.clearAllMocks();
 });
 
 describe("Graph panel presentations", () => {
+  it("names a refused graph's limit, offers a retry only where repeating can help, and names a graph that still applies", () => {
+    const failure = (code: string, status: number, reason_code: string) =>
+      networkFlowRequestError(status, {
+        error: { code, message: "limit", details: { reason_code, limit: 5 } },
+      });
+    const refused = failure(
+      "network_flow_graph_limit_exceeded",
+      413,
+      "vertex_limit_exceeded",
+    );
+    const button = (name: string) => screen.queryByRole("button", { name });
+    const first = show(null, false, refused);
+    expect(
+      screen.getByText("The graph is over its limit of 5 vertices."),
+    ).toBeTruthy();
+    // A refused first graph has no totals, and none is called the earlier one.
+    expect(screen.queryByText(/Query totals/u)).toBeNull();
+    expect(screen.queryByText(/Earlier graph/u)).toBeNull();
+    expect(button("Retry graph")).toBeNull();
+    first.unmount();
+
+    const later = show(explorationFixture(3, 4), false, refused);
+    expect(screen.getByText("Earlier graph shown")).toBeTruthy();
+    expect(screen.queryByText("Graph ready")).toBeNull();
+    expect(screen.getByText(/3 vertices · 4 edges/u)).toBeTruthy();
+    expect(button("Retry graph")).toBeNull();
+    later.unmount();
+
+    // A query that is wrong as it stands is changed, not repeated.
+    const wrong = show(
+      null,
+      false,
+      failure("network_flow_invalid_filter", 400, "invalid_value"),
+    );
+    expect(button("Retry graph")).toBeNull();
+    wrong.unmount();
+    const temporary = show(
+      null,
+      false,
+      networkFlowClientError("network_flow_transport_failed"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry graph" }));
+    expect(refresh).toHaveBeenCalledOnce();
+    temporary.unmount();
+    show(null, false, networkFlowClientError("network_flow_response_invalid"));
+    expect(button("Retry graph")).toBeNull();
+  });
+
   it("shows the lists first where the browser cannot draw, states why under Drawing, and loads no drawing", () => {
     show(explorationFixture(3, 4));
     expect(

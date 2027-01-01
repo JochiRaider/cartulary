@@ -62,7 +62,12 @@ it("withdraws removed graph focus safely and cancels an older semantic focus int
         <NetworkFlowExplorationPanel
           navigation={navigation}
           contributorPage={page}
-          status={{ loadState: "ready", stale: false, validationMessage: null }}
+          status={{
+            loadState: "ready",
+            stale: false,
+            failure: null,
+            validationMessage: null,
+          }}
           tables={[]}
           canLink
           drawing={drawing}

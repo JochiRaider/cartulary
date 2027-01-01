@@ -27,7 +27,6 @@ const failure = new NetworkFlowRequestError({
   code: "network_flow_invalid_filter",
   filterIndex: 0,
   field: "network_flow.ip_protocol",
-  safeMessage: "Correct this filter.",
   retryAction: "correct_request",
   retryable: false,
   status: 400,
@@ -46,6 +45,7 @@ describe("Network Flow query application ownership", () => {
     expect(hook.result.current.appliedAccepted.filters).toEqual([]);
     act(() => hook.result.current.acceptedResult(revision, null));
     expect(hook.result.current.appliedAccepted).toBe(captured);
+    expect(hook.result.current.acceptedEarlier).toBe(false);
     act(() => {
       expect(hook.result.current.applyAccepted()).toBe(true);
     });
@@ -76,6 +76,12 @@ describe("Network Flow query application ownership", () => {
       "2026-07-10T13:00:00Z",
     );
     expect(hook.result.current.acceptedStatus).toBe("failed");
+    // The page's words carry no reason token.
+    expect(hook.result.current.acceptedIssues[0]?.message).toBe(
+      failure.message,
+    );
+    // The query answered before this one still applies.
+    expect(hook.result.current.acceptedEarlier).toBe(true);
     act(() => hook.result.current.clearAccepted());
     act(() => {
       hook.result.current.acceptedResult(rejectedRevision, null);
@@ -83,6 +89,14 @@ describe("Network Flow query application ownership", () => {
     });
     expect(hook.result.current.acceptedStatus).toBe("pending");
     expect(hook.result.current.acceptedQuery.filters).toEqual([]);
+    // A cleared query that is refused leaves the earlier one applied, too.
+    const cleared = hook.result.current.acceptedRevision;
+    act(() => hook.result.current.acceptedResult(cleared, failure));
+    expect(hook.result.current.appliedAccepted).toBe(captured);
+    expect(hook.result.current.acceptedEarlier).toBe(true);
+    act(() => hook.result.current.acceptedResult(cleared, null));
+    expect(hook.result.current.appliedAccepted.filters).toEqual([]);
+    expect(hook.result.current.acceptedEarlier).toBe(false);
   });
   it("attributes rejection to the submitted entry without rewriting a newer draft", () => {
     const hook = renderHook(() => useNetworkFlowQueryAuthoring(options));
@@ -100,6 +114,8 @@ describe("Network Flow query application ownership", () => {
       }),
     );
     act(() => hook.result.current.acceptedResult(revision, failure));
+    expect(hook.result.current.acceptedStatus).toBe("failed");
+    expect(hook.result.current.acceptedEarlier).toBe(false);
     expect(hook.result.current.acceptedIssues[0]?.path).toBe("query");
     expect(hook.result.current.acceptedDraft.predicates).toEqual([]);
   });
